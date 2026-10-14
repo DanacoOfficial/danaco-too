@@ -1,5 +1,5 @@
 /* Danaco Too — zestaw komponentów makiet (rodzina Nexus). Wartości wyłącznie z too.css (--too-*). */
-/* Komponenty z przedrostkiem too-, bez !important. Motyw: html[data-theme=dark] (domyślny) albo jasny (bez atrybutu). */
+/* Komponenty z przedrostkiem too-, bez wymuszania ważności reguł. Motyw: html[data-theme=dark] (domyślny) albo jasny (bez atrybutu). */
 
 @font-face { font-family: Inter; src: url("kroje/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: Figtree; src: url("kroje/figtree.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
