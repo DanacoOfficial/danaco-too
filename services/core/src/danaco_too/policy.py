@@ -1,0 +1,125 @@
+"""Moduł zasad (PC1 §4, §5): poziomy działań, macierz urządzeń, autonomia, treść zewnętrzna = dane.
+
+Reguły egzekwuje kod rdzenia, nie model: model tylko proponuje (PC1 §4.2). W C1 nie ma jeszcze potwierdzenia
+biometrycznego (klienty powstają w fazach C2–C4), więc działania krytyczne są dostępne wyłącznie dla urządzeń
+poziomu `full`, a zmiana autonomii na poziom 3 jest odrzucana.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from .errors import ApiError
+from .modele import Device
+
+# Działanie → (poziom, tylko urządzenia full)
+DZIALANIA: dict[str, tuple[str, bool]] = {
+    "device.list": ("read", False),
+    "device.pair_start": ("change", True),
+    "device.key_rotate": ("change", False),
+    "device.revoke": ("critical", True),
+    "conversation.create": ("change", False),
+    "conversation.list": ("read", False),
+    "conversation.history": ("read", False),
+    "chat.message": ("change", False),
+    "memory.write": ("change", False),
+    "memory.update": ("change", False),
+    "memory.search": ("read", False),
+    "memory.delete": ("change", False),
+    "memory.delete_hard": ("critical", True),
+    "queue.list": ("read", False),
+    "queue.enqueue": ("change", True),
+    "queue.approve": ("change", False),
+    "queue.reject": ("change", False),
+    "decisions.list": ("read", False),
+    "decisions.show": ("read", False),
+    "decisions.refresh": ("read", False),
+    "orders.list": ("read", False),
+    "agents.start": ("change", True),
+    "agents.status": ("read", False),
+    "agents.message": ("change", True),
+    "agents.stop": ("change", False),
+    "autonomy.list": ("read", False),
+    "autonomy.update": ("change", True),
+    "autonomy.level3": ("critical", True),
+    "audit.list": ("read", False),
+    "audit.undo": ("change", False),
+    "system.snapshot": ("read", False),
+    "events.stream": ("read", False),
+}
+
+# Pola wyjścia modelu w trybie treści, które oznaczają próbę wywołania działania (PC1 §4.2).
+POLA_ZAKAZANE_W_WYJSCIU = frozenset({"action", "tool", "command", "tool_use", "tools", "function_call"})
+DOZWOLONE_ZADANIA_TRESCI = frozenset({"classify", "summarize", "draft"})
+
+
+def poziom_dzialania(akcja: str) -> str:
+    return DZIALANIA[akcja][0]
+
+
+def autoryzuj(device: Device, akcja: str) -> str:
+    """Sprawdza, czy urządzenie może wykonać działanie; zwraca poziom działania (read/change/critical)."""
+    if akcja not in DZIALANIA:
+        raise ApiError("E_FORBIDDEN", "Nieznane działanie.")
+    poziom, tylko_full = DZIALANIA[akcja]
+    if (tylko_full or poziom == "critical") and device.level != "full":
+        raise ApiError("E_FORBIDDEN", "To działanie wymaga urządzenia poziomu full (rozszerzenie przeglądarki go nie ma).")
+    return poziom
+
+
+@dataclass(frozen=True)
+class WynikKontroliWyjscia:
+    ok: bool
+    powod: str = ""
+
+
+def sprawdz_wyjscie_modelu(obiekt: Any) -> WynikKontroliWyjscia:
+    """Wyjście modelu w trybie treści: dozwolone tylko classify/summarize/draft; pola action/tool/command = odrzucenie."""
+    if isinstance(obiekt, dict):
+        for klucz, wartosc in obiekt.items():
+            if str(klucz).lower() in POLA_ZAKAZANE_W_WYJSCIU:
+                return WynikKontroliWyjscia(False, "injection_suspected")
+            wynik = sprawdz_wyjscie_modelu(wartosc)
+            if not wynik.ok:
+                return wynik
+    elif isinstance(obiekt, list):
+        for element in obiekt:
+            wynik = sprawdz_wyjscie_modelu(element)
+            if not wynik.ok:
+                return wynik
+    return WynikKontroliWyjscia(True)
+
+
+def sprawdz_zdarzenie_modelu(zdarzenie: dict[str, Any]) -> WynikKontroliWyjscia:
+    """Zdarzenie strumienia procesu modelu bez narzędzi: każde tool_use jest odrzucane."""
+    if zdarzenie.get("type") == "assistant":
+        tresc = (zdarzenie.get("message") or {}).get("content") or []
+        if any(isinstance(b, dict) and b.get("type") in {"tool_use", "server_tool_use"} for b in tresc):
+            return WynikKontroliWyjscia(False, "tool_use_rejected")
+    return WynikKontroliWyjscia(True)
+
+
+def poziom_efektywny(ustawienie: dict[str, Any] | None, domyslny: int) -> int:
+    """Poziom autonomii kategorii: min(ustawiony, zablokowany maksymalny); brak ustawienia = domyślny."""
+    if ustawienie is None:
+        return domyslny
+    return min(int(ustawienie["level"]), int(ustawienie["locked_max_level"]))
+
+
+def sprawdz_zmiane_autonomii(kategoria: str, nowy: int, ustawienie: dict[str, Any] | None, device: Device) -> str:
+    """Zwraca nazwę działania do audytu; odrzuca zmiany niedozwolone (kategoria zablokowana, poziom 3)."""
+    if ustawienie is None:
+        raise ApiError("E_NOT_FOUND", "Nieznana kategoria autonomii.")
+    if not 0 <= nowy <= 3:
+        raise ApiError("E_BAD_REQUEST", "Poziom autonomii musi mieścić się w zakresie 0–3.")
+    if nowy > int(ustawienie["locked_max_level"]):
+        raise ApiError("E_FORBIDDEN", "Kategoria jest zablokowana: poziom ponad dozwolone maksimum jest niemożliwy.")
+    if nowy == 3:
+        autoryzuj(device, "autonomy.level3")
+        raise ApiError(
+            "E_FORBIDDEN",
+            "Zmiana autonomii na poziom 3 jest działaniem krytycznym i wymaga potwierdzenia biometrycznego "
+            "na urządzeniu (dostępne w klientach z fazy C2).",
+        )
+    return "autonomy.update"
