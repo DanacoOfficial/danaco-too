@@ -771,7 +771,7 @@ dependencies = [
 
 [[package]]
 name = "danaco-too-windows"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "auto-launch",
  "base64 0.22.1",

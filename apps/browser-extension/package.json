@@ -1,6 +1,6 @@
 {
   "name": "@danaco-too/browser-extension",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
   "description": "Danaco Too — rozszerzenie przeglądarki Manifest V3 (Chrome, Edge).",
   "type": "module",
