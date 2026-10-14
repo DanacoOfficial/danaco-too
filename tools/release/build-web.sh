@@ -20,8 +20,12 @@ info "klient web $WER: testy, budowa (vite build) i paczka"
 ( cd "$APLIKACJA" && node --test tests/*.test.ts > /dev/null && pnpm run build )
 [ -f "$APLIKACJA/dist/index.html" ] || blad "vite nie wytworzył dist/index.html"
 rm -f "$CEL"
-# odtwarzalna kolejność wpisów i stałe czasy plików (ta sama budowa = ta sama suma)
-( cd "$APLIKACJA/dist" && find . -type f | LC_ALL=C sort | TZ=UTC xargs touch -d '2026-01-01 00:00:00' \
+# odtwarzalna kolejność wpisów i stałe czasy plików (ta sama budowa = ta sama suma) — na kopii: dist zachowuje prawdziwe czasy,
+# bo publikacja klienta (rsync) porównuje rozmiar i czas pliku i pominęłaby zmieniony plik o tym samym rozmiarze
+KOPIA="$(mktemp -d)"
+trap 'rm -rf "$KOPIA"' EXIT
+cp -a "$APLIKACJA/dist/." "$KOPIA/"
+( cd "$KOPIA" && find . -type f | LC_ALL=C sort | TZ=UTC xargs touch -d '2026-01-01 00:00:00' \
   && find . -type f | LC_ALL=C sort | zip -X -q -@ "$CEL" )
 unzip -tq "$CEL" > /dev/null || blad "ZIP uszkodzony: $CEL"
 unzip -l "$CEL" | grep -q ' index.html$' || blad "w paczce brak index.html"
