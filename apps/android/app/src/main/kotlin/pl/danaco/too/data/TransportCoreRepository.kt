@@ -44,6 +44,12 @@ class TransportCoreRepository(
         }
     }
 
+    override suspend fun sendEnvelope(envelope: pl.danaco.too.contract.Envelope): SendResult =
+        when (transport.send(envelope)) {
+            SendOutcome.SENT -> SendResult.Sent
+            SendOutcome.QUEUED -> SendResult.Queued
+        }
+
     override suspend fun loadDecisions(): Result<List<Decision>> = decisions.load()
 
     override suspend fun loadMemory(): Result<List<MemoryEntry>> = Result.success(emptyList())

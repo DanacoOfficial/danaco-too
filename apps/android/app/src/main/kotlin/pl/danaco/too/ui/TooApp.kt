@@ -19,6 +19,12 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import pl.danaco.too.ui.device.ActionLogScreen
+import pl.danaco.too.ui.device.CarModeScreen
+import pl.danaco.too.ui.device.NotificationSettingsScreen
+import pl.danaco.too.ui.device.SecurityScreen
+import pl.danaco.too.ui.device.SmsQueueScreen
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,18 +61,26 @@ enum class Destination(@StringRes val label: Int, @DrawableRes val icon: Int, va
 
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun TooApp(container: AppContainer) {
+fun TooApp(container: AppContainer, requestedScreen: String? = null, onRequestHandled: () -> Unit = {}) {
     var destination by rememberSaveable { mutableStateOf(Destination.Chat) }
+    var subKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val sub = SubScreen.fromKey(subKey)
     val snackbar = remember { SnackbarHostState() }
     val imeVisible = WindowInsets.isImeVisible
 
-    BackHandler(enabled = destination != Destination.Chat) { destination = Destination.Chat }
+    LaunchedEffect(requestedScreen) {
+        SubScreen.fromKey(requestedScreen)?.let { subKey = it.key }
+        if (requestedScreen != null) onRequestHandled()
+    }
+
+    BackHandler(enabled = sub != null) { subKey = null }
+    BackHandler(enabled = sub == null && destination != Destination.Chat) { destination = Destination.Chat }
 
     Scaffold(
         modifier = Modifier.semantics { testTagsAsResourceId = true },
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            if (!imeVisible) {
+            if (!imeVisible && sub == null) {
                 NavigationBar {
                     Destination.entries.forEach { item ->
                         NavigationBarItem(
@@ -88,11 +102,26 @@ fun TooApp(container: AppContainer) {
                 .consumeWindowInsets(padding)
                 .imePadding(),
         ) {
-            when (destination) {
+            val close = { subKey = null }
+            if (sub != null) {
+                when (sub) {
+                    SubScreen.Car -> CarModeScreen(container, close)
+                    SubScreen.Sms -> SmsQueueScreen(container, close)
+                    SubScreen.Log -> ActionLogScreen(container, close)
+                    SubScreen.Notifications -> NotificationSettingsScreen(container, close)
+                    SubScreen.Security -> SecurityScreen(container, close)
+                }
+            } else when (destination) {
                 Destination.Chat -> {
                     val vm: ChatViewModel = viewModel(factory = viewModelFactory { initializer { ChatViewModel(container.repository) } })
                     val state by vm.state.collectAsStateWithLifecycle()
-                    ChatRoute(state = state, viewModel = vm, voice = container.voice, snackbar = snackbar)
+                    ChatRoute(
+                        state = state,
+                        viewModel = vm,
+                        voice = container.voice,
+                        snackbar = snackbar,
+                        onOpenCar = { subKey = SubScreen.Car.key },
+                    )
                 }
                 Destination.Memory -> {
                     val vm: MemoryViewModel = viewModel(factory = viewModelFactory { initializer { MemoryViewModel(container.repository) } })
@@ -109,7 +138,7 @@ fun TooApp(container: AppContainer) {
                 Destination.Settings -> {
                     val vm: SettingsViewModel = viewModel(factory = viewModelFactory { initializer { SettingsViewModel(container.settings) } })
                     val state by vm.state.collectAsStateWithLifecycle()
-                    SettingsRoute(state = state, viewModel = vm)
+                    SettingsRoute(state = state, viewModel = vm, onOpen = { subKey = it.key }, guard = container.guard)
                 }
             }
         }

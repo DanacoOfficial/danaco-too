@@ -28,6 +28,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -60,9 +68,38 @@ import pl.danaco.too.ui.theme.TooThemeAccess
 
 /** Połączenie ekranu rozmowy z modelem widoku, głosem i paskiem komunikatów. */
 @Composable
-fun ChatRoute(state: ChatUiState, viewModel: ChatViewModel, voice: VoiceInput, snackbar: SnackbarHostState) {
+fun ChatRoute(
+    state: ChatUiState,
+    viewModel: ChatViewModel,
+    voice: VoiceInput,
+    snackbar: SnackbarHostState,
+    onOpenCar: (() -> Unit)? = null,
+) {
     val scope = rememberCoroutineScope()
     val unavailableText = stringResource(R.string.chat_voice_unavailable)
+    val deniedText = stringResource(R.string.chat_voice_denied)
+    var listening by remember { mutableStateOf(false) }
+    val currentInput by rememberUpdatedState(state.input)
+
+    fun listen() {
+        scope.launch {
+            listening = true
+            val result = try {
+                voice.listenOnce()
+            } finally {
+                listening = false
+            }
+            when (result) {
+                is VoiceResult.Transcript -> viewModel.onInputChange((currentInput + " " + result.text).trim())
+                VoiceResult.Unavailable -> snackbar.showSnackbar(unavailableText)
+                is VoiceResult.Failed -> snackbar.showSnackbar(result.reason)
+            }
+        }
+    }
+
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) listen() else scope.launch { snackbar.showSnackbar(deniedText) }
+    }
     ChatScreen(
         state = state,
         onInputChange = viewModel::onInputChange,
@@ -71,18 +108,14 @@ fun ChatRoute(state: ChatUiState, viewModel: ChatViewModel, voice: VoiceInput, s
         onRetryLoad = viewModel::loadHistory,
         onDismissProblem = viewModel::dismissProblem,
         onMic = {
-            scope.launch {
-                if (!voice.isAvailable) {
-                    snackbar.showSnackbar(unavailableText)
-                } else {
-                    when (val result = voice.listenOnce()) {
-                        is VoiceResult.Transcript -> viewModel.onInputChange((state.input + " " + result.text).trim())
-                        VoiceResult.Unavailable -> snackbar.showSnackbar(unavailableText)
-                        is VoiceResult.Failed -> snackbar.showSnackbar(result.reason)
-                    }
-                }
+            when {
+                !voice.isAvailable -> scope.launch { snackbar.showSnackbar(unavailableText) }
+                listening -> voice.finish()
+                !voice.hasPermission() -> permission.launch(Manifest.permission.RECORD_AUDIO)
+                else -> listen()
             }
         },
+        onOpenCar = onOpenCar,
     )
 }
 
@@ -97,9 +130,16 @@ fun ChatScreen(
     onDismissProblem: () -> Unit,
     onMic: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenCar: (() -> Unit)? = null,
 ) {
     Column(modifier.fillMaxSize().testTag("ekran_rozmowy")) {
         ConnectionBar(state.connection, state.pending)
+        if (onOpenCar != null) {
+            TextButton(
+                onClick = onOpenCar,
+                modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin).padding(horizontal = TooSpacing.od2).testTag("przycisk_tryb_samochodowy"),
+            ) { Text(stringResource(R.string.chat_car_mode)) }
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (val phase = state.phase) {
                 ChatPhase.Loading -> LoadingState(stringResource(R.string.chat_loading), Modifier.testTag("stan_ladowanie"))

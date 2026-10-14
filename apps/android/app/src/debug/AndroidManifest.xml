@@ -5,5 +5,16 @@
     <!-- Tylko wersja debug: połączenie z rdzeniem na emulatorze (http://10.0.2.2:18481) bez TLS. -->
     <application
         android:usesCleartextTraffic="true"
-        tools:targetApi="34" />
+        tools:targetApi="34">
+        <!-- Tylko debug: wywołania z adb do prób na emulatorze (SMS, nieodebrane połączenie, polecenie sms.send). -->
+        <receiver
+            android:name=".debug.DebugActionsReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="pl.danaco.too.debug.SMS_IN" />
+                <action android:name="pl.danaco.too.debug.MISSED_CALL" />
+                <action android:name="pl.danaco.too.debug.CORE_SMS_SEND" />
+            </intent-filter>
+        </receiver>
+    </application>
 </manifest>

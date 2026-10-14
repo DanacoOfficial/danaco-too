@@ -45,6 +45,13 @@ sealed interface CoreEvent {
         val registered: DeviceRegistered,
     ) : CoreEvent
 
+    /** Zdarzenie głosu/SMS spoza kontraktu 0.1.0 (patrz [DeviceEvents]); rozpakowuje je [DeviceCodec.decode]. */
+    data class Typed(
+        override val envelopeId: String,
+        val type: String,
+        val payload: kotlinx.serialization.json.JsonElement,
+    ) : CoreEvent
+
     /** Typ nieznany tej wersji klienta — pomijany, ale liczony do wznowienia. */
     data class Unknown(
         override val envelopeId: String,
@@ -120,6 +127,7 @@ object EnvelopeCodec {
                 envelope.id,
                 json.decodeFromJsonElement(DeviceRegistered.serializer(), envelope.payload),
             )
+            in DeviceEvents.inbound -> typedEvent(envelope)
             else -> CoreEvent.Unknown(envelope.id, envelope.type)
         }
     }.getOrElse {

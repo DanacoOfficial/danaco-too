@@ -56,6 +56,9 @@ class SwitchableCoreRepository(
     override suspend fun sendMessage(conversationId: String, messageId: String, text: String): SendResult =
         current.value.sendMessage(conversationId, messageId, text)
 
+    override suspend fun sendEnvelope(envelope: pl.danaco.too.contract.Envelope): SendResult =
+        current.value.sendEnvelope(envelope)
+
     override suspend fun loadDecisions(): Result<List<Decision>> = current.value.loadDecisions()
 
     override suspend fun loadMemory(): Result<List<MemoryEntry>> = current.value.loadMemory()

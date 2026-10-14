@@ -13,7 +13,7 @@
     <string name="chat_input_hint">Napisz wiadomość</string>
     <string name="chat_send">Wyślij</string>
     <string name="chat_mic">Mów</string>
-    <string name="chat_voice_unavailable">Wpisywanie głosem będzie dostępne w kolejnej wersji.</string>
+    <string name="chat_voice_unavailable">Głos jest niedostępny.</string>
     <string name="chat_loading">Wczytywanie rozmowy…</string>
     <string name="chat_error_title">Nie udało się wczytać rozmowy</string>
     <string name="chat_retry_load">Spróbuj ponownie</string>
@@ -95,4 +95,163 @@
 
     <!-- Ogólne -->
     <string name="common_error_generic">Coś poszło nie tak.</string>
+    <string name="common_back">Wstecz</string>
+
+    <!-- Rozmowa: głos -->
+    <string name="chat_voice_denied">Bez zgody na mikrofon nie mogę słuchać. Zezwól w Ustawienia → Uprawnienia.</string>
+    <string name="chat_car_mode">Tryb samochodowy</string>
+
+    <!-- Ustawienia: telefon -->
+    <string name="settings_section_phone">Telefon</string>
+    <string name="settings_open_car">Tryb samochodowy</string>
+    <string name="settings_open_sms">Wiadomości SMS</string>
+    <string name="settings_open_log">Dziennik działań</string>
+    <string name="settings_open_notifications">Powiadomienia i cisza</string>
+    <string name="settings_open_security">Uprawnienia i bezpieczeństwo</string>
+    <string name="settings_autonomy_confirm_title">Potwierdź zmianę autonomii</string>
+
+    <!-- Tryb samochodowy -->
+    <string name="car_phase_idle">Gotowy</string>
+    <string name="car_phase_listening">Słucham…</string>
+    <string name="car_phase_thinking">Myślę…</string>
+    <string name="car_phase_speaking">Mówię…</string>
+    <string name="car_you_said">Powiedziałeś</string>
+    <string name="car_answer">Odpowiedź</string>
+    <string name="car_hint">Dotknij „Mów” i powiedz polecenie. Odpowiedź usłyszysz na głos. „Przerwij” natychmiast ucisza odpowiedź.</string>
+    <string name="car_speak">Mów</string>
+    <string name="car_finish">Koniec wypowiedzi</string>
+    <string name="car_interrupt">Przerwij</string>
+    <string name="car_close">Zamknij tryb samochodowy</string>
+
+    <!-- SMS -->
+    <string name="sms_title">Wiadomości SMS</string>
+    <string name="sms_intro">Ten telefon wysyła SMS wyłącznie na polecenie rdzenia i według poziomu autonomii: poziom 1 czeka na Twoje zatwierdzenie, poziom 2 wysyła po opóźnieniu z możliwością cofnięcia.</string>
+    <string name="sms_gateway">Ten telefon jest bramką SMS</string>
+    <string name="sms_gateway_desc">Wyłączenie zatrzymuje wszystkie wysyłki z tego telefonu.</string>
+    <string name="sms_consent_title">Kategorie wyłączone domyślnie</string>
+    <string name="sms_consent_row">Zgoda na kategorię „%1$s”</string>
+    <string name="sms_locked_note">Kody jednorazowe i hasła, reklamy oraz nadawcy nieznani są zablokowane na stałe — nigdy nie wysyłam na nie odpowiedzi.</string>
+    <string name="sms_empty">Brak wiadomości w kolejce.</string>
+    <string name="sms_blocked_title">Nie mogę potwierdzić</string>
+    <string name="sms_confirm_title">Zatwierdź wysłanie SMS</string>
+    <string name="sms_category_level">Kategoria: %1$s · poziom %2$d</string>
+    <string name="sms_state_pending">Czeka na zatwierdzenie</string>
+    <string name="sms_state_scheduled">Wysyłka za %1$d s</string>
+    <string name="sms_state_sent">Wysłano</string>
+    <string name="sms_state_cancelled">Anulowano</string>
+    <string name="sms_state_failed">Nie wysłano: %1$s</string>
+    <string name="sms_state_refused">Odmowa: %1$s</string>
+    <string name="sms_approve">Zatwierdź</string>
+    <string name="sms_reject">Odrzuć</string>
+    <string name="sms_undo">Cofnij</string>
+
+    <!-- Dziennik -->
+    <string name="log_title">Dziennik działań</string>
+    <string name="log_filter_all">Wszystko</string>
+    <string name="log_clear">Wyczyść</string>
+    <string name="log_empty">Brak wpisów. Działania telefonu pojawią się tutaj.</string>
+    <string name="log_kind_voice">Głos</string>
+    <string name="log_kind_sms_in">SMS odebrany</string>
+    <string name="log_kind_sms_out">SMS wysyłany</string>
+    <string name="log_kind_call">Połączenie</string>
+    <string name="log_kind_notification">Powiadomienie</string>
+    <string name="log_kind_security">Bezpieczeństwo</string>
+    <string name="log_kind_connection">Połączenie z rdzeniem</string>
+    <string name="log_kind_system">System</string>
+    <string name="log_result_ok">Wykonano</string>
+    <string name="log_result_pending">Oczekuje</string>
+    <string name="log_result_cancelled">Anulowano</string>
+    <string name="log_result_refused">Odmowa</string>
+    <string name="log_result_failed">Błąd</string>
+
+    <!-- Powiadomienia i cisza -->
+    <string name="notif_settings_title">Powiadomienia i cisza</string>
+    <string name="notif_section_service">Połączenie w tle</string>
+    <string name="notif_keep_connected">Utrzymuj połączenie z rdzeniem</string>
+    <string name="notif_keep_connected_desc">Usługa pierwszoplanowa z trwałym powiadomieniem; bez niej SMS i połączenia nie dotrą do rdzenia, gdy aplikacja jest zamknięta.</string>
+    <string name="notif_section_quiet">Cisza</string>
+    <string name="notif_dnd">Nie przeszkadzać</string>
+    <string name="notif_dnd_desc">Wycisza dźwięk i głos teraz, także dla pilnych.</string>
+    <string name="notif_quiet_hours">Godziny ciszy</string>
+    <string name="notif_quiet_hours_desc">%1$s–%2$s codziennie</string>
+    <string name="notif_quiet_from">Od</string>
+    <string name="notif_quiet_to">Do</string>
+    <string name="notif_urgent_passes">Pilne przechodzą</string>
+    <string name="notif_urgent_passes_desc">Dźwięk mimo ciszy, ale bez głosu.</string>
+    <string name="notif_quick_quiet">Szybka cisza</string>
+    <string name="notif_quick_1h">1 godz.</string>
+    <string name="notif_quick_4h">4 godz.</string>
+    <string name="notif_quick_off">Wyłącz</string>
+    <string name="notif_section_calls">Nieodebrane połączenia</string>
+    <string name="notif_reminder_after">Przypomnij po</string>
+    <string name="notif_reminder_off">Wył.</string>
+    <string name="notif_reminder_minutes">%1$d min</string>
+    <string name="notif_speak">Przypomnienie głosowe</string>
+    <string name="notif_speak_desc">Powiem na głos, kto dzwonił — poza godzinami ciszy.</string>
+    <string name="notif_section_channels">Kanały powiadomień</string>
+    <string name="notif_channels_desc">Dźwięk i ważność każdego kanału ustawisz w systemie.</string>
+    <string name="notif_open_system">Ustawienia kanałów w systemie</string>
+    <string name="notif_channel_urgent">Pilne</string>
+    <string name="notif_channel_urgent_desc">Wymaga reakcji dziś: nieodebrane połączenia, błędy.</string>
+    <string name="notif_channel_important">Ważne</string>
+    <string name="notif_channel_important_desc">Dotyczy Twoich spraw: SMS do zatwierdzenia, wysyłki.</string>
+    <string name="notif_channel_info">Informacyjne</string>
+    <string name="notif_channel_info_desc">Wystarczy zestawienie: potwierdzenia wysyłki.</string>
+    <string name="notif_channel_service">Działanie w tle</string>
+    <string name="notif_channel_service_desc">Stałe powiadomienie usługi połączenia.</string>
+
+    <!-- Treści powiadomień -->
+    <string name="notif_sms_pending_title">Projekt SMS czeka na zatwierdzenie</string>
+    <string name="notif_sms_pending_text">Do: %1$s\n%2$s</string>
+    <string name="notif_action_review">Przejrzyj</string>
+    <string name="notif_action_reject">Odrzuć</string>
+    <string name="notif_sms_scheduled_title">Wysyłam SMS za %1$d s</string>
+    <string name="notif_action_undo">Cofnij</string>
+    <string name="notif_sms_sent_title">SMS wysłany</string>
+    <string name="notif_sms_failed_title">Nie udało się wysłać SMS</string>
+    <string name="notif_sms_closed_title">SMS anulowany</string>
+    <string name="notif_missed_title">Nieodebrane: %1$s</string>
+    <string name="notif_missed_text">Próby: %1$d</string>
+    <string name="notif_action_callback">Oddzwoń</string>
+    <string name="notif_action_snooze">Za %1$d min</string>
+    <string name="notif_service_title">Danaco Too działa</string>
+    <string name="notif_service_connected">Połączono z rdzeniem</string>
+    <string name="notif_service_connecting">Łączenie z rdzeniem…</string>
+    <string name="notif_service_reconnecting">Ponawiam połączenie z rdzeniem…</string>
+    <string name="notif_service_disconnected">Rozłączono</string>
+
+    <!-- Uprawnienia, klucz urządzenia, potwierdzenia -->
+    <string name="security_title">Uprawnienia i bezpieczeństwo</string>
+    <string name="perm_title">Uprawnienia</string>
+    <string name="perm_notifications">Powiadomienia</string>
+    <string name="perm_notifications_why">Pokazują projekty SMS do zatwierdzenia, cofnięcie wysyłki i nieodebrane połączenia.</string>
+    <string name="perm_microphone">Mikrofon</string>
+    <string name="perm_microphone_why">Nagrywam Twoją wypowiedź tylko po dotknięciu „Mów” i wysyłam ją do rdzenia, który ją rozpoznaje. Nic nie nagrywam w tle.</string>
+    <string name="perm_sms">SMS (odbiór i wysyłka)</string>
+    <string name="perm_sms_why">Telefon jest jedyną bramką SMS: odbieram wiadomości, żeby rdzeń mógł je sklasyfikować, i wysyłam odpowiedzi tylko po zatwierdzeniu. Kody jednorazowe i hasła zostają na telefonie.</string>
+    <string name="perm_calls">Połączenia</string>
+    <string name="perm_calls_why">Wykrywam nieodebrane połączenia i czytam ich numer z dziennika, żeby przypomnieć o oddzwonieniu.</string>
+    <string name="perm_contacts">Kontakty</string>
+    <string name="perm_contacts_why">Pokazuję nazwę zamiast numeru w powiadomieniach i dzienniku.</string>
+    <string name="perm_granted">Zezwolono</string>
+    <string name="perm_allow">Zezwól</string>
+    <string name="perm_restricted">Jeśli system nie pokazuje prośby o SMS lub połączenia (instalacja spoza sklepu), otwórz ustawienia aplikacji, wybierz menu ⋮ i „Zezwól na ustawienia z ograniczeniami”.</string>
+    <string name="perm_open_app_settings">Ustawienia aplikacji w systemie</string>
+    <string name="key_title">Klucz urządzenia</string>
+    <string name="key_none">Brak klucza. Klucz powstaje przy rejestracji urządzenia kodem i nie opuszcza telefonu.</string>
+    <string name="key_algorithm">Algorytm: %1$s</string>
+    <string name="key_level">Przechowywanie: %1$s</string>
+    <string name="key_level_strongbox">StrongBox (osobny układ)</string>
+    <string name="key_level_tee">Środowisko zaufane (TEE)</string>
+    <string name="key_level_software">Programowe (bez sprzętowej ochrony)</string>
+    <string name="key_level_unknown">Nie udało się ustalić (klucz Ed25519 w Keystore)</string>
+    <string name="key_attestation">Łańcuch atestacji: %1$d certyfikatów</string>
+    <string name="key_create">Utwórz klucz</string>
+    <string name="key_delete">Usuń klucz</string>
+    <string name="guard_title">Potwierdzanie działań krytycznych</string>
+    <string name="guard_desc">Zatwierdzenie wysyłki SMS i podniesienie autonomii wymagają odcisku palca albo blokady ekranu.</string>
+    <string name="guard_test">Wypróbuj potwierdzenie</string>
+    <string name="guard_test_title">Potwierdź działanie</string>
+    <string name="guard_ok">Potwierdzono.</string>
+    <string name="guard_cancelled">Anulowano.</string>
 </resources>

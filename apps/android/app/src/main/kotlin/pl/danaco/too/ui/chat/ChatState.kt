@@ -96,7 +96,7 @@ object ChatReducer {
         is CoreEvent.Chunk -> if (event.conversationId != conversationId) state else chunk(state, event)
         is CoreEvent.End -> if (event.conversationId != conversationId) state else end(state, event)
         is CoreEvent.Failure -> failure(state, event)
-        is CoreEvent.Registered, is CoreEvent.Unknown -> state
+        is CoreEvent.Registered, is CoreEvent.Unknown, is CoreEvent.Typed -> state
     }
 
     private fun chunk(state: ChatUiState, event: CoreEvent.Chunk): ChatUiState {

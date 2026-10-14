@@ -1,11 +1,16 @@
 package pl.danaco.too
 
 import android.content.Context
+import androidx.fragment.app.FragmentActivity
 import java.io.File
+import java.lang.ref.WeakReference
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import pl.danaco.too.audit.ActionLog
+import pl.danaco.too.calls.CallLogReader
+import pl.danaco.too.calls.CallMonitor
 import pl.danaco.too.client.OkHttpSocketConnector
 import pl.danaco.too.client.ReconnectingCoreClient
 import pl.danaco.too.data.FakeCoreRepository
@@ -14,15 +19,23 @@ import pl.danaco.too.data.SharedPrefsSettingsStore
 import pl.danaco.too.data.SwitchableCoreRepository
 import pl.danaco.too.data.TransportCoreRepository
 import pl.danaco.too.device.AndroidDeviceKeyStore
+import pl.danaco.too.device.AndroidSmsGateway
+import pl.danaco.too.device.DeviceCoordinator
 import pl.danaco.too.device.DeviceKeyStore
-import pl.danaco.too.device.SmsGateway
-import pl.danaco.too.device.UnavailableSmsGateway
-import pl.danaco.too.device.UnavailableVoiceInput
+import pl.danaco.too.device.FileActionLogStore
+import pl.danaco.too.device.FileOutgoingSmsStore
 import pl.danaco.too.device.VoiceInput
 import pl.danaco.too.domain.CoreRepository
 import pl.danaco.too.domain.SettingsStore
+import pl.danaco.too.notify.AndroidDeviceNotifier
+import pl.danaco.too.notify.AndroidLocalSpeaker
 import pl.danaco.too.notify.AndroidSessionNotifier
 import pl.danaco.too.notify.SessionNotifier
+import pl.danaco.too.security.BiometricCriticalActionGuard
+import pl.danaco.too.security.CriticalActionGuard
+import pl.danaco.too.voice.AudioRecordCapture
+import pl.danaco.too.voice.AudioTrackSink
+import pl.danaco.too.voice.CoreVoiceInput
 
 /** Ręczne wstrzykiwanie zależności (bez frameworka — aplikacja jest mała). */
 class AppContainer(context: Context) {
@@ -56,8 +69,39 @@ class AppContainer(context: Context) {
 
     val notifier: SessionNotifier = AndroidSessionNotifier(appContext)
 
-    // Interfejsy z implementacją w „C2 ciąg dalszy” — na razie niedostępne albo bez podłączenia do rdzenia.
-    val voice: VoiceInput = UnavailableVoiceInput
-    val sms: SmsGateway = UnavailableSmsGateway
+    /** Dziennik działań telefonu (ekran „Dziennik”). */
+    val actionLog: ActionLog = ActionLog(FileActionLogStore(File(appContext.filesDir, "action-log.json")), System::currentTimeMillis)
+
+    val smsGateway = AndroidSmsGateway(appContext)
+
+    /** Głos, SMS i połączenia spięte z rdzeniem. */
+    val coordinator: DeviceCoordinator = DeviceCoordinator(
+        repository = repository,
+        sessionId = sessionId,
+        scope = scope,
+        log = actionLog,
+        smsGateway = smsGateway,
+        smsStore = FileOutgoingSmsStore(File(appContext.filesDir, "sms-queue.json")),
+        sink = AudioTrackSink(),
+        notifier = AndroidDeviceNotifier(appContext),
+        speaker = AndroidLocalSpeaker(appContext),
+        settings = { settings.settings.value },
+    )
+
+    val capture = AudioRecordCapture(appContext)
+    val voiceInput = CoreVoiceInput(coordinator.voice, capture)
+    val voice: VoiceInput = voiceInput
+
+    val callMonitor = CallMonitor(appContext, scope, CallLogReader(appContext), { coordinator.onMissedCall(it) })
+
     val deviceKeys: DeviceKeyStore = AndroidDeviceKeyStore()
+
+    private var activityRef: WeakReference<FragmentActivity>? = null
+
+    /** Potwierdzanie działań krytycznych (BiometricPrompt wymaga bieżącej aktywności). */
+    val guard: CriticalActionGuard = BiometricCriticalActionGuard(appContext) { activityRef?.get() }
+
+    fun attachActivity(activity: FragmentActivity?) {
+        activityRef = activity?.let { WeakReference(it) }
+    }
 }

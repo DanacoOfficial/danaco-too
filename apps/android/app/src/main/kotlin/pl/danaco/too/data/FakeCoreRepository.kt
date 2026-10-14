@@ -7,9 +7,21 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import pl.danaco.too.client.AudioEncoding
 import pl.danaco.too.client.ConnectionState
 import pl.danaco.too.client.CoreEvent
+import pl.danaco.too.client.DeviceCodec
+import pl.danaco.too.client.DeviceEvents
+import pl.danaco.too.client.EnvelopeCodec
+import pl.danaco.too.client.VoiceTranscript
+import pl.danaco.too.client.VoiceTtsChunk
+import pl.danaco.too.client.VoiceTtsEnd
+import pl.danaco.too.contract.Envelope
 import pl.danaco.too.contract.ChatEndReason
 import pl.danaco.too.contract.OrderState
 import pl.danaco.too.domain.ChatMessage
@@ -103,6 +115,76 @@ class FakeCoreRepository(
             )
         }
         return SendResult.Sent
+    }
+
+    /** Koperty wysłane przez klienta przez [sendEnvelope] (do asercji). */
+    val sentEnvelopes: MutableList<Envelope> = java.util.Collections.synchronizedList(mutableListOf())
+
+    private var speakReply = false
+    private var voiceJob: Job? = null
+
+    /** Wstrzyknięcie zdarzenia z rdzenia (podgląd i testy). */
+    fun inject(event: CoreEvent) {
+        bus.tryEmit(event)
+    }
+
+    /**
+     * Atrapa głosu: po `voice.end` odpowiada transkrypcją, a przy `speakReply` także strumieniem tonów jako
+     * mową (PCM 16 kHz); `voice.interrupt` przerywa strumień.
+     */
+    override suspend fun sendEnvelope(envelope: Envelope): SendResult {
+        sentEnvelopes += envelope
+        when (envelope.type) {
+            DeviceEvents.VOICE_START -> {
+                speakReply = envelope.payload.jsonObject["speakReply"]?.jsonPrimitive?.booleanOrNull ?: false
+            }
+            DeviceEvents.VOICE_END -> {
+                val utterance = envelope.payload.jsonObject["utteranceId"]?.jsonPrimitive?.content ?: "u"
+                voiceJob = scope.launch {
+                    if (chunkDelayMs > 0) delay(chunkDelayMs)
+                    val json = EnvelopeCodec.json
+                    fun typed(type: String, element: kotlinx.serialization.json.JsonElement) =
+                        CoreEvent.Typed("fake-${counter.incrementAndGet()}", type, element)
+                    bus.emit(
+                        typed(
+                            DeviceEvents.VOICE_TRANSCRIPT,
+                            json.encodeToJsonElement(VoiceTranscript.serializer(), VoiceTranscript(utterance, "Co z kopią bazy po nocy?", true)),
+                        ),
+                    )
+                    if (speakReply) {
+                        bus.emit(CoreEvent.Chunk("fake-${counter.incrementAndGet()}", "glowna", 0, "Kopia zakończyła się o 03:12, bez błędów."))
+                        repeat(6) { seq ->
+                            val pcm = tone(frequency = if (seq % 2 == 0) 440.0 else 554.0, millis = 400)
+                            bus.emit(
+                                typed(
+                                    DeviceEvents.VOICE_TTS_CHUNK,
+                                    json.encodeToJsonElement(
+                                        VoiceTtsChunk.serializer(),
+                                        VoiceTtsChunk(utterance, seq.toLong(), 16_000, AudioEncoding.PCM_S16LE, DeviceCodec.base64(pcm)),
+                                    ),
+                                ),
+                            )
+                            delay(350)
+                        }
+                        bus.emit(CoreEvent.End("fake-${counter.incrementAndGet()}", "glowna", ChatEndReason.COMPLETE, 1))
+                        bus.emit(typed(DeviceEvents.VOICE_TTS_END, json.encodeToJsonElement(VoiceTtsEnd.serializer(), VoiceTtsEnd(utterance))))
+                    }
+                }
+            }
+            DeviceEvents.VOICE_INTERRUPT -> voiceJob?.cancel()
+        }
+        return SendResult.Sent
+    }
+
+    private fun tone(frequency: Double, millis: Int): ByteArray {
+        val samples = 16_000 * millis / 1000
+        val out = ByteArray(samples * 2)
+        for (i in 0 until samples) {
+            val v = (Math.sin(2 * Math.PI * frequency * i / 16_000) * 6000).toInt().toShort().toInt()
+            out[2 * i] = (v and 0xFF).toByte()
+            out[2 * i + 1] = ((v shr 8) and 0xFF).toByte()
+        }
+        return out
     }
 
     override suspend fun loadDecisions(): Result<List<Decision>> = Result.success(decisions)

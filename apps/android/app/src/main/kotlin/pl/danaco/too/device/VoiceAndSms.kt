@@ -19,7 +19,13 @@ sealed interface VoiceResult {
 interface VoiceInput {
     val isAvailable: Boolean
 
+    /** Czy aplikacja ma zgodę na mikrofon (ekran prosi o nią przed pierwszym nasłuchem). */
+    fun hasPermission(): Boolean = true
+
     suspend fun listenOnce(): VoiceResult
+
+    /** Prosi o zakończenie trwającego nasłuchu (drugie dotknięcie mikrofonu). */
+    fun finish() {}
 }
 
 /** Domyślna: głos jeszcze niedostępny. */

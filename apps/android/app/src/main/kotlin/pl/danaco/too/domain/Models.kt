@@ -74,6 +74,21 @@ data class AppSettings(
     val coreUrl: String = DEFAULT_CORE_URL,
     val autonomy: AutonomyLevel = AutonomyLevel.APPROVE,
     val useMockCore: Boolean = false,
+    /** Utrzymuj połączenie z rdzeniem w usłudze pierwszoplanowej. */
+    val keepConnected: Boolean = true,
+    /** Ten telefon jest bramką SMS (rola `sms_gateway`, ADR-11). */
+    val smsGatewayEnabled: Boolean = true,
+    /** Kategorie wyłączone domyślnie (C5), na które użytkownik udzielił osobnej zgody. */
+    val smsConsentCategories: Set<String> = emptySet(),
+    val doNotDisturb: Boolean = false,
+    val quietHoursEnabled: Boolean = true,
+    val quietStartMinutes: Int = 22 * 60,
+    val quietEndMinutes: Int = 6 * 60,
+    val urgentPassesQuiet: Boolean = true,
+    val quickQuietUntilEpochMs: Long = 0,
+    /** Przypomnienie o nieodebranym połączeniu (powiadomienie i głos) po tylu minutach; 0 = wyłączone. */
+    val missedCallReminderMinutes: Int = 15,
+    val speakReminders: Boolean = true,
 ) {
     companion object {
         /** Adres rdzenia z planu (C7: host too.danaco-group.pl, decyzja o hoście otwarta). */

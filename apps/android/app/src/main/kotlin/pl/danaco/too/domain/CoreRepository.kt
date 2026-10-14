@@ -22,6 +22,13 @@ interface CoreRepository {
     suspend fun loadDecisions(): Result<List<Decision>>
 
     suspend fun loadMemory(): Result<List<MemoryEntry>>
+
+    /**
+     * Wysyła gotową kopertę (głos, SMS, połączenia — zdarzenia spoza kontraktu 0.1.0). Domyślnie odrzuca:
+     * implementacje z prawdziwym transportem lub atrapą nadpisują.
+     */
+    suspend fun sendEnvelope(envelope: pl.danaco.too.contract.Envelope): SendResult =
+        SendResult.Rejected("Repozytorium nie obsługuje kopert niestandardowych.")
 }
 
 /** Repozytorium z własnym cyklem życia (połączenie do zamknięcia). */
