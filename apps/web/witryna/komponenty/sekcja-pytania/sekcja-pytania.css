@@ -1,0 +1,11 @@
+/* Komponent sekcja-pytania: lista pytań i odpowiedzi na natywnych elementach details/summary. */
+.sekcja-pytania-siatka { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: var(--odstep-7); align-items: start; }
+.sekcja-pytania-lista { display: grid; gap: var(--odstep-3); }
+.sekcja-pytania-pozycja { border-radius: var(--promien-m); background: var(--kolor-pow); border: 1px solid var(--kolor-linia); }
+.sekcja-pytania-pozycja[open] { border-color: var(--kolor-linia-mocna); }
+.sekcja-pytania-pozycja summary { display: flex; justify-content: space-between; gap: var(--odstep-4); padding: var(--odstep-4) var(--odstep-5); cursor: pointer; font: 600 17px/1.4 var(--kroj-nag); list-style: none; }
+.sekcja-pytania-pozycja summary::-webkit-details-marker { display: none; }
+.sekcja-pytania-pozycja summary::after { content: "+"; flex: none; color: var(--kolor-akcent); font-size: 22px; line-height: 1; }
+.sekcja-pytania-pozycja[open] summary::after { content: "−"; }
+.sekcja-pytania-pozycja p { padding: 0 var(--odstep-5) var(--odstep-5); color: var(--kolor-tekst-2); }
+@media (max-width: 860px) { .sekcja-pytania-siatka { grid-template-columns: 1fr; gap: var(--odstep-5); } }

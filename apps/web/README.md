@@ -1,6 +1,19 @@
 # apps/web — klient webowy Danaco Too
 
-SPA w TypeScript bez frameworka (komponenty `too-*`, bundler Vite). Wynik budowy: statyczny katalog `dist/`, publikowany pod `https://too.danaco-group.pl/`.
+SPA w TypeScript bez frameworka (komponenty `too-*`, bundler Vite) oraz witryna produktu. Wynik budowy: statyczny katalog `dist/` publikowany pod `https://too.danaco-group.pl/`:
+
+| Adres | Zawartość | Źródło |
+|---|---|---|
+| `/` | witryna produktu (strona główna: start, funkcje, platformy, bezpieczeństwo, pytania, stopka) | `witryna/` (komponenty `witryna/komponenty/<nazwa>/`, punkty montowania `witryna/strony/`), budowa `tools/zbuduj-witryne.mjs` |
+| `/app/` | aplikacja web (base `/app/`, trasy po `#`) | `src/`, `index.html`, `vite build` → `dist/app/` |
+| `/pobierz/`, `/polityka-prywatnosci/` | strony pobierania, instalacji, weryfikacji; polityka prywatności | `public/pobierz/`, `witryna/strony/polityka-prywatnosci/` |
+| `/fonty/`, `/logo/`, `/too-ikony.svg`, `/ikona.svg` | pliki publiczne wspólne dla witryny i aplikacji | `public/` (kopiowane przez budowę witryny; `publicDir: false` w Vite) |
+
+Stare adresy aplikacji `/#<ekran>` przekierowuje komponent `przekierowanie-aplikacji` do `/app/#<ekran>`. Konfiguracja Caddy: `danaco-config`, `danaco-serwer-config/services/caddy/server/witryny/too.caddy` (blok `handle /app/*` z zapasowym `/app/index.html`).
+
+## Pierwsze urządzenie
+
+Ekran parowania ma dwa tryby: **Pierwsze urządzenie** (domyślny dla przeglądarki bez tożsamości; adres `/app/#pierwsze-urzadzenie`) — kod rejestracji wydany na serwerze poleceniem `tools/kod-rejestracji.sh` z katalogu głównego repozytorium (uruchamia `python -m danaco_too.admin pair` w środowisku jednostki `danaco-too.service`), oraz **Kolejne urządzenie** (domyślny po odłączeniu; adres `/app/#kolejne-urzadzenie`) — kod parowania z Ustawień sparowanego urządzenia. Rdzeń przyjmuje oba kody tą samą trasą `POST /api/urzadzenia/rejestracja`; przeglądarka dostaje poziom `browser`.
 
 ## Wygląd
 
@@ -13,7 +26,7 @@ System projektowy Too (gałąź `design-too`, dawniej `design-nexus`): tokeny `-
 
 ## Co działa
 
-- Parowanie: klucz Ed25519 (WebCrypto, niewyeksportowywalny, IndexedDB) + kod jednorazowy; ekran opisuje, skąd wziąć kod (sparowany telefon lub komputer), a polecenie serwera `python -m danaco_too.admin pair` pokazuje w bloku „Szczegóły”.
+- Parowanie: klucz Ed25519 (WebCrypto, niewyeksportowywalny, IndexedDB) + kod jednorazowy; tryby „Pierwsze urządzenie” (kod rejestracji z serwera) i „Kolejne urządzenie” (kod ze sparowanego telefonu lub komputera); polecenia serwera są w bloku „Szczegóły”.
 - Rozmowa ze strumieniowaniem, panel „Teraz”, historia rozmów. Kanał zdarzeń: **WebSocket `/ws` jako główny** (wyzwanie `auth.challenge` podpisywane kluczem urządzenia, wznowienie `lastEventId`), **SSE `GET /api/zdarzenia` jako zapas** (podpisane nagłówki, `Last-Event-ID`) — gdy `/ws` nie dochodzi do gotowości, klient przechodzi na SSE na 60 s i potem próbuje WebSocket ponownie.
 - Pamięć (`/api/pamiec*`): szukanie po znaczeniu, rodzaje krótko/długo/proces, dodanie, poprawka, usunięcie z potwierdzeniem i „Cofnij” przez 30 s (`/api/audyt/{id}/cofnij`).
 - Kontekst (`/api/kontekst`, `/api/koszt`, `/api/zlecenia`): zdanie podsumowania, kafle, najbliższe terminy, agenci.
@@ -30,7 +43,8 @@ Wszystkie teksty widoczne dla użytkownika leżą w `src/tekst/pl.ts` (jedno źr
 ## Polecenia
 
 ```
-vite build                       # dist/ (z apps/web)
+npm run build                    # vite build (dist/app/) + node tools/zbuduj-witryne.mjs --cel dist (witryna i pliki publiczne)
+node tools/zbuduj-witryne.mjs --cel dist --strona-glowna-jako podglad-witryny/index.html   # podgląd strony głównej pod innym adresem
 tsc --noEmit -p .                # typy
 node --test tests/*.test.ts      # testy jednostkowe
 node tools/eksport-tekstow.ts    # contracts/tekst-pl.json z src/tekst/pl.ts (--sprawdz: tylko kontrola)
@@ -38,7 +52,7 @@ node tests/e2e/e2e.cjs 4599 .    # E2E Playwright (atrapa rdzenia: serwer-atrapy
 tools/publish.sh [-n]            # publikacja dist/ do data/www (rsync --delete bez makiet/, prawa i właściciel)
 ```
 
-`tools/publish.sh` nie dotyka `makiety/` (podgląd systemu projektowego) ani `public-releases/` (osobny katalog wydań), ustawia `admin:danaco-too`, pliki 0644, katalogi 0755, kopiuje `index.html` na końcu i na koniec sprawdza `/`, `/makiety/too-00-system.html` i `/releases/latest.json` (kod 200).
+`tools/publish.sh` nie dotyka `makiety/` (podgląd systemu projektowego) ani `public-releases/` (osobny katalog wydań), ustawia `admin:danaco-too`, pliki 0644, katalogi 0755, kopiuje `index.html` na końcu i na koniec sprawdza `/`, `/app/`, `/pobierz/index.html`, `/polityka-prywatnosci/index.html`, `/sitemap.xml`, `/makiety/too-00-system.html` i `/releases/latest.json` (kod 200).
 
 ## Wdrożenie WebSocket
 

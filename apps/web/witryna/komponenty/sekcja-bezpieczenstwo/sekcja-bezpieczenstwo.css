@@ -1,0 +1,8 @@
+/* Komponent sekcja-bezpieczenstwo: hasło sekcji i cztery zasady (klucze, szyfrowanie, audyt, podpisy wydań). */
+.sekcja-bezpieczenstwo-siatka { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: var(--odstep-7); align-items: start; }
+.sekcja-bezpieczenstwo-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--odstep-3); }
+.sekcja-bezpieczenstwo-lista li { display: flex; gap: var(--odstep-4); padding: var(--odstep-5); border-radius: var(--promien-m); background: var(--kolor-pow); border: 1px solid var(--kolor-linia); }
+.sekcja-bezpieczenstwo-lista svg { flex: none; width: 24px; height: 24px; color: var(--kolor-akcent); margin-top: 2px; }
+.sekcja-bezpieczenstwo-lista h3 { font-size: 18px; font-weight: 700; }
+.sekcja-bezpieczenstwo-lista p { margin-top: var(--odstep-1); color: var(--kolor-tekst-2); font-size: 15px; }
+@media (max-width: 860px) { .sekcja-bezpieczenstwo-siatka { grid-template-columns: 1fr; gap: var(--odstep-6); } }

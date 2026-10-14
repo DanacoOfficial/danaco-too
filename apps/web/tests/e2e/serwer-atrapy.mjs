@@ -432,7 +432,9 @@ const TYPY = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 function statyczny(zad, odp) {
   const sciezka = normalize(decodeURIComponent(new URL(zad.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
   let plik = join(DIST, sciezka);
-  if (!plik.startsWith(DIST) || !existsSync(plik) || statSync(plik).isDirectory()) plik = join(DIST, 'index.html');
+  // Jak Caddy (too.caddy): katalog → jego index.html; pod /app/ nieznana ścieżka → aplikacja (/app/index.html); poza nią witryna.
+  if (plik.startsWith(DIST) && existsSync(plik) && statSync(plik).isDirectory()) plik = join(plik, 'index.html');
+  if (!plik.startsWith(DIST) || !existsSync(plik)) plik = join(DIST, sciezka.startsWith('/app/') ? 'app/index.html' : 'index.html');
   odp.writeHead(200, { 'Content-Type': TYPY[extname(plik)] ?? 'application/octet-stream' });
   createReadStream(plik).pipe(odp);
 }

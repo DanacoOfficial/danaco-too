@@ -12,7 +12,7 @@ const [port, katalog, mockSkrypt] = [process.argv[2], process.argv[3], process.a
   const bledy = [];
   strona.on('pageerror', (e) => bledy.push(String(e)));
   strona.on('console', (m) => { if (m.type() === 'error') bledy.push(m.text()); });
-  await strona.goto(`http://127.0.0.1:${port}/`);
+  await strona.goto(`http://127.0.0.1:${port}/app/`);
   await strona.waitForSelector('#kod');
   await strona.screenshot({ path: `${katalog}/01-parowanie.png` });
   await strona.fill('#kod', 'ABCDE-23456');

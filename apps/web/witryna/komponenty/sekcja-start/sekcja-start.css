@@ -1,0 +1,26 @@
+/* Komponent sekcja-start: hero strony głównej — hasło, wartość, przyciski „Pobierz” i „Otwórz w przeglądarce”, scena ze zrzutami. */
+.sekcja-start { position: relative; overflow: hidden; padding: var(--odstep-8) 0 var(--odstep-9); background-color: var(--kolor-tlo);
+  box-shadow: inset 320px 260px 300px -160px var(--kolor-blask-fiolet), inset -260px 200px 300px -170px var(--kolor-blask-turkus); }
+.sekcja-start-plakietka { display: inline-flex; align-items: center; gap: var(--odstep-2); padding: var(--odstep-1) var(--odstep-3); border: 1px solid var(--kolor-linia-mocna); border-radius: var(--promien-pelny); color: var(--kolor-tekst-2); font-size: 14px; background: var(--kolor-szklo); }
+.sekcja-start-plakietka span { width: 8px; height: 8px; border-radius: 50%; background: var(--kolor-too); box-shadow: 0 0 12px var(--kolor-too); }
+.sekcja-start h1 { margin-top: var(--odstep-5); font-size: clamp(40px, 6vw, 68px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.04; }
+.sekcja-start-zorza-1 { color: var(--kolor-akcent); }
+.sekcja-start-zorza-2 { color: var(--kolor-too); }
+.sekcja-start-opis { margin-top: var(--odstep-5); font-size: 19px; color: var(--kolor-tekst-2); max-width: 560px; }
+.sekcja-start-przyciski { display: flex; flex-wrap: wrap; gap: var(--odstep-3); margin-top: var(--odstep-6); }
+.sekcja-start-fakty { display: flex; flex-wrap: wrap; gap: var(--odstep-2) var(--odstep-5); list-style: none; padding: 0; margin: var(--odstep-6) 0 0; color: var(--kolor-tekst-3); font-size: 14px; }
+.sekcja-start-fakty li { display: inline-flex; align-items: center; gap: var(--odstep-2); }
+.sekcja-start-fakty svg { width: 16px; height: 16px; color: var(--kolor-too); }
+.sekcja-start-scena { position: relative; padding-bottom: var(--odstep-7); }
+.sekcja-start-okno { margin: 0; border-radius: var(--promien-m); overflow: hidden; border: 1px solid var(--kolor-linia-mocna); background: var(--kolor-pow); box-shadow: var(--cien-karta), 0 0 0 1px var(--kolor-linia); }
+.sekcja-start-okno img { width: 100%; height: auto; }
+.sekcja-start-okno-belka { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 var(--odstep-3); background: var(--kolor-pow-2); border-bottom: 1px solid var(--kolor-linia); }
+.sekcja-start-okno-belka i { width: 10px; height: 10px; border-radius: 50%; background: var(--kolor-linia-mocna); }
+.sekcja-start-okno-belka span { margin-left: var(--odstep-3); color: var(--kolor-tekst-3); font-size: 12px; }
+.sekcja-start-telefon { position: absolute; right: -12px; bottom: 0; width: 34%; max-width: 210px; margin: 0; border-radius: 26px; overflow: hidden; border: 6px solid var(--kolor-pow-2); box-shadow: var(--cien-karta); background: var(--kolor-tlo); }
+.sekcja-start-telefon img { width: 100%; height: auto; }
+@media (max-width: 960px) {
+  .sekcja-start { padding-top: var(--odstep-7); }
+  .sekcja-start-siatka { grid-template-columns: 1fr; }
+  .sekcja-start-telefon { right: 0; width: 30%; }
+}

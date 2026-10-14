@@ -54,6 +54,21 @@
       "sse": "SSE (tryb zapasowy)"
     },
     "parowanie": {
+      "trybyAria": "Rodzaj urządzenia",
+      "trybPierwsze": "Pierwsze urządzenie",
+      "trybKolejne": "Kolejne urządzenie",
+      "pierwszeNadtytul": "Rejestracja urządzenia",
+      "pierwszeTytul": "Zacznij korzystać z",
+      "pierwszeWstep": "Pierwsze urządzenie rejestrujesz kodem rejestracji wydanym na serwerze. Nie potrzebujesz do tego innego telefonu ani komputera.",
+      "pierwszeKodEtykieta": "Kod rejestracji",
+      "pierwszePrzycisk": "Zarejestruj urządzenie",
+      "pierwszeKroki": [
+        "Poproś agenta sesji serwera o kod rejestracji Danaco Too albo wydaj go sam poleceniem na serwerze (polecenie jest w bloku „Szczegóły” poniżej).",
+        "Wpisz kod w pole powyżej w ciągu 10 minut. Kod działa tylko raz.",
+        "Po rejestracji ta przeglądarka loguje się sama, własnym kluczem. Kod nie będzie już potrzebny."
+      ],
+      "pierwszeSzczegoly": "Kod rejestracji tworzy na serwerze polecenie `tools/kod-rejestracji.sh` z repozytorium Danaco Too, które uruchamia `python -m danaco_too.admin pair` w środowisku usługi danaco-too (użytkownik danaco-too). Wydanie kodu i rejestracja urządzenia trafiają do dziennika audytowego.",
+      "kolejneWstep": "Kolejne urządzenie łączysz kodem parowania z telefonu lub komputera, który już korzysta z Danaco Too.",
       "nadtytul": "Parowanie urządzenia",
       "tytul": "Połącz tę przeglądarkę z",
       "bezpieczenstwoTytul": "Bezpieczne połączenie",
@@ -155,12 +170,12 @@
           "opis": "Odśwież widok i spróbuj ponownie."
         },
         "E_PAIRING_CODE_INVALID": {
-          "tytul": "Kod parowania jest nieprawidłowy lub został już użyty.",
-          "opis": "Sprawdź kod albo wygeneruj nowy."
+          "tytul": "Kod jest nieprawidłowy lub został już użyty.",
+          "opis": "Sprawdź, czy kod został przepisany w całości, albo poproś o nowy."
         },
         "E_PAIRING_CODE_EXPIRED": {
-          "tytul": "Kod parowania wygasł.",
-          "opis": "Kod jest ważny 10 minut. Wygeneruj nowy."
+          "tytul": "Kod wygasł.",
+          "opis": "Kod jest ważny 10 minut. Poproś o nowy kod."
         },
         "E_DEVICE_REVOKED": {
           "tytul": "Dostęp tego urządzenia został odwołany.",

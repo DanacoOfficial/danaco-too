@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Publikacja klienta webowego Danaco Too: kopiuje dist/ do katalogu serwowanego przez Caddy (data/www) z rsync --delete.
+# Publikacja witryny i klienta webowego Danaco Too: kopiuje dist/ (witryna w /, aplikacja w /app/, strony /pobierz/;
+# budowa: `npm run build` = vite build + tools/zbuduj-witryne.mjs) do katalogu serwowanego przez Caddy (data/www) z rsync --delete.
 #  - makiety/ (podgląd systemu projektowego) zostają nietknięte: nie są nadpisywane ani usuwane,
 #  - public-releases/ (wydania do pobrania) to osobny katalog obok www/ — skrypt go nie dotyka,
 #  - właściciel admin:danaco-too, pliki 0644, katalogi 0755 (katalog główny www/ zostaje 2775/775 jak jest),
@@ -23,7 +24,8 @@ for a in "$@"; do
   esac
 done
 
-[ -f "$DIST/index.html" ] || { echo "Brak $DIST/index.html — najpierw zbuduj klienta (vite build)." >&2; exit 1; }
+[ -f "$DIST/index.html" ] || { echo "Brak $DIST/index.html — najpierw zbuduj witrynę i klienta (npm run build)." >&2; exit 1; }
+[ -f "$DIST/app/index.html" ] || { echo "Brak $DIST/app/index.html — najpierw zbuduj klienta (vite build)." >&2; exit 1; }
 [ -d "$CEL" ] || { echo "Brak katalogu docelowego $CEL." >&2; exit 1; }
 case "$CEL" in
   *public-releases*) echo "Odmowa: katalog wydań (public-releases) publikuje się osobno." >&2; exit 1 ;;
@@ -55,7 +57,7 @@ echo "Właściciel $WLASCICIEL:$GRUPA, pliki 0644, katalogi 0755 — zgodnie."
 
 if [ "$SPRAWDZ" = 1 ]; then
   wynik=0
-  for sciezka in / /makiety/too-00-system.html /releases/latest.json; do
+  for sciezka in / /app/ /pobierz/index.html /polityka-prywatnosci/index.html /sitemap.xml /makiety/too-00-system.html /releases/latest.json; do
     kod="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$ADRES$sciezka" || true)"
     echo "GET $sciezka → $kod"
     [ "$kod" = 200 ] || wynik=1

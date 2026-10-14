@@ -1,0 +1,17 @@
+/* Komponent sekcja-platformy: cztery karty platform ze zrzutem, opisem i przyciskami pobierania. */
+.sekcja-platformy-siatka { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--odstep-5); margin-top: var(--odstep-7); }
+.sekcja-platformy-karta { display: flex; flex-direction: column; border-radius: var(--promien-l); background: var(--kolor-pow); border: 1px solid var(--kolor-linia); overflow: hidden; }
+.sekcja-platformy-zrzut { display: flex; align-items: flex-start; justify-content: center; height: 320px; padding: var(--odstep-5) var(--odstep-5) 0; background: var(--poswiata-dol), var(--kolor-tlo-2); border-bottom: 1px solid var(--kolor-linia); overflow: hidden; }
+.sekcja-platformy-zrzut img { width: 100%; height: 100%; object-fit: cover; object-position: top center; flex: none; border-radius: var(--promien-s) var(--promien-s) 0 0; border: 1px solid var(--kolor-linia-mocna); border-bottom: 0; box-shadow: var(--cien-karta); }
+.sekcja-platformy-zrzut--telefon img { width: 200px; height: 100%; border-radius: 22px 22px 0 0; border: 5px solid var(--kolor-pow-2); border-bottom: 0; }
+.sekcja-platformy-zrzut--panel img { width: 220px; }
+.sekcja-platformy-tresc { display: flex; flex-direction: column; gap: var(--odstep-3); padding: var(--odstep-5); flex: 1; }
+.sekcja-platformy-tresc h3 { display: flex; align-items: center; gap: var(--odstep-2); font-size: 22px; font-weight: 700; }
+.sekcja-platformy-tresc h3 svg { width: 22px; height: 22px; color: var(--kolor-too); }
+.sekcja-platformy-tresc p { color: var(--kolor-tekst-2); font-size: 15px; }
+.sekcja-platformy-akcje { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-4); margin-top: auto; padding-top: var(--odstep-2); }
+.sekcja-platformy-link { color: var(--kolor-akcent); font-weight: 500; font-size: 15px; }
+@media (max-width: 860px) {
+  .sekcja-platformy-siatka { grid-template-columns: 1fr; }
+  .sekcja-platformy-zrzut { height: 260px; }
+}

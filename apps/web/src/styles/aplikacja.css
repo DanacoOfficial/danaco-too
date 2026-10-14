@@ -123,6 +123,9 @@ button { font: inherit; color: inherit; }
 .app-parowanie__karta { padding: 20px; display: grid; gap: 8px; }
 .app-parowanie__karta h3 { font-size: 15px; display: flex; align-items: center; gap: 8px; }
 .app-parowanie__karta p { font-size: 13.5px; color: var(--too-tekst-2); }
+.app-parowanie__tryby { justify-self: start; min-width: min(100%, 360px); }
+.app-parowanie__wstep { font-size: 15px; color: var(--too-tekst-2); max-width: 560px; }
+.app-parowanie__kroki { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; color: var(--too-tekst-2); }
 .app-parowanie code { background: var(--too-powierzchnia-2); padding: 1px 6px; border-radius: var(--too-r-xs); }
 .too-pole input.app-pole-kod { font: 500 20px var(--too-font-mono); letter-spacing: .14em; text-transform: uppercase; height: 52px; }
 .too-pole input.app-pole-kod::placeholder { text-transform: none; letter-spacing: .06em; font-size: 14px; }

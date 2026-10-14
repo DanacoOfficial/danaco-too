@@ -40,10 +40,15 @@ async function krok(nazwa, praca) {
   let kodZakonczony = 0;
   try {
     await krok('ekran parowania opisuje, skąd wziąć kod; polecenie serwera tylko w „Szczegóły”', async () => {
-      await strona.goto(adres);
+      await strona.goto(`${adres}app/`);
       await strona.waitForSelector('#kod');
       const tekst = await strona.locator('.too-parowanie').innerText();
       assert.match(tekst, /Jak uzyskać kod/);
+      assert.equal(await strona.getAttribute('[data-tryb="pierwsze"]', 'aria-pressed'), 'true', 'nowe urządzenie: domyślnie „Pierwsze urządzenie”');
+      assert.match(tekst, /Kod rejestracji/);
+      await strona.click('[data-tryb="kolejne"]');
+      assert.match(await strona.locator('.too-parowanie').innerText(), /Ustawienia\s→\sUrządzenia/);
+      assert.equal(await strona.getAttribute('[data-tryb="kolejne"]', 'aria-pressed'), 'true');
       assert.doesNotMatch(tekst, /danaco_too|Ed25519|\brdze[nń]/);
       assert.match(await strona.locator('.too-parowanie').textContent(), /danaco_too\.admin pair/);
       await zrzut('00-parowanie');

@@ -1,0 +1,16 @@
+/* Komponent naglowek-strony: przyklejony pasek z logo, nawigacją i przyciskiem „Otwórz”. */
+.naglowek-strony { position: sticky; top: 0; z-index: 40; background: var(--kolor-szklo); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); border-bottom: 1px solid var(--kolor-linia); }
+.naglowek-strony-wnetrze { display: flex; align-items: center; gap: var(--odstep-5); min-height: 68px; }
+.naglowek-strony-logo { display: inline-flex; align-items: center; gap: var(--odstep-3); color: var(--kolor-tekst); text-decoration: none; font: 700 19px/1 var(--kroj-nag); }
+.naglowek-strony-nawigacja { margin-left: auto; display: flex; align-items: center; gap: var(--odstep-5); }
+.naglowek-strony-nawigacja ul { display: flex; gap: var(--odstep-5); list-style: none; margin: 0; padding: 0; }
+.naglowek-strony-nawigacja ul a { display: inline-block; padding: var(--odstep-2) 0; color: var(--kolor-tekst-2); text-decoration: none; font-size: 15px; font-weight: 500; transition: color var(--przejscie); }
+.naglowek-strony-nawigacja ul a:hover, .naglowek-strony-nawigacja ul a[aria-current="page"] { color: var(--kolor-tekst); }
+.naglowek-strony-menu { display: none; margin-left: auto; width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: var(--promien-s); border: 1px solid var(--kolor-linia-mocna); background: transparent; color: var(--kolor-tekst); cursor: pointer; }
+@media (max-width: 960px) {
+  .naglowek-strony-menu { display: inline-flex; }
+  .naglowek-strony-nawigacja { display: none; position: absolute; left: 0; right: 0; top: 68px; flex-direction: column; align-items: stretch; gap: var(--odstep-4); padding: var(--odstep-4) var(--odstep-4) var(--odstep-5); background: var(--kolor-tlo-2); border-bottom: 1px solid var(--kolor-linia); }
+  .naglowek-strony-nawigacja.naglowek-strony-otwarte { display: flex; }
+  .naglowek-strony-nawigacja ul { flex-direction: column; gap: 0; }
+  .naglowek-strony-nawigacja ul a { display: block; padding: var(--odstep-3) var(--odstep-2); font-size: 17px; border-bottom: 1px solid var(--kolor-linia); }
+}
