@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Test świeżości: wytwory generatorów w repozytorium muszą być identyczne z tym, co generatory
+# wyemitują ze źródeł (contracts/contract.json, contracts/design-tokens.json).
+# Nie modyfikuje drzewa roboczego — generuje do katalogu tymczasowego i porównuje.
+set -eu
+
+KORZEN="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$KORZEN"
+
+BAZA_TMP="${TMPDIR:-/tmp}"
+[ -d "$BAZA_TMP" ] || BAZA_TMP=/tmp
+TMP="$(mktemp -d "$BAZA_TMP/danaco-too-swiezosc.XXXXXX")"
+trap 'rm -rf "$TMP"' EXIT
+
+node contracts/generate/generate.mjs --root "$TMP" > /dev/null
+node tools/generate-tokens.mjs --root "$TMP" > /dev/null
+
+STATUS=0
+WYTWORY=(
+  packages/typescript/contract
+  packages/kotlin/contract
+  packages/python/danaco_too_contract
+  apps/windows/src-tauri/src/contract.rs
+  packages/typescript/design-tokens/dist
+  packages/kotlin/design-tokens
+)
+for sciezka in "${WYTWORY[@]}"; do
+  if [ ! -e "$TMP/$sciezka" ]; then
+    echo "BRAK wytworu generatora: $sciezka" >&2
+    STATUS=1
+    continue
+  fi
+  if ! diff -r "$TMP/$sciezka" "$KORZEN/$sciezka" > /dev/null 2>&1; then
+    echo "NIEŚWIEŻY wytwór: $sciezka (różni się od wyjścia generatora)" >&2
+    diff -r "$TMP/$sciezka" "$KORZEN/$sciezka" 2>&1 | head -n 8 >&2 || true
+    STATUS=1
+  fi
+done
+
+if [ "$STATUS" -eq 0 ]; then
+  echo "   świeżość: wszystkie wytwory zgodne ze źródłami"
+fi
+exit "$STATUS"

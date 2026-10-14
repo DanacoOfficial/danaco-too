@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Hook pre-commit Danaco Too: kontrola sekretów + drabina szybka. Aktywacja: git config core.hooksPath .githooks
+set -u
+KORZEN="$(git rev-parse --show-toplevel)"
+cd "$KORZEN" || exit 1
+
+bash tools/secret-scan.sh || {
+  echo "pre-commit: odmowa — wykryto wzorzec klucza lub tokenu." >&2
+  exit 1
+}
+
+bash tools/ladder.sh fast || {
+  echo "pre-commit: odmowa — tools/ladder.sh fast zakończyło się błędem." >&2
+  exit 1
+}

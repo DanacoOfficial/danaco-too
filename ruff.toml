@@ -1,0 +1,6 @@
+line-length = 100
+target-version = "py313"
+extend-exclude = ["packages/python/danaco_too_contract", ".venv"]
+
+[lint]
+extend-select = ["I", "UP", "B"]

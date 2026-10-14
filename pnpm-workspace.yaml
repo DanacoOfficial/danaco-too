@@ -1,0 +1,4 @@
+packages:
+  - "apps/windows"
+  - "apps/extension"
+  - "packages/typescript/*"
