@@ -1,0 +1,187 @@
+"""Brama modelu, wariant B (ADR-14): proces Code CLI bez narzędzi w trybie strumienia JSON.
+
+Rdzeń nie wywołuje API modelu bezpośrednio. Uruchamia proces miejsca `danaco-too/{voice,classifier,drafter}`
+(pusta lista narzędzi w konfiguracji miejsca), przekazuje prompt na standardowe wejście i czyta strumień JSON
+(jedno zdarzenie na wiersz) — ten sam format emituje mock tests/integration/mocks/mock_model.py.
+
+Gwarancje egzekwowane tutaj, niezależnie od konfiguracji miejsca:
+- zdarzenie inicjalizacji musi mieć pustą listę `tools`; w przeciwnym razie proces jest zabijany (ModelPolicyError);
+- każde `tool_use` w odpowiedzi jest odrzucane i zgłaszane (rdzeń niczego nie wykonuje na podstawie wyjścia modelu);
+- stderr procesu nie jest czytany ani zapisywany (mógłby zawierać treść), a prompt nie trafia do dzienników.
+
+Prawdziwa droga (rozwiązanie polecenia przez `danaco-code-cli polecenie <miejsce>`, konto w grupie
+`danaco-code-cli`, brama 127.0.0.1:18480) wymaga założonego konta — dowód z modelem w sesji z tokenem.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import os
+from collections.abc import AsyncIterator
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+from .config import Config
+from .errors import ApiError
+from .policy import sprawdz_zdarzenie_modelu
+
+# Flagi trybu strumienia dopisywane do wiersza polecenia miejsca (wariant B).
+FLAGI_STRUMIENIA = ["--print", "--output-format", "stream-json", "--include-partial-messages", "--verbose"]
+SRODOWISKO_DOZWOLONE = ("PATH", "HOME", "USER", "LANG", "LC_ALL")
+
+
+class ModelPolicyError(Exception):
+    """Proces modelu naruszył zasady (narzędzia dostępne w sesji) — wynik odrzucony, proces zakończony."""
+
+
+class ModelUnavailable(Exception):
+    """Proces modelu nie wystartował, przekroczył czas albo zakończył się błędem."""
+
+
+@dataclass
+class ModelEvent:
+    kind: str  # init | delta | final | result | rejected | error
+    text: str = ""
+    data: dict[str, Any] = field(default_factory=dict)
+
+
+class ModelGate(Protocol):
+    def run(self, *, conversation_id: str, prompt: str, resume_session: str | None) -> AsyncIterator[ModelEvent]: ...
+
+
+class CodeCliModelGate:
+    """Adapter procesu Code CLI. `command` statyczne (mock, testy) albo rozwiązywane z miejsca (produkcja)."""
+
+    def __init__(self, konfiguracja: Config, command: list[str] | None = None) -> None:
+        self.konfiguracja = konfiguracja
+        self.command = command if command is not None else (konfiguracja.model_command or None)
+
+    async def _rozwiaz_polecenie(self) -> tuple[list[str], dict[str, str]]:
+        """Produkcja: `danaco-code-cli polecenie <miejsce>` zwraca program, argumenty i zmienne środowiska."""
+        srodowisko = {k: os.environ[k] for k in SRODOWISKO_DOZWOLONE if k in os.environ}
+        if self.command:
+            return list(self.command), srodowisko
+        try:
+            proces = await asyncio.create_subprocess_exec(
+                self.konfiguracja.code_cli_program, "polecenie", self.konfiguracja.model_place,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, env=srodowisko,
+            )  # fmt: skip
+            wyjscie, _ = await asyncio.wait_for(proces.communicate(), timeout=30)
+            dane = json.loads(wyjscie)
+            polecenie = [dane["program"], *dane["argumenty"], *FLAGI_STRUMIENIA]
+            for klucz, wartosc in (dane.get("zmienne") or {}).items():
+                if not str(wartosc).startswith("<"):
+                    srodowisko[klucz] = str(wartosc)
+        except (OSError, TimeoutError, ValueError, KeyError) as blad:
+            raise ModelUnavailable("nie udało się rozwiązać polecenia miejsca modelu") from blad
+        return polecenie, srodowisko
+
+    async def run(
+        self, *, conversation_id: str, prompt: str, resume_session: str | None
+    ) -> AsyncIterator[ModelEvent]:
+        polecenie, srodowisko = await self._rozwiaz_polecenie()
+        if resume_session and not self.command:
+            polecenie += ["--resume", resume_session]
+        srodowisko["DANACO_TOO_CONVERSATION"] = conversation_id
+        try:
+            proces = await asyncio.create_subprocess_exec(
+                *polecenie, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL, env=srodowisko,
+            )  # fmt: skip
+        except OSError as blad:
+            raise ModelUnavailable("proces modelu nie wystartował") from blad
+        assert proces.stdin is not None and proces.stdout is not None
+        try:
+            try:
+                proces.stdin.write(prompt.encode("utf-8"))
+                await proces.stdin.drain()
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # proces mógł zakończyć się przed odczytem promptu — wynik oceni strumień wyjścia
+            finally:
+                with contextlib.suppress(Exception):
+                    proces.stdin.close()
+            widziano_wynik = False
+            async with asyncio.timeout(self.konfiguracja.model_timeout_s):
+                while True:
+                    linia = await proces.stdout.readline()
+                    if not linia:
+                        break
+                    zdarzenie = _parsuj_linie(linia)
+                    if zdarzenie is None:
+                        continue
+                    for wynik in _przetlumacz(zdarzenie):
+                        if wynik.kind == "result":
+                            widziano_wynik = True
+                        yield wynik
+            await proces.wait()
+            if not widziano_wynik:
+                raise ModelUnavailable("proces modelu zakończył się bez zdarzenia wyniku")
+        except TimeoutError as blad:
+            raise ModelUnavailable("przekroczono czas odpowiedzi modelu") from blad
+        finally:
+            if proces.returncode is None:
+                with contextlib.suppress(ProcessLookupError):
+                    proces.kill()
+                with contextlib.suppress(Exception):
+                    await proces.wait()
+
+
+def _parsuj_linie(linia: bytes) -> dict[str, Any] | None:
+    try:
+        zdarzenie = json.loads(linia)
+    except ValueError:
+        return None
+    return zdarzenie if isinstance(zdarzenie, dict) else None
+
+
+def _przetlumacz(zdarzenie: dict[str, Any]) -> list[ModelEvent]:
+    typ = zdarzenie.get("type")
+    if typ == "system" and zdarzenie.get("subtype") == "init":
+        narzedzia = zdarzenie.get("tools")
+        if narzedzia != []:
+            # brak pola `tools` też jest naruszeniem: nie da się wykazać pustej listy
+            raise ModelPolicyError("sesja modelu ma dostępne narzędzia (oczekiwano pustej listy)")
+        return [ModelEvent("init", data={"tools": [], "session_id": zdarzenie.get("session_id"),
+                                         "model": zdarzenie.get("model")})]  # fmt: skip
+    kontrola = sprawdz_zdarzenie_modelu(zdarzenie)
+    if not kontrola.ok:
+        return [ModelEvent("rejected", data={"reason": kontrola.powod})]
+    if typ == "stream_event":
+        delta = (zdarzenie.get("event") or {}).get("delta") or {}
+        if delta.get("type") == "text_delta" and isinstance(delta.get("text"), str):
+            return [ModelEvent("delta", text=delta["text"])]
+        return []
+    if typ == "assistant":
+        tresc = (zdarzenie.get("message") or {}).get("content") or []
+        tekst = "".join(b.get("text", "") for b in tresc if isinstance(b, dict) and b.get("type") == "text")
+        return [ModelEvent("final", text=tekst)] if tekst else []
+    if typ == "result":
+        uzycie = zdarzenie.get("usage") or {}
+        return [
+            ModelEvent(
+                "result", text=str(zdarzenie.get("result") or ""),
+                data={
+                    "is_error": bool(zdarzenie.get("is_error")), "session_id": zdarzenie.get("session_id"),
+                    "cost_usd": float(zdarzenie.get("total_cost_usd") or 0),
+                    "input_tokens": int(uzycie.get("input_tokens") or 0),
+                    "output_tokens": int(uzycie.get("output_tokens") or 0),
+                    "cache_read_tokens": int(uzycie.get("cache_read_input_tokens") or 0),
+                    "cache_write_tokens": int(uzycie.get("cache_creation_input_tokens") or 0),
+                },
+            )
+        ]  # fmt: skip
+    return []
+
+
+def utworz_brame(konfiguracja: Config) -> ModelGate | None:
+    if konfiguracja.model_mode == "cli":
+        return CodeCliModelGate(konfiguracja)
+    return None
+
+
+def wymagaj_bramy(brama: ModelGate | None) -> ModelGate:
+    if brama is None:
+        raise ApiError("E_MODEL_UNAVAILABLE", "Dostęp do modelu nie jest skonfigurowany (model_mode=off).")
+    return brama
