@@ -1,0 +1,259 @@
+package pl.danaco.too.core
+
+import java.io.IOException
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import pl.danaco.too.contract.ConversationInfo
+import pl.danaco.too.contract.ConversationList
+import pl.danaco.too.contract.ContextSnapshot
+import pl.danaco.too.contract.CredentialCheckResult
+import pl.danaco.too.contract.CredentialInfo
+import pl.danaco.too.contract.CredentialList
+import pl.danaco.too.contract.DecisionList
+import pl.danaco.too.contract.DeviceRegistered
+import pl.danaco.too.contract.HealthStatus
+import pl.danaco.too.contract.MemoryDeleted
+import pl.danaco.too.contract.MemoryItem
+import pl.danaco.too.contract.MemoryKind
+import pl.danaco.too.contract.MemoryList
+import pl.danaco.too.contract.MessageAccepted
+import pl.danaco.too.contract.MessageList
+import pl.danaco.too.contract.OrderList
+import pl.danaco.too.contract.SystemSnapshot
+import pl.danaco.too.contract.UsageSummary
+
+/** Błąd rdzenia z kodem kontraktu (`E_…`); [offline] — brak połączenia (sieć, DNS, czas). */
+class CoreApiException(val code: String, message: String, val status: Int) : Exception(message) {
+    val offline: Boolean get() = code == E_OFFLINE
+
+    companion object {
+        const val E_OFFLINE = "E_OFFLINE"
+    }
+}
+
+/** Komunikaty po polsku dla kodów, które użytkownik widzi najczęściej (jak w kliencie web). */
+internal val LOCAL_MESSAGES: Map<String, String> = mapOf(
+    CoreApiException.E_OFFLINE to "Brak połączenia z rdzeniem.",
+    "E_UNAUTHORIZED" to "Rdzeń nie rozpoznaje tego urządzenia (podpis odrzucony).",
+    "E_DEVICE_REVOKED" to "To urządzenie zostało odwołane. Sparuj je ponownie.",
+    "E_PAIRING_CODE_INVALID" to "Kod jest nieprawidłowy albo został już użyty.",
+    "E_PAIRING_CODE_EXPIRED" to "Kod wygasł (ważność 10 minut). Poproś o nowy.",
+    "E_RATE_LIMITED" to "Zbyt wiele prób. Spróbuj ponownie za chwilę.",
+    "E_CONFIRMATION_REQUIRED" to "Potwierdź działanie na urządzeniu, aby zapisać dostęp.",
+    "E_CONFLICT" to "Aktywny dostęp o tej nazwie już istnieje. Odwołaj go najpierw.",
+    "E_CREDENTIAL_KEY_UNAVAILABLE" to "Sejf jest niedostępny na serwerze (brak klucza). Zgłoś administratorowi.",
+    "E_CREDENTIAL_REVOKED" to "Ten dostęp jest odwołany.",
+)
+
+/** Dane podpisu: identyfikator urządzenia i klucz. Przy rejestracji identyfikatorem jest [Signing.REGISTER_ID]. */
+data class Signer(val deviceId: String, val key: Ed25519Key)
+
+/**
+ * Klient HTTP rdzenia Danaco Too: podpisane żądania `X-Too-*` (ADR-12) do tras `/api/…` — odpowiednik
+ * `KlientRdzenia` z klienta web.
+ */
+class CoreApi(
+    private val baseUrl: () -> String,
+    private val signer: () -> Signer?,
+    val http: OkHttpClient = defaultHttp(),
+) {
+    val json: Json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = false
+        explicitNulls = false
+        coerceInputValues = true
+    }
+
+    private fun url(pathWithQuery: String): HttpUrl = (baseUrl().trimEnd('/') + pathWithQuery).toHttpUrl()
+
+    /** Cel żądania dokładnie jak w linii żądania HTTP (ścieżka i zapytanie w postaci zakodowanej). */
+    internal fun targetOf(url: HttpUrl): String = url.encodedPath + (url.encodedQuery?.let { "?$it" } ?: "")
+
+    fun signedHeaders(method: String, url: HttpUrl, body: ByteArray, signer: Signer): Map<String, String> {
+        val timestamp = System.currentTimeMillis() / 1000
+        val nonce = Signing.nonce()
+        val text = Signing.requestText(method, targetOf(url), body, timestamp, nonce, signer.deviceId)
+        val headers = linkedMapOf(
+            "X-Too-Timestamp" to timestamp.toString(),
+            "X-Too-Nonce" to nonce,
+            "X-Too-Signature" to signer.key.signBase64(text),
+        )
+        if (signer.deviceId != Signing.REGISTER_ID) headers["X-Too-Device"] = signer.deviceId
+        return headers
+    }
+
+    private suspend fun execute(method: String, pathWithQuery: String, body: String?, sign: Signer?): String =
+        withContext(Dispatchers.IO) {
+            val target = url(pathWithQuery)
+            val bytes = body?.toByteArray(Charsets.UTF_8) ?: ByteArray(0)
+            val builder = Request.Builder().url(target)
+            if (sign != null) signedHeaders(method, target, bytes, sign).forEach { (k, v) -> builder.header(k, v) }
+            val requestBody = body?.toRequestBody(JSON_TYPE)
+            builder.method(method, requestBody ?: if (method == "POST" || method == "PUT") ByteArray(0).toRequestBody(null) else null)
+            val response: Response = try {
+                http.newCall(builder.build()).execute()
+            } catch (e: IOException) {
+                throw CoreApiException(CoreApiException.E_OFFLINE, LOCAL_MESSAGES.getValue(CoreApiException.E_OFFLINE), 0)
+            }
+            response.use { r ->
+                val text = r.body?.string().orEmpty()
+                if (!r.isSuccessful) throw errorOf(r.code, text)
+                text
+            }
+        }
+
+    internal fun errorOf(status: Int, text: String): CoreApiException {
+        var code = "HTTP_$status"
+        var message = "Rdzeń odpowiedział błędem $status."
+        runCatching {
+            val obj = json.parseToJsonElement(text).jsonObject
+            val payload = (obj["payload"] as? JsonObject) ?: obj
+            payload["code"]?.jsonPrimitive?.contentOrNull?.let { code = it }
+            payload["message"]?.jsonPrimitive?.contentOrNull?.let { message = it }
+        }
+        LOCAL_MESSAGES[code]?.let { local ->
+            if (code != "E_UNAUTHORIZED" || status == 401) message = local
+        }
+        return CoreApiException(code, message, status)
+    }
+
+    fun signerOrNull(): Signer? = signer()
+
+    private fun requireSigner(): Signer =
+        signer() ?: throw CoreApiException("E_UNAUTHORIZED", LOCAL_MESSAGES.getValue("E_UNAUTHORIZED"), 401)
+
+    suspend fun <T> call(method: String, path: String, serializer: KSerializer<T>, body: JsonElement? = null): T {
+        val text = execute(method, path, body?.let { json.encodeToString(JsonElement.serializer(), it) }, requireSigner())
+        return json.decodeFromString(serializer, text)
+    }
+
+    // --- trasy bez podpisu i rejestracja ---
+
+    suspend fun health(): HealthStatus = json.decodeFromString(HealthStatus.serializer(), execute("GET", "/api/zdrowie", null, null))
+
+    /** Rejestracja kodem jednorazowym; żądanie podpisane rejestrowanym kluczem (deviceId = „register”). */
+    suspend fun register(code: String, name: String, key: Ed25519Key): DeviceRegistered {
+        val body = buildJsonObject {
+            put("pairingCode", code)
+            put("deviceName", name)
+            put("deviceType", "android")
+            put("publicKey", key.publicKeyBase64)
+        }
+        val text = execute("POST", "/api/urzadzenia/rejestracja", json.encodeToString(JsonElement.serializer(), body), Signer(Signing.REGISTER_ID, key))
+        return json.decodeFromString(DeviceRegistered.serializer(), text)
+    }
+
+    // --- stan, rozmowy ---
+
+    suspend fun snapshot(): SystemSnapshot = call("GET", "/api/stan", SystemSnapshot.serializer())
+
+    suspend fun conversations(limit: Int = 50): ConversationList = call("GET", "/api/rozmowy?limit=$limit", ConversationList.serializer())
+
+    suspend fun createConversation(title: String?): ConversationInfo =
+        call("POST", "/api/rozmowy", ConversationInfo.serializer(), buildJsonObject { if (title != null) put("title", title) })
+
+    suspend fun history(id: String, after: Long = 0, limit: Int = 200): MessageList =
+        call("GET", "/api/rozmowy/${enc(id)}/wiadomosci?po=$after&limit=$limit", MessageList.serializer())
+
+    suspend fun send(id: String, text: String, clientId: String): MessageAccepted =
+        call("POST", "/api/rozmowy/${enc(id)}/wiadomosci", MessageAccepted.serializer(), buildJsonObject {
+            put("text", text)
+            put("clientId", clientId)
+        })
+
+    // --- dzień: kontekst, koszt, zlecenia, decyzje ---
+
+    suspend fun context(): ContextSnapshot = call("GET", "/api/kontekst", ContextSnapshot.serializer())
+
+    suspend fun usage(days: Int = 1): UsageSummary = call("GET", "/api/koszt?dni=$days", UsageSummary.serializer())
+
+    suspend fun orders(): OrderList = call("GET", "/api/zlecenia", OrderList.serializer())
+
+    suspend fun decisions(state: String? = null): DecisionList =
+        call("GET", "/api/decyzje" + (state?.let { "?stan=$it" } ?: ""), DecisionList.serializer())
+
+    // --- pamięć ---
+
+    suspend fun memoryReview(limit: Int = 50): MemoryList = call("GET", "/api/pamiec/przeglad?limit=$limit", MemoryList.serializer())
+
+    suspend fun memorySearch(q: String, limit: Int = 30): MemoryList =
+        call("GET", "/api/pamiec/szukaj?q=${enc(q)}&limit=$limit", MemoryList.serializer())
+
+    suspend fun memoryWrite(kind: MemoryKind, text: String): MemoryItem =
+        call("POST", "/api/pamiec", MemoryItem.serializer(), buildJsonObject {
+            put("kind", kind.value)
+            put("text", text)
+            put("source", "user")
+        })
+
+    suspend fun memoryUpdate(id: String, text: String, kind: MemoryKind): MemoryItem =
+        call("PUT", "/api/pamiec/${enc(id)}", MemoryItem.serializer(), buildJsonObject {
+            put("text", text)
+            put("kind", kind.value)
+        })
+
+    suspend fun memoryDelete(id: String): MemoryDeleted = call("DELETE", "/api/pamiec/${enc(id)}", MemoryDeleted.serializer())
+
+    suspend fun undo(auditId: Long): JsonElement = call("POST", "/api/audyt/$auditId/cofnij", JsonElement.serializer(), JsonObject(emptyMap()))
+
+    // --- dostępy (sejf poświadczeń) ---
+
+    suspend fun credentials(): CredentialList = call("GET", "/api/dostepy", CredentialList.serializer())
+
+    suspend fun addCredential(body: JsonObject): CredentialInfo = call("POST", "/api/dostepy", CredentialInfo.serializer(), body)
+
+    suspend fun revokeCredential(id: String): CredentialInfo = call("DELETE", "/api/dostepy/${enc(id)}", CredentialInfo.serializer())
+
+    suspend fun checkCredential(id: String): CredentialCheckResult =
+        call("POST", "/api/dostepy/${enc(id)}/sprawdz", CredentialCheckResult.serializer(), JsonObject(emptyMap()))
+
+    /** Adres strumienia SSE (zapas kanału zdarzeń) i nagłówki podpisu. */
+    fun sseRequest(lastSeq: Long?): Request {
+        val target = url("/api/zdarzenia")
+        val s = requireSigner()
+        val builder = Request.Builder().url(target).header("Accept", "text/event-stream")
+        signedHeaders("GET", target, ByteArray(0), s).forEach { (k, v) -> builder.header(k, v) }
+        if (lastSeq != null) builder.header("Last-Event-ID", lastSeq.toString())
+        return builder.build()
+    }
+
+    /** Adres gniazda `/ws` (https → wss). */
+    fun webSocketUrl(): String {
+        val base = baseUrl().trimEnd('/')
+        return when {
+            base.startsWith("https://") -> "wss://" + base.removePrefix("https://")
+            base.startsWith("http://") -> "ws://" + base.removePrefix("http://")
+            else -> base
+        } + "/ws"
+    }
+
+    companion object {
+        private val JSON_TYPE = "application/json".toMediaType()
+
+        fun enc(value: String): String = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+
+        fun defaultHttp(): OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(20, TimeUnit.SECONDS)
+            .build()
+    }
+}

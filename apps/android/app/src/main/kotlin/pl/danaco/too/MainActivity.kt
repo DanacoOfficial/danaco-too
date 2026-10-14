@@ -1,39 +1,72 @@
 package pl.danaco.too
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.fragment.app.FragmentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import pl.danaco.too.service.CoreConnectionService
 import pl.danaco.too.ui.TooApp
 import pl.danaco.too.ui.theme.TooTheme
 
 /** FragmentActivity (nie ComponentActivity), bo BiometricPrompt wymaga fragmentów. */
 class MainActivity : FragmentActivity() {
-    /** Ekran do otwarcia z powiadomienia (`sms`, `log`) — odczytywany przez TooApp. */
+    /** Ekran do otwarcia z powiadomienia albo widżetu — odczytywany przez TooApp. */
     private var requestedScreen by mutableStateOf<String?>(null)
+    private var focusInput by mutableStateOf(false)
+
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Ciemny motyw Too: jasne ikony paska stanu i nawigacji niezależnie od motywu systemu.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         val container = (application as TooApplication).container
         container.attachActivity(this)
-        requestedScreen = intent?.getStringExtra(EXTRA_OPEN)
+        readIntent(intent)
+        container.session.start()
         if (container.settings.settings.value.keepConnected) CoreConnectionService.sync(this, true)
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
         setContent {
             TooTheme {
-                TooApp(container, requestedScreen) { requestedScreen = null }
+                TooApp(container, requestedScreen, focusInput) { requestedScreen = null }
             }
         }
+    }
+
+    private fun readIntent(intent: android.content.Intent?) {
+        requestedScreen = intent?.getStringExtra(EXTRA_SCREEN) ?: intent?.getStringExtra(EXTRA_OPEN)
+        focusInput = intent?.getBooleanExtra(EXTRA_FOCUS_INPUT, false) == true
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        requestedScreen = intent.getStringExtra(EXTRA_OPEN)
+        readIntent(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val session = (application as TooApplication).container.session
+        session.inForeground = true
+        session.reconnectNow()
+    }
+
+    override fun onStop() {
+        (application as TooApplication).container.session.inForeground = false
+        super.onStop()
     }
 
     override fun onDestroy() {
@@ -42,6 +75,13 @@ class MainActivity : FragmentActivity() {
     }
 
     companion object {
+        /** Dawny klucz ekranu z powiadomień telefonu (`sms`, `log`). */
         const val EXTRA_OPEN = "open"
+        const val EXTRA_SCREEN = "ekran"
+        const val EXTRA_FOCUS_INPUT = "pisz"
+        const val SCREEN_CHAT = "rozmowa"
+        const val SCREEN_DAY = "dzien"
+        const val SCREEN_MEMORY = "pamiec"
+        const val SCREEN_MORE = "wiecej"
     }
 }

@@ -9,6 +9,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import pl.danaco.too.audit.ActionLog
+import pl.danaco.too.core.IdentityStore
+import pl.danaco.too.core.KeystoreSeedWrapper
+import pl.danaco.too.core.TooSession
+import pl.danaco.too.notify.CoreNotifier
 import pl.danaco.too.calls.CallLogReader
 import pl.danaco.too.calls.CallMonitor
 import pl.danaco.too.client.OkHttpSocketConnector
@@ -42,9 +46,23 @@ class AppContainer(context: Context) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /**
+     * Sesja wobec prawdziwego rdzenia (parowanie Ed25519, `/api/…`, WebSocket `/ws` z zapasem SSE) — rozmowa, Dzień,
+     * Pamięć, Dostępy, powiadomienia i widżet.
+     */
+    val session: TooSession = TooSession(
+        identity = IdentityStore(appContext.getSharedPreferences("tozsamosc", Context.MODE_PRIVATE), KeystoreSeedWrapper()),
+        prefs = appContext.getSharedPreferences("sesja", Context.MODE_PRIVATE),
+        scope = scope,
+    ).also { it.observer = CoreNotifier(appContext) }
+
+    /**
+     * Funkcje telefonu (głos w trybie samochodowym, SMS, połączenia) używają osobnego protokołu zdarzeń urządzenia,
+     * którego rdzeń jeszcze nie ma (zgłoszenia zmian kontraktu 7–10) — domyślnie działają na atrapie rdzenia.
+     */
     val settings: SettingsStore = SharedPrefsSettingsStore(
         prefs = appContext.getSharedPreferences("ustawienia", Context.MODE_PRIVATE),
-        defaultUseMockCore = BuildConfig.DEBUG,
+        defaultUseMockCore = true,
     )
 
     /** Identyfikator sesji połączenia — nowy przy każdym uruchomieniu procesu. */

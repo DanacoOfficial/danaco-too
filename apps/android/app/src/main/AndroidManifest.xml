@@ -69,5 +69,18 @@
         <receiver
             android:name=".notify.NotificationActionReceiver"
             android:exported="false" />
+
+        <!-- Widżet ekranu głównego: stan Too, ostatnia odpowiedź, „Napisz do Too”. -->
+        <receiver
+            android:name=".widget.TooWidget"
+            android:exported="false"
+            android:label="Danaco Too">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_too_info" />
+        </receiver>
     </application>
 </manifest>
