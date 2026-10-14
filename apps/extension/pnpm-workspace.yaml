@@ -1,0 +1,4 @@
+# Samodzielny korzeń pnpm dla rozszerzenia apps/extension: własny pnpm-lock.yaml, instalacja z katalogu aplikacji.
+# Rdzeń klienta (apps/web/src/core) i kontrakt są czytane względnymi ścieżkami (bez zależności workspace).
+allowBuilds:
+  esbuild: true

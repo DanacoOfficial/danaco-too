@@ -1,0 +1,48 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { zbudujManifest, RDZEN_PRODUKCYJNY, ID_GECKO } from '../../scripts/manifest.mjs';
+
+const root = join(import.meta.dirname, '..', '..');
+
+test('Chromium: uprawnienia minimalne, panel boczny, skróty', () => {
+  const m = zbudujManifest('chromium', { wersja: '0.1.0' });
+  assert.equal(m.manifest_version, 3);
+  assert.deepEqual([...m.permissions].sort(), ['activeTab', 'contextMenus', 'scripting', 'sidePanel', 'storage']);
+  assert.deepEqual(m.host_permissions, [`${RDZEN_PRODUKCYJNY}/*`]);
+  assert.equal(m.content_scripts, undefined);
+  assert.equal(m.optional_host_permissions, undefined);
+  assert.equal(m.side_panel.default_path, 'panel.html');
+  assert.equal(m.action.default_popup, 'okienko.html');
+  assert.deepEqual(Object.keys(m.commands).sort(), ['_execute_action', 'otworz-panel', 'zapytaj-o-strone']);
+  assert.ok(!JSON.stringify(m).includes('<all_urls>'));
+  assert.match(m.content_security_policy.extension_pages, /script-src 'self';/);
+  assert.match(m.content_security_policy.extension_pages, /connect-src 'self' https:\/\/too\.danaco-group\.pl wss:\/\/too\.danaco-group\.pl;/);
+  assert.ok(!m.content_security_policy.extension_pages.includes('127.0.0.1'));
+});
+
+test('Firefox: gecko.id, skrypt tła, sidebar_action, deklaracja zbierania danych', () => {
+  const m = zbudujManifest('firefox', { wersja: '0.1.0' });
+  assert.equal(m.browser_specific_settings.gecko.id, ID_GECKO);
+  assert.deepEqual(m.browser_specific_settings.gecko.data_collection_permissions, { required: ['none'] });
+  assert.deepEqual(m.background, { scripts: ['tlo.js'] });
+  assert.equal(m.sidebar_action.default_panel, 'panel.html');
+  assert.ok(!m.permissions.includes('sidePanel'));
+  assert.ok('_execute_sidebar_action' in m.commands);
+});
+
+for (const cel of ['chromium', 'firefox']) {
+  test(`paczka produkcyjna ${cel}: bez haczyków testowych i adresów atrapy`, { skip: !existsSync(join(root, 'dist', cel)) }, () => {
+    const katalog = join(root, 'dist', cel);
+    const manifest = JSON.parse(readFileSync(join(katalog, 'manifest.json'), 'utf8'));
+    assert.deepEqual(manifest.host_permissions, [`${RDZEN_PRODUKCYJNY}/*`]);
+    for (const plik of readdirSync(katalog).filter((p) => p.endsWith('.js'))) {
+      const kod = readFileSync(join(katalog, plik), 'utf8');
+      assert.ok(!kod.includes('__tooE2E') && !kod.includes('__tooPanelE2E'), `${plik}: haczyk E2E w paczce`);
+      assert.ok(!kod.includes('127.0.0.1'), `${plik}: adres atrapy w paczce`);
+      assert.ok(!/\beval\(|new Function\(/.test(kod), `${plik}: eval`);
+      assert.ok(!kod.includes('innerHTML'), `${plik}: innerHTML`);
+    }
+  });
+}
