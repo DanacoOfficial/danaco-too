@@ -9,7 +9,10 @@ import httpx
 
 from ..audit import AuditLog
 from ..config import Config
+from ..dostepy import Sejf
+from ..errors import ApiError
 from ..modelgate import utworz_brame
+from ..privilege_broker import PrivilegeBroker
 from ..queue import JobQueue
 from .agenda import CalendarService
 from .caldav import CalDavClient
@@ -30,16 +33,23 @@ class Integrations:
     context: ContextService
     phone: PhoneEventService
     relay: PrzekaznikPowiadomien | None
+    broker: PrivilegeBroker | None = None
 
 
 def zbuduj_integracje(
     pula: asyncpg.Pool, kolejka: JobQueue, audyt: AuditLog, config: Config, hub=None, *,
     ustawienia: IntegrationsConfig | None = None, jmap_transport: httpx.AsyncBaseTransport | None = None,
     caldav_transport: httpx.AsyncBaseTransport | None = None, klasyfikator: ContentModel | None = None,
-    model_szkicow: DraftModel | None = None, strefa: str = "Europe/Warsaw",
+    model_szkicow: DraftModel | None = None, strefa: str = "Europe/Warsaw", broker: PrivilegeBroker | None = None,
 ) -> Integrations:  # fmt: skip
-    """Buduje integracje; transporty i modele można podmienić (atrapy w testach)."""
+    """Buduje integracje; transporty i modele można podmienić (atrapy w testach).
+
+    Hasła skrzynek pochodzą z sejfu „Dostępy” (broker); zapas: mail.env tylko, gdy w sejfie nigdy nie było dostępu
+    o tej nazwie (odwołany dostęp NIE wraca do mail.env — odwołanie ma być natychmiastowe).
+    """
     ustawienia = ustawienia or wczytaj_ustawienia()
+    if broker is None:
+        broker = PrivilegeBroker(Sejf(pula, config.credentials_key_file), audyt)
     if klasyfikator is None and config.model_mode == "cli":
         brama = utworz_brame(replace(config, model_place="danaco-too/classifier"))
         klasyfikator = GateContentModel(brama) if brama else None
@@ -47,12 +57,19 @@ def zbuduj_integracje(
         brama = utworz_brame(replace(config, model_place="danaco-too/drafter"))
         model_szkicow = GateDraftModel(brama) if brama else None
 
-    def jmap(nazwa: str) -> JmapClient:
+    async def jmap(nazwa: str) -> JmapClient:
         try:
             skrzynka = ustawienia.mailbox(nazwa)
         except KeyError as blad:
             raise ValueError(f"nieznana skrzynka: {nazwa}") from blad
-        return JmapClient(ustawienia.jmap_url, nazwa, skrzynka.user, skrzynka.password, transport=jmap_transport)
+        uzytkownik, haslo = skrzynka.user, skrzynka.password
+        try:
+            cred = await broker.wydaj("mail_app_password", nazwa, cel="mail.jmap", actor="system:mail")
+            uzytkownik, haslo = cred.payload.get("user") or uzytkownik, cred.payload["password"]
+        except ApiError as blad:
+            if blad.code not in {"E_NOT_FOUND", "E_CREDENTIAL_KEY_UNAVAILABLE"}:
+                raise  # w tym E_CREDENTIAL_REVOKED: odwołanego dostępu nie zastępujemy hasłem z mail.env
+        return JmapClient(ustawienia.jmap_url, nazwa, uzytkownik, haslo, transport=jmap_transport)
 
     caldav = (
         CalDavClient(ustawienia.caldav_url, ustawienia.caldav_user, ustawienia.caldav_password, strefa=strefa, transport=caldav_transport)
@@ -65,4 +82,5 @@ def zbuduj_integracje(
         context=ContextService(pula),
         phone=PhoneEventService(pula, ustawienia, klasyfikator),
         relay=PrzekaznikPowiadomien(pula, hub) if hub is not None else None,
+        broker=broker,
     )

@@ -20,7 +20,7 @@ async def _petla(aplikacja: Starlette, uslugi: Services) -> None:
         try:
             integracje = getattr(aplikacja.state, "integrations", None)
             if integracje is None:
-                integracje = zbuduj_integracje(uslugi.pool, uslugi.queue, uslugi.audit, uslugi.config, uslugi.hub)
+                integracje = zbuduj_integracje(uslugi.pool, uslugi.queue, uslugi.audit, uslugi.config, uslugi.hub, broker=uslugi.broker)
                 aplikacja.state.integrations = integracje
             if integracje.relay is not None:
                 await integracje.relay.oproznij()

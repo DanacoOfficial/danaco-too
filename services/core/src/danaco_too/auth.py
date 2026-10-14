@@ -21,6 +21,7 @@ import base64
 import binascii
 import hashlib
 import hmac
+import json
 import re
 import secrets
 import time
@@ -75,6 +76,42 @@ def tekst_wyzwania(nonce: str, device_id: str) -> bytes:
 
 def tekst_rotacji(device_id: str, nowy_klucz: str) -> bytes:
     return f"{PREFIKS_KLUCZA}\n{device_id}\n{nowy_klucz}".encode()
+
+
+PREFIKS_POTWIERDZENIA = "DANACO-TOO-CONFIRM-V1"
+METODY_POTWIERDZENIA = ("biometric", "device_password")
+
+
+def skrot_ciala_potwierdzenia(cialo: dict[str, object]) -> str:
+    """SHA-256 (hex) kanonicznego JSON ciała bez pola `confirmation` (klucze posortowane, bez spacji, UTF-8)."""
+    bez = {k: v for k, v in cialo.items() if k != "confirmation"}
+    kanon = json.dumps(bez, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(kanon.encode("utf-8")).hexdigest()
+
+
+def tekst_potwierdzenia(device_id: str, akcja: str, skrot_ciala: str, czas: int) -> bytes:
+    """Tekst podpisywany przez urządzenie po biometrii albo haśle (potwierdzenie działania krytycznego)."""
+    return "\n".join([PREFIKS_POTWIERDZENIA, device_id, akcja, skrot_ciala, str(czas)]).encode("utf-8")
+
+
+def sprawdz_potwierdzenie(klucz_b64: str, device_id: str, akcja: str, cialo: dict[str, object], okno_s: int) -> str:
+    """Weryfikuje pole `confirmation` ciała; zwraca użytą metodę (biometric | device_password).
+
+    Brak pola, zła metoda, czas poza oknem albo zły podpis = E_CONFIRMATION_REQUIRED. Podpis obejmuje działanie i skrót
+    ciała, więc potwierdzenia nie da się użyć do innego żądania ani innej treści.
+    """
+    potwierdzenie = cialo.get("confirmation")
+    if not isinstance(potwierdzenie, dict):
+        raise ApiError("E_CONFIRMATION_REQUIRED")
+    metoda, czas, podpis = potwierdzenie.get("method"), potwierdzenie.get("signedAt"), potwierdzenie.get("signature")
+    if metoda not in METODY_POTWIERDZENIA or not isinstance(czas, int) or isinstance(czas, bool) or not isinstance(podpis, str):
+        raise ApiError("E_CONFIRMATION_REQUIRED")
+    if abs(czas_unix() - czas) > okno_s:
+        raise ApiError("E_CONFIRMATION_REQUIRED", "Potwierdzenie z urządzenia jest nieaktualne; potwierdź ponownie.")
+    tekst = tekst_potwierdzenia(device_id, akcja, skrot_ciala_potwierdzenia(cialo), czas)
+    if not sprawdz_podpis(klucz_b64, tekst, podpis):
+        raise ApiError("E_CONFIRMATION_REQUIRED")
+    return str(metoda)
 
 
 def identyfikator_nonce_rejestracji(klucz_publiczny: str) -> str:
@@ -144,6 +181,13 @@ class KluczUrzadzenia:
 
     def podpisz(self, wiadomosc: bytes) -> str:
         return base64.b64encode(self.prywatny.sign(wiadomosc)).decode("ascii")
+
+    def potwierdzenie(self, device_id: str, akcja: str, cialo: dict[str, object], metoda: str = "biometric",
+                      czas: int | None = None) -> dict[str, object]:  # fmt: skip
+        """Pole `confirmation` dla ciała żądania (klient referencyjny; w aplikacji składane po biometrii)."""
+        czas = czas_unix() if czas is None else czas
+        podpis = self.podpisz(tekst_potwierdzenia(device_id, akcja, skrot_ciala_potwierdzenia(cialo), czas))
+        return {"method": metoda, "signedAt": czas, "signature": podpis}
 
     def naglowki(self, metoda: str, cel: str, cialo: bytes, device_id: str, czas: int | None = None,
                  nonce: str | None = None) -> dict[str, str]:  # fmt: skip

@@ -9,6 +9,7 @@ nigdy nie dostają szkicu ani wysyłki — kontrola w kodzie, niezależna od ust
 
 from __future__ import annotations
 
+import inspect
 import json
 import logging
 from collections.abc import Awaitable, Callable
@@ -32,7 +33,7 @@ dziennik = logging.getLogger("danaco_too.integrations.mail")
 
 KATEGORIE_BEZ_ODPOWIEDZI = KATEGORIE_SCISLE | {"unknown_sender", "uncertain"}
 LIMIT_FRAGMENTU = 300
-FabrykaJmap = Callable[[str], JmapClient]
+FabrykaJmap = Callable[[str], JmapClient | Awaitable[JmapClient]]
 
 
 class DraftModel(Protocol):
@@ -106,11 +107,16 @@ class MailService:
         self.klasyfikator = klasyfikator
         self.model_szkicow = model_szkicow
 
+    async def _klient(self, nazwa: str) -> JmapClient:
+        """Klient JMAP skrzynki; fabryka może być synchroniczna (testy) albo asynchroniczna (hasło z sejfu „Dostępy”)."""
+        klient = self.fabryka_jmap(nazwa)
+        return await klient if inspect.isawaitable(klient) else klient
+
     # --- synchronizacja ----------------------------------------------------------------------------------------
 
     async def sync_mailbox(self, nazwa: str) -> dict[str, int]:
         """Pobiera skrzynkę, klasyfikuje nowe wiadomości, zapisuje metadane i zgłasza powiadomienia."""
-        klient = self.fabryka_jmap(nazwa)
+        klient = await self._klient(nazwa)
         try:
             wiadomosci = await klient.list_messages(self.ustawienia.mail_fetch_limit, with_body=True)
         finally:
@@ -156,7 +162,7 @@ class MailService:
         wiadomosc = await self.pula.fetchrow("SELECT * FROM mail_messages WHERE id = $1", message_id)
         if wiadomosc is None:
             raise ApiError("E_NOT_FOUND")
-        klient = self.fabryka_jmap(wiadomosc["account"])
+        klient = await self._klient(wiadomosc["account"])
         try:
             return await klient.get_thread(wiadomosc["thread_id"]) if wiadomosc["thread_id"] else []
         finally:
@@ -220,7 +226,7 @@ class MailService:
     async def _tresc_szkicu(self, wiadomosc: asyncpg.Record, instruction: str) -> str:
         if self.model_szkicow is None:
             return szablon_odpowiedzi(wiadomosc["subject"], wiadomosc["category"])
-        klient = self.fabryka_jmap(wiadomosc["account"])
+        klient = await self._klient(wiadomosc["account"])
         try:
             watek = await klient.get_thread(wiadomosc["thread_id"]) if wiadomosc["thread_id"] else []
             ostatnia = watek[-1] if watek else None
@@ -258,7 +264,7 @@ class MailService:
                 await self.audyt.record("system:worker", "mail.send", "change", "blocked:policy", params={"draftId": identyfikator})
                 return
             wiadomosc = await polaczenie.fetchrow("SELECT * FROM mail_messages WHERE id = $1", szkic["message_id"])
-        klient = self.fabryka_jmap(szkic["account"])
+        klient = await self._klient(szkic["account"])
         try:
             await klient.send([szkic["to_addr"]], szkic["subject"], szkic["body"], in_reply_to=wiadomosc["message_id"] if wiadomosc else "")
         finally:

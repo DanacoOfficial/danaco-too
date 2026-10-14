@@ -97,6 +97,25 @@ class JmapClient:
                 raise JmapError(f"sesja JMAP niedostępna ({type(blad).__name__})") from blad
         return self._sesja
 
+    async def sprawdz_logowanie(self) -> None:
+        """Próba logowania (sesja JMAP z Basic Auth). Błąd = JmapError z kodem: auth_failed | unreachable | timeout."""
+        try:
+            odpowiedz = await self._http.get(f"{self.url}/.well-known/jmap")
+        except httpx.TimeoutException as blad:
+            raise JmapError("timeout") from blad
+        except httpx.HTTPError as blad:
+            raise JmapError("unreachable") from blad
+        if odpowiedz.status_code in (401, 403):
+            raise JmapError("auth_failed")
+        if odpowiedz.status_code >= 400:
+            raise JmapError("unreachable")
+        try:
+            sesja = odpowiedz.json()
+        except ValueError as blad:
+            raise JmapError("unreachable") from blad
+        if not (sesja.get("primaryAccounts") or {}).get("urn:ietf:params:jmap:mail"):
+            raise JmapError("auth_failed")
+
     async def _konto(self) -> tuple[str, str]:
         sesja = await self._pobierz_sesje()
         konto = (sesja.get("primaryAccounts") or {}).get("urn:ietf:params:jmap:mail")
