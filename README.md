@@ -7,10 +7,10 @@ Osobisty asystent Danaco Official: aplikacje Android i Windows, rozszerzenie prz
 | Pole | Wartość |
 |---|---|
 | Dokument | README repozytorium `danaco-too` |
-| Wersja dokumentu | 0.2 (faza C1 planu) |
+| Wersja dokumentu | 0.3 (fazy C1–C8 planu) |
 | Data | 2026-10-14 |
 | Właściciel | Danaco Official |
-| Status | rdzeń C1: API, WebSocket/SSE, pamięć, kolejka, urządzenia, audyt (kontrakt 0.2.0; zob. [services/core/README.md](services/core/README.md)); klienty w fazach C2–C4 |
+| Status | rdzeń (API, WebSocket/SSE, pamięć, kolejka, urządzenia, dostępy, audyt; kontrakt 0.2.0; zob. [services/core/README.md](services/core/README.md)), klient webowy, aplikacje Android i Windows oraz rozszerzenie przeglądarki zbudowane i sprawdzone; wydania testowe 0.1.x w `/releases`; wygląd w trakcie zatwierdzania |
 | Plan | PC1 §C8 (układ), PC3 §T1–T2 (fazy i testy) |
 | Repozytorium | GitHub `DanacoGroup/danaco-too` (prywatne), gałąź `main` |
 
@@ -19,7 +19,7 @@ Docelowa lokalizacja na serwerze: `/danaco-server/danaco-projects/danaco-too/rep
 ## Układ
 
 ```
-apps/{android,windows,browser-extension}   klienty (Kotlin+Compose, Tauri 2, MV3)
+apps/{web,android,windows,extension}       klienty (przeglądarka, Kotlin+Compose, Tauri 2, MV3)
 services/{core,worker}             rdzeń i worker (Python, Starlette + uvicorn)
 contracts/                         contract.json (jedyne źródło), design-tokens.json, generate/, fixtures/
 packages/{typescript,kotlin,python} wytwory generatorów i biblioteki współdzielone
