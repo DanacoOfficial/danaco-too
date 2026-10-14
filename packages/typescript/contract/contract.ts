@@ -1,8 +1,8 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.2.0, hash b4402d51aeb408f6.
+// Źródło: contracts/contract.json, contractVersion 0.2.0, hash 5b8dd4de681d0482.
 
 export const CONTRACT_VERSION = '0.2.0';
-export const CONTRACT_HASH = 'b4402d51aeb408f6';
+export const CONTRACT_HASH = '5b8dd4de681d0482';
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [klucz: string]: JsonValue };
 
@@ -114,7 +114,7 @@ export const CredentialKind = {
   MAIL_APP_PASSWORD: 'mail_app_password',
   /** Tunel SSH do komputera: adres, użytkownik, klucz albo hasło. */
   COMPUTER_TUNNEL: 'computer_tunnel',
-  /** Hasło sudo na serwerze. */
+  /** Hasło administratora serwera (polecenia z podwyższeniem uprawnień). */
   SERVER_SUDO: 'server_sudo',
   /** Hasło odblokowujące sesję Code CLI. */
   SESSION_PASSWORD: 'session_password',

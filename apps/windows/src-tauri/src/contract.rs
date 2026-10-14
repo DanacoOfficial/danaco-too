@@ -1,11 +1,11 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.2.0, hash b4402d51aeb408f6.
+// Źródło: contracts/contract.json, contractVersion 0.2.0, hash 5b8dd4de681d0482.
 #![allow(dead_code)]
 
 use serde::{Deserialize, Serialize};
 
 pub const CONTRACT_VERSION: &str = "0.2.0";
-pub const CONTRACT_HASH: &str = "b4402d51aeb408f6";
+pub const CONTRACT_HASH: &str = "5b8dd4de681d0482";
 
 /// Stan koperty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -164,7 +164,7 @@ pub enum CredentialKind {
     /// Tunel SSH do komputera: adres, użytkownik, klucz albo hasło.
     #[serde(rename = "computer_tunnel")]
     ComputerTunnel,
-    /// Hasło sudo na serwerze.
+    /// Hasło administratora serwera (polecenia z podwyższeniem uprawnień).
     #[serde(rename = "server_sudo")]
     ServerSudo,
     /// Hasło odblokowujące sesję Code CLI.

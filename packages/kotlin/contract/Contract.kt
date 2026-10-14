@@ -1,5 +1,5 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.2.0, hash b4402d51aeb408f6.
+// Źródło: contracts/contract.json, contractVersion 0.2.0, hash 5b8dd4de681d0482.
 package pl.danaco.too.contract
 
 import kotlinx.serialization.KSerializer
@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonElement
 
 const val CONTRACT_VERSION: String = "0.2.0"
-const val CONTRACT_HASH: String = "b4402d51aeb408f6"
+const val CONTRACT_HASH: String = "5b8dd4de681d0482"
 
 /** Stan koperty. */
 @Serializable
@@ -134,7 +134,7 @@ enum class CredentialKind(val value: String) {
     @SerialName("mail_app_password") MAIL_APP_PASSWORD("mail_app_password"),
     /** Tunel SSH do komputera: adres, użytkownik, klucz albo hasło. */
     @SerialName("computer_tunnel") COMPUTER_TUNNEL("computer_tunnel"),
-    /** Hasło sudo na serwerze. */
+    /** Hasło administratora serwera (polecenia z podwyższeniem uprawnień). */
     @SerialName("server_sudo") SERVER_SUDO("server_sudo"),
     /** Hasło odblokowujące sesję Code CLI. */
     @SerialName("session_password") SESSION_PASSWORD("session_password");

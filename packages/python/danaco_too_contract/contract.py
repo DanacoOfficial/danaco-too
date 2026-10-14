@@ -1,6 +1,6 @@
 """WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
 
-Źródło: contracts/contract.json, contractVersion 0.2.0, hash b4402d51aeb408f6.
+Źródło: contracts/contract.json, contractVersion 0.2.0, hash 5b8dd4de681d0482.
 Atrybuty mają nazwy pól JSON (camelCase), dzięki czemu to_dict/from_dict nie tłumaczą nazw.
 """
 
@@ -11,7 +11,7 @@ from enum import Enum, IntEnum
 from typing import Any
 
 CONTRACT_VERSION = "0.2.0"
-CONTRACT_HASH = "b4402d51aeb408f6"
+CONTRACT_HASH = "5b8dd4de681d0482"
 
 class ContractValidationError(ValueError):
     """Dane nie spełniają kontraktu (bez treści wiadomości w komunikacie)."""
@@ -152,7 +152,7 @@ class CredentialKind(str, Enum):
 
     MAIL_APP_PASSWORD = "mail_app_password"  # Hasło aplikacji skrzynki Stalwart (JMAP).
     COMPUTER_TUNNEL = "computer_tunnel"  # Tunel SSH do komputera: adres, użytkownik, klucz albo hasło.
-    SERVER_SUDO = "server_sudo"  # Hasło sudo na serwerze.
+    SERVER_SUDO = "server_sudo"  # Hasło administratora serwera (polecenia z podwyższeniem uprawnień).
     SESSION_PASSWORD = "session_password"  # Hasło odblokowujące sesję Code CLI.
 
     def __str__(self) -> str:

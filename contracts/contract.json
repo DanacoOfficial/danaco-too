@@ -111,7 +111,7 @@
       "values": [
         { "name": "MAIL_APP_PASSWORD", "value": "mail_app_password", "description": "Hasło aplikacji skrzynki Stalwart (JMAP)." },
         { "name": "COMPUTER_TUNNEL", "value": "computer_tunnel", "description": "Tunel SSH do komputera: adres, użytkownik, klucz albo hasło." },
-        { "name": "SERVER_SUDO", "value": "server_sudo", "description": "Hasło sudo na serwerze." },
+        { "name": "SERVER_SUDO", "value": "server_sudo", "description": "Hasło administratora serwera (polecenia z podwyższeniem uprawnień)." },
         { "name": "SESSION_PASSWORD", "value": "session_password", "description": "Hasło odblokowujące sesję Code CLI." }
       ]
     },
