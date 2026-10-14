@@ -894,6 +894,124 @@
           "opis": "Spróbuj ponownie za chwilę."
         }
       }
+    },
+    "android": {
+      "asystent": {
+        "tytul": "Danaco Too",
+        "gotowy": "Gotowy do rozmowy",
+        "slucha": "Too słucha…",
+        "mysli": "Too myśli…",
+        "mowi": "Too mówi…",
+        "mow": "Mów",
+        "koniecWypowiedzi": "Koniec wypowiedzi",
+        "przerwij": "Przerwij",
+        "zamknij": "Zamknij",
+        "otworzAplikacje": "Otwórz Too",
+        "polePodpowiedz": "Napisz do Too…",
+        "wyslij": "Wyślij",
+        "polecenie": "Polecenie",
+        "odpowiedz": "Odpowiedź",
+        "podpowiedz": "Powiedz polecenie albo napisz wiadomość. Odpowiedź będzie odczytana na głos.",
+        "zablokowany": "Telefon jest zablokowany. Rozmowa działa, a otwarcie aplikacji i działania wymagające potwierdzenia wymagają odblokowania.",
+        "odblokuj": "Odblokuj telefon, aby kontynuować.",
+        "odblokowanieAnulowane": "Telefon pozostał zablokowany. Działanie nie zostało wykonane.",
+        "brakMikrofonu": "Brak zgody na mikrofon. Zezwól na nagrywanie w ustawieniach aplikacji.",
+        "brakParowania": "Telefon nie jest sparowany. Otwórz Too i sparuj urządzenie.",
+        "mowaWylaczona": "Rozpoznawanie mowy jest wyłączone na serwerze. Napisz wiadomość.",
+        "nieUslyszano": "Nie rozpoznano wypowiedzi. Spróbuj jeszcze raz.",
+        "bladPolaczenia": "Brak połączenia z serwerem. Spróbuj ponownie za chwilę.",
+        "brakOdpowiedzi": "Asystent nie odpowiedział na czas.",
+        "bladMikrofonu": "Nie udało się uruchomić mikrofonu.",
+        "rozmowaCiagla": "Rozmowa ciągła"
+      },
+      "ustawienia": {
+        "tytul": "Asystent telefonu",
+        "opis": "Too jako asystent systemowy: przycisk boczny, ekran blokady, panel przy krawędzi ekranu i praca w tle.",
+        "wpis": "Przycisk boczny, panel przy krawędzi, praca w tle",
+        "zezwol": "Zezwól",
+        "zezwolono": "Zezwolono",
+        "otworzUstawienia": "Otwórz ustawienia",
+        "rola": {
+          "nazwa": "Domyślny asystent",
+          "opis": "Przytrzymanie przycisku bocznego albo zasilania otwiera rozmowę z Too, także przy wygaszonym i zablokowanym ekranie.",
+          "ustaw": "Ustaw Too",
+          "ustawiono": "Too jest domyślnym asystentem.",
+          "instrukcja": "W ustawieniach systemu wybierz „Aplikacja asystenta cyfrowego”, a potem „Danaco Too”."
+        },
+        "mikrofon": {
+          "nazwa": "Mikrofon",
+          "opis": "Nagranie powstaje tylko po wywołaniu asystenta i trafia do rozpoznania na serwer Too."
+        },
+        "powiadomienia": {
+          "nazwa": "Powiadomienia",
+          "opis": "Odpowiedzi Too, odpowiadanie z powiadomienia i stałe powiadomienie z przyciskiem „Mów”."
+        },
+        "nakladka": {
+          "nazwa": "Panel przy krawędzi",
+          "opis": "Uchwyt przy krawędzi ekranu nad innymi aplikacjami. Przeciągnięcie uchwytu do środka pokazuje ostatnie wiadomości i przycisk rozmowy głosowej.",
+          "zgoda": "Wyświetlanie nad innymi aplikacjami",
+          "zgodaOpis": "Panel wymaga osobnej zgody systemu. Na następnym ekranie włącz „Wyświetlanie nad innymi aplikacjami” dla Danaco Too.",
+          "wlacz": "Pokaż uchwyt",
+          "strona": "Strona ekranu",
+          "lewa": "Lewa",
+          "prawa": "Prawa",
+          "polozenie": "Położenie uchwytu",
+          "widocznosc": "Widoczność uchwytu",
+          "procent": "{n} %"
+        },
+        "bateria": {
+          "nazwa": "Praca w tle",
+          "opis": "Android usypia aplikacje, aby oszczędzać baterię. Uśpione Too traci połączenie z serwerem i spóźnia powiadomienia. Wyłączenie optymalizacji baterii pozwala Too działać w tle bez przerw.",
+          "wylacz": "Wyłącz optymalizację",
+          "wylaczona": "Optymalizacja baterii jest wyłączona dla Too."
+        },
+        "rozmowa": {
+          "nazwa": "Rozmowa głosowa",
+          "ciagla": "Rozmowa ciągła",
+          "ciaglaOpis": "Po odpowiedzi głosowej Too od razu słucha dalej. Cisza kończy rozmowę.",
+          "przerywanie": "Przerywanie mową",
+          "przerywanieOpis": "Wypowiedź w trakcie odpowiedzi przerywa odczytywanie i Too zaczyna słuchać."
+        },
+        "kafelek": {
+          "nazwa": "Kafelek szybkich ustawień",
+          "opis": "Kafelek „Too” w szybkich ustawieniach otwiera rozmowę głosową jednym dotknięciem.",
+          "dodaj": "Dodaj kafelek"
+        },
+        "glosnosc": {
+          "nazwa": "Skrót przyciskiem głośności",
+          "opis": "Android nie udostępnia aplikacjom przycisków głośności w tle bez usługi ułatwień dostępu, dlatego Too nie oferuje tego skrótu. Zamiast niego służą przycisk boczny, kafelek i panel przy krawędzi."
+        }
+      },
+      "kreator": {
+        "tytul": "Too jako asystent",
+        "wstep": "Kilka ustawień, dzięki którym Too działa jak asystent systemowy. Każde można zmienić później w sekcji „Asystent telefonu”.",
+        "krok": "Krok {n} z {razem}",
+        "dalej": "Dalej",
+        "pomin": "Pomiń",
+        "gotowe": "Gotowe"
+      },
+      "nakladka": {
+        "uchwyt": "Uchwyt Too. Przeciągnij do środka, aby otworzyć panel.",
+        "rozmowa": "Rozmowa głosowa",
+        "ostatnie": "Ostatnie wiadomości",
+        "brak": "Brak wiadomości w bieżącej rozmowie.",
+        "otworz": "Otwórz Too",
+        "zwin": "Zwiń panel"
+      },
+      "powiadomienie": {
+        "mow": "Mów",
+        "odpowiedz": "Odpowiedz",
+        "odpowiedzPodpowiedz": "Odpowiedź do Too…",
+        "wyslano": "Wysłano: {tekst}",
+        "nieWyslano": "Nie udało się wysłać odpowiedzi.",
+        "kanalAsystent": "Rozmowa z asystentem",
+        "kanalAsystentOpis": "Powiadomienie w czasie rozmowy głosowej z Too.",
+        "rozmowaTrwa": "Rozmowa głosowa z Too"
+      },
+      "kafelek": {
+        "etykieta": "Too",
+        "opis": "Rozmowa głosowa"
+      }
     }
   }
 }

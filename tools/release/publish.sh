@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Publikacja wydania Danaco Too: podpis minisign wytworów i latest.json, kopia na danaco-server, kontrola przez HTTPS.
-#   tools/release/publish.sh [--sucho]
+#   tools/release/publish.sh [--sucho] [--dolacz]
 #   --sucho   tylko weryfikacja i generacja latest.json w katalogu wytworów, bez wysyłki
+#   --dolacz  wydanie częściowe: do latest.json trafiają też bez zmian wpisy z opublikowanego latest.json dla składników,
+#             których nie ma w tym wydaniu (np. tylko APK; Windows i rozszerzenie zostają przy swojej wersji)
 # Wejście: <WYNIK>/<wersja>/*.manifest.json (zapisują je build-android.sh, build-windows.sh, build-extension.sh).
 # Wysyłka: scp jako admin do katalogu public-releases na danaco-server (plik tymczasowy, potem mv; latest.json na końcu).
 # Przed nadpisaniem poprzedni latest.json zostaje jako latest.json.poprzedni (powrót: docs/runbooks/wydanie.md).
@@ -10,7 +12,14 @@ set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 SUCHO=0
-[ "${1:-}" = "--sucho" ] && SUCHO=1
+DOLACZ=0
+for arg in "$@"; do
+  case "$arg" in
+    --sucho) SUCHO=1 ;;
+    --dolacz) DOLACZ=1 ;;
+    *) blad "nieznana opcja: $arg" ;;
+  esac
+done
 
 SERWER="${DANACO_TOO_SERWER_WYDAN:-danaco-server}"
 CEL_KATALOG="${DANACO_TOO_KATALOG_WYDAN:-/danaco-server/danaco-projects/danaco-too/environments/production/data/public-releases}"
@@ -51,8 +60,21 @@ for m in "${MANIFESTY[@]}"; do
 done
 
 LATEST="$KATALOG/latest.json"
-jq -s --arg wersja "$WER" --arg data "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-  '{wersja:$wersja, data:$data, pliki:(sort_by(.nazwa))}' "${WPISY[@]}" > "$LATEST"
+if [ "$DOLACZ" -eq 1 ]; then
+  OPUBLIKOWANY="$KATALOG/latest.json.opublikowany"
+  curl -fsS --max-time 60 -o "$OPUBLIKOWANY" "$ADRES/latest.json" || blad "nie udało się pobrać $ADRES/latest.json"
+  jq -e '.pliki | type == "array"' "$OPUBLIKOWANY" > /dev/null || blad "opublikowany latest.json ma zły format"
+  # Wpisy innych składników bez zmian (ich pliki i podpisy już leżą w katalogu wydań).
+  jq -c --slurpfile nowe <(jq -s '.' "${WPISY[@]}") '[.pliki[] | select(.nazwa as $n | ($nowe[0] | map(.nazwa) | index($n)) | not)]' \
+    "$OPUBLIKOWANY" > "$KATALOG/latest.json.pozostale"
+  info "--dolacz: zachowane wpisy: $(jq -r 'map(.plik) | join(", ")' "$KATALOG/latest.json.pozostale")"
+  jq -s --arg wersja "$WER" --arg data "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --slurpfile reszta "$KATALOG/latest.json.pozostale" \
+    '{wersja:$wersja, data:$data, pliki:((. + $reszta[0]) | sort_by(.nazwa))}' "${WPISY[@]}" > "$LATEST"
+  rm -f "$OPUBLIKOWANY" "$KATALOG/latest.json.pozostale"
+else
+  jq -s --arg wersja "$WER" --arg data "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    '{wersja:$wersja, data:$data, pliki:(sort_by(.nazwa))}' "${WPISY[@]}" > "$LATEST"
+fi
 rm -f "${WPISY[@]}"
 podpisz_minisign "$LATEST" "wersja:$WER plik:latest.json"
 sprawdz_minisign "$LATEST"

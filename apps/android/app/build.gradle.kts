@@ -20,6 +20,7 @@ android {
         targetSdk = 36
         versionCode = tooVersionCode
         versionName = tooVersionName
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // Wydanie: R8 zmniejsza APK (budżet P10: ≤ 25 MB); podpis robi tools/release/build-android.sh (apksigner), nie Gradle.
@@ -80,8 +81,41 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test:rules:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
+    androidTestImplementation("org.jetbrains.kotlin:kotlin-test-junit:2.4.0")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit:2.4.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+}
+
+// Teksty interfejsu z jednego źródła: contracts/tekst-pl.json trafia do zasobów APK (assets/tekst-pl.json),
+// a aplikacja czyta z niego blok `teksty.android` (pl.danaco.too.tekst.Teksty).
+abstract class KopiujTekstyPl : DefaultTask() {
+    @get:InputFile
+    abstract val zrodlo: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val katalog: DirectoryProperty
+
+    @TaskAction
+    fun kopiuj() {
+        val cel = katalog.get().asFile
+        cel.mkdirs()
+        zrodlo.get().asFile.copyTo(cel.resolve("tekst-pl.json"), overwrite = true)
+    }
+}
+
+val kopiujTekstyPl = tasks.register<KopiujTekstyPl>("kopiujTekstyPl") {
+    zrodlo.set(rootProject.layout.projectDirectory.file("../../contracts/tekst-pl.json"))
+    katalog.set(layout.buildDirectory.dir("generated/teksty"))
+}
+
+androidComponents {
+    onVariants { wariant ->
+        wariant.sources.assets?.addGeneratedSourceDirectory(kopiujTekstyPl, KopiujTekstyPl::katalog)
+    }
 }
 
 // Jedno polecenie `gradle testDebugUnitTest` uruchamia też testy client-core z packages/kotlin.

@@ -27,7 +27,10 @@ class AudioRecordCapture(private val context: Context, private val clock: () -> 
      * Ramka ma 100 ms (3200 B). Zwraca false, gdy nie udało się uruchomić mikrofonu.
      */
     @SuppressLint("MissingPermission")
-    suspend fun record(onFrame: (ByteArray, Long) -> Boolean): Boolean = withContext(Dispatchers.IO) {
+    suspend fun record(
+        source: Int = MediaRecorder.AudioSource.VOICE_RECOGNITION,
+        onFrame: (ByteArray, Long) -> Boolean,
+    ): Boolean = withContext(Dispatchers.IO) {
         if (!hasPermission()) return@withContext false
         val frame = VoiceController.SAMPLE_RATE / 10 * 2
         val minBuffer = AudioRecord.getMinBufferSize(
@@ -37,7 +40,7 @@ class AudioRecordCapture(private val context: Context, private val clock: () -> 
         )
         if (minBuffer <= 0) return@withContext false
         val recorder = AudioRecord.Builder()
-            .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+            .setAudioSource(source)
             .setAudioFormat(
                 AudioFormat.Builder()
                     .setSampleRate(VoiceController.SAMPLE_RATE)
