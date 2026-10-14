@@ -1,0 +1,792 @@
+{
+  "$description": "Danaco Too — tokeny W3C (DTCG). Prymitywy w grupie primitive; role w semantic z $extensions.too.mode.dark.",
+  "primitive": {
+    "color": {
+      "zolty-500": {
+        "$type": "color",
+        "$value": "#FDD000"
+      },
+      "zolty-300": {
+        "$type": "color",
+        "$value": "#FEE45C"
+      },
+      "zolty-700": {
+        "$type": "color",
+        "$value": "#7A6100"
+      },
+      "niebieski-500": {
+        "$type": "color",
+        "$value": "#0084B2"
+      },
+      "niebieski-700": {
+        "$type": "color",
+        "$value": "#0A6486"
+      },
+      "niebieski-100": {
+        "$type": "color",
+        "$value": "#E4F3FA"
+      },
+      "niebieski-900": {
+        "$type": "color",
+        "$value": "#0B3A52"
+      },
+      "cyjan-500": {
+        "$type": "color",
+        "$value": "#1AB4EA"
+      },
+      "cyjan-300": {
+        "$type": "color",
+        "$value": "#7DD3F2"
+      },
+      "granat-600": {
+        "$type": "color",
+        "$value": "#2D4278"
+      },
+      "granat-700": {
+        "$type": "color",
+        "$value": "#22325C"
+      },
+      "granat-800": {
+        "$type": "color",
+        "$value": "#1F2D4B"
+      },
+      "granat-900": {
+        "$type": "color",
+        "$value": "#18233B"
+      },
+      "granat-950": {
+        "$type": "color",
+        "$value": "#0E1524"
+      },
+      "granat-975": {
+        "$type": "color",
+        "$value": "#131C30"
+      },
+      "krem-50": {
+        "$type": "color",
+        "$value": "#FBF9F4"
+      },
+      "krem-100": {
+        "$type": "color",
+        "$value": "#F6F3EC"
+      },
+      "krem-200": {
+        "$type": "color",
+        "$value": "#EFEADD"
+      },
+      "krem-300": {
+        "$type": "color",
+        "$value": "#DDD6C6"
+      },
+      "krem-600": {
+        "$type": "color",
+        "$value": "#7C7867"
+      },
+      "szary-300": {
+        "$type": "color",
+        "$value": "#CAD2DD"
+      },
+      "szary-400": {
+        "$type": "color",
+        "$value": "#9BA8BB"
+      },
+      "szary-500": {
+        "$type": "color",
+        "$value": "#6E7F9F"
+      },
+      "szary-600": {
+        "$type": "color",
+        "$value": "#566071"
+      },
+      "szary-700": {
+        "$type": "color",
+        "$value": "#3B4658"
+      },
+      "biel": {
+        "$type": "color",
+        "$value": "#FFFFFF"
+      },
+      "zielen-700": {
+        "$type": "color",
+        "$value": "#17714A"
+      },
+      "zielen-400": {
+        "$type": "color",
+        "$value": "#4FBD85"
+      },
+      "zielen-100": {
+        "$type": "color",
+        "$value": "#E4F4EC"
+      },
+      "zielen-900": {
+        "$type": "color",
+        "$value": "#123826"
+      },
+      "bursztyn-400": {
+        "$type": "color",
+        "$value": "#E8B93A"
+      },
+      "bursztyn-100": {
+        "$type": "color",
+        "$value": "#FFF6D6"
+      },
+      "bursztyn-900": {
+        "$type": "color",
+        "$value": "#3F3410"
+      },
+      "czerwien-700": {
+        "$type": "color",
+        "$value": "#B3362D"
+      },
+      "czerwien-400": {
+        "$type": "color",
+        "$value": "#EE7168"
+      },
+      "czerwien-100": {
+        "$type": "color",
+        "$value": "#FBE7E5"
+      },
+      "czerwien-900": {
+        "$type": "color",
+        "$value": "#4A1D1A"
+      }
+    }
+  },
+  "semantic": {
+    "color": {
+      "tlo": {
+        "$type": "color",
+        "$value": "{primitive.color.krem-100}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.granat-950}"
+          }
+        }
+      },
+      "powierzchnia": {
+        "$type": "color",
+        "$value": "{primitive.color.biel}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.granat-900}"
+          }
+        }
+      },
+      "powierzchnia-2": {
+        "$type": "color",
+        "$value": "{primitive.color.krem-50}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.granat-800}"
+          }
+        }
+      },
+      "powierzchnia-wglebiona": {
+        "$type": "color",
+        "$value": "{primitive.color.krem-200}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.granat-975}"
+          }
+        }
+      },
+      "tekst": {
+        "$type": "color",
+        "$value": "{primitive.color.granat-900}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.krem-100}"
+          }
+        }
+      },
+      "tekst-2": {
+        "$type": "color",
+        "$value": "{primitive.color.szary-700}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.szary-300}"
+          }
+        }
+      },
+      "tekst-3": {
+        "$type": "color",
+        "$value": "{primitive.color.szary-600}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.szary-400}"
+          }
+        }
+      },
+      "linia": {
+        "$type": "color",
+        "$value": "{primitive.color.krem-300}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.granat-800}"
+          }
+        }
+      },
+      "linia-mocna": {
+        "$type": "color",
+        "$value": "{primitive.color.krem-600}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.szary-500}"
+          }
+        }
+      },
+      "akcent": {
+        "$type": "color",
+        "$value": "{primitive.color.niebieski-700}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.cyjan-500}"
+          }
+        }
+      },
+      "akcent-wyp": {
+        "$type": "color",
+        "$value": "{primitive.color.granat-700}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.cyjan-500}"
+          }
+        }
+      },
+      "na-akcencie": {
+        "$type": "color",
+        "$value": "{primitive.color.biel}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.granat-950}"
+          }
+        }
+      },
+      "akcent-tlo": {
+        "$type": "color",
+        "$value": "{primitive.color.niebieski-100}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.granat-800}"
+          }
+        }
+      },
+      "decyzja": {
+        "$type": "color",
+        "$value": "{primitive.color.zolty-500}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.zolty-500}"
+          }
+        }
+      },
+      "na-decyzji": {
+        "$type": "color",
+        "$value": "{primitive.color.granat-900}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.granat-950}"
+          }
+        }
+      },
+      "decyzja-tekst": {
+        "$type": "color",
+        "$value": "{primitive.color.zolty-700}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.zolty-300}"
+          }
+        }
+      },
+      "ok": {
+        "$type": "color",
+        "$value": "{primitive.color.zielen-700}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.zielen-400}"
+          }
+        }
+      },
+      "ok-tlo": {
+        "$type": "color",
+        "$value": "{primitive.color.zielen-100}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.zielen-900}"
+          }
+        }
+      },
+      "uwaga": {
+        "$type": "color",
+        "$value": "{primitive.color.zolty-700}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.bursztyn-400}"
+          }
+        }
+      },
+      "uwaga-tlo": {
+        "$type": "color",
+        "$value": "{primitive.color.bursztyn-100}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.bursztyn-900}"
+          }
+        }
+      },
+      "blad": {
+        "$type": "color",
+        "$value": "{primitive.color.czerwien-700}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.czerwien-400}"
+          }
+        }
+      },
+      "blad-tlo": {
+        "$type": "color",
+        "$value": "{primitive.color.czerwien-100}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.czerwien-900}"
+          }
+        }
+      },
+      "ognisko": {
+        "$type": "color",
+        "$value": "{primitive.color.granat-700}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.zolty-500}"
+          }
+        }
+      },
+      "banka-uz": {
+        "$type": "color",
+        "$value": "{primitive.color.granat-700}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.niebieski-900}"
+          }
+        }
+      },
+      "na-banka-uz": {
+        "$type": "color",
+        "$value": "{primitive.color.biel}",
+        "$extensions": {
+          "too.mode": {
+            "dark": "{primitive.color.krem-100}"
+          }
+        }
+      }
+    }
+  },
+  "font": {
+    "family": {
+      "$type": "fontFamily",
+      "ui": {
+        "$value": [
+          "Manrope",
+          "Segoe UI",
+          "Roboto",
+          "system-ui",
+          "sans-serif"
+        ]
+      },
+      "mono": {
+        "$value": [
+          "IBM Plex Mono",
+          "Cascadia Mono",
+          "Roboto Mono",
+          "ui-monospace",
+          "monospace"
+        ]
+      }
+    },
+    "weight": {
+      "$type": "fontWeight",
+      "normalna": {
+        "$value": 400
+      },
+      "srednia": {
+        "$value": 500
+      },
+      "polgruba": {
+        "$value": 600
+      },
+      "gruba": {
+        "$value": 700
+      },
+      "czarna": {
+        "$value": 800
+      }
+    }
+  },
+  "text": {
+    "etykieta": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.ui}",
+        "fontSize": "12sp",
+        "lineHeight": "16sp",
+        "fontWeight": 600
+      },
+      "$extensions": {
+        "too.platform": {
+          "komputer": {
+            "fontSize": "12px"
+          }
+        }
+      }
+    },
+    "maly": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.ui}",
+        "fontSize": "14sp",
+        "lineHeight": "20sp",
+        "fontWeight": 500
+      },
+      "$extensions": {
+        "too.platform": {
+          "komputer": {
+            "fontSize": "13px"
+          }
+        }
+      }
+    },
+    "baza": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.ui}",
+        "fontSize": "16sp",
+        "lineHeight": "24sp",
+        "fontWeight": 500
+      },
+      "$extensions": {
+        "too.platform": {
+          "komputer": {
+            "fontSize": "14px"
+          }
+        }
+      }
+    },
+    "duzy": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.ui}",
+        "fontSize": "18sp",
+        "lineHeight": "26sp",
+        "fontWeight": 600
+      },
+      "$extensions": {
+        "too.platform": {
+          "komputer": {
+            "fontSize": "16px"
+          }
+        }
+      }
+    },
+    "tytul": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.ui}",
+        "fontSize": "22sp",
+        "lineHeight": "28sp",
+        "fontWeight": 700
+      },
+      "$extensions": {
+        "too.platform": {
+          "komputer": {
+            "fontSize": "20px"
+          }
+        }
+      }
+    },
+    "ekran": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.ui}",
+        "fontSize": "28sp",
+        "lineHeight": "34sp",
+        "fontWeight": 800
+      },
+      "$extensions": {
+        "too.platform": {
+          "komputer": {
+            "fontSize": "26px"
+          }
+        }
+      }
+    },
+    "mono": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.family.mono}",
+        "fontSize": "13sp",
+        "lineHeight": "20sp",
+        "fontWeight": 500
+      },
+      "$extensions": {
+        "too.platform": {
+          "komputer": {
+            "fontSize": "12px"
+          }
+        }
+      }
+    }
+  },
+  "space": {
+    "od-0": {
+      "$type": "dimension",
+      "$value": "0px"
+    },
+    "od-05": {
+      "$type": "dimension",
+      "$value": "2px"
+    },
+    "od-1": {
+      "$type": "dimension",
+      "$value": "4px"
+    },
+    "od-2": {
+      "$type": "dimension",
+      "$value": "8px"
+    },
+    "od-3": {
+      "$type": "dimension",
+      "$value": "12px"
+    },
+    "od-4": {
+      "$type": "dimension",
+      "$value": "16px"
+    },
+    "od-5": {
+      "$type": "dimension",
+      "$value": "20px"
+    },
+    "od-6": {
+      "$type": "dimension",
+      "$value": "24px"
+    },
+    "od-8": {
+      "$type": "dimension",
+      "$value": "32px"
+    },
+    "od-10": {
+      "$type": "dimension",
+      "$value": "40px"
+    },
+    "od-12": {
+      "$type": "dimension",
+      "$value": "48px"
+    },
+    "od-16": {
+      "$type": "dimension",
+      "$value": "64px"
+    }
+  },
+  "size": {
+    "$type": "dimension",
+    "dotyk-min": {
+      "$value": "48px",
+      "$description": "cel dotyku, telefon (dp)"
+    },
+    "wskaznik-min": {
+      "$value": "32px",
+      "$description": "cel wskaźnika, komputer"
+    },
+    "pasek-telefon": {
+      "$value": "56px"
+    },
+    "pasek-monitor": {
+      "$value": "48px"
+    },
+    "panel-rozszerzenia": {
+      "$value": "360px"
+    },
+    "dymek": {
+      "$value": "320px"
+    },
+    "okno-krawedz": {
+      "$value": "420px"
+    },
+    "ikona": {
+      "$value": "24px"
+    }
+  },
+  "radius": {
+    "xs": {
+      "$type": "dimension",
+      "$value": "6px"
+    },
+    "sm": {
+      "$type": "dimension",
+      "$value": "10px"
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": "14px"
+    },
+    "lg": {
+      "$type": "dimension",
+      "$value": "20px"
+    },
+    "xl": {
+      "$type": "dimension",
+      "$value": "28px"
+    },
+    "pelny": {
+      "$type": "dimension",
+      "$value": "9999px"
+    }
+  },
+  "shadow": {
+    "1": {
+      "$type": "shadow",
+      "$value": {
+        "color": "rgba(24,35,59,.08)",
+        "offsetX": "0px",
+        "offsetY": "1px",
+        "blur": "2px",
+        "spread": "0px"
+      },
+      "$extensions": {
+        "too.mode": {
+          "dark": "0 1px 2px rgba(5,8,16,.45)"
+        },
+        "too.css": "0 1px 2px rgba(24,35,59,.08)"
+      }
+    },
+    "2": {
+      "$type": "shadow",
+      "$value": {
+        "color": "rgba(24,35,59,.10)",
+        "offsetX": "0px",
+        "offsetY": "4px",
+        "blur": "12px",
+        "spread": "0px"
+      },
+      "$extensions": {
+        "too.mode": {
+          "dark": "0 4px 14px rgba(5,8,16,.50)"
+        },
+        "too.css": "0 4px 12px rgba(24,35,59,.10)"
+      }
+    },
+    "3": {
+      "$type": "shadow",
+      "$value": {
+        "color": "rgba(24,35,59,.16)",
+        "offsetX": "0px",
+        "offsetY": "14px",
+        "blur": "36px",
+        "spread": "0px"
+      },
+      "$extensions": {
+        "too.mode": {
+          "dark": "0 16px 40px rgba(5,8,16,.60)"
+        },
+        "too.css": "0 14px 36px rgba(24,35,59,.16)"
+      }
+    },
+    "okno": {
+      "$type": "shadow",
+      "$value": {
+        "color": "rgba(24,35,59,.20)",
+        "offsetX": "0px",
+        "offsetY": "22px",
+        "blur": "48px",
+        "spread": "0px"
+      },
+      "$extensions": {
+        "too.mode": {
+          "dark": "0 22px 52px rgba(5,8,16,.65)"
+        },
+        "too.css": "0 22px 48px rgba(24,35,59,.20)"
+      }
+    }
+  },
+  "motion": {
+    "duration": {
+      "$type": "duration",
+      "natychmiast": {
+        "$value": "90ms"
+      },
+      "krotki": {
+        "$value": "140ms"
+      },
+      "zwykly": {
+        "$value": "240ms"
+      },
+      "dlugi": {
+        "$value": "360ms"
+      },
+      "oddech": {
+        "$value": "1800ms"
+      }
+    },
+    "easing": {
+      "$type": "cubicBezier",
+      "standard": {
+        "$value": [
+          0.2,
+          0.7,
+          0.2,
+          1
+        ]
+      },
+      "wyjscie": {
+        "$value": [
+          0.1,
+          0.6,
+          0.3,
+          1
+        ]
+      },
+      "wejscie": {
+        "$value": [
+          0.4,
+          0,
+          1,
+          1
+        ]
+      },
+      "sprezyna": {
+        "$value": [
+          0.34,
+          1.4,
+          0.5,
+          1
+        ]
+      }
+    }
+  },
+  "z": {
+    "$type": "number",
+    "baza": {
+      "$value": 0
+    },
+    "przyklejony": {
+      "$value": 10
+    },
+    "szuflada": {
+      "$value": 20
+    },
+    "nakladka": {
+      "$value": 30
+    },
+    "modal": {
+      "$value": 40
+    },
+    "toast": {
+      "$value": 50
+    },
+    "przybornik": {
+      "$value": 60
+    },
+    "pomocnik": {
+      "$value": 70
+    }
+  }
+}

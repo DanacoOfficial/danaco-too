@@ -1,0 +1,18 @@
+# ADR-1 — Android: natywnie (Kotlin + Jetpack Compose)
+
+Status: przyjęta (rekomendacja planu, PC1 §C2). Data: 2026-10-14. Podpisano: Danaco Official.
+
+## Kontekst
+
+Aplikacja musi działać w tle i na poziomie systemu: odbiór powiadomień, SMS, połączenia, nakładka, usługa dostępności, usługa pierwszoplanowa, słowo aktywujące, klucze sprzętowe. Opcje: A — natywnie Kotlin + Compose; B — Capacitor 8 (WebView) z modułami Kotlin; C — Flutter.
+
+## Decyzja
+
+Natywnie (A): cała logika systemowa i interfejs w jednym zestawie narzędzi; WebView tylko tam, gdzie treść jest HTML (nie przewiduje się). minSdk 34, targetSdk 36 (compileSdk 36). Zestaw: AGP 9.1.0, Kotlin 2.4.0 z wtyczką Compose, BOM Compose 2026.09.00 (zgodność Gradle 9.8.0 z AGP do sprawdzenia pierwszą budową próbną).
+
+## Skutki
+
+- Brak współdzielenia komponentów interfejsu z Windows i rozszerzeniem; współdzielone są kontrakt (ADR-5), tokeny wyglądu i klient protokołu (pakiet Kotlin).
+- Compose w nakładce wymaga własnych właścicieli cyklu życia (`ComposeView` w `WindowManager`).
+- Dwa języki interfejsu (Compose, TypeScript).
+- Wymagania systemowe (powiadomienia, SMS, połączenia, nakładka, mikrofon w tle, Keystore/StrongBox) mają opisane mechanizmy i uprawnienia w PC1 §C2; wybór biblioteki słowa aktywującego rozstrzyga pomiar na telefonie.

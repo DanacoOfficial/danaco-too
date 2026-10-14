@@ -1,0 +1,32 @@
+# Regeneracja kontraktu i tokenów
+
+Wytwory generatorów nigdy nie są edytowane ręcznie (ADR-5). Podpisano: Danaco Official.
+
+## Kontrakt
+
+1. Zmień `contracts/contract.json` (jedyne źródło). Zmiana dodająca → podnieś MINOR w `contractVersion`; łamiąca → MAJOR z okresem przejściowym.
+2. Uruchom generator (Node ≥ 26, bez zależności):
+
+   ```bash
+   node contracts/generate/generate.mjs
+   ```
+
+   Zapisuje: `packages/typescript/contract/`, `packages/kotlin/contract/`, `packages/python/danaco_too_contract/`, `apps/windows/src-tauri/src/contract.rs`.
+3. Sprawdź: `git status` pokazuje tylko oczekiwane wytwory; `git diff --exit-code packages/ apps/windows/src-tauri/src/contract.rs` po ponownym uruchomieniu generatora daje kod 0.
+4. Zacommituj `contract.json` razem z wytworami.
+
+## Tokeny wyglądu
+
+```bash
+node tools/generate-tokens.mjs
+```
+
+Źródło: `contracts/design-tokens.json` (kopia `too-tokeny.json` z makiet fazy projektowej, PC2). Wytwory: `packages/typescript/design-tokens/dist/too.css` (zmienne `--too-*`, jasny `:root`, ciemny `[data-theme=dark]`) i `packages/kotlin/design-tokens/Theme.kt`.
+
+## Test świeżości
+
+`tools/check-freshness.sh` (wywoływany przez `tools/ladder.sh fast` i hook `pre-commit`) generuje wytwory do katalogu tymczasowego i porównuje je z repozytorium; nie zmienia drzewa roboczego. Kod ≠ 0 oznacza, że `contract.json` albo wytwór zmieniono bez generatora — uruchom polecenia powyżej i zacommituj wynik.
+
+## Gdy generator zgłasza „Nadmiarowy plik”
+
+W katalogu wytworów został plik, którego generator już nie emituje. Usuń go przez `rm` (kosz) i uruchom generator ponownie.
