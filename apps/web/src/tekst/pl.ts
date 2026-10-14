@@ -767,6 +767,7 @@ const ZRODLO = {
       niedostepneTytul: 'Danaco Too — potwierdzenie',
       niedostepne: 'Windows Hello nie jest skonfigurowane na tym komputerze, dlatego operację na kluczu trzeba potwierdzić w tym oknie.\n\n{powod}\n\nKontynuować?',
       odmowa: 'Operacja na kluczu zabezpieczeń nie została potwierdzona.',
+      odmowaOpis: 'Spróbuj ponownie i potwierdź operację w oknie Windows Hello albo w oknie potwierdzenia.',
       metodaHello: 'Windows Hello',
       metodaOkno: 'okno potwierdzenia (Windows Hello niedostępne)',
     },

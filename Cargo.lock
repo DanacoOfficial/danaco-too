@@ -788,6 +788,9 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-single-instance",
  "ureq",
+ "webview2-com",
+ "windows",
+ "windows-future",
  "windows-sys 0.59.0",
 ]
 

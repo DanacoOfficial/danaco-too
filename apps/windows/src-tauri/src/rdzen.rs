@@ -28,19 +28,44 @@ pub fn zadanie(
     device_id: &str,
     czas: u64,
 ) -> Result<Odpowiedz, String> {
+    zadanie_bajtowe(adres, metoda, cel, cialo.map(str::as_bytes), "application/json", sklad, device_id, czas)
+}
+
+/// Typy ciała binarnego dozwolone dla rdzenia: nagrania mowy (voice.stt, `POST /api/glos/rozpoznaj`).
+pub fn typ_nagrania(mime: &str) -> Result<&'static str, String> {
+    match mime.split(';').next().unwrap_or("").trim() {
+        "audio/webm" => Ok("audio/webm"),
+        "audio/ogg" => Ok("audio/ogg"),
+        _ => Err("Nieobsługiwany format nagrania (dozwolone audio/webm i audio/ogg)".into()),
+    }
+}
+
+/// Żądanie z ciałem dowolnych bajtów (podpis Ed25519 nad skrótem SHA-256 bajtów — ADR-12).
+#[allow(clippy::too_many_arguments)]
+pub fn zadanie_bajtowe(
+    adres: &str,
+    metoda: &str,
+    cel: &str,
+    cialo: Option<&[u8]>,
+    typ: &str,
+    sklad: &SkladKlucza,
+    device_id: &str,
+    czas: u64,
+) -> Result<Odpowiedz, String> {
     let cel = cel_zadania(cel)?;
-    let bajty = cialo.unwrap_or("").as_bytes();
+    let bajty = cialo.unwrap_or(&[]);
     let nonce = podpis::nowy_nonce();
     let tekst = podpis::tekst_zadania(metoda, cel, bajty, czas, &nonce, device_id);
     let sygnatura = sklad.podpisz(&tekst)?;
-    let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(20)).build();
+    let limit = if typ.starts_with("audio/") { 45 } else { 20 }; // rozpoznanie mowy trwa dłużej niż zwykłe żądanie
+    let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(limit)).build();
     let zadanie = agent
         .request(&metoda.to_uppercase(), &format!("{adres}{cel}"))
         .set("X-Too-Device", device_id)
         .set("X-Too-Timestamp", &czas.to_string())
         .set("X-Too-Nonce", &nonce)
         .set("X-Too-Signature", &sygnatura)
-        .set("Content-Type", "application/json");
+        .set("Content-Type", typ);
     let wynik = if cialo.is_some() { zadanie.send_bytes(bajty) } else { zadanie.call() };
     match wynik {
         Ok(o) => Ok(Odpowiedz { status: o.status(), body: o.into_string().map_err(|e| e.to_string())? }),
@@ -76,5 +101,12 @@ mod testy {
         assert!(cel_zadania("/ws").is_err());
         assert!(cel_zadania("/api/../x").is_err());
         assert!(cel_zadania("http://obcy/api/x").is_err());
+    }
+
+    #[test]
+    fn typy_nagran() {
+        assert_eq!(typ_nagrania("audio/webm;codecs=opus").unwrap(), "audio/webm");
+        assert_eq!(typ_nagrania("audio/ogg").unwrap(), "audio/ogg");
+        assert!(typ_nagrania("application/json").is_err());
     }
 }

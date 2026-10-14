@@ -46,7 +46,8 @@ for (const cel of ['chromium', 'firefox']) {
       assert.ok(!kod.includes('__tooE2E') && !kod.includes('__tooPanelE2E'), `${plik}: haczyk E2E w paczce`);
       assert.ok(!kod.includes('127.0.0.1'), `${plik}: adres atrapy w paczce`);
       assert.ok(!/\beval\(|new Function\(/.test(kod), `${plik}: eval`);
-      assert.ok(!kod.includes('innerHTML'), `${plik}: innerHTML`);
+      // dozwolone tylko czyszczenie (innerHTML = "" z walidacji pól klienta webowego) — bez wstawiania znaczników
+      assert.ok(!kod.replace(/innerHTML\s*=\s*""/g, '').includes('innerHTML'), `${plik}: innerHTML`);
     }
   });
 }

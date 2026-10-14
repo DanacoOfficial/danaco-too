@@ -33,12 +33,41 @@ async function odpowiedz(rozmowa, tekst) {
   const fragmenty = ['Dzień ', 'dobry, ', 'oto ', 'odpowiedź ', 'na: ', tekst.slice(0, 40)];
   for (const [i, f] of fragmenty.entries()) { await new Promise((r) => setTimeout(r, 250)); rozsylaj('chat.chunk', { conversationId: rozmowa, index: i, text: f }); }
   rozsylaj('chat.end', { conversationId: rozmowa, reason: 'complete', chunks: fragmenty.length });
+  // odpowiedź także w historii (pomocnik bez WS odczytuje ją z GET …/wiadomosci)
+  (wiadomosci[rozmowa] ??= []).push({ messageId: crypto.randomUUID(), seq: 10, role: 'assistant', text: fragmenty.join(''), status: 'complete', createdAt: now() });
 }
+
+const surowe = (req) => new Promise((ok) => { const k = []; req.on('data', (c) => k.push(c)); req.on('end', () => ok(Buffer.concat(k))); });
+
+/** WAV PCM 16-bit mono: krótki ton (atrapa syntezy mowy; prawdziwy rdzeń zwraca Ogg/Opus). */
+function wav(sekundy = 1.2, czestotliwosc = 24_000) {
+  const n = Math.round(sekundy * czestotliwosc);
+  const d = Buffer.alloc(44 + n * 2);
+  d.write('RIFF', 0); d.writeUInt32LE(36 + n * 2, 4); d.write('WAVEfmt ', 8); d.writeUInt32LE(16, 16); d.writeUInt16LE(1, 20); d.writeUInt16LE(1, 22);
+  d.writeUInt32LE(czestotliwosc, 24); d.writeUInt32LE(czestotliwosc * 2, 28); d.writeUInt16LE(2, 32); d.writeUInt16LE(16, 34); d.write('data', 36); d.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) d.writeInt16LE(Math.round(6000 * Math.sin((2 * Math.PI * 330 * i) / czestotliwosc)), 44 + i * 2);
+  return d;
+}
+/** Dziennik żądań głosu (sprawdzany w próbie na maszynie Windows): GET /__glos. */
+const zadaniaGlosu = [];
 
 const serwer = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
   if (p === '/api/zdrowie') return json(res, 200, { status: 'ok', version: '0.2.0', sha: 'mock' });
+  if (p === '/__glos') return json(res, 200, { items: zadaniaGlosu });
+  if (p === '/api/glos/rozpoznaj' && req.method === 'POST') {
+    const audio = await surowe(req);
+    zadaniaGlosu.push({ trasa: 'voice.stt', kodek: url.searchParams.get('kodek'), czestotliwosc: url.searchParams.get('czestotliwosc'), typ: req.headers['content-type'], bajty: audio.length, podpis: Boolean(req.headers['x-too-signature']), poczatek: audio.subarray(0, 4).toString('hex') });
+    if (audio.length === 0) return json(res, 400, { code: 'E_BAD_REQUEST', message: 'Puste nagranie.', status: 'error' });
+    return json(res, 200, { text: 'Jaka jest pogoda w Warszawie?', language: 'pl-PL', segments: 1, confidence: 0.92 });
+  }
+  if (p === '/api/glos/mow' && req.method === 'POST') {
+    const c = await czytaj(req);
+    zadaniaGlosu.push({ trasa: 'voice.tts', znaki: String(c.text ?? '').length, tekst: String(c.text ?? '').slice(0, 80) });
+    const d = wav();
+    return json(res, 200, { audio: d.toString('base64'), mimeType: 'audio/wav', bytes: d.length });
+  }
   if (p === '/api/urzadzenia/rejestracja' && req.method === 'POST') {
     const c = await czytaj(req);
     if (c.pairingCode === 'ZLYKOD0000' || !c.pairingCode) return json(res, 403, { code: 'E_PAIRING_CODE_INVALID', message: 'Kod rejestracji jest nieprawidłowy lub został już użyty.', status: 'error' });

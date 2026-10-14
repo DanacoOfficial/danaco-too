@@ -1,5 +1,6 @@
-//! Ustawienia lokalne aplikacji (adres rdzenia). Bez sekretów — tożsamość urządzenia jest w Menedżerze poświadczeń (`klucz.rs`).
+//! Ustawienia lokalne aplikacji (adres rdzenia, przybornik krawędzi). Bez sekretów — tożsamość urządzenia jest w Menedżerze poświadczeń (`klucz.rs`).
 
+use crate::przybornik::UstawieniaPrzybornika;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -11,6 +12,8 @@ pub const DOMYSLNY_RDZEN: &str = "https://too.danaco-group.pl";
 pub struct Ustawienia {
     #[serde(default = "domyslny_rdzen")]
     pub core_url: String,
+    #[serde(default)]
+    pub przybornik: UstawieniaPrzybornika,
 }
 
 fn domyslny_rdzen() -> String {
@@ -19,7 +22,7 @@ fn domyslny_rdzen() -> String {
 
 impl Default for Ustawienia {
     fn default() -> Self {
-        Self { core_url: domyslny_rdzen() }
+        Self { core_url: domyslny_rdzen(), przybornik: UstawieniaPrzybornika::default() }
     }
 }
 
@@ -69,7 +72,7 @@ mod testy {
     fn zapis_i_odczyt() {
         let k = std::env::temp_dir().join(format!("too-ust-{}", std::process::id()));
         let p = k.join("u.json");
-        let u = Ustawienia { core_url: "http://a:1".into() };
+        let u = Ustawienia { core_url: "http://a:1".into(), ..Default::default() };
         zapisz(&p, &u).unwrap();
         assert_eq!(wczytaj(&p), u);
         assert_eq!(wczytaj(&k.join("brak.json")).core_url, DOMYSLNY_RDZEN);
