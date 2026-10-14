@@ -7,8 +7,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from danaco_too_core import __version__
-from danaco_too_core import wersja as modul_wersji
+from danaco_too import __version__
+from danaco_too import wersja as modul_wersji
 
 PYPROJECT = Path(__file__).resolve().parents[1] / "pyproject.toml"
 
@@ -17,7 +17,7 @@ class TestWersja(unittest.TestCase):
     def test_wersja_zgodna_z_pyproject(self) -> None:
         projekt = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]
         self.assertEqual(__version__, projekt["version"])
-        self.assertEqual(modul_wersji.WERSJA, "0.1.0")
+        self.assertEqual(modul_wersji.WERSJA, "0.2.0")
 
     def test_skrot_z_zmiennej_srodowiska(self) -> None:
         modul_wersji.skrot_git.cache_clear()

@@ -3,15 +3,15 @@
 import unittest
 
 try:
-    from danaco_too_core.aplikacja import utworz_aplikacje
+    from danaco_too.aplikacja import utworz_aplikacje
     from starlette.testclient import TestClient
 
     BRAK_STARLETTE = None
-except (ImportError, RuntimeError) as blad:  # np. brak starlette albo httpx
+except (ImportError, RuntimeError) as blad:  # np. brak starlette, httpx, asyncpg albo cryptography
     BRAK_STARLETTE = blad
 
 
-@unittest.skipIf(BRAK_STARLETTE is not None, f"brak Starlette/httpx: {BRAK_STARLETTE}")
+@unittest.skipIf(BRAK_STARLETTE is not None, f"brak zależności rdzenia: {BRAK_STARLETTE}")
 class TestZdrowie(unittest.TestCase):
     def setUp(self) -> None:
         self.klient = TestClient(utworz_aplikacje())
@@ -27,13 +27,22 @@ class TestZdrowie(unittest.TestCase):
 
     def test_zdrowie_zwraca_wersje(self) -> None:
         dane = self.klient.get("/api/zdrowie").json()
-        self.assertEqual(dane["version"], "0.1.0")
+        self.assertEqual(dane["version"], "0.2.0")
 
-    def test_nieznana_sciezka_zwraca_404(self) -> None:
-        self.assertEqual(self.klient.get("/api/nie-ma").status_code, 404)
+    def test_nieznana_sciezka_zwraca_404_w_formacie_bledu(self) -> None:
+        odpowiedz = self.klient.get("/api/nie-ma")
+        self.assertEqual(odpowiedz.status_code, 404)
+        self.assertEqual(odpowiedz.json()["code"], "E_NOT_FOUND")
 
     def test_zdrowie_tylko_get(self) -> None:
         self.assertEqual(self.klient.post("/api/zdrowie").status_code, 405)
+
+    def test_bez_bazy_trasy_api_zwracaja_503(self) -> None:
+        """Bez skonfigurowanej bazy rdzeń odpowiada na zdrowie, a trasy domenowe zgłaszają brak bazy."""
+        with self.klient as klient:
+            odpowiedz = klient.get("/api/rozmowy")
+        self.assertEqual(odpowiedz.status_code, 503)
+        self.assertEqual(odpowiedz.json()["code"], "E_DATABASE_UNAVAILABLE")
 
 
 if __name__ == "__main__":

@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from danaco_too_core.config import wczytaj_konfiguracje
-from danaco_too_core.dziennik import FormaterJson
+from danaco_too.config import wczytaj_konfiguracje, wczytaj_plik_env
+from danaco_too.dziennik import FormaterJson
 
 
 class TestKonfiguracja(unittest.TestCase):
@@ -15,6 +15,12 @@ class TestKonfiguracja(unittest.TestCase):
         konfiguracja = wczytaj_konfiguracje({})
         self.assertEqual(konfiguracja.host, "127.0.0.1")
         self.assertEqual(konfiguracja.port, 18481)
+        self.assertEqual(konfiguracja.vector_dim, 1024)
+        self.assertEqual(konfiguracja.default_autonomy, 1)
+        self.assertFalse(konfiguracja.baza_skonfigurowana)
+        self.assertEqual(konfiguracja.pg_polaczenie(), {})
+        self.assertEqual(konfiguracja.model_mode, "off")
+        self.assertEqual(konfiguracja.agents_mode, "off")
 
     def test_zmienne_srodowiska_nadpisuja(self) -> None:
         konfiguracja = wczytaj_konfiguracje({"DANACO_TOO_PORT": "19000", "DANACO_TOO_HOST": "::1"})
@@ -30,6 +36,41 @@ class TestKonfiguracja(unittest.TestCase):
                 {"DANACO_TOO_CONFIG": str(plik), "DANACO_TOO_PORT": "19200"}
             )
             self.assertEqual(nadpisana.port, 19200)
+
+    def test_plik_environment_env(self) -> None:
+        with tempfile.TemporaryDirectory() as katalog:
+            plik = Path(katalog) / "environment.env"
+            plik.write_text(
+                "# komentarz\nDANACO_TOO_PG_HOST=/run/gniazdo\nDANACO_TOO_PG_PORT=\"5440\"\n"
+                "DANACO_TOO_VECTOR_DIM=768\nDANACO_TOO_DEFAULT_AUTONOMY=2\n"
+                "DANACO_TOO_MODEL_COMMAND=[\"/usr/bin/prog\", \"--x\"]\nNIE_NASZA=1\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(wczytaj_plik_env(plik)["DANACO_TOO_PG_PORT"], "5440")
+            konfiguracja = wczytaj_konfiguracje({"DANACO_TOO_ENV_FILE": str(plik)})
+            self.assertEqual(konfiguracja.pg_polaczenie()["host"], "/run/gniazdo")
+            self.assertEqual(konfiguracja.pg_polaczenie()["port"], 5440)
+            self.assertEqual((konfiguracja.vector_dim, konfiguracja.default_autonomy), (768, 2))
+            self.assertEqual(konfiguracja.model_command, ["/usr/bin/prog", "--x"])
+            # zmienna środowiska wygrywa z plikiem
+            nadpisana = wczytaj_konfiguracje({"DANACO_TOO_ENV_FILE": str(plik), "DANACO_TOO_VECTOR_DIM": "512"})
+            self.assertEqual(nadpisana.vector_dim, 512)
+
+    def test_niepoprawne_wartosci_sa_odrzucane(self) -> None:
+        for zmienne in (
+            {"DANACO_TOO_DEFAULT_AUTONOMY": "4"},
+            {"DANACO_TOO_VECTOR_DIM": "4000"},
+            {"DANACO_TOO_EMBEDDER": "gpt"},
+            {"DANACO_TOO_MODEL_MODE": "api"},
+            {"DANACO_TOO_NONCE_TTL_S": "100", "DANACO_TOO_SIGNATURE_WINDOW_S": "120"},
+        ):
+            with self.subTest(zmienne=zmienne), self.assertRaises(ValueError):
+                wczytaj_konfiguracje(zmienne)
+
+    def test_haslo_bazy_nie_wycieka_do_repr(self) -> None:
+        konfiguracja = wczytaj_konfiguracje({"DANACO_TOO_PG_HOST": "/x", "DANACO_TOO_PG_PASSWORD": "TAJNE-HASLO"})
+        self.assertNotIn("TAJNE-HASLO", repr(konfiguracja))
+        self.assertEqual(konfiguracja.pg_polaczenie()["password"], "TAJNE-HASLO")
 
 
 class TestDziennik(unittest.TestCase):
