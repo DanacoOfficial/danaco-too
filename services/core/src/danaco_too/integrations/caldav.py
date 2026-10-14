@@ -40,15 +40,18 @@ def _czas(wartosc: str, parametry: str, domyslna: ZoneInfo) -> tuple[datetime, b
     if "VALUE=DATE" in parametry and "T" not in wartosc:
         d = date(int(wartosc[0:4]), int(wartosc[4:6]), int(wartosc[6:8]))
         return datetime(d.year, d.month, d.day, tzinfo=domyslna), True
-    surowy = datetime.strptime(wartosc.rstrip("Z"), "%Y%m%dT%H%M%S")  # noqa: DTZ007 - strefa jest dodawana poniżej
+    skladniki = re.fullmatch(r"(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z?", wartosc)
+    if skladniki is None:
+        raise ValueError("nieobsługiwany format czasu iCalendar")
+    rok, miesiac, dzien, godzina, minuta, sekunda = (int(x) for x in skladniki.groups())
     if wartosc.endswith("Z"):
-        return surowy.replace(tzinfo=UTC), False
+        return datetime(rok, miesiac, dzien, godzina, minuta, sekunda, tzinfo=UTC), False
     tzid = re.search(r"TZID=([^;:]+)", parametry)
     try:
         strefa = ZoneInfo(tzid.group(1)) if tzid else domyslna
     except Exception:  # noqa: BLE001 - nieznana strefa: strefa domyślna
         strefa = domyslna
-    return surowy.replace(tzinfo=strefa), False
+    return datetime(rok, miesiac, dzien, godzina, minuta, sekunda, tzinfo=strefa), False
 
 
 def _czas_trwania(wartosc: str) -> timedelta:
