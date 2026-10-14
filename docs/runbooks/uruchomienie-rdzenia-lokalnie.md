@@ -7,7 +7,7 @@ uwierzytelnienia: [services/core/README.md](../../services/core/README.md). Podp
 
 - Python ≥ 3.13 (`requires-python` w `services/core/pyproject.toml`). Na danaco-server jest tylko 3.14 bez `pip` — instalację i testy
   rdzenia wykonuje się na nexusie (`uv`, Python 3.13), w katalogu tymczasowym `$TMPDIR`.
-- Zależności tylko w `.venv`: starlette, uvicorn, asyncpg, pydantic, cryptography, httpx (+ pytest, ruff, jsonschema do testów).
+- Zależności tylko w `.venv`: starlette, uvicorn, websockets (protokół WebSocket uvicorn), asyncpg, pydantic, cryptography, httpx (+ pytest, ruff, jsonschema do testów).
 - PostgreSQL 18 z pgvector 0.8.1 (rozszerzenie `vector` i `pg_trgm`). Do prób: klaster tymczasowy ze skilla `psql`
   (`scripts/klaster-probny.sh start KATALOG PORT --rozszerzenia`).
 

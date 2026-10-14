@@ -10,6 +10,8 @@ requires-python = ">=3.13"
 dependencies = [
     "starlette>=0.40",
     "uvicorn>=0.32",
+    # Biblioteka protokołu WebSocket dla uvicorn; bez niej /ws nie działa („No supported WebSocket library detected”).
+    "websockets>=13.0",
     "asyncpg>=0.30",
     "pydantic>=2.8",
     "cryptography>=43",
