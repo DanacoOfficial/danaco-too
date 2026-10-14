@@ -1,7 +1,7 @@
 // Sesja WebSocket z rdzeniem (ADR-6, ADR-12): wyzwanie → podpis → strumień, wznowienie od lastEventId, ponawianie.
 import type { Envelope } from '@danaco-too/contract';
 
-export type StanPolaczenia = 'laczenie' | 'uwierzytelnianie' | 'polaczono' | 'offline' | 'odwolane';
+export type StanPolaczenia = 'niesparowane' | 'laczenie' | 'uwierzytelnianie' | 'polaczono' | 'offline' | 'odwolane';
 
 export interface GniazdoLike {
   send(dane: string): void;

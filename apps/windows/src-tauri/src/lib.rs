@@ -70,6 +70,7 @@ fn przechwyc_zaznaczenie(app: &AppHandle) -> String {
 }
 
 fn pokaz_pomocnika(app: &AppHandle) {
+    dziennik(app, "pomocnik: start");
     let stan = app.state::<Arc<Stan>>();
     let tekst = przechwyc_zaznaczenie(app);
     *stan.zaznaczenie.lock().unwrap() = tekst.clone();
@@ -87,21 +88,43 @@ fn pokaz_pomocnika(app: &AppHandle) {
             .build()
         {
             Ok(o) => o,
-            Err(_) => return,
+            Err(e) => return dziennik(app, &format!("pomocnik: nie utworzono okna: {e}")),
         },
     };
-    let _ = okno.set_position(PhysicalPosition::new(x + 12, y + 16));
+    let (mut px, mut py) = (x + 12, y + 16);
+    if let (Ok(Some(m)), Ok(rozmiar)) = (app.monitor_from_point(x as f64, y as f64), okno.outer_size()) {
+        let (mp, mr) = (m.position(), m.size());
+        (px, py) = systemowe::dopasuj_do_monitora(
+            (px, py),
+            (rozmiar.width as i32, rozmiar.height as i32),
+            (mp.x, mp.y, mr.width as i32, mr.height as i32),
+        );
+    }
+    let _ = okno.set_position(PhysicalPosition::new(px, py));
     let _ = okno.show();
     let _ = okno.set_focus();
     let _ = okno.emit("pomocnik:zaznaczenie", tekst);
+    dziennik(app, "pomocnik: okno pokazane");
+}
+
+/// Dziennik techniczny aplikacji (bez treści zaznaczeń i wiadomości): `%LOCALAPPDATA%\pl.danaco.too.windows\logs\too.log`.
+fn dziennik(app: &AppHandle, wiersz: &str) {
+    use std::io::Write;
+    if let Ok(katalog) = app.path().app_log_dir() {
+        let _ = std::fs::create_dir_all(&katalog);
+        if let Ok(mut p) = std::fs::OpenOptions::new().create(true).append(true).open(katalog.join("too.log")) {
+            let _ = writeln!(p, "{} {wiersz}", podpis::czas_unix());
+        }
+    }
 }
 
 fn przelacz_przybornik(app: &AppHandle) {
+    dziennik(app, "przybornik: start");
     if let Some(o) = app.get_webview_window("przybornik") {
         let _ = o.close();
         return;
     }
-    let Ok(okno) = WebviewWindowBuilder::new(app, "przybornik", WebviewUrl::App("przybornik.html".into()))
+    let okno = match WebviewWindowBuilder::new(app, "przybornik", WebviewUrl::App("przybornik.html".into()))
         .title("Danaco Too — przybornik")
         .inner_size(64.0, 300.0)
         .decorations(false)
@@ -110,8 +133,9 @@ fn przelacz_przybornik(app: &AppHandle) {
         .resizable(false)
         .visible(false)
         .build()
-    else {
-        return;
+    {
+        Ok(o) => o,
+        Err(e) => return dziennik(app, &format!("przybornik: nie utworzono okna: {e}")),
     };
     // Prawa krawędź głównego monitora, środek wysokości.
     if let Ok(Some(m)) = app.primary_monitor() {

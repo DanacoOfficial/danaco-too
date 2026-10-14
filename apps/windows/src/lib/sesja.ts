@@ -35,6 +35,7 @@ export function uruchomSesje(
 export const api = new RdzenApi();
 
 export const ETYKIETY_STANU: Record<StanPolaczenia, string> = {
+  niesparowane: 'Niesparowane',
   laczenie: 'Łączenie…',
   uwierzytelnianie: 'Uwierzytelnianie…',
   polaczono: 'Połączono',

@@ -324,6 +324,7 @@ async function start(): Promise<void> {
   sesja?.stop();
   sesja = null;
   urzadzenie = await pobierzStan();
+  if (!urzadzenie.sparowane) stanPolaczenia = 'niesparowane';
   if (urzadzenie.sparowane && urzadzenie.coreUrl) {
     sesja = uruchomSesje(urzadzenie.coreUrl, naZdarzenie, naStan);
     try {
