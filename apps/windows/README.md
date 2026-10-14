@@ -34,14 +34,22 @@ interfejs dostaje uchwyt, a podpis wykonuje polecenie `podpisz_tekst`, które pr
 
 Najpierw WebSocket `wss://too.danaco-group.pl/ws` (podpisane wyzwanie), a gdy gniazdo nie dochodzi do gotowości — SSE
 `GET /api/zdarzenia` przez plugin `http` (strumień czytany fragmentami). Ta sama logika co w kliencie webowym.
+Stan 14.10.2026: Caddy produkcji nie przekazuje jeszcze `/ws` do rdzenia (odpowiada stroną SPA, kod 200), więc aplikacja
+pracuje na SSE; po dodaniu bloku `handle /ws*` (README klienta webowego) przejdzie na WebSocket bez zmian w kodzie.
+Pomocnik przy kursorze ma własny klient WS; gdy strumień nie dochodzi, odczytuje gotową odpowiedź z historii rozmowy
+(co 1,5 s, najwyżej 90 s).
 
 ## Natywne
 
-- Zasobnik: lewy klik otwiera okno; menu: Otwórz, Nowa rozmowa, Pomocnik, Przybornik, **Uruchamiaj przy logowaniu**
-  (autostart z `--ukryty` — start w zasobniku), Wstrzymaj skróty globalne, Ustawienia, Zakończ.
+- Zasobnik: lewy klik otwiera okno; menu: Otwórz okno, Nowa rozmowa, Pomocnik, Przybornik, **Uruchamiaj przy logowaniu**
+  (wartość „Danaco Too” w `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`: `"…\danaco-too-windows.exe" --ukryty` —
+  start w zasobniku, tylko bieżący użytkownik), Wstrzymaj skróty globalne, Ustawienia, Wyłącz awaryjnie.
 - Skróty: **Ctrl+Alt+Spacja** — pokaż / schowaj okno; **Ctrl+Spacja** — pomocnik przy kursorze z zaznaczonym tekstem.
 - Zamknięcie okna chowa je do zasobnika; druga instancja przywołuje okno (single-instance).
 - Powiadomienia systemowe: koniec odpowiedzi modelu, gdy okno jest w tle, oraz `notify.created` z rdzenia.
+- Zegar: przy starcie i co 10 minut aplikacja porównuje czas z nagłówkiem `Date` rdzenia i poprawia znaczniki czasu
+  podpisów (rdzeń odrzuca żądania spoza okna czasu; zegar Windows bywa przesunięty o strefę).
+- Okno główne mieści się w obszarze roboczym monitora (bez paska zadań).
 - Dziennik techniczny (bez treści rozmów i kluczy): `%LOCALAPPDATA%\pl.danaco.too.windows\logs\too.log`.
 
 ## Budowa i testy

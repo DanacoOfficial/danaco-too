@@ -26,10 +26,10 @@ pub fn zadanie(
     cialo: Option<&str>,
     sklad: &SkladKlucza,
     device_id: &str,
+    czas: u64,
 ) -> Result<Odpowiedz, String> {
     let cel = cel_zadania(cel)?;
     let bajty = cialo.unwrap_or("").as_bytes();
-    let czas = podpis::czas_unix();
     let nonce = podpis::nowy_nonce();
     let tekst = podpis::tekst_zadania(metoda, cel, bajty, czas, &nonce, device_id);
     let sygnatura = sklad.podpisz(&tekst)?;
@@ -63,7 +63,7 @@ pub fn rejestracja(adres: &str, kod: &str, nazwa: &str, sklad: &SkladKlucza) -> 
 }
 
 fn zadanie_rejestracji(adres: &str, cialo: &str, sklad: &SkladKlucza) -> Result<Odpowiedz, String> {
-    zadanie(adres, "POST", "/api/urzadzenia/rejestracja", Some(cialo), sklad, podpis::REJESTRACJA)
+    zadanie(adres, "POST", "/api/urzadzenia/rejestracja", Some(cialo), sklad, podpis::REJESTRACJA, podpis::czas_unix())
 }
 
 #[cfg(test)]

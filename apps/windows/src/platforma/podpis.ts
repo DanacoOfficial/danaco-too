@@ -5,6 +5,7 @@
 // Pozostałe funkcje (teksty do podpisu, kanoniczny JSON, odcisk) pochodzą bez zmian z klienta webowego.
 import { invoke } from '@tauri-apps/api/core';
 import { losowyNonce, sha256Hex } from '../../../web/src/core/kodowanie.ts';
+import { czasRdzenia } from './czas.ts';
 import {
   IDENTYFIKATOR_REJESTRACJI, kanonicznyJson, tekstPotwierdzenia, tekstZadania,
   type MetodaPotwierdzenia, type NaglowkiPodpisu, type ParaKluczy, type Potwierdzenie,
@@ -44,7 +45,7 @@ export async function naglowkiPodpisu(
   cel: string,
   cialo: string,
   deviceId: string,
-  czas: number = Math.floor(Date.now() / 1000),
+  czas: number = czasRdzenia(),
   nonce: string = losowyNonce(),
 ): Promise<NaglowkiPodpisu> {
   const skrot = await sha256Hex(cialo);
@@ -60,7 +61,7 @@ export async function zlozPotwierdzenie(
   akcja: string,
   cialoBezPotwierdzenia: Record<string, unknown>,
   metoda: MetodaPotwierdzenia,
-  czas: number = Math.floor(Date.now() / 1000),
+  czas: number = czasRdzenia(),
 ): Promise<Potwierdzenie> {
   const skrot = await sha256Hex(kanonicznyJson(cialoBezPotwierdzenia));
   return { method: metoda, signedAt: czas, signature: await podpisz(prywatny, tekstPotwierdzenia(deviceId, akcja, skrot, czas)) };

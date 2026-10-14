@@ -12,7 +12,7 @@ import { zastosujWyglad } from '../../web/src/ui/motyw.ts';
 import type { GniazdoWs } from '../../web/src/core/ws.ts';
 import { KlientWindows } from './platforma/klient.ts';
 import { MagazynWindows } from './platforma/magazyn.ts';
-import { adresWsRdzenia, dziennik, fetchRdzenia, wczytajKonfiguracje, zainstalujFetch } from './platforma/natywny.ts';
+import { adresWsRdzenia, dziennik, fetchRdzenia, wczytajKonfiguracje, zainstalujFetch, zsynchronizujCzas } from './platforma/natywny.ts';
 import { zainstalujOkno } from './platforma/okno.ts';
 
 async function start(): Promise<void> {
@@ -21,6 +21,9 @@ async function start(): Promise<void> {
   const konfiguracja = await wczytajKonfiguracje();
   document.documentElement.dataset['platforma'] = 'windows';
   zainstalujFetch(konfiguracja.coreUrl);
+  // Poprawka zegara przed pierwszym podpisanym żądaniem (rdzeń odrzuca znaczniki czasu spoza okna), potem co 10 minut.
+  await zsynchronizujCzas(konfiguracja.coreUrl);
+  window.setInterval(() => void zsynchronizujCzas(konfiguracja.coreUrl), 600_000);
   zastosujWyglad();
   zarejestrujKomponenty();
   const adresWs = adresWsRdzenia(konfiguracja.coreUrl);

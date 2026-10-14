@@ -3,6 +3,7 @@
 //! i tożsamość urządzenia (klucz Ed25519 + deviceId) w Menedżerze poświadczeń Windows.
 //! Typy kontraktu są generowane (`contract.rs`) — nie edytuj ich ręcznie.
 
+pub mod autostart;
 pub mod contract;
 pub mod klucz;
 pub mod podpis;
@@ -13,12 +14,11 @@ pub mod ustawienia;
 use klucz::{SkladKlucza, TozsamoscPubliczna, Zgoda, ZgodaAtrapa};
 use serde::Serialize;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::menu::{CheckMenuItem, MenuBuilder, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindowBuilder, Wry};
-use tauri_plugin_autostart::{MacosLauncher, ManagerExt as _};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
@@ -31,6 +31,8 @@ pub struct Stan {
     zaznaczenie: Mutex<String>,
     zgoda: Box<dyn Zgoda>,
     skrot_wstrzymany: AtomicBool,
+    /// Poprawka zegara wobec rdzenia (s) dla podpisów żądań wykonywanych w Rust (pomocnik).
+    przesuniecie_zegara: AtomicI64,
     pozycja_autostartu: Mutex<Option<CheckMenuItem<Wry>>>,
 }
 
@@ -66,10 +68,31 @@ fn skrot_okna() -> Shortcut {
     Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::Space)
 }
 
+/// Okno główne mieści się w obszarze roboczym monitora (bez paska zadań) i jest w nim wyśrodkowane — na małych ekranach
+/// domyślne 1200 × 800 wchodziłoby pod pasek zadań i zasłaniało pole wiadomości.
+fn dopasuj_okno_do_ekranu(okno: &tauri::WebviewWindow) {
+    if let (Ok(Some(monitor)), Ok(rozmiar)) = (okno.current_monitor(), okno.outer_size()) {
+        let obszar = monitor.work_area();
+        let (w, h) = (rozmiar.width.min(obszar.size.width), rozmiar.height.min(obszar.size.height));
+        if (w, h) != (rozmiar.width, rozmiar.height) {
+            let _ = okno.set_size(tauri::PhysicalSize::new(w, h));
+        }
+        let x = obszar.position.x + (obszar.size.width as i32 - w as i32) / 2;
+        let y = obszar.position.y + (obszar.size.height as i32 - h as i32) / 2;
+        let _ = okno.set_position(PhysicalPosition::new(x, y));
+    }
+}
+
+static OKNO_DOPASOWANE: AtomicBool = AtomicBool::new(false);
+
 fn pokaz_okno_glowne(app: &AppHandle) {
     if let Some(o) = app.get_webview_window("main") {
         let _ = o.show();
         let _ = o.unminimize();
+        // Rozmiar i położenie poprawiane po pierwszym pokazaniu (zmiana rozmiaru ukrytego okna przed show blokowała jego pokazanie).
+        if !OKNO_DOPASOWANE.swap(true, Ordering::SeqCst) {
+            dopasuj_okno_do_ekranu(&o);
+        }
         let _ = o.set_focus();
     }
 }
@@ -180,10 +203,7 @@ fn przelacz_przybornik(app: &AppHandle) {
 }
 
 fn ustaw_autostart(app: &AppHandle, wlaczony: bool) -> Result<bool, String> {
-    let a = app.autolaunch();
-    let wynik = if wlaczony { a.enable() } else { a.disable() };
-    wynik.map_err(|e| e.to_string())?;
-    let teraz = a.is_enabled().unwrap_or(wlaczony);
+    let teraz = autostart::ustaw(wlaczony)?;
     if let Some(p) = app.state::<Arc<Stan>>().pozycja_autostartu.lock().unwrap().as_ref() {
         let _ = p.set_checked(teraz);
     }
@@ -287,7 +307,8 @@ async fn rdzen_zadanie(stan: Wspolny<'_>, metoda: String, cel: String, cialo: Op
     tauri::async_runtime::spawn_blocking(move || {
         let adres = stan.ustawienia.lock().unwrap().core_url.clone();
         let id = stan.sklad.device_id().ok_or("Urządzenie nie jest sparowane z rdzeniem")?;
-        let o = rdzen::zadanie(&adres, &metoda, &cel, cialo.as_deref(), &stan.sklad, &id)?;
+        let czas = podpis::czas_unix().saturating_add_signed(stan.przesuniecie_zegara.load(Ordering::Relaxed));
+        let o = rdzen::zadanie(&adres, &metoda, &cel, cialo.as_deref(), &stan.sklad, &id, czas)?;
         Ok(WynikHttp { status: o.status, body: o.body })
     })
     .await
@@ -300,6 +321,12 @@ fn rdzen_podpisz_wyzwanie(stan: Wspolny<'_>, nonce: String) -> Result<(String, S
     let id = stan.sklad.device_id().ok_or("Urządzenie nie jest sparowane")?;
     let podpis = stan.sklad.podpisz(&podpis::tekst_wyzwania(&nonce, &id))?;
     Ok((id, podpis))
+}
+
+/// Poprawka zegara wobec rdzenia ustalona przez interfejs z nagłówka Date (ograniczona do ±1 doby).
+#[tauri::command]
+fn ustaw_przesuniecie_zegara(stan: Wspolny<'_>, sekundy: i64) {
+    stan.przesuniecie_zegara.store(sekundy.clamp(-86_400, 86_400), Ordering::Relaxed);
 }
 
 #[tauri::command]
@@ -327,8 +354,8 @@ fn otworz_okno_glowne(app: AppHandle) {
 }
 
 #[tauri::command]
-fn autostart_stan(app: AppHandle) -> bool {
-    app.autolaunch().is_enabled().unwrap_or(false)
+fn autostart_stan() -> bool {
+    autostart::wlaczony()
 }
 
 #[tauri::command]
@@ -355,7 +382,6 @@ fn zapisz_w_dzienniku(app: AppHandle, wiersz: String) {
 pub fn run() {
     let skladnik = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| pokaz_okno_glowne(app)))
-        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--ukryty"])))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_http::init())
@@ -388,6 +414,7 @@ pub fn run() {
                 zaznaczenie: Mutex::new(String::new()),
                 zgoda: Box::new(ZgodaAtrapa),
                 skrot_wstrzymany: AtomicBool::new(false),
+                przesuniecie_zegara: AtomicI64::new(0),
                 pozycja_autostartu: Mutex::new(None),
             });
             app.manage(Arc::clone(&stan));
@@ -401,11 +428,11 @@ pub fn run() {
                 }
             }
 
-            let autostart = app.autolaunch().is_enabled().unwrap_or(false);
-            let pozycja_autostartu = CheckMenuItem::with_id(app, "autostart", "Uruchamiaj przy logowaniu", true, autostart, None::<&str>)?;
+            let autostart_wlaczony = autostart::wlaczony();
+            let pozycja_autostartu = CheckMenuItem::with_id(app, "autostart", "Uruchamiaj przy logowaniu", true, autostart_wlaczony, None::<&str>)?;
             let pozycja_skrotu = CheckMenuItem::with_id(app, "wstrzymaj", "Wstrzymaj skróty globalne", true, false, None::<&str>)?;
             let menu = MenuBuilder::new(app)
-                .item(&MenuItem::with_id(app, "otworz", format!("Otwórz Danaco Too\t{OPIS_SKROTU_OKNA}"), true, None::<&str>)?)
+                .item(&MenuItem::with_id(app, "otworz", format!("Otwórz okno\t{OPIS_SKROTU_OKNA}"), true, None::<&str>)?)
                 .item(&MenuItem::with_id(app, "nowa", "Nowa rozmowa", true, None::<&str>)?)
                 .item(&MenuItem::with_id(app, "pomocnik", format!("Pomocnik przy kursorze\t{OPIS_SKROTU_POMOCNIKA}"), true, None::<&str>)?)
                 .item(&MenuItem::with_id(app, "przybornik", "Przybornik krawędzi", true, None::<&str>)?)
@@ -414,7 +441,7 @@ pub fn run() {
                 .item(&pozycja_skrotu)
                 .item(&MenuItem::with_id(app, "ustawienia", "Ustawienia", true, None::<&str>)?)
                 .separator()
-                .item(&MenuItem::with_id(app, "wylacz", "Zakończ Danaco Too", true, None::<&str>)?)
+                .item(&MenuItem::with_id(app, "wylacz", "Wyłącz awaryjnie", true, None::<&str>)?)
                 .build()?;
             *stan.pozycja_autostartu.lock().unwrap() = Some(pozycja_autostartu);
             let mut tray = TrayIconBuilder::with_id("zasobnik")
@@ -436,7 +463,7 @@ pub fn run() {
                         std::thread::spawn(move || przelacz_przybornik(&app));
                     }
                     "autostart" => {
-                        let teraz = app.autolaunch().is_enabled().unwrap_or(false);
+                        let teraz = autostart::wlaczony();
                         if let Err(e) = ustaw_autostart(app, !teraz) {
                             dziennik(app, &format!("autostart: błąd {e}"));
                         }
@@ -465,7 +492,7 @@ pub fn run() {
             tray.build(app)?;
 
             // Okno startuje ukryte (bez błysku); start z autostartu (`--ukryty`) zostawia je w zasobniku.
-            if !std::env::args().any(|a| a == "--ukryty") {
+            if !std::env::args().any(|a| a == autostart::ARGUMENT_UKRYTY) {
                 pokaz_okno_glowne(&uchwyt);
             }
             Ok(())
@@ -489,6 +516,7 @@ pub fn run() {
             podpisz_tekst,
             rdzen_zadanie,
             rdzen_podpisz_wyzwanie,
+            ustaw_przesuniecie_zegara,
             zaznaczenie_biezace,
             zamknij_okno_pomocnicze,
             otworz_pomocnika,

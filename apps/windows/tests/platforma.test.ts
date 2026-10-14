@@ -76,3 +76,18 @@ describe('adresy rdzenia', () => {
     expect(adresWsRdzenia('https://too.danaco-group.pl')).toBe('wss://too.danaco-group.pl/ws');
   });
 });
+
+describe('poprawka zegara wobec rdzenia', async () => {
+  const { ustawZNaglowkaDate, czasRdzenia } = await import('../src/platforma/czas.ts');
+  it('zegar komputera 2 h do tyłu (zła strefa) — podpisy dostają czas rdzenia', () => {
+    const teraz = Date.now();
+    const serwer = new Date(teraz + 7_200_000).toUTCString();
+    expect(ustawZNaglowkaDate(serwer, teraz - 100, teraz + 100)).toBeGreaterThan(7_190);
+    expect(Math.abs(czasRdzenia() - (Math.floor(teraz / 1000) + 7_200))).toBeLessThan(3);
+  });
+  it('drobne różnice i brak nagłówka nie zmieniają czasu', () => {
+    const teraz = Date.now();
+    expect(ustawZNaglowkaDate(new Date(teraz + 2_000).toUTCString(), teraz, teraz)).toBe(0);
+    expect(ustawZNaglowkaDate(null, teraz, teraz)).toBe(0);
+  });
+});

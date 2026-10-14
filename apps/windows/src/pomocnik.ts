@@ -2,7 +2,7 @@
 import './styles.css';
 import type { ChatChunk, ChatEnd, Envelope } from '@danaco-too/contract';
 import { tooBlad } from './komponenty/too-elementy';
-import { pustaRozmowa, zastosujFragment, zastosujKoniec, type StanRozmowy } from './lib/czat';
+import { pustaRozmowa, zastosujFragment, zastosujKoniec, zHistorii, type StanRozmowy } from './lib/czat';
 import { el } from './lib/dom';
 import { wywolaj } from './lib/most';
 import { api, pobierzStan, uruchomSesje } from './lib/sesja';
@@ -40,6 +40,28 @@ function naZdarzenie(k: Envelope): void {
   odswiezWynik();
 }
 
+const przerwa = (ms: number): Promise<void> => new Promise((r) => window.setTimeout(r, ms));
+
+// Zapas, gdy gniazdo WS nie dostarcza strumienia (np. proxy bez /ws): odpowiedź z historii rozmowy co 1,5 s, najwyżej 90 s.
+async function dociagnijZHistorii(id: string): Promise<void> {
+  for (let proba = 0; proba < 60; proba++) {
+    await przerwa(1500);
+    if (gotowe || rozmowa.id !== id) return;
+    if (rozmowa.wiadomosci.some((w) => w.rola === 'assistant' && w.tekst)) continue; // strumień WS już dochodzi
+    try {
+      const h = await api.historia(id);
+      if (h.items.some((m) => m.role === 'assistant' && m.text) && !gotowe && rozmowa.id === id) {
+        rozmowa = zHistorii(id, h.items);
+        gotowe = true;
+        odswiezWynik();
+        return;
+      }
+    } catch {
+      /* chwilowy błąd sieci — kolejna próba */
+    }
+  }
+}
+
 async function uruchom(d: Dzialanie): Promise<void> {
   const blad = document.getElementById('too-pomocnik-blad')!;
   blad.replaceChildren();
@@ -54,6 +76,7 @@ async function uruchom(d: Dzialanie): Promise<void> {
     gotowe = false;
     odswiezWynik();
     await api.wyslij(r.conversationId, polecenie, crypto.randomUUID());
+    void dociagnijZHistorii(r.conversationId);
   } catch (e) {
     blad.replaceChildren(tooBlad(e instanceof Error ? e.message : String(e)));
   }

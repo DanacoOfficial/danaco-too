@@ -2,6 +2,7 @@
 // gniazdo WebSocket do rdzenia, powiadomienia i dziennik techniczny.
 import { invoke } from '@tauri-apps/api/core';
 import { fetch as fetchTauri } from '@tauri-apps/plugin-http';
+import { ustawZNaglowkaDate } from './czas.ts';
 
 export interface Konfiguracja {
   coreUrl: string;
@@ -54,4 +55,18 @@ export function powiadom(tytul: string, tresc: string): void {
 /** Wiersz dziennika technicznego aplikacji (%LOCALAPPDATA%\pl.danaco.too.windows\logs\too.log) — bez treści rozmów. */
 export function dziennik(wiersz: string): void {
   void invoke('zapisz_w_dzienniku', { wiersz }).catch(() => undefined);
+}
+
+/** Porównuje zegar z rdzeniem (nagłówek Date z /api/zdrowie) i ustawia poprawkę czasu podpisów — w interfejsie i w Rust. */
+export async function zsynchronizujCzas(coreUrl: string): Promise<void> {
+  try {
+    const wyslano = Date.now();
+    const odpowiedz = await fetchTauri(`${coreUrl}/api/zdrowie`, { signal: AbortSignal.timeout(5_000) });
+    const odebrano = Date.now();
+    const przesuniecie = ustawZNaglowkaDate(odpowiedz.headers.get('date'), wyslano, odebrano);
+    await invoke('ustaw_przesuniecie_zegara', { sekundy: przesuniecie });
+    if (przesuniecie !== 0) dziennik(`zegar: przesunięcie wobec rdzenia ${przesuniecie} s`);
+  } catch {
+    /* brak sieci — podpisy z zegarem komputera; ponowienie przy następnej synchronizacji */
+  }
 }
