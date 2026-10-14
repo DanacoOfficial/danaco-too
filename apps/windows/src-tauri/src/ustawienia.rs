@@ -1,15 +1,26 @@
-//! Ustawienia lokalne aplikacji (adres rdzenia, identyfikator urządzenia). Bez sekretów.
+//! Ustawienia lokalne aplikacji (adres rdzenia). Bez sekretów — tożsamość urządzenia jest w Menedżerze poświadczeń (`klucz.rs`).
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+/// Rdzeń produkcyjny Danaco Too (ten sam host, z którego korzysta klient webowy).
+pub const DOMYSLNY_RDZEN: &str = "https://too.danaco-group.pl";
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Ustawienia {
-    #[serde(default)]
+    #[serde(default = "domyslny_rdzen")]
     pub core_url: String,
-    #[serde(default)]
-    pub device_id: Option<String>,
+}
+
+fn domyslny_rdzen() -> String {
+    DOMYSLNY_RDZEN.to_string()
+}
+
+impl Default for Ustawienia {
+    fn default() -> Self {
+        Self { core_url: domyslny_rdzen() }
+    }
 }
 
 /// Przyjmuje `http(s)://host[:port]` bez ścieżki; usuwa końcowy ukośnik.
@@ -58,10 +69,12 @@ mod testy {
     fn zapis_i_odczyt() {
         let k = std::env::temp_dir().join(format!("too-ust-{}", std::process::id()));
         let p = k.join("u.json");
-        let u = Ustawienia { core_url: "http://a:1".into(), device_id: Some("d".into()) };
+        let u = Ustawienia { core_url: "http://a:1".into() };
         zapisz(&p, &u).unwrap();
         assert_eq!(wczytaj(&p), u);
-        assert_eq!(wczytaj(&k.join("brak.json")), Ustawienia::default());
+        assert_eq!(wczytaj(&k.join("brak.json")).core_url, DOMYSLNY_RDZEN);
+        std::fs::write(k.join("stary.json"), r#"{"coreUrl":"http://b:2","deviceId":"x"}"#).unwrap();
+        assert_eq!(wczytaj(&k.join("stary.json")).core_url, "http://b:2");
         let _ = std::fs::remove_dir_all(k);
     }
 }

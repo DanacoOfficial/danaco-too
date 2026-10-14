@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "rdzen-http",
+  "description": "Okno główne: żądania HTTP (także strumień SSE) wyłącznie do rdzenia Danaco Too. Żądania wykonuje Rust (webview nie ma CORS do rdzenia); podpis nagłówków składa interfejs kluczem z Menedżera poświadczeń.",
+  "windows": ["main"],
+  "permissions": [
+    {
+      "identifier": "http:default",
+      "allow": [{ "url": "https://too.danaco-group.pl/*" }]
+    }
+  ]
+}

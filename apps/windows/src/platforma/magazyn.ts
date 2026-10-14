@@ -1,0 +1,34 @@
+// Magazyn tożsamości urządzenia w Menedżerze poświadczeń Windows (zamiast IndexedDB klienta webowego).
+// Rust trzyma w jednym poświadczeniu klucz Ed25519 oraz deviceId, nazwę i poziom z parowania; do interfejsu wraca
+// tylko klucz publiczny i dane opisowe.
+import { invoke } from '@tauri-apps/api/core';
+import type { Magazyn, Tozsamosc } from '../../../web/src/core/magazyn.ts';
+import { UCHWYT_PRYWATNY, UCHWYT_PUBLICZNY } from './podpis.ts';
+
+interface TozsamoscPubliczna {
+  kluczPubliczny: string;
+  deviceId: string | null;
+  nazwa: string | null;
+  poziom: string | null;
+  utworzono: string;
+}
+
+export class MagazynWindows implements Magazyn {
+  async wczytaj(): Promise<Tozsamosc | null> {
+    const t = await invoke<TozsamoscPubliczna | null>('tozsamosc_wczytaj');
+    if (!t) return null;
+    const wynik: Tozsamosc = { klucze: { prywatny: UCHWYT_PRYWATNY, publiczny: UCHWYT_PUBLICZNY }, kluczPubliczny: t.kluczPubliczny, utworzono: t.utworzono };
+    if (t.deviceId) wynik.deviceId = t.deviceId;
+    if (t.nazwa) wynik.nazwa = t.nazwa;
+    if (t.poziom) wynik.poziom = t.poziom;
+    return wynik;
+  }
+
+  async zapisz(tozsamosc: Tozsamosc): Promise<void> {
+    await invoke('tozsamosc_zapisz', { deviceId: tozsamosc.deviceId ?? null, nazwa: tozsamosc.nazwa ?? null, poziom: tozsamosc.poziom ?? null });
+  }
+
+  async usun(): Promise<void> {
+    await invoke('tozsamosc_usun');
+  }
+}

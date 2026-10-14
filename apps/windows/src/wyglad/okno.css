@@ -1,0 +1,17 @@
+/* Okno Windows bez ramy: belka klienta webowego jako pasek tytułu i przyciski sterowania oknem.
+   Wyłącznie zmienne --too-* z tokeny.css — po podmianie tokenów wygląd idzie za nimi. */
+html[data-platforma='windows'], html[data-platforma='windows'] body { height: 100%; overflow: hidden; }
+.app-belka { user-select: none; -webkit-user-select: none; padding-right: 0; }
+/* Obszar przeciągania to sama belka: elementy dekoracyjne przepuszczają mysz do niej. */
+.app-belka > img, .app-belka #belka-stan { pointer-events: none; }
+.okno-sterowanie { display: flex; align-self: stretch; margin-left: 4px; }
+.app-belka__koniec + .okno-sterowanie { margin-left: 8px; }
+.okno-sterowanie__przycisk {
+  width: 46px; align-self: stretch; display: grid; place-items: center; padding: 0; border: 0; border-radius: 0;
+  background: transparent; color: var(--too-tekst-2); cursor: default;
+  transition: background-color var(--too-t-krotki) var(--too-ease-standard), color var(--too-t-krotki) var(--too-ease-standard);
+}
+.okno-sterowanie__przycisk svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; shape-rendering: crispEdges; }
+.okno-sterowanie__przycisk:hover { background: var(--too-powierzchnia-2); color: var(--too-tekst); }
+.okno-sterowanie__przycisk--zamknij:hover { background: #C42B1C; color: #FFFFFF; }
+.okno-sterowanie__przycisk:focus-visible { outline: 2px solid var(--too-ognisko); outline-offset: -2px; }

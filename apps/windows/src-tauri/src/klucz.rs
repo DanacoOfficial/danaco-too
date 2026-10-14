@@ -1,82 +1,136 @@
-//! Klucz urządzenia Ed25519 (kontrakt wymaga Ed25519; TPM/NCrypt nie wspiera tej krzywej).
-//! Klucz prywatny jest zapieczętowany przez `Protector`: na Windows DPAPI (powiązanie z kontem użytkownika),
-//! gdzie indziej atrapa (tylko testy i budowa na Linuksie). Zgoda użytkownika (Windows Hello) to osobny interfejs
-//! `Zgoda` — w tej fazie atrapa, patrz raport C3.
+//! Tożsamość urządzenia: klucz Ed25519 (kontrakt wymaga Ed25519; TPM/NCrypt nie wspiera tej krzywej) oraz deviceId,
+//! nazwa i poziom nadane przy parowaniu. Całość jest jednym poświadczeniem w Menedżerze poświadczeń Windows
+//! (`CredWriteW`, typ ogólny, trwałość „komputer lokalny” — dostępne tylko dla zalogowanego konta, szyfrowane przez system).
+//! Poza Windows magazyn jest atrapą w pamięci (testy i budowa na Linuksie). Zgoda użytkownika (Windows Hello) to osobny
+//! interfejs `Zgoda` — w tej fazie atrapa.
 
 use crate::podpis;
 use ed25519_dalek::{Signer, SigningKey};
 use rand_core::OsRng;
-use std::path::PathBuf;
+use serde::{Deserialize, Serialize};
+use std::sync::Mutex;
 
-pub trait Protector: Send + Sync {
+/// Nazwa poświadczenia w Menedżerze poświadczeń (Panel sterowania → Menedżer poświadczeń → Poświadczenia systemu Windows).
+pub const NAZWA_POSWIADCZENIA: &str = "Danaco Too/urzadzenie";
+
+/// Magazyn jednego sekretu tekstowego.
+pub trait Magazyn: Send + Sync {
     fn nazwa(&self) -> &'static str;
-    fn seal(&self, dane: &[u8]) -> Result<Vec<u8>, String>;
-    fn open(&self, dane: &[u8]) -> Result<Vec<u8>, String>;
+    fn wczytaj(&self) -> Result<Option<String>, String>;
+    fn zapisz(&self, wartosc: &str) -> Result<(), String>;
+    fn usun(&self) -> Result<(), String>;
 }
 
-/// Atrapa: odwracalne zaciemnienie, NIE jest ochroną. Tylko hosty inne niż Windows i testy.
-pub struct Atrapa;
+/// Atrapa w pamięci procesu: NIE jest ochroną. Tylko testy i hosty inne niż Windows.
+#[derive(Default)]
+pub struct MagazynPamieciowy(Mutex<Option<String>>);
 
-impl Protector for Atrapa {
+impl Magazyn for MagazynPamieciowy {
     fn nazwa(&self) -> &'static str {
         "atrapa"
     }
-    fn seal(&self, dane: &[u8]) -> Result<Vec<u8>, String> {
-        Ok(dane.iter().map(|b| b ^ 0x5A).collect())
+    fn wczytaj(&self) -> Result<Option<String>, String> {
+        Ok(self.0.lock().unwrap().clone())
     }
-    fn open(&self, dane: &[u8]) -> Result<Vec<u8>, String> {
-        self.seal(dane)
+    fn zapisz(&self, wartosc: &str) -> Result<(), String> {
+        *self.0.lock().unwrap() = Some(wartosc.to_string());
+        Ok(())
     }
-}
-
-#[cfg(windows)]
-pub struct Dpapi;
-
-#[cfg(windows)]
-impl Dpapi {
-    fn przetworz(dane: &[u8], szyfruj: bool) -> Result<Vec<u8>, String> {
-        use windows_sys::Win32::Foundation::LocalFree;
-        use windows_sys::Win32::Security::Cryptography::{CryptProtectData, CryptUnprotectData, CRYPT_INTEGER_BLOB};
-        let wejscie = CRYPT_INTEGER_BLOB { cbData: dane.len() as u32, pbData: dane.as_ptr() as *mut u8 };
-        let mut wyjscie = CRYPT_INTEGER_BLOB { cbData: 0, pbData: std::ptr::null_mut() };
-        // SAFETY: struktury żyją przez wywołanie; bufor wyjściowy zwalniamy LocalFree po skopiowaniu.
-        let ok = unsafe {
-            if szyfruj {
-                CryptProtectData(&wejscie, std::ptr::null(), std::ptr::null(), std::ptr::null(), std::ptr::null(), 0, &mut wyjscie)
-            } else {
-                CryptUnprotectData(&wejscie, std::ptr::null_mut(), std::ptr::null(), std::ptr::null(), std::ptr::null(), 0, &mut wyjscie)
-            }
-        };
-        if ok == 0 {
-            return Err("DPAPI odmówiło operacji na kluczu urządzenia".into());
-        }
-        let wynik = unsafe { std::slice::from_raw_parts(wyjscie.pbData, wyjscie.cbData as usize).to_vec() };
-        unsafe { LocalFree(wyjscie.pbData as _) };
-        Ok(wynik)
+    fn usun(&self) -> Result<(), String> {
+        *self.0.lock().unwrap() = None;
+        Ok(())
     }
 }
 
 #[cfg(windows)]
-impl Protector for Dpapi {
+pub struct MenedzerPoswiadczen {
+    cel: Vec<u16>,
+}
+
+#[cfg(windows)]
+impl MenedzerPoswiadczen {
+    pub fn nowy(nazwa: &str) -> Self {
+        Self { cel: nazwa.encode_utf16().chain(std::iter::once(0)).collect() }
+    }
+}
+
+#[cfg(windows)]
+impl Magazyn for MenedzerPoswiadczen {
     fn nazwa(&self) -> &'static str {
-        "dpapi"
+        "menedzer-poswiadczen"
     }
-    fn seal(&self, dane: &[u8]) -> Result<Vec<u8>, String> {
-        Self::przetworz(dane, true)
+
+    fn wczytaj(&self) -> Result<Option<String>, String> {
+        use windows_sys::Win32::Foundation::{GetLastError, ERROR_NOT_FOUND};
+        use windows_sys::Win32::Security::Credentials::{CredFree, CredReadW, CREDENTIALW, CRED_TYPE_GENERIC};
+        let mut wsk: *mut CREDENTIALW = std::ptr::null_mut();
+        // SAFETY: nazwa zakończona zerem; bufor zwalnia CredFree po skopiowaniu.
+        let ok = unsafe { CredReadW(self.cel.as_ptr(), CRED_TYPE_GENERIC, 0, &mut wsk) };
+        if ok == 0 {
+            let kod = unsafe { GetLastError() };
+            return if kod == ERROR_NOT_FOUND { Ok(None) } else { Err(format!("Menedżer poświadczeń: odczyt nieudany (kod {kod})")) };
+        }
+        let wynik = unsafe {
+            let c = &*wsk;
+            let bajty = std::slice::from_raw_parts(c.CredentialBlob, c.CredentialBlobSize as usize).to_vec();
+            CredFree(wsk as _);
+            bajty
+        };
+        String::from_utf8(wynik).map(Some).map_err(|_| "Menedżer poświadczeń: uszkodzone poświadczenie".to_string())
     }
-    fn open(&self, dane: &[u8]) -> Result<Vec<u8>, String> {
-        Self::przetworz(dane, false)
+
+    fn zapisz(&self, wartosc: &str) -> Result<(), String> {
+        use windows_sys::Win32::Security::Credentials::{CredWriteW, CREDENTIALW, CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC};
+        let mut blob = wartosc.as_bytes().to_vec();
+        if blob.len() > 2560 {
+            return Err("Menedżer poświadczeń: wartość za długa".into());
+        }
+        let uzytkownik: Vec<u16> = "Danaco Too".encode_utf16().chain(std::iter::once(0)).collect();
+        let komentarz: Vec<u16> = "Klucz urządzenia Danaco Too (Ed25519) i identyfikator z parowania"
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
+        // SAFETY: wszystkie wskaźniki wskazują na bufory żyjące do końca wywołania.
+        let mut c: CREDENTIALW = unsafe { std::mem::zeroed() };
+        c.Type = CRED_TYPE_GENERIC;
+        c.TargetName = self.cel.as_ptr() as *mut u16;
+        c.Comment = komentarz.as_ptr() as *mut u16;
+        c.CredentialBlobSize = blob.len() as u32;
+        c.CredentialBlob = blob.as_mut_ptr();
+        c.Persist = CRED_PERSIST_LOCAL_MACHINE;
+        c.UserName = uzytkownik.as_ptr() as *mut u16;
+        let ok = unsafe { CredWriteW(&c, 0) };
+        blob.iter_mut().for_each(|b| *b = 0);
+        if ok == 0 {
+            let kod = unsafe { windows_sys::Win32::Foundation::GetLastError() };
+            return Err(format!("Menedżer poświadczeń: zapis nieudany (kod {kod})"));
+        }
+        Ok(())
+    }
+
+    fn usun(&self) -> Result<(), String> {
+        use windows_sys::Win32::Foundation::{GetLastError, ERROR_NOT_FOUND};
+        use windows_sys::Win32::Security::Credentials::{CredDeleteW, CRED_TYPE_GENERIC};
+        // SAFETY: nazwa zakończona zerem.
+        let ok = unsafe { CredDeleteW(self.cel.as_ptr(), CRED_TYPE_GENERIC, 0) };
+        if ok == 0 {
+            let kod = unsafe { GetLastError() };
+            if kod != ERROR_NOT_FOUND {
+                return Err(format!("Menedżer poświadczeń: usunięcie nieudane (kod {kod})"));
+            }
+        }
+        Ok(())
     }
 }
 
-pub fn domyslny_protector() -> Box<dyn Protector> {
+pub fn domyslny_magazyn() -> Box<dyn Magazyn> {
     #[cfg(windows)]
     {
-        Box::new(Dpapi)
+        Box::new(MenedzerPoswiadczen::nowy(NAZWA_POSWIADCZENIA))
     }
     #[cfg(not(windows))]
     {
-        Box::new(Atrapa)
+        Box::new(MagazynPamieciowy::default())
     }
 }
 
@@ -97,42 +151,121 @@ impl Zgoda for ZgodaAtrapa {
     }
 }
 
+/// Zapis w poświadczeniu (JSON). `klucz` to 32 bajty ziarna Ed25519 w Base64.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Zapis {
+    klucz: String,
+    #[serde(default)]
+    device_id: Option<String>,
+    #[serde(default)]
+    nazwa: Option<String>,
+    #[serde(default)]
+    poziom: Option<String>,
+    #[serde(default)]
+    utworzono: String,
+}
+
+/// Tożsamość bez klucza prywatnego — to, co widzi interfejs.
+#[derive(Clone, Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TozsamoscPubliczna {
+    pub klucz_publiczny: String,
+    pub device_id: Option<String>,
+    pub nazwa: Option<String>,
+    pub poziom: Option<String>,
+    pub utworzono: String,
+}
+
 pub struct SkladKlucza {
-    sciezka: PathBuf,
-    protector: Box<dyn Protector>,
+    magazyn: Box<dyn Magazyn>,
+    pamiec: Mutex<Option<Zapis>>,
+}
+
+fn klucz_z(zapis: &Zapis) -> Result<SigningKey, String> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    let surowy = STANDARD.decode(&zapis.klucz).map_err(|_| "uszkodzony klucz urządzenia".to_string())?;
+    let tablica: [u8; 32] = surowy.as_slice().try_into().map_err(|_| "uszkodzony klucz urządzenia".to_string())?;
+    Ok(SigningKey::from_bytes(&tablica))
+}
+
+fn teraz_iso() -> String {
+    // Bez zależności od chrono: sekundy uniksowe w zapisie ISO wystarczą do informacji „utworzono”.
+    let s = podpis::czas_unix();
+    let (dni, reszta) = (s / 86_400, s % 86_400);
+    let (h, m, sek) = (reszta / 3600, (reszta % 3600) / 60, reszta % 60);
+    // Algorytm dni → data (Howard Hinnant, civil_from_days).
+    let z = dni as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let mies = if mp < 10 { mp + 3 } else { mp - 9 };
+    let rok = yoe + era * 400 + if mies <= 2 { 1 } else { 0 };
+    format!("{rok:04}-{mies:02}-{d:02}T{h:02}:{m:02}:{sek:02}Z")
 }
 
 impl SkladKlucza {
-    pub fn nowy(sciezka: PathBuf, protector: Box<dyn Protector>) -> Self {
-        Self { sciezka, protector }
+    pub fn nowy(magazyn: Box<dyn Magazyn>) -> Self {
+        Self { magazyn, pamiec: Mutex::new(None) }
     }
 
     pub fn ochrona(&self) -> &'static str {
-        self.protector.nazwa()
+        self.magazyn.nazwa()
+    }
+
+    fn zapis(&self) -> Result<Option<Zapis>, String> {
+        let mut pamiec = self.pamiec.lock().unwrap();
+        if pamiec.is_none() {
+            if let Some(tekst) = self.magazyn.wczytaj()? {
+                *pamiec = Some(serde_json::from_str(&tekst).map_err(|_| "uszkodzone poświadczenie urządzenia".to_string())?);
+            }
+        }
+        Ok(pamiec.clone())
+    }
+
+    fn utrwal(&self, zapis: Zapis) -> Result<(), String> {
+        let tekst = serde_json::to_string(&zapis).map_err(|e| e.to_string())?;
+        self.magazyn.zapisz(&tekst)?;
+        *self.pamiec.lock().unwrap() = Some(zapis);
+        Ok(())
     }
 
     pub fn istnieje(&self) -> bool {
-        self.sciezka.exists()
+        matches!(self.zapis(), Ok(Some(_)))
     }
 
-    fn wczytaj(&self) -> Result<SigningKey, String> {
-        let zapieczetowane = std::fs::read(&self.sciezka).map_err(|e| format!("odczyt klucza: {e}"))?;
-        let surowy = self.protector.open(&zapieczetowane)?;
-        let tablica: [u8; 32] = surowy.as_slice().try_into().map_err(|_| "uszkodzony plik klucza".to_string())?;
-        Ok(SigningKey::from_bytes(&tablica))
+    pub fn device_id(&self) -> Option<String> {
+        self.zapis().ok().flatten().and_then(|z| z.device_id)
     }
 
-    /// Wczytuje klucz albo tworzy nowy (pierwsze parowanie).
+    pub fn tozsamosc(&self) -> Result<Option<TozsamoscPubliczna>, String> {
+        let Some(z) = self.zapis()? else { return Ok(None) };
+        let k = klucz_z(&z)?;
+        Ok(Some(TozsamoscPubliczna {
+            klucz_publiczny: podpis::base64(k.verifying_key().as_bytes()),
+            device_id: z.device_id,
+            nazwa: z.nazwa,
+            poziom: z.poziom,
+            utworzono: z.utworzono,
+        }))
+    }
+
+    /// Wczytuje klucz albo tworzy nowy (pierwsze parowanie) i zapisuje go w magazynie.
     pub fn pobierz_lub_utworz(&self) -> Result<SigningKey, String> {
-        if self.istnieje() {
-            return self.wczytaj();
+        if let Some(z) = self.zapis()? {
+            return klucz_z(&z);
         }
         let klucz = SigningKey::generate(&mut OsRng);
-        let zapieczetowane = self.protector.seal(&klucz.to_bytes())?;
-        if let Some(katalog) = self.sciezka.parent() {
-            std::fs::create_dir_all(katalog).map_err(|e| format!("katalog klucza: {e}"))?;
-        }
-        std::fs::write(&self.sciezka, zapieczetowane).map_err(|e| format!("zapis klucza: {e}"))?;
+        self.utrwal(Zapis {
+            klucz: podpis::base64(&klucz.to_bytes()),
+            device_id: None,
+            nazwa: None,
+            poziom: None,
+            utworzono: teraz_iso(),
+        })?;
         Ok(klucz)
     }
 
@@ -140,15 +273,24 @@ impl SkladKlucza {
         Ok(podpis::base64(self.pobierz_lub_utworz()?.verifying_key().as_bytes()))
     }
 
+    /// Zapamiętuje wynik parowania (deviceId, nazwa, poziom) obok klucza.
+    pub fn ustaw_urzadzenie(&self, device_id: Option<String>, nazwa: Option<String>, poziom: Option<String>) -> Result<(), String> {
+        let mut z = self.zapis()?.ok_or("Brak klucza urządzenia")?;
+        z.device_id = device_id;
+        z.nazwa = nazwa;
+        z.poziom = poziom;
+        self.utrwal(z)
+    }
+
     pub fn podpisz(&self, tekst: &[u8]) -> Result<String, String> {
-        Ok(podpis::base64(&self.wczytaj()?.sign(tekst).to_bytes()))
+        let z = self.zapis()?.ok_or("Brak klucza urządzenia")?;
+        Ok(podpis::base64(&klucz_z(&z)?.sign(tekst).to_bytes()))
     }
 
     /// Usunięcie klucza (odwołanie parowania) — wywołujący odpowiada za zgodę użytkownika.
     pub fn usun(&self) -> Result<(), String> {
-        if self.istnieje() {
-            std::fs::remove_file(&self.sciezka).map_err(|e| format!("usunięcie klucza: {e}"))?;
-        }
+        self.magazyn.usun()?;
+        *self.pamiec.lock().unwrap() = None;
         Ok(())
     }
 }
@@ -158,17 +300,11 @@ mod testy {
     use super::*;
     use ed25519_dalek::{Signature, Verifier};
 
-    fn katalog(nazwa: &str) -> PathBuf {
-        let k = std::env::temp_dir().join(format!("too-test-{nazwa}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&k);
-        k
-    }
-
     #[test]
     fn klucz_jest_trwaly_i_podpis_sie_weryfikuje() {
-        let k = katalog("klucz");
-        let sklad = SkladKlucza::nowy(k.join("klucz.bin"), Box::new(Atrapa));
+        let sklad = SkladKlucza::nowy(Box::new(MagazynPamieciowy::default()));
         assert!(!sklad.istnieje());
+        assert_eq!(sklad.tozsamosc().unwrap(), None);
         let pub1 = sklad.publiczny_b64().unwrap();
         assert!(sklad.istnieje());
         assert_eq!(pub1, sklad.publiczny_b64().unwrap(), "ten sam klucz po ponownym wczytaniu");
@@ -178,19 +314,39 @@ mod testy {
         let sig = Signature::from_slice(&STANDARD.decode(podpis_b64).unwrap()).unwrap();
         assert!(pk.verify(b"tekst", &sig).is_ok());
         assert!(pk.verify(b"inny", &sig).is_err());
-        let _ = std::fs::remove_dir_all(k);
     }
 
     #[test]
-    fn plik_klucza_nie_zawiera_surowego_klucza() {
-        let k = katalog("zaciemnienie");
-        let sklad = SkladKlucza::nowy(k.join("klucz.bin"), Box::new(Atrapa));
-        let klucz = sklad.pobierz_lub_utworz().unwrap();
-        let plik = std::fs::read(k.join("klucz.bin")).unwrap();
-        assert_ne!(plik, klucz.to_bytes().to_vec());
-        sklad.usun().unwrap();
-        assert!(!sklad.istnieje());
-        let _ = std::fs::remove_dir_all(k);
+    fn urzadzenie_zapisuje_sie_w_magazynie_i_wraca_po_ponownym_wczytaniu() {
+        let magazyn = std::sync::Arc::new(MagazynPamieciowy::default());
+        struct Wspolny(std::sync::Arc<MagazynPamieciowy>);
+        impl Magazyn for Wspolny {
+            fn nazwa(&self) -> &'static str {
+                "test"
+            }
+            fn wczytaj(&self) -> Result<Option<String>, String> {
+                self.0.wczytaj()
+            }
+            fn zapisz(&self, w: &str) -> Result<(), String> {
+                self.0.zapisz(w)
+            }
+            fn usun(&self) -> Result<(), String> {
+                self.0.usun()
+            }
+        }
+        let a = SkladKlucza::nowy(Box::new(Wspolny(magazyn.clone())));
+        let publiczny = a.publiczny_b64().unwrap();
+        a.ustaw_urzadzenie(Some("dev-1".into()), Some("PC".into()), Some("full".into())).unwrap();
+        let b = SkladKlucza::nowy(Box::new(Wspolny(magazyn.clone())));
+        let t = b.tozsamosc().unwrap().unwrap();
+        assert_eq!(t.klucz_publiczny, publiczny);
+        assert_eq!(t.device_id.as_deref(), Some("dev-1"));
+        assert_eq!(t.poziom.as_deref(), Some("full"));
+        assert!(t.utworzono.ends_with('Z') && t.utworzono.len() == 20);
+        assert!(!magazyn.wczytaj().unwrap().unwrap().contains(&publiczny), "w magazynie jest ziarno, nie klucz publiczny");
+        b.usun().unwrap();
+        assert!(!b.istnieje());
+        assert_eq!(magazyn.wczytaj().unwrap(), None);
     }
 
     #[test]
@@ -202,5 +358,11 @@ mod testy {
         ];
         let podpis = SigningKey::from_bytes(&sk).sign(b"").to_bytes();
         assert_eq!(&podpis[..8], &[0xe5, 0x56, 0x43, 0x00, 0xc3, 0x60, 0xac, 0x72]);
+    }
+
+    #[test]
+    fn data_iso() {
+        let t = teraz_iso();
+        assert!(t.starts_with("20"), "{t}");
     }
 }
