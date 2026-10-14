@@ -65,7 +65,7 @@ def integracje(request: Request) -> Integrations:
     s: Services = uslugi(request)
     gotowe = getattr(request.app.state, "integrations", None)
     if gotowe is None:
-        gotowe = zbuduj_integracje(s.pool, s.queue, s.audit, s.config, s.hub)
+        gotowe = zbuduj_integracje(s.pool, s.queue, s.audit, s.config, s.hub, broker=s.broker)
         request.app.state.integrations = gotowe
     return gotowe
 

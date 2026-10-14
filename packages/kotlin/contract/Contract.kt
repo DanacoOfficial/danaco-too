@@ -1,5 +1,5 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.2.0, hash 73531f4affcab6af.
+// Źródło: contracts/contract.json, contractVersion 0.2.0, hash b4402d51aeb408f6.
 package pl.danaco.too.contract
 
 import kotlinx.serialization.KSerializer
@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonElement
 
 const val CONTRACT_VERSION: String = "0.2.0"
-const val CONTRACT_HASH: String = "73531f4affcab6af"
+const val CONTRACT_HASH: String = "b4402d51aeb408f6"
 
 /** Stan koperty. */
 @Serializable
@@ -125,6 +125,37 @@ enum class JobState(val value: String) {
     @SerialName("deferred") DEFERRED("deferred"),
     /** Odrzucone przez użytkownika. */
     @SerialName("rejected") REJECTED("rejected");
+}
+
+/** Rodzaj dostępu w sejfie (schemat rozszerzalny). */
+@Serializable
+enum class CredentialKind(val value: String) {
+    /** Hasło aplikacji skrzynki Stalwart (JMAP). */
+    @SerialName("mail_app_password") MAIL_APP_PASSWORD("mail_app_password"),
+    /** Tunel SSH do komputera: adres, użytkownik, klucz albo hasło. */
+    @SerialName("computer_tunnel") COMPUTER_TUNNEL("computer_tunnel"),
+    /** Hasło sudo na serwerze. */
+    @SerialName("server_sudo") SERVER_SUDO("server_sudo"),
+    /** Hasło odblokowujące sesję Code CLI. */
+    @SerialName("session_password") SESSION_PASSWORD("session_password");
+}
+
+/** Stan dostępu w sejfie. */
+@Serializable
+enum class CredentialState(val value: String) {
+    /** Aktywny — asystent może go używać. */
+    @SerialName("active") ACTIVE("active"),
+    /** Odwołany — wartość usunięta z sejfu. */
+    @SerialName("revoked") REVOKED("revoked");
+}
+
+/** Sposób potwierdzenia działania krytycznego na urządzeniu. */
+@Serializable
+enum class ConfirmationMethod(val value: String) {
+    /** Biometria urządzenia. */
+    @SerialName("biometric") BIOMETRIC("biometric"),
+    /** Hasło lub PIN urządzenia. */
+    @SerialName("device_password") DEVICE_PASSWORD("device_password");
 }
 
 /** Koperta każdego komunikatu sterowania (WebSocket i HTTP/SSE). */
@@ -1005,6 +1036,73 @@ data class VoiceAudio(
     val bytes: Long
 )
 
+/** Potwierdzenie działania krytycznego z urządzenia: podpis kluczem urządzenia składany po biometrii albo haśle urządzenia. Podpisywany tekst: DANACO-TOO-CONFIRM-V1, deviceId, działanie, SHA-256 kanonicznego ciała bez pola confirmation, signedAt (znaki nowego wiersza między polami). */
+@Serializable
+data class CredentialConfirmation(
+    /** Sposób potwierdzenia na urządzeniu. */
+    val method: ConfirmationMethod,
+    /** Czas Unix (sekundy) podpisania; okno ±120 s. */
+    val signedAt: Long,
+    /** Podpis Ed25519 (Base64, 64 bajty) kluczem urządzenia. */
+    val signature: String
+)
+
+/** Żądanie dodania dostępu do sejfu. secret zależy od rodzaju: mail_app_password {password, user?}; computer_tunnel {host, user, port?, privateKey albo password}; server_sudo {server, password, sshTarget?}; session_password {password}. */
+@Serializable
+data class CredentialCreate(
+    /** Rodzaj dostępu. */
+    val kind: CredentialKind,
+    /** Nazwa dostępu (skrzynka, komputer, serwer, sesja); unikalna wśród aktywnych danego rodzaju. */
+    val name: String,
+    /** Wartości sekretne wg rodzaju; nigdy nie wracają w odpowiedziach. */
+    val secret: JsonElement,
+    /** Potwierdzenie krytyczne z urządzenia. */
+    val confirmation: CredentialConfirmation
+)
+
+/** Opis dostępu w sejfie — bez wartości sekretów. */
+@Serializable
+data class CredentialInfo(
+    /** Identyfikator dostępu (UUID). */
+    val id: String,
+    /** Rodzaj dostępu. */
+    val kind: CredentialKind,
+    /** Nazwa dostępu. */
+    val name: String,
+    /** Jawny zakres: np. {mailbox}, {host, user, port, auth}, {server}, {}. */
+    val scope: JsonElement,
+    /** Stan dostępu. */
+    val state: CredentialState,
+    /** Czas dodania. */
+    val createdAt: String,
+    /** Czas odwołania. */
+    val revokedAt: String? = null,
+    /** Czas ostatniego użycia przez asystenta. */
+    val lastUsedAt: String? = null
+)
+
+/** Lista dostępów (aktywne i odwołane, od najnowszych). */
+@Serializable
+data class CredentialList(
+    /** Dostępy. */
+    val items: List<CredentialInfo>
+)
+
+/** Wynik sprawdzenia dostępu. */
+@Serializable
+data class CredentialCheckResult(
+    /** Identyfikator dostępu. */
+    val id: String,
+    /** Prawda: dostęp działa. */
+    val ok: Boolean,
+    /** Sposób potwierdzenia działania (jmap, ssh, sudo_nopasswd, sudo_password, stored) albo failed. */
+    val mode: String,
+    /** Kod przyczyny porażki (auth_failed, unreachable, ssh_failed, sudo_failed, timeout) — bez szczegółów poświadczeń. */
+    val reason: String? = null,
+    /** Czas sprawdzenia. */
+    val checkedAt: String
+)
+
 /** Zdarzenia kontraktu: typ → (kierunek, nazwa typu ładunku). */
 object ContractEvents {
     const val DEVICE_REGISTER: String = "device.register"
@@ -1068,6 +1166,11 @@ object ContractEvents {
     const val AGENTS_LIST: String = "agents.list"
     const val VOICE_STT: String = "voice.stt"
     const val VOICE_TTS: String = "voice.tts"
+    const val ACCESS_LIST: String = "access.list"
+    const val ACCESS_ADD: String = "access.add"
+    const val ACCESS_REVOKE: String = "access.revoke"
+    const val ACCESS_CHECK: String = "access.check"
+    const val ACCESS_CHANGED: String = "access.changed"
 }
 
 /** Opis błędu kontraktu. */
@@ -1093,6 +1196,9 @@ object ContractErrors {
         ContractError("E_INTEGRATION_UNAVAILABLE", 503, "Usługa zewnętrzna (poczta JMAP albo kalendarz CalDAV) jest niedostępna lub nieskonfigurowana."),
         ContractError("E_VOICE_UNAVAILABLE", 503, "Usługa mowy jest niedostępna lub nie jest skonfigurowana."),
         ContractError("E_DATABASE_UNAVAILABLE", 503, "Baza danych rdzenia jest niedostępna."),
+        ContractError("E_CONFIRMATION_REQUIRED", 403, "Działanie krytyczne wymaga potwierdzenia z urządzenia (biometria albo hasło urządzenia); brak lub zły podpis potwierdzenia."),
+        ContractError("E_CREDENTIAL_REVOKED", 409, "Dostęp został odwołany i nie może być użyty ani sprawdzony."),
+        ContractError("E_CREDENTIAL_KEY_UNAVAILABLE", 503, "Sejf dostępów jest niedostępny: brak lub nieprawidłowy klucz szyfrujący na serwerze."),
         ContractError("E_INTERNAL", 500, "Wewnętrzny błąd rdzenia; szczegóły w dzienniku technicznym.")
     )
 

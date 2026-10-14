@@ -1,6 +1,6 @@
 """WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
 
-Źródło: contracts/contract.json, contractVersion 0.2.0, hash 73531f4affcab6af.
+Źródło: contracts/contract.json, contractVersion 0.2.0, hash b4402d51aeb408f6.
 Atrybuty mają nazwy pól JSON (camelCase), dzięki czemu to_dict/from_dict nie tłumaczą nazw.
 """
 
@@ -11,7 +11,7 @@ from enum import Enum, IntEnum
 from typing import Any
 
 CONTRACT_VERSION = "0.2.0"
-CONTRACT_HASH = "73531f4affcab6af"
+CONTRACT_HASH = "b4402d51aeb408f6"
 
 class ContractValidationError(ValueError):
     """Dane nie spełniają kontraktu (bez treści wiadomości w komunikacie)."""
@@ -142,6 +142,38 @@ class JobState(str, Enum):
     FAILED = "failed"  # Zakończone błędem bez ponowień.
     DEFERRED = "deferred"  # Wyczerpane próby — na liście odłożonych.
     REJECTED = "rejected"  # Odrzucone przez użytkownika.
+
+    def __str__(self) -> str:
+        return self.value
+
+
+class CredentialKind(str, Enum):
+    """Rodzaj dostępu w sejfie (schemat rozszerzalny)."""
+
+    MAIL_APP_PASSWORD = "mail_app_password"  # Hasło aplikacji skrzynki Stalwart (JMAP).
+    COMPUTER_TUNNEL = "computer_tunnel"  # Tunel SSH do komputera: adres, użytkownik, klucz albo hasło.
+    SERVER_SUDO = "server_sudo"  # Hasło sudo na serwerze.
+    SESSION_PASSWORD = "session_password"  # Hasło odblokowujące sesję Code CLI.
+
+    def __str__(self) -> str:
+        return self.value
+
+
+class CredentialState(str, Enum):
+    """Stan dostępu w sejfie."""
+
+    ACTIVE = "active"  # Aktywny — asystent może go używać.
+    REVOKED = "revoked"  # Odwołany — wartość usunięta z sejfu.
+
+    def __str__(self) -> str:
+        return self.value
+
+
+class ConfirmationMethod(str, Enum):
+    """Sposób potwierdzenia działania krytycznego na urządzeniu."""
+
+    BIOMETRIC = "biometric"  # Biometria urządzenia.
+    DEVICE_PASSWORD = "device_password"  # Hasło lub PIN urządzenia.
 
     def __str__(self) -> str:
         return self.value
@@ -2125,6 +2157,152 @@ class VoiceAudio:
         return wynik
 
 
+@dataclass
+class CredentialConfirmation:
+    """Potwierdzenie działania krytycznego z urządzenia: podpis kluczem urządzenia składany po biometrii albo haśle urządzenia. Podpisywany tekst: DANACO-TOO-CONFIRM-V1, deviceId, działanie, SHA-256 kanonicznego ciała bez pola confirmation, signedAt (znaki nowego wiersza między polami)."""
+
+    method: ConfirmationMethod  # Sposób potwierdzenia na urządzeniu.
+    signedAt: int  # Czas Unix (sekundy) podpisania; okno ±120 s.
+    signature: str  # Podpis Ed25519 (Base64, 64 bajty) kluczem urządzenia.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> CredentialConfirmation:
+        _wymagane(dane, ("method", "signedAt", "signature"), "CredentialConfirmation")
+        return cls(
+            method=ConfirmationMethod(dane["method"]),
+            signedAt=_jako_int(dane["signedAt"]),
+            signature=_jako_str(dane["signature"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["method"] = self.method.value
+        wynik["signedAt"] = self.signedAt
+        wynik["signature"] = self.signature
+        return wynik
+
+
+@dataclass
+class CredentialCreate:
+    """Żądanie dodania dostępu do sejfu. secret zależy od rodzaju: mail_app_password {password, user?}; computer_tunnel {host, user, port?, privateKey albo password}; server_sudo {server, password, sshTarget?}; session_password {password}."""
+
+    kind: CredentialKind  # Rodzaj dostępu.
+    name: str  # Nazwa dostępu (skrzynka, komputer, serwer, sesja); unikalna wśród aktywnych danego rodzaju.
+    secret: Any  # Wartości sekretne wg rodzaju; nigdy nie wracają w odpowiedziach.
+    confirmation: CredentialConfirmation  # Potwierdzenie krytyczne z urządzenia.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> CredentialCreate:
+        _wymagane(dane, ("kind", "name", "secret", "confirmation"), "CredentialCreate")
+        return cls(
+            kind=CredentialKind(dane["kind"]),
+            name=_jako_str(dane["name"]),
+            secret=dane["secret"],
+            confirmation=CredentialConfirmation.from_dict(dane["confirmation"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["kind"] = self.kind.value
+        wynik["name"] = self.name
+        wynik["secret"] = self.secret
+        wynik["confirmation"] = self.confirmation.to_dict()
+        return wynik
+
+
+@dataclass
+class CredentialInfo:
+    """Opis dostępu w sejfie — bez wartości sekretów."""
+
+    id: str  # Identyfikator dostępu (UUID).
+    kind: CredentialKind  # Rodzaj dostępu.
+    name: str  # Nazwa dostępu.
+    scope: Any  # Jawny zakres: np. {mailbox}, {host, user, port, auth}, {server}, {}.
+    state: CredentialState  # Stan dostępu.
+    createdAt: str  # Czas dodania.
+    revokedAt: str | None = None  # Czas odwołania.
+    lastUsedAt: str | None = None  # Czas ostatniego użycia przez asystenta.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> CredentialInfo:
+        _wymagane(dane, ("id", "kind", "name", "scope", "state", "createdAt"), "CredentialInfo")
+        return cls(
+            id=_jako_str(dane["id"]),
+            kind=CredentialKind(dane["kind"]),
+            name=_jako_str(dane["name"]),
+            scope=dane["scope"],
+            state=CredentialState(dane["state"]),
+            createdAt=_jako_str(dane["createdAt"]),
+            revokedAt=(_jako_str(dane["revokedAt"]) if dane.get("revokedAt") is not None else None),
+            lastUsedAt=(_jako_str(dane["lastUsedAt"]) if dane.get("lastUsedAt") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["id"] = self.id
+        wynik["kind"] = self.kind.value
+        wynik["name"] = self.name
+        wynik["scope"] = self.scope
+        wynik["state"] = self.state.value
+        wynik["createdAt"] = self.createdAt
+        if self.revokedAt is not None:
+            wynik["revokedAt"] = self.revokedAt
+        if self.lastUsedAt is not None:
+            wynik["lastUsedAt"] = self.lastUsedAt
+        return wynik
+
+
+@dataclass
+class CredentialList:
+    """Lista dostępów (aktywne i odwołane, od najnowszych)."""
+
+    items: list[CredentialInfo]  # Dostępy.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> CredentialList:
+        _wymagane(dane, ("items",), "CredentialList")
+        return cls(
+            items=[CredentialInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["items"] = [x.to_dict() for x in self.items]
+        return wynik
+
+
+@dataclass
+class CredentialCheckResult:
+    """Wynik sprawdzenia dostępu."""
+
+    id: str  # Identyfikator dostępu.
+    ok: bool  # Prawda: dostęp działa.
+    mode: str  # Sposób potwierdzenia działania (jmap, ssh, sudo_nopasswd, sudo_password, stored) albo failed.
+    checkedAt: str  # Czas sprawdzenia.
+    reason: str | None = None  # Kod przyczyny porażki (auth_failed, unreachable, ssh_failed, sudo_failed, timeout) — bez szczegółów poświadczeń.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> CredentialCheckResult:
+        _wymagane(dane, ("id", "ok", "mode", "checkedAt"), "CredentialCheckResult")
+        return cls(
+            id=_jako_str(dane["id"]),
+            ok=_jako_bool(dane["ok"]),
+            mode=_jako_str(dane["mode"]),
+            checkedAt=_jako_str(dane["checkedAt"]),
+            reason=(_jako_str(dane["reason"]) if dane.get("reason") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["id"] = self.id
+        wynik["ok"] = self.ok
+        wynik["mode"] = self.mode
+        wynik["checkedAt"] = self.checkedAt
+        if self.reason is not None:
+            wynik["reason"] = self.reason
+        return wynik
+
+
 EVENT_PAYLOADS: dict[str, type] = {
     "device.register": DeviceRegistration,
     "device.registered": DeviceRegistered,
@@ -2187,6 +2365,11 @@ EVENT_PAYLOADS: dict[str, type] = {
     "agents.list": Empty,
     "voice.stt": Empty,
     "voice.tts": VoiceSpeak,
+    "access.list": Empty,
+    "access.add": CredentialCreate,
+    "access.revoke": Empty,
+    "access.check": Empty,
+    "access.changed": CredentialInfo,
 }
 
 EVENT_DIRECTIONS: dict[str, str] = {
@@ -2251,6 +2434,11 @@ EVENT_DIRECTIONS: dict[str, str] = {
     "agents.list": "client_to_core",
     "voice.stt": "client_to_core",
     "voice.tts": "client_to_core",
+    "access.list": "client_to_core",
+    "access.add": "client_to_core",
+    "access.revoke": "client_to_core",
+    "access.check": "client_to_core",
+    "access.changed": "core_to_client",
 }
 
 ERRORS: dict[str, dict[str, Any]] = {
@@ -2272,6 +2460,9 @@ ERRORS: dict[str, dict[str, Any]] = {
     "E_INTEGRATION_UNAVAILABLE": {"httpStatus": 503, "message": "Usługa zewnętrzna (poczta JMAP albo kalendarz CalDAV) jest niedostępna lub nieskonfigurowana."},
     "E_VOICE_UNAVAILABLE": {"httpStatus": 503, "message": "Usługa mowy jest niedostępna lub nie jest skonfigurowana."},
     "E_DATABASE_UNAVAILABLE": {"httpStatus": 503, "message": "Baza danych rdzenia jest niedostępna."},
+    "E_CONFIRMATION_REQUIRED": {"httpStatus": 403, "message": "Działanie krytyczne wymaga potwierdzenia z urządzenia (biometria albo hasło urządzenia); brak lub zły podpis potwierdzenia."},
+    "E_CREDENTIAL_REVOKED": {"httpStatus": 409, "message": "Dostęp został odwołany i nie może być użyty ani sprawdzony."},
+    "E_CREDENTIAL_KEY_UNAVAILABLE": {"httpStatus": 503, "message": "Sejf dostępów jest niedostępny: brak lub nieprawidłowy klucz szyfrujący na serwerze."},
     "E_INTERNAL": {"httpStatus": 500, "message": "Wewnętrzny błąd rdzenia; szczegóły w dzienniku technicznym."},
 }
 

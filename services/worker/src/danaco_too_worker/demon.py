@@ -10,6 +10,7 @@ import signal
 import asyncpg
 from danaco_too.audit import AuditLog
 from danaco_too.config import Config
+from danaco_too.executor import Wykonawca, obslugi_wykonawcze
 from danaco_too.integrations.handlers import obslugi_integracji
 from danaco_too.integrations.wiring import Integrations, zbuduj_integracje
 from danaco_too.queue import JobQueue
@@ -24,6 +25,8 @@ def zbuduj_demona(pula: asyncpg.Pool, konfiguracja: Config, integracje: Integrat
     kolejka = JobQueue(pula)
     integracje = integracje or zbuduj_integracje(pula, kolejka, AuditLog(pula), konfiguracja)
     obslugi = {**obslugi_domyslne(pula, konfiguracja), **obslugi_integracji(integracje, pula, konfiguracja)}
+    if integracje.broker is not None:  # zadania na serwerach i komputerze z dostępami z sejfu „Dostępy”
+        obslugi.update(obslugi_wykonawcze(Wykonawca(integracje.broker, konfiguracja)))
     return Worker(pula, obslugi), integracje
 
 

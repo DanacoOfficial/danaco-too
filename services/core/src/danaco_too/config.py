@@ -99,6 +99,11 @@ class Config:
     tts_voice: str = ""  # pusta = domyślny głos języka; np. pl-PL-Wavenet-E
     speech_timeout_s: float = 30.0
     speech_max_audio_bytes: int = 10_000_000
+    # sejf dostępów („Dostępy”): klucz AES-GCM tylko z pliku (0640 root:danaco-too), nigdy w bazie ani w dzienniku
+    credentials_key_file: str = "/etc/danaco/secrets/danaco-too/credentials.key"
+    ssh_program: str = "ssh"
+    credential_check_timeout_s: float = 20.0
+    credential_confirmation_window_s: int = 120
     # agenci w tle
     agents_mode: str = "off"  # off | background
     agents_module_dir: str = "/danaco-server/danaco-config/danaco-mcp-programs-config"

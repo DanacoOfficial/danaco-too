@@ -16,7 +16,7 @@ KLUCZE_TRESCI = frozenset(
 )  # fmt: skip
 KLUCZE_SEKRETOW = frozenset(
     {"password", "haslo", "token", "secret", "sekret", "signature", "private_key", "authorization", "publickey",
-     "public_key", "code", "pairingcode"}
+     "public_key", "code", "pairingcode", "privatekey", "passphrase", "confirmation"}
 )  # fmt: skip
 WZORCE_SEKRETOW = (
     re.compile(r"sk-ant[-][A-Za-z0-9_\-]{8,}"),

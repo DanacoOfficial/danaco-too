@@ -10,6 +10,7 @@ TRESC = "\n".join(p.read_text(encoding="utf-8") for p in PLIKI)
 WYMAGANE_TABELE = [
     "audit_log", "devices", "pairing_codes", "request_nonces", "conversations", "messages", "model_usage",
     "memory_items", "jobs", "outbox", "schema_migrations", "decisions", "autonomy_settings",
+    "credentials",
 ]  # fmt: skip
 
 
