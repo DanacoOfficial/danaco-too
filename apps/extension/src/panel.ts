@@ -38,8 +38,8 @@ function ekranLogowania(powod?: string): void {
   const bledy = h('div', { id: 'blad-logowania', role: 'alert', 'aria-live': 'assertive' });
   const przycisk = h('button', { class: 'btn btn--glowny btn--pelny', type: 'submit', id: 'zaloguj' }, 'Zaloguj się');
   const formularz = h('form', { class: 'karta logowanie__formularz', id: 'formularz-logowania', novalidate: true },
-    pole('kod', 'Kod jednorazowy', { inputmode: 'text', autocomplete: 'one-time-code', autocapitalize: 'characters', spellcheck: 'false', maxlength: '14', placeholder: 'np. K7M2-QX9PD4', required: true },
-      'Ważny 10 minut, działa raz. Myślniki i wielkość liter nie mają znaczenia.'),
+    pole('kod', 'Kod parowania', { inputmode: 'text', autocomplete: 'one-time-code', autocapitalize: 'characters', spellcheck: 'false', maxlength: '14', placeholder: 'np. K7M2-QX9PD4', required: true },
+      'Kod ma 10 znaków, jest jednorazowy i ważny 10 minut. Wielkość liter i myślniki nie mają znaczenia.'),
     pole('nazwa', 'Nazwa tej przeglądarki', { autocomplete: 'off', maxlength: '60', value: proponowanaNazwa(), required: true }),
     bledy, przycisk);
   wyczysc(korzen,
@@ -66,7 +66,7 @@ function ekranLogowania(powod?: string): void {
     z.preventDefault();
     wyczysc(bledy);
     const czysty = kod.value.replace(/[\s-]/g, '').toUpperCase();
-    if (czysty.length !== 10) { bledy.append(komunikat('blad', 'Kod musi mieć 10 znaków.', 'Sprawdź kod otrzymany od Danaco Official.')); kod.focus(); return; }
+    if (czysty.length !== 10) { bledy.append(komunikat('blad', 'Kod parowania ma 10 znaków.', 'Sprawdź kod otrzymany od Danaco Official.')); kod.focus(); return; }
     if (!nazwa.value.trim()) { bledy.append(komunikat('blad', 'Podaj nazwę przeglądarki.')); nazwa.focus(); return; }
     przycisk.disabled = true;
     przycisk.classList.add('btn--laduje');
@@ -78,7 +78,7 @@ function ekranLogowania(powod?: string): void {
         przycisk.classList.remove('btn--laduje');
         przycisk.textContent = 'Zaloguj się';
         bledy.append(e instanceof BladRdzenia
-          ? e.offline ? komunikat('blad', 'Brak połączenia z rdzeniem.', `Sprawdź sieć i dostęp do ${hostRdzenia()}.`) : komunikat('blad', e.message, `Kod błędu: ${e.kod}`)
+          ? e.offline ? komunikat('blad', 'Brak połączenia z serwerem.', `Sprawdź sieć i dostęp do ${hostRdzenia()}.`) : komunikat('blad', e.message, `Kod błędu: ${e.kod}`)
           : komunikat('blad', e instanceof Error ? e.message : 'Nie udało się zalogować.'));
         kod.focus();
       });
@@ -98,7 +98,7 @@ function naglowek(zalogowany: boolean): HTMLElement {
     h('div', { class: 'belka__akcje' },
       zalogowany ? przyciskIkony('strona', 'przegladarka', 'Zapytaj o tę stronę (Alt+Shift+Y)') : null,
       zalogowany ? przyciskIkony('nowa', 'plus', 'Nowa rozmowa') : null,
-      h('button', { class: 'btn btn--ikona przelacznik-motywu', type: 'button', 'data-akcja': 'motyw', 'aria-label': 'Przełącz motyw jasny/ciemny', title: 'Przełącz motyw jasny/ciemny' },
+      h('button', { class: 'btn btn--ikona przelacznik-motywu', type: 'button', 'data-akcja': 'motyw', 'aria-label': 'Przełącz motyw jasny lub ciemny', title: 'Przełącz motyw jasny lub ciemny' },
         ikona('slonce'), ikona('ksiezyc')),
       zalogowany ? przyciskIkony('wyloguj', 'moc', 'Wyloguj tę przeglądarkę') : null));
 }
@@ -106,10 +106,10 @@ function naglowek(zalogowany: boolean): HTMLElement {
 function rysujStan(): void {
   const el = document.getElementById('stan');
   if (!el || !sterownik) return;
-  const nazwa = sterownik.transport === 'ws' ? 'WebSocket' : sterownik.transport === 'sse' ? 'SSE (zapas)' : 'brak';
+  const nazwa = sterownik.transport === 'ws' ? 'WebSocket' : sterownik.transport === 'sse' ? 'SSE (tryb zapasowy)' : 'brak';
   el.title = `Kanał zdarzeń: ${nazwa}`;
   el.dataset['transport'] = sterownik.transport ?? '';
-  wyczysc(el, sterownik.polaczenie === 'ok' ? plakietka('ok', 'Połączono') : sterownik.polaczenie === 'laczenie' ? plakietka('akcent', 'Łączenie…') : plakietka('blad', 'Offline'));
+  wyczysc(el, sterownik.polaczenie === 'ok' ? plakietka('ok', 'Połączono') : sterownik.polaczenie === 'laczenie' ? plakietka('akcent', 'Łączenie…') : plakietka('blad', 'Rozłączono'));
 }
 
 // ---------------------------------------------------------------- rozmowa
@@ -127,7 +127,7 @@ function dymek(d: Dymek): HTMLElement {
     const { pytanie, kontekst } = rozbijWiadomosc(d.tekst);
     const meta = h('div', { class: 'wiad__meta' }, d.czas);
     if (d.stan === 'wysylanie') meta.append(h('span', {}, 'wysyłanie…'));
-    if (d.stan === 'blad') meta.append(h('span', { class: 'tekst-blad' }, 'Nie wysłano.'), h('button', { class: 'btn btn--cichy btn--maly', type: 'button', 'data-ponow': d.id }, 'Ponów'));
+    if (d.stan === 'blad') meta.append(h('span', { class: 'tekst-blad' }, 'Nie wysłano.'), h('button', { class: 'btn btn--cichy btn--maly', type: 'button', 'data-ponow': d.id }, 'Wyślij ponownie'));
     return h('div', { class: `wiad wiad--uz${nowy(d.id)}`, 'data-dymek': d.id },
       h('div', { class: 'wiad__dymek' },
         pytanie,
@@ -138,8 +138,8 @@ function dymek(d: Dymek): HTMLElement {
   }
   const trwa = d.stan === 'strumien';
   const meta = h('div', { class: 'wiad__meta' }, trwa ? 'pisze…' : d.czas);
-  if (d.stan === 'interrupted') meta.append(h('span', {}, 'Odpowiedź przerwana.'));
-  if (d.stan === 'failed') meta.append(h('span', { class: 'tekst-blad' }, 'Odpowiedź przerwana błędem. Spróbuj ponownie.'));
+  if (d.stan === 'interrupted') meta.append(h('span', {}, 'Odpowiedź została przerwana.'));
+  if (d.stan === 'failed') meta.append(h('span', { class: 'tekst-blad' }, 'Odpowiedź przerwał błąd. Wyślij wiadomość ponownie.'));
   return h('div', { class: `wiad wiad--as${nowy(d.id)}`, 'data-dymek': d.id },
     h('span', { class: 'awatar' }, h('img', { src: 'wyglad/sygnet.svg', alt: '' })),
     h('div', { class: 'wiad__dymek' }, h('span', { class: `wiad__tekst${trwa ? ' kursor' : ''}` }, d.tekst || (d.stan === 'failed' ? '' : '…')), meta));
@@ -243,7 +243,7 @@ function ekranRozmowy(t: Tozsamosc): void {
   propozycja = null;
   bladPropozycji = null;
   zalacznik = null;
-  const pole = h('textarea', { id: 'pole', rows: '1', 'aria-label': 'Wiadomość do Danaco Too', placeholder: 'Napisz, o co chodzi…', enterkeyhint: 'send' });
+  const pole = h('textarea', { id: 'pole', rows: '1', 'aria-label': 'Wiadomość do asystenta', placeholder: 'Napisz wiadomość…', enterkeyhint: 'send' });
   const formularz = h('form', { class: 'kompozytor', id: 'formularz', autocomplete: 'off' },
     pole, h('button', { class: 'kompozytor__wyslij', type: 'submit', 'aria-label': 'Wyślij', title: 'Wyślij (Enter)' }, ikona('wyslij')));
   wyczysc(korzen,

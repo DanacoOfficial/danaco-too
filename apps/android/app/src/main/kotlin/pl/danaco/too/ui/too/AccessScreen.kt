@@ -196,7 +196,7 @@ fun AccessScreen(session: TooSession, guard: CriticalActionGuard, onBack: () -> 
             error = null; forbidden = false
         } catch (e: CoreApiException) {
             forbidden = e.code == "E_FORBIDDEN"
-            error = if (e.offline) "Brak połączenia z rdzeniem" else e.message
+            error = if (e.offline) "Brak połączenia z serwerem" else e.message
         }
         loading = false
     }
@@ -218,7 +218,7 @@ fun AccessScreen(session: TooSession, guard: CriticalActionGuard, onBack: () -> 
         Row(Modifier.padding(start = 4.dp, top = 8.dp)) { TextButton(onClick = onBack) { Text("← Więcej") } }
         ScreenHeader("Dostępy") {
             Button(onClick = { formKind = CredentialKind.MAIL_APP_PASSWORD }, enabled = !forbidden && error == null, modifier = Modifier.testTag("przycisk_dodaj_dostep")) {
-                Text("Dodaj dostęp")
+                Text("Nowy dostęp")
             }
         }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -236,7 +236,7 @@ fun AccessScreen(session: TooSession, guard: CriticalActionGuard, onBack: () -> 
                     onCancel = { formKind = null },
                     onSaved = { saved ->
                         formKind = null
-                        session.toast("Dostęp zapisany w sejfie.")
+                        session.toast("Dostęp zapisany.")
                         reload++
                         check(saved.id)
                     },
@@ -250,7 +250,7 @@ fun AccessScreen(session: TooSession, guard: CriticalActionGuard, onBack: () -> 
                 )
                 error != null -> {
                     ErrorBox(error!!, "Spróbuj ponownie za chwilę.")
-                    TextButton(onClick = { reload++ }) { Text("Ponów") }
+                    TextButton(onClick = { reload++ }) { Text("Spróbuj ponownie") }
                 }
                 else -> {
                     val active = items.filter { it.state == CredentialState.ACTIVE }
@@ -298,7 +298,7 @@ fun AccessScreen(session: TooSession, guard: CriticalActionGuard, onBack: () -> 
                         try {
                             session.core.revokeCredential(d.id)
                             states.remove(d.id)
-                            session.toast("Dostęp odwołany. Wartość usunięto z sejfu.")
+                            session.toast("Dostęp odwołany, a zapisana wartość usunięta.")
                         } catch (e: CoreApiException) {
                             session.toast(e.message ?: "Nie udało się odwołać dostępu.")
                         }
@@ -359,7 +359,7 @@ private fun AccessForm(
                 f = AccessLogic.Fields()
                 onSaved(saved)
             } catch (e: CoreApiException) {
-                formError = if (e.offline) "Brak połączenia z rdzeniem." else e.message
+                formError = if (e.offline) "Brak połączenia z serwerem." else e.message
             } finally {
                 saving = false
             }
@@ -384,7 +384,7 @@ private fun AccessForm(
     }
 
     Card(Modifier.testTag("formularz_dostepu")) {
-        Overline("Dodaj dostęp")
+        Overline("Nowy dostęp")
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScrollRow()) {
             AccessLogic.KINDS.forEach { k ->
                 FilterChip(selected = kind == k.kind, onClick = {
@@ -426,7 +426,7 @@ private fun AccessForm(
                 Field("Alias SSH (opcjonalnie)", f.alias) { f = f.copy(alias = it) }
             }
             CredentialKind.SESSION_PASSWORD -> {
-                Field("Etykieta sesji", f.name) { f = f.copy(name = it) }
+                Field("Nazwa sesji", f.name) { f = f.copy(name = it) }
                 Field("Hasło odblokowujące", f.password, secret = true) { f = f.copy(password = it) }
             }
         }

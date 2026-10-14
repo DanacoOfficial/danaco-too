@@ -76,12 +76,12 @@ async function wczytajDzien(cialo: HTMLElement): Promise<void> {
         kafel(kontekst.openDecisions, odmiana(kontekst.openDecisions, 'decyzja', 'decyzje', 'decyzji'), kontekst.openDecisions > 0 ? plakietka('decyzja', 'Czeka') : plakietka('ok', 'Brak')),
         kafel(kontekst.pendingApprovals, 'do zatwierdzenia', kontekst.pendingApprovals > 0 ? plakietka('uwaga', 'Czeka') : plakietka('ok', 'Brak')),
         kafel(Number(nieprz.mail ?? 0), 'poczta nieprzeczytana', pilne > 0 ? plakietka('uwaga', `${pilne} ${odmiana(pilne, 'pilna', 'pilne', 'pilnych')}`) : plakietka('', 'Poczta')),
-        kafel(agenci, odmiana(agenci, 'agent w tle', 'agentów w tle', 'agentów w tle'), agenci > 0 ? plakietka('too', 'Pracują') : plakietka('', 'Spokój'))),
+        kafel(agenci, odmiana(agenci, 'agent w tle', 'agentów w tle', 'agentów w tle'), agenci > 0 ? plakietka('too', 'W pracy') : plakietka('', 'Bez zadań'))),
       h('p', { class: 'dzis__stopka' }, `Stan z ${godzina(kontekst.generatedAt)} · ${hostRdzenia()}`));
   } catch (e) {
     wyczysc(cialo, e instanceof BladRdzenia && !e.offline
       ? komunikat('blad', 'Rdzeń odrzucił żądanie', `${e.message} (${e.kod})`)
-      : komunikat('blad', 'Brak połączenia z rdzeniem', `Nie można pobrać dzisiejszego dnia z ${hostRdzenia()}.`));
+      : komunikat('blad', 'Brak połączenia z serwerem', `Nie można pobrać dzisiejszego dnia z ${hostRdzenia()}.`));
   }
 }
 

@@ -64,7 +64,7 @@ class TooWidget : AppWidgetProvider() {
                 when {
                     !paired -> "Niesparowane"
                     online -> "Na żywo · ${p.getString("czas", "").orEmpty()}"
-                    else -> "Offline"
+                    else -> "Rozłączono"
                 },
             )
             views.setTextColor(R.id.widget_stan, if (online) 0xFF2EE6C8.toInt() else 0xFFFE758B.toInt())

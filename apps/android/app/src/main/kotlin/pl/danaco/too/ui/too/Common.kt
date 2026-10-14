@@ -124,7 +124,7 @@ fun AuroraFrame(modifier: Modifier = Modifier, content: @Composable ColumnScope.
 fun LinkBadge(link: LinkState) = when (link) {
     is LinkState.Online -> Badge(if (link.transport == Transport.WebSocket) "Połączono" else "Połączono (SSE)", BadgeKind.Ok)
     LinkState.Connecting, LinkState.Idle -> Badge("Łączenie…", BadgeKind.Accent)
-    is LinkState.Offline -> Badge("Offline", BadgeKind.Error)
+    is LinkState.Offline -> Badge("Rozłączono", BadgeKind.Error)
 }
 
 @Composable

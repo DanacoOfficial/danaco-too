@@ -117,14 +117,14 @@ test('logowanie, rozmowa przez WebSocket, zapytaj o tę stronę za zgodą, okien
   // --- logowanie (parowanie kodem jednorazowym) ---
   await expect(panel.getByRole('heading', { name: /Zaloguj się do/ })).toBeVisible();
   await zrzut(panel, 'chromium-panel-logowanie');
-  await panel.getByLabel('Kod jednorazowy').fill('ZLY');
+  await panel.getByLabel('Kod parowania').fill('ZLY');
   await panel.getByRole('button', { name: 'Zaloguj się' }).click();
-  await expect(panel.locator('#blad-logowania')).toContainText('Kod musi mieć 10 znaków');
-  await panel.getByLabel('Kod jednorazowy').fill('ZZZZZ-99999');
+  await expect(panel.locator('#blad-logowania')).toContainText('Kod parowania ma 10 znaków');
+  await panel.getByLabel('Kod parowania').fill('ZZZZZ-99999');
   await panel.getByRole('button', { name: 'Zaloguj się' }).click();
   await expect(panel.locator('#blad-logowania')).toContainText('E_PAIRING_CODE_INVALID');
   await zrzut(panel, 'chromium-panel-logowanie-blad');
-  await panel.getByLabel('Kod jednorazowy').fill('abcde-23456');
+  await panel.getByLabel('Kod parowania').fill('abcde-23456');
   await panel.getByRole('button', { name: 'Zaloguj się' }).click();
   await expect(panel.locator('#stan')).toHaveText('Połączono', { timeout: 15_000 });
   await expect(panel.locator('#stan')).toHaveAttribute('data-transport', 'ws');
@@ -140,7 +140,7 @@ test('logowanie, rozmowa przez WebSocket, zapytaj o tę stronę za zgodą, okien
   expect(klucz).toEqual({ ext: false, alg: 'Ed25519', poziom: 'browser' });
 
   // --- rozmowa ---
-  const pole = panel.getByLabel('Wiadomość do Danaco Too');
+  const pole = panel.getByLabel('Wiadomość do asystenta');
   await pole.fill('Cześć, Danaco Too');
   const odpowiedz = await wyslijICzekaj(panel, pole);
   await expect(odpowiedz).toContainText('Rozumiem: „Cześć, Danaco Too”');
@@ -238,14 +238,14 @@ test('logowanie, rozmowa przez WebSocket, zapytaj o tę stronę za zgodą, okien
 
   // --- motyw jasny (panel i okienko czytają wspólne ustawienie) ---
   await panel.bringToFront();
-  await panel.getByRole('button', { name: 'Przełącz motyw jasny/ciemny' }).click();
+  await panel.getByRole('button', { name: 'Przełącz motyw jasny lub ciemny' }).click();
   await expect(panel.locator('html')).toHaveAttribute('data-theme', 'light');
   await zrzut(panel, 'chromium-panel-jasny');
   await okienko.reload();
   await expect(okienko.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(okienko.locator('.kafel').first()).toBeVisible({ timeout: 10_000 });
   await zrzut(okienko, 'chromium-okienko-dzis-jasny', true);
-  await panel.getByRole('button', { name: 'Przełącz motyw jasny/ciemny' }).click();
+  await panel.getByRole('button', { name: 'Przełącz motyw jasny lub ciemny' }).click();
   await okienko.close();
 
   // --- zapas SSE: rdzeń bez /ws → panel przechodzi na GET /api/zdarzenia i dalej odbiera odpowiedzi ---

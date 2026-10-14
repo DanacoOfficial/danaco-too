@@ -47,9 +47,9 @@ import pl.danaco.too.ui.theme.TooTokens
 
 /** Rodzaje pamięci jak w web (`RODZAJE` z ekran-pamiec.ts). */
 enum class MemoryKindUi(val kind: MemoryKind, val label: String, val badge: BadgeKind, val hint: String) {
-    Short(MemoryKind.SHORT_TERM, "Krótko", BadgeKind.Accent, "Wygasa automatycznie"),
-    Long(MemoryKind.LONG_TERM, "Długo", BadgeKind.Too, "Przegląd co 90 dni"),
-    Process(MemoryKind.PROCESS, "Proces", BadgeKind.Decision, "Reguły i nawyki");
+    Short(MemoryKind.SHORT_TERM, "Krótkotrwała", BadgeKind.Accent, "Wygasa automatycznie."),
+    Long(MemoryKind.LONG_TERM, "Długotrwała", BadgeKind.Too, "Przegląd co 90 dni."),
+    Process(MemoryKind.PROCESS, "Procedury", BadgeKind.Decision, "Reguły i nawyki asystenta.");
 
     companion object {
         fun of(kind: MemoryKind): MemoryKindUi = entries.first { it.kind == kind }
@@ -86,7 +86,7 @@ fun MemoryScreen(session: TooSession) {
             searching = query.isNotBlank()
             error = null
         } catch (e: CoreApiException) {
-            error = if (e.offline) "Brak połączenia z rdzeniem" else e.message
+            error = if (e.offline) "Brak połączenia z serwerem" else e.message
         }
         loading = false
     }
@@ -108,11 +108,11 @@ fun MemoryScreen(session: TooSession) {
                         if (current == null) {
                             val w = session.core.memoryWrite(kind, text)
                             items = listOf(w) + items
-                            session.toast("Wpis zapisany w pamięci.")
+                            session.toast("Wpis zapisany.")
                         } else {
                             val n = session.core.memoryUpdate(current.id, text, kind)
                             items = items.map { if (it.id == n.id) n else it }
-                            session.toast("Poprawka zapisana.")
+                            session.toast("Zmiany zapisane.")
                         }
                         creating = false; selected = null
                     } catch (e: CoreApiException) {
@@ -148,7 +148,7 @@ fun MemoryScreen(session: TooSession) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("pole_szukaj_pamiec"),
         )
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("Wszystko") })
+            FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("Wszystkie") })
             MemoryKindUi.entries.forEach { k -> FilterChip(selected = filter == k, onClick = { filter = k }, label = { Text(k.label) }) }
         }
         undo?.let { (auditId, left) ->
@@ -172,13 +172,13 @@ fun MemoryScreen(session: TooSession) {
             loading && items.isEmpty() -> Row(Modifier.fillMaxWidth().padding(40.dp), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator() }
             error != null -> Column(Modifier.padding(16.dp)) {
                 ErrorBox(error!!, "Spróbuj ponownie za chwilę.")
-                TextButton(onClick = { reload++ }) { Text("Ponów") }
+                TextButton(onClick = { reload++ }) { Text("Spróbuj ponownie") }
             }
             visible.isEmpty() -> Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(if (searching) "Brak trafień" else "Szukaj w pamięci", style = MaterialTheme.typography.titleLarge, color = c.tekst)
+                Text(if (searching) "Brak wyników" else "Przeszukaj pamięć", style = MaterialTheme.typography.titleLarge, color = c.tekst)
                 Text(
-                    if (searching) "Spróbuj innego słowa lub zapytaj asystenta w rozmowie."
-                    else "Wpisz zapytanie, aby przeszukać wpisy po znaczeniu. Nowy wpis dodasz przyciskiem „Dodaj wpis”.",
+                    if (searching) "Zmień zapytanie albo zapytaj asystenta w rozmowie."
+                    else "Wpisz zapytanie, aby znaleźć wpisy o podobnym znaczeniu.",
                     color = c.tekst2,
                 )
             }

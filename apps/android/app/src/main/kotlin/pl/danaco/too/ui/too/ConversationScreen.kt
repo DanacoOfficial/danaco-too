@@ -63,7 +63,7 @@ import pl.danaco.too.core.TooSession
 import pl.danaco.too.ui.theme.LocalTooColors
 import pl.danaco.too.ui.theme.TooTokens
 
-private val SUGGESTIONS = listOf("Co mam dziś w kalendarzu?", "Pokaż wszystkich agentów", "Zapisz do pamięci, że…")
+private val SUGGESTIONS = listOf("Co mam dziś w kalendarzu?", "Pokaż pracujących agentów", "Zapamiętaj, że…")
 
 /** Rozmowa (makieta too-02): wątek, odpowiedź strumieniowana przez WebSocket/SSE, pole wiadomości, podpowiedzi. */
 @Composable
@@ -95,7 +95,7 @@ fun ConversationScreen(session: TooSession, focusInput: Boolean, onHistory: () -
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleLarge, color = c.tekst, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, softWrap = false, modifier = Modifier.testTag("tytul_rozmowy"))
                 Text(
-                    if (state.bubbles.isEmpty()) "Zacznij od wiadomości poniżej" else "${state.bubbles.size} wiadomości",
+                    if (state.bubbles.isEmpty()) "Napisz pierwszą wiadomość" else "${state.bubbles.size} wiadomości",
                     color = c.tekst3,
                     fontSize = 12.sp,
                 )
@@ -110,8 +110,8 @@ fun ConversationScreen(session: TooSession, focusInput: Boolean, onHistory: () -
         }
         if (link is LinkState.Offline) {
             ErrorBox(
-                "Brak połączenia z rdzeniem",
-                "Wiadomości zostaną wysłane po powrocie sieci. Łączę ponownie…",
+                "Brak połączenia z serwerem",
+                "Wiadomości zostaną wysłane po przywróceniu połączenia.",
                 Modifier.padding(horizontal = 16.dp),
             )
         }
@@ -122,7 +122,7 @@ fun ConversationScreen(session: TooSession, focusInput: Boolean, onHistory: () -
                     Spacer(Modifier.size(12.dp))
                     Text("Zacznij rozmowę", style = MaterialTheme.typography.titleLarge, color = c.tekst)
                     Text(
-                        "Napisz wiadomość poniżej. Odpowiedź pojawia się na bieżąco, w trakcie pisania.",
+                        "Asystent odpowiada na bieżąco — tekst pojawia się w trakcie pisania.",
                         color = c.tekst2,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -154,7 +154,7 @@ fun ConversationScreen(session: TooSession, focusInput: Boolean, onHistory: () -
             OutlinedTextField(
                 value = input,
                 onValueChange = { input = it },
-                placeholder = { Text("Napisz, co zrobić…") },
+                placeholder = { Text("Napisz wiadomość…") },
                 modifier = Modifier.weight(1f).focusRequester(focus).testTag("pole_wiadomosci"),
                 maxLines = 5,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -216,7 +216,7 @@ private fun BubbleView(bubble: Bubble, onRetry: () -> Unit) {
                 BubbleState.Failed -> "Nie wysłano."
                 BubbleState.Streaming -> "pisze…"
                 BubbleState.Interrupted -> "${bubble.time} · Odpowiedź przerwana."
-                BubbleState.AnswerFailed -> "Odpowiedź przerwana błędem. Spróbuj ponownie."
+                BubbleState.AnswerFailed -> "Odpowiedź przerwał błąd. Wyślij wiadomość ponownie."
                 else -> bubble.time
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -230,7 +230,7 @@ private fun BubbleView(bubble: Bubble, onRetry: () -> Unit) {
                     fontSize = 11.sp,
                 )
                 if (bubble.state == BubbleState.Failed) {
-                    TextButton(onClick = onRetry, modifier = Modifier.testTag("przycisk_ponow")) { Text("Ponów", color = c.naBankaUz) }
+                    TextButton(onClick = onRetry, modifier = Modifier.testTag("przycisk_ponow")) { Text("Wyślij ponownie", color = c.naBankaUz) }
                 }
             }
         }

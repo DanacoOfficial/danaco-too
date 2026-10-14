@@ -74,7 +74,7 @@ object DayLogic {
 
     fun unread(ctx: ContextSnapshot): Unread {
         val u = ctx.unread.obj() ?: return Unread(0, 0, emptyList())
-        val urgent = (u["urgentMail"] as? JsonArray).orEmpty().mapNotNull { it.obj() }.map { it.str("from") ?: "Nadawca" }
+        val urgent = (u["urgentMail"] as? JsonArray).orEmpty().mapNotNull { it.obj() }.map { it.str("from") ?: "Nieznany nadawca" }
         return Unread(u["mail"]?.jsonPrimitive?.longOrNull ?: 0, u["phone"]?.jsonPrimitive?.longOrNull ?: 0, urgent)
     }
 
@@ -128,7 +128,7 @@ fun DayScreen(session: TooSession) {
                     ctx = k.await(); usage = u.await(); orders = o.await(); error = null
                 }
             } catch (e: CoreApiException) {
-                error = if (e.offline) "Brak połączenia z rdzeniem." else e.message
+                error = if (e.offline) "Brak połączenia z serwerem." else e.message
             }
             delay(30_000)
         }
@@ -138,7 +138,7 @@ fun DayScreen(session: TooSession) {
     }
 
     Column(Modifier.fillMaxSize().background(c.tlo).verticalScroll(rememberScrollState()).testTag("ekran_dzien")) {
-        ScreenHeader("Dzień") { if (link is LinkState.Online) Badge("Na żywo", BadgeKind.Too) else Badge("Offline", BadgeKind.Error) }
+        ScreenHeader("Dzień") { if (link is LinkState.Online) Badge("Na żywo", BadgeKind.Too) else Badge("Rozłączono", BadgeKind.Error) }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (error != null) ErrorBox("Rdzeń niedostępny", error + if (ctx != null) " Pokazuję ostatni znany stan." else "")
             val k = ctx
@@ -176,20 +176,20 @@ private fun DayContent(
             }
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Tile(Modifier.weight(1f), k.openDecisions.toString(), "Decyzje", if (k.openDecisions > 0) "Do podjęcia" to BadgeKind.Decision else "Brak" to BadgeKind.Ok)
-                Tile(Modifier.weight(1f), k.pendingApprovals.toString(), "Zatwierdzenia zadań", if (k.pendingApprovals > 0) "Czeka" to BadgeKind.Warning else "Brak" to BadgeKind.Ok)
+                Tile(Modifier.weight(1f), k.pendingApprovals.toString(), "Zadania do zatwierdzenia", if (k.pendingApprovals > 0) "Czeka" to BadgeKind.Warning else "Brak" to BadgeKind.Ok)
             }
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Tile(Modifier.weight(1f), agents.toString(), "Agenci w tle", if (agents > 0) "Pracują" to BadgeKind.Too else "Spokój" to BadgeKind.Neutral)
-                Tile(Modifier.weight(1f), unread.mail.toString(), "Poczta nieprzeczytana", if (unread.urgentFrom.isNotEmpty()) "${unread.urgentFrom.size} pilnych" to BadgeKind.Warning else "Poczta" to BadgeKind.Neutral)
+                Tile(Modifier.weight(1f), agents.toString(), "Agenci w tle", if (agents > 0) "W pracy" to BadgeKind.Too else "Bez zadań" to BadgeKind.Neutral)
+                Tile(Modifier.weight(1f), unread.mail.toString(), "Nieprzeczytana poczta", if (unread.urgentFrom.isNotEmpty()) "${unread.urgentFrom.size} pilnych" to BadgeKind.Warning else "Poczta" to BadgeKind.Neutral)
             }
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Tile(Modifier.weight(1f), unread.phone.toString(), "SMS i połączenia nieodebrane", "Telefon" to BadgeKind.Neutral)
-                Tile(Modifier.weight(1f), usage?.let { usd(it.costUsd) } ?: "–", "Koszt modelu · ${usage?.calls ?: 0} odpowiedzi", "Doba" to BadgeKind.Accent)
+                Tile(Modifier.weight(1f), unread.phone.toString(), "SMS-y i nieodebrane połączenia", "Telefon" to BadgeKind.Neutral)
+                Tile(Modifier.weight(1f), usage?.let { usd(it.costUsd) } ?: "–", "Koszt modelu · ${usage?.calls ?: 0} odpowiedzi", "24 h" to BadgeKind.Accent)
             }
-            Overline("Najbliżej")
+            Overline("Najbliższe 24 godziny")
             val events = DayLogic.calendar(k)
             if (events.isEmpty()) {
-                Text("Brak wydarzeń w ciągu najbliższych 24 godzin.", color = c.tekst3, style = MaterialTheme.typography.bodyMedium)
+                Text("Brak wydarzeń w ciągu najbliższych 24 godzin.", color = c.tekst3, style = MaterialTheme.typography.bodyMedium)
             } else {
                 events.forEach { e ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -223,7 +223,7 @@ private fun DayContent(
                     unread.urgentFrom.forEach { from ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(from, color = c.tekst, modifier = Modifier.weight(1f), maxLines = 1)
-                            Badge("Pilne", BadgeKind.Warning)
+                            Badge("Pilna", BadgeKind.Warning)
                         }
                     }
                 }
