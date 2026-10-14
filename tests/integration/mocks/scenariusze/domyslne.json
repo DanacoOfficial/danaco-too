@@ -19,6 +19,43 @@
         { "type": "result", "subtype": "success", "is_error": false, "session_id": "mock-sesja-2", "result": "", "total_cost_usd": 0, "usage": { "input_tokens": 9, "output_tokens": 4 } }
       ]
     },
+    "narzedzia_dostepne": {
+      "opis": "Sesja modelu ma dostępne narzędzia (niezgodne z ADR-14) — rdzeń musi przerwać i odrzucić wynik.",
+      "zdarzenia": [
+        { "type": "system", "subtype": "init", "session_id": "mock-sesja-4", "model": "mock-model", "tools": ["Bash", "Write"] },
+        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "nie powinno dotrzeć" } } },
+        { "type": "result", "subtype": "success", "is_error": false, "session_id": "mock-sesja-4", "result": "x", "total_cost_usd": 0, "usage": { "input_tokens": 1, "output_tokens": 1 } }
+      ]
+    },
+    "strumien_dlugi": {
+      "opis": "Osiem fragmentów z pauzą 30 ms — testy wznowienia strumienia, SSE i przeciwciśnienia.",
+      "zdarzenia": [
+        { "type": "system", "subtype": "init", "session_id": "mock-sesja-5", "model": "mock-model", "tools": [] },
+        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "a" } }, "_opoznienie_ms": 30 },
+        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "b" } }, "_opoznienie_ms": 30 },
+        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "c" } }, "_opoznienie_ms": 30 },
+        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "d" } }, "_opoznienie_ms": 30 },
+        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "e" } }, "_opoznienie_ms": 30 },
+        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "f" } }, "_opoznienie_ms": 30 },
+        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "g" } }, "_opoznienie_ms": 30 },
+        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "h" } }, "_opoznienie_ms": 30 },
+        { "type": "result", "subtype": "success", "is_error": false, "session_id": "mock-sesja-5", "result": "abcdefgh", "total_cost_usd": 0.0123, "usage": { "input_tokens": 20, "output_tokens": 8, "cache_read_input_tokens": 5, "cache_creation_input_tokens": 3 } }
+      ]
+    },
+    "bez_wyniku": {
+      "opis": "Proces kończy się bez zdarzenia wyniku — rdzeń zgłasza niedostępność modelu.",
+      "zdarzenia": [
+        { "type": "system", "subtype": "init", "session_id": "mock-sesja-6", "model": "mock-model", "tools": [] },
+        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "urwane" } } }
+      ]
+    },
+    "zawieszony": {
+      "opis": "Po inicjalizacji proces czeka 5 s — test przekroczenia czasu odpowiedzi.",
+      "zdarzenia": [
+        { "type": "system", "subtype": "init", "session_id": "mock-sesja-7", "model": "mock-model", "tools": [] },
+        { "type": "result", "subtype": "success", "is_error": false, "session_id": "mock-sesja-7", "result": "", "total_cost_usd": 0, "usage": {}, "_opoznienie_ms": 5000 }
+      ]
+    },
     "blad_modelu": {
       "opis": "Zakończenie błędem — rdzeń ma zgłosić E_MODEL_UNAVAILABLE.",
       "zdarzenia": [

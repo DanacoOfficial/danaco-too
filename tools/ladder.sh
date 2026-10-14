@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Drabina jakości Danaco Too (PC3 §T2.2).
 #   tools/ladder.sh fast   składnia, lint dostępnych języków, testy jednostkowe Pythona, świeżość kontraktu i tokenów
-#   tools/ladder.sh full   fast + testy integracyjne (atrapy, rdzeń na wolnym porcie)
+#   tools/ladder.sh full   fast + testy integracyjne (mocki) + testy rdzenia na tymczasowym klastrze PostgreSQL 18
 # Kod wyjścia: 0 = wszystko zielone, ≠ 0 = pierwszy nieudany krok.
 set -u
 set -o pipefail
@@ -113,9 +113,23 @@ ok "kontrakt i tokeny świeże"
 
 # --- 5. Testy integracyjne (tylko full) -----------------------------------------
 if [ "$TRYB" = full ]; then
-  pokaz "5. testy integracyjne"
-  uruchom_testy tests/integration || blad "testy integracyjne"
-  ok "testy: tests/integration"
+  pokaz "5. testy integracyjne (mocki)"
+  if "$PY" -c 'import pytest' > /dev/null 2>&1; then
+    # testy rdzenia z bazą (tests/integration/core) uruchamia krok 6 na tymczasowym klastrze PostgreSQL
+    "$PY" -m pytest -q -p no:cacheprovider tests/integration --ignore=tests/integration/core || blad "testy integracyjne (mocki)"
+  else
+    uruchom_testy tests/integration || blad "testy integracyjne (mocki)"
+  fi
+  ok "testy: tests/integration (mock-model i mock-core)"
+
+  # --- 6. Testy integracyjne rdzenia z klastrem PostgreSQL 18 + pgvector (tylko full) ---------------------------
+  pokaz "6. testy integracyjne rdzenia (tymczasowy klaster PostgreSQL 18 + pgvector)"
+  if command -v initdb > /dev/null 2>&1 && "$PY" -c 'import pytest, asyncpg, starlette' > /dev/null 2>&1; then
+    bash tests/run-integration.sh core || blad "testy integracyjne rdzenia (tests/run-integration.sh core)"
+    ok "testy: tests/integration/core (klaster próbny)"
+  else
+    info "brak initdb albo zależności rdzenia (pytest, asyncpg, starlette) — krok wykonuje się na danaco-nexus"
+  fi
 fi
 
 printf '\nladder %s: OK (%s kroków zielonych)\n' "$TRYB" "$KROKI_OK"

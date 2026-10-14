@@ -102,7 +102,7 @@ class Obsluga(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         sciezka = self.path.split("?", 1)[0]
         if sciezka == "/api/zdrowie":
-            self._json(200, {"status": "ok", "version": "0.1.0", "sha": "mock"})
+            self._json(200, {"status": "ok", "version": "0.2.0", "sha": "mock"})
         elif sciezka == "/v1/events":
             self._sse()
         elif sciezka == "/v1/ws":
@@ -138,7 +138,7 @@ class Obsluga(BaseHTTPRequestHandler):
             koperta(
                 "device.registered",
                 dane.get("sessionId", "mock"),
-                {"deviceId": str(uuid.uuid4()), "level": poziom, "contractVersion": "0.1.0"},
+                {"deviceId": str(uuid.uuid4()), "level": poziom, "contractVersion": "0.2.0"},
             ),
         )
 
