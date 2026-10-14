@@ -1,0 +1,24 @@
+"""Budowa i walidacja koperty zgodnej z contracts/contract.json (typy z pakietu danaco_too_contract)."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+
+
+def nowa_koperta(
+    typ: str, session_id: str, payload: Any, status: str = "ok", id_: str | None = None
+) -> dict[str, Any]:
+    """Zwraca kopertę jako słownik gotowy do serializacji; waliduje ją według kontraktu."""
+    from danaco_too_contract import Envelope
+
+    dane = {
+        "type": typ,
+        "id": id_ or str(uuid.uuid4()),
+        "sessionId": session_id,
+        "payload": payload,
+        "status": status,
+        "timestamp": datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+    }
+    return Envelope.from_dict(dane).to_dict()
