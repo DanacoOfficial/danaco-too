@@ -1,0 +1,4 @@
+# Samodzielny korzeń pnpm dla rozszerzenia: własny pnpm-lock.yaml, instalacja z katalogu aplikacji.
+# Kontrakt i tokeny czytane są względnymi ścieżkami z packages/typescript (bez zależności workspace).
+allowBuilds:
+  esbuild: true

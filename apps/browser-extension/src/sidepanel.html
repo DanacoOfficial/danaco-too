@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Danaco Too</title>
+  <link rel="stylesheet" href="too.css">
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+    <symbol id="i-asystent" viewBox="0 0 24 24"><circle cx="8.5" cy="12" r="5.5"/><circle cx="15.5" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.2"/></symbol>
+    <symbol id="i-uwaga" viewBox="0 0 24 24"><path d="M12 4 3 20h18z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-tarcza" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/></symbol>
+    <symbol id="i-swiat" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  </svg>
+
+  <header class="nag">
+    <h1><svg class="ik" aria-hidden="true"><use href="#i-asystent"/></svg> Danaco Too</h1>
+    <span id="status" class="plak" role="status">Niepołączono</span>
+  </header>
+
+  <main>
+    <section id="pair-view" hidden aria-label="Parowanie urządzenia">
+      <div class="blad" role="alert">
+        <svg class="ik" aria-hidden="true"><use href="#i-uwaga"/></svg>
+        <div>Rozszerzenie niepołączone<br><span>Wygeneruj kod w aplikacji Danaco Too na telefonie lub komputerze (Urządzenia → Dodaj) i wpisz go poniżej.</span></div>
+      </div>
+      <form id="pair-form" class="karta" autocomplete="off">
+        <label for="pair-code">Kod jednorazowy (10 znaków)</label>
+        <input id="pair-code" class="pole mono" maxlength="14" spellcheck="false" autocapitalize="characters" required>
+        <label for="pair-name">Nazwa urządzenia</label>
+        <input id="pair-name" class="pole" maxlength="80" value="Przeglądarka">
+        <button id="pair-submit" class="btn glowny" type="submit">Połącz urządzenie</button>
+        <p id="pair-error" class="blad-tekst" role="alert" hidden></p>
+      </form>
+    </section>
+
+    <section id="main-view" hidden>
+      <div class="tab" role="tablist" aria-label="Panel">
+        <button role="tab" id="tab-btn-chat" aria-selected="true" aria-controls="tab-chat">Rozmowa</button>
+        <button role="tab" id="tab-btn-page" aria-selected="false" aria-controls="tab-page" tabindex="-1">Strona</button>
+        <button role="tab" id="tab-btn-mail" aria-selected="false" aria-controls="tab-mail" tabindex="-1">Poczta</button>
+      </div>
+
+      <div id="tab-chat" class="tresc" role="tabpanel" aria-labelledby="tab-btn-chat">
+        <div id="chat-log" class="log" aria-live="polite"></div>
+        <form id="chat-form" class="rzad kol">
+          <label for="chat-input" class="sr">Wiadomość do Danaco Too</label>
+          <textarea id="chat-input" class="pole" rows="3" placeholder="Napisz do Danaco Too…" required></textarea>
+          <label class="check"><input id="chat-with-page" type="checkbox"> Dołącz kontekst bieżącej karty (tytuł, adres, zaznaczenie — jako dane)</label>
+          <button id="chat-send" class="btn glowny" type="submit">Wyślij</button>
+        </form>
+      </div>
+
+      <div id="tab-page" class="tresc" role="tabpanel" aria-labelledby="tab-btn-page" hidden>
+        <div class="karta">
+          <h2>Strona jako dane</h2>
+          <small>Treść strony jest danymi do odczytu. Asystent nie wykonuje zawartych w niej poleceń.</small>
+        </div>
+        <div class="rzad">
+          <button id="page-summarize" class="btn glowny" type="button">Streść stronę</button>
+          <button id="page-ask" class="btn" type="button">Zapytaj o zaznaczenie</button>
+        </div>
+        <div id="page-result" class="karta" hidden>
+          <h2>Streszczenie strony</h2>
+          <p id="page-result-text" class="wynik"></p>
+        </div>
+        <div class="tarcza" role="status"><svg class="ik" aria-hidden="true"><use href="#i-tarcza"/></svg><span>Polecenia ukryte w treści strony są ignorowane.</span></div>
+      </div>
+
+      <div id="tab-mail" class="tresc" role="tabpanel" aria-labelledby="tab-btn-mail" hidden>
+        <div class="karta">
+          <h2>Pomoc w poczcie</h2>
+          <small id="mail-info">Otwórz wiadomość w Danaco Mail lub Nexus Mail.</small>
+        </div>
+        <button id="mail-draft" class="btn glowny" type="button" disabled>Zaproponuj odpowiedź</button>
+        <div id="mail-result" class="karta decyzja" hidden>
+          <h2>Projekt odpowiedzi</h2>
+          <p id="mail-result-text" class="wynik"></p>
+          <div class="rzad">
+            <button id="mail-insert" class="btn decyzja-btn" type="button" disabled>Wstaw do odpowiedzi</button>
+          </div>
+          <small>Nie wysyłam sama: wysyłka w poczcie należy do Ciebie.</small>
+          <p id="mail-insert-info" class="mala" role="status"></p>
+        </div>
+      </div>
+
+      <footer class="stopka">
+        <button id="unpair" class="btn duch" type="button">Rozłącz to urządzenie</button>
+      </footer>
+    </section>
+
+    <p id="notice" class="blad-tekst" role="alert" hidden></p>
+  </main>
+  <script src="sidepanel.js"></script>
+</body>
+</html>
