@@ -16,6 +16,8 @@ node contracts/generate/generate.mjs --root "$TMP" > /dev/null
 node tools/generate-tokens.mjs --root "$TMP" > /dev/null
 
 STATUS=0
+# Pliki budowy dopisane ręcznie obok wytworów (np. packages/kotlin/contract/build.gradle.kts z C2) nie pochodzą z generatora.
+POMIJANE=(-x build.gradle.kts)
 WYTWORY=(
   packages/typescript/contract
   packages/kotlin/contract
@@ -30,9 +32,9 @@ for sciezka in "${WYTWORY[@]}"; do
     STATUS=1
     continue
   fi
-  if ! diff -r "$TMP/$sciezka" "$KORZEN/$sciezka" > /dev/null 2>&1; then
+  if ! diff -r "${POMIJANE[@]}" "$TMP/$sciezka" "$KORZEN/$sciezka" > /dev/null 2>&1; then
     echo "NIEŚWIEŻY wytwór: $sciezka (różni się od wyjścia generatora)" >&2
-    diff -r "$TMP/$sciezka" "$KORZEN/$sciezka" 2>&1 | head -n 8 >&2 || true
+    diff -r "${POMIJANE[@]}" "$TMP/$sciezka" "$KORZEN/$sciezka" 2>&1 | head -n 8 >&2 || true
     STATUS=1
   fi
 done
