@@ -1,5 +1,5 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.2.0, hash 2f90c9746c8a087c.
+// Źródło: contracts/contract.json, contractVersion 0.2.0, hash b0dc85ab25957a99.
 package pl.danaco.too.contract
 
 import kotlinx.serialization.KSerializer
@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonElement
 
 const val CONTRACT_VERSION: String = "0.2.0"
-const val CONTRACT_HASH: String = "2f90c9746c8a087c"
+const val CONTRACT_HASH: String = "b0dc85ab25957a99"
 
 /** Stan koperty. */
 @Serializable
@@ -684,6 +684,221 @@ data class Notification(
     val refId: String? = null
 )
 
+/** Wiadomość pocztowa z klasyfikacją (bez pełnej treści; fragment ograniczony, dla kodów jednorazowych brak). */
+@Serializable
+data class MailMessageInfo(
+    /** Numer wiadomości w rdzeniu. */
+    val id: Long,
+    /** Skrzynka (dnaharnowicz, dnaharnowicz-com, dnaharnowicz-nah). */
+    val account: String,
+    /** Identyfikator wątku JMAP. */
+    val threadId: String? = null,
+    /** Adres nadawcy. */
+    val sender: String,
+    /** Nazwa nadawcy. */
+    val senderName: String? = null,
+    /** Temat. */
+    val subject: String,
+    /** Krótki fragment treści. */
+    val snippet: String? = null,
+    /** Czas odebrania. */
+    val receivedAt: String,
+    /** Nieprzeczytana. */
+    val unread: Boolean,
+    /** urgent, important, info lub noise. */
+    val label: String,
+    /** Kategoria autonomii. */
+    val category: String,
+    /** Pewność klasyfikacji 0–1. */
+    val confidence: Double,
+    /** Powody klasyfikacji. */
+    val reasons: List<String>
+)
+
+/** Lista wiadomości (od najnowszej). */
+@Serializable
+data class MailList(
+    /** Wiadomości. */
+    val items: List<MailMessageInfo>
+)
+
+/** Ciało POST /api/poczta/{id}/szkic. */
+@Serializable
+data class MailDraftRequest(
+    /** Wskazówka dla szkicu (do 300 znaków). */
+    val instruction: String? = null
+)
+
+/** Szkic odpowiedzi albo informacja, że dla kategorii przygotowano tylko podsumowanie (state summary_only). */
+@Serializable
+data class MailDraftInfo(
+    /** Numer szkicu. */
+    val id: Long? = null,
+    /** Numer wiadomości. */
+    val messageId: Long,
+    /** Skrzynka nadawcza. */
+    val account: String? = null,
+    /** Adresat. */
+    val recipient: String? = null,
+    /** Temat odpowiedzi. */
+    val subject: String? = null,
+    /** Treść szkicu. */
+    val body: String? = null,
+    /** Kategoria autonomii. */
+    val category: String,
+    /** Poziom autonomii 0–3. */
+    val level: Long,
+    /** Oznaczenie asystenta (poziomy 2–3). */
+    val labeled: Boolean? = null,
+    /** pending_approval, scheduled, sent, cancelled, failed, blocked lub summary_only. */
+    val state: String,
+    /** Zadanie wysyłki w kolejce. */
+    val jobId: Long? = null,
+    /** Czas utworzenia. */
+    val createdAt: String? = null,
+    /** Powód braku szkicu. */
+    val reason: String? = null
+)
+
+/** Lista szkiców (od najnowszego). */
+@Serializable
+data class MailDraftList(
+    /** Szkice. */
+    val items: List<MailDraftInfo>
+)
+
+/** Wydarzenie kalendarza. */
+@Serializable
+data class CalendarEventInfo(
+    /** UID wydarzenia. */
+    val uid: String,
+    /** Początek. */
+    val start: String,
+    /** Koniec. */
+    val end: String,
+    /** Tytuł. */
+    val summary: String,
+    /** Wydarzenie całodniowe. */
+    val allDay: Boolean
+)
+
+/** Wydarzenia kalendarza (parametry od, do, limit). */
+@Serializable
+data class CalendarEventList(
+    /** Wydarzenia. */
+    val items: List<CalendarEventInfo>
+)
+
+/** Ciało POST /api/kalendarz/propozycja. */
+@Serializable
+data class CalendarProposalRequest(
+    /** Temat spotkania. */
+    val subject: String,
+    /** Czas trwania 5–480 minut. */
+    val durationMinutes: Long,
+    /** Początek okna (domyślnie teraz). */
+    val windowStart: String? = null,
+    /** Koniec okna (domyślnie +7 dni). */
+    val windowEnd: String? = null,
+    /** Liczba propozycji (domyślnie 3). */
+    val count: Long? = null
+)
+
+/** Wolne okno czasu. */
+@Serializable
+data class CalendarSlot(
+    /** Początek. */
+    val start: String,
+    /** Koniec. */
+    val end: String
+)
+
+/** Propozycja terminów z gotowym tekstem odpowiedzi. */
+@Serializable
+data class CalendarProposal(
+    /** Temat. */
+    val subject: String,
+    /** Wolne okna w godzinach pracy. */
+    val slots: List<CalendarSlot>,
+    /** Tekst propozycji. */
+    val text: String
+)
+
+/** Kontekst „co dzieje się teraz”: kalendarz, nieprzeczytane, otwarte decyzje i zatwierdzenia. */
+@Serializable
+data class ContextSnapshot(
+    /** Czas wygenerowania. */
+    val generatedAt: String,
+    /** Trwające i najbliższe 24 godziny wydarzenia. */
+    val calendar: JsonElement,
+    /** Liczby nieprzeczytanych (poczta, telefon) i pilne wiadomości. */
+    val unread: JsonElement,
+    /** Decyzje czekające na Danaco Official. */
+    val openDecisions: Long,
+    /** Zadania czekające na zatwierdzenie. */
+    val pendingApprovals: Long
+)
+
+/** Zdarzenie telefonu z Androida. */
+@Serializable
+data class PhoneEventIn(
+    /** Identyfikator zdarzenia z telefonu (idempotencja). */
+    val externalId: String,
+    /** sms lub missed_call. */
+    val kind: String,
+    /** Numer rozmówcy. */
+    val peer: String,
+    /** Nazwa kontaktu. */
+    val peerName: String? = null,
+    /** Treść SMS (nie jest zapisywana w całości). */
+    val text: String? = null,
+    /** Czas zdarzenia. */
+    val occurredAt: String? = null
+)
+
+/** Ciało POST /api/telefon/zdarzenia (do 50 zdarzeń). */
+@Serializable
+data class PhoneEventsRequest(
+    /** Zdarzenia. */
+    val events: List<PhoneEventIn>
+)
+
+/** Zdarzenie telefonu po klasyfikacji. */
+@Serializable
+data class PhoneEventInfo(
+    /** Numer. */
+    val id: Long,
+    /** Identyfikator z telefonu. */
+    val externalId: String,
+    /** sms lub missed_call. */
+    val kind: String,
+    /** Rozmówca. */
+    val peer: String,
+    /** Krótki fragment SMS. */
+    val snippet: String? = null,
+    /** Czas zdarzenia. */
+    val occurredAt: String,
+    /** urgent, important, info lub noise. */
+    val label: String,
+    /** Kategoria autonomii. */
+    val category: String,
+    /** Pewność 0–1. */
+    val confidence: Double,
+    /** Wysłano powiadomienie. */
+    val notified: Boolean
+)
+
+/** Wynik przyjęcia zdarzeń telefonu. */
+@Serializable
+data class PhoneEventsResult(
+    /** Przyjęte. */
+    val accepted: Long,
+    /** Pominięte duplikaty. */
+    val duplicates: Long,
+    /** Przyjęte zdarzenia. */
+    val items: List<PhoneEventInfo>
+)
+
 /** Zmiana stanu zadania kolejki. */
 @Serializable
 data class QueueChanged(
@@ -757,6 +972,15 @@ object ContractEvents {
     const val NOTIFY_CREATED: String = "notify.created"
     const val AUTONOMY_LIST: String = "autonomy.list"
     const val AUTONOMY_UPDATE: String = "autonomy.update"
+    const val MAIL_LIST: String = "mail.list"
+    const val MAIL_SYNC: String = "mail.sync"
+    const val MAIL_DRAFT: String = "mail.draft"
+    const val MAIL_DRAFT_LIST: String = "mail.draft_list"
+    const val CALENDAR_LIST: String = "calendar.list"
+    const val CALENDAR_SYNC: String = "calendar.sync"
+    const val CALENDAR_PROPOSE: String = "calendar.propose"
+    const val CONTEXT_GET: String = "context.get"
+    const val PHONE_EVENT: String = "phone.event"
     const val AUDIT_LIST: String = "audit.list"
     const val AUDIT_UNDO: String = "audit.undo"
     const val SYSTEM_SNAPSHOT: String = "system.snapshot"
@@ -789,6 +1013,7 @@ object ContractErrors {
         ContractError("E_EXTERNAL_ORIGIN_BLOCKED", 422, "Działanie zablokowane: polecenie pochodzi z treści zewnętrznej, która jest tylko danymi."),
         ContractError("E_MODEL_UNAVAILABLE", 503, "Model jest chwilowo niedostępny."),
         ContractError("E_AGENT_UNAVAILABLE", 503, "Agenci w tle są niedostępni lub odrzucili zlecenie."),
+        ContractError("E_INTEGRATION_UNAVAILABLE", 503, "Usługa zewnętrzna (poczta JMAP albo kalendarz CalDAV) jest niedostępna lub nieskonfigurowana."),
         ContractError("E_DATABASE_UNAVAILABLE", 503, "Baza danych rdzenia jest niedostępna."),
         ContractError("E_INTERNAL", 500, "Wewnętrzny błąd rdzenia; szczegóły w dzienniku technicznym.")
     )

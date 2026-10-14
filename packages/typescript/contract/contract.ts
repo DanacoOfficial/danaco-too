@@ -1,8 +1,8 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.2.0, hash 2f90c9746c8a087c.
+// Źródło: contracts/contract.json, contractVersion 0.2.0, hash b0dc85ab25957a99.
 
 export const CONTRACT_VERSION = '0.2.0';
-export const CONTRACT_HASH = '2f90c9746c8a087c';
+export const CONTRACT_HASH = 'b0dc85ab25957a99';
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [klucz: string]: JsonValue };
 
@@ -622,6 +622,206 @@ export interface Notification {
   refId?: string;
 }
 
+/** Wiadomość pocztowa z klasyfikacją (bez pełnej treści; fragment ograniczony, dla kodów jednorazowych brak). */
+export interface MailMessageInfo {
+  /** Numer wiadomości w rdzeniu. */
+  id: number;
+  /** Skrzynka (dnaharnowicz, dnaharnowicz-com, dnaharnowicz-nah). */
+  account: string;
+  /** Identyfikator wątku JMAP. */
+  threadId?: string;
+  /** Adres nadawcy. */
+  sender: string;
+  /** Nazwa nadawcy. */
+  senderName?: string;
+  /** Temat. */
+  subject: string;
+  /** Krótki fragment treści. */
+  snippet?: string;
+  /** Czas odebrania. */
+  receivedAt: string;
+  /** Nieprzeczytana. */
+  unread: boolean;
+  /** urgent, important, info lub noise. */
+  label: string;
+  /** Kategoria autonomii. */
+  category: string;
+  /** Pewność klasyfikacji 0–1. */
+  confidence: number;
+  /** Powody klasyfikacji. */
+  reasons: string[];
+}
+
+/** Lista wiadomości (od najnowszej). */
+export interface MailList {
+  /** Wiadomości. */
+  items: MailMessageInfo[];
+}
+
+/** Ciało POST /api/poczta/{id}/szkic. */
+export interface MailDraftRequest {
+  /** Wskazówka dla szkicu (do 300 znaków). */
+  instruction?: string;
+}
+
+/** Szkic odpowiedzi albo informacja, że dla kategorii przygotowano tylko podsumowanie (state summary_only). */
+export interface MailDraftInfo {
+  /** Numer szkicu. */
+  id?: number;
+  /** Numer wiadomości. */
+  messageId: number;
+  /** Skrzynka nadawcza. */
+  account?: string;
+  /** Adresat. */
+  recipient?: string;
+  /** Temat odpowiedzi. */
+  subject?: string;
+  /** Treść szkicu. */
+  body?: string;
+  /** Kategoria autonomii. */
+  category: string;
+  /** Poziom autonomii 0–3. */
+  level: number;
+  /** Oznaczenie asystenta (poziomy 2–3). */
+  labeled?: boolean;
+  /** pending_approval, scheduled, sent, cancelled, failed, blocked lub summary_only. */
+  state: string;
+  /** Zadanie wysyłki w kolejce. */
+  jobId?: number;
+  /** Czas utworzenia. */
+  createdAt?: string;
+  /** Powód braku szkicu. */
+  reason?: string;
+}
+
+/** Lista szkiców (od najnowszego). */
+export interface MailDraftList {
+  /** Szkice. */
+  items: MailDraftInfo[];
+}
+
+/** Wydarzenie kalendarza. */
+export interface CalendarEventInfo {
+  /** UID wydarzenia. */
+  uid: string;
+  /** Początek. */
+  start: string;
+  /** Koniec. */
+  end: string;
+  /** Tytuł. */
+  summary: string;
+  /** Wydarzenie całodniowe. */
+  allDay: boolean;
+}
+
+/** Wydarzenia kalendarza (parametry od, do, limit). */
+export interface CalendarEventList {
+  /** Wydarzenia. */
+  items: CalendarEventInfo[];
+}
+
+/** Ciało POST /api/kalendarz/propozycja. */
+export interface CalendarProposalRequest {
+  /** Temat spotkania. */
+  subject: string;
+  /** Czas trwania 5–480 minut. */
+  durationMinutes: number;
+  /** Początek okna (domyślnie teraz). */
+  windowStart?: string;
+  /** Koniec okna (domyślnie +7 dni). */
+  windowEnd?: string;
+  /** Liczba propozycji (domyślnie 3). */
+  count?: number;
+}
+
+/** Wolne okno czasu. */
+export interface CalendarSlot {
+  /** Początek. */
+  start: string;
+  /** Koniec. */
+  end: string;
+}
+
+/** Propozycja terminów z gotowym tekstem odpowiedzi. */
+export interface CalendarProposal {
+  /** Temat. */
+  subject: string;
+  /** Wolne okna w godzinach pracy. */
+  slots: CalendarSlot[];
+  /** Tekst propozycji. */
+  text: string;
+}
+
+/** Kontekst „co dzieje się teraz”: kalendarz, nieprzeczytane, otwarte decyzje i zatwierdzenia. */
+export interface ContextSnapshot {
+  /** Czas wygenerowania. */
+  generatedAt: string;
+  /** Trwające i najbliższe 24 godziny wydarzenia. */
+  calendar: JsonValue;
+  /** Liczby nieprzeczytanych (poczta, telefon) i pilne wiadomości. */
+  unread: JsonValue;
+  /** Decyzje czekające na Danaco Official. */
+  openDecisions: number;
+  /** Zadania czekające na zatwierdzenie. */
+  pendingApprovals: number;
+}
+
+/** Zdarzenie telefonu z Androida. */
+export interface PhoneEventIn {
+  /** Identyfikator zdarzenia z telefonu (idempotencja). */
+  externalId: string;
+  /** sms lub missed_call. */
+  kind: string;
+  /** Numer rozmówcy. */
+  peer: string;
+  /** Nazwa kontaktu. */
+  peerName?: string;
+  /** Treść SMS (nie jest zapisywana w całości). */
+  text?: string;
+  /** Czas zdarzenia. */
+  occurredAt?: string;
+}
+
+/** Ciało POST /api/telefon/zdarzenia (do 50 zdarzeń). */
+export interface PhoneEventsRequest {
+  /** Zdarzenia. */
+  events: PhoneEventIn[];
+}
+
+/** Zdarzenie telefonu po klasyfikacji. */
+export interface PhoneEventInfo {
+  /** Numer. */
+  id: number;
+  /** Identyfikator z telefonu. */
+  externalId: string;
+  /** sms lub missed_call. */
+  kind: string;
+  /** Rozmówca. */
+  peer: string;
+  /** Krótki fragment SMS. */
+  snippet?: string;
+  /** Czas zdarzenia. */
+  occurredAt: string;
+  /** urgent, important, info lub noise. */
+  label: string;
+  /** Kategoria autonomii. */
+  category: string;
+  /** Pewność 0–1. */
+  confidence: number;
+  /** Wysłano powiadomienie. */
+  notified: boolean;
+}
+
+/** Wynik przyjęcia zdarzeń telefonu. */
+export interface PhoneEventsResult {
+  /** Przyjęte. */
+  accepted: number;
+  /** Pominięte duplikaty. */
+  duplicates: number;
+  /** Przyjęte zdarzenia. */
+  items: PhoneEventInfo[];
+}
+
 /** Zmiana stanu zadania kolejki. */
 export interface QueueChanged {
   /** Numer zadania. */
@@ -691,6 +891,15 @@ export interface EventPayloads {
   'notify.created': Notification;
   'autonomy.list': Empty;
   'autonomy.update': AutonomyUpdate;
+  'mail.list': Empty;
+  'mail.sync': Empty;
+  'mail.draft': MailDraftRequest;
+  'mail.draft_list': Empty;
+  'calendar.list': Empty;
+  'calendar.sync': Empty;
+  'calendar.propose': CalendarProposalRequest;
+  'context.get': Empty;
+  'phone.event': PhoneEventsRequest;
   'audit.list': Empty;
   'audit.undo': Empty;
   'system.snapshot': SystemSnapshot;
@@ -740,6 +949,15 @@ export const EVENT_DIRECTIONS: Record<EventType, 'client_to_core' | 'core_to_cli
   'notify.created': 'core_to_client',
   'autonomy.list': 'client_to_core',
   'autonomy.update': 'client_to_core',
+  'mail.list': 'client_to_core',
+  'mail.sync': 'client_to_core',
+  'mail.draft': 'client_to_core',
+  'mail.draft_list': 'client_to_core',
+  'calendar.list': 'client_to_core',
+  'calendar.sync': 'client_to_core',
+  'calendar.propose': 'client_to_core',
+  'context.get': 'client_to_core',
+  'phone.event': 'client_to_core',
   'audit.list': 'client_to_core',
   'audit.undo': 'client_to_core',
   'system.snapshot': 'core_to_client',
@@ -768,6 +986,7 @@ export const ERRORS = {
   E_EXTERNAL_ORIGIN_BLOCKED: { httpStatus: 422, message: "Działanie zablokowane: polecenie pochodzi z treści zewnętrznej, która jest tylko danymi." },
   E_MODEL_UNAVAILABLE: { httpStatus: 503, message: "Model jest chwilowo niedostępny." },
   E_AGENT_UNAVAILABLE: { httpStatus: 503, message: "Agenci w tle są niedostępni lub odrzucili zlecenie." },
+  E_INTEGRATION_UNAVAILABLE: { httpStatus: 503, message: "Usługa zewnętrzna (poczta JMAP albo kalendarz CalDAV) jest niedostępna lub nieskonfigurowana." },
   E_DATABASE_UNAVAILABLE: { httpStatus: 503, message: "Baza danych rdzenia jest niedostępna." },
   E_INTERNAL: { httpStatus: 500, message: "Wewnętrzny błąd rdzenia; szczegóły w dzienniku technicznym." },
 } as const;

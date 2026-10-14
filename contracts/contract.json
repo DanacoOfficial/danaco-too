@@ -525,6 +525,166 @@
       ]
     },
     {
+      "name": "MailMessageInfo",
+      "description": "Wiadomość pocztowa z klasyfikacją (bez pełnej treści; fragment ograniczony, dla kodów jednorazowych brak).",
+      "fields": [
+        { "name": "id", "type": "int", "required": true, "description": "Numer wiadomości w rdzeniu." },
+        { "name": "account", "type": "string", "required": true, "description": "Skrzynka (dnaharnowicz, dnaharnowicz-com, dnaharnowicz-nah)." },
+        { "name": "threadId", "type": "string", "required": false, "description": "Identyfikator wątku JMAP." },
+        { "name": "sender", "type": "string", "required": true, "description": "Adres nadawcy." },
+        { "name": "senderName", "type": "string", "required": false, "description": "Nazwa nadawcy." },
+        { "name": "subject", "type": "string", "required": true, "description": "Temat." },
+        { "name": "snippet", "type": "string", "required": false, "description": "Krótki fragment treści." },
+        { "name": "receivedAt", "type": "timestamp", "required": true, "description": "Czas odebrania." },
+        { "name": "unread", "type": "bool", "required": true, "description": "Nieprzeczytana." },
+        { "name": "label", "type": "string", "required": true, "description": "urgent, important, info lub noise." },
+        { "name": "category", "type": "string", "required": true, "description": "Kategoria autonomii." },
+        { "name": "confidence", "type": "number", "required": true, "description": "Pewność klasyfikacji 0–1." },
+        { "name": "reasons", "type": "array:string", "required": true, "description": "Powody klasyfikacji." }
+      ]
+    },
+    {
+      "name": "MailList",
+      "description": "Lista wiadomości (od najnowszej).",
+      "fields": [
+        { "name": "items", "type": "array:type:MailMessageInfo", "required": true, "description": "Wiadomości." }
+      ]
+    },
+    {
+      "name": "MailDraftRequest",
+      "description": "Ciało POST /api/poczta/{id}/szkic.",
+      "fields": [
+        { "name": "instruction", "type": "string", "required": false, "description": "Wskazówka dla szkicu (do 300 znaków)." }
+      ]
+    },
+    {
+      "name": "MailDraftInfo",
+      "description": "Szkic odpowiedzi albo informacja, że dla kategorii przygotowano tylko podsumowanie (state summary_only).",
+      "fields": [
+        { "name": "id", "type": "int", "required": false, "description": "Numer szkicu." },
+        { "name": "messageId", "type": "int", "required": true, "description": "Numer wiadomości." },
+        { "name": "account", "type": "string", "required": false, "description": "Skrzynka nadawcza." },
+        { "name": "recipient", "type": "string", "required": false, "description": "Adresat." },
+        { "name": "subject", "type": "string", "required": false, "description": "Temat odpowiedzi." },
+        { "name": "body", "type": "string", "required": false, "description": "Treść szkicu." },
+        { "name": "category", "type": "string", "required": true, "description": "Kategoria autonomii." },
+        { "name": "level", "type": "int", "required": true, "description": "Poziom autonomii 0–3." },
+        { "name": "labeled", "type": "bool", "required": false, "description": "Oznaczenie asystenta (poziomy 2–3)." },
+        { "name": "state", "type": "string", "required": true, "description": "pending_approval, scheduled, sent, cancelled, failed, blocked lub summary_only." },
+        { "name": "jobId", "type": "int", "required": false, "description": "Zadanie wysyłki w kolejce." },
+        { "name": "createdAt", "type": "timestamp", "required": false, "description": "Czas utworzenia." },
+        { "name": "reason", "type": "string", "required": false, "description": "Powód braku szkicu." }
+      ]
+    },
+    {
+      "name": "MailDraftList",
+      "description": "Lista szkiców (od najnowszego).",
+      "fields": [
+        { "name": "items", "type": "array:type:MailDraftInfo", "required": true, "description": "Szkice." }
+      ]
+    },
+    {
+      "name": "CalendarEventInfo",
+      "description": "Wydarzenie kalendarza.",
+      "fields": [
+        { "name": "uid", "type": "string", "required": true, "description": "UID wydarzenia." },
+        { "name": "start", "type": "timestamp", "required": true, "description": "Początek." },
+        { "name": "end", "type": "timestamp", "required": true, "description": "Koniec." },
+        { "name": "summary", "type": "string", "required": true, "description": "Tytuł." },
+        { "name": "allDay", "type": "bool", "required": true, "description": "Wydarzenie całodniowe." }
+      ]
+    },
+    {
+      "name": "CalendarEventList",
+      "description": "Wydarzenia kalendarza (parametry od, do, limit).",
+      "fields": [
+        { "name": "items", "type": "array:type:CalendarEventInfo", "required": true, "description": "Wydarzenia." }
+      ]
+    },
+    {
+      "name": "CalendarProposalRequest",
+      "description": "Ciało POST /api/kalendarz/propozycja.",
+      "fields": [
+        { "name": "subject", "type": "string", "required": true, "description": "Temat spotkania." },
+        { "name": "durationMinutes", "type": "int", "required": true, "description": "Czas trwania 5–480 minut." },
+        { "name": "windowStart", "type": "timestamp", "required": false, "description": "Początek okna (domyślnie teraz)." },
+        { "name": "windowEnd", "type": "timestamp", "required": false, "description": "Koniec okna (domyślnie +7 dni)." },
+        { "name": "count", "type": "int", "required": false, "description": "Liczba propozycji (domyślnie 3)." }
+      ]
+    },
+    {
+      "name": "CalendarSlot",
+      "description": "Wolne okno czasu.",
+      "fields": [
+        { "name": "start", "type": "timestamp", "required": true, "description": "Początek." },
+        { "name": "end", "type": "timestamp", "required": true, "description": "Koniec." }
+      ]
+    },
+    {
+      "name": "CalendarProposal",
+      "description": "Propozycja terminów z gotowym tekstem odpowiedzi.",
+      "fields": [
+        { "name": "subject", "type": "string", "required": true, "description": "Temat." },
+        { "name": "slots", "type": "array:type:CalendarSlot", "required": true, "description": "Wolne okna w godzinach pracy." },
+        { "name": "text", "type": "string", "required": true, "description": "Tekst propozycji." }
+      ]
+    },
+    {
+      "name": "ContextSnapshot",
+      "description": "Kontekst „co dzieje się teraz”: kalendarz, nieprzeczytane, otwarte decyzje i zatwierdzenia.",
+      "fields": [
+        { "name": "generatedAt", "type": "timestamp", "required": true, "description": "Czas wygenerowania." },
+        { "name": "calendar", "type": "json", "required": true, "description": "Trwające i najbliższe 24 godziny wydarzenia." },
+        { "name": "unread", "type": "json", "required": true, "description": "Liczby nieprzeczytanych (poczta, telefon) i pilne wiadomości." },
+        { "name": "openDecisions", "type": "int", "required": true, "description": "Decyzje czekające na Danaco Official." },
+        { "name": "pendingApprovals", "type": "int", "required": true, "description": "Zadania czekające na zatwierdzenie." }
+      ]
+    },
+    {
+      "name": "PhoneEventIn",
+      "description": "Zdarzenie telefonu z Androida.",
+      "fields": [
+        { "name": "externalId", "type": "string", "required": true, "description": "Identyfikator zdarzenia z telefonu (idempotencja)." },
+        { "name": "kind", "type": "string", "required": true, "description": "sms lub missed_call." },
+        { "name": "peer", "type": "string", "required": true, "description": "Numer rozmówcy." },
+        { "name": "peerName", "type": "string", "required": false, "description": "Nazwa kontaktu." },
+        { "name": "text", "type": "string", "required": false, "description": "Treść SMS (nie jest zapisywana w całości)." },
+        { "name": "occurredAt", "type": "timestamp", "required": false, "description": "Czas zdarzenia." }
+      ]
+    },
+    {
+      "name": "PhoneEventsRequest",
+      "description": "Ciało POST /api/telefon/zdarzenia (do 50 zdarzeń).",
+      "fields": [
+        { "name": "events", "type": "array:type:PhoneEventIn", "required": true, "description": "Zdarzenia." }
+      ]
+    },
+    {
+      "name": "PhoneEventInfo",
+      "description": "Zdarzenie telefonu po klasyfikacji.",
+      "fields": [
+        { "name": "id", "type": "int", "required": true, "description": "Numer." },
+        { "name": "externalId", "type": "string", "required": true, "description": "Identyfikator z telefonu." },
+        { "name": "kind", "type": "string", "required": true, "description": "sms lub missed_call." },
+        { "name": "peer", "type": "string", "required": true, "description": "Rozmówca." },
+        { "name": "snippet", "type": "string", "required": false, "description": "Krótki fragment SMS." },
+        { "name": "occurredAt", "type": "timestamp", "required": true, "description": "Czas zdarzenia." },
+        { "name": "label", "type": "string", "required": true, "description": "urgent, important, info lub noise." },
+        { "name": "category", "type": "string", "required": true, "description": "Kategoria autonomii." },
+        { "name": "confidence", "type": "number", "required": true, "description": "Pewność 0–1." },
+        { "name": "notified", "type": "bool", "required": true, "description": "Wysłano powiadomienie." }
+      ]
+    },
+    {
+      "name": "PhoneEventsResult",
+      "description": "Wynik przyjęcia zdarzeń telefonu.",
+      "fields": [
+        { "name": "accepted", "type": "int", "required": true, "description": "Przyjęte." },
+        { "name": "duplicates", "type": "int", "required": true, "description": "Pominięte duplikaty." },
+        { "name": "items", "type": "array:type:PhoneEventInfo", "required": true, "description": "Przyjęte zdarzenia." }
+      ]
+    },
+    {
       "name": "QueueChanged",
       "description": "Zmiana stanu zadania kolejki.",
       "fields": [
@@ -593,6 +753,15 @@
     { "type": "notify.created", "direction": "core_to_client", "payload": "Notification", "description": "Powiadomienie dla klientów." },
     { "type": "autonomy.list", "direction": "client_to_core", "payload": "Empty", "response": "AutonomyList", "route": "GET /api/autonomia", "description": "Ustawienia autonomii." },
     { "type": "autonomy.update", "direction": "client_to_core", "payload": "AutonomyUpdate", "response": "AutonomySetting", "route": "PUT /api/autonomia/{kategoria}", "description": "Zmiana poziomu autonomii kategorii." },
+    { "type": "mail.list", "direction": "client_to_core", "payload": "Empty", "response": "MailList", "route": "GET /api/poczta", "description": "Wiadomości z klasyfikacją (parametry etykieta, nieprzeczytane, limit)." },
+    { "type": "mail.sync", "direction": "client_to_core", "payload": "Empty", "response": "JobInfo", "route": "POST /api/poczta/odswiez", "description": "Zlecenie odświeżenia skrzynek (zadanie mail.sync w kolejce)." },
+    { "type": "mail.draft", "direction": "client_to_core", "payload": "MailDraftRequest", "response": "MailDraftInfo", "route": "POST /api/poczta/{id}/szkic", "description": "Szkic odpowiedzi wg autonomii kategorii: poziom 1 czeka na zatwierdzenie, 2–3 wysyłka z opóźnieniem." },
+    { "type": "mail.draft_list", "direction": "client_to_core", "payload": "Empty", "response": "MailDraftList", "route": "GET /api/poczta/szkice", "description": "Szkice odpowiedzi i ich stan." },
+    { "type": "calendar.list", "direction": "client_to_core", "payload": "Empty", "response": "CalendarEventList", "route": "GET /api/kalendarz", "description": "Wydarzenia kalendarza (parametry od, do, limit)." },
+    { "type": "calendar.sync", "direction": "client_to_core", "payload": "Empty", "response": "JobInfo", "route": "POST /api/kalendarz/odswiez", "description": "Zlecenie odświeżenia kalendarza CalDAV (zadanie calendar.sync)." },
+    { "type": "calendar.propose", "direction": "client_to_core", "payload": "CalendarProposalRequest", "response": "CalendarProposal", "route": "POST /api/kalendarz/propozycja", "description": "Propozycja wolnych terminów w godzinach pracy." },
+    { "type": "context.get", "direction": "client_to_core", "payload": "Empty", "response": "ContextSnapshot", "route": "GET /api/kontekst", "description": "Co dzieje się teraz: kalendarz, nieprzeczytane, otwarte decyzje." },
+    { "type": "phone.event", "direction": "client_to_core", "payload": "PhoneEventsRequest", "response": "PhoneEventsResult", "route": "POST /api/telefon/zdarzenia", "description": "Zdarzenia telefonu z Androida (SMS, nieodebrane połączenia): klasyfikacja i powiadomienie." },
     { "type": "audit.list", "direction": "client_to_core", "payload": "Empty", "response": "AuditList", "route": "GET /api/audyt", "description": "Dziennik audytowy (parametry limit, przed, akcja)." },
     { "type": "audit.undo", "direction": "client_to_core", "payload": "Empty", "response": "MemoryItem", "route": "POST /api/audyt/{id}/cofnij", "description": "Cofnięcie działania z tokenem cofnięcia (przywrócenie wpisu pamięci w 7 dni)." },
     { "type": "system.snapshot", "direction": "core_to_client", "payload": "SystemSnapshot", "route": "GET /api/stan", "response": "SystemSnapshot", "description": "Stan rdzenia (także po E_RESUME_GAP)." },
@@ -620,6 +789,7 @@
     { "code": "E_EXTERNAL_ORIGIN_BLOCKED", "httpStatus": 422, "message": "Działanie zablokowane: polecenie pochodzi z treści zewnętrznej, która jest tylko danymi." },
     { "code": "E_MODEL_UNAVAILABLE", "httpStatus": 503, "message": "Model jest chwilowo niedostępny." },
     { "code": "E_AGENT_UNAVAILABLE", "httpStatus": 503, "message": "Agenci w tle są niedostępni lub odrzucili zlecenie." },
+    { "code": "E_INTEGRATION_UNAVAILABLE", "httpStatus": 503, "message": "Usługa zewnętrzna (poczta JMAP albo kalendarz CalDAV) jest niedostępna lub nieskonfigurowana." },
     { "code": "E_DATABASE_UNAVAILABLE", "httpStatus": 503, "message": "Baza danych rdzenia jest niedostępna." },
     { "code": "E_INTERNAL", "httpStatus": 500, "message": "Wewnętrzny błąd rdzenia; szczegóły w dzienniku technicznym." }
   ]
