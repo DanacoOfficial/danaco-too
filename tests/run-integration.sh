@@ -49,7 +49,7 @@ sh "$SKRYPT" start "$KATALOG" "$PORT" --rozszerzenia || {
 export DANACO_TOO_TEST_PG_HOST="$KATALOG/sock"
 export DANACO_TOO_TEST_PG_PORT="$PORT"
 export DANACO_TOO_TEST_PG_USER=admin
-export PYTHONPATH="$KORZEN/services/core/src:$KORZEN/packages/python${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONPATH="$KORZEN/services/core/src:$KORZEN/services/worker/src:$KORZEN/packages/python${PYTHONPATH:+:$PYTHONPATH}"
 export PYTHONDONTWRITEBYTECODE=1
 
 SHA="$(git rev-parse --short=12 HEAD 2> /dev/null || echo bez-gita)"

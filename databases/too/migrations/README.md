@@ -18,5 +18,9 @@ Migracje SQL rdzenia — jedyne źródło schematu bazy (PostgreSQL 18 + pgvecto
 | 0004 | `jobs` (`SKIP LOCKED`, ADR-8), `outbox` |
 | 0005 | `audit_log` (łańcuch skrótów, tylko dopisywanie), `audit_log_verify()` |
 | 0006 | `decisions` (lustro eksportu), `autonomy_settings` (z kategoriami PC1 §C5) |
+| 0010 | `mail_messages`, `mail_drafts` (poczta JMAP, szkice z kolejką zatwierdzeń; C5a) |
+| 0011 | `calendar_events` (lustro CalDAV), `phone_events` (SMS i nieodebrane połączenia; C5a) |
+
+Numery 0007–0009 są zarezerwowane dla części B fazy C5 (`core-c5b`).
 
 Katalog `../schema/` zawiera opis stanu docelowego; źródłem prawdy są migracje.

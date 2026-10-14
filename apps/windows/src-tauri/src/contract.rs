@@ -1,11 +1,11 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.2.0, hash 2f90c9746c8a087c.
+// Źródło: contracts/contract.json, contractVersion 0.2.0, hash b0dc85ab25957a99.
 #![allow(dead_code)]
 
 use serde::{Deserialize, Serialize};
 
 pub const CONTRACT_VERSION: &str = "0.2.0";
-pub const CONTRACT_HASH: &str = "2f90c9746c8a087c";
+pub const CONTRACT_HASH: &str = "b0dc85ab25957a99";
 
 /// Stan koperty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -932,6 +932,311 @@ pub struct Notification {
     pub ref_id: Option<String>,
 }
 
+/// Wiadomość pocztowa z klasyfikacją (bez pełnej treści; fragment ograniczony, dla kodów jednorazowych brak).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MailMessageInfo {
+    /// Numer wiadomości w rdzeniu.
+    #[serde(rename = "id")]
+    pub id: i64,
+    /// Skrzynka (dnaharnowicz, dnaharnowicz-com, dnaharnowicz-nah).
+    #[serde(rename = "account")]
+    pub account: String,
+    /// Identyfikator wątku JMAP.
+    #[serde(rename = "threadId")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thread_id: Option<String>,
+    /// Adres nadawcy.
+    #[serde(rename = "sender")]
+    pub sender: String,
+    /// Nazwa nadawcy.
+    #[serde(rename = "senderName")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sender_name: Option<String>,
+    /// Temat.
+    #[serde(rename = "subject")]
+    pub subject: String,
+    /// Krótki fragment treści.
+    #[serde(rename = "snippet")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub snippet: Option<String>,
+    /// Czas odebrania.
+    #[serde(rename = "receivedAt")]
+    pub received_at: String,
+    /// Nieprzeczytana.
+    #[serde(rename = "unread")]
+    pub unread: bool,
+    /// urgent, important, info lub noise.
+    #[serde(rename = "label")]
+    pub label: String,
+    /// Kategoria autonomii.
+    #[serde(rename = "category")]
+    pub category: String,
+    /// Pewność klasyfikacji 0–1.
+    #[serde(rename = "confidence")]
+    pub confidence: f64,
+    /// Powody klasyfikacji.
+    #[serde(rename = "reasons")]
+    pub reasons: Vec<String>,
+}
+
+/// Lista wiadomości (od najnowszej).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MailList {
+    /// Wiadomości.
+    #[serde(rename = "items")]
+    pub items: Vec<MailMessageInfo>,
+}
+
+/// Ciało POST /api/poczta/{id}/szkic.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MailDraftRequest {
+    /// Wskazówka dla szkicu (do 300 znaków).
+    #[serde(rename = "instruction")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instruction: Option<String>,
+}
+
+/// Szkic odpowiedzi albo informacja, że dla kategorii przygotowano tylko podsumowanie (state summary_only).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MailDraftInfo {
+    /// Numer szkicu.
+    #[serde(rename = "id")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<i64>,
+    /// Numer wiadomości.
+    #[serde(rename = "messageId")]
+    pub message_id: i64,
+    /// Skrzynka nadawcza.
+    #[serde(rename = "account")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
+    /// Adresat.
+    #[serde(rename = "recipient")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recipient: Option<String>,
+    /// Temat odpowiedzi.
+    #[serde(rename = "subject")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    /// Treść szkicu.
+    #[serde(rename = "body")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body: Option<String>,
+    /// Kategoria autonomii.
+    #[serde(rename = "category")]
+    pub category: String,
+    /// Poziom autonomii 0–3.
+    #[serde(rename = "level")]
+    pub level: i64,
+    /// Oznaczenie asystenta (poziomy 2–3).
+    #[serde(rename = "labeled")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub labeled: Option<bool>,
+    /// pending_approval, scheduled, sent, cancelled, failed, blocked lub summary_only.
+    #[serde(rename = "state")]
+    pub state: String,
+    /// Zadanie wysyłki w kolejce.
+    #[serde(rename = "jobId")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub job_id: Option<i64>,
+    /// Czas utworzenia.
+    #[serde(rename = "createdAt")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<String>,
+    /// Powód braku szkicu.
+    #[serde(rename = "reason")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+/// Lista szkiców (od najnowszego).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MailDraftList {
+    /// Szkice.
+    #[serde(rename = "items")]
+    pub items: Vec<MailDraftInfo>,
+}
+
+/// Wydarzenie kalendarza.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CalendarEventInfo {
+    /// UID wydarzenia.
+    #[serde(rename = "uid")]
+    pub uid: String,
+    /// Początek.
+    #[serde(rename = "start")]
+    pub start: String,
+    /// Koniec.
+    #[serde(rename = "end")]
+    pub end: String,
+    /// Tytuł.
+    #[serde(rename = "summary")]
+    pub summary: String,
+    /// Wydarzenie całodniowe.
+    #[serde(rename = "allDay")]
+    pub all_day: bool,
+}
+
+/// Wydarzenia kalendarza (parametry od, do, limit).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CalendarEventList {
+    /// Wydarzenia.
+    #[serde(rename = "items")]
+    pub items: Vec<CalendarEventInfo>,
+}
+
+/// Ciało POST /api/kalendarz/propozycja.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CalendarProposalRequest {
+    /// Temat spotkania.
+    #[serde(rename = "subject")]
+    pub subject: String,
+    /// Czas trwania 5–480 minut.
+    #[serde(rename = "durationMinutes")]
+    pub duration_minutes: i64,
+    /// Początek okna (domyślnie teraz).
+    #[serde(rename = "windowStart")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window_start: Option<String>,
+    /// Koniec okna (domyślnie +7 dni).
+    #[serde(rename = "windowEnd")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window_end: Option<String>,
+    /// Liczba propozycji (domyślnie 3).
+    #[serde(rename = "count")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub count: Option<i64>,
+}
+
+/// Wolne okno czasu.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CalendarSlot {
+    /// Początek.
+    #[serde(rename = "start")]
+    pub start: String,
+    /// Koniec.
+    #[serde(rename = "end")]
+    pub end: String,
+}
+
+/// Propozycja terminów z gotowym tekstem odpowiedzi.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CalendarProposal {
+    /// Temat.
+    #[serde(rename = "subject")]
+    pub subject: String,
+    /// Wolne okna w godzinach pracy.
+    #[serde(rename = "slots")]
+    pub slots: Vec<CalendarSlot>,
+    /// Tekst propozycji.
+    #[serde(rename = "text")]
+    pub text: String,
+}
+
+/// Kontekst „co dzieje się teraz”: kalendarz, nieprzeczytane, otwarte decyzje i zatwierdzenia.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ContextSnapshot {
+    /// Czas wygenerowania.
+    #[serde(rename = "generatedAt")]
+    pub generated_at: String,
+    /// Trwające i najbliższe 24 godziny wydarzenia.
+    #[serde(rename = "calendar")]
+    pub calendar: serde_json::Value,
+    /// Liczby nieprzeczytanych (poczta, telefon) i pilne wiadomości.
+    #[serde(rename = "unread")]
+    pub unread: serde_json::Value,
+    /// Decyzje czekające na Danaco Official.
+    #[serde(rename = "openDecisions")]
+    pub open_decisions: i64,
+    /// Zadania czekające na zatwierdzenie.
+    #[serde(rename = "pendingApprovals")]
+    pub pending_approvals: i64,
+}
+
+/// Zdarzenie telefonu z Androida.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PhoneEventIn {
+    /// Identyfikator zdarzenia z telefonu (idempotencja).
+    #[serde(rename = "externalId")]
+    pub external_id: String,
+    /// sms lub missed_call.
+    #[serde(rename = "kind")]
+    pub kind: String,
+    /// Numer rozmówcy.
+    #[serde(rename = "peer")]
+    pub peer: String,
+    /// Nazwa kontaktu.
+    #[serde(rename = "peerName")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peer_name: Option<String>,
+    /// Treść SMS (nie jest zapisywana w całości).
+    #[serde(rename = "text")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    /// Czas zdarzenia.
+    #[serde(rename = "occurredAt")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occurred_at: Option<String>,
+}
+
+/// Ciało POST /api/telefon/zdarzenia (do 50 zdarzeń).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PhoneEventsRequest {
+    /// Zdarzenia.
+    #[serde(rename = "events")]
+    pub events: Vec<PhoneEventIn>,
+}
+
+/// Zdarzenie telefonu po klasyfikacji.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PhoneEventInfo {
+    /// Numer.
+    #[serde(rename = "id")]
+    pub id: i64,
+    /// Identyfikator z telefonu.
+    #[serde(rename = "externalId")]
+    pub external_id: String,
+    /// sms lub missed_call.
+    #[serde(rename = "kind")]
+    pub kind: String,
+    /// Rozmówca.
+    #[serde(rename = "peer")]
+    pub peer: String,
+    /// Krótki fragment SMS.
+    #[serde(rename = "snippet")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub snippet: Option<String>,
+    /// Czas zdarzenia.
+    #[serde(rename = "occurredAt")]
+    pub occurred_at: String,
+    /// urgent, important, info lub noise.
+    #[serde(rename = "label")]
+    pub label: String,
+    /// Kategoria autonomii.
+    #[serde(rename = "category")]
+    pub category: String,
+    /// Pewność 0–1.
+    #[serde(rename = "confidence")]
+    pub confidence: f64,
+    /// Wysłano powiadomienie.
+    #[serde(rename = "notified")]
+    pub notified: bool,
+}
+
+/// Wynik przyjęcia zdarzeń telefonu.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PhoneEventsResult {
+    /// Przyjęte.
+    #[serde(rename = "accepted")]
+    pub accepted: i64,
+    /// Pominięte duplikaty.
+    #[serde(rename = "duplicates")]
+    pub duplicates: i64,
+    /// Przyjęte zdarzenia.
+    #[serde(rename = "items")]
+    pub items: Vec<PhoneEventInfo>,
+}
+
 /// Zmiana stanu zadania kolejki.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QueueChanged {
@@ -1013,6 +1318,15 @@ pub mod events {
     pub const NOTIFY_CREATED: &str = "notify.created";
     pub const AUTONOMY_LIST: &str = "autonomy.list";
     pub const AUTONOMY_UPDATE: &str = "autonomy.update";
+    pub const MAIL_LIST: &str = "mail.list";
+    pub const MAIL_SYNC: &str = "mail.sync";
+    pub const MAIL_DRAFT: &str = "mail.draft";
+    pub const MAIL_DRAFT_LIST: &str = "mail.draft_list";
+    pub const CALENDAR_LIST: &str = "calendar.list";
+    pub const CALENDAR_SYNC: &str = "calendar.sync";
+    pub const CALENDAR_PROPOSE: &str = "calendar.propose";
+    pub const CONTEXT_GET: &str = "context.get";
+    pub const PHONE_EVENT: &str = "phone.event";
     pub const AUDIT_LIST: &str = "audit.list";
     pub const AUDIT_UNDO: &str = "audit.undo";
     pub const SYSTEM_SNAPSHOT: &str = "system.snapshot";
@@ -1042,6 +1356,7 @@ pub const ERRORS: &[(&str, u16, &str)] = &[
     ("E_EXTERNAL_ORIGIN_BLOCKED", 422, "Działanie zablokowane: polecenie pochodzi z treści zewnętrznej, która jest tylko danymi."),
     ("E_MODEL_UNAVAILABLE", 503, "Model jest chwilowo niedostępny."),
     ("E_AGENT_UNAVAILABLE", 503, "Agenci w tle są niedostępni lub odrzucili zlecenie."),
+    ("E_INTEGRATION_UNAVAILABLE", 503, "Usługa zewnętrzna (poczta JMAP albo kalendarz CalDAV) jest niedostępna lub nieskonfigurowana."),
     ("E_DATABASE_UNAVAILABLE", 503, "Baza danych rdzenia jest niedostępna."),
     ("E_INTERNAL", 500, "Wewnętrzny błąd rdzenia; szczegóły w dzienniku technicznym."),
 ];

@@ -103,9 +103,8 @@ class TestMigracje(unittest.TestCase):
     def test_09_powrot_ostatniej_migracji(self) -> None:
         przed = self.baza.sql("SELECT count(*) FROM schema_migrations", wartosc=True)
         cofnieta = self._wykonaj(lambda p: migrate.cofnij_ostatnia(p, self.config))
-        self.assertTrue(cofnieta.startswith("0006-"))
+        self.assertEqual(cofnieta, migrate.wersja(migrate.lista_migracji(MIGRACJE)[-1]))  # ostatnia z katalogu
         self.assertEqual(self.baza.sql("SELECT count(*) FROM schema_migrations", wartosc=True), przed - 1)
-        self.assertIsNone(self.baza.sql("SELECT to_regclass('autonomy_settings')::text", wartosc=True))
         self.assertEqual(self._wykonaj(lambda p: migrate.migruj_w_gore(p, self.config)), [cofnieta])
         self.assertEqual(self.baza.sql("SELECT count(*) FROM autonomy_settings", wartosc=True), 12)
 

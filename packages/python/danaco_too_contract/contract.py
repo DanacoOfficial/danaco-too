@@ -1,6 +1,6 @@
 """WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
 
-Źródło: contracts/contract.json, contractVersion 0.2.0, hash 2f90c9746c8a087c.
+Źródło: contracts/contract.json, contractVersion 0.2.0, hash b0dc85ab25957a99.
 Atrybuty mają nazwy pól JSON (camelCase), dzięki czemu to_dict/from_dict nie tłumaczą nazw.
 """
 
@@ -11,7 +11,7 @@ from enum import Enum, IntEnum
 from typing import Any
 
 CONTRACT_VERSION = "0.2.0"
-CONTRACT_HASH = "2f90c9746c8a087c"
+CONTRACT_HASH = "b0dc85ab25957a99"
 
 class ContractValidationError(ValueError):
     """Dane nie spełniają kontraktu (bez treści wiadomości w komunikacie)."""
@@ -1409,6 +1409,476 @@ class Notification:
 
 
 @dataclass
+class MailMessageInfo:
+    """Wiadomość pocztowa z klasyfikacją (bez pełnej treści; fragment ograniczony, dla kodów jednorazowych brak)."""
+
+    id: int  # Numer wiadomości w rdzeniu.
+    account: str  # Skrzynka (dnaharnowicz, dnaharnowicz-com, dnaharnowicz-nah).
+    sender: str  # Adres nadawcy.
+    subject: str  # Temat.
+    receivedAt: str  # Czas odebrania.
+    unread: bool  # Nieprzeczytana.
+    label: str  # urgent, important, info lub noise.
+    category: str  # Kategoria autonomii.
+    confidence: float  # Pewność klasyfikacji 0–1.
+    reasons: list[str]  # Powody klasyfikacji.
+    threadId: str | None = None  # Identyfikator wątku JMAP.
+    senderName: str | None = None  # Nazwa nadawcy.
+    snippet: str | None = None  # Krótki fragment treści.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> MailMessageInfo:
+        _wymagane(dane, ("id", "account", "sender", "subject", "receivedAt", "unread", "label", "category", "confidence", "reasons"), "MailMessageInfo")
+        return cls(
+            id=_jako_int(dane["id"]),
+            account=_jako_str(dane["account"]),
+            sender=_jako_str(dane["sender"]),
+            subject=_jako_str(dane["subject"]),
+            receivedAt=_jako_str(dane["receivedAt"]),
+            unread=_jako_bool(dane["unread"]),
+            label=_jako_str(dane["label"]),
+            category=_jako_str(dane["category"]),
+            confidence=_jako_float(dane["confidence"]),
+            reasons=[_jako_str(x) for x in _jako_lista(dane["reasons"])],
+            threadId=(_jako_str(dane["threadId"]) if dane.get("threadId") is not None else None),
+            senderName=(_jako_str(dane["senderName"]) if dane.get("senderName") is not None else None),
+            snippet=(_jako_str(dane["snippet"]) if dane.get("snippet") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["id"] = self.id
+        wynik["account"] = self.account
+        wynik["sender"] = self.sender
+        wynik["subject"] = self.subject
+        wynik["receivedAt"] = self.receivedAt
+        wynik["unread"] = self.unread
+        wynik["label"] = self.label
+        wynik["category"] = self.category
+        wynik["confidence"] = self.confidence
+        wynik["reasons"] = [x for x in self.reasons]
+        if self.threadId is not None:
+            wynik["threadId"] = self.threadId
+        if self.senderName is not None:
+            wynik["senderName"] = self.senderName
+        if self.snippet is not None:
+            wynik["snippet"] = self.snippet
+        return wynik
+
+
+@dataclass
+class MailList:
+    """Lista wiadomości (od najnowszej)."""
+
+    items: list[MailMessageInfo]  # Wiadomości.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> MailList:
+        _wymagane(dane, ("items",), "MailList")
+        return cls(
+            items=[MailMessageInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["items"] = [x.to_dict() for x in self.items]
+        return wynik
+
+
+@dataclass
+class MailDraftRequest:
+    """Ciało POST /api/poczta/{id}/szkic."""
+
+    instruction: str | None = None  # Wskazówka dla szkicu (do 300 znaków).
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> MailDraftRequest:
+        _wymagane(dane, (), "MailDraftRequest")
+        return cls(
+            instruction=(_jako_str(dane["instruction"]) if dane.get("instruction") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        if self.instruction is not None:
+            wynik["instruction"] = self.instruction
+        return wynik
+
+
+@dataclass
+class MailDraftInfo:
+    """Szkic odpowiedzi albo informacja, że dla kategorii przygotowano tylko podsumowanie (state summary_only)."""
+
+    messageId: int  # Numer wiadomości.
+    category: str  # Kategoria autonomii.
+    level: int  # Poziom autonomii 0–3.
+    state: str  # pending_approval, scheduled, sent, cancelled, failed, blocked lub summary_only.
+    id: int | None = None  # Numer szkicu.
+    account: str | None = None  # Skrzynka nadawcza.
+    recipient: str | None = None  # Adresat.
+    subject: str | None = None  # Temat odpowiedzi.
+    body: str | None = None  # Treść szkicu.
+    labeled: bool | None = None  # Oznaczenie asystenta (poziomy 2–3).
+    jobId: int | None = None  # Zadanie wysyłki w kolejce.
+    createdAt: str | None = None  # Czas utworzenia.
+    reason: str | None = None  # Powód braku szkicu.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> MailDraftInfo:
+        _wymagane(dane, ("messageId", "category", "level", "state"), "MailDraftInfo")
+        return cls(
+            messageId=_jako_int(dane["messageId"]),
+            category=_jako_str(dane["category"]),
+            level=_jako_int(dane["level"]),
+            state=_jako_str(dane["state"]),
+            id=(_jako_int(dane["id"]) if dane.get("id") is not None else None),
+            account=(_jako_str(dane["account"]) if dane.get("account") is not None else None),
+            recipient=(_jako_str(dane["recipient"]) if dane.get("recipient") is not None else None),
+            subject=(_jako_str(dane["subject"]) if dane.get("subject") is not None else None),
+            body=(_jako_str(dane["body"]) if dane.get("body") is not None else None),
+            labeled=(_jako_bool(dane["labeled"]) if dane.get("labeled") is not None else None),
+            jobId=(_jako_int(dane["jobId"]) if dane.get("jobId") is not None else None),
+            createdAt=(_jako_str(dane["createdAt"]) if dane.get("createdAt") is not None else None),
+            reason=(_jako_str(dane["reason"]) if dane.get("reason") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["messageId"] = self.messageId
+        wynik["category"] = self.category
+        wynik["level"] = self.level
+        wynik["state"] = self.state
+        if self.id is not None:
+            wynik["id"] = self.id
+        if self.account is not None:
+            wynik["account"] = self.account
+        if self.recipient is not None:
+            wynik["recipient"] = self.recipient
+        if self.subject is not None:
+            wynik["subject"] = self.subject
+        if self.body is not None:
+            wynik["body"] = self.body
+        if self.labeled is not None:
+            wynik["labeled"] = self.labeled
+        if self.jobId is not None:
+            wynik["jobId"] = self.jobId
+        if self.createdAt is not None:
+            wynik["createdAt"] = self.createdAt
+        if self.reason is not None:
+            wynik["reason"] = self.reason
+        return wynik
+
+
+@dataclass
+class MailDraftList:
+    """Lista szkiców (od najnowszego)."""
+
+    items: list[MailDraftInfo]  # Szkice.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> MailDraftList:
+        _wymagane(dane, ("items",), "MailDraftList")
+        return cls(
+            items=[MailDraftInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["items"] = [x.to_dict() for x in self.items]
+        return wynik
+
+
+@dataclass
+class CalendarEventInfo:
+    """Wydarzenie kalendarza."""
+
+    uid: str  # UID wydarzenia.
+    start: str  # Początek.
+    end: str  # Koniec.
+    summary: str  # Tytuł.
+    allDay: bool  # Wydarzenie całodniowe.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> CalendarEventInfo:
+        _wymagane(dane, ("uid", "start", "end", "summary", "allDay"), "CalendarEventInfo")
+        return cls(
+            uid=_jako_str(dane["uid"]),
+            start=_jako_str(dane["start"]),
+            end=_jako_str(dane["end"]),
+            summary=_jako_str(dane["summary"]),
+            allDay=_jako_bool(dane["allDay"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["uid"] = self.uid
+        wynik["start"] = self.start
+        wynik["end"] = self.end
+        wynik["summary"] = self.summary
+        wynik["allDay"] = self.allDay
+        return wynik
+
+
+@dataclass
+class CalendarEventList:
+    """Wydarzenia kalendarza (parametry od, do, limit)."""
+
+    items: list[CalendarEventInfo]  # Wydarzenia.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> CalendarEventList:
+        _wymagane(dane, ("items",), "CalendarEventList")
+        return cls(
+            items=[CalendarEventInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["items"] = [x.to_dict() for x in self.items]
+        return wynik
+
+
+@dataclass
+class CalendarProposalRequest:
+    """Ciało POST /api/kalendarz/propozycja."""
+
+    subject: str  # Temat spotkania.
+    durationMinutes: int  # Czas trwania 5–480 minut.
+    windowStart: str | None = None  # Początek okna (domyślnie teraz).
+    windowEnd: str | None = None  # Koniec okna (domyślnie +7 dni).
+    count: int | None = None  # Liczba propozycji (domyślnie 3).
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> CalendarProposalRequest:
+        _wymagane(dane, ("subject", "durationMinutes"), "CalendarProposalRequest")
+        return cls(
+            subject=_jako_str(dane["subject"]),
+            durationMinutes=_jako_int(dane["durationMinutes"]),
+            windowStart=(_jako_str(dane["windowStart"]) if dane.get("windowStart") is not None else None),
+            windowEnd=(_jako_str(dane["windowEnd"]) if dane.get("windowEnd") is not None else None),
+            count=(_jako_int(dane["count"]) if dane.get("count") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["subject"] = self.subject
+        wynik["durationMinutes"] = self.durationMinutes
+        if self.windowStart is not None:
+            wynik["windowStart"] = self.windowStart
+        if self.windowEnd is not None:
+            wynik["windowEnd"] = self.windowEnd
+        if self.count is not None:
+            wynik["count"] = self.count
+        return wynik
+
+
+@dataclass
+class CalendarSlot:
+    """Wolne okno czasu."""
+
+    start: str  # Początek.
+    end: str  # Koniec.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> CalendarSlot:
+        _wymagane(dane, ("start", "end"), "CalendarSlot")
+        return cls(
+            start=_jako_str(dane["start"]),
+            end=_jako_str(dane["end"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["start"] = self.start
+        wynik["end"] = self.end
+        return wynik
+
+
+@dataclass
+class CalendarProposal:
+    """Propozycja terminów z gotowym tekstem odpowiedzi."""
+
+    subject: str  # Temat.
+    slots: list[CalendarSlot]  # Wolne okna w godzinach pracy.
+    text: str  # Tekst propozycji.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> CalendarProposal:
+        _wymagane(dane, ("subject", "slots", "text"), "CalendarProposal")
+        return cls(
+            subject=_jako_str(dane["subject"]),
+            slots=[CalendarSlot.from_dict(x) for x in _jako_lista(dane["slots"])],
+            text=_jako_str(dane["text"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["subject"] = self.subject
+        wynik["slots"] = [x.to_dict() for x in self.slots]
+        wynik["text"] = self.text
+        return wynik
+
+
+@dataclass
+class ContextSnapshot:
+    """Kontekst „co dzieje się teraz”: kalendarz, nieprzeczytane, otwarte decyzje i zatwierdzenia."""
+
+    generatedAt: str  # Czas wygenerowania.
+    calendar: Any  # Trwające i najbliższe 24 godziny wydarzenia.
+    unread: Any  # Liczby nieprzeczytanych (poczta, telefon) i pilne wiadomości.
+    openDecisions: int  # Decyzje czekające na Danaco Official.
+    pendingApprovals: int  # Zadania czekające na zatwierdzenie.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> ContextSnapshot:
+        _wymagane(dane, ("generatedAt", "calendar", "unread", "openDecisions", "pendingApprovals"), "ContextSnapshot")
+        return cls(
+            generatedAt=_jako_str(dane["generatedAt"]),
+            calendar=dane["calendar"],
+            unread=dane["unread"],
+            openDecisions=_jako_int(dane["openDecisions"]),
+            pendingApprovals=_jako_int(dane["pendingApprovals"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["generatedAt"] = self.generatedAt
+        wynik["calendar"] = self.calendar
+        wynik["unread"] = self.unread
+        wynik["openDecisions"] = self.openDecisions
+        wynik["pendingApprovals"] = self.pendingApprovals
+        return wynik
+
+
+@dataclass
+class PhoneEventIn:
+    """Zdarzenie telefonu z Androida."""
+
+    externalId: str  # Identyfikator zdarzenia z telefonu (idempotencja).
+    kind: str  # sms lub missed_call.
+    peer: str  # Numer rozmówcy.
+    peerName: str | None = None  # Nazwa kontaktu.
+    text: str | None = None  # Treść SMS (nie jest zapisywana w całości).
+    occurredAt: str | None = None  # Czas zdarzenia.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> PhoneEventIn:
+        _wymagane(dane, ("externalId", "kind", "peer"), "PhoneEventIn")
+        return cls(
+            externalId=_jako_str(dane["externalId"]),
+            kind=_jako_str(dane["kind"]),
+            peer=_jako_str(dane["peer"]),
+            peerName=(_jako_str(dane["peerName"]) if dane.get("peerName") is not None else None),
+            text=(_jako_str(dane["text"]) if dane.get("text") is not None else None),
+            occurredAt=(_jako_str(dane["occurredAt"]) if dane.get("occurredAt") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["externalId"] = self.externalId
+        wynik["kind"] = self.kind
+        wynik["peer"] = self.peer
+        if self.peerName is not None:
+            wynik["peerName"] = self.peerName
+        if self.text is not None:
+            wynik["text"] = self.text
+        if self.occurredAt is not None:
+            wynik["occurredAt"] = self.occurredAt
+        return wynik
+
+
+@dataclass
+class PhoneEventsRequest:
+    """Ciało POST /api/telefon/zdarzenia (do 50 zdarzeń)."""
+
+    events: list[PhoneEventIn]  # Zdarzenia.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> PhoneEventsRequest:
+        _wymagane(dane, ("events",), "PhoneEventsRequest")
+        return cls(
+            events=[PhoneEventIn.from_dict(x) for x in _jako_lista(dane["events"])],
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["events"] = [x.to_dict() for x in self.events]
+        return wynik
+
+
+@dataclass
+class PhoneEventInfo:
+    """Zdarzenie telefonu po klasyfikacji."""
+
+    id: int  # Numer.
+    externalId: str  # Identyfikator z telefonu.
+    kind: str  # sms lub missed_call.
+    peer: str  # Rozmówca.
+    occurredAt: str  # Czas zdarzenia.
+    label: str  # urgent, important, info lub noise.
+    category: str  # Kategoria autonomii.
+    confidence: float  # Pewność 0–1.
+    notified: bool  # Wysłano powiadomienie.
+    snippet: str | None = None  # Krótki fragment SMS.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> PhoneEventInfo:
+        _wymagane(dane, ("id", "externalId", "kind", "peer", "occurredAt", "label", "category", "confidence", "notified"), "PhoneEventInfo")
+        return cls(
+            id=_jako_int(dane["id"]),
+            externalId=_jako_str(dane["externalId"]),
+            kind=_jako_str(dane["kind"]),
+            peer=_jako_str(dane["peer"]),
+            occurredAt=_jako_str(dane["occurredAt"]),
+            label=_jako_str(dane["label"]),
+            category=_jako_str(dane["category"]),
+            confidence=_jako_float(dane["confidence"]),
+            notified=_jako_bool(dane["notified"]),
+            snippet=(_jako_str(dane["snippet"]) if dane.get("snippet") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["id"] = self.id
+        wynik["externalId"] = self.externalId
+        wynik["kind"] = self.kind
+        wynik["peer"] = self.peer
+        wynik["occurredAt"] = self.occurredAt
+        wynik["label"] = self.label
+        wynik["category"] = self.category
+        wynik["confidence"] = self.confidence
+        wynik["notified"] = self.notified
+        if self.snippet is not None:
+            wynik["snippet"] = self.snippet
+        return wynik
+
+
+@dataclass
+class PhoneEventsResult:
+    """Wynik przyjęcia zdarzeń telefonu."""
+
+    accepted: int  # Przyjęte.
+    duplicates: int  # Pominięte duplikaty.
+    items: list[PhoneEventInfo]  # Przyjęte zdarzenia.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> PhoneEventsResult:
+        _wymagane(dane, ("accepted", "duplicates", "items"), "PhoneEventsResult")
+        return cls(
+            accepted=_jako_int(dane["accepted"]),
+            duplicates=_jako_int(dane["duplicates"]),
+            items=[PhoneEventInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["accepted"] = self.accepted
+        wynik["duplicates"] = self.duplicates
+        wynik["items"] = [x.to_dict() for x in self.items]
+        return wynik
+
+
+@dataclass
 class QueueChanged:
     """Zmiana stanu zadania kolejki."""
 
@@ -1532,6 +2002,15 @@ EVENT_PAYLOADS: dict[str, type] = {
     "notify.created": Notification,
     "autonomy.list": Empty,
     "autonomy.update": AutonomyUpdate,
+    "mail.list": Empty,
+    "mail.sync": Empty,
+    "mail.draft": MailDraftRequest,
+    "mail.draft_list": Empty,
+    "calendar.list": Empty,
+    "calendar.sync": Empty,
+    "calendar.propose": CalendarProposalRequest,
+    "context.get": Empty,
+    "phone.event": PhoneEventsRequest,
     "audit.list": Empty,
     "audit.undo": Empty,
     "system.snapshot": SystemSnapshot,
@@ -1580,6 +2059,15 @@ EVENT_DIRECTIONS: dict[str, str] = {
     "notify.created": "core_to_client",
     "autonomy.list": "client_to_core",
     "autonomy.update": "client_to_core",
+    "mail.list": "client_to_core",
+    "mail.sync": "client_to_core",
+    "mail.draft": "client_to_core",
+    "mail.draft_list": "client_to_core",
+    "calendar.list": "client_to_core",
+    "calendar.sync": "client_to_core",
+    "calendar.propose": "client_to_core",
+    "context.get": "client_to_core",
+    "phone.event": "client_to_core",
     "audit.list": "client_to_core",
     "audit.undo": "client_to_core",
     "system.snapshot": "core_to_client",
@@ -1608,6 +2096,7 @@ ERRORS: dict[str, dict[str, Any]] = {
     "E_EXTERNAL_ORIGIN_BLOCKED": {"httpStatus": 422, "message": "Działanie zablokowane: polecenie pochodzi z treści zewnętrznej, która jest tylko danymi."},
     "E_MODEL_UNAVAILABLE": {"httpStatus": 503, "message": "Model jest chwilowo niedostępny."},
     "E_AGENT_UNAVAILABLE": {"httpStatus": 503, "message": "Agenci w tle są niedostępni lub odrzucili zlecenie."},
+    "E_INTEGRATION_UNAVAILABLE": {"httpStatus": 503, "message": "Usługa zewnętrzna (poczta JMAP albo kalendarz CalDAV) jest niedostępna lub nieskonfigurowana."},
     "E_DATABASE_UNAVAILABLE": {"httpStatus": 503, "message": "Baza danych rdzenia jest niedostępna."},
     "E_INTERNAL": {"httpStatus": 500, "message": "Wewnętrzny błąd rdzenia; szczegóły w dzienniku technicznym."},
 }

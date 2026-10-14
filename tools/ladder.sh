@@ -23,7 +23,7 @@ TMP="${TMPDIR:-/tmp}"
 [ -d "$TMP" ] || TMP=/tmp
 export PYTHONPYCACHEPREFIX="$TMP/danaco-too-pycache"
 export PYTHONDONTWRITEBYTECODE=1
-export PYTHONPATH="$KORZEN/services/core/src:$KORZEN/packages/python${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONPATH="$KORZEN/services/core/src:$KORZEN/services/worker/src:$KORZEN/packages/python${PYTHONPATH:+:$PYTHONPATH}"
 # Interpreter: PYTHON z otoczenia, potem .venv (jeśli jest), na końcu python3 z PATH.
 if [ -n "${PYTHON:-}" ]; then
   PY="$PYTHON"
@@ -103,8 +103,8 @@ info "Kotlin (ktlint/detekt), Rust (clippy), ESLint — narzędzia na nexusie, d
 
 # --- 3. Testy jednostkowe Pythona ---------------------------------------------
 pokaz "3. testy jednostkowe Pythona"
-uruchom_testy services/core/tests tests/contract || blad "testy jednostkowe Pythona (rdzeń + kontrakt)"
-ok "testy: services/core/tests, tests/contract"
+uruchom_testy services/core/tests services/worker/tests tests/contract || blad "testy jednostkowe Pythona (rdzeń + worker + kontrakt)"
+ok "testy: services/core/tests, services/worker/tests, tests/contract"
 
 # --- 4. Świeżość wytworów generatorów ----------------------------------------
 pokaz "4. świeżość kontraktu i tokenów"

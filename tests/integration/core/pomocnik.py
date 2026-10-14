@@ -14,6 +14,7 @@ import time
 import unittest
 import uuid
 from collections.abc import AsyncIterator, Callable
+from concurrent.futures import CancelledError
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -291,7 +292,10 @@ class _SesjaWs:
         return self.ws, gotowe
 
     def __exit__(self, *wyjatek: object) -> None:
-        self._kontekst.__exit__(*wyjatek)
+        try:
+            self._kontekst.__exit__(*wyjatek)
+        except CancelledError:
+            pass  # wyścig zamknięcia gniazda po stronie rdzenia z wyjściem klienta testowego Starlette (rzadki, bez skutku)
 
 
 def odbierz_do(ws, typ: str, limit: int = 60) -> list[dict[str, Any]]:

@@ -15,6 +15,8 @@ from starlette.routing import Route
 from . import api, ws
 from .config import Config, wczytaj_konfiguracje
 from .errors import ApiError
+from .integrations import api as integracje_api  # C5a: poczta, kalendarz, kontekst, telefon
+from .integrations import runtime as integracje_runtime
 from .services import Services, zbuduj_uslugi
 from .wersja import WERSJA, skrot_git
 
@@ -58,14 +60,21 @@ def utworz_aplikacje(konfiguracja: Config | None = None, fabryka_uslug: FabrykaU
             uslugi = await (fabryka_uslug or zbuduj_uslugi)(konfiguracja)
             uslugi.uruchom_obserwatora()
         aplikacja.state.services = uslugi
+        zadanie_integracji = integracje_runtime.uruchom(aplikacja, uslugi)  # C5a
         try:
             yield
         finally:
+            await integracje_runtime.zatrzymaj(zadanie_integracji)  # C5a
             if uslugi is not None:
                 await uslugi.zamknij()
 
     return Starlette(
-        routes=[Route("/api/zdrowie", zdrowie, methods=["GET"]), *api.trasy(), *ws.trasy()],
+        routes=[
+            Route("/api/zdrowie", zdrowie, methods=["GET"]),
+            *api.trasy(),
+            *integracje_api.trasy(),  # C5a
+            *ws.trasy(),
+        ],
         lifespan=cykl_zycia,
         exception_handlers={
             ApiError: obsluz_blad_api,

@@ -7,7 +7,7 @@ from pathlib import Path
 
 KORZEN = Path(__file__).resolve().parents[2]
 KONTRAKT = json.loads((KORZEN / "contracts" / "contract.json").read_text(encoding="utf-8"))
-ZRODLA = sorted((KORZEN / "services" / "core" / "src" / "danaco_too").glob("*.py"))
+ZRODLA = sorted((KORZEN / "services" / "core" / "src" / "danaco_too").rglob("*.py"))
 
 try:
     from danaco_too.aplikacja import utworz_aplikacje
