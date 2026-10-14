@@ -3,14 +3,16 @@
   "version": "0.1.1",
   "private": true,
   "type": "module",
-  "description": "Danaco Too — klient Windows (front: TypeScript + Vite, bez frameworka).",
+  "description": "Danaco Too — klient Windows (Tauri 2; okno główne: klient webowy apps/web, warstwa natywna w src-tauri).",
   "scripts": {
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "tokeny": "tools/podmien-tokeny.sh"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2"
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-http": "^2"
   },
   "devDependencies": {
     "typescript": "^5",

@@ -6,6 +6,19 @@ use sha2::{Digest, Sha256};
 pub const PREFIKS_ZADANIA: &str = "DANACO-TOO-V1";
 pub const PREFIKS_WS: &str = "DANACO-TOO-WS-V1";
 pub const PREFIKS_KLUCZA: &str = "DANACO-TOO-KEY-V1";
+pub const PREFIKS_POTWIERDZENIA: &str = "DANACO-TOO-CONFIRM-V1";
+
+/// Czy tekst jest komunikatem protokołu, który interfejs może podpisać kluczem urządzenia:
+/// żądanie HTTP (7 wierszy), wyzwanie WebSocket (3 wiersze) albo potwierdzenie działania krytycznego (5 wierszy).
+pub fn dozwolony_tekst(tekst: &str) -> bool {
+    let wiersze: Vec<&str> = tekst.split('\n').collect();
+    match wiersze.first().copied() {
+        Some(PREFIKS_ZADANIA) => wiersze.len() == 7,
+        Some(PREFIKS_WS) => wiersze.len() == 3,
+        Some(PREFIKS_POTWIERDZENIA) => wiersze.len() == 5,
+        _ => false,
+    }
+}
 /// deviceId użyty w podpisie rejestracji (urządzenie nie ma jeszcze identyfikatora).
 pub const REJESTRACJA: &str = "register";
 
@@ -76,6 +89,17 @@ mod testy {
     fn wyzwanie_i_rotacja() {
         assert_eq!(tekst_wyzwania("abc", "d1"), b"DANACO-TOO-WS-V1\nabc\nd1");
         assert_eq!(tekst_rotacji("d1", "KLUCZ"), b"DANACO-TOO-KEY-V1\nd1\nKLUCZ");
+    }
+
+    #[test]
+    fn podpisac_mozna_tylko_komunikaty_protokolu() {
+        let zadanie = String::from_utf8(tekst_zadania("GET", "/api/stan", b"", 1, "n", "d")).unwrap();
+        assert!(dozwolony_tekst(&zadanie));
+        assert!(dozwolony_tekst("DANACO-TOO-WS-V1\nnonce\ndev"));
+        assert!(dozwolony_tekst("DANACO-TOO-CONFIRM-V1\ndev\naccess.add\nabc\n1"));
+        assert!(!dozwolony_tekst("DANACO-TOO-KEY-V1\ndev\nklucz"), "rotacji klucza interfejs nie podpisuje");
+        assert!(!dozwolony_tekst("dowolny tekst"));
+        assert!(!dozwolony_tekst("DANACO-TOO-WS-V1\nnonce"));
     }
 
     #[test]

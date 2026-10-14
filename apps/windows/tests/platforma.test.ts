@@ -1,0 +1,93 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const wywolania: { polecenie: string; argumenty?: Record<string, unknown> }[] = [];
+let tozsamosc: Record<string, unknown> | null = null;
+
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: async (polecenie: string, argumenty?: Record<string, unknown>) => {
+    wywolania.push({ polecenie, argumenty });
+    if (polecenie === 'podpisz_tekst') return `podpis(${String(argumenty?.['tekst']).split('\n')[0]})`;
+    if (polecenie === 'klucz_utworz') return 'KLUCZ-PUBLICZNY';
+    if (polecenie === 'tozsamosc_wczytaj') return tozsamosc;
+    return null;
+  },
+}));
+vi.mock('@tauri-apps/plugin-http', () => ({ fetch: vi.fn() }));
+
+const { naglowkiPodpisu, generujPare, kluczPublicznyBase64, zlozPotwierdzenie, tekstWyzwania, UCHWYT_PRYWATNY } = await import('../src/platforma/podpis.ts');
+const { MagazynWindows } = await import('../src/platforma/magazyn.ts');
+const { adresWsRdzenia } = await import('../src/platforma/natywny.ts');
+
+beforeEach(() => {
+  wywolania.length = 0;
+  tozsamosc = null;
+});
+
+describe('podpis przez Menedżer poświadczeń', () => {
+  it('nagłówki żądania podpisuje Rust tekstem protokołu DANACO-TOO-V1', async () => {
+    const n = await naglowkiPodpisu(UCHWYT_PRYWATNY, 'post', '/api/rozmowy', '{}', 'dev-1', 1700000000, 'n'.repeat(32));
+    expect(n['X-Too-Device']).toBe('dev-1');
+    expect(n['X-Too-Signature']).toBe('podpis(DANACO-TOO-V1)');
+    const tekst = String(wywolania.find((w) => w.polecenie === 'podpisz_tekst')?.argumenty?.['tekst']);
+    const wiersze = tekst.split('\n');
+    expect(wiersze).toHaveLength(7);
+    expect(wiersze[1]).toBe('POST');
+    expect(wiersze[3]).toBe('44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a');
+  });
+
+  it('rejestracja nie wysyła X-Too-Device', async () => {
+    const n = await naglowkiPodpisu(UCHWYT_PRYWATNY, 'POST', '/api/urzadzenia/rejestracja', '{}', 'register');
+    expect(n['X-Too-Device']).toBeUndefined();
+  });
+
+  it('klucz tworzy Rust, a interfejs dostaje tylko uchwyty', async () => {
+    const para = await generujPare();
+    expect(wywolania.map((w) => w.polecenie)).toEqual(['klucz_utworz']);
+    expect(para.prywatny.type).toBe('private');
+    expect(await kluczPublicznyBase64(para.publiczny)).toBe('KLUCZ-PUBLICZNY');
+  });
+
+  it('potwierdzenie działania krytycznego i wyzwanie WS z klienta webowego', async () => {
+    const p = await zlozPotwierdzenie(UCHWYT_PRYWATNY, 'dev-1', 'access.add', { b: 1, a: 2 }, 'biometric', 5);
+    expect(p).toEqual({ method: 'biometric', signedAt: 5, signature: 'podpis(DANACO-TOO-CONFIRM-V1)' });
+    expect(tekstWyzwania('abc', 'dev-1')).toBe('DANACO-TOO-WS-V1\nabc\ndev-1');
+  });
+});
+
+describe('magazyn tożsamości', () => {
+  it('brak poświadczenia = brak tożsamości (ekran logowania)', async () => {
+    expect(await new MagazynWindows().wczytaj()).toBeNull();
+  });
+
+  it('mapuje tożsamość z Rust i zapisuje wynik parowania', async () => {
+    tozsamosc = { kluczPubliczny: 'K', deviceId: 'dev-1', nazwa: 'PC', poziom: 'full', utworzono: '2026-10-14T10:00:00Z' };
+    const m = new MagazynWindows();
+    const t = await m.wczytaj();
+    expect(t?.deviceId).toBe('dev-1');
+    expect(t?.poziom).toBe('full');
+    expect(t?.klucze.prywatny).toBe(UCHWYT_PRYWATNY);
+    await m.zapisz({ ...t!, deviceId: 'dev-2' });
+    expect(wywolania.at(-1)).toEqual({ polecenie: 'tozsamosc_zapisz', argumenty: { deviceId: 'dev-2', nazwa: 'PC', poziom: 'full' } });
+  });
+});
+
+describe('adresy rdzenia', () => {
+  it('gniazdo zdarzeń rdzenia', () => {
+    expect(adresWsRdzenia('https://too.danaco-group.pl')).toBe('wss://too.danaco-group.pl/ws');
+  });
+});
+
+describe('poprawka zegara wobec rdzenia', async () => {
+  const { ustawZNaglowkaDate, czasRdzenia } = await import('../src/platforma/czas.ts');
+  it('zegar komputera 2 h do tyłu (zła strefa) — podpisy dostają czas rdzenia', () => {
+    const teraz = Date.now();
+    const serwer = new Date(teraz + 7_200_000).toUTCString();
+    expect(ustawZNaglowkaDate(serwer, teraz - 100, teraz + 100)).toBeGreaterThan(7_190);
+    expect(Math.abs(czasRdzenia() - (Math.floor(teraz / 1000) + 7_200))).toBeLessThan(3);
+  });
+  it('drobne różnice i brak nagłówka nie zmieniają czasu', () => {
+    const teraz = Date.now();
+    expect(ustawZNaglowkaDate(new Date(teraz + 2_000).toUTCString(), teraz, teraz)).toBe(0);
+    expect(ustawZNaglowkaDate(null, teraz, teraz)).toBe(0);
+  });
+});

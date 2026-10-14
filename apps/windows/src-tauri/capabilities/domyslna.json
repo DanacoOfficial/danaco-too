@@ -1,12 +1,15 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "domyslna",
-  "description": "Minimalne uprawnienia okien: zdarzenia, przeciąganie bez ramy, minimalizacja i ukrycie. Polecenia aplikacji (rdzeń, klucz, autostart) są własne i walidowane w Rust.",
+  "description": "Minimalne uprawnienia okien: zdarzenia i sterowanie oknem bez ramy. Polecenia aplikacji (klucz w Menedżerze poświadczeń, podpis, autostart, powiadomienia) są własne i walidowane w Rust.",
   "windows": ["main", "pomocnik", "przybornik"],
   "permissions": [
     "core:event:default",
     "core:window:allow-start-dragging",
     "core:window:allow-minimize",
-    "core:window:allow-hide"
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-is-maximized",
+    "core:window:allow-hide",
+    "core:window:allow-close"
   ]
 }
