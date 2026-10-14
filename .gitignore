@@ -24,3 +24,30 @@ tmp/
 *.swp
 
 artifacts/
+
+# Uzupełnienie wg wzorca template-monorepo z danaco-config (F11.4, 14.10.2026)
+.pnpm-store/
+.venv-*/
+.danaco-venv/
+/target/
+/vendor/
+/build/
+/out/
+.next/
+.turbo/
+coverage/
+/data/
+/logs/
+/releases/
+/environments/
+!.env.example
+!.env.przyklad
+_backups_env_*
+*.p12
+*.pfx
+id_ed25519*
+id_rsa*
+.claude/worktrees/
+.idea/
+.vscode/
+.DS_Store
