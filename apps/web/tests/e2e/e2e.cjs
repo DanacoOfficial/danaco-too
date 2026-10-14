@@ -98,7 +98,7 @@ async function krok(nazwa, praca) {
       await strona.fill('#kod', 'ZLYKOD0000');
       await strona.click('#przycisk-parowania');
       await strona.waitForSelector('#blad-parowania .too-komunikat--blad');
-      assert.match(await strona.locator('#blad-parowania').innerText(), /nieprawidłowy lub został już użyty/);
+      assert.match(await strona.locator('#blad-parowania').innerText(), /Kod jest błędny lub wygasł\.[\s\S]*Poproś o\s?nowy kod/);
       assert.equal(await strona.locator('.app-boczny').count(), 0);
     });
     await krok('poprawny kod paruje urządzenie (klucz Ed25519, podpis rejestracji), poziom browser', async () => {

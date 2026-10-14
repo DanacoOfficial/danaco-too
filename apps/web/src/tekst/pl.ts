@@ -103,6 +103,8 @@ const ZRODLO = {
       opis: 'Użyj aktualnej wersji Chrome, Edge, Firefox lub Safari.',
       szczegoly: 'Brak obsługi podpisów Ed25519 w WebCrypto.',
     },
+    bladLimit: { tytul: 'Za dużo nieudanych prób.', opis: 'Odczekaj 10 minut i spróbuj z nowym kodem.' },
+    bladKod: { tytul: 'Kod jest błędny lub wygasł.', opis: 'Poproś o nowy kod i wpisz go w ciągu 10 minut.' },
     bladOgolny: { tytul: 'Nie udało się sparować urządzenia.', opis: 'Spróbuj ponownie. Jeśli błąd się powtórzy, wygeneruj nowy kod.' },
     odlaczono: 'Przeglądarka została odłączona. Aby dalej korzystać z Danaco Too, sparuj ją ponownie.',
     odwolano: 'Dostęp tej przeglądarki został odwołany. Sparuj ją ponownie nowym kodem.',

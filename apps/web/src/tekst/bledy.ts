@@ -46,3 +46,19 @@ export function opisBledu(blad: unknown, domyslny: Komunikat | string): OpisBled
   if (blad instanceof Error && blad.message) return { ...baza, szczegoly: blad.message };
   return { ...baza };
 }
+
+/**
+ * Błąd rejestracji urządzenia (ekran „Pierwsze urządzenie” i „Kolejne urządzenie”): limit nieudanych prób (429,
+ * `E_RATE_LIMITED`) i kod błędny, użyty albo wygasły (403, `E_PAIRING_CODE_INVALID`, `E_PAIRING_CODE_EXPIRED`) dostają
+ * komunikat z instrukcją; pozostałe — opis ogólny według kodu. Kod i komunikat serwera zostają w „Szczegółach”.
+ */
+export function opisBleduParowania(blad: unknown, domyslny: Komunikat): OpisBledu {
+  const ogolny = opisBledu(blad, domyslny);
+  const b = blad as { kod?: unknown; status?: unknown } | null;
+  const kod = typeof b?.kod === 'string' ? b.kod : '';
+  const status = typeof b?.status === 'number' ? b.status : 0;
+  const p = TEKST.parowanie;
+  if (kod === 'E_RATE_LIMITED' || status === 429) return { ...p.bladLimit, szczegoly: ogolny.szczegoly };
+  if (kod === 'E_PAIRING_CODE_INVALID' || kod === 'E_PAIRING_CODE_EXPIRED' || status === 403) return { ...p.bladKod, szczegoly: ogolny.szczegoly };
+  return ogolny;
+}

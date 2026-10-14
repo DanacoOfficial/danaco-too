@@ -2,7 +2,7 @@
 // Dwa tryby z tym samym formularzem: „Pierwsze urządzenie” (kod rejestracji wydany na serwerze przez Danaco Official,
 // `python -m danaco_too.admin pair`) i „Kolejne urządzenie” (kod parowania z już sparowanego telefonu lub komputera).
 // Rdzeń przyjmuje oba kody tą samą trasą rejestracji; tryby różnią się wyłącznie objaśnieniem, skąd wziąć kod.
-import { opisBledu, type OpisBledu } from '../tekst/bledy.ts';
+import { opisBleduParowania, type OpisBledu } from '../tekst/bledy.ts';
 import { TEKST } from '../tekst/pl.ts';
 import { esc, ikona } from './html.ts';
 import { blokSzczegolow } from './tekst-html.ts';
@@ -103,7 +103,7 @@ export function montujParowanie(aplikacja: Aplikacja, korzen: HTMLElement, komun
     } catch (e) {
       przycisk.classList.remove('too-btn--laduje');
       przycisk.disabled = false;
-      komunikatBledu.innerHTML = blad(e instanceof BladObslugi ? p.brakObslugi : opisBledu(e, p.bladOgolny));
+      komunikatBledu.innerHTML = blad(e instanceof BladObslugi ? p.brakObslugi : opisBleduParowania(e, p.bladOgolny));
       kod.focus();
     }
   });
