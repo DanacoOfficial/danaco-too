@@ -257,6 +257,9 @@ async function krok(nazwa, praca) {
       await strona.click('[data-kategoria="osobiste"][data-poziom="2"]');
       await strona.waitForSelector('.app-toast:has-text("Zapisano poziom autonomii")');
       await strona.waitForSelector('[data-kategoria="osobiste"][data-poziom="2"][aria-pressed=true]');
+      await strona.waitForTimeout(500);
+      // ekran Ustawień był montowany wielokrotnie: jedno kliknięcie = jedno działanie (słuchacze nie kumulują się)
+      assert.equal(await strona.locator('.app-toast:has-text("Zapisano poziom autonomii")').count(), 1);
     });
     await krok('Dostępy: dodanie poczty z potwierdzeniem krytycznym, pola zerowane, sekret nigdzie na ekranie', async () => {
       await idz('#/ustawienia/dostepy');

@@ -262,13 +262,15 @@ export class AplikacjaToo implements Aplikacja {
     if (!this.tozsamosc) return;
     const { ekran, podsciezka } = rozbijHash(location.hash);
     const pozycja = WSZYSTKIE.find((p) => p.ekran === ekran) ?? MODULY[0]!;
-    const korzen = this.korzen.querySelector<HTMLElement>('#ekran-korzen');
-    if (!korzen) return;
+    const stary = this.korzen.querySelector<HTMLElement>('#ekran-korzen');
+    if (!stary) return;
     const klucz = `${pozycja.ekran}/${podsciezka}`;
     if (this.ekranBiezacy === klucz) return;
     this.odmontujBiezacy();
     this.ekranBiezacy = klucz;
-    korzen.innerHTML = '';
+    // Świeży element na każdy ekran: słuchacze zdarzeń poprzednich ekranów nie przechodzą na kolejne (brak podwójnych działań).
+    const korzen = stary.cloneNode(false) as HTMLElement;
+    stary.replaceWith(korzen);
     const aktywnaSekcja = pozycja.ekran === 'historia' ? 'rozmowa' : pozycja.ekran;
     for (const a of this.korzen.querySelectorAll<HTMLElement>('[data-ekran]')) {
       if (a.dataset['ekran'] === aktywnaSekcja || (pozycja.ekran === 'historia' && a.dataset['ekran'] === 'historia')) a.setAttribute('aria-current', 'page');
