@@ -14,9 +14,11 @@ WYMAGANE_TABELE = [
 
 
 class TestMigracjeSql(unittest.TestCase):
-    def test_numeracja_ciagla_bez_powtorzen(self) -> None:
+    def test_numeracja_rosnaca_bez_powtorzen(self) -> None:
+        # luki są dozwolone: numery 0007–0009 zarezerwowane dla równoległej gałęzi (core-c5b), 0010–0011 to C5a
         numery = [int(p.name[:4]) for p in PLIKI]
-        self.assertEqual(numery, list(range(1, len(numery) + 1)))
+        self.assertEqual(numery, sorted(set(numery)))
+        self.assertEqual(numery[:6], [1, 2, 3, 4, 5, 6])
 
     def test_kazda_migracja_ma_plik_powrotu(self) -> None:
         for plik in PLIKI:
