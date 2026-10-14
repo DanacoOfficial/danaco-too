@@ -9,7 +9,7 @@ Gwarancje egzekwowane tutaj, niezależnie od konfiguracji miejsca:
 - każde `tool_use` w odpowiedzi jest odrzucane i zgłaszane (rdzeń niczego nie wykonuje na podstawie wyjścia modelu);
 - stderr procesu nie jest czytany ani zapisywany (mógłby zawierać treść), a prompt nie trafia do dzienników.
 
-Prawdziwa droga (rozwiązanie polecenia przez `danaco-code-cli polecenie <miejsce>`, konto w grupie
+Prawdziwa droga (rozwiązanie polecenia przez `danaco-code-cli command <miejsce>`, konto w grupie
 `danaco-code-cli`, brama 127.0.0.1:18480) wymaga założonego konta — dowód z modelem w sesji z tokenem.
 """
 
@@ -59,13 +59,13 @@ class CodeCliModelGate:
         self.command = command if command is not None else (konfiguracja.model_command or None)
 
     async def _rozwiaz_polecenie(self) -> tuple[list[str], dict[str, str]]:
-        """Produkcja: `danaco-code-cli polecenie <miejsce>` zwraca program, argumenty i zmienne środowiska."""
+        """Produkcja: `danaco-code-cli command <miejsce>` zwraca program, argumenty i zmienne środowiska."""
         srodowisko = {k: os.environ[k] for k in SRODOWISKO_DOZWOLONE if k in os.environ}
         if self.command:
             return list(self.command), srodowisko
         try:
             proces = await asyncio.create_subprocess_exec(
-                self.konfiguracja.code_cli_program, "polecenie", self.konfiguracja.model_place,
+                self.konfiguracja.code_cli_program, "command", self.konfiguracja.model_place,
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, env=srodowisko,
             )  # fmt: skip
             wyjscie, _ = await asyncio.wait_for(proces.communicate(), timeout=30)

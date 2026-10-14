@@ -86,7 +86,7 @@ class Config:
     event_buffer: int = 2000
     # brama modelu, wariant B (ADR-14)
     model_mode: str = "off"  # off | cli
-    model_command: list[str] = field(default_factory=list)  # gdy puste: danaco-code-cli polecenie <miejsce>
+    model_command: list[str] = field(default_factory=list)  # gdy puste: danaco-code-cli command <miejsce>
     model_place: str = "danaco-too/voice"
     model_label: str = "voice"
     model_timeout_s: float = 120.0
