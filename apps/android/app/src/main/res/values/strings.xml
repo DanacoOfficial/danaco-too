@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Danaco Too</string>
+    <string name="widget_opis">Stan Too: decyzje, agenci, ostatnia odpowiedź i szybkie pisanie.</string>
 
     <!-- Nawigacja -->
     <string name="nav_chat">Rozmowa</string>

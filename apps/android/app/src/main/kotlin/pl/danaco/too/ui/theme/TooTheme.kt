@@ -1,6 +1,5 @@
 package pl.danaco.too.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -15,12 +14,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import pl.danaco.too.designtokens.TooColors
-import pl.danaco.too.designtokens.TooDark
-import pl.danaco.too.designtokens.TooLight
-import pl.danaco.too.designtokens.TooText
 
 /** Role kolorów z tokenów, także te, których nie ma w Material (decyzja, ok, uwaga). */
-val LocalTooColors = staticCompositionLocalOf { TooLight }
+val LocalTooColors = staticCompositionLocalOf { TooTokens.dark }
 
 private fun style(sizeSp: Int, lineSp: Int, weight: Int, family: FontFamily = FontFamily.SansSerif) = TextStyle(
     fontFamily = family,
@@ -31,12 +27,12 @@ private fun style(sizeSp: Int, lineSp: Int, weight: Int, family: FontFamily = Fo
 
 /** Typografia z tokenów. Kroje Manrope i IBM Plex Mono nie są jeszcze dołączone — czcionka systemowa (C2 ciąg dalszy). */
 fun tooTypography(): Typography {
-    val label = style(TooText.ETYKIETA_SP, TooText.ETYKIETA_LINE_SP, TooText.ETYKIETA_WEIGHT)
-    val small = style(TooText.MALY_SP, TooText.MALY_LINE_SP, TooText.MALY_WEIGHT)
-    val base = style(TooText.BAZA_SP, TooText.BAZA_LINE_SP, TooText.BAZA_WEIGHT)
-    val large = style(TooText.DUZY_SP, TooText.DUZY_LINE_SP, TooText.DUZY_WEIGHT)
-    val title = style(TooText.TYTUL_SP, TooText.TYTUL_LINE_SP, TooText.TYTUL_WEIGHT)
-    val screen = style(TooText.EKRAN_SP, TooText.EKRAN_LINE_SP, TooText.EKRAN_WEIGHT)
+    val label = style(TooTokens.Text.ETYKIETA_SP, TooTokens.Text.ETYKIETA_LINE_SP, TooTokens.Text.ETYKIETA_WEIGHT)
+    val small = style(TooTokens.Text.MALY_SP, TooTokens.Text.MALY_LINE_SP, TooTokens.Text.MALY_WEIGHT)
+    val base = style(TooTokens.Text.BAZA_SP, TooTokens.Text.BAZA_LINE_SP, TooTokens.Text.BAZA_WEIGHT)
+    val large = style(TooTokens.Text.DUZY_SP, TooTokens.Text.DUZY_LINE_SP, TooTokens.Text.DUZY_WEIGHT)
+    val title = style(TooTokens.Text.TYTUL_SP, TooTokens.Text.TYTUL_LINE_SP, TooTokens.Text.TYTUL_WEIGHT)
+    val screen = style(TooTokens.Text.EKRAN_SP, TooTokens.Text.EKRAN_LINE_SP, TooTokens.Text.EKRAN_WEIGHT)
     return Typography(
         displaySmall = screen,
         headlineLarge = screen,
@@ -44,11 +40,11 @@ fun tooTypography(): Typography {
         headlineSmall = title,
         titleLarge = title,
         titleMedium = large,
-        titleSmall = small.copy(fontWeight = FontWeight(TooText.DUZY_WEIGHT)),
+        titleSmall = small.copy(fontWeight = FontWeight(TooTokens.Text.DUZY_WEIGHT)),
         bodyLarge = base,
         bodyMedium = small,
-        bodySmall = label.copy(fontWeight = FontWeight(TooText.MALY_WEIGHT)),
-        labelLarge = small.copy(fontWeight = FontWeight(TooText.ETYKIETA_WEIGHT)),
+        bodySmall = label.copy(fontWeight = FontWeight(TooTokens.Text.MALY_WEIGHT)),
+        labelLarge = small.copy(fontWeight = FontWeight(TooTokens.Text.ETYKIETA_WEIGHT)),
         labelMedium = label,
         labelSmall = label,
     )
@@ -81,10 +77,10 @@ fun TooColors.toMaterial(dark: Boolean): ColorScheme =
         )
     }
 
-/** Motyw Danaco Too: jasny/ciemny według systemu, bez kolorów dynamicznych (decyzja 33). */
+/** Motyw Danaco Too: domyślnie ciemny jak klient web (jasny przez parametr), bez kolorów dynamicznych (decyzja 33). */
 @Composable
-fun TooTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    val colors = if (darkTheme) TooDark else TooLight
+fun TooTheme(darkTheme: Boolean = true, content: @Composable () -> Unit) {
+    val colors = if (darkTheme) TooTokens.dark else TooTokens.light
     CompositionLocalProvider(LocalTooColors provides colors) {
         MaterialTheme(
             colorScheme = colors.toMaterial(darkTheme),

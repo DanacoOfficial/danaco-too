@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Przycisk widżetu: akcent wypełniony (token akcent-wyp). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FF754DF7" />
+    <corners android:radius="14dp" />
+</shape>

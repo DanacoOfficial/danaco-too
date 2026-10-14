@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Tło okna przed pierwszą klatką Compose: token tlo (motyw jasny). -->
-    <color name="too_window_background">#F6F3EC</color>
+    <color name="too_window_background">#0D0F17</color>
     <color name="too_launcher_background">#0E1524</color>
 </resources>
