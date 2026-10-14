@@ -98,3 +98,5 @@ tools/ladder.sh full                       # wszystko razem
 - Wyszukiwanie semantyczne działa z osadzeniami lokalnymi przez interfejs `Embedder`; prawdziwy model (bge-m3) i brama modelu
   (proces Code CLI przez `danaco-code-cli-brama`) wymagają dowodu na serwerze z kontem — patrz raport C1.
 - Dziennik audytowy nie ma retencji (nienaruszalny); partycjonowanie i archiwizacja — C1, ciąg dalszy.
+
+Model (brama), głos, pamięć i osadzenia, agenci w tle, przegląd pamięci: [docs/runbooks/rdzen-model-glos-pamiec-agenci.md](../../docs/runbooks/rdzen-model-glos-pamiec-agenci.md).

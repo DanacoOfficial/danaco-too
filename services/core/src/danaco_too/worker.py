@@ -21,6 +21,7 @@ import asyncpg
 from .config import Config, wczytaj_konfiguracje
 from .db import init_polaczenia
 from .dziennik import skonfiguruj_dziennik
+from .memory_review import obsluga_przegladu, zaplanuj_przeglad
 from .queue import JobQueue
 from .retention import uruchom_retencje
 
@@ -79,7 +80,7 @@ def obslugi_domyslne(pula: asyncpg.Pool, konfiguracja: Config) -> dict[str, Obsl
     async def retencja(zadanie: asyncpg.Record) -> None:
         await uruchom_retencje(pula, konfiguracja)
 
-    return {"retention.run": retencja}
+    return {"retention.run": retencja, "memory.review": obsluga_przegladu(pula, konfiguracja)}
 
 
 async def _glowna() -> int:
@@ -91,6 +92,7 @@ async def _glowna() -> int:
         return 1
     pula = await asyncpg.create_pool(min_size=1, max_size=4, init=init_polaczenia, **argumenty)
     try:
+        await zaplanuj_przeglad(JobQueue(pula))  # przegląd pamięci co 90 dni: samoplanujące się zadanie
         await Worker(pula, obslugi_domyslne(pula, konfiguracja)).run_forever(pula)
     finally:
         await pula.close()

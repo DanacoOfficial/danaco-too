@@ -1,11 +1,11 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.2.0, hash b0dc85ab25957a99.
+// Źródło: contracts/contract.json, contractVersion 0.2.0, hash 73531f4affcab6af.
 #![allow(dead_code)]
 
 use serde::{Deserialize, Serialize};
 
 pub const CONTRACT_VERSION: &str = "0.2.0";
-pub const CONTRACT_HASH: &str = "b0dc85ab25957a99";
+pub const CONTRACT_HASH: &str = "73531f4affcab6af";
 
 /// Stan koperty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -920,7 +920,7 @@ pub struct SystemSnapshot {
 /// Powiadomienie dla klientów (bez treści wiadomości osób trzecich).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Notification {
-    /// decision, job lub agent.
+    /// decision, job, agent lub memory.
     #[serde(rename = "kind")]
     pub kind: String,
     /// Tytuł powiadomienia.
@@ -1281,6 +1281,99 @@ pub struct ErrorPayload {
     pub message: String,
 }
 
+/// Wynik przerwania trwającej odpowiedzi modelu.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChatCancelled {
+    /// Identyfikator rozmowy.
+    #[serde(rename = "conversationId")]
+    pub conversation_id: String,
+    /// Prawda: odpowiedź trwała i została przerwana (koniec strumienia: chat.end z powodem interrupted).
+    #[serde(rename = "cancelled")]
+    pub cancelled: bool,
+}
+
+/// Zużycie i koszt modelu w okresie (z wyniku procesu modelu, bez treści).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UsageSummary {
+    /// Długość okresu w dniach.
+    #[serde(rename = "days")]
+    pub days: i64,
+    /// Liczba odpowiedzi modelu.
+    #[serde(rename = "calls")]
+    pub calls: i64,
+    /// Tokeny wejścia.
+    #[serde(rename = "inputTokens")]
+    pub input_tokens: i64,
+    /// Tokeny wyjścia.
+    #[serde(rename = "outputTokens")]
+    pub output_tokens: i64,
+    /// Tokeny odczytane z pamięci podręcznej.
+    #[serde(rename = "cacheReadTokens")]
+    pub cache_read_tokens: i64,
+    /// Tokeny zapisane do pamięci podręcznej.
+    #[serde(rename = "cacheWriteTokens")]
+    pub cache_write_tokens: i64,
+    /// Łączny koszt w USD.
+    #[serde(rename = "costUsd")]
+    pub cost_usd: f64,
+}
+
+/// Agenci w tle wskazanej sesji.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AgentList {
+    /// Agenci sesji.
+    #[serde(rename = "items")]
+    pub items: Vec<AgentInfo>,
+}
+
+/// Wynik rozpoznawania mowy (pl-PL).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VoiceTranscript {
+    /// Rozpoznany tekst.
+    #[serde(rename = "text")]
+    pub text: String,
+    /// Język rozpoznawania.
+    #[serde(rename = "language")]
+    pub language: String,
+    /// Liczba segmentów wyniku.
+    #[serde(rename = "segments")]
+    pub segments: i64,
+    /// Pewność pierwszego segmentu 0–1.
+    #[serde(rename = "confidence")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confidence: Option<f64>,
+}
+
+/// Żądanie syntezy mowy.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VoiceSpeak {
+    /// Tekst do odczytania (do 4800 bajtów).
+    #[serde(rename = "text")]
+    pub text: String,
+    /// Tempo mowy 0,25–2,0 (domyślnie 1,0).
+    #[serde(rename = "speakingRate")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speaking_rate: Option<f64>,
+    /// Nazwa głosu (domyślnie z konfiguracji rdzenia).
+    #[serde(rename = "voice")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice: Option<String>,
+}
+
+/// Dźwięk z syntezy mowy.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VoiceAudio {
+    /// Dźwięk Ogg/Opus zakodowany w base64.
+    #[serde(rename = "audio")]
+    pub audio: String,
+    /// audio/ogg (kodek Opus).
+    #[serde(rename = "mimeType")]
+    pub mime_type: String,
+    /// Rozmiar dźwięku w bajtach przed kodowaniem.
+    #[serde(rename = "bytes")]
+    pub bytes: i64,
+}
+
 /// Zdarzenia kontraktu (typ zdarzenia).
 pub mod events {
     pub const DEVICE_REGISTER: &str = "device.register";
@@ -1337,6 +1430,13 @@ pub mod events {
     pub const AUTH_RESPONSE: &str = "auth.response";
     pub const STREAM_READY: &str = "stream.ready";
     pub const ERROR: &str = "error";
+    pub const CHAT_CANCEL: &str = "chat.cancel";
+    pub const USAGE_SUMMARY: &str = "usage.summary";
+    pub const MEMORY_REVIEW_LIST: &str = "memory.review_list";
+    pub const MEMORY_REVIEW_CONFIRM: &str = "memory.review_confirm";
+    pub const AGENTS_LIST: &str = "agents.list";
+    pub const VOICE_STT: &str = "voice.stt";
+    pub const VOICE_TTS: &str = "voice.tts";
 }
 
 /// Błędy kontraktu: (kod, status HTTP, opis po polsku).
@@ -1357,6 +1457,7 @@ pub const ERRORS: &[(&str, u16, &str)] = &[
     ("E_MODEL_UNAVAILABLE", 503, "Model jest chwilowo niedostępny."),
     ("E_AGENT_UNAVAILABLE", 503, "Agenci w tle są niedostępni lub odrzucili zlecenie."),
     ("E_INTEGRATION_UNAVAILABLE", 503, "Usługa zewnętrzna (poczta JMAP albo kalendarz CalDAV) jest niedostępna lub nieskonfigurowana."),
+    ("E_VOICE_UNAVAILABLE", 503, "Usługa mowy jest niedostępna lub nie jest skonfigurowana."),
     ("E_DATABASE_UNAVAILABLE", 503, "Baza danych rdzenia jest niedostępna."),
     ("E_INTERNAL", 500, "Wewnętrzny błąd rdzenia; szczegóły w dzienniku technicznym."),
 ];

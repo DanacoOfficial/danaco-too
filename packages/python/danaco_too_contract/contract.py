@@ -1,6 +1,6 @@
 """WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
 
-Źródło: contracts/contract.json, contractVersion 0.2.0, hash b0dc85ab25957a99.
+Źródło: contracts/contract.json, contractVersion 0.2.0, hash 73531f4affcab6af.
 Atrybuty mają nazwy pól JSON (camelCase), dzięki czemu to_dict/from_dict nie tłumaczą nazw.
 """
 
@@ -11,7 +11,7 @@ from enum import Enum, IntEnum
 from typing import Any
 
 CONTRACT_VERSION = "0.2.0"
-CONTRACT_HASH = "b0dc85ab25957a99"
+CONTRACT_HASH = "73531f4affcab6af"
 
 class ContractValidationError(ValueError):
     """Dane nie spełniają kontraktu (bez treści wiadomości w komunikacie)."""
@@ -1386,7 +1386,7 @@ class SystemSnapshot:
 class Notification:
     """Powiadomienie dla klientów (bez treści wiadomości osób trzecich)."""
 
-    kind: str  # decision, job lub agent.
+    kind: str  # decision, job, agent lub memory.
     title: str  # Tytuł powiadomienia.
     refId: str | None = None  # Identyfikator powiązanego zasobu.
 
@@ -1966,6 +1966,165 @@ class ErrorPayload:
         return wynik
 
 
+@dataclass
+class ChatCancelled:
+    """Wynik przerwania trwającej odpowiedzi modelu."""
+
+    conversationId: str  # Identyfikator rozmowy.
+    cancelled: bool  # Prawda: odpowiedź trwała i została przerwana (koniec strumienia: chat.end z powodem interrupted).
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> ChatCancelled:
+        _wymagane(dane, ("conversationId", "cancelled"), "ChatCancelled")
+        return cls(
+            conversationId=_jako_str(dane["conversationId"]),
+            cancelled=_jako_bool(dane["cancelled"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["conversationId"] = self.conversationId
+        wynik["cancelled"] = self.cancelled
+        return wynik
+
+
+@dataclass
+class UsageSummary:
+    """Zużycie i koszt modelu w okresie (z wyniku procesu modelu, bez treści)."""
+
+    days: int  # Długość okresu w dniach.
+    calls: int  # Liczba odpowiedzi modelu.
+    inputTokens: int  # Tokeny wejścia.
+    outputTokens: int  # Tokeny wyjścia.
+    cacheReadTokens: int  # Tokeny odczytane z pamięci podręcznej.
+    cacheWriteTokens: int  # Tokeny zapisane do pamięci podręcznej.
+    costUsd: float  # Łączny koszt w USD.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> UsageSummary:
+        _wymagane(dane, ("days", "calls", "inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens", "costUsd"), "UsageSummary")
+        return cls(
+            days=_jako_int(dane["days"]),
+            calls=_jako_int(dane["calls"]),
+            inputTokens=_jako_int(dane["inputTokens"]),
+            outputTokens=_jako_int(dane["outputTokens"]),
+            cacheReadTokens=_jako_int(dane["cacheReadTokens"]),
+            cacheWriteTokens=_jako_int(dane["cacheWriteTokens"]),
+            costUsd=_jako_float(dane["costUsd"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["days"] = self.days
+        wynik["calls"] = self.calls
+        wynik["inputTokens"] = self.inputTokens
+        wynik["outputTokens"] = self.outputTokens
+        wynik["cacheReadTokens"] = self.cacheReadTokens
+        wynik["cacheWriteTokens"] = self.cacheWriteTokens
+        wynik["costUsd"] = self.costUsd
+        return wynik
+
+
+@dataclass
+class AgentList:
+    """Agenci w tle wskazanej sesji."""
+
+    items: list[AgentInfo]  # Agenci sesji.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> AgentList:
+        _wymagane(dane, ("items",), "AgentList")
+        return cls(
+            items=[AgentInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["items"] = [x.to_dict() for x in self.items]
+        return wynik
+
+
+@dataclass
+class VoiceTranscript:
+    """Wynik rozpoznawania mowy (pl-PL)."""
+
+    text: str  # Rozpoznany tekst.
+    language: str  # Język rozpoznawania.
+    segments: int  # Liczba segmentów wyniku.
+    confidence: float | None = None  # Pewność pierwszego segmentu 0–1.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> VoiceTranscript:
+        _wymagane(dane, ("text", "language", "segments"), "VoiceTranscript")
+        return cls(
+            text=_jako_str(dane["text"]),
+            language=_jako_str(dane["language"]),
+            segments=_jako_int(dane["segments"]),
+            confidence=(_jako_float(dane["confidence"]) if dane.get("confidence") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["text"] = self.text
+        wynik["language"] = self.language
+        wynik["segments"] = self.segments
+        if self.confidence is not None:
+            wynik["confidence"] = self.confidence
+        return wynik
+
+
+@dataclass
+class VoiceSpeak:
+    """Żądanie syntezy mowy."""
+
+    text: str  # Tekst do odczytania (do 4800 bajtów).
+    speakingRate: float | None = None  # Tempo mowy 0,25–2,0 (domyślnie 1,0).
+    voice: str | None = None  # Nazwa głosu (domyślnie z konfiguracji rdzenia).
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> VoiceSpeak:
+        _wymagane(dane, ("text",), "VoiceSpeak")
+        return cls(
+            text=_jako_str(dane["text"]),
+            speakingRate=(_jako_float(dane["speakingRate"]) if dane.get("speakingRate") is not None else None),
+            voice=(_jako_str(dane["voice"]) if dane.get("voice") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["text"] = self.text
+        if self.speakingRate is not None:
+            wynik["speakingRate"] = self.speakingRate
+        if self.voice is not None:
+            wynik["voice"] = self.voice
+        return wynik
+
+
+@dataclass
+class VoiceAudio:
+    """Dźwięk z syntezy mowy."""
+
+    audio: str  # Dźwięk Ogg/Opus zakodowany w base64.
+    mimeType: str  # audio/ogg (kodek Opus).
+    bytes: int  # Rozmiar dźwięku w bajtach przed kodowaniem.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> VoiceAudio:
+        _wymagane(dane, ("audio", "mimeType", "bytes"), "VoiceAudio")
+        return cls(
+            audio=_jako_str(dane["audio"]),
+            mimeType=_jako_str(dane["mimeType"]),
+            bytes=_jako_int(dane["bytes"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["audio"] = self.audio
+        wynik["mimeType"] = self.mimeType
+        wynik["bytes"] = self.bytes
+        return wynik
+
+
 EVENT_PAYLOADS: dict[str, type] = {
     "device.register": DeviceRegistration,
     "device.registered": DeviceRegistered,
@@ -2021,6 +2180,13 @@ EVENT_PAYLOADS: dict[str, type] = {
     "auth.response": AuthResponse,
     "stream.ready": StreamReady,
     "error": ErrorPayload,
+    "chat.cancel": Empty,
+    "usage.summary": Empty,
+    "memory.review_list": Empty,
+    "memory.review_confirm": Empty,
+    "agents.list": Empty,
+    "voice.stt": Empty,
+    "voice.tts": VoiceSpeak,
 }
 
 EVENT_DIRECTIONS: dict[str, str] = {
@@ -2078,6 +2244,13 @@ EVENT_DIRECTIONS: dict[str, str] = {
     "auth.response": "client_to_core",
     "stream.ready": "core_to_client",
     "error": "core_to_client",
+    "chat.cancel": "client_to_core",
+    "usage.summary": "client_to_core",
+    "memory.review_list": "client_to_core",
+    "memory.review_confirm": "client_to_core",
+    "agents.list": "client_to_core",
+    "voice.stt": "client_to_core",
+    "voice.tts": "client_to_core",
 }
 
 ERRORS: dict[str, dict[str, Any]] = {
@@ -2097,6 +2270,7 @@ ERRORS: dict[str, dict[str, Any]] = {
     "E_MODEL_UNAVAILABLE": {"httpStatus": 503, "message": "Model jest chwilowo niedostępny."},
     "E_AGENT_UNAVAILABLE": {"httpStatus": 503, "message": "Agenci w tle są niedostępni lub odrzucili zlecenie."},
     "E_INTEGRATION_UNAVAILABLE": {"httpStatus": 503, "message": "Usługa zewnętrzna (poczta JMAP albo kalendarz CalDAV) jest niedostępna lub nieskonfigurowana."},
+    "E_VOICE_UNAVAILABLE": {"httpStatus": 503, "message": "Usługa mowy jest niedostępna lub nie jest skonfigurowana."},
     "E_DATABASE_UNAVAILABLE": {"httpStatus": 503, "message": "Baza danych rdzenia jest niedostępna."},
     "E_INTERNAL": {"httpStatus": 500, "message": "Wewnętrzny błąd rdzenia; szczegóły w dzienniku technicznym."},
 }

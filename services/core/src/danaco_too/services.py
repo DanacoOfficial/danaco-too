@@ -19,9 +19,11 @@ from .devices import DeviceService
 from .embeddings import Embedder, utworz_embedder
 from .hub import EventHub
 from .memory import MemoryService
+from .memory_review import NasluchPowiadomien
 from .modelgate import ModelGate, utworz_brame
 from .orders import ObserwatorZlecen
 from .queue import JobQueue
+from .voice import Mowa, VoiceService, utworz_glos
 
 dziennik = logging.getLogger("danaco_too.services")
 
@@ -38,14 +40,29 @@ class Services:
     conversations: ConversationService
     agents: AgentAdapter | None
     orders: ObserwatorZlecen
+    voice: VoiceService | None = None
+    nasluch: NasluchPowiadomien | None = None
     ostatni_blad_uwierzytelnienia: float = 0.0  # ogranicza wpisy auth.failed do jednego na sekundę
     _zadania: list[asyncio.Task[None]] = field(default_factory=list)
+
+    async def zapisz_ture_w_pamieci(self, conversation_id: str, pytanie: str, odpowiedz: str) -> None:
+        """Po zakończonej turze: krótkotrwały wpis pamięci (z osadzeniem), źródło `conversation`."""
+        if not self.config.memory_capture_turns:
+            return
+        tresc = f"Pytanie: {pytanie.strip()}\nOdpowiedź: {odpowiedz.strip()}"[:7900]
+        wiersz = await self.memory.write("short_term", tresc, source="conversation", confidence=0.7,
+                                         conversation_id=conversation_id)  # fmt: skip
+        await self.audit.record("system", "memory.capture", "change", "ok", plane="system",
+                                params={"memoryId": str(wiersz["id"]), "length": len(tresc)},
+                                conversation_id=conversation_id)  # fmt: skip
 
     async def synchronizuj_decyzje(self) -> WynikSynchronizacji:
         return await synchronizuj(self.pool, self.config.decisions_dir, self.hub)
 
     def uruchom_obserwatora(self) -> None:
         """Pętla w tle: eksport decyzji, zlecenia, zadania utknięte w kolejce (interwał sync_interval_s > 0)."""
+        if self.nasluch is not None:
+            self.nasluch.start()
         if self.config.sync_interval_s > 0 and not self._zadania:
             self._zadania.append(asyncio.create_task(self._petla(), name="danaco-too-obserwator"))
 
@@ -67,6 +84,8 @@ class Services:
         for zadanie in self._zadania:
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await zadanie
+        if self.nasluch is not None:
+            await self.nasluch.zatrzymaj()
         await self.conversations.shutdown()
         await self.pool.close()
 
@@ -78,6 +97,7 @@ async def zbuduj_uslugi(
     brama_modelu: ModelGate | None = None,
     adapter_agentow: AgentAdapter | None = None,
     embedder: Embedder | None = None,
+    mowa: Mowa | None = None,
 ) -> Services:
     """Buduje usługi; argumenty nazwane pozwalają podmienić adaptery (mocki w testach)."""
     pula = pula or await utworz_pule(konfiguracja)
@@ -85,7 +105,7 @@ async def zbuduj_uslugi(
     audyt = AuditLog(pula)
     embedder = embedder or utworz_embedder(konfiguracja)
     brama = brama_modelu or utworz_brame(konfiguracja)
-    return Services(
+    uslugi = Services(
         config=konfiguracja,
         pool=pula,
         hub=hub,
@@ -96,4 +116,8 @@ async def zbuduj_uslugi(
         conversations=ConversationService(pula, konfiguracja, hub, audyt, brama),
         agents=adapter_agentow or utworz_adapter_agentow(konfiguracja),
         orders=ObserwatorZlecen(konfiguracja.orders_dir, hub),
+        voice=VoiceService(mowa, konfiguracja) if mowa is not None else utworz_glos(konfiguracja),
+        nasluch=NasluchPowiadomien(konfiguracja, hub),
     )
+    uslugi.conversations.po_turze = uslugi.zapisz_ture_w_pamieci
+    return uslugi

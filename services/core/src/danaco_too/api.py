@@ -517,7 +517,12 @@ async def migawka(s: Services) -> dict[str, Any]:
 
 
 def trasy() -> list[Route]:
+    from .api_c5b import (
+        trasy_c5b,  # import w funkcji: moduł korzysta z dekoratora `trasa` z tego pliku
+    )
+
     return [
+        *trasy_c5b(),
         Route("/api/urzadzenia/rejestracja", rejestracja_urzadzenia, methods=["POST"]),
         Route("/api/urzadzenia/parowanie", parowanie, methods=["POST"]),
         Route("/api/urzadzenia/klucz", odswiez_klucz, methods=["POST"]),
