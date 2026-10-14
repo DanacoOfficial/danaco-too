@@ -119,11 +119,11 @@ class TestDostepyApi(unittest.TestCase):
         self.assertEqual([x["id"] for x in lista.json()["items"]], [opis["id"]])
 
     def test_audyt_ma_krytyczne_dodanie_bez_wartosci(self) -> None:
-        self.dodaj_sudo()
-        wpisy = self.wpisy_audytu()
-        dodanie = [w for w in wpisy if w["action"] == "access.add"]
+        opis = self.dodaj_sudo()
+        # dziennik audytu jest tylko do dopisywania i wspólny dla testów klasy — wybieramy wpis tego dodania po id dostępu
+        dodanie = [w for w in self.wpisy_audytu() if w["action"] == "access.add" and opis["id"] in (w["p"] or "")]
         self.assertEqual([(w["level"], w["result"]) for w in dodanie], [("critical", "ok")])
-        self.assertIn("biometric", dodanie[0]["p"].replace("confirmMethod", ""))
+        self.assertIn('"confirmMethod": "biometric"', dodanie[0]["p"])
         self.assertEqual(self.s.baza.sql("SELECT count(*) FROM audit_log WHERE params_redacted::text LIKE '%' || $1 || '%'", HASLO_SUDO, wartosc=True), 0)
 
     def test_duplikat_aktywnego_dostepu_to_konflikt(self) -> None:
