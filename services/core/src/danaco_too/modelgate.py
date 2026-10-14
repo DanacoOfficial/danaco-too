@@ -71,9 +71,19 @@ class CodeCliModelGate:
             wyjscie, _ = await asyncio.wait_for(proces.communicate(), timeout=30)
             dane = json.loads(wyjscie)
             polecenie = [dane["program"], *dane["argumenty"], *FLAGI_STRUMIENIA]
+            katalog_konfiguracji = os.path.join(self.konfiguracja.data_dir or os.environ.get("HOME", ""), ".claude")
             for klucz, wartosc in (dane.get("zmienne") or {}).items():
                 if not str(wartosc).startswith("<"):
                     srodowisko[klucz] = str(wartosc)
+                elif klucz == "CLAUDE_CONFIG_DIR":
+                    # zamiennik „<katalog konfiguracji miejsca>”: katalog danych konta programu (ten sam co HOME jednostki)
+                    srodowisko[klucz] = katalog_konfiguracji
+            srodowisko.setdefault("CLAUDE_CONFIG_DIR", katalog_konfiguracji)
+            # Brama Code CLI (F10.3): silnik dostaje adres lokalny bramy i atrapę tokenu zamiast tokenu konta modelu.
+            brama = _ustawienia_bramy()
+            if brama:
+                srodowisko["ANTHROPIC_BASE_URL"] = brama["adres"]
+                srodowisko["CLAUDE_CODE_OAUTH_TOKEN"] = brama["atrapa"]
         except (OSError, TimeoutError, ValueError, KeyError) as blad:
             raise ModelUnavailable("nie udało się rozwiązać polecenia miejsca modelu") from blad
         return polecenie, srodowisko
@@ -126,6 +136,21 @@ class CodeCliModelGate:
                     proces.kill()
                 with contextlib.suppress(Exception):
                     await proces.wait()
+
+
+PLIK_BRAMY = "/danaco-server/danaco-services/code-cli/brama.json"
+
+
+def _ustawienia_bramy() -> dict[str, str] | None:
+    """Adres i atrapa tokenu bramy Code CLI z magazynu wersji (jak w uruchamiaczu sesji); brak pliku albo brama wyłączona → None."""
+    try:
+        with open(os.environ.get("DANACO_TOO_BRAMA_PLIK", PLIK_BRAMY), encoding="utf-8") as plik:
+            dane = json.load(plik)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(dane, dict) or not dane.get("wlaczona") or not dane.get("adres") or not dane.get("atrapa"):
+        return None
+    return {"adres": str(dane["adres"]), "atrapa": str(dane["atrapa"])}
 
 
 def _parsuj_linie(linia: bytes) -> dict[str, Any] | None:
