@@ -7,7 +7,7 @@
 set -euo pipefail
 KORZEN="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 V="$KORZEN/contracts/version.json"
-PLIKI_JSON=(apps/windows/package.json apps/browser-extension/package.json apps/windows/src-tauri/tauri.conf.json)
+PLIKI_JSON=(apps/windows/package.json apps/browser-extension/package.json apps/extension/package.json apps/windows/src-tauri/tauri.conf.json)
 CARGO="$KORZEN/Cargo.toml"
 
 cargo_wersja() { sed -n '/^\[workspace.package\]/,/^\[/{s/^version *= *"\([^"]*\)".*/\1/p}' "$CARGO" | head -n1; }

@@ -70,13 +70,13 @@ object AccessLogic {
     )
 
     private val MODES = mapOf(
-        "jmap" to "Działa: logowanie JMAP.", "ssh" to "Działa: połączenie SSH.", "sudo_nopasswd" to "Działa: sudo bez hasła.",
-        "sudo_password" to "Działa: hasło sudo poprawne.", "stored" to "Wartość odczytana poprawnie.",
+        "jmap" to "Działa: logowanie do poczty.", "ssh" to "Działa: połączenie SSH.", "sudo_nopasswd" to "Działa: sudo bez hasła.",
+        "sudo_password" to "Działa: hasło sudo jest poprawne.", "stored" to "Działa: wartość odczytana poprawnie.",
     )
     private val REASONS = mapOf(
-        "auth_failed" to "Serwer odrzucił hasło.", "unreachable" to "Brak połączenia z serwerem (SSH).",
-        "ssh_failed" to "Brak połączenia z serwerem (SSH).", "sudo_failed" to "Hasło sudo jest nieprawidłowe.",
-        "timeout" to "Przekroczono czas oczekiwania.",
+        "auth_failed" to "Serwer odrzucił hasło.", "unreachable" to "Brak połączenia z serwerem.",
+        "ssh_failed" to "Brak połączenia z serwerem.", "sudo_failed" to "Hasło sudo jest nieprawidłowe.",
+        "timeout" to "Serwer nie odpowiedział na czas.",
     )
 
     fun checkMessage(r: CredentialCheckResult): Pair<Boolean, String> =
@@ -218,13 +218,12 @@ fun AccessScreen(session: TooSession, guard: CriticalActionGuard, onBack: () -> 
         Row(Modifier.padding(start = 4.dp, top = 8.dp)) { TextButton(onClick = onBack) { Text("← Więcej") } }
         ScreenHeader("Dostępy") {
             Button(onClick = { formKind = CredentialKind.MAIL_APP_PASSWORD }, enabled = !forbidden && error == null, modifier = Modifier.testTag("przycisk_dodaj_dostep")) {
-                Text("Nowy dostęp")
+                Text("Dodaj dostęp")
             }
         }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                "Sejf poświadczeń Danaco Official: wpisujesz poświadczenie raz, a asystent używa go w Twoim imieniu aż do odwołania. " +
-                    "Wartości nigdy nie wracają na ekran.",
+                "Hasła i klucze, których asystent używa do pracy z pocztą, komputerem i serwerami. Zapisanej wartości nie można później odczytać.",
                 color = c.tekst2,
                 style = MaterialTheme.typography.bodyMedium,
             )
