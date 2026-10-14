@@ -7,35 +7,28 @@ import type {
 } from '@danaco-too/contract';
 import { IDENTYFIKATOR_REJESTRACJI, naglowkiPodpisu } from './podpis.ts';
 import { ParserSse } from './sse.ts';
+import { komunikatKodu, tytulBledu } from '../tekst/bledy.ts';
+import { t, TEKST } from '../tekst/pl.ts';
 
+/** Błąd rdzenia: `message` to komunikat dla użytkownika (co się stało), `opis` — co zrobić, `szczegoly` — kod i komunikat serwera. */
 export class BladRdzenia extends Error {
   readonly kod: string;
   readonly status: number;
-  constructor(kod: string, komunikat: string, status: number) {
-    super(komunikat);
+  readonly opis: string;
+  readonly szczegoly: string;
+  constructor(kod: string, komunikatSerwera: string | undefined, status: number) {
+    super(tytulBledu(kod, komunikatSerwera));
     this.name = 'BladRdzenia';
     this.kod = kod;
     this.status = status;
+    this.opis = komunikatKodu(kod).opis;
+    this.szczegoly = komunikatSerwera && komunikatSerwera !== this.message ? `${kod}: ${komunikatSerwera}` : t(TEKST.ogolne.kodBledu, { kod });
   }
   /** Brak połączenia z rdzeniem (sieć, DNS, przekroczony czas). */
   get offline(): boolean {
     return this.kod === 'E_OFFLINE';
   }
 }
-
-const KOMUNIKATY_LOKALNE: Record<string, string> = {
-  E_OFFLINE: 'Brak połączenia z rdzeniem.',
-  E_UNAUTHORIZED: 'Rdzeń nie rozpoznaje tego urządzenia (podpis odrzucony).',
-  E_DEVICE_REVOKED: 'To urządzenie zostało odwołane. Sparuj je ponownie.',
-  E_PAIRING_CODE_INVALID: 'Kod jest nieprawidłowy albo został już użyty.',
-  E_PAIRING_CODE_EXPIRED: 'Kod wygasł (ważność 10 minut). Poproś o nowy.',
-  E_RATE_LIMITED: 'Zbyt wiele prób. Spróbuj ponownie za chwilę.',
-  E_FORBIDDEN: 'To działanie jest niedostępne dla przeglądarki albo wymaga potwierdzenia na innym urządzeniu.',
-  E_CONFIRMATION_REQUIRED: 'Potwierdź biometrią lub hasłem urządzenia, aby zapisać dostęp.',
-  E_CONFLICT: 'Aktywny dostęp o tej nazwie już istnieje. Odwołaj go najpierw.',
-  E_CREDENTIAL_KEY_UNAVAILABLE: 'Sejf jest niedostępny na serwerze (brak klucza). Zgłoś administratorowi.',
-  E_CREDENTIAL_REVOKED: 'Ten dostęp jest odwołany.',
-};
 
 export type Fetcher = (adres: string, opcje?: RequestInit) => Promise<Response>;
 
@@ -68,13 +61,13 @@ export class KlientRdzenia {
       return await this.fetcher(this.baza + sciezka, opcje);
     } catch (blad) {
       if (sygnal?.aborted) throw blad;
-      throw new BladRdzenia('E_OFFLINE', KOMUNIKATY_LOKALNE['E_OFFLINE']!, 0);
+      throw new BladRdzenia('E_OFFLINE', undefined, 0);
     }
   }
 
   private async zbudujBlad(odpowiedz: Response): Promise<BladRdzenia> {
     let kod = `HTTP_${odpowiedz.status}`;
-    let komunikat = `Rdzeń odpowiedział błędem ${odpowiedz.status}.`;
+    let komunikat: string | undefined;
     try {
       const dane = (await odpowiedz.json()) as { code?: string; message?: string; payload?: { code?: string; message?: string } };
       const ladunek = dane.payload ?? dane;
@@ -83,8 +76,6 @@ export class KlientRdzenia {
     } catch {
       /* ciało nie jest JSON — zostaje komunikat ogólny */
     }
-    if (kod === 'E_UNAUTHORIZED' && odpowiedz.status === 401) komunikat = KOMUNIKATY_LOKALNE['E_UNAUTHORIZED']!;
-    else if (['E_CONFIRMATION_REQUIRED', 'E_CONFLICT', 'E_CREDENTIAL_KEY_UNAVAILABLE', 'E_CREDENTIAL_REVOKED'].includes(kod)) komunikat = KOMUNIKATY_LOKALNE[kod]!;
     return new BladRdzenia(kod, komunikat, odpowiedz.status);
   }
 
@@ -105,7 +96,7 @@ export class KlientRdzenia {
   }
 
   private async podpisane(metoda: string, sciezka: string, cialo: string | undefined): Promise<Record<string, string>> {
-    if (!this.tozsamosc) throw new BladRdzenia('E_UNAUTHORIZED', KOMUNIKATY_LOKALNE['E_UNAUTHORIZED']!, 401);
+    if (!this.tozsamosc) throw new BladRdzenia('E_UNAUTHORIZED', undefined, 401);
     const podpis = await naglowkiPodpisu(this.tozsamosc.prywatny, metoda, sciezka, cialo ?? '', this.tozsamosc.deviceId);
     const naglowki: Record<string, string> = { ...podpis };
     if (cialo !== undefined) naglowki['Content-Type'] = 'application/json';
@@ -203,7 +194,7 @@ export class KlientRdzenia {
       }
     } catch (blad) {
       if (sygnal.aborted) return;
-      throw new BladRdzenia('E_OFFLINE', KOMUNIKATY_LOKALNE['E_OFFLINE']!, 0);
+      throw new BladRdzenia('E_OFFLINE', undefined, 0);
     }
   }
 }

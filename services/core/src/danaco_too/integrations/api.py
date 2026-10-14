@@ -160,7 +160,7 @@ async def kontekst(request: Request, s: Services, device: Device) -> Wynik:
 @trasa("phone.event")
 async def zdarzenia_telefonu(request: Request, s: Services, device: Device) -> Wynik:
     if device.type != "android":
-        raise ApiError("E_FORBIDDEN", "Zdarzenia telefonu przyjmujemy wyłącznie od urządzenia z Androidem.")
+        raise ApiError("E_FORBIDDEN", "Zdarzenia telefonu może przesyłać tylko urządzenie z Androidem.")
     dane = parsuj(PhoneEventsRequestIn, await cialo_json(request))
     i = integracje(request)
     wynik = await i.phone.ingest(

@@ -12,7 +12,9 @@ import { adresWs, BladKanaluWs, uruchomKanalWs, type FabrykaGniazda } from '../c
 import { esc, ikona, plakietka } from './html.ts';
 import { przelaczMotyw } from './motyw.ts';
 import type { Aplikacja, MontujEkran, NazwaEkranu, Odmontuj, StanPolaczenia, Transport } from './typy.ts';
-import { montujParowanie } from './ekran-parowanie.ts';
+import { BladObslugi, montujParowanie } from './ekran-parowanie.ts';
+import { t, TEKST } from '../tekst/pl.ts';
+import { tytulZBledu } from './tekst-html.ts';
 import { montujRozmowe, montujPanelTeraz } from './ekran-rozmowa.ts';
 import { montujHistorie } from './ekran-historia.ts';
 import { montujDecyzje } from './ekran-decyzje.ts';
@@ -34,18 +36,18 @@ interface PozycjaNawigacji {
 
 /** Moduły w pasku bocznym (kolejność wg makiety too-02). */
 const MODULY: PozycjaNawigacji[] = [
-  { ekran: 'rozmowa', nazwa: 'Rozmowa', ikona: 'rozmowa', montuj: montujRozmowe, panel: true },
-  { ekran: 'kontekst', nazwa: 'Kontekst', ikona: 'kontekst', montuj: montujKontekst },
-  { ekran: 'decyzje', nazwa: 'Decyzje', ikona: 'decyzja', montuj: montujDecyzje },
-  { ekran: 'wiadomosci', nazwa: 'Wiadomości', ikona: 'wiadomosc', montuj: montujWiadomosci },
-  { ekran: 'pamiec', nazwa: 'Pamięć', ikona: 'pamiec', montuj: montujPamiec },
-  { ekran: 'dziennik', nazwa: 'Dziennik', ikona: 'dziennik', montuj: montujDziennik },
+  { ekran: 'rozmowa', nazwa: TEKST.nawigacja.rozmowa, ikona: 'rozmowa', montuj: montujRozmowe, panel: true },
+  { ekran: 'kontekst', nazwa: TEKST.nawigacja.kontekst, ikona: 'kontekst', montuj: montujKontekst },
+  { ekran: 'decyzje', nazwa: TEKST.nawigacja.decyzje, ikona: 'decyzja', montuj: montujDecyzje },
+  { ekran: 'wiadomosci', nazwa: TEKST.nawigacja.wiadomosci, ikona: 'wiadomosc', montuj: montujWiadomosci },
+  { ekran: 'pamiec', nazwa: TEKST.nawigacja.pamiec, ikona: 'pamiec', montuj: montujPamiec },
+  { ekran: 'dziennik', nazwa: TEKST.nawigacja.dziennik, ikona: 'dziennik', montuj: montujDziennik },
 ];
 const POZOSTALE: PozycjaNawigacji[] = [
-  { ekran: 'historia', nazwa: 'Historia rozmów', ikona: 'rozmowa', montuj: montujHistorie },
-  { ekran: 'aplikacje', nazwa: 'Aplikacje', ikona: 'start', montuj: montujAplikacje },
-  { ekran: 'ustawienia', nazwa: 'Ustawienia', ikona: 'ustawienia', montuj: montujUstawienia },
-  { ekran: 'wiecej', nazwa: 'Więcej', ikona: 'wiecej', montuj: montujWiecej },
+  { ekran: 'historia', nazwa: TEKST.nawigacja.historia, ikona: 'rozmowa', montuj: montujHistorie },
+  { ekran: 'aplikacje', nazwa: TEKST.nawigacja.aplikacje, ikona: 'start', montuj: montujAplikacje },
+  { ekran: 'ustawienia', nazwa: TEKST.nawigacja.ustawienia, ikona: 'ustawienia', montuj: montujUstawienia },
+  { ekran: 'wiecej', nazwa: TEKST.nawigacja.wiecej, ikona: 'wiecej', montuj: montujWiecej },
 ];
 const WSZYSTKIE = [...MODULY, ...POZOSTALE];
 
@@ -144,7 +146,7 @@ export class AplikacjaToo implements Aplikacja {
     const okno = document.createElement('div');
     okno.className = 'app-okno';
     okno.innerHTML = `
-      <header class="too-okno__belka app-belka"><img src="/logo/too-sygnet.svg" width="22" height="22" alt="">Danaco Too<div class="app-belka__koniec">${this.przelacznikMotywu()}</div></header>
+      <header class="too-okno__belka app-belka"><img src="/logo/too-sygnet.svg" width="22" height="22" alt="">${esc(TEKST.aplikacja.nazwa)}<div class="app-belka__koniec">${this.przelacznikMotywu()}</div></header>
       <main class="app-parowanie" id="ekran-korzen"></main>`;
     this.korzen.append(okno);
     okno.querySelector('[data-akcja=motyw]')!.addEventListener('click', () => przelaczMotyw());
@@ -152,12 +154,12 @@ export class AplikacjaToo implements Aplikacja {
   }
 
   private przelacznikMotywu(): string {
-    return `<button type="button" class="too-motyw" data-akcja="motyw" aria-label="Przełącz motyw jasny/ciemny" title="Przełącz motyw"><span class="too-motyw__galka"><span class="too-motyw__slonce">${ikona('slonce')}</span><span class="too-motyw__ksiezyc">${ikona('ksiezyc')}</span></span></button>`;
+    return `<button type="button" class="too-motyw" data-akcja="motyw" aria-label="${esc(TEKST.aplikacja.motywAria)}" title="${esc(TEKST.aplikacja.motywTytul)}"><span class="too-motyw__galka"><span class="too-motyw__slonce">${ikona('slonce')}</span><span class="too-motyw__ksiezyc">${ikona('ksiezyc')}</span></span></button>`;
   }
 
   /** Generuje klucz Ed25519 (niewyeksportowywalny), rejestruje urządzenie kodem jednorazowym i zapisuje tożsamość. */
   async sparuj(kod: string, nazwa: string): Promise<void> {
-    if (!obslugujeEd25519()) throw new Error('Ta przeglądarka nie obsługuje podpisów Ed25519 w WebCrypto.');
+    if (!obslugujeEd25519()) throw new BladObslugi();
     let tozsamosc = await this.magazyn.wczytaj().catch(() => null);
     if (!tozsamosc) {
       const klucze = await generujPare();
@@ -178,7 +180,7 @@ export class AplikacjaToo implements Aplikacja {
     this.skrzynka = [];
     this.ostatnieRozmowy = [];
     try { localStorage.removeItem(KLUCZ_ROZMOWY); } catch { /* brak magazynu */ }
-    this.pokazParowanie('Urządzenie zostało usunięte z tej przeglądarki. Aby korzystać z Danaco Too, sparuj je ponownie.');
+    this.pokazParowanie(TEKST.parowanie.odlaczono);
   }
 
   // --- powłoka ---
@@ -191,25 +193,25 @@ export class AplikacjaToo implements Aplikacja {
     const pozycjaDolna = (p: PozycjaNawigacji): string =>
       `<a href="#/${p.ekran}" data-ekran="${p.ekran}">${ikona(p.ikona)}${esc(p.nazwa)}<span class="too-licznik" data-licznik="${p.ekran}" hidden></span></a>`;
     okno.innerHTML = `
-      <header class="too-okno__belka app-belka"><img src="/logo/too-sygnet.svg" width="22" height="22" alt="">Danaco Too
+      <header class="too-okno__belka app-belka"><img src="/logo/too-sygnet.svg" width="22" height="22" alt="">${esc(TEKST.aplikacja.nazwa)}
         <span id="belka-stan"></span>
         <div class="app-belka__koniec">${this.przelacznikMotywu()}</div></header>
       <div class="app-cialo">
-        <nav class="too-boczny app-boczny" aria-label="Moduły">
+        <nav class="too-boczny app-boczny" aria-label="${esc(TEKST.nawigacja.aria)}">
           ${MODULY.map(pozycjaBoczna).join('')}
-          <div class="too-boczny__naglowek">Ostatnie rozmowy</div>
+          <div class="too-boczny__naglowek">${esc(TEKST.nawigacja.ostatnieRozmowy)}</div>
           <div id="ostatnie-rozmowy"></div>
           <div class="app-boczny__dol">
-            <a class="too-boczny__poz" href="#/aplikacje" data-ekran="aplikacje">${ikona('start')}Aplikacje</a>
-            <a class="too-boczny__poz" href="#/ustawienia" data-ekran="ustawienia">${ikona('ustawienia')}Ustawienia</a>
+            <a class="too-boczny__poz" href="#/aplikacje" data-ekran="aplikacje">${ikona('start')}${esc(TEKST.nawigacja.aplikacje)}</a>
+            <a class="too-boczny__poz" href="#/ustawienia" data-ekran="ustawienia">${ikona('ustawienia')}${esc(TEKST.nawigacja.ustawienia)}</a>
           </div>
         </nav>
         <main class="app-glowny" id="ekran-korzen"></main>
-        <aside class="app-panel" id="panel-teraz" aria-label="Teraz" hidden></aside>
+        <aside class="app-panel" id="panel-teraz" aria-label="${esc(TEKST.teraz.tytul)}" hidden></aside>
       </div>
-      <nav class="too-nawigacja-dol app-dol" aria-label="Główna">
+      <nav class="too-nawigacja-dol app-dol" aria-label="${esc(TEKST.nawigacja.ariaDolna)}">
         ${[MODULY[0]!, MODULY[1]!, MODULY[2]!].map(pozycjaDolna).join('')}
-        <a href="#/wiecej" data-ekran="wiecej">${ikona('wiecej')}Więcej</a>
+        <a href="#/wiecej" data-ekran="wiecej">${ikona('wiecej')}${esc(TEKST.nawigacja.wiecej)}</a>
       </nav>
       <div class="app-toasty" id="toasty" aria-live="polite"></div>`;
     this.korzen.append(okno);
@@ -222,12 +224,12 @@ export class AplikacjaToo implements Aplikacja {
   private rysujBelke(): void {
     const el = this.korzen.querySelector('#belka-stan');
     if (!el) return;
-    const nazwaTransportu = this.transport === 'ws' ? 'WebSocket' : this.transport === 'sse' ? 'SSE (zapas)' : '';
+    const nazwaTransportu = this.transport === 'ws' ? TEKST.polaczenie.ws : this.transport === 'sse' ? TEKST.polaczenie.sse : '';
     el.setAttribute('data-transport', this.transport ?? '');
-    el.setAttribute('title', nazwaTransportu ? `Kanał zdarzeń: ${nazwaTransportu}` : 'Brak kanału zdarzeń');
+    el.setAttribute('title', nazwaTransportu ? t(TEKST.polaczenie.tytul, { sposob: nazwaTransportu }) : TEKST.polaczenie.brak);
     el.innerHTML = this.polaczenie === 'ok'
-      ? plakietka('ok', 'Połączono')
-      : this.polaczenie === 'laczenie' ? plakietka('akcent', 'Łączenie…') : plakietka('blad', 'Offline');
+      ? plakietka('ok', TEKST.polaczenie.polaczono)
+      : this.polaczenie === 'laczenie' ? plakietka('akcent', TEKST.polaczenie.laczenie) : plakietka('blad', TEKST.polaczenie.rozlaczono);
   }
 
   private rysujLicznikiIRozmowy(): void {
@@ -240,12 +242,12 @@ export class AplikacjaToo implements Aplikacja {
     const lista = this.korzen.querySelector<HTMLElement>('#ostatnie-rozmowy');
     if (lista) {
       lista.innerHTML = this.ostatnieRozmowy.length === 0
-        ? '<span class="app-boczny__pusto">Brak rozmów</span>'
+        ? `<span class="app-boczny__pusto">${esc(TEKST.nawigacja.brakRozmow)}</span>`
         : this.ostatnieRozmowy.slice(0, 5).map((r) =>
-          `<a class="too-boczny__poz app-rozmowa-poz" href="#/rozmowa" data-rozmowa="${esc(r.conversationId)}"${this.rozmowa.rozmowaId === r.conversationId ? ' aria-current="true"' : ''}><span class="app-ucinaj">${esc(r.title || 'Rozmowa bez tytułu')}</span></a>`).join('')
-        + '<a class="too-boczny__poz" href="#/historia" data-ekran="historia">Wszystkie rozmowy…</a>';
+          `<a class="too-boczny__poz app-rozmowa-poz" href="#/rozmowa" data-rozmowa="${esc(r.conversationId)}"${this.rozmowa.rozmowaId === r.conversationId ? ' aria-current="true"' : ''}><span class="app-ucinaj">${esc(r.title || TEKST.nawigacja.rozmowaBezTytulu)}</span></a>`).join('')
+        + `<a class="too-boczny__poz" href="#/historia" data-ekran="historia">${esc(TEKST.nawigacja.wszystkieRozmowy)}</a>`;
       for (const a of lista.querySelectorAll<HTMLElement>('[data-rozmowa]')) {
-        a.addEventListener('click', (z) => { z.preventDefault(); void this.otworzRozmowe(a.dataset['rozmowa']!).then(() => this.idz('rozmowa')).catch(() => this.toast('Nie udało się otworzyć rozmowy.', 'blad')); });
+        a.addEventListener('click', (z) => { z.preventDefault(); void this.otworzRozmowe(a.dataset['rozmowa']!).then(() => this.idz('rozmowa')).catch(() => this.toast(TEKST.rozmowa.otwarcieBlad, 'blad')); });
       }
     }
   }
@@ -283,7 +285,7 @@ export class AplikacjaToo implements Aplikacja {
       if (pozycja.panel) this.odmontujPanel = montujPanelTeraz(this, panel);
     }
     this.odmontujEkran = pozycja.montuj(this, korzen, podsciezka) ?? null;
-    document.title = `${pozycja.nazwa} · Danaco Too`;
+    document.title = t(TEKST.aplikacja.tytulOkna, { ekran: pozycja.nazwa });
   }
 
   idz(ekran: NazwaEkranu, podsciezka = ''): void {
@@ -376,9 +378,7 @@ export class AplikacjaToo implements Aplikacja {
         await this.cyklPolaczenia(sterowanie, () => { proba = 0; this.aktywnosc = Date.now(); });
       } catch (blad) {
         if (blad instanceof BladRdzenia && (blad.kod === 'E_DEVICE_REVOKED' || blad.status === 401)) {
-          this.pokazParowanie(blad.kod === 'E_DEVICE_REVOKED'
-            ? 'To urządzenie zostało odwołane przez Danaco Official. Sparuj je ponownie nowym kodem.'
-            : 'Rdzeń nie rozpoznaje tego urządzenia. Sparuj je ponownie nowym kodem.');
+          this.pokazParowanie(blad.kod === 'E_DEVICE_REVOKED' ? TEKST.parowanie.odwolano : TEKST.parowanie.nierozpoznano);
           void this.magazyn.usun().catch(() => undefined);
           this.tozsamosc = null;
           return;
@@ -417,7 +417,7 @@ export class AplikacjaToo implements Aplikacja {
         if (ladunek['code'] === 'E_RESUME_GAP') { this.ostatniSeq = null; void this.przeladujRozmowe(); void this.odswiezStan(); }
         break;
       case 'notify.created':
-        this.toast(String(ladunek['title'] ?? 'Nowe powiadomienie'));
+        this.toast(String(ladunek['title'] ?? TEKST.ogolne.nowePowiadomienie));
         void this.odswiezStan();
         break;
       case 'decisions.pending':
@@ -543,7 +543,7 @@ export class AplikacjaToo implements Aplikacja {
       if (blad.offline) this.ustawPolaczenie('offline');
       else this.toast(blad.message, 'blad');
     } else {
-      this.toast('Nie udało się wykonać działania.', 'blad');
+      this.toast(tytulZBledu(blad, TEKST.ogolne.bladDzialania), 'blad');
     }
   }
 

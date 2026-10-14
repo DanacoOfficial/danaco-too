@@ -257,7 +257,7 @@ class Sejf:
                 identyfikator, rodzaj, nazwa, zakres, blob, actor[:200],
             )  # fmt: skip
         except asyncpg.UniqueViolationError as blad:
-            raise ApiError("E_CONFLICT", "Aktywny dostęp tego rodzaju o tej nazwie już istnieje; odwołaj go najpierw.") from blad
+            raise ApiError("E_CONFLICT", "Dostęp tego rodzaju o tej nazwie już istnieje. Najpierw odwołaj istniejący dostęp.") from blad
         return opis_dostepu(wiersz)
 
     async def odwolaj(self, id_dostepu: str) -> tuple[dict[str, Any], bool]:

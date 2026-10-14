@@ -41,7 +41,7 @@ class Sprawdzacz:
         rodzaj, nazwa = opis["kind"], opis["name"]
         procedura = getattr(self, f"_{rodzaj}", None)
         if procedura is None:
-            raise ApiError("E_BAD_REQUEST", "Ten rodzaj dostępu nie ma jeszcze procedury sprawdzania.")
+            raise ApiError("E_BAD_REQUEST", "Tego rodzaju dostępu nie można jeszcze sprawdzić.")
         wynik = await procedura(nazwa, actor)
         return {"id": id_dostepu, "ok": wynik[0], "mode": wynik[1] if wynik[0] else "failed",
                 **({} if wynik[0] else {"reason": wynik[1]}), "checkedAt": iso(datetime.now(UTC))}  # fmt: skip

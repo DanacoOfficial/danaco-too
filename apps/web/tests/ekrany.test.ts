@@ -33,16 +33,16 @@ test('formularz dostępu: serwer sudo ma server = nazwa i opcjonalny alias SSH; 
 
 test('komunikaty sprawdzenia dostępu zgodne z tabelą docs/design/dostepy.md', () => {
   const k = (mode: string, ok = true, reason?: string) => komunikatSprawdzenia({ id: 'i', ok, mode, reason, checkedAt: 't' });
-  assert.equal(k('jmap').tekst, 'Działa: logowanie JMAP.');
+  assert.equal(k('jmap').tekst, 'Działa: logowanie do poczty.');
   assert.equal(k('ssh').tekst, 'Działa: połączenie SSH.');
   assert.equal(k('sudo_nopasswd').tekst, 'Działa: sudo bez hasła.');
-  assert.equal(k('sudo_password').tekst, 'Działa: hasło sudo poprawne.');
-  assert.equal(k('stored').tekst, 'Wartość odczytana poprawnie.');
+  assert.equal(k('sudo_password').tekst, 'Działa: hasło sudo jest poprawne.');
+  assert.equal(k('stored').tekst, 'Działa: wartość odczytana poprawnie.');
   assert.equal(k('failed', false, 'auth_failed').tekst, 'Serwer odrzucił hasło.');
-  assert.equal(k('failed', false, 'unreachable').tekst, 'Brak połączenia z serwerem (SSH).');
-  assert.equal(k('failed', false, 'ssh_failed').tekst, 'Brak połączenia z serwerem (SSH).');
+  assert.equal(k('failed', false, 'unreachable').tekst, 'Brak połączenia z\u00a0serwerem.');
+  assert.equal(k('failed', false, 'ssh_failed').tekst, 'Brak połączenia z\u00a0serwerem.');
   assert.equal(k('failed', false, 'sudo_failed').tekst, 'Hasło sudo jest nieprawidłowe.');
-  assert.equal(k('failed', false, 'timeout').tekst, 'Przekroczono czas oczekiwania.');
+  assert.equal(k('failed', false, 'timeout').tekst, 'Serwer nie odpowiedział na czas.');
   assert.equal(k('failed', false, 'auth_failed').ok, false);
 });
 
@@ -65,7 +65,7 @@ test('dziennik: filtry „Do cofnięcia” i „Błędy”, nazwy czynności i e
   assert.deepEqual(filtruj(WPISY, 'bledy').map((w) => w.id), [2]);
   assert.equal(filtruj(WPISY, 'wszystko').length, 3);
   assert.equal(czyBlad(WPISY[1]!), true);
-  assert.equal(opisCzynnosci('memory.delete').opis, 'Usunięto wpis pamięci');
+  assert.equal(opisCzynnosci('memory.delete').opis, 'Usunięcie wpisu pamięci');
   assert.equal(opisCzynnosci('x.nieznana').opis, 'x.nieznana');
   const csv = csvDziennika(WPISY).split('\n');
   assert.equal(csv[0], 'id,czas,aktor,czynnosc,poziom,wynik');
@@ -77,8 +77,8 @@ test('pamięć: filtr rodzaju, nazwy rodzajów, skrócony tytuł wpisu', () => {
   const lista = [w('short_term', 'a'), w('long_term', 'b'), w('process', 'c')];
   assert.deepEqual(filtrujWpisy(lista, 'long_term').map((x) => x.id), ['b']);
   assert.equal(filtrujWpisy(lista, 'wszystko').length, 3);
-  assert.equal(nazwaRodzaju('short_term'), 'Krótko');
-  assert.equal(nazwaRodzaju('process'), 'Proces');
+  assert.equal(nazwaRodzaju('short_term'), 'Krótkotrwała');
+  assert.equal(nazwaRodzaju('process'), 'Procedury');
   assert.equal(tytulWpisu('Pierwszy wiersz\ndrugi'), 'Pierwszy wiersz');
   assert.equal(tytulWpisu('x'.repeat(100)).length, 78);
 });
@@ -93,8 +93,8 @@ const KONTEKST = {
 test('kontekst: terminy, nieprzeczytane i jedno zdanie podsumowania', () => {
   assert.deepEqual(terminy(KONTEKST).map((t) => t.summary), ['Teraz', 'Później']);
   assert.deepEqual(nieprzeczytane(KONTEKST), { mail: 4, phone: 1, urgentMail: [{ id: 1, from: 'X' }] });
-  assert.equal(zdanieKontekstu(KONTEKST, 2, '0.2.0'), 'Rdzeń działa (wersja 0.2.0). Agentów w pracy: 2. Do podjęcia: 2 decyzji. Do zatwierdzenia: 1 zadanie. Pilnych wiadomości: 1.');
-  assert.equal(zdanieKontekstu({ ...KONTEKST, openDecisions: 0, pendingApprovals: 0, unread: {} } as unknown as ContextSnapshot, 0, ''), 'Rdzeń działa. Żaden agent nie pracuje.');
+  assert.equal(zdanieKontekstu(KONTEKST, 2, '0.2.0'), 'Serwer działa (wersja 0.2.0). Pracujący agenci: 2. Decyzje do podjęcia: 2. Zadania do zatwierdzenia: 1. Pilne wiadomości: 1.');
+  assert.equal(zdanieKontekstu({ ...KONTEKST, openDecisions: 0, pendingApprovals: 0, unread: {} } as unknown as ContextSnapshot, 0, ''), 'Serwer działa. Żaden agent nie pracuje.');
 });
 
 test('wiadomości: poziom autonomii kategorii (z blokadą) i wykrycie polecenia w treści', () => {

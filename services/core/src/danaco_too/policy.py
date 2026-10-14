@@ -82,7 +82,7 @@ def autoryzuj(device: Device, akcja: str) -> str:
         raise ApiError("E_FORBIDDEN", "Nieznane działanie.")
     poziom, tylko_full = DZIALANIA[akcja]
     if (tylko_full or poziom == "critical") and device.level != "full":
-        raise ApiError("E_FORBIDDEN", "To działanie wymaga urządzenia poziomu full (rozszerzenie przeglądarki go nie ma).")
+        raise ApiError("E_FORBIDDEN", "To działanie wymaga urządzenia z pełnym dostępem: telefonu lub komputera.")
     return poziom
 
 
@@ -142,12 +142,11 @@ def sprawdz_zmiane_autonomii(kategoria: str, nowy: int, ustawienie: dict[str, An
     if not 0 <= nowy <= 3:
         raise ApiError("E_BAD_REQUEST", "Poziom autonomii musi mieścić się w zakresie 0–3.")
     if nowy > int(ustawienie["locked_max_level"]):
-        raise ApiError("E_FORBIDDEN", "Kategoria jest zablokowana: poziom ponad dozwolone maksimum jest niemożliwy.")
+        raise ApiError("E_FORBIDDEN", "Ta kategoria jest zablokowana na serwerze. Nie można ustawić wyższego poziomu.")
     if nowy == 3:
         autoryzuj(device, "autonomy.level3")
         raise ApiError(
             "E_FORBIDDEN",
-            "Zmiana autonomii na poziom 3 jest działaniem krytycznym i wymaga potwierdzenia biometrycznego "
-            "na urządzeniu (dostępne w klientach z fazy C2).",
+            "Włączenie poziomu 3 jest działaniem krytycznym i wymaga potwierdzenia biometrycznego na telefonie.",
         )
     return "autonomy.update"

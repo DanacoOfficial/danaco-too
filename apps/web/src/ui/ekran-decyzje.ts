@@ -1,35 +1,37 @@
-// Decyzje i agenci (makieta too-07): karty decyzji oczekujących/rozstrzygniętych, zlecenia agentów w tle. Rozstrzyga Danaco Official w sesji.
+// Decyzje i agenci (makieta too-07): karty decyzji oczekujących/rozstrzygniętych, zlecenia agentów w tle. Rozstrzygnięcie zapada w sesji. Teksty: TEKST.decyzje.
 import type { DecisionInfo, DecisionShown, OrderInfo } from '@danaco-too/contract';
-import { BladRdzenia } from '../core/klient.ts';
-import { dataKrotka, esc, ikona, komunikatBledu, plakietka, stanPusty, stanSzkieletu, usd, type RodzajPlakietki } from './html.ts';
+import { t, TEKST } from '../tekst/pl.ts';
+import { dataKrotka, esc, ikona, plakietka, stanPusty, stanSzkieletu, usd, type RodzajPlakietki } from './html.ts';
+import { komunikatZBledu, tytulZBledu } from './tekst-html.ts';
 import type { Aplikacja } from './typy.ts';
 
 type Zakladka = 'oczekujace' | 'rozstrzygniete' | 'agenci';
 
+const T = TEKST.decyzje;
 const STANY_ZLECEN: Record<string, { tekst: string; rodzaj: RodzajPlakietki }> = {
-  running: { tekst: 'Pracuje', rodzaj: 'too' },
-  queued: { tekst: 'W kolejce', rodzaj: '' },
-  awaiting_decision: { tekst: 'Czeka', rodzaj: 'decyzja' },
-  completed: { tekst: 'Zakończone', rodzaj: 'ok' },
-  failed: { tekst: 'Błąd', rodzaj: 'blad' },
-  cancelled: { tekst: 'Anulowane', rodzaj: '' },
+  running: { tekst: T.stanyZlecen.running, rodzaj: 'too' },
+  queued: { tekst: T.stanyZlecen.queued, rodzaj: '' },
+  awaiting_decision: { tekst: T.stanyZlecen.awaiting_decision, rodzaj: 'decyzja' },
+  completed: { tekst: T.stanyZlecen.completed, rodzaj: 'ok' },
+  failed: { tekst: T.stanyZlecen.failed, rodzaj: 'blad' },
+  cancelled: { tekst: T.stanyZlecen.cancelled, rodzaj: '' },
 };
 
 function kartaDecyzji(d: DecisionInfo, pokazano?: DecisionShown): string {
   const oczekuje = d.state === 'pending';
-  const meta = [d.account, d.place, d.pointNr ? `punkt ${d.pointNr}` : ''].filter(Boolean).join(' · ');
+  const meta = [d.account, d.place, d.pointNr ? t(T.punkt, { n: d.pointNr }) : ''].filter(Boolean).join(' · ');
   return `<article class="too-decyzja${d.irreversible ? ' app-krytyczna' : ''}" data-decyzja="${esc(d.id)}">
-    <div class="too-decyzja__glowa"><div style="flex:1"><div class="too-nadtytul" style="color:${d.irreversible ? 'var(--too-blad)' : 'var(--too-decyzja-tekst)'}">${d.irreversible ? 'Krytyczna' : 'Decyzja'}</div>
+    <div class="too-decyzja__glowa"><div style="flex:1"><div class="too-nadtytul" style="color:${d.irreversible ? 'var(--too-blad)' : 'var(--too-decyzja-tekst)'}">${esc(d.irreversible ? T.krytyczna : T.decyzja)}</div>
       <div class="too-decyzja__tytul">${esc(d.title)}</div></div>
-      ${oczekuje ? plakietka('decyzja', 'Oczekuje', true) : d.state === 'withdrawn' ? plakietka('', 'Wycofana', true) : plakietka('ok', 'Rozstrzygnięta', true)}</div>
+      ${oczekuje ? plakietka('decyzja', T.oczekuje, true) : d.state === 'withdrawn' ? plakietka('', T.wycofana, true) : plakietka('ok', T.rozstrzygnieta, true)}</div>
     <p class="too-decyzja__opis">${esc(d.summary)}</p>
     <div class="app-meta">${esc(meta)}${meta ? ' · ' : ''}${esc(dataKrotka(d.firstSeenAt))}</div>
-    ${d.irreversible ? `<div class="app-odcisk">${ikona('klodka')}Nieodwracalna — wymaga potwierdzenia na urządzeniu pełnym</div>` : ''}
-    ${oczekuje ? `<div class="too-decyzja__akcje"><button class="too-btn too-btn--decyzja too-btn--maly" type="button" data-pokaz="${esc(d.id)}">${ikona('decyzja', true)}Pokaż w sesji</button></div>` : ''}
-    ${pokazano ? `<div class="too-komunikat" role="status" style="margin-top:12px">${ikona('info')}<div style="flex:1;min-width:0"><div class="too-komunikat__tytul">Rozstrzygnij w sesji Danaco Official</div>
-      <div class="too-komunikat__opis">Decyzje zatwierdza Danaco Official w oknie sesji${pokazano.place ? ` <b>${esc(pokazano.place)}</b>` : ''}. Wpisz tam polecenie:</div>
+    ${d.irreversible ? `<div class="app-odcisk">${ikona('klodka')}${esc(T.nieodwracalnaOpis)}</div>` : ''}
+    ${oczekuje ? `<div class="too-decyzja__akcje"><button class="too-btn too-btn--decyzja too-btn--maly" type="button" data-pokaz="${esc(d.id)}">${ikona('decyzja', true)}${esc(T.jakRozstrzygnac)}</button></div>` : ''}
+    ${pokazano ? `<div class="too-komunikat" role="status" style="margin-top:12px">${ikona('info')}<div style="flex:1;min-width:0"><div class="too-komunikat__tytul">${esc(T.wSesjiTytul)}</div>
+      <div class="too-komunikat__opis">${esc(pokazano.place ? t(T.wSesjiOpis, { miejsce: pokazano.place }) : T.wSesjiOpisBezMiejsca)}</div>
       <code class="too-mono app-polecenie" id="polecenie-${esc(d.id)}">${esc(pokazano.instruction)}</code>
-      <button class="too-btn too-btn--wtorny too-btn--maly" type="button" data-kopiuj="polecenie-${esc(d.id)}" style="margin-top:8px">${ikona('kopiuj', true)}Kopiuj polecenie</button></div></div>` : ''}
+      <button class="too-btn too-btn--wtorny too-btn--maly" type="button" data-kopiuj="polecenie-${esc(d.id)}" style="margin-top:8px">${ikona('kopiuj', true)}${esc(T.kopiuj)}</button></div></div>` : ''}
   </article>`;
 }
 
@@ -40,18 +42,18 @@ function kartaZlecenia(z: OrderInfo): string {
       <span class="too-ikona-tlo ${pracuje ? 'too-ikona-tlo--too' : z.state === 'awaiting_decision' ? 'too-ikona-tlo--decyzja' : ''}">${ikona('agent')}</span>
       <div style="flex:1;min-width:0"><div class="too-lista__tytul app-ucinaj">${esc(z.title || z.id)}</div><div class="too-lista__opis">${esc(z.role || '–')}</div></div>
       ${plakietka(stan.rodzaj, stan.tekst)}</div>
-    ${typeof z.costUsd === 'number' ? `<span class="too-num app-meta">Koszt: ${esc(usd(z.costUsd))}</span>` : ''}</article>`;
+    ${typeof z.costUsd === 'number' ? `<span class="too-num app-meta">${esc(t(T.koszt, { kwota: usd(z.costUsd) }))}</span>` : ''}</article>`;
 }
 
 export function montujDecyzje(aplikacja: Aplikacja, korzen: HTMLElement): () => void {
   korzen.innerHTML = `
-    <div class="too-ekran-glowa"><h2>Decyzje i agenci</h2><div class="too-ekran-glowa__koniec">
-      <button class="too-btn too-btn--cichy too-btn--maly" type="button" data-akcja="odswiez" aria-label="Odśwież z eksportu sesji" title="Odśwież z eksportu sesji">Odśwież</button></div></div>
+    <div class="too-ekran-glowa"><h2>${esc(T.tytul)}</h2><div class="too-ekran-glowa__koniec">
+      <button class="too-btn too-btn--cichy too-btn--maly" type="button" data-akcja="odswiez" aria-label="${esc(T.odswiezAria)}" title="${esc(T.odswiezAria)}">${esc(TEKST.ogolne.odswiez)}</button></div></div>
     <div class="app-tresc">
-      <div class="too-zakladki" role="tablist" aria-label="Widok">
-        <button role="tab" id="tab-oczekujace" aria-selected="true" aria-pressed="true" data-tab="oczekujace">Oczekujące</button>
-        <button role="tab" id="tab-rozstrzygniete" aria-selected="false" aria-pressed="false" data-tab="rozstrzygniete" tabindex="-1">Rozstrzygnięte</button>
-        <button role="tab" id="tab-agenci" aria-selected="false" aria-pressed="false" data-tab="agenci" tabindex="-1">Agenci</button></div>
+      <div class="too-zakladki" role="tablist" aria-label="${esc(T.zakladkiAria)}">
+        <button role="tab" id="tab-oczekujace" aria-selected="true" aria-pressed="true" data-tab="oczekujace">${esc(T.oczekujace)}</button>
+        <button role="tab" id="tab-rozstrzygniete" aria-selected="false" aria-pressed="false" data-tab="rozstrzygniete" tabindex="-1">${esc(T.rozstrzygniete)}</button>
+        <button role="tab" id="tab-agenci" aria-selected="false" aria-pressed="false" data-tab="agenci" tabindex="-1">${esc(T.agenci)}</button></div>
       <div id="panel" role="tabpanel" aria-live="polite" aria-busy="true" class="app-stos"></div></div>`;
   const panel = korzen.querySelector<HTMLElement>('#panel')!;
   let zakladka: Zakladka = 'oczekujace';
@@ -64,14 +66,14 @@ export function montujDecyzje(aplikacja: Aplikacja, korzen: HTMLElement): () => 
     if (!aktywny) return;
     if (zakladka === 'agenci') {
       panel.innerHTML = zlecenia.length === 0
-        ? stanPusty('agent', 'Brak zleceń agentów', 'Gdy agenci w tle dostaną zadania, pojawią się tutaj.')
+        ? stanPusty('agent', T.pustyAgenci.tytul, T.pustyAgenci.opis)
         : zlecenia.map(kartaZlecenia).join('');
       return;
     }
     const lista = decyzje.filter((d) => (zakladka === 'oczekujace' ? d.state === 'pending' : d.state !== 'pending'));
+    const pusty = zakladka === 'oczekujace' ? T.pustyOczekujace : T.pustyRozstrzygniete;
     panel.innerHTML = lista.length === 0
-      ? stanPusty('decyzja', zakladka === 'oczekujace' ? 'Brak decyzji do podjęcia' : 'Brak rozstrzygniętych decyzji',
-        zakladka === 'oczekujace' ? 'Nowe decyzje z sesji administracyjnych pojawią się tutaj i w powiadomieniu.' : 'Historia pojawi się po pierwszych rozstrzygnięciach.')
+      ? stanPusty('decyzja', pusty.tytul, pusty.opis)
       : lista.map((d) => kartaDecyzji(d, pokazane.get(d.id))).join('');
   }
 
@@ -84,9 +86,7 @@ export function montujDecyzje(aplikacja: Aplikacja, korzen: HTMLElement): () => 
       zlecenia = z.items;
       rysuj();
     } catch (blad) {
-      const offline = blad instanceof BladRdzenia && blad.offline;
-      panel.innerHTML = komunikatBledu(offline ? 'Brak połączenia z rdzeniem' : (blad instanceof Error ? blad.message : 'Nie udało się pobrać decyzji'),
-        offline ? 'Dane pojawią się po powrocie sieci.' : 'Spróbuj ponownie za chwilę.', 'odswiez');
+      panel.innerHTML = komunikatZBledu(blad, T.blad, 'odswiez');
     } finally {
       panel.setAttribute('aria-busy', 'false');
     }
@@ -110,13 +110,13 @@ export function montujDecyzje(aplikacja: Aplikacja, korzen: HTMLElement): () => 
     if (pokaz) {
       const id = pokaz.dataset['pokaz']!;
       void aplikacja.klient.pokazWSesji(id).then((w) => { pokazane.set(id, w); rysuj(); })
-        .catch((e) => aplikacja.toast(e instanceof Error ? e.message : 'Nie udało się pobrać polecenia.', 'blad'));
+        .catch((e) => aplikacja.toast(tytulZBledu(e, T.poleceniaBlad), 'blad'));
       return;
     }
     const kopiuj = cel.closest<HTMLElement>('[data-kopiuj]');
     if (kopiuj) {
       const tekst = document.getElementById(kopiuj.dataset['kopiuj']!)?.textContent ?? '';
-      void navigator.clipboard?.writeText(tekst).then(() => aplikacja.toast('Skopiowano polecenie.'), () => aplikacja.toast('Nie udało się skopiować — zaznacz tekst ręcznie.', 'blad'));
+      void navigator.clipboard?.writeText(tekst).then(() => aplikacja.toast(T.skopiowano), () => aplikacja.toast(T.kopiowanieBlad, 'blad'));
       return;
     }
     if (cel.closest('[data-akcja=odswiez]')) void wczytaj(true);

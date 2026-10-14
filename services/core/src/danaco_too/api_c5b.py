@@ -32,7 +32,7 @@ class VoiceSpeakIn(_Zadanie):
 
 def _glos(s: Services) -> VoiceService:
     if s.voice is None:
-        raise ApiError("E_VOICE_UNAVAILABLE", "Usługa mowy nie jest włączona (speech_mode=off).")
+        raise ApiError("E_VOICE_UNAVAILABLE", "Obsługa mowy jest wyłączona na tym serwerze (speech_mode=off).")
     return s.voice
 
 
@@ -78,7 +78,7 @@ async def potwierdz_przeglad(request: Request, s: Services, device: Device) -> W
 @trasa("agents.list")
 async def lista_agentow(request: Request, s: Services, device: Device) -> Wynik:
     if s.agents is None:
-        raise ApiError("E_AGENT_UNAVAILABLE", "Agenci w tle nie są włączeni (agents_mode=off).")
+        raise ApiError("E_AGENT_UNAVAILABLE", "Agenci w tle są wyłączeni na tym serwerze (agents_mode=off).")
     sesja = request.query_params.get("sesja") or s.config.agents_session
     agenci: list[dict[str, Any]] = await s.agents.list(sesja)
     return Wynik({"items": agenci}, params={"session": sesja, "count": len(agenci)})

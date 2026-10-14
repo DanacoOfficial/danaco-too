@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { BladRdzenia, KlientRdzenia } from '../src/core/klient.ts';
 import { generujPare } from '../src/core/podpis.ts';
 import { poprawnaListaWydan, formatRozmiaru } from '../src/ui/ekran-aplikacje.ts';
+import { TEKST } from '../src/tekst/pl.ts';
 
 function odpowiedz(status: number, ciało: unknown): Response {
   return new Response(JSON.stringify(ciało), { status, headers: { 'Content-Type': 'application/json' } });
@@ -66,4 +67,18 @@ test('lista wydań: filtruje wpisy bez poprawnej nazwy pliku', () => {
   assert.deepEqual(l.map((p) => p.plik), ['a.apk']);
   assert.throws(() => poprawnaListaWydan({}));
   assert.equal(formatRozmiaru(2_097_152), '2,0 MB');
+});
+
+test('błąd rdzenia: komunikat dla użytkownika z pliku tekstów, komunikat serwera w szczegółach', async () => {
+  const k = new KlientRdzenia('', async () => odpowiedz(403, { code: 'E_PAIRING_CODE_INVALID', message: 'Kod rejestracji jest nieprawidłowy lub został już użyty.', status: 'error' }));
+  const para = await generujPare();
+  await assert.rejects(k.zarejestruj('ZLYKOD0000', 'Test', 'AAAA', para.prywatny), (e: unknown) =>
+    e instanceof BladRdzenia && e.message === TEKST.bledy.kody.E_PAIRING_CODE_INVALID.tytul && e.opis === TEKST.bledy.kody.E_PAIRING_CODE_INVALID.opis
+    && e.szczegoly === 'E_PAIRING_CODE_INVALID: Kod rejestracji jest nieprawidłowy lub został już użyty.');
+  const konflikt = new KlientRdzenia('', async () => odpowiedz(409, { code: 'E_CONFLICT', message: 'Takie zadanie już czeka w kolejce.', status: 'error' }));
+  konflikt.ustawTozsamosc({ deviceId: 'dev-1', prywatny: para.prywatny });
+  await assert.rejects(konflikt.stan(), (e: unknown) => e instanceof BladRdzenia && e.message === 'Takie zadanie już czeka w kolejce.' && e.szczegoly === 'Kod błędu: E_CONFLICT');
+  const nieznany = new KlientRdzenia('', async () => new Response('bramka', { status: 502 }));
+  nieznany.ustawTozsamosc({ deviceId: 'dev-1', prywatny: para.prywatny });
+  await assert.rejects(nieznany.stan(), (e: unknown) => e instanceof BladRdzenia && e.kod === 'HTTP_502' && e.message === TEKST.bledy.domyslny.tytul);
 });

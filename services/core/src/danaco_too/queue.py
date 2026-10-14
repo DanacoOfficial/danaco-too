@@ -89,7 +89,7 @@ class JobQueue:
         )  # fmt: skip
         if wiersz is None:
             await self.get(job_id)
-            raise ApiError("E_CONFLICT", "Zadanie nie może być już odrzucone (jest wykonywane lub zakończone).")
+            raise ApiError("E_CONFLICT", "Nie można już odrzucić zadania, bo jest wykonywane albo zakończone.")
         return wiersz
 
     async def claim(self, worker_id: str, kinds: list[str] | None = None) -> asyncpg.Record | None:

@@ -208,5 +208,5 @@ def utworz_brame(konfiguracja: Config) -> ModelGate | None:
 
 def wymagaj_bramy(brama: ModelGate | None) -> ModelGate:
     if brama is None:
-        raise ApiError("E_MODEL_UNAVAILABLE", "Dostęp do modelu nie jest skonfigurowany (model_mode=off).")
+        raise ApiError("E_MODEL_UNAVAILABLE", "Asystent jest wyłączony na tym serwerze (model_mode=off).")
     return brama

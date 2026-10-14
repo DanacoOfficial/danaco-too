@@ -13,7 +13,7 @@ System projektowy Too (gałąź `design-too`, dawniej `design-nexus`): tokeny `-
 
 ## Co działa
 
-- Parowanie: klucz Ed25519 (WebCrypto, niewyeksportowywalny, IndexedDB) + kod jednorazowy; ekran opisuje, że kod wystawia Danaco Official (`python -m danaco_too.admin pair` lub zaufane urządzenie).
+- Parowanie: klucz Ed25519 (WebCrypto, niewyeksportowywalny, IndexedDB) + kod jednorazowy; ekran opisuje, skąd wziąć kod (sparowany telefon lub komputer), a polecenie serwera `python -m danaco_too.admin pair` pokazuje w bloku „Szczegóły”.
 - Rozmowa ze strumieniowaniem, panel „Teraz”, historia rozmów. Kanał zdarzeń: **WebSocket `/ws` jako główny** (wyzwanie `auth.challenge` podpisywane kluczem urządzenia, wznowienie `lastEventId`), **SSE `GET /api/zdarzenia` jako zapas** (podpisane nagłówki, `Last-Event-ID`) — gdy `/ws` nie dochodzi do gotowości, klient przechodzi na SSE na 60 s i potem próbuje WebSocket ponownie.
 - Pamięć (`/api/pamiec*`): szukanie po znaczeniu, rodzaje krótko/długo/proces, dodanie, poprawka, usunięcie z potwierdzeniem i „Cofnij” przez 30 s (`/api/audyt/{id}/cofnij`).
 - Kontekst (`/api/kontekst`, `/api/koszt`, `/api/zlecenia`): zdanie podsumowania, kafle, najbliższe terminy, agenci.
@@ -23,12 +23,17 @@ System projektowy Too (gałąź `design-too`, dawniej `design-nexus`): tokeny `-
 - Aplikacje: lista wersji testowych z `/releases/latest.json`.
 - Układ mobilny (nawigacja dolna, lista/szczegół), motyw, rozmiar tekstu do 200 %, ograniczenie ruchu, klawiatura i fokus.
 
+## Teksty
+
+Wszystkie teksty widoczne dla użytkownika leżą w `src/tekst/pl.ts` (jedno źródło, typografia nakładana automatycznie: spacje niełamliwe po jednoliterowych wyrazach i przed jednostkami). Ten sam zestaw jest eksportowany do `contracts/tekst-pl.json` dla klientów Android, Windows i rozszerzenia (`node tools/eksport-tekstow.ts`; test `tests/tekst.test.ts` pilnuje zgodności pliku, typografii, słownictwa i długości etykiet). Błędy rdzenia są pokazywane według kodu z kontraktu (`TEKST.bledy.kody`): tytuł mówi, co się stało, opis — co zrobić; kod i komunikat serwera trafiają do rozwijanego bloku „Szczegóły” (`src/ui/tekst-html.ts`, styl `src/styles/tekst.css`).
+
 ## Polecenia
 
 ```
 vite build                       # dist/ (z apps/web)
 tsc --noEmit -p .                # typy
 node --test tests/*.test.ts      # testy jednostkowe
+node tools/eksport-tekstow.ts    # contracts/tekst-pl.json z src/tekst/pl.ts (--sprawdz: tylko kontrola)
 node tests/e2e/e2e.cjs 4599 .    # E2E Playwright (atrapa rdzenia: serwer-atrapy.mjs + tests/integration/mocks/mock_core.py)
 tools/publish.sh [-n]            # publikacja dist/ do data/www (rsync --delete bez makiet/, prawa i właściciel)
 ```

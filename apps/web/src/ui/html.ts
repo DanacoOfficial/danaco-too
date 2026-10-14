@@ -1,4 +1,5 @@
 // Pomocniki szablonów: ucieczka znaków, ikony (zestaw too-ikony.svg), plakietki i formatowanie czasu.
+import { TEKST } from '../tekst/pl.ts';
 
 const ZNAKI: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
@@ -63,7 +64,7 @@ export function czasWzgledny(iso: string | undefined, teraz: Date = new Date()):
   const dzien = (x: Date): number => Math.floor(new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime() / 86_400_000);
   const roznica = dzien(teraz) - dzien(d);
   if (roznica === 0) return godzina(iso);
-  if (roznica === 1) return 'wczoraj';
+  if (roznica === 1) return TEKST.ogolne.wczoraj;
   return d.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' });
 }
 
@@ -79,12 +80,13 @@ export function inicjaly(nazwa: string): string {
 }
 
 export function stanSzkieletu(): string {
-  return '<div class="too-karta app-szkielet" aria-busy="true" aria-label="Ładowanie"><div class="too-szkielet" style="width:40%"></div><div class="too-szkielet" style="width:92%"></div><div class="too-szkielet" style="width:76%"></div></div>';
+  return `<div class="too-karta app-szkielet" aria-busy="true" aria-label="${esc(TEKST.ogolne.ladowanie)}"><div class="too-szkielet" style="width:40%"></div><div class="too-szkielet" style="width:92%"></div><div class="too-szkielet" style="width:76%"></div></div>`;
 }
 
-export function komunikatBledu(tytul: string, opis: string, akcja?: string): string {
-  return `<div class="too-komunikat too-komunikat--blad" role="alert">${ikona('uwaga')}<div><div class="too-komunikat__tytul">${esc(tytul)}</div><div class="too-komunikat__opis">${esc(opis)}</div>${
-    akcja ? `<button class="too-btn too-btn--wtorny too-btn--maly" type="button" data-akcja="${esc(akcja)}" style="margin-top:10px">Spróbuj ponownie</button>` : ''}</div></div>`;
+/** Komunikat błędu: co się stało, co zrobić, opcjonalny przycisk ponowienia i gotowy HTML bloku „Szczegóły”. */
+export function komunikatBledu(tytul: string, opis: string, akcja?: string, szczegolyHtml = ''): string {
+  return `<div class="too-komunikat too-komunikat--blad" role="alert">${ikona('uwaga')}<div><div class="too-komunikat__tytul">${esc(tytul)}</div><div class="too-komunikat__opis">${esc(opis)}</div>${szczegolyHtml}${
+    akcja ? `<button class="too-btn too-btn--wtorny too-btn--maly" type="button" data-akcja="${esc(akcja)}" style="margin-top:10px">${esc(TEKST.ogolne.sprobujPonownie)}</button>` : ''}</div></div>`;
 }
 
 export function stanPusty(ikonaNazwa: string, tytul: string, opis: string): string {

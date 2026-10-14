@@ -1,11 +1,14 @@
 // Kontekst (makieta too-05): zdanie podsumowania w ramce Zorzy, kafle ze stanem tekstem, „Najbliżej”, agenci. API: GET /api/kontekst, /api/koszt, /api/zlecenia, /api/stan.
 import type { ContextSnapshot, OrderInfo, UsageSummary } from '@danaco-too/contract';
-import { BladRdzenia } from '../core/klient.ts';
+import { opisBledu } from '../tekst/bledy.ts';
+import { t, TEKST } from '../tekst/pl.ts';
 import { esc, godzina, ikona, komunikatBledu, plakietka, stanSzkieletu, usd } from './html.ts';
 import type { Aplikacja } from './typy.ts';
 
 interface Termin { uid?: string; start: string; end?: string; summary: string; allDay?: boolean }
 interface Nieprzeczytane { mail: number; phone: number; urgentMail: { id: number; account?: string; from?: string }[] }
+
+const T = TEKST.kontekst;
 
 export function terminy(kontekst: ContextSnapshot): Termin[] {
   const kal = (kontekst.calendar ?? {}) as { now?: Termin[]; next24h?: Termin[] };
@@ -20,11 +23,11 @@ export function nieprzeczytane(kontekst: ContextSnapshot): Nieprzeczytane {
 /** Jedno zdanie podsumowania stanu (bez danych z treści wiadomości). */
 export function zdanieKontekstu(kontekst: ContextSnapshot, aktywniAgenci: number, wersja: string): string {
   const n = nieprzeczytane(kontekst);
-  const czesci: string[] = [wersja ? `Rdzeń działa (wersja ${wersja}).` : 'Rdzeń działa.'];
-  czesci.push(aktywniAgenci === 0 ? 'Żaden agent nie pracuje.' : aktywniAgenci === 1 ? 'Jeden agent pracuje.' : `Agentów w pracy: ${aktywniAgenci}.`);
-  if (kontekst.openDecisions > 0) czesci.push(`Do podjęcia: ${kontekst.openDecisions} ${kontekst.openDecisions === 1 ? 'decyzja' : 'decyzji'}.`);
-  if (kontekst.pendingApprovals > 0) czesci.push(`Do zatwierdzenia: ${kontekst.pendingApprovals} ${kontekst.pendingApprovals === 1 ? 'zadanie' : 'zadań'}.`);
-  if (n.urgentMail.length > 0) czesci.push(`Pilnych wiadomości: ${n.urgentMail.length}.`);
+  const czesci: string[] = [wersja ? t(T.serwerDzialaWersja, { wersja }) : T.serwerDziala];
+  czesci.push(aktywniAgenci === 0 ? T.agentow0 : aktywniAgenci === 1 ? T.agentow1 : t(T.agentowN, { n: aktywniAgenci }));
+  if (kontekst.openDecisions > 0) czesci.push(t(T.decyzjeDoPodjecia, { n: kontekst.openDecisions }));
+  if (kontekst.pendingApprovals > 0) czesci.push(t(T.zadaniaDoZatwierdzenia, { n: kontekst.pendingApprovals }));
+  if (n.urgentMail.length > 0) czesci.push(t(T.pilneWiadomosci, { n: n.urgentMail.length }));
   return czesci.join(' ');
 }
 
@@ -32,17 +35,17 @@ function kafel(plak: string, wartosc: string, opis: string, dodatek = ''): strin
   return `<div class="too-kafel">${plak}<span class="too-kafel__wartosc">${esc(wartosc)}</span><span class="too-kafel__opis">${esc(opis)}</span>${dodatek}</div>`;
 }
 
-function terminHtml(t: Termin): string {
-  const start = new Date(t.start);
+function terminHtml(termin: Termin): string {
+  const start = new Date(termin.start);
   const teraz = Date.now();
   const roznica = Math.round((start.getTime() - teraz) / 60_000);
-  const kiedy = roznica <= 0 ? 'trwa' : roznica < 60 ? `za ${roznica} min` : roznica < 1440 ? `za ${Math.round(roznica / 60)} h` : 'jutro';
-  return `<div class="app-termin">${ikona('kalendarz', true)}<b class="too-num">${t.allDay ? 'cały dzień' : esc(godzina(t.start))}</b> ${esc(t.summary)}<span>${esc(kiedy)}</span></div>`;
+  const kiedy = roznica <= 0 ? T.trwa : roznica < 60 ? t(T.zaMinut, { n: roznica }) : roznica < 1440 ? t(T.zaGodzin, { n: Math.round(roznica / 60) }) : T.jutro;
+  return `<div class="app-termin">${ikona('kalendarz', true)}<b class="too-num">${esc(termin.allDay ? T.calyDzien : godzina(termin.start))}</b> ${esc(termin.summary)}<span>${esc(kiedy)}</span></div>`;
 }
 
 export function montujKontekst(aplikacja: Aplikacja, korzen: HTMLElement): () => void {
   korzen.innerHTML = `
-    <div class="too-ekran-glowa"><h2>Kontekst</h2><div class="too-ekran-glowa__koniec"><span id="plak-zywo"></span></div></div>
+    <div class="too-ekran-glowa"><h2>${esc(T.tytul)}</h2><div class="too-ekran-glowa__koniec"><span id="plak-zywo"></span></div></div>
     <div class="app-tresc" id="zawartosc" aria-live="polite" aria-busy="true">${stanSzkieletu()}</div>`;
   const zawartosc = korzen.querySelector<HTMLElement>('#zawartosc')!;
   const plakZywo = korzen.querySelector<HTMLElement>('#plak-zywo')!;
@@ -53,14 +56,14 @@ export function montujKontekst(aplikacja: Aplikacja, korzen: HTMLElement): () =>
   let blad: string | null = null;
 
   function rysujZywo(): void {
-    plakZywo.innerHTML = aplikacja.polaczenie === 'ok' ? plakietka('too', 'Na żywo') : plakietka('blad', 'Offline');
+    plakZywo.innerHTML = aplikacja.polaczenie === 'ok' ? plakietka('too', T.naZywo) : plakietka('blad', T.rozlaczono);
   }
 
   function rysuj(): void {
     if (!aktywny) return;
     rysujZywo();
     const ostrzezenie = blad
-      ? `<div class="too-komunikat too-komunikat--blad" role="alert">${ikona('chmura-wyl')}<div><div class="too-komunikat__tytul">Rdzeń niedostępny</div><div class="too-komunikat__opis">${esc(blad)}${kontekst ? ' Pokazuję ostatni znany stan.' : ''}</div><button class="too-btn too-btn--wtorny too-btn--maly" type="button" data-akcja="odswiez" style="margin-top:10px">Spróbuj teraz</button></div></div>`
+      ? `<div class="too-komunikat too-komunikat--blad" role="alert">${ikona('chmura-wyl')}<div><div class="too-komunikat__tytul">${esc(blad)}</div><div class="too-komunikat__opis">${esc(kontekst ? T.ostatniStan : T.blad.opis)}</div><button class="too-btn too-btn--wtorny too-btn--maly" type="button" data-akcja="odswiez" style="margin-top:10px">${esc(TEKST.ogolne.sprobujPonownie)}</button></div></div>`
       : '';
     if (!kontekst) { zawartosc.innerHTML = ostrzezenie || stanSzkieletu(); zawartosc.setAttribute('aria-busy', String(!blad)); return; }
     const m = aplikacja.migawka;
@@ -71,24 +74,24 @@ export function montujKontekst(aplikacja: Aplikacja, korzen: HTMLElement): () =>
     zawartosc.innerHTML = `${ostrzezenie}
       <div class="app-kontekst">
         <div class="app-stos">
-          <div class="app-zdanie"><h3>${ikona('gwiazdka', true)}Co się dzieje w systemie</h3><p>${esc(zdanieKontekstu(kontekst, agenci, aplikacja.wersjaRdzenia))}</p>
-            <div class="app-zdanie__stopka">Stan z ${esc(godzina(kontekst.generatedAt))} · odświeżanie co 30 s<button class="too-btn too-btn--cichy too-btn--maly" type="button" data-akcja="odswiez" style="margin-left:auto">Odśwież</button></div></div>
+          <div class="app-zdanie"><h3>${ikona('gwiazdka', true)}${esc(T.naglowek)}</h3><p>${esc(zdanieKontekstu(kontekst, agenci, aplikacja.wersjaRdzenia))}</p>
+            <div class="app-zdanie__stopka">${esc(t(T.stopka, { godzina: godzina(kontekst.generatedAt) }))}<button class="too-btn too-btn--cichy too-btn--maly" type="button" data-akcja="odswiez" style="margin-left:auto">${esc(TEKST.ogolne.odswiez)}</button></div></div>
           <div class="too-kafle app-kafle too-sekwencja">
-            ${kafel(kontekst.openDecisions > 0 ? plakietka('decyzja', 'Do podjęcia') : plakietka('ok', 'Brak'), String(kontekst.openDecisions), 'Decyzje')}
-            ${kafel(kontekst.pendingApprovals > 0 ? plakietka('uwaga', 'Czeka') : plakietka('ok', 'Brak'), String(kontekst.pendingApprovals), 'Zatwierdzenia zadań')}
-            ${kafel(agenci > 0 ? plakietka('too', 'Pracują') : plakietka('', 'Spokój'), String(agenci), 'Agenci w tle')}
-            ${kafel(n.urgentMail.length > 0 ? plakietka('uwaga', `${n.urgentMail.length} pilnych`) : plakietka('', 'Poczta'), String(n.mail), 'Poczta nieprzeczytana')}
-            ${kafel(plakietka('', 'Telefon'), String(n.phone), 'SMS i połączenia nieodebrane')}
-            ${kafel(plakietka('akcent', 'Doba'), koszt ? usd(koszt.costUsd) : '–', `Koszt modelu · ${koszt?.calls ?? 0} odpowiedzi`)}
+            ${kafel(kontekst.openDecisions > 0 ? plakietka('decyzja', T.plakietkaDoPodjecia) : plakietka('ok', T.plakietkaBrak), String(kontekst.openDecisions), T.kafelDecyzje)}
+            ${kafel(kontekst.pendingApprovals > 0 ? plakietka('uwaga', T.plakietkaCzeka) : plakietka('ok', T.plakietkaBrak), String(kontekst.pendingApprovals), T.kafelZatwierdzenia)}
+            ${kafel(agenci > 0 ? plakietka('too', T.plakietkaPracuja) : plakietka('', T.plakietkaBezZadan), String(agenci), T.kafelAgenci)}
+            ${kafel(n.urgentMail.length > 0 ? plakietka('uwaga', t(T.plakietkaPilne, { n: n.urgentMail.length })) : plakietka('', T.plakietkaPoczta), String(n.mail), T.kafelPoczta)}
+            ${kafel(plakietka('', T.plakietkaTelefon), String(n.phone), T.kafelTelefon)}
+            ${kafel(plakietka('akcent', T.plakietkaDoba), koszt ? usd(koszt.costUsd) : TEKST.ogolne.brakDanych, t(T.kafelKoszt, { n: koszt?.calls ?? 0 }))}
           </div>
-          <div class="too-nadtytul">Najbliżej</div>
-          ${nadchodzace.length === 0 ? '<div class="app-meta">Brak wydarzeń w ciągu najbliższych 24 godzin.</div>' : nadchodzace.map(terminHtml).join('')}
+          <div class="too-nadtytul">${esc(T.najblizej)}</div>
+          ${nadchodzace.length === 0 ? `<div class="app-meta">${esc(T.brakWydarzen)}</div>` : nadchodzace.map(terminHtml).join('')}
         </div>
         <div class="app-stos">
-          <div class="too-karta app-karta-mala"><div class="too-nadtytul" style="margin-bottom:8px">Agenci</div>
-            ${pracujace.length === 0 ? '<div class="too-lista__opis">Żaden agent nie pracuje.</div>' : `<div class="too-lista">${pracujace.map((z) => `<div class="too-lista__poz"><span class="too-ikona-tlo too-ikona-tlo--too" style="width:30px;height:30px">${ikona('agent', true)}</span><div style="flex:1;min-width:0"><div class="too-lista__tytul app-ucinaj">${esc(z.title || z.id)}</div><div class="too-lista__opis">${esc(z.role || '')}</div></div>${typeof z.costUsd === 'number' ? `<b class="too-num" style="font-size:13px">${esc(usd(z.costUsd))}</b>` : ''}</div>`).join('')}</div>`}</div>
-          <div class="too-karta app-karta-mala"><div class="too-nadtytul" style="margin-bottom:8px">Pilne wiadomości</div>
-            ${n.urgentMail.length === 0 ? '<div class="too-lista__opis">Brak pilnych wiadomości.</div>' : `<div class="too-lista">${n.urgentMail.map((u) => `<div class="too-lista__poz">${ikona('wiadomosc', true)}<span class="too-lista__tytul app-ucinaj">${esc(u.from ?? 'Nadawca')}</span><div class="too-lista__koniec">${plakietka('uwaga', 'Pilne')}</div></div>`).join('')}</div>`}</div>
+          <div class="too-karta app-karta-mala"><div class="too-nadtytul" style="margin-bottom:8px">${esc(T.agenci)}</div>
+            ${pracujace.length === 0 ? `<div class="too-lista__opis">${esc(T.agentow0)}</div>` : `<div class="too-lista">${pracujace.map((z) => `<div class="too-lista__poz"><span class="too-ikona-tlo too-ikona-tlo--too" style="width:30px;height:30px">${ikona('agent', true)}</span><div style="flex:1;min-width:0"><div class="too-lista__tytul app-ucinaj">${esc(z.title || z.id)}</div><div class="too-lista__opis">${esc(z.role || '')}</div></div>${typeof z.costUsd === 'number' ? `<b class="too-num" style="font-size:13px">${esc(usd(z.costUsd))}</b>` : ''}</div>`).join('')}</div>`}</div>
+          <div class="too-karta app-karta-mala"><div class="too-nadtytul" style="margin-bottom:8px">${esc(T.pilne)}</div>
+            ${n.urgentMail.length === 0 ? `<div class="too-lista__opis">${esc(T.brakPilnych)}</div>` : `<div class="too-lista">${n.urgentMail.map((u) => `<div class="too-lista__poz">${ikona('wiadomosc', true)}<span class="too-lista__tytul app-ucinaj">${esc(u.from ?? T.nieznanyNadawca)}</span><div class="too-lista__koniec">${plakietka('uwaga', T.pilna)}</div></div>`).join('')}</div>`}</div>
         </div>
       </div>`;
     zawartosc.setAttribute('aria-busy', 'false');
@@ -103,7 +106,7 @@ export function montujKontekst(aplikacja: Aplikacja, korzen: HTMLElement): () =>
       ]);
       kontekst = k; koszt = c; zlecenia = z.items; blad = null;
     } catch (e) {
-      blad = e instanceof BladRdzenia ? (e.offline ? 'Brak połączenia z rdzeniem.' : e.message) : 'Nie udało się pobrać kontekstu.';
+      blad = opisBledu(e, T.blad).tytul;
     }
     rysuj();
   }

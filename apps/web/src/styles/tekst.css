@@ -1,0 +1,6 @@
+/* Rozwijany blok „Szczegóły” z informacjami technicznymi (teksty z src/tekst/pl.ts). */
+.app-szczegoly { margin-top: 8px; font-size: 12.5px; color: var(--too-tekst-2); }
+.app-szczegoly summary { cursor: pointer; width: fit-content; }
+.app-szczegoly p { margin: 6px 0 0; line-height: 1.5; overflow-wrap: anywhere; }
+.app-szczegoly code { font-size: 12px; }
+.app-dialog .app-szczegoly { margin-bottom: 12px; }
