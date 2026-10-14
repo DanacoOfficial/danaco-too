@@ -4,6 +4,12 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+// Jedno źródło wersji wydań: contracts/version.json ("wersja" → versionName, "kodWersji" → versionCode); zob. tools/release/wersja.sh.
+val wersjaWydania: String = providers.fileContents(rootProject.layout.projectDirectory.file("../../contracts/version.json"))
+    .asText.get()
+val tooVersionName: String = Regex("\"wersja\"\\s*:\\s*\"([^\"]+)\"").find(wersjaWydania)!!.groupValues[1]
+val tooVersionCode: Int = Regex("\"kodWersji\"\\s*:\\s*(\\d+)").find(wersjaWydania)!!.groupValues[1].toInt()
+
 android {
     namespace = "pl.danaco.too"
     compileSdk = 36
@@ -12,8 +18,17 @@ android {
         applicationId = "pl.danaco.too"
         minSdk = 34
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0-c2"
+        versionCode = tooVersionCode
+        versionName = tooVersionName
+    }
+
+    // Wydanie: R8 zmniejsza APK (budżet P10: ≤ 25 MB); podpis robi tools/release/build-android.sh (apksigner), nie Gradle.
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
     }
 
     buildFeatures {
