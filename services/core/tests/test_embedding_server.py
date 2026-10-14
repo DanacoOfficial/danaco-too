@@ -1,4 +1,4 @@
-"""Usługa osadzeń (tools/serwer-osadzen.py, tryb --atrapa) razem z klientem HttpEmbedder rdzenia."""
+"""Usługa osadzeń (tools/embedding-server.py, tryb --mock) razem z klientem HttpEmbedder rdzenia."""
 
 import importlib.util
 import threading
@@ -14,11 +14,11 @@ try:
 except ImportError as blad:
     BRAK = blad
 
-SKRYPT = Path(__file__).resolve().parents[3] / "tools" / "serwer-osadzen.py"
+SKRYPT = Path(__file__).resolve().parents[3] / "tools" / "embedding-server.py"
 
 
 def zaladuj_skrypt():
-    spec = importlib.util.spec_from_file_location("serwer_osadzen", SKRYPT)
+    spec = importlib.util.spec_from_file_location("embedding_server", SKRYPT)
     modul = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modul)
     return modul
@@ -54,6 +54,13 @@ class TestSerwerOsadzen(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ApiError) as kontekst:
             await HttpEmbedder("http://127.0.0.1:1/v1/embeddings", 64, "bge-m3", timeout_s=2).embed(["x"])
         self.assertEqual(kontekst.exception.code, "E_MODEL_UNAVAILABLE")
+
+    def test_dawne_opcje_odrzucone(self) -> None:
+        modul = zaladuj_skrypt()
+        for argumenty in (["--atrapa"], ["--mock", "--nazwa", "x"], ["--mock", "--paczka", "4"]):
+            with self.subTest(argumenty=argumenty), self.assertRaises(SystemExit) as wyjscie:
+                modul.main(argumenty)
+            self.assertEqual(wyjscie.exception.code, 2)
 
 
 if __name__ == "__main__":

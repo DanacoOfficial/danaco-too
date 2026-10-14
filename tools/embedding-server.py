@@ -8,11 +8,11 @@ Tryby:
   --model KATALOG   prawdziwy model sentence-transformers (bge-m3, 1024 wymiary, wektory znormalizowane); wymaga
                     środowiska z `sentence-transformers` i `torch` (na danaco-nexus: polecenie `python-wiedza`,
                     model /danaco-nexus/danaco-programs/modele/tekst/bge-m3).
-  --atrapa          deterministyczne wektory haszujące (bez modelu i bez zależności) — testy i środowisko próbne.
+  --mock            deterministyczne wektory haszujące (bez modelu i bez zależności) — testy i środowisko próbne.
 
 Przykład (nexus):
-  OMP_NUM_THREADS=8 python-wiedza tools/serwer-osadzen.py --model /danaco-nexus/danaco-programs/modele/tekst/bge-m3 \
-      --port 18482 --nazwa bge-m3
+  OMP_NUM_THREADS=8 python-wiedza tools/embedding-server.py --model /danaco-nexus/danaco-programs/modele/tekst/bge-m3 \
+      --port 18482 --name bge-m3
 Rdzeń: DANACO_TOO_EMBEDDER=http, DANACO_TOO_EMBEDDING_URL=http://<adres>:18482/v1/embeddings,
 DANACO_TOO_EMBEDDING_MODEL=bge-m3, DANACO_TOO_VECTOR_DIM=1024. Nasłuch domyślnie tylko na 127.0.0.1.
 """
@@ -52,7 +52,7 @@ class KoderAtrapa:
 class KoderModel:
     def __init__(self, sciezka: str, paczka: int) -> None:
         from sentence_transformers import (
-            SentenceTransformer,  # import tutaj: tryb --atrapa nie wymaga zależności
+            SentenceTransformer,  # import tutaj: tryb --mock nie wymaga zależności
         )
 
         self.model = SentenceTransformer(sciezka, device="cpu")
@@ -114,16 +114,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Usługa osadzeń (zgodna z OpenAI) dla rdzenia Danaco Too")
     grupa = parser.add_mutually_exclusive_group(required=True)
     grupa.add_argument("--model", help="katalog modelu sentence-transformers (np. bge-m3)")
-    grupa.add_argument("--atrapa", action="store_true", help="wektory haszujące bez modelu (testy)")
-    parser.add_argument("--nazwa", default="bge-m3", help="etykieta modelu w odpowiedziach")
-    parser.add_argument("--dim", type=int, default=1024, help="wymiar wektora w trybie --atrapa")
+    grupa.add_argument("--mock", dest="atrapa", action="store_true", help="wektory haszujące bez modelu (testy)")
+    parser.add_argument("--name", dest="nazwa", default="bge-m3", help="etykieta modelu w odpowiedziach")
+    parser.add_argument("--dim", type=int, default=1024, help="wymiar wektora w trybie --mock")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=18482)
-    parser.add_argument("--paczka", type=int, default=16)
+    parser.add_argument("--batch-size", dest="paczka", type=int, default=16)
     argumenty = parser.parse_args(argv)
     koder = KoderAtrapa(argumenty.dim) if argumenty.atrapa else KoderModel(argumenty.model, argumenty.paczka)
     serwer = zbuduj_serwer(koder, argumenty.nazwa, argumenty.host, argumenty.port)
-    print(f"serwer-osadzen: {argumenty.nazwa}, wymiar {koder.dim}, nasłuch {argumenty.host}:{serwer.server_address[1]}", flush=True)
+    print(f"embedding-server: {argumenty.nazwa}, wymiar {koder.dim}, nasłuch {argumenty.host}:{serwer.server_address[1]}", flush=True)
     try:
         serwer.serve_forever()
     except KeyboardInterrupt:

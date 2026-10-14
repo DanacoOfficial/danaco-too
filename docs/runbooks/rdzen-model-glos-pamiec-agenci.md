@@ -21,12 +21,12 @@ Uruchomienie produkcyjne wymaga założonego konta programu `danaco-too` (grupa 
 
 ## 2. Pamięć i osadzenia (decyzja 31)
 
-Wektory 1024 (HNSW, `vector_cosine_ops`) liczy lokalna usługa osadzeń na CPU. Programy katalogu (`osadzenia-pl` — MMLW, `python-wiedza` — bge-m3) istnieją **tylko na danaco-nexus**, a każde wywołanie `osadzenia-pl` ładuje model ok. 10 s, więc rdzeń używa stałej usługi HTTP `tools/serwer-osadzen.py` (protokół zgodny z OpenAI, `HttpEmbedder`).
+Wektory 1024 (HNSW, `vector_cosine_ops`) liczy lokalna usługa osadzeń na CPU. Programy katalogu (`osadzenia-pl` — MMLW, `python-wiedza` — bge-m3) istnieją **tylko na danaco-nexus**, a każde wywołanie `osadzenia-pl` ładuje model ok. 10 s, więc rdzeń używa stałej usługi HTTP `tools/embedding-server.py` (protokół zgodny z OpenAI, `HttpEmbedder`).
 
 ```bash
 # danaco-nexus: usługa z modelem bge-m3 (CPU)
-OMP_NUM_THREADS=8 nice -n 10 python-wiedza tools/serwer-osadzen.py \
-    --model /danaco-nexus/danaco-programs/modele/tekst/bge-m3 --nazwa bge-m3 --host <adres-prywatny> --port 18482
+OMP_NUM_THREADS=8 nice -n 10 python-wiedza tools/embedding-server.py \
+    --model /danaco-nexus/danaco-programs/modele/tekst/bge-m3 --name bge-m3 --host <adres-prywatny> --port 18482
 # rdzeń (environment.env)
 DANACO_TOO_EMBEDDER=http
 DANACO_TOO_EMBEDDING_URL=http://<adres-prywatny>:18482/v1/embeddings
@@ -34,7 +34,7 @@ DANACO_TOO_EMBEDDING_MODEL=bge-m3
 DANACO_TOO_VECTOR_DIM=1024
 ```
 
-Na danaco-server nic się nie instaluje; usługa działa na nexusie (jednostka systemd użytkownika albo `nohup`), nasłuch tylko w sieci prywatnej. Tryb próbny bez modelu: `--atrapa` (wektory haszujące) albo `DANACO_TOO_EMBEDDER=hash`. **Jakość semantyczna prawdziwego bge-m3 — do dowodu z żywą usługą** (testy używają atrapy; polecenie `osadzenia-pl` zweryfikowano w katalogu, nie w tym repozytorium).
+Na danaco-server nic się nie instaluje; usługa działa na nexusie (jednostka systemd użytkownika albo `nohup`), nasłuch tylko w sieci prywatnej. Tryb próbny bez modelu: `--mock` (wektory haszujące) albo `DANACO_TOO_EMBEDDER=hash`. **Jakość semantyczna prawdziwego bge-m3 — do dowodu z żywą usługą** (testy używają atrapy; polecenie `osadzenia-pl` zweryfikowano w katalogu, nie w tym repozytorium).
 
 Wpisy mają `embedding_model`; wyszukiwanie porównuje tylko wektory tego samego modelu (zmiana modelu = ponowne osadzenie).
 
