@@ -388,7 +388,7 @@ async def lista_zlecen(request: Request, s: Services, device: Device) -> Wynik:
 
 def _adapter(s: Services) -> AgentAdapter:
     if s.agents is None:
-        raise ApiError("E_AGENT_UNAVAILABLE", "Agenci w tle nie są włączone (agents_mode=off).")
+        raise ApiError("E_AGENT_UNAVAILABLE", "Agenci w tle są wyłączeni na tym serwerze (agents_mode=off).")
     return s.agents
 
 
@@ -402,7 +402,7 @@ async def uruchom_agenta(request: Request, s: Services, device: Device) -> Wynik
     dane = parsuj(AgentStartIn, await cialo_json(request))
     sesja = dane.sessionId or s.config.agents_session
     if await adapter.active_count(sesja) >= LIMIT_AGENTOW_NA_SESJE:
-        raise ApiError("E_CONFLICT", f"Limit {LIMIT_AGENTOW_NA_SESJE} agentów jednocześnie w sesji.")
+        raise ApiError("E_CONFLICT", f"Osiągnięto limit {LIMIT_AGENTOW_NA_SESJE} agentów działających jednocześnie w sesji.")
     parametry = {
         "role": dane.role, "effort": dane.effort, "max_turns": dane.maxTurns, "budget_usd": dane.budgetUsd,
         "write_scope": dane.writeScope, "worktree": dane.worktree,
@@ -484,9 +484,9 @@ async def cofnij(request: Request, s: Services, device: Device) -> Wynik:
         "SELECT action, params_redacted, undo_token, ts FROM audit_log WHERE id = $1", numer
     )
     if wpis is None or wpis["undo_token"] is None:
-        raise ApiError("E_NOT_FOUND", "Wpis nie istnieje albo nie podlega cofnięciu.")
+        raise ApiError("E_NOT_FOUND", "Wpis nie istnieje albo nie można go cofnąć.")
     if wpis["action"] != "memory.delete":
-        raise ApiError("E_CONFLICT", "To działanie nie ma obsługi cofnięcia.")
+        raise ApiError("E_CONFLICT", "Tego działania nie można cofnąć.")
     cofniete = await s.pool.fetchval(
         "SELECT 1 FROM audit_log WHERE action = 'audit.undo' AND params_redacted->>'auditId' = $1", str(numer)
     )

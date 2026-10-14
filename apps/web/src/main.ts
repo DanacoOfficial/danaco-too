@@ -2,6 +2,7 @@
 import './styles/too.css';
 import './styles/zestaw.css';
 import './styles/aplikacja.css';
+import './styles/tekst.css';
 import { AplikacjaToo } from './ui/app.ts';
 import { zarejestrujKomponenty } from './ui/html.ts';
 import { zastosujWyglad } from './ui/motyw.ts';

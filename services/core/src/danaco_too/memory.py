@@ -119,7 +119,7 @@ class MemoryService:
             _uuid(item_id), OKNO_PRZYWROCENIA,
         )  # fmt: skip
         if wiersz is None:
-            raise ApiError("E_NOT_FOUND", "Wpis nie istnieje, nie został usunięty albo minęło 7 dni.")
+            raise ApiError("E_NOT_FOUND", "Nie można przywrócić wpisu: wpis nie istnieje, nie był usunięty albo minęło 7 dni.")
         return wiersz
 
     async def search(self, query: str, limit: int = 10, max_distance: float | None = None) -> tuple[list[asyncpg.Record], str]:

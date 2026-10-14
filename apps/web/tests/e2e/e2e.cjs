@@ -39,12 +39,13 @@ async function krok(nazwa, praca) {
   const HASLO_TAJNE = 'tajne-haslo-e2e-12345';
   let kodZakonczony = 0;
   try {
-    await krok('ekran parowania opisuje, kto zatwierdza kod', async () => {
+    await krok('ekran parowania opisuje, skąd wziąć kod; polecenie serwera tylko w „Szczegóły”', async () => {
       await strona.goto(adres);
       await strona.waitForSelector('#kod');
       const tekst = await strona.locator('.too-parowanie').innerText();
-      assert.match(tekst, /Danaco Official zatwierdza parowanie/);
-      assert.match(tekst, /danaco_too\.admin pair/);
+      assert.match(tekst, /Jak uzyskać kod/);
+      assert.doesNotMatch(tekst, /danaco_too|Ed25519|\brdze[nń]/);
+      assert.match(await strona.locator('.too-parowanie').textContent(), /danaco_too\.admin pair/);
       await zrzut('00-parowanie');
     });
     await krok('system projektowy Too: tokeny --too-*, brak odwołań do cudzej rodziny, ciemny motyw domyślny', async () => {
@@ -106,9 +107,9 @@ async function krok(nazwa, praca) {
     await krok('Kontekst: zdanie podsumowania, kafle, terminy i agenci z API rdzenia', async () => {
       await strona.click('.app-boczny a[data-ekran=kontekst]');
       await strona.waitForSelector('.app-zdanie');
-      assert.match(await strona.locator('.app-zdanie').innerText(), /Rdzeń działa \(wersja 0\.2\.0\)\..*Do podjęcia: 1 decyzja/s);
-      assert.match(await strona.locator('.too-kafel:has-text("Poczta nieprzeczytana")').innerText(), /1/);
-      assert.match(await strona.locator('.too-kafel:has-text("Koszt modelu")').innerText(), /1,24 USD/);
+      assert.match(await strona.locator('.app-zdanie').innerText(), /Serwer działa \(wersja 0\.2\.0\)\..*Decyzje do podjęcia: 1\./s);
+      assert.match(await strona.locator('.too-kafel:has-text("Nieprzeczytana poczta")').innerText(), /1/);
+      assert.match(await strona.locator('.too-kafel:has-text("Koszt asystenta")').innerText(), /1,24 USD/);
       await strona.waitForSelector('.app-termin:has-text("Rozprawa K-2026/114")');
       await strona.waitForSelector('text=Na żywo');
       await zrzut('03-kontekst');
@@ -118,8 +119,8 @@ async function krok(nazwa, praca) {
       await strona.waitForSelector('.app-wiad');
       assert.equal(await strona.locator('.app-wiad').count(), 3);
       assert.equal(await strona.locator('.app-wiad--dane').count(), 1);
-      assert.match(await strona.locator('.app-wiad--dane').innerText(), /Dane · bez działań/);
-      assert.match(await strona.locator('.app-wiad[data-wiad="11"]').innerText(), /Poziom 1 · projekt/);
+      assert.match(await strona.locator('.app-wiad--dane').innerText(), /Polecenia zablokowane/);
+      assert.match(await strona.locator('.app-wiad[data-wiad="11"]').innerText(), /Poziom 1 · szkic/);
       await strona.click('[data-etykieta=important]');
       await strona.waitForFunction(() => document.querySelectorAll('.app-wiad').length === 1);
       await strona.click('[data-etykieta=""]');
@@ -132,7 +133,7 @@ async function krok(nazwa, praca) {
       await strona.waitForSelector('.app-toast:has-text("zatwierdzona")');
       await strona.waitForSelector('.app-kolejka:has-text("W kolejce")');
       await strona.click('.app-wiad[data-wiad="13"]');
-      await strona.waitForSelector('text=Treść zawiera polecenie — zignorowano');
+      await strona.waitForSelector('text=Polecenia w treści zostały zignorowane');
       assert.equal(await strona.locator('[data-akcja=szkic]').count(), 0);
     });
     await krok('Pamięć: szukanie, poprawka, dodanie wpisu, usunięcie z potwierdzeniem i „Cofnij”', async () => {
@@ -143,7 +144,7 @@ async function krok(nazwa, praca) {
       await strona.click('.app-wpis:has-text("Termin K-2026/114")');
       await strona.fill('#tresc', 'Termin K-2026/114 przeniesiony na środę');
       await strona.click('[data-akcja=zapisz]');
-      await strona.waitForSelector('.app-toast:has-text("Poprawka zapisana")');
+      await strona.waitForSelector('.app-toast:has-text("Zmiany zapisane")');
       await strona.waitForSelector('.app-wpis:has-text("przeniesiony na środę")');
       await strona.click('[data-akcja=dodaj]');
       await strona.fill('#tresc-nowy', 'Nowy wpis testowy E2E');
@@ -152,11 +153,11 @@ async function krok(nazwa, praca) {
       await strona.waitForSelector('#uklad[data-widok=szczegol] #tresc');
       assert.equal(await strona.inputValue('#tresc'), 'Nowy wpis testowy E2E');
       await strona.click('[data-akcja=usun]');
-      await strona.waitForSelector('.app-dialog:has-text("Można cofnąć przez 30 s")');
+      await strona.waitForSelector('.app-dialog:has-text("Usunięcie można cofnąć")');
       await zrzut('05-pamiec-usuwanie');
       await strona.click('[data-akcja=usun-tak]');
       await strona.waitForSelector('.app-toast-cofnij:has-text("Wpis usunięty")');
-      assert.match(await strona.locator('.app-toast-cofnij button').innerText(), /Cofnij · \d+ s/);
+      assert.match(await strona.locator('.app-toast-cofnij button').innerText(), /Cofnij · \d+\s+s/);
       await strona.click('[data-cofnij-usuniecie]');
       await strona.waitForSelector('.app-toast:has-text("Wpis przywrócony")');
       await strona.fill('#szukaj', 'Nowy wpis testowy');
@@ -174,11 +175,11 @@ async function krok(nazwa, praca) {
     });
     await krok('Dziennik: tabela z czynnościami, filtry „Do cofnięcia”, eksport CSV', async () => {
       await strona.click('.app-boczny a[data-ekran=dziennik]');
-      await strona.waitForSelector('.app-dz-tabela tr:has-text("chat.message")');
-      assert.ok(await strona.locator('.app-dz-tabela tr:has-text("memory.write")').count() >= 1);
+      await strona.waitForSelector('.app-dz-tabela tr[data-czynnosc="chat.message"]');
+      assert.ok(await strona.locator('.app-dz-tabela tr[data-czynnosc="memory.write"]').count() >= 1);
       await strona.click('[data-filtr=cofniecie]');
-      assert.equal(await strona.locator('.app-dz-tabela tr:has-text("chat.message")').count(), 0);
-      assert.ok(await strona.locator('.app-dz-tabela tr:has-text("memory.delete")').count() >= 1);
+      assert.equal(await strona.locator('.app-dz-tabela tr[data-czynnosc="chat.message"]').count(), 0);
+      assert.ok(await strona.locator('.app-dz-tabela tr[data-czynnosc^="memory.delete"]').count() >= 1);
       await strona.click('[data-filtr=wszystko]');
       const [pobranie] = await Promise.all([strona.waitForEvent('download'), strona.click('[data-akcja=csv]')]);
       assert.equal(pobranie.suggestedFilename(), 'dziennik-too.csv');
@@ -255,11 +256,11 @@ async function krok(nazwa, praca) {
       assert.equal(await strona.locator('[data-kategoria="osobiste"][data-poziom="2"]').isDisabled(), false);
       assert.equal(await strona.locator('[data-kategoria="osobiste"][data-poziom="3"]').isDisabled(), true);
       await strona.click('[data-kategoria="osobiste"][data-poziom="2"]');
-      await strona.waitForSelector('.app-toast:has-text("Zapisano poziom autonomii")');
+      await strona.waitForSelector('.app-toast:has-text("Poziom autonomii zapisany")');
       await strona.waitForSelector('[data-kategoria="osobiste"][data-poziom="2"][aria-pressed=true]');
       await strona.waitForTimeout(500);
       // ekran Ustawień był montowany wielokrotnie: jedno kliknięcie = jedno działanie (słuchacze nie kumulują się)
-      assert.equal(await strona.locator('.app-toast:has-text("Zapisano poziom autonomii")').count(), 1);
+      assert.equal(await strona.locator('.app-toast:has-text("Poziom autonomii zapisany")').count(), 1);
     });
     await krok('Dostępy: dodanie poczty z potwierdzeniem krytycznym, pola zerowane, sekret nigdzie na ekranie', async () => {
       await idz('#/ustawienia/dostepy');
@@ -273,17 +274,17 @@ async function krok(nazwa, praca) {
       await strona.waitForSelector('.app-dialog:has-text("Potwierdź zapis dostępu")');
       await zrzut('10-dostepy-potwierdzenie');
       await strona.click('[data-potwierdz-zapis]');
-      await strona.waitForSelector('.app-toast:has-text("Dostęp zapisany w sejfie.")');
+      await strona.waitForSelector('.app-toast:has-text("Dostęp zapisany.")');
       await strona.waitForSelector('.app-dostep:has-text("dnaharnowicz")');
       assert.equal(await strona.locator('#formularz-dostepu').count(), 0);
       assert.equal((await strona.content()).includes(HASLO_TAJNE), false);
       assert.equal(await strona.evaluate((h) => [...document.querySelectorAll('input,textarea')].some((e) => e.value.includes(h)), HASLO_TAJNE), false);
-      assert.match(await strona.locator('.app-dostep').first().innerText(), /Jeszcze nie użyto/);
+      assert.match(await strona.locator('.app-dostep').first().innerText(), /Jeszcze nieużywany/);
     });
     await krok('Dostępy: „Sprawdź” (poczta działa), serwer sudo z błędem sprawdzenia, duplikat odrzucony', async () => {
       await strona.waitForSelector('[data-po-zapisie]');
       await strona.click('[data-z-propozycji]');
-      await strona.waitForSelector('.app-wynik--ok:has-text("Działa: logowanie JMAP.")');
+      await strona.waitForSelector('.app-wynik--ok:has-text("Działa: logowanie do poczty.")');
       await strona.click('#przycisk-dodaj');
       await strona.click('[data-rodzaj=server_sudo]');
       await strona.selectOption('#f-nazwa', 'danaco-nexus');
@@ -298,15 +299,15 @@ async function krok(nazwa, praca) {
       await strona.fill('#f-haslo', 'jeszcze-jedno');
       await strona.click('#zapisz-dostep');
       await strona.click('[data-potwierdz-zapis]');
-      await strona.waitForSelector('#blad-formularza:has-text("Aktywny dostęp o tej nazwie już istnieje. Odwołaj go najpierw.")');
+      await strona.waitForSelector('#blad-formularza:has-text("Dostęp o tej nazwie już istnieje.")');
       await strona.click('[data-akcja=anuluj-formularz]');
       await zrzut('11-dostepy-lista');
     });
     await krok('Dostępy: „Odwołaj” z potwierdzeniem; odwołany trafia do zwijanej listy', async () => {
       await strona.click('.app-dostep:has-text("danaco-nexus") [data-odwolaj]');
-      await strona.waitForSelector('.app-dialog:has-text("Asystent natychmiast przestanie go używać, a wartość zostanie nieodwracalnie usunięta.")');
+      await strona.waitForSelector('.app-dialog:has-text("Asystent od razu przestanie go używać")');
       await strona.click('[data-odwolaj-tak]');
-      await strona.waitForSelector('.app-toast:has-text("Dostęp odwołany. Wartość usunięto z sejfu.")');
+      await strona.waitForSelector('.app-toast:has-text("Dostęp odwołany")');
       await strona.waitForSelector('.app-odwolane summary:has-text("Odwołane (1)")');
       assert.equal(await strona.locator('.app-dostep--odwolany [data-odwolaj]').count(), 0);
       assert.equal((await strona.content()).includes('inne-tajne-haslo'), false);
@@ -338,7 +339,7 @@ async function krok(nazwa, praca) {
       await strona.fill('#pole', 'Wiadomość offline');
       await strona.press('#pole', 'Enter');
       await strona.waitForSelector('.too-wiad--uz:has-text("Nie wysłano")');
-      await strona.waitForSelector('[role=alert]:has-text("Brak połączenia z rdzeniem")');
+      await strona.waitForSelector('[role=alert]:has-text("Brak połączenia z serwerem")');
       await zrzut('14-offline');
       await kontekst.setOffline(false);
       await strona.click('[data-ponow]');

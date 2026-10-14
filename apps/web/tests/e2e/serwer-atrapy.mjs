@@ -265,11 +265,11 @@ async function obsluzApi(zad, odp) {
   }
   const a = /^\/api\/autonomia\/([^/]+)$/.exec(sciezka);
   if (a && zad.method === 'PUT') {
-    if (stan.poziomy.get(w.deviceId) !== 'full') return blad(odp, 'E_FORBIDDEN', 403, 'To działanie wymaga urządzenia poziomu full (rozszerzenie przeglądarki go nie ma).');
+    if (stan.poziomy.get(w.deviceId) !== 'full') return blad(odp, 'E_FORBIDDEN', 403, 'To działanie wymaga urządzenia z pełnym dostępem: telefonu lub komputera.');
     const u = stan.autonomia.find((x) => x.category === decodeURIComponent(a[1]));
     if (!u) return blad(odp, 'E_NOT_FOUND', 404, 'Nieznana kategoria autonomii.');
     if (dane.level === 3) return blad(odp, 'E_FORBIDDEN', 403, 'Poziom 3 wymaga potwierdzenia biometrycznego na innym urządzeniu.');
-    if (dane.level > u.lockedMaxLevel) return blad(odp, 'E_FORBIDDEN', 403, 'Kategoria jest zablokowana: poziom ponad dozwolone maksimum jest niemożliwy.');
+    if (dane.level > u.lockedMaxLevel) return blad(odp, 'E_FORBIDDEN', 403, 'Ta kategoria jest zablokowana na serwerze. Nie można ustawić wyższego poziomu.');
     u.level = dane.level;
     return wyslijJson(odp, 200, u);
   }
@@ -331,7 +331,7 @@ function obsluzModuly(zad, odp, url, dane, w) {
   if (cof) {
     const wpisId = stan.cofniecia?.[Number(cof[1])];
     const wpis = stan.pamiec.find((x) => x.id === wpisId);
-    if (!wpis) return blad(odp, 'E_NOT_FOUND', 404, 'Wpis nie istnieje albo nie podlega cofnięciu.');
+    if (!wpis) return blad(odp, 'E_NOT_FOUND', 404, 'Wpis nie istnieje albo nie można go cofnąć.');
     delete wpis.usuniety;
     audyt(w.deviceId, 'audit.undo');
     return wyslijJson(odp, 200, { undone: true });
@@ -382,7 +382,7 @@ function obsluzModuly(zad, odp, url, dane, w) {
   }
   // dostępy (sejf): tylko urządzenia full; dodanie wymaga potwierdzenia podpisanego kluczem urządzenia
   if (s.startsWith('/api/dostepy')) {
-    if (!pelne(w)) return blad(odp, 'E_FORBIDDEN', 403, 'To działanie wymaga urządzenia poziomu full (rozszerzenie przeglądarki go nie ma).');
+    if (!pelne(w)) return blad(odp, 'E_FORBIDDEN', 403, 'To działanie wymaga urządzenia z pełnym dostępem: telefonu lub komputera.');
     if (s === '/api/dostepy' && m === 'GET') return wyslijJson(odp, 200, { items: stan.dostepy.map(opisDostepu) });
     if (s === '/api/dostepy' && m === 'POST') {
       if (!sprawdzPotwierdzenie(w.deviceId, 'access.add', dane)) return blad(odp, 'E_CONFIRMATION_REQUIRED', 403, 'Potwierdź biometrią lub hasłem urządzenia, aby zapisać dostęp.');
