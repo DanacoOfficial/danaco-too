@@ -22,6 +22,15 @@ android {
         versionName = tooVersionName
     }
 
+    // Wydanie: R8 zmniejsza APK (budżet P10: ≤ 25 MB); podpis robi tools/release/build-android.sh (apksigner), nie Gradle.
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
