@@ -1,11 +1,11 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.2.0, hash 5b8dd4de681d0482.
+// Źródło: contracts/contract.json, contractVersion 0.3.0, hash 2bf128668dd8fcb4.
 #![allow(dead_code)]
 
 use serde::{Deserialize, Serialize};
 
-pub const CONTRACT_VERSION: &str = "0.2.0";
-pub const CONTRACT_HASH: &str = "5b8dd4de681d0482";
+pub const CONTRACT_VERSION: &str = "0.3.0";
+pub const CONTRACT_HASH: &str = "2bf128668dd8fcb4";
 
 /// Stan koperty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -954,6 +954,10 @@ pub struct SystemSnapshot {
     /// Liczba rozmów.
     #[serde(rename = "conversations")]
     pub conversations: i64,
+    /// Kolejka kont modelu i rotacja (bez sekretów): mode, available, total, queue, switches24h, recent.
+    #[serde(rename = "modelAccounts")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_accounts: Option<serde_json::Value>,
 }
 
 /// Powiadomienie dla klientów (bez treści wiadomości osób trzecich).

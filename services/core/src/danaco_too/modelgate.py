@@ -189,6 +189,7 @@ def _przetlumacz(zdarzenie: dict[str, Any]) -> list[ModelEvent]:
                 "result", text=str(zdarzenie.get("result") or ""),
                 data={
                     "is_error": bool(zdarzenie.get("is_error")), "session_id": zdarzenie.get("session_id"),
+                    "api_error_status": zdarzenie.get("api_error_status"), "subtype": zdarzenie.get("subtype"),
                     "cost_usd": float(zdarzenie.get("total_cost_usd") or 0),
                     "input_tokens": int(uzycie.get("input_tokens") or 0),
                     "output_tokens": int(uzycie.get("output_tokens") or 0),

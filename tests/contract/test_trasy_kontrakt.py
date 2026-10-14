@@ -64,7 +64,7 @@ class TestTrasyKontraktu(unittest.TestCase):
                 self.assertIn(zdarzenie["response"], typy, zdarzenie["type"])
 
     def test_wersja_kontraktu_i_koperta_z_numerem_zdarzenia(self) -> None:
-        self.assertEqual(KONTRAKT["contractVersion"], "0.2.0")
+        self.assertEqual(KONTRAKT["contractVersion"], "0.3.0")
         pola = {p["name"]: p for p in KONTRAKT["envelope"]["fields"]}
         self.assertFalse(pola["seq"]["required"])
         self.assertFalse(pola["correlationId"]["required"])

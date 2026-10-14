@@ -1,5 +1,5 @@
 {
-  "contractVersion": "0.2.0",
+  "contractVersion": "0.3.0",
   "title": "Danaco Too — kontrakt komunikacji klientów z rdzeniem (wersja 0.2)",
   "description": "Jedyne źródło prawdy dla koperty, zdarzeń, tras HTTP, błędów i wyliczeń (ADR-5). Pliki w packages/{typescript,kotlin,python} oraz apps/windows/src-tauri/src/contract.rs są wytworami generatora contracts/generate/generate.mjs — nie edytuje się ich ręcznie. Zdarzenia z polem route opisują także trasę HTTP rdzenia (metoda i ścieżka; payload = ciało żądania, response = ciało odpowiedzi). Podpisano: Danaco Official.",
   "envelope": {
@@ -541,7 +541,8 @@
         { "name": "pendingDecisions", "type": "int", "required": true, "description": "Decyzje oczekujące." },
         { "name": "pendingJobs", "type": "int", "required": true, "description": "Zadania czekające na zatwierdzenie." },
         { "name": "activeAgents", "type": "int", "required": true, "description": "Agenci pracujący." },
-        { "name": "conversations", "type": "int", "required": true, "description": "Liczba rozmów." }
+        { "name": "conversations", "type": "int", "required": true, "description": "Liczba rozmów." },
+        { "name": "modelAccounts", "type": "json", "required": false, "description": "Kolejka kont modelu i rotacja (bez sekretów): mode, available, total, queue, switches24h, recent." }
       ]
     },
     {

@@ -91,6 +91,12 @@ class Config:
     model_label: str = "voice"
     model_timeout_s: float = 120.0
     code_cli_program: str = "danaco-code-cli"
+    # rotacja kont modelu (konta_modelu.py): kolejka z pliku stanu programu danaco-model-accounts (bez sekretów)
+    model_rotation: bool = True
+    model_rotation_max_attempts: int = 3
+    model_accounts_state_file: str = "/danaco-server/danaco-cache/system/model-accounts/state.json"
+    model_accounts_rules_file: str = "/etc/danaco/model-accounts/rules.json"
+    model_accounts_threshold: float = 0.9
     memory_capture_turns: bool = True  # po zakończonej turze rozmowy zapis krótkotrwałego wpisu pamięci (z osadzeniem)
     # głos (ADR-9): usługa mowy Google przez REST z kluczem API; klucz tylko z pliku, nigdy w dzienniku
     speech_mode: str = "off"  # off | google
@@ -210,5 +216,7 @@ def _sprawdz(konfiguracja: Config) -> None:
         raise ValueError("speech_mode: off | google")
     if konfiguracja.agents_mode not in {"off", "background"}:
         raise ValueError("agents_mode: off | background")
+    if not 1 <= konfiguracja.model_rotation_max_attempts <= 10:
+        raise ValueError("model_rotation_max_attempts musi mieścić się w zakresie 1–10")
     if konfiguracja.nonce_ttl_s < 2 * konfiguracja.signature_window_s:
         raise ValueError("nonce_ttl_s musi wynosić co najmniej dwukrotność signature_window_s")

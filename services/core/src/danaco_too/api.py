@@ -510,10 +510,13 @@ async def migawka(s: Services) -> dict[str, Any]:
     )
     zlecenia = await asyncio.to_thread(wczytaj_zlecenia, s.config.orders_dir)
     pracujace = sum(1 for z in zlecenia if z.get("state") in {"running", "queued", "pracuje", "uruchamianie"})
-    return {
+    wynik: dict[str, Any] = {
         "lastSeq": s.hub.last_seq, "pendingDecisions": int(liczby["decyzje"]), "pendingJobs": int(liczby["zadania"]),
         "activeAgents": pracujace, "conversations": int(liczby["rozmowy"]),
     }  # fmt: skip
+    if s.konta_modelu is not None:
+        wynik["modelAccounts"] = await asyncio.to_thread(s.konta_modelu.migawka)
+    return wynik
 
 
 def trasy() -> list[Route]:

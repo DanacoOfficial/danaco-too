@@ -188,7 +188,7 @@ class TestKanalWebSocket(unittest.TestCase):
     def test_wyzwanie_podpis_gotowosc_i_strumien_odpowiedzi(self) -> None:
         with self.u.otworz_ws() as (ws, gotowe):
             self.assertEqual(gotowe["payload"]["deviceId"], self.u.id)
-            self.assertEqual(gotowe["payload"]["contractVersion"], "0.2.0")
+            self.assertEqual(gotowe["payload"]["contractVersion"], "0.3.0")
             self.assertFalse(gotowe["payload"]["resumed"])
             ws.send_json({"type": "chat.message", "id": (klucz := str(uuid.uuid4())), "sessionId": self.rozmowa, "status": "ok",
                           "timestamp": "2026-10-14T10:00:00.000Z", "payload": {"conversationId": self.rozmowa, "text": "strumień"}})  # fmt: skip
@@ -280,7 +280,11 @@ class TestKanalWebSocket(unittest.TestCase):
             self.assertEqual((blad["type"], blad["payload"]["code"], blad["status"]), ("error", "E_RESUME_GAP", "error"))
             migawka = ws.receive_json()
             self.assertEqual(migawka["type"], "system.snapshot")
-            self.assertEqual(set(migawka["payload"]), {"lastSeq", "pendingDecisions", "pendingJobs", "activeAgents", "conversations"})
+            wymagane = {"lastSeq", "pendingDecisions", "pendingJobs", "activeAgents", "conversations"}
+            self.assertLessEqual(wymagane, set(migawka["payload"]))
+            self.assertLessEqual(set(migawka["payload"]), wymagane | {"modelAccounts"})  # pole opcjonalne kontraktu 0.3.0
+            if "modelAccounts" in migawka["payload"]:
+                self.assertIn(migawka["payload"]["modelAccounts"]["mode"], {"normalny", "zdegradowany", "unknown"})
 
     def test_stan_agentow_decyzje_i_powiadomienia_na_kanale(self) -> None:
         with self.u.otworz_ws() as (ws, _):

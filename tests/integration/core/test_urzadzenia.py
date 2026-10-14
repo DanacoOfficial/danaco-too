@@ -24,7 +24,7 @@ class TestRejestracja(unittest.TestCase):
         odpowiedz = u.zarejestruj(self.s.nowy_kod())
         self.assertEqual(odpowiedz.status_code, 201, odpowiedz.text)
         dane = odpowiedz.json()
-        self.assertEqual((dane["level"], dane["contractVersion"]), ("full", "0.2.0"))
+        self.assertEqual((dane["level"], dane["contractVersion"]), ("full", "0.3.0"))
         uuid.UUID(dane["deviceId"])
         wiersz = self.s.baza.sql("SELECT type, level, public_key, revoked_at FROM devices WHERE id = $1", uuid.UUID(dane["deviceId"]), jeden=True)
         self.assertEqual((wiersz["type"], wiersz["level"], wiersz["public_key"]), ("android", "full", u.klucz.publiczny_b64))

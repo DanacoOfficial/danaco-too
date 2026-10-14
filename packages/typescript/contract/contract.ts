@@ -1,8 +1,8 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.2.0, hash 5b8dd4de681d0482.
+// Źródło: contracts/contract.json, contractVersion 0.3.0, hash 2bf128668dd8fcb4.
 
-export const CONTRACT_VERSION = '0.2.0';
-export const CONTRACT_HASH = '5b8dd4de681d0482';
+export const CONTRACT_VERSION = '0.3.0';
+export const CONTRACT_HASH = '2bf128668dd8fcb4';
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [klucz: string]: JsonValue };
 
@@ -641,6 +641,8 @@ export interface SystemSnapshot {
   activeAgents: number;
   /** Liczba rozmów. */
   conversations: number;
+  /** Kolejka kont modelu i rotacja (bez sekretów): mode, available, total, queue, switches24h, recent. */
+  modelAccounts?: JsonValue;
 }
 
 /** Powiadomienie dla klientów (bez treści wiadomości osób trzecich). */

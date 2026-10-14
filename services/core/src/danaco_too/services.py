@@ -22,6 +22,7 @@ from .dostepy_sprawdz import Sprawdzacz
 from .embeddings import Embedder, utworz_embedder
 from .hub import EventHub
 from .integrations.settings import wczytaj_ustawienia
+from .konta_modelu import KolejkaKont, RotujacaBrama
 from .memory import MemoryService
 from .memory_review import NasluchPowiadomien
 from .modelgate import ModelGate, utworz_brame
@@ -50,6 +51,7 @@ class Services:
     sejf: Sejf | None = None  # „Dostępy”: sejf poświadczeń, broker uprawnień, sprawdzanie
     broker: PrivilegeBroker | None = None
     sprawdzacz: Sprawdzacz | None = None
+    konta_modelu: KolejkaKont | None = None  # kolejka kont modelu i historia rotacji (stan dla /api/stan i panelu)
     ostatni_blad_uwierzytelnienia: float = 0.0  # ogranicza wpisy auth.failed do jednego na sekundę
     _zadania: list[asyncio.Task[None]] = field(default_factory=list)
 
@@ -114,7 +116,13 @@ async def zbuduj_uslugi(
     hub = EventHub(konfiguracja.event_buffer, konfiguracja.subscriber_queue_limit)
     audyt = AuditLog(pula)
     embedder = embedder or utworz_embedder(konfiguracja)
+    kolejka_kont = KolejkaKont(
+        konfiguracja.model_accounts_state_file, konfiguracja.data_dir, sciezka_regul=konfiguracja.model_accounts_rules_file,
+        prog=konfiguracja.model_accounts_threshold,
+    )  # fmt: skip
     brama = brama_modelu or utworz_brame(konfiguracja)
+    if brama is not None and brama_modelu is None and konfiguracja.model_rotation:
+        brama = RotujacaBrama(brama, kolejka_kont, konfiguracja.model_rotation_max_attempts)
     sejf = Sejf(pula, konfiguracja.credentials_key_file)
     broker = PrivilegeBroker(sejf, audyt, uruchamiacz)
     uslugi = Services(
@@ -133,6 +141,7 @@ async def zbuduj_uslugi(
         orders=ObserwatorZlecen(konfiguracja.orders_dir, hub),
         voice=VoiceService(mowa, konfiguracja) if mowa is not None else utworz_glos(konfiguracja),
         nasluch=NasluchPowiadomien(konfiguracja, hub),
+        konta_modelu=kolejka_kont,
     )
     uslugi.conversations.po_turze = uslugi.zapisz_ture_w_pamieci
     return uslugi

@@ -1,5 +1,5 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.2.0, hash 5b8dd4de681d0482.
+// Źródło: contracts/contract.json, contractVersion 0.3.0, hash 2bf128668dd8fcb4.
 package pl.danaco.too.contract
 
 import kotlinx.serialization.KSerializer
@@ -12,8 +12,8 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonElement
 
-const val CONTRACT_VERSION: String = "0.2.0"
-const val CONTRACT_HASH: String = "5b8dd4de681d0482"
+const val CONTRACT_VERSION: String = "0.3.0"
+const val CONTRACT_HASH: String = "2bf128668dd8fcb4"
 
 /** Stan koperty. */
 @Serializable
@@ -701,7 +701,9 @@ data class SystemSnapshot(
     /** Agenci pracujący. */
     val activeAgents: Long,
     /** Liczba rozmów. */
-    val conversations: Long
+    val conversations: Long,
+    /** Kolejka kont modelu i rotacja (bez sekretów): mode, available, total, queue, switches24h, recent. */
+    val modelAccounts: JsonElement? = null
 )
 
 /** Powiadomienie dla klientów (bez treści wiadomości osób trzecich). */

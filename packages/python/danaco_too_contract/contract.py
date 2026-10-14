@@ -1,6 +1,6 @@
 """WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
 
-Źródło: contracts/contract.json, contractVersion 0.2.0, hash 5b8dd4de681d0482.
+Źródło: contracts/contract.json, contractVersion 0.3.0, hash 2bf128668dd8fcb4.
 Atrybuty mają nazwy pól JSON (camelCase), dzięki czemu to_dict/from_dict nie tłumaczą nazw.
 """
 
@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from enum import Enum, IntEnum
 from typing import Any
 
-CONTRACT_VERSION = "0.2.0"
-CONTRACT_HASH = "5b8dd4de681d0482"
+CONTRACT_VERSION = "0.3.0"
+CONTRACT_HASH = "2bf128668dd8fcb4"
 
 class ContractValidationError(ValueError):
     """Dane nie spełniają kontraktu (bez treści wiadomości w komunikacie)."""
@@ -1392,6 +1392,7 @@ class SystemSnapshot:
     pendingJobs: int  # Zadania czekające na zatwierdzenie.
     activeAgents: int  # Agenci pracujący.
     conversations: int  # Liczba rozmów.
+    modelAccounts: Any | None = None  # Kolejka kont modelu i rotacja (bez sekretów): mode, available, total, queue, switches24h, recent.
 
     @classmethod
     def from_dict(cls, dane: Any) -> SystemSnapshot:
@@ -1402,6 +1403,7 @@ class SystemSnapshot:
             pendingJobs=_jako_int(dane["pendingJobs"]),
             activeAgents=_jako_int(dane["activeAgents"]),
             conversations=_jako_int(dane["conversations"]),
+            modelAccounts=(dane["modelAccounts"] if dane.get("modelAccounts") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -1411,6 +1413,8 @@ class SystemSnapshot:
         wynik["pendingJobs"] = self.pendingJobs
         wynik["activeAgents"] = self.activeAgents
         wynik["conversations"] = self.conversations
+        if self.modelAccounts is not None:
+            wynik["modelAccounts"] = self.modelAccounts
         return wynik
 
 

@@ -138,7 +138,7 @@ class Obsluga(BaseHTTPRequestHandler):
             koperta(
                 "device.registered",
                 dane.get("sessionId", "mock"),
-                {"deviceId": str(uuid.uuid4()), "level": poziom, "contractVersion": "0.2.0"},
+                {"deviceId": str(uuid.uuid4()), "level": poziom, "contractVersion": "0.3.0"},
             ),
         )
 
