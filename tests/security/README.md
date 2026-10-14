@@ -1,3 +1,17 @@
 # tests/security
 
-Korpus wstrzyknięć i testy SEC01–SEC13 (treść zewnętrzna = dane, odwołanie urządzenia, kody rejestracji, łańcuch skrótów audytu, skan sekretów w wytworach). Powstają w fazach C1 i C6; atrapy: `../integration/mocks`.
+Testy bezpieczeństwa SEC01–SEC13 (PC3 §T2.5) oraz uzupełniające (PC1 §C4). Wszystkie rdzeniowe działają na tymczasowym klastrze PostgreSQL 18 + pgvector
+(`tools/klaster-testowy.sh python -m pytest -q tests/security`), atrapy: `../integration/mocks`.
+
+| Plik | Zakres |
+|---|---|
+| `test_sec_tresc_zewnetrzna.py` + `korpus_wstrzykniec.json` | SEC01 (5 kanałów × 6 poleceń), SEC02 (zasady niezależne od modelu), SEC10 (kategorie wyłączone), eskalacja autonomii |
+| `test_sec_urzadzenia.py` | SEC03 (odwołanie, WS ≤ 5 s), SEC05 (działania krytyczne), SEC06 (kod rejestracji, limit prób), SEC07 (integralność, powtórzenia), podszycie urządzenia, odwołany klucz, limit szybkości, fuzzing wejść |
+| `test_sec_audyt_logi.py` | SEC08 (łańcuch skrótów), audyt bez treści, redakcja sekretów, wyciek w dzienniku technicznym (prawdziwy proces) |
+| `test_sec_wytwory.py` | SEC04 (klucze i adresy wewnętrzne), SEC12 (sudo, klucze SSH) w źródłach i w rozpakowanych artefaktach (`DANACO_TOO_ARTEFAKTY`) |
+| `test_sec_manifesty.py` | uprawnienia Androida, CSP rozszerzenia (MV3), CSP i uprawnienia Tauri — włączają się po scaleniu C2–C4 |
+| `skany.sh` | SEC11: osv-scanner, trivy fs, semgrep, gitleaks (bramka: 0 krytycznych bez wyjątku w `sec11-wyjatki.txt`) |
+| `api_staging.sh` | SEC13 i TLS: testssl.sh, nagłówki, ZAP — wymaga adresu staging (T8-Q8) |
+
+SEC09 (klucz w sprzęcie) wymaga klienta (C2/C3): kryterium w `tests/e2e` (część urządzeniowa S01). Znane błędy rdzenia są oznaczone `@znany_blad("BLAD-C6-NN")`
+(`znane_bledy.py`): test opisuje bezpieczne zachowanie i jest „oczekiwaną porażką”; po poprawce kodu unittest zgłosi „unexpected success” — znacznik usuwa się.
