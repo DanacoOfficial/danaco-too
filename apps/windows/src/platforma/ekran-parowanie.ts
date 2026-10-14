@@ -7,6 +7,9 @@ import { esc, ikona } from '../../../web/src/ui/html.ts';
 import { blokSzczegolow } from '../../../web/src/ui/tekst-html.ts';
 import type { Aplikacja } from '../../../web/src/ui/typy.ts';
 
+// Moduł zastępuje oryginał dla importów z apps/web/src, więc eksportuje wszystko, czego tam się z niego używa.
+export { BladObslugi } from '../../../web/src/ui/ekran-parowanie.ts';
+
 /** Treści, którymi komputer różni się od przeglądarki; reszta ekranu pochodzi z TEKST.parowanie. */
 export const TEKST_KOMPUTERA = {
   tytul: 'Połącz ten komputer z',

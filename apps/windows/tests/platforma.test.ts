@@ -119,3 +119,15 @@ describe('teksty rejestracji z contracts/tekst-pl.json', async () => {
     }
   });
 });
+
+describe('moduły podmieniane w kliencie webowym (vite.config.ts)', () => {
+  it('podmiana eksportuje wszystkie nazwy oryginału z apps/web', async () => {
+    const pary = [
+      [await import('../../web/src/ui/ekran-parowanie.ts'), await import('../src/platforma/ekran-parowanie.ts')],
+      [await import('../../web/src/core/podpis.ts'), await import('../src/platforma/podpis.ts')],
+    ] as const;
+    for (const [oryginal, podmiana] of pary) {
+      expect(Object.keys(podmiana)).toEqual(expect.arrayContaining(Object.keys(oryginal)));
+    }
+  });
+});
