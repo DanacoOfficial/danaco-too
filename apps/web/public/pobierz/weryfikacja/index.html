@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Jak sprawdzić sumę SHA-256 i podpis minisign plików Danaco Too.">
+<title>Weryfikacja pobranych plików · Danaco Too</title>
+<link rel="icon" type="image/svg+xml" href="/ikona.svg">
+<link rel="stylesheet" href="/pobierz/strona.css">
+<script src="/pobierz/pobierz.js" defer></script>
+</head>
+<body>
+<header class="s-belka">
+  <img src="/logo/too-sygnet.svg" alt="">
+  <b>Danaco Too</b>
+  <nav aria-label="Strony Danaco Too">
+    <a href="/pobierz/">Pobierz</a>
+    <a href="/pobierz/instalacja/android/">Android</a>
+    <a href="/pobierz/instalacja/windows/">Windows</a>
+    <a href="/pobierz/instalacja/rozszerzenie/">Rozszerzenie</a>
+    <a href="/pobierz/instalacja/web/">Przeglądarka</a>
+    <a href="/pobierz/weryfikacja/" aria-current="page">Weryfikacja</a>
+  </nav>
+</header>
+<main>
+
+  <h1>Weryfikacja <span>pobranych plików</span></h1>
+  <p class="s-wstep">Każdy plik wydania ma sumę SHA-256 (plik <code>&lt;nazwa&gt;.sha256</code>) i&nbsp;podpis minisign (plik <code>&lt;nazwa&gt;.minisig</code>). Podpisany jest też manifest <a href="/releases/latest.json">latest.json</a>, z&nbsp;którego aplikacje biorą informacje o&nbsp;aktualizacjach.</p>
+  <h2>Klucz publiczny</h2>
+  <p>Plik klucza: <a href="/releases/danaco-too-minisign.pub">danaco-too-minisign.pub</a></p>
+  <pre id="klucz-publiczny">Pobierz plik klucza z&nbsp;odnośnika powyżej.</pre>
+  <h2>Suma SHA-256</h2>
+  <p>Linux i&nbsp;macOS: <code>sha256sum -c danaco-too-0.1.3.apk.sha256</code> (w katalogu z&nbsp;pobranym plikiem). Windows (PowerShell): <code>Get-FileHash .\Danaco-Too_0.1.3_x64-setup.exe</code> i&nbsp;porównanie z&nbsp;tabelą poniżej.</p>
+  <h2>Podpis minisign</h2>
+  <pre>minisign -Vm danaco-too-0.1.3.apk -p danaco-too-minisign.pub</pre>
+  <p>Poprawny podpis kończy się komunikatem „Signature and comment signature verified” oraz komentarzem zaufanym z&nbsp;wersją i&nbsp;nazwą pliku. Program minisign jest dostępny dla Windows, macOS i&nbsp;Linuksa (<a href="https://jedisct1.github.io/minisign/">jedisct1.github.io/minisign</a>).</p>
+  <h2>Pliki bieżącego wydania</h2>
+  <table>
+    <thead><tr><th scope="col">Plik</th><th scope="col">Rodzaj</th><th scope="col">Rozmiar</th><th scope="col">SHA-256</th><th scope="col">Podpis</th></tr></thead>
+    <tbody id="tabela-sum"></tbody>
+  </table>
+  <h2>Podpisy platform</h2>
+  <ul>
+    <li>Android: plik APK jest dodatkowo podpisany kluczem wydania (schematy v2 i&nbsp;v3, certyfikat „CN=Danaco Too”).</li>
+    <li>Windows: instalator nie ma jeszcze podpisu Authenticode — integralność potwierdzają suma i&nbsp;podpis minisign.</li>
+    <li>Rozszerzenia i&nbsp;paczka web: integralność potwierdzają suma i&nbsp;podpis minisign.</li>
+  </ul>
+</main>
+<footer>© 2026 Danaco Holding Group Sp. z o.o. · Wersja <span data-wersja>0.1.3</span> · <a href="/releases/latest.json">manifest wydania</a></footer>
+</body>
+</html>
