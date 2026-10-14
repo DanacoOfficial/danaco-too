@@ -1,0 +1,82 @@
+// Podpisy żądań i wyzwań wg ADR-12 (Ed25519, WebCrypto). Klucz prywatny jest niewyeksportowywalny.
+import { doBase64, losowyNonce, sha256Hex, naHex } from './kodowanie.ts';
+
+export const PREFIKS_ZADANIA = 'DANACO-TOO-V1';
+export const PREFIKS_WS = 'DANACO-TOO-WS-V1';
+export const IDENTYFIKATOR_REJESTRACJI = 'register';
+
+export interface ParaKluczy {
+  prywatny: CryptoKey;
+  publiczny: CryptoKey;
+}
+
+export function obslugujeEd25519(): boolean {
+  return typeof crypto !== 'undefined' && !!crypto.subtle && typeof crypto.subtle.generateKey === 'function';
+}
+
+/** Generuje parę Ed25519; klucz prywatny nie podlega eksportowi (extractable = false). */
+export async function generujPare(): Promise<ParaKluczy> {
+  const para = (await crypto.subtle.generateKey({ name: 'Ed25519' }, false, ['sign', 'verify'])) as CryptoKeyPair;
+  return { prywatny: para.privateKey, publiczny: para.publicKey };
+}
+
+export async function kluczPublicznyBase64(publiczny: CryptoKey): Promise<string> {
+  return doBase64(await crypto.subtle.exportKey('raw', publiczny));
+}
+
+/** Krótki odcisk klucza publicznego (16 znaków hex) do porównania na urządzeniu i po stronie rdzenia. */
+export async function odcisk(publicznyBase64: string): Promise<string> {
+  const surowy = Uint8Array.from(atob(publicznyBase64), (c) => c.charCodeAt(0));
+  const skrot = await sha256Hex(surowy);
+  return skrot.slice(0, 16).replace(/(.{4})/g, '$1 ').trim();
+}
+
+export function tekstZadania(
+  metoda: string,
+  cel: string,
+  skrotCiala: string,
+  czas: number,
+  nonce: string,
+  deviceId: string,
+): string {
+  return [PREFIKS_ZADANIA, metoda.toUpperCase(), cel, skrotCiala, String(czas), nonce, deviceId].join('\n');
+}
+
+export function tekstWyzwania(nonce: string, deviceId: string): string {
+  return `${PREFIKS_WS}\n${nonce}\n${deviceId}`;
+}
+
+export async function podpisz(prywatny: CryptoKey, tekst: string): Promise<string> {
+  const podpis = await crypto.subtle.sign({ name: 'Ed25519' }, prywatny, new TextEncoder().encode(tekst));
+  return doBase64(podpis);
+}
+
+export interface NaglowkiPodpisu {
+  'X-Too-Device'?: string;
+  'X-Too-Timestamp': string;
+  'X-Too-Nonce': string;
+  'X-Too-Signature': string;
+}
+
+/** Nagłówki podpisu żądania; przy rejestracji deviceId = „register” i brak nagłówka X-Too-Device. */
+export async function naglowkiPodpisu(
+  prywatny: CryptoKey,
+  metoda: string,
+  cel: string,
+  cialo: string,
+  deviceId: string,
+  czas: number = Math.floor(Date.now() / 1000),
+  nonce: string = losowyNonce(),
+): Promise<NaglowkiPodpisu> {
+  const skrot = await sha256Hex(cialo);
+  const podpis = await podpisz(prywatny, tekstZadania(metoda, cel, skrot, czas, nonce, deviceId));
+  const naglowki: NaglowkiPodpisu = {
+    'X-Too-Timestamp': String(czas),
+    'X-Too-Nonce': nonce,
+    'X-Too-Signature': podpis,
+  };
+  if (deviceId !== IDENTYFIKATOR_REJESTRACJI) naglowki['X-Too-Device'] = deviceId;
+  return naglowki;
+}
+
+export { naHex };

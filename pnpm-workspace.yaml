@@ -1,5 +1,6 @@
 packages:
   - "apps/windows"
+  - "apps/web"
   - "apps/browser-extension"
   - "packages/typescript/*"
 allowBuilds:
