@@ -1,0 +1,105 @@
+package pl.danaco.too.client
+
+import java.time.Instant
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import pl.danaco.too.contract.ChatEndReason
+import pl.danaco.too.contract.EnvelopeStatus
+import kotlin.test.Test
+import kotlin.test.assertIs
+
+class EnvelopeCodecTest {
+
+    private val chunkJson = """
+        {"type":"chat.chunk","id":"3b9c1d0e-0000-4000-8000-000000000001","sessionId":"s1",
+         "payload":{"conversationId":"r1","index":2,"text":"dobry, "},
+         "status":"ok","timestamp":"2026-10-14T10:00:00.123Z","pole_przyszle":true}
+    """.trimIndent()
+
+    @Test
+    fun parsujePoprawnaKopertePrzyIgnorowaniuNieznanychPol() {
+        val envelope = EnvelopeCodec.parse(chunkJson).getOrThrow()
+        assertEquals("chat.chunk", envelope.type)
+        assertEquals("s1", envelope.sessionId)
+        assertEquals(EnvelopeStatus.OK, envelope.status)
+    }
+
+    @Test
+    fun rozpakowujeFragmentOdpowiedzi() {
+        val event = EnvelopeCodec.toEvent(EnvelopeCodec.parse(chunkJson).getOrThrow())
+        val chunk = assertIs<CoreEvent.Chunk>(event)
+        assertEquals("r1", chunk.conversationId)
+        assertEquals(2L, chunk.index)
+        assertEquals("dobry, ", chunk.text)
+    }
+
+    @Test
+    fun rozpakowujeZakonczenieOdpowiedzi() {
+        val text = """{"type":"chat.end","id":"e2","sessionId":"s1",
+            "payload":{"conversationId":"r1","reason":"interrupted","chunks":3},
+            "status":"ok","timestamp":"2026-10-14T10:00:01Z"}"""
+        val end = assertIs<CoreEvent.End>(EnvelopeCodec.toEvent(EnvelopeCodec.parse(text).getOrThrow()))
+        assertEquals(ChatEndReason.INTERRUPTED, end.reason)
+        assertEquals(3L, end.chunks)
+    }
+
+    @Test
+    fun kopertaBleduDajeZdarzenieFailure() {
+        val text = """{"type":"error","id":"e3","sessionId":"s1",
+            "payload":{"code":"E_RATE_LIMITED","message":"Zbyt wiele żądań."},
+            "status":"error","timestamp":"2026-10-14T10:00:02Z"}"""
+        val failure = assertIs<CoreEvent.Failure>(EnvelopeCodec.toEvent(EnvelopeCodec.parse(text).getOrThrow()))
+        assertEquals("E_RATE_LIMITED", failure.code)
+    }
+
+    @Test
+    fun nieznanyTypNieJestBledem() {
+        val text = """{"type":"memory.changed","id":"e4","sessionId":"s1","payload":{},"status":"ok","timestamp":"2026-10-14T10:00:03Z"}"""
+        val event = EnvelopeCodec.toEvent(EnvelopeCodec.parse(text).getOrThrow())
+        assertEquals(CoreEvent.Unknown("e4", "memory.changed"), event)
+    }
+
+    @Test
+    fun uszkodzonyLadunekDajeFailureZamiastWyjatku() {
+        val text = """{"type":"chat.chunk","id":"e5","sessionId":"s1","payload":{"x":1},"status":"ok","timestamp":"2026-10-14T10:00:04Z"}"""
+        assertIs<CoreEvent.Failure>(EnvelopeCodec.toEvent(EnvelopeCodec.parse(text).getOrThrow()))
+    }
+
+    @Test
+    fun odrzucaNieprawidlowyJsonIBrakPol() {
+        assertTrue(EnvelopeCodec.parse("to nie jest json").isFailure)
+        assertTrue(EnvelopeCodec.parse("""{"type":"chat.chunk"}""").isFailure)
+        assertTrue(
+            EnvelopeCodec.parse(
+                """{"type":"","id":"x","sessionId":"s","payload":{},"status":"ok","timestamp":"2026-10-14T10:00:04Z"}""",
+            ).isFailure,
+        )
+    }
+
+    @Test
+    fun odrzucaNieznanyStatus() {
+        val text = """{"type":"chat.chunk","id":"e6","sessionId":"s1","payload":{},"status":"dziwny","timestamp":"2026-10-14T10:00:04Z"}"""
+        assertTrue(EnvelopeCodec.parse(text).isFailure)
+    }
+
+    @Test
+    fun budujeKopertaWiadomosciIOdczytujeJaZPowrotem() {
+        val sent = EnvelopeCodec.chatMessage("s1", "r1", "Cześć", id = "m1", now = Instant.parse("2026-10-14T10:00:00Z"))
+        val text = EnvelopeCodec.encode(sent)
+        assertTrue(text.contains("\"type\":\"chat.message\""))
+        assertTrue(text.contains("\"timestamp\":\"2026-10-14T10:00:00Z\""))
+        val back = EnvelopeCodec.parse(text).getOrThrow()
+        assertEquals(sent, back)
+        assertEquals(JsonPrimitive("Cześć"), (back.payload as kotlinx.serialization.json.JsonObject)["text"])
+    }
+
+    @Test
+    fun budowaZDowolnymLadunkiem() {
+        val envelope = EnvelopeCodec.envelope("chat.message", "s1", buildJsonObject { put("a", 1) })
+        assertTrue(envelope.id.isNotBlank())
+        assertEquals(EnvelopeStatus.OK, envelope.status)
+    }
+}
