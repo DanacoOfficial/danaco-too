@@ -1,0 +1,132 @@
+package pl.danaco.too.service
+
+import android.app.Notification
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import pl.danaco.too.MainActivity
+import pl.danaco.too.R
+import pl.danaco.too.TooApplication
+import pl.danaco.too.client.ConnectionState
+import pl.danaco.too.notify.Channels
+
+/**
+ * Usługa pierwszoplanowa utrzymująca połączenie z rdzeniem, kolejkę SMS i nasłuch połączeń.
+ * Typ `remoteMessaging` (API 34+) — wymiana wiadomości między urządzeniami, bez limitu czasu typu `dataSync`;
+ * na czas rozmowy głosowej dołącza `microphone` (tylko gdy aplikacja jest na ekranie i ma zgodę).
+ */
+class CoreConnectionService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var voiceMode = false
+
+    override fun onCreate() {
+        super.onCreate()
+        val container = (application as TooApplication).container
+        Channels.create(this)
+        container.coordinator.start()
+        container.callMonitor.start()
+        scope.launch {
+            container.repository.connection.map { it.label() }.distinctUntilChanged().collect { label ->
+                startForegroundCompat(buildNotification(label))
+            }
+        }
+        scope.launch {
+            container.settings.settings.map { it.keepConnected }.distinctUntilChanged().collect { keep ->
+                if (!keep) stopSelf()
+            }
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_VOICE_ON -> voiceMode = true
+            ACTION_VOICE_OFF -> voiceMode = false
+        }
+        startForegroundCompat(buildNotification(null))
+        return START_STICKY
+    }
+
+    private fun startForegroundCompat(notification: Notification) {
+        var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING
+        val micGranted = ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (voiceMode && micGranted) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        runCatching { startForeground(NOTIFICATION_ID, notification, type) }
+    }
+
+    private var lastLabel: String = ""
+
+    private fun buildNotification(label: String?): Notification {
+        if (label != null) lastLabel = label
+        val open = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+        return NotificationCompat.Builder(this, Channels.SERVICE)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(getString(R.string.notif_service_title))
+            .setContentText(lastLabel.ifEmpty { getString(R.string.notif_service_connecting) })
+            .setContentIntent(open)
+            .setOngoing(true)
+            .setSilent(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .build()
+    }
+
+    private fun ConnectionState.label(): String = getString(
+        when (this) {
+            ConnectionState.Connected -> R.string.notif_service_connected
+            ConnectionState.Connecting -> R.string.notif_service_connecting
+            is ConnectionState.Reconnecting -> R.string.notif_service_reconnecting
+            ConnectionState.Disconnected -> R.string.notif_service_disconnected
+        },
+    )
+
+    override fun onDestroy() {
+        (application as TooApplication).container.callMonitor.stop()
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        const val NOTIFICATION_ID = 10
+        const val ACTION_VOICE_ON = "pl.danaco.too.action.VOICE_ON"
+        const val ACTION_VOICE_OFF = "pl.danaco.too.action.VOICE_OFF"
+
+        /** Uruchamia lub zatrzymuje usługę według ustawienia. Start spoza ekranu może zostać odrzucony przez system. */
+        fun sync(context: Context, keepConnected: Boolean, action: String? = null) {
+            val intent = Intent(context, CoreConnectionService::class.java).setAction(action)
+            if (keepConnected) {
+                runCatching { ContextCompat.startForegroundService(context, intent) }
+            } else {
+                context.stopService(intent)
+            }
+        }
+    }
+}
+
+/** Start usługi po restarcie telefonu i aktualizacji aplikacji (typ remoteMessaging jest dozwolony po BOOT_COMPLETED). */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val container = (context.applicationContext as TooApplication).container
+        if (container.settings.settings.value.keepConnected) CoreConnectionService.sync(context, true)
+    }
+}

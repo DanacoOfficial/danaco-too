@@ -1,0 +1,46 @@
+package pl.danaco.too.ui.memory
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import pl.danaco.too.domain.CoreRepository
+import pl.danaco.too.domain.MemoryEntry
+import pl.danaco.too.domain.MemoryKind
+
+sealed interface MemoryUiState {
+    data object Loading : MemoryUiState
+
+    data class Error(val message: String) : MemoryUiState
+
+    data class Ready(val entries: List<MemoryEntry>, val tab: MemoryKind) : MemoryUiState {
+        val visible: List<MemoryEntry> get() = entries.filter { it.kind == tab }
+    }
+}
+
+class MemoryViewModel(private val repository: CoreRepository) : ViewModel() {
+
+    private val _state = MutableStateFlow<MemoryUiState>(MemoryUiState.Loading)
+    val state: StateFlow<MemoryUiState> = _state.asStateFlow()
+
+    init {
+        load()
+    }
+
+    fun load() {
+        _state.value = MemoryUiState.Loading
+        viewModelScope.launch {
+            _state.value = repository.loadMemory().fold(
+                onSuccess = { MemoryUiState.Ready(it, MemoryKind.SHORT) },
+                onFailure = { MemoryUiState.Error(it.message ?: "Nieznany błąd") },
+            )
+        }
+    }
+
+    fun selectTab(kind: MemoryKind) {
+        val current = _state.value
+        if (current is MemoryUiState.Ready) _state.value = current.copy(tab = kind)
+    }
+}
