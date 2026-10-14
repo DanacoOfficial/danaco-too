@@ -47,6 +47,17 @@ DZIALANIA: dict[str, tuple[str, bool]] = {
     "audit.undo": ("change", False),
     "system.snapshot": ("read", False),
     "events.stream": ("read", False),
+    # faza C5b
+    "chat.cancel": ("change", False),
+    "usage.summary": ("read", False),
+    "memory.review_list": ("read", False),
+    "memory.review_confirm": ("change", False),
+    "agents.list": ("read", False),
+    "voice.stt": ("change", False),
+    "voice.tts": ("change", False),
+    # działania systemowe (wpisy audytu bez trasy HTTP)
+    "memory.review": ("read", False),
+    "memory.capture": ("change", False),
 }
 
 # Pola wyjścia modelu w trybie treści, które oznaczają próbę wywołania działania (PC1 §4.2).

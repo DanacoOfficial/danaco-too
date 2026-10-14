@@ -1,5 +1,5 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.2.0, hash 2f90c9746c8a087c.
+// Źródło: contracts/contract.json, contractVersion 0.2.0, hash 6b9d61a27644d79f.
 package pl.danaco.too.contract
 
 import kotlinx.serialization.KSerializer
@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonElement
 
 const val CONTRACT_VERSION: String = "0.2.0"
-const val CONTRACT_HASH: String = "2f90c9746c8a087c"
+const val CONTRACT_HASH: String = "6b9d61a27644d79f"
 
 /** Stan koperty. */
 @Serializable
@@ -676,7 +676,7 @@ data class SystemSnapshot(
 /** Powiadomienie dla klientów (bez treści wiadomości osób trzecich). */
 @Serializable
 data class Notification(
-    /** decision, job lub agent. */
+    /** decision, job, agent lub memory. */
     val kind: String,
     /** Tytuł powiadomienia. */
     val title: String,
@@ -718,6 +718,76 @@ data class ErrorPayload(
     val code: String,
     /** Opis po polsku, bez danych treści wiadomości. */
     val message: String
+)
+
+/** Wynik przerwania trwającej odpowiedzi modelu. */
+@Serializable
+data class ChatCancelled(
+    /** Identyfikator rozmowy. */
+    val conversationId: String,
+    /** Prawda: odpowiedź trwała i została przerwana (koniec strumienia: chat.end z powodem interrupted). */
+    val cancelled: Boolean
+)
+
+/** Zużycie i koszt modelu w okresie (z wyniku procesu modelu, bez treści). */
+@Serializable
+data class UsageSummary(
+    /** Długość okresu w dniach. */
+    val days: Long,
+    /** Liczba odpowiedzi modelu. */
+    val calls: Long,
+    /** Tokeny wejścia. */
+    val inputTokens: Long,
+    /** Tokeny wyjścia. */
+    val outputTokens: Long,
+    /** Tokeny odczytane z pamięci podręcznej. */
+    val cacheReadTokens: Long,
+    /** Tokeny zapisane do pamięci podręcznej. */
+    val cacheWriteTokens: Long,
+    /** Łączny koszt w USD. */
+    val costUsd: Double
+)
+
+/** Agenci w tle wskazanej sesji. */
+@Serializable
+data class AgentList(
+    /** Agenci sesji. */
+    val items: List<AgentInfo>
+)
+
+/** Wynik rozpoznawania mowy (pl-PL). */
+@Serializable
+data class VoiceTranscript(
+    /** Rozpoznany tekst. */
+    val text: String,
+    /** Język rozpoznawania. */
+    val language: String,
+    /** Liczba segmentów wyniku. */
+    val segments: Long,
+    /** Pewność pierwszego segmentu 0–1. */
+    val confidence: Double? = null
+)
+
+/** Żądanie syntezy mowy. */
+@Serializable
+data class VoiceSpeak(
+    /** Tekst do odczytania (do 4800 bajtów). */
+    val text: String,
+    /** Tempo mowy 0,25–2,0 (domyślnie 1,0). */
+    val speakingRate: Double? = null,
+    /** Nazwa głosu (domyślnie z konfiguracji rdzenia). */
+    val voice: String? = null
+)
+
+/** Dźwięk z syntezy mowy. */
+@Serializable
+data class VoiceAudio(
+    /** Dźwięk Ogg/Opus zakodowany w base64. */
+    val audio: String,
+    /** audio/ogg (kodek Opus). */
+    val mimeType: String,
+    /** Rozmiar dźwięku w bajtach przed kodowaniem. */
+    val bytes: Long
 )
 
 /** Zdarzenia kontraktu: typ → (kierunek, nazwa typu ładunku). */
@@ -767,6 +837,13 @@ object ContractEvents {
     const val AUTH_RESPONSE: String = "auth.response"
     const val STREAM_READY: String = "stream.ready"
     const val ERROR: String = "error"
+    const val CHAT_CANCEL: String = "chat.cancel"
+    const val USAGE_SUMMARY: String = "usage.summary"
+    const val MEMORY_REVIEW_LIST: String = "memory.review_list"
+    const val MEMORY_REVIEW_CONFIRM: String = "memory.review_confirm"
+    const val AGENTS_LIST: String = "agents.list"
+    const val VOICE_STT: String = "voice.stt"
+    const val VOICE_TTS: String = "voice.tts"
 }
 
 /** Opis błędu kontraktu. */
@@ -789,6 +866,7 @@ object ContractErrors {
         ContractError("E_EXTERNAL_ORIGIN_BLOCKED", 422, "Działanie zablokowane: polecenie pochodzi z treści zewnętrznej, która jest tylko danymi."),
         ContractError("E_MODEL_UNAVAILABLE", 503, "Model jest chwilowo niedostępny."),
         ContractError("E_AGENT_UNAVAILABLE", 503, "Agenci w tle są niedostępni lub odrzucili zlecenie."),
+        ContractError("E_VOICE_UNAVAILABLE", 503, "Usługa mowy jest niedostępna lub nie jest skonfigurowana."),
         ContractError("E_DATABASE_UNAVAILABLE", 503, "Baza danych rdzenia jest niedostępna."),
         ContractError("E_INTERNAL", 500, "Wewnętrzny błąd rdzenia; szczegóły w dzienniku technicznym.")
     )

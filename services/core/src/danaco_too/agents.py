@@ -40,6 +40,8 @@ class AgentAdapter(Protocol):
 
     async def active_count(self, session: str) -> int: ...
 
+    async def list(self, session: str) -> list[dict[str, Any]]: ...
+
 
 def opis_agenta(dane: dict[str, Any], session: str, ignored: list[str] | None = None) -> dict[str, Any]:
     """Normalizuje stan agenta z `agenci_w_tle` (klucze polskie) do AgentInfo."""
@@ -121,6 +123,11 @@ class BackgroundAgentsAdapter:
     async def stop(self, session: str, number: int) -> dict[str, Any]:
         modul = self._zaladuj()
         return opis_agenta(await asyncio.to_thread(self._wywolaj, modul.zatrzymaj, session, number), session)
+
+    async def list(self, session: str) -> list[dict[str, Any]]:
+        modul = self._zaladuj()
+        agenci = await asyncio.to_thread(self._wywolaj, modul.agenci_sesji, session)
+        return [opis_agenta(a, session) for a in agenci]
 
     async def active_count(self, session: str) -> int:
         modul = self._zaladuj()

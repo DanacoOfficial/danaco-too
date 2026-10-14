@@ -1,8 +1,8 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.2.0, hash 2f90c9746c8a087c.
+// Źródło: contracts/contract.json, contractVersion 0.2.0, hash 6b9d61a27644d79f.
 
 export const CONTRACT_VERSION = '0.2.0';
-export const CONTRACT_HASH = '2f90c9746c8a087c';
+export const CONTRACT_HASH = '6b9d61a27644d79f';
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [klucz: string]: JsonValue };
 
@@ -614,7 +614,7 @@ export interface SystemSnapshot {
 
 /** Powiadomienie dla klientów (bez treści wiadomości osób trzecich). */
 export interface Notification {
-  /** decision, job lub agent. */
+  /** decision, job, agent lub memory. */
   kind: string;
   /** Tytuł powiadomienia. */
   title: string;
@@ -652,6 +652,70 @@ export interface ErrorPayload {
   code: string;
   /** Opis po polsku, bez danych treści wiadomości. */
   message: string;
+}
+
+/** Wynik przerwania trwającej odpowiedzi modelu. */
+export interface ChatCancelled {
+  /** Identyfikator rozmowy. */
+  conversationId: string;
+  /** Prawda: odpowiedź trwała i została przerwana (koniec strumienia: chat.end z powodem interrupted). */
+  cancelled: boolean;
+}
+
+/** Zużycie i koszt modelu w okresie (z wyniku procesu modelu, bez treści). */
+export interface UsageSummary {
+  /** Długość okresu w dniach. */
+  days: number;
+  /** Liczba odpowiedzi modelu. */
+  calls: number;
+  /** Tokeny wejścia. */
+  inputTokens: number;
+  /** Tokeny wyjścia. */
+  outputTokens: number;
+  /** Tokeny odczytane z pamięci podręcznej. */
+  cacheReadTokens: number;
+  /** Tokeny zapisane do pamięci podręcznej. */
+  cacheWriteTokens: number;
+  /** Łączny koszt w USD. */
+  costUsd: number;
+}
+
+/** Agenci w tle wskazanej sesji. */
+export interface AgentList {
+  /** Agenci sesji. */
+  items: AgentInfo[];
+}
+
+/** Wynik rozpoznawania mowy (pl-PL). */
+export interface VoiceTranscript {
+  /** Rozpoznany tekst. */
+  text: string;
+  /** Język rozpoznawania. */
+  language: string;
+  /** Liczba segmentów wyniku. */
+  segments: number;
+  /** Pewność pierwszego segmentu 0–1. */
+  confidence?: number;
+}
+
+/** Żądanie syntezy mowy. */
+export interface VoiceSpeak {
+  /** Tekst do odczytania (do 4800 bajtów). */
+  text: string;
+  /** Tempo mowy 0,25–2,0 (domyślnie 1,0). */
+  speakingRate?: number;
+  /** Nazwa głosu (domyślnie z konfiguracji rdzenia). */
+  voice?: string;
+}
+
+/** Dźwięk z syntezy mowy. */
+export interface VoiceAudio {
+  /** Dźwięk Ogg/Opus zakodowany w base64. */
+  audio: string;
+  /** audio/ogg (kodek Opus). */
+  mimeType: string;
+  /** Rozmiar dźwięku w bajtach przed kodowaniem. */
+  bytes: number;
 }
 
 /** Zdarzenia: typ → ładunek. */
@@ -701,6 +765,13 @@ export interface EventPayloads {
   'auth.response': AuthResponse;
   'stream.ready': StreamReady;
   'error': ErrorPayload;
+  'chat.cancel': Empty;
+  'usage.summary': Empty;
+  'memory.review_list': Empty;
+  'memory.review_confirm': Empty;
+  'agents.list': Empty;
+  'voice.stt': Empty;
+  'voice.tts': VoiceSpeak;
 }
 export type EventType = keyof EventPayloads;
 
@@ -750,6 +821,13 @@ export const EVENT_DIRECTIONS: Record<EventType, 'client_to_core' | 'core_to_cli
   'auth.response': 'client_to_core',
   'stream.ready': 'core_to_client',
   'error': 'core_to_client',
+  'chat.cancel': 'client_to_core',
+  'usage.summary': 'client_to_core',
+  'memory.review_list': 'client_to_core',
+  'memory.review_confirm': 'client_to_core',
+  'agents.list': 'client_to_core',
+  'voice.stt': 'client_to_core',
+  'voice.tts': 'client_to_core',
 };
 
 export const ERRORS = {
@@ -768,6 +846,7 @@ export const ERRORS = {
   E_EXTERNAL_ORIGIN_BLOCKED: { httpStatus: 422, message: "Działanie zablokowane: polecenie pochodzi z treści zewnętrznej, która jest tylko danymi." },
   E_MODEL_UNAVAILABLE: { httpStatus: 503, message: "Model jest chwilowo niedostępny." },
   E_AGENT_UNAVAILABLE: { httpStatus: 503, message: "Agenci w tle są niedostępni lub odrzucili zlecenie." },
+  E_VOICE_UNAVAILABLE: { httpStatus: 503, message: "Usługa mowy jest niedostępna lub nie jest skonfigurowana." },
   E_DATABASE_UNAVAILABLE: { httpStatus: 503, message: "Baza danych rdzenia jest niedostępna." },
   E_INTERNAL: { httpStatus: 500, message: "Wewnętrzny błąd rdzenia; szczegóły w dzienniku technicznym." },
 } as const;

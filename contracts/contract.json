@@ -519,7 +519,7 @@
       "name": "Notification",
       "description": "Powiadomienie dla klientów (bez treści wiadomości osób trzecich).",
       "fields": [
-        { "name": "kind", "type": "string", "required": true, "description": "decision, job lub agent." },
+        { "name": "kind", "type": "string", "required": true, "description": "decision, job, agent lub memory." },
         { "name": "title", "type": "string", "required": true, "description": "Tytuł powiadomienia." },
         { "name": "refId", "type": "string", "required": false, "description": "Identyfikator powiązanego zasobu." }
       ]
@@ -554,6 +554,62 @@
       "fields": [
         { "name": "code", "type": "string", "required": true, "description": "Kod błędu z sekcji errors." },
         { "name": "message", "type": "string", "required": true, "description": "Opis po polsku, bez danych treści wiadomości." }
+      ]
+    },
+    {
+      "name": "ChatCancelled",
+      "description": "Wynik przerwania trwającej odpowiedzi modelu.",
+      "fields": [
+        { "name": "conversationId", "type": "string", "required": true, "description": "Identyfikator rozmowy." },
+        { "name": "cancelled", "type": "bool", "required": true, "description": "Prawda: odpowiedź trwała i została przerwana (koniec strumienia: chat.end z powodem interrupted)." }
+      ]
+    },
+    {
+      "name": "UsageSummary",
+      "description": "Zużycie i koszt modelu w okresie (z wyniku procesu modelu, bez treści).",
+      "fields": [
+        { "name": "days", "type": "int", "required": true, "description": "Długość okresu w dniach." },
+        { "name": "calls", "type": "int", "required": true, "description": "Liczba odpowiedzi modelu." },
+        { "name": "inputTokens", "type": "int", "required": true, "description": "Tokeny wejścia." },
+        { "name": "outputTokens", "type": "int", "required": true, "description": "Tokeny wyjścia." },
+        { "name": "cacheReadTokens", "type": "int", "required": true, "description": "Tokeny odczytane z pamięci podręcznej." },
+        { "name": "cacheWriteTokens", "type": "int", "required": true, "description": "Tokeny zapisane do pamięci podręcznej." },
+        { "name": "costUsd", "type": "number", "required": true, "description": "Łączny koszt w USD." }
+      ]
+    },
+    {
+      "name": "AgentList",
+      "description": "Agenci w tle wskazanej sesji.",
+      "fields": [
+        { "name": "items", "type": "array:type:AgentInfo", "required": true, "description": "Agenci sesji." }
+      ]
+    },
+    {
+      "name": "VoiceTranscript",
+      "description": "Wynik rozpoznawania mowy (pl-PL).",
+      "fields": [
+        { "name": "text", "type": "string", "required": true, "description": "Rozpoznany tekst." },
+        { "name": "language", "type": "string", "required": true, "description": "Język rozpoznawania." },
+        { "name": "segments", "type": "int", "required": true, "description": "Liczba segmentów wyniku." },
+        { "name": "confidence", "type": "number", "required": false, "description": "Pewność pierwszego segmentu 0–1." }
+      ]
+    },
+    {
+      "name": "VoiceSpeak",
+      "description": "Żądanie syntezy mowy.",
+      "fields": [
+        { "name": "text", "type": "string", "required": true, "description": "Tekst do odczytania (do 4800 bajtów)." },
+        { "name": "speakingRate", "type": "number", "required": false, "description": "Tempo mowy 0,25–2,0 (domyślnie 1,0)." },
+        { "name": "voice", "type": "string", "required": false, "description": "Nazwa głosu (domyślnie z konfiguracji rdzenia)." }
+      ]
+    },
+    {
+      "name": "VoiceAudio",
+      "description": "Dźwięk z syntezy mowy.",
+      "fields": [
+        { "name": "audio", "type": "string", "required": true, "description": "Dźwięk Ogg/Opus zakodowany w base64." },
+        { "name": "mimeType", "type": "string", "required": true, "description": "audio/ogg (kodek Opus)." },
+        { "name": "bytes", "type": "int", "required": true, "description": "Rozmiar dźwięku w bajtach przed kodowaniem." }
       ]
     }
   ],
@@ -602,7 +658,14 @@
     { "type": "auth.challenge", "direction": "core_to_client", "payload": "AuthChallenge", "description": "Wyzwanie uwierzytelniające gniazdo (przy otwarciu i co 15 minut)." },
     { "type": "auth.response", "direction": "client_to_core", "payload": "AuthResponse", "description": "Odpowiedź na wyzwanie: podpis kluczem urządzenia i opcjonalnie lastEventId." },
     { "type": "stream.ready", "direction": "core_to_client", "payload": "StreamReady", "description": "Gniazdo uwierzytelnione; od tej chwili płyną zdarzenia." },
-    { "type": "error", "direction": "core_to_client", "payload": "ErrorPayload", "description": "Błąd; koperta ma status error." }
+    { "type": "error", "direction": "core_to_client", "payload": "ErrorPayload", "description": "Błąd; koperta ma status error." },
+    { "type": "chat.cancel", "direction": "client_to_core", "payload": "Empty", "response": "ChatCancelled", "route": "POST /api/rozmowy/{id}/przerwij", "description": "Przerwanie trwającej odpowiedzi modelu (proces modelu jest kończony)." },
+    { "type": "usage.summary", "direction": "client_to_core", "payload": "Empty", "response": "UsageSummary", "route": "GET /api/koszt", "description": "Zużycie i koszt modelu (parametr dni, domyślnie 30)." },
+    { "type": "memory.review_list", "direction": "client_to_core", "payload": "Empty", "response": "MemoryList", "route": "GET /api/pamiec/przeglad", "description": "Wpisy pamięci długoterminowej do przeglądu (bez zmiany od 90 dni)." },
+    { "type": "memory.review_confirm", "direction": "client_to_core", "payload": "Empty", "response": "MemoryItem", "route": "POST /api/pamiec/{id}/potwierdz", "description": "Potwierdzenie wpisu w przeglądzie (odnawia termin o 90 dni)." },
+    { "type": "agents.list", "direction": "client_to_core", "payload": "Empty", "response": "AgentList", "route": "GET /api/agenci", "description": "Lista agentów w tle sesji (parametr sesja, domyślnie sesja rdzenia)." },
+    { "type": "voice.stt", "direction": "client_to_core", "payload": "Empty", "response": "VoiceTranscript", "route": "POST /api/glos/rozpoznaj", "description": "Rozpoznawanie mowy: ciało = strumień audio (parametry kodek=OGG_OPUS|WEBM_OPUS|LINEAR16, czestotliwosc)." },
+    { "type": "voice.tts", "direction": "client_to_core", "payload": "VoiceSpeak", "response": "VoiceAudio", "route": "POST /api/glos/mow", "description": "Synteza mowy: tekst na dźwięk Opus." }
   ],
   "errors": [
     { "code": "E_BAD_REQUEST", "httpStatus": 400, "message": "Nieprawidłowe żądanie: brakuje wymaganych pól lub mają zły format." },
@@ -620,6 +683,7 @@
     { "code": "E_EXTERNAL_ORIGIN_BLOCKED", "httpStatus": 422, "message": "Działanie zablokowane: polecenie pochodzi z treści zewnętrznej, która jest tylko danymi." },
     { "code": "E_MODEL_UNAVAILABLE", "httpStatus": 503, "message": "Model jest chwilowo niedostępny." },
     { "code": "E_AGENT_UNAVAILABLE", "httpStatus": 503, "message": "Agenci w tle są niedostępni lub odrzucili zlecenie." },
+    { "code": "E_VOICE_UNAVAILABLE", "httpStatus": 503, "message": "Usługa mowy jest niedostępna lub nie jest skonfigurowana." },
     { "code": "E_DATABASE_UNAVAILABLE", "httpStatus": 503, "message": "Baza danych rdzenia jest niedostępna." },
     { "code": "E_INTERNAL", "httpStatus": 500, "message": "Wewnętrzny błąd rdzenia; szczegóły w dzienniku technicznym." }
   ]

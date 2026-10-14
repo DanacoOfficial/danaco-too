@@ -91,6 +91,14 @@ class Config:
     model_label: str = "voice"
     model_timeout_s: float = 120.0
     code_cli_program: str = "danaco-code-cli"
+    memory_capture_turns: bool = True  # po zakończonej turze rozmowy zapis krótkotrwałego wpisu pamięci (z osadzeniem)
+    # głos (ADR-9): usługa mowy Google przez REST z kluczem API; klucz tylko z pliku, nigdy w dzienniku
+    speech_mode: str = "off"  # off | google
+    google_speech_key_file: str = "/etc/danaco/secrets/danaco-too/google-speech.json"
+    stt_language: str = "pl-PL"
+    tts_voice: str = ""  # pusta = domyślny głos języka; np. pl-PL-Wavenet-E
+    speech_timeout_s: float = 30.0
+    speech_max_audio_bytes: int = 10_000_000
     # agenci w tle
     agents_mode: str = "off"  # off | background
     agents_module_dir: str = "/danaco-server/danaco-config/danaco-mcp-programs-config"
@@ -193,6 +201,8 @@ def _sprawdz(konfiguracja: Config) -> None:
         raise ValueError("embedder: none | hash | http")
     if konfiguracja.model_mode not in {"off", "cli"}:
         raise ValueError("model_mode: off | cli")
+    if konfiguracja.speech_mode not in {"off", "google"}:
+        raise ValueError("speech_mode: off | google")
     if konfiguracja.agents_mode not in {"off", "background"}:
         raise ValueError("agents_mode: off | background")
     if konfiguracja.nonce_ttl_s < 2 * konfiguracja.signature_window_s:

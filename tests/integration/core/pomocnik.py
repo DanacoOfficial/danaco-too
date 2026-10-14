@@ -148,6 +148,9 @@ class MockAgentow:
         self.agenci[(session, number)]["state"] = "zatrzymany"
         return dict(self.agenci[(session, number)])
 
+    async def list(self, session: str) -> list[dict[str, Any]]:
+        return [dict(a) for (s, _), a in sorted(self.agenci.items()) if s == session]
+
     async def active_count(self, session: str) -> int:
         return sum(1 for (s, _), a in self.agenci.items() if s == session and a["state"] == "pracuje")
 
@@ -155,7 +158,9 @@ class MockAgentow:
 class Srodowisko:
     """Pełna aplikacja z bazą próbną, mockiem modelu i mockiem agentów, obsługiwana klientem testowym Starlette."""
 
-    def __init__(self, scenariusz: str = "powitanie", embedder: str = "hash", agenci: bool = True, **zmiany: Any) -> None:
+    def __init__(self, scenariusz: str = "powitanie", embedder: str = "hash", agenci: bool = True, mowa: Any = None,
+                 **zmiany: Any) -> None:  # fmt: skip
+        self.mowa = mowa
         self.baza = BazaTestowa(embedder=embedder, **zmiany)
         self.scenariusz = scenariusz
         self.agenci = MockAgentow() if agenci else None
@@ -167,7 +172,7 @@ class Srodowisko:
         self.brama = PrzelaczanaBrama(config, self.scenariusz) if model_mode == "on" else None
 
         async def fabryka(cfg: Config):
-            return await zbuduj_uslugi(cfg, brama_modelu=self.brama, adapter_agentow=self.agenci)
+            return await zbuduj_uslugi(cfg, brama_modelu=self.brama, adapter_agentow=self.agenci, mowa=self.mowa)
 
         self.app = utworz_aplikacje(config, fabryka)
         self.klient = TestClient(self.app)

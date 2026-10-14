@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import asyncpg
@@ -50,6 +51,10 @@ class ConversationService:
         self.brama = brama
         self._blokady: dict[str, asyncio.Lock] = {}
         self._zadania: set[asyncio.Task[None]] = set()
+        self._biezace: dict[str, asyncio.Task[None]] = {}  # rozmowa → zadanie trwającej tury (do przerwania)
+        self._przerwane: set[str] = set()
+        # wywoływane po zakończonej turze: (conversation_id, tekst użytkownika, odpowiedź); błąd nie psuje tury
+        self.po_turze: Callable[[str, str, str], Awaitable[None]] | None = None
 
     # --- rozmowy i historia ---------------------------------------------------------------------------------
 
@@ -105,8 +110,19 @@ class ConversationService:
         await self.pula.execute("UPDATE conversations SET updated_at = now() WHERE id = $1", id_rozmowy)
         zadanie = asyncio.create_task(self._tura(str(id_rozmowy), tresc, client_id, device_id))
         self._zadania.add(zadanie)
+        self._biezace[str(id_rozmowy)] = zadanie
+        zadanie.add_done_callback(lambda z, k=str(id_rozmowy): self._biezace.pop(k, None) if self._biezace.get(k) is z else None)
         zadanie.add_done_callback(self._zadania.discard)
         return wiersz, False
+
+    def cancel(self, conversation_id: str) -> bool:
+        """Przerywa trwającą turę rozmowy (proces modelu jest zabijany); zwraca False, gdy żadna nie trwa."""
+        zadanie = self._biezace.get(conversation_id)
+        if zadanie is None or zadanie.done() or conversation_id in self._przerwane:
+            return False
+        self._przerwane.add(conversation_id)
+        zadanie.cancel()
+        return True
 
     async def wait_idle(self) -> None:
         """Czeka na zakończenie trwających tur (testy i zamykanie usługi)."""
@@ -126,7 +142,19 @@ class ConversationService:
             try:
                 await self._wykonaj_ture(conversation_id, prompt, client_id, device_id)
             except asyncio.CancelledError:
-                raise
+                if conversation_id not in self._przerwane:
+                    raise  # zamknięcie usługi
+                # przerwanie poza pętlą strumienia (np. przed startem procesu modelu): zamknij odpowiedź jak wyżej
+                self._przerwane.discard(conversation_id)
+                task = asyncio.current_task()
+                if task is not None:
+                    task.uncancel()
+                await self.audyt.record(f"device:{device_id}", "model.call", "change", "interrupted",
+                                        params={"place": self.konfiguracja.model_place, "chunks": 0},
+                                        conversation_id=conversation_id)  # fmt: skip
+                self.hub.publish("chat.end", conversation_id,
+                                 {"conversationId": conversation_id, "reason": "interrupted", "chunks": 0},
+                                 correlation_id=client_id)  # fmt: skip
             except Exception:  # noqa: BLE001 - tura w tle nie może przerwać usługi; błąd trafia do klienta i audytu
                 dziennik.exception("błąd tury rozmowy", extra={"conversation": conversation_id})
                 self._blad(conversation_id, client_id, "E_INTERNAL")
@@ -174,6 +202,14 @@ class ConversationService:
                     odrzucono = str(zdarzenie.data.get("reason"))
                 elif zdarzenie.kind == "result":
                     wynik = zdarzenie.data
+        except asyncio.CancelledError:
+            if conversation_id not in self._przerwane:
+                raise  # zamknięcie usługi, nie decyzja użytkownika
+            self._przerwane.discard(conversation_id)
+            task = asyncio.current_task()
+            if task is not None:
+                task.uncancel()
+            powod = "interrupted"
         except ModelPolicyError:
             kod_bledu, powod = "E_MODEL_UNAVAILABLE", "failed"
             odrzucono = "tools_available"
@@ -185,7 +221,7 @@ class ConversationService:
             kod_bledu, powod = "E_EXTERNAL_ORIGIN_BLOCKED", "failed"
 
         tekst = "".join(fragmenty)
-        status = "complete" if powod == "complete" else "failed"
+        status = {"complete": "complete", "interrupted": "interrupted"}.get(powod, "failed")
         id_wiadomosci = None
         if tekst or kod_bledu is None:
             wiersz = await self.pula.fetchrow(
@@ -210,7 +246,7 @@ class ConversationService:
         # audyt wywołania modelu: lista narzędzi z inicjalizacji (dowód: tools == []), bez treści
         await self.audyt.record(
             f"device:{device_id}", "model.call", "change",
-            "ok" if kod_bledu is None else f"error:{kod_bledu}",
+            "interrupted" if powod == "interrupted" else ("ok" if kod_bledu is None else f"error:{kod_bledu}"),
             params={
                 "place": self.konfiguracja.model_place, "label": self.konfiguracja.model_label,
                 "tools": narzedzia_audyt, "chunks": indeks, "rejected": odrzucono,
@@ -219,6 +255,11 @@ class ConversationService:
         )  # fmt: skip
         if kod_bledu:
             self._blad(conversation_id, client_id, kod_bledu)
+        if powod == "complete" and tekst and self.po_turze is not None:
+            try:
+                await self.po_turze(conversation_id, prompt, tekst)
+            except Exception:  # noqa: BLE001 - zapis do pamięci nie może zepsuć odpowiedzi
+                dziennik.warning("zapis tury do pamięci nie powiódł się", extra={"conversation": conversation_id})
         self.hub.publish(
             "chat.end", conversation_id, {"conversationId": conversation_id, "reason": powod, "chunks": indeks},
             correlation_id=client_id,
