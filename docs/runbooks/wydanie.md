@@ -25,8 +25,8 @@ roota. Hasła są czytane z plików do zmiennych środowiska procesu potomnego (
 Kopie zapasowe kluczy: utratę keystore'a Androida powoduje niemożność aktualizacji zainstalowanych aplikacji (inny certyfikat) — trzeba go objąć kopią
 administratora (poza repozytorium i poza danaco-server).
 
-`rsign` (rsign2 0.6.7, minisign w Rust; ten sam format kluczy i podpisów co `minisign`): `/danaco-nexus/danaco-cache/rsign2/bin/rsign`;
-odtworzenie: `cargo install rsign2 --root /danaco-nexus/danaco-cache/rsign2`.
+`rsign` (rsign2 0.6.7, minisign w Rust; ten sam format kluczy i podpisów co `minisign`): `/danaco-nexus/danaco-cache/build/rsign2/bin/rsign` (inna ścieżka: zmienna `DANACO_TOO_RSIGN`; bez obu — `rsign` z PATH);
+odtworzenie: `cargo install rsign2 --version 0.6.7 --locked --root /danaco-nexus/danaco-cache/build/rsign2`.
 
 ## Wersja
 

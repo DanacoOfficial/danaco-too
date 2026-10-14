@@ -13,8 +13,13 @@ KEYSTORE_HASLA="${DANACO_TOO_KEYSTORE_HASLA:-$SEKRETY/android-keystore/android-k
 KLUCZ_AKTUALIZACJI="${DANACO_TOO_KLUCZ_AKTUALIZACJI:-$SEKRETY/updater-signing.key}"
 HASLO_AKTUALIZACJI="${DANACO_TOO_HASLO_AKTUALIZACJI:-$SEKRETY/updater-signing.pass}"
 KLUCZ_PUBLICZNY="${DANACO_TOO_KLUCZ_PUBLICZNY:-$SEKRETY/updater-signing.pub}"
-# `rsign` (rsign2 0.6.7) to minisign w Rust: ten sam format kluczy i podpisów (`cargo install rsign2 --root <katalog>`).
-RSIGN="${DANACO_TOO_RSIGN:-/danaco-nexus/danaco-cache/rsign2/bin/rsign}"
+# `rsign` (rsign2 0.6.7) to minisign w Rust: ten sam format kluczy i podpisów. Kolejność: DANACO_TOO_RSIGN → katalog budów
+# nexusa (układ E5: /danaco-nexus/danaco-cache/build/rsign2) → rsign w PATH. Odtworzenie:
+# cargo install rsign2 --version 0.6.7 --locked --root /danaco-nexus/danaco-cache/build/rsign2
+RSIGN_DOMYSLNY="/danaco-nexus/danaco-cache/build/rsign2/bin/rsign"
+if [ -n "${DANACO_TOO_RSIGN:-}" ]; then RSIGN="$DANACO_TOO_RSIGN"
+elif [ -x "$RSIGN_DOMYSLNY" ]; then RSIGN="$RSIGN_DOMYSLNY"
+else RSIGN="$(command -v rsign 2>/dev/null || printf '%s' "$RSIGN_DOMYSLNY")"; fi
 ALIAS_KEYSTORE="danaco-too"
 
 # Katalog wytworów: <WYNIK>/<wersja>/ (poza repozytorium: artifacts/ jest w .gitignore).
@@ -45,7 +50,7 @@ wymagaj_odczytu() { # plik — czy konto budowy może odczytać plik z sekretami
 podpisz_minisign() { # plik [komentarz zaufany] -> plik.minisig
   local plik="$1" komentarz="${2:-}"
   wymagaj_odczytu "$KLUCZ_AKTUALIZACJI"; wymagaj_odczytu "$HASLO_AKTUALIZACJI"
-  [ -x "$RSIGN" ] || blad "brak $RSIGN (cargo install rsign2 --root $(dirname "$(dirname "$RSIGN")"))"
+  [ -x "$RSIGN" ] || blad "brak $RSIGN (cargo install rsign2 --version 0.6.7 --locked --root $(dirname "$(dirname "$RSIGN")"))"
   local args=(sign -p "$KLUCZ_PUBLICZNY" -s "$KLUCZ_AKTUALIZACJI" -x "$plik.minisig")
   [ -z "$komentarz" ] || args+=(-t "$komentarz")
   python3 -I "$KORZEN/tools/release/rsign-haslo.py" "$HASLO_AKTUALIZACJI" 1 -- "$RSIGN" "${args[@]}" "$plik" > /dev/null 2>&1 \
