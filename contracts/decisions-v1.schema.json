@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://too.danaco-group.pl/contracts/decisions-v1.schema.json",
+  "title": "Eksport decyzji sesji administracyjnych (work-decisions) — wersja 1",
+  "description": "KOPIA ROBOCZA. Źródło kontraktu: PA-polecenia.md §A4.3 (część A, hook work-mode) i PC1-architektura.md §3.1; docelowy plik: hooks/work-mode/contracts/decisions-v1.schema.json w danaco-config (w chwili kopiowania nie istniał). Po jego opublikowaniu ten plik zastąpić kopią bajt w bajt. Zmiany kontraktu tylko addytywne (pole version); rdzeń Danaco Too ignoruje nieznane pola i tylko czyta. Ścieżka eksportu: /danaco-server/danaco-cache/system/work-decisions/<konto>-<sesja8>.json (zapis atomowy przez konto sesji, plik 0640).",
+  "type": "object",
+  "required": ["version", "updated_at", "session", "pending", "resolved_recent"],
+  "properties": {
+    "version": { "const": 1 },
+    "updated_at": { "type": "string", "format": "date-time", "description": "ISO UTC" },
+    "session": {
+      "type": "object",
+      "required": ["id", "account", "place", "title", "status"],
+      "properties": {
+        "id": { "type": "string", "description": "UUID sesji" },
+        "account": { "type": "string", "description": "konto sesji, np. admin" },
+        "place": { "type": "string", "description": "miejsce (konfiguracja) sesji" },
+        "title": { "type": "string" },
+        "status": { "type": "string", "description": "np. aktywna, czeka-na-decyzje, przerwana-limitem" }
+      }
+    },
+    "pending": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "title", "summary", "irreversible", "options", "created_at"],
+        "properties": {
+          "id": { "type": "string", "description": "np. p3 (punkt planu), e1, l1, p1, w1, s1 (sprawy bez punktu)" },
+          "kind": {
+            "type": "string",
+            "enum": ["plan", "point-acceptance", "point-escalated", "verifier-unavailable", "supervisor-question", "supervisor-escalation", "limit", "loop"]
+          },
+          "point_nr": { "type": ["integer", "null"] },
+          "title": { "type": "string" },
+          "summary": { "type": "string", "maxLength": 300, "description": "po redakcji sekretów, bez treści transkryptu" },
+          "irreversible": { "type": "boolean" },
+          "options": { "type": "array", "items": { "type": "string" }, "description": "np. accept, reject" },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "resolved_recent": {
+      "type": "array",
+      "maxItems": 20,
+      "description": "ostatnie 20 rozstrzygniętych; kształt elementu poza id nie jest sztywny (rdzeń wymaga tylko id)",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "type": "string" },
+          "title": { "type": "string" },
+          "resolution": { "type": "string", "description": "np. accepted, rejected" },
+          "resolved_at": { "type": "string", "format": "date-time" }
+        }
+      }
+    }
+  }
+}

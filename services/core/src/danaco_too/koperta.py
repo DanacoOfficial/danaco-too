@@ -7,6 +7,11 @@ from datetime import UTC, datetime
 from typing import Any
 
 
+def znacznik_czasu() -> str:
+    """Bieżący czas RFC 3339 w UTC z milisekundami (pole timestamp koperty)."""
+    return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
 def nowa_koperta(
     typ: str, session_id: str, payload: Any, status: str = "ok", id_: str | None = None
 ) -> dict[str, Any]:
@@ -19,6 +24,6 @@ def nowa_koperta(
         "sessionId": session_id,
         "payload": payload,
         "status": status,
-        "timestamp": datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+        "timestamp": znacznik_czasu(),
     }
     return Envelope.from_dict(dane).to_dict()

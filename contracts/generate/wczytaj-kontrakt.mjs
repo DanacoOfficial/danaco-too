@@ -46,6 +46,18 @@ export function zweryfikujKontrakt(kontrakt) {
   }
   for (const zdarzenie of kontrakt.events) {
     if (!nazwyTypow.has(zdarzenie.payload)) problemy.push(`zdarzenie ${zdarzenie.type}: brak typu ${zdarzenie.payload}`);
+    // Pola opcjonalne opisujące trasę HTTP: response (typ odpowiedzi) i route ("METODA /ścieżka").
+    if (zdarzenie.response !== undefined && !nazwyTypow.has(zdarzenie.response)) {
+      problemy.push(`zdarzenie ${zdarzenie.type}: brak typu odpowiedzi ${zdarzenie.response}`);
+    }
+    if (zdarzenie.route !== undefined && !/^(GET|POST|PUT|PATCH|DELETE) \/api\/\S*$/.test(zdarzenie.route)) {
+      problemy.push(`zdarzenie ${zdarzenie.type}: zła trasa ${zdarzenie.route}`);
+    }
+  }
+  const typyZdarzen = new Set();
+  for (const zdarzenie of kontrakt.events) {
+    if (typyZdarzen.has(zdarzenie.type)) problemy.push(`powtórzony typ zdarzenia ${zdarzenie.type}`);
+    typyZdarzen.add(zdarzenie.type);
   }
   const kody = new Set();
   for (const blad of kontrakt.errors) {

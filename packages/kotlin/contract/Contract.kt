@@ -1,5 +1,5 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.1.0, hash 021de346d018d97e.
+// Źródło: contracts/contract.json, contractVersion 0.2.0, hash 2f90c9746c8a087c.
 package pl.danaco.too.contract
 
 import kotlinx.serialization.KSerializer
@@ -12,8 +12,8 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonElement
 
-const val CONTRACT_VERSION: String = "0.1.0"
-const val CONTRACT_HASH: String = "021de346d018d97e"
+const val CONTRACT_VERSION: String = "0.2.0"
+const val CONTRACT_HASH: String = "2f90c9746c8a087c"
 
 /** Stan koperty. */
 @Serializable
@@ -97,6 +97,36 @@ enum class ChatEndReason(val value: String) {
     @SerialName("failed") FAILED("failed");
 }
 
+/** Rodzaj wpisu pamięci (ADR-7). */
+@Serializable
+enum class MemoryKind(val value: String) {
+    /** Pamięć krótkoterminowa. */
+    @SerialName("short_term") SHORT_TERM("short_term"),
+    /** Pamięć długoterminowa (przegląd co 90 dni). */
+    @SerialName("long_term") LONG_TERM("long_term"),
+    /** Pamięć procesowa (reguły i nawyki). */
+    @SerialName("process") PROCESS("process");
+}
+
+/** Stan zadania w kolejce (ADR-8). */
+@Serializable
+enum class JobState(val value: String) {
+    /** Czeka na zatwierdzenie Danaco Official. */
+    @SerialName("pending_approval") PENDING_APPROVAL("pending_approval"),
+    /** W kolejce do wykonania (po opóźnieniu run_at). */
+    @SerialName("queued") QUEUED("queued"),
+    /** Wykonywane przez workera. */
+    @SerialName("running") RUNNING("running"),
+    /** Wykonane. */
+    @SerialName("done") DONE("done"),
+    /** Zakończone błędem bez ponowień. */
+    @SerialName("failed") FAILED("failed"),
+    /** Wyczerpane próby — na liście odłożonych. */
+    @SerialName("deferred") DEFERRED("deferred"),
+    /** Odrzucone przez użytkownika. */
+    @SerialName("rejected") REJECTED("rejected");
+}
+
 /** Koperta każdego komunikatu sterowania (WebSocket i HTTP/SSE). */
 @Serializable
 data class Envelope(
@@ -104,17 +134,25 @@ data class Envelope(
     val type: String,
     /** Unikalny identyfikator komunikatu (UUID); klucz idempotencji. */
     val id: String,
-    /** Identyfikator sesji rozmowy lub połączenia. */
+    /** Identyfikator sesji rozmowy lub połączenia; dla zdarzeń ogólnych: system. */
     val sessionId: String,
     /** Ładunek zależny od type; kształt opisuje sekcja events. */
     val payload: JsonElement,
     /** Stan komunikatu. */
     val status: EnvelopeStatus,
     /** Czas nadania, RFC 3339 w UTC. */
-    val timestamp: String
+    val timestamp: String,
+    /** Numer zdarzenia nadawany wyłącznie przez rdzeń; rosnący; podstawa wznowienia (lastEventId). */
+    val seq: Long? = null,
+    /** Identyfikator koperty polecenia, na które odpowiada zdarzenie. */
+    val correlationId: String? = null
 )
 
-/** Żądanie rejestracji urządzenia kodem jednorazowym (ADR-12). */
+/** Pusty ładunek (żądanie lub odpowiedź bez pól). */
+@Serializable
+class Empty
+
+/** Żądanie rejestracji urządzenia kodem jednorazowym (ADR-12). Żądanie musi być podpisane rejestrowanym kluczem (dowód posiadania). */
 @Serializable
 data class DeviceRegistration(
     /** Kod jednorazowy, 10 znaków. */
@@ -123,13 +161,13 @@ data class DeviceRegistration(
     val deviceName: String,
     /** Rodzaj urządzenia. */
     val deviceType: DeviceType,
-    /** Klucz publiczny urządzenia (Base64). */
+    /** Klucz publiczny Ed25519 urządzenia (32 bajty, Base64). */
     val publicKey: String,
     /** Łańcuch atestacji klucza (Base64), jeśli platforma go udostępnia. */
     val attestation: List<String>? = null
 )
 
-/** Odpowiedź rdzenia na udaną rejestrację. */
+/** Odpowiedź rdzenia na udaną rejestrację lub odświeżenie klucza. */
 @Serializable
 data class DeviceRegistered(
     /** Identyfikator urządzenia nadany przez rdzeń. */
@@ -140,13 +178,132 @@ data class DeviceRegistered(
     val contractVersion: String
 )
 
+/** Kod rejestracji nowego urządzenia (wyświetlany raz; w bazie tylko skrót). */
+@Serializable
+data class PairingCodeCreated(
+    /** Kod jednorazowy, 10 znaków. */
+    val code: String,
+    /** Wygaśnięcie kodu (10 minut). */
+    val expiresAt: String
+)
+
+/** Odświeżenie klucza urządzenia: żądanie podpisane starym kluczem, dowód posiadania nowego w polu proof. */
+@Serializable
+data class KeyRotation(
+    /** Nowy klucz publiczny Ed25519 (Base64). */
+    val newPublicKey: String,
+    /** Podpis nowym kluczem nad tekstem DANACO-TOO-KEY-V1, deviceId i newPublicKey rozdzielonymi znakiem nowego wiersza (Base64). */
+    val proof: String
+)
+
+/** Wpis rejestru urządzeń (bez klucza publicznego). */
+@Serializable
+data class DeviceInfo(
+    /** Identyfikator urządzenia. */
+    val deviceId: String,
+    /** Nazwa urządzenia. */
+    val name: String,
+    /** Rodzaj urządzenia. */
+    val deviceType: DeviceType,
+    /** Poziom zaufania. */
+    val level: DeviceLevel,
+    /** Czas rejestracji. */
+    val createdAt: String,
+    /** Ostatnie podpisane żądanie. */
+    val lastSeen: String? = null,
+    /** Czas odwołania; brak = aktywne. */
+    val revokedAt: String? = null
+)
+
+/** Lista urządzeń. */
+@Serializable
+data class DeviceList(
+    /** Urządzenia. */
+    val items: List<DeviceInfo>
+)
+
+/** Założenie rozmowy. */
+@Serializable
+data class ConversationCreate(
+    /** Tytuł rozmowy. */
+    val title: String? = null
+)
+
+/** Rozmowa. */
+@Serializable
+data class ConversationInfo(
+    /** Identyfikator rozmowy. */
+    val conversationId: String,
+    /** Tytuł rozmowy. */
+    val title: String? = null,
+    /** Czas założenia. */
+    val createdAt: String,
+    /** Czas ostatniej zmiany. */
+    val updatedAt: String
+)
+
+/** Lista rozmów (od najnowszej). */
+@Serializable
+data class ConversationList(
+    /** Rozmowy. */
+    val items: List<ConversationInfo>
+)
+
 /** Wiadomość użytkownika w rozmowie. */
 @Serializable
 data class ChatUserMessage(
     /** Identyfikator rozmowy. */
     val conversationId: String,
-    /** Treść wiadomości (nie trafia do dziennika technicznego). */
+    /** Treść wiadomości (nie trafia do dziennika technicznego ani audytowego). */
     val text: String
+)
+
+/** Ciało POST /api/rozmowy/{id}/wiadomosci (identyfikator rozmowy jest w ścieżce). */
+@Serializable
+data class SendMessage(
+    /** Treść wiadomości (nie trafia do dziennika technicznego ani audytowego). */
+    val text: String,
+    /** Klucz idempotencji klienta; ponowienie z tym samym kluczem nie uruchamia drugiej odpowiedzi. */
+    val clientId: String? = null
+)
+
+/** Potwierdzenie przyjęcia wiadomości; odpowiedź przychodzi strumieniem zdarzeń chat.chunk i chat.end. */
+@Serializable
+data class MessageAccepted(
+    /** Identyfikator rozmowy. */
+    val conversationId: String,
+    /** Identyfikator zapisanej wiadomości. */
+    val messageId: String,
+    /** Prawda, gdy ta sama koperta (id) była już przyjęta; odpowiedź nie jest generowana drugi raz. */
+    val duplicate: Boolean
+)
+
+/** Wiadomość z historii rozmowy. */
+@Serializable
+data class MessageInfo(
+    /** Identyfikator wiadomości. */
+    val messageId: String,
+    /** Kolejny numer wiadomości w bazie (rosnący); kursor stronicowania. */
+    val seq: Long,
+    /** user, assistant lub system. */
+    val role: String,
+    /** Treść wiadomości. */
+    val text: String,
+    /** complete, interrupted lub failed. */
+    val status: String,
+    /** Czas zapisu. */
+    val createdAt: String
+)
+
+/** Historia rozmowy (rosnąco po seq). */
+@Serializable
+data class MessageList(
+    /** Identyfikator rozmowy. */
+    val conversationId: String,
+    /** Wiadomości. */
+    val items: List<MessageInfo>,
+    /** Prawda, gdy są dalsze wiadomości po ostatniej zwróconej. */
+    val hasMore: Boolean
 )
 
 /** Fragment odpowiedzi strumieniowej. */
@@ -171,6 +328,389 @@ data class ChatEnd(
     val chunks: Long
 )
 
+/** Zapis wpisu pamięci (osadzenie liczy rdzeń lokalnie). */
+@Serializable
+data class MemoryWrite(
+    /** Rodzaj pamięci. */
+    val kind: MemoryKind,
+    /** Treść wpisu. */
+    val text: String,
+    /** Źródło wpisu (domyślnie user). */
+    val source: String? = null,
+    /** Pewność 0–1 (domyślnie 1). */
+    val confidence: Double? = null,
+    /** Klasa retencji (domyślnie zależna od rodzaju). */
+    val retentionClass: String? = null
+)
+
+/** Zmiana wpisu pamięci; pominięte pola zostają bez zmian. */
+@Serializable
+data class MemoryUpdate(
+    /** Nowa treść (osadzenie jest liczone ponownie). */
+    val text: String? = null,
+    /** Nowa pewność 0–1. */
+    val confidence: Double? = null,
+    /** Nowy rodzaj. */
+    val kind: MemoryKind? = null
+)
+
+/** Wpis pamięci. */
+@Serializable
+data class MemoryItem(
+    /** Identyfikator wpisu. */
+    val id: String,
+    /** Rodzaj pamięci. */
+    val kind: MemoryKind,
+    /** Treść wpisu. */
+    val text: String,
+    /** Źródło wpisu. */
+    val source: String,
+    /** Pewność 0–1. */
+    val confidence: Double,
+    /** Czas zapisu. */
+    val createdAt: String,
+    /** Odległość kosinusowa od zapytania (tylko w wyszukiwaniu; mniejsza = bliżej). */
+    val distance: Double? = null
+)
+
+/** Wynik wyszukiwania lub listy pamięci. */
+@Serializable
+data class MemoryList(
+    /** Wpisy od najtrafniejszego. */
+    val items: List<MemoryItem>,
+    /** semantic (indeks pgvector) albo text (zapas bez osadzeń). */
+    val mode: String
+)
+
+/** Wynik usunięcia wpisu pamięci. */
+@Serializable
+data class MemoryDeleted(
+    /** Identyfikator wpisu. */
+    val id: String,
+    /** Prawda: usunięcie twarde (bez cofnięcia). */
+    val hard: Boolean,
+    /** Identyfikator wpisu audytu do cofnięcia w ciągu 7 dni (audit.undo). */
+    val undoAuditId: Long? = null
+)
+
+/** Nowe zadanie kolejki. */
+@Serializable
+data class JobCreate(
+    /** Rodzaj zadania (obsługiwany przez workera). */
+    val kind: String,
+    /** Krótki opis bez treści wiadomości. */
+    val title: String? = null,
+    /** Prawda: zadanie czeka na zatwierdzenie (domyślnie fałsz). */
+    val requiresApproval: Boolean? = null,
+    /** Opóźnienie wykonania (od zatwierdzenia lub od utworzenia). */
+    val delaySeconds: Long? = null,
+    /** Parametry zadania. */
+    val payload: JsonElement? = null,
+    /** Liczba prób (domyślnie 5). */
+    val maxAttempts: Long? = null
+)
+
+/** Zadanie kolejki. */
+@Serializable
+data class JobInfo(
+    /** Numer zadania. */
+    val id: Long,
+    /** Rodzaj zadania. */
+    val kind: String,
+    /** Krótki opis. */
+    val title: String? = null,
+    /** Stan zadania. */
+    val state: JobState,
+    /** Najwcześniejszy czas wykonania. */
+    val runAt: String,
+    /** Liczba wykonanych prób. */
+    val attempts: Long,
+    /** Dozwolona liczba prób. */
+    val maxAttempts: Long,
+    /** Czas utworzenia. */
+    val createdAt: String
+)
+
+/** Lista zadań kolejki (od najnowszego). */
+@Serializable
+data class JobList(
+    /** Zadania. */
+    val items: List<JobInfo>
+)
+
+/** Decyzja oczekująca lub rozstrzygnięta (lustro eksportu decyzji sesji administracyjnych). */
+@Serializable
+data class DecisionInfo(
+    /** Identyfikator w postaci konto-sesja8:id decyzji. */
+    val id: String,
+    /** Rodzaj decyzji z eksportu (np. plan, point-acceptance, limit). */
+    val kind: String,
+    /** Tytuł. */
+    val title: String,
+    /** Streszczenie ≤ 300 znaków po redakcji sekretów. */
+    val summary: String,
+    /** pending, resolved lub withdrawn. */
+    val state: String,
+    /** Numer punktu planu. */
+    val pointNr: Long? = null,
+    /** Prawda: rozstrzygnięcie nieodwracalne (krytyczne). */
+    val irreversible: Boolean,
+    /** Konto sesji administracyjnej. */
+    val account: String? = null,
+    /** Miejsce (konfiguracja) sesji. */
+    val place: String? = null,
+    /** Tytuł sesji. */
+    val sessionTitle: String? = null,
+    /** Kiedy rdzeń po raz pierwszy zobaczył decyzję. */
+    val firstSeenAt: String
+)
+
+/** Lista decyzji (oczekujące najpierw). */
+@Serializable
+data class DecisionList(
+    /** Decyzje. */
+    val items: List<DecisionInfo>
+)
+
+/** Wskazanie sesji, w której rozstrzyga się decyzję (wersja 1 eksportu: rdzeń tylko powiadamia i pokazuje). */
+@Serializable
+data class DecisionShown(
+    /** Identyfikator decyzji. */
+    val id: String,
+    /** Konto sesji. */
+    val account: String? = null,
+    /** Identyfikator sesji. */
+    val sessionId: String? = null,
+    /** Miejsce sesji. */
+    val place: String? = null,
+    /** Numer punktu. */
+    val pointNr: Long? = null,
+    /** Polecenie do wpisania w oknie sesji (nadzor-akceptuj lub nadzor-odrzuc). */
+    val instruction: String
+)
+
+/** Zlecenie agenta w tle (z eksportu work-orders). */
+@Serializable
+data class OrderInfo(
+    /** Identyfikator zlecenia. */
+    val id: String,
+    /** Sesja zlecająca. */
+    val sessionId: String? = null,
+    /** Konto sesji. */
+    val account: String? = null,
+    /** Rola agenta. */
+    val role: String? = null,
+    /** Stan zlecenia (wartości OrderState lub z eksportu). */
+    val state: String,
+    /** Tytuł. */
+    val title: String? = null,
+    /** Dotychczasowy koszt w USD. */
+    val costUsd: Double? = null
+)
+
+/** Lista zleceń. */
+@Serializable
+data class OrderList(
+    /** Zlecenia. */
+    val items: List<OrderInfo>
+)
+
+/** Uruchomienie agenta w tle (jedna lista parametrów wg części A §A4.13). */
+@Serializable
+data class AgentStart(
+    /** Sesja zlecająca (domyślnie sesja rdzenia). */
+    val sessionId: String? = null,
+    /** Typ agenta (ogolny, planowanie, rozpoznanie, weryfikator, wykonawca). */
+    val agentType: String,
+    /** Pełne zadanie dla agenta (nie trafia do dziennika audytowego). */
+    val task: String,
+    /** Krótki opis. */
+    val description: String? = null,
+    /** Etykieta modelu. */
+    val model: String? = null,
+    /** Rola w zespole. */
+    val role: String? = null,
+    /** Effort modelu. */
+    val effort: String? = null,
+    /** Limit tur. */
+    val maxTurns: Long? = null,
+    /** Budżet w USD. */
+    val budgetUsd: Double? = null,
+    /** Ścieżki dozwolone do zapisu. */
+    val writeScope: List<String>? = null,
+    /** Drzewo robocze agenta. */
+    val worktree: String? = null
+)
+
+/** Wiadomość do agenta w tle. */
+@Serializable
+data class AgentMessage(
+    /** Treść wiadomości (nie trafia do dziennika audytowego). */
+    val text: String
+)
+
+/** Stan agenta w tle. */
+@Serializable
+data class AgentInfo(
+    /** Sesja zlecająca. */
+    val sessionId: String,
+    /** Numer agenta w sesji. */
+    val number: Long,
+    /** Stan agenta. */
+    val state: String,
+    /** Typ agenta. */
+    val agentType: String? = null,
+    /** Dotychczasowy koszt. */
+    val costUsd: Double? = null,
+    /** Parametry pominięte, bo adapter agentów ich jeszcze nie obsługuje. */
+    val ignoredParams: List<String>? = null
+)
+
+/** Ustawienie autonomii kategorii (kategoria * = poziom domyślny). */
+@Serializable
+data class AutonomySetting(
+    /** Kategoria. */
+    val category: String,
+    /** Ustawiony poziom. */
+    val level: AutonomyLevel,
+    /** Najwyższy dozwolony poziom; 0 = kategoria wyłączona w kodzie. */
+    val lockedMaxLevel: Long,
+    /** Opis kategorii. */
+    val description: String
+)
+
+/** Ustawienia autonomii. */
+@Serializable
+data class AutonomyList(
+    /** Poziom domyślny. */
+    val defaultLevel: AutonomyLevel,
+    /** Ustawienia kategorii. */
+    val items: List<AutonomySetting>
+)
+
+/** Zmiana poziomu autonomii kategorii. */
+@Serializable
+data class AutonomyUpdate(
+    /** Nowy poziom; 3 wymaga potwierdzenia biometrycznego (działanie krytyczne). */
+    val level: AutonomyLevel
+)
+
+/** Wpis dziennika audytowego (bez treści). */
+@Serializable
+data class AuditEntry(
+    /** Numer wpisu. */
+    val id: Long,
+    /** Czas. */
+    val ts: String,
+    /** device:id, admin:nazwa, rule:id lub system. */
+    val actor: String,
+    /** command, content lub system. */
+    val plane: String,
+    /** obszar.czynnosc. */
+    val action: String,
+    /** read, change lub critical. */
+    val level: String,
+    /** Skutek działania. */
+    val result: String,
+    /** Rozmowa, której dotyczy wpis. */
+    val conversationId: String? = null,
+    /** Prawda, gdy wpis ma token cofnięcia i nie został cofnięty. */
+    val undoable: Boolean
+)
+
+/** Wpisy dziennika audytowego (od najnowszego). */
+@Serializable
+data class AuditList(
+    /** Wpisy. */
+    val items: List<AuditEntry>
+)
+
+/** Wyzwanie uwierzytelniające gniazdo WebSocket (ADR-12); odpowiedź to podpis nonce kluczem urządzenia. */
+@Serializable
+data class AuthChallenge(
+    /** Jednorazowa wartość do podpisania. */
+    val nonce: String,
+    /** Czas na odpowiedź. */
+    val expiresInSeconds: Long
+)
+
+/** Odpowiedź na wyzwanie: podpis Ed25519 nad tekstem DANACO-TOO-WS-V1, nonce i deviceId rozdzielonymi znakiem nowego wiersza. */
+@Serializable
+data class AuthResponse(
+    /** Identyfikator urządzenia. */
+    val deviceId: String,
+    /** Podpis (Base64). */
+    val signature: String,
+    /** Ostatni odebrany seq — rdzeń wznawia od następnego zdarzenia. */
+    val lastEventId: Long? = null
+)
+
+/** Gniazdo uwierzytelnione; strumień zdarzeń rozpoczęty. */
+@Serializable
+data class StreamReady(
+    /** Identyfikator urządzenia. */
+    val deviceId: String,
+    /** Wersja kontraktu rdzenia. */
+    val contractVersion: String,
+    /** Aktualny numer zdarzenia rdzenia. */
+    val lastSeq: Long,
+    /** Prawda, gdy rdzeń odtwarza zaległe zdarzenia od lastEventId. */
+    val resumed: Boolean
+)
+
+/** Stan rdzenia: odpowiedź na brak możliwości wznowienia (E_RESUME_GAP) i na żądanie stanu. */
+@Serializable
+data class SystemSnapshot(
+    /** Aktualny numer zdarzenia. */
+    val lastSeq: Long,
+    /** Decyzje oczekujące. */
+    val pendingDecisions: Long,
+    /** Zadania czekające na zatwierdzenie. */
+    val pendingJobs: Long,
+    /** Agenci pracujący. */
+    val activeAgents: Long,
+    /** Liczba rozmów. */
+    val conversations: Long
+)
+
+/** Powiadomienie dla klientów (bez treści wiadomości osób trzecich). */
+@Serializable
+data class Notification(
+    /** decision, job lub agent. */
+    val kind: String,
+    /** Tytuł powiadomienia. */
+    val title: String,
+    /** Identyfikator powiązanego zasobu. */
+    val refId: String? = null
+)
+
+/** Zmiana stanu zadania kolejki. */
+@Serializable
+data class QueueChanged(
+    /** Numer zadania. */
+    val jobId: Long,
+    /** Nowy stan. */
+    val state: JobState
+)
+
+/** Sygnał żywotności połączenia (co 10 s; nie jest buforowany do wznowienia). */
+@Serializable
+data class Heartbeat(
+    /** Czas rdzenia. */
+    val time: String
+)
+
+/** Odpowiedź punktu zdrowia (bez danych wrażliwych, dostępna bez podpisu). */
+@Serializable
+data class HealthStatus(
+    /** ok, gdy proces rdzenia działa. */
+    val status: String,
+    /** Wersja rdzenia. */
+    val version: String,
+    /** Skrót commita wydania. */
+    val sha: String
+)
+
 /** Ładunek koperty o statusie error (bez danych treści). */
 @Serializable
 data class ErrorPayload(
@@ -184,9 +724,48 @@ data class ErrorPayload(
 object ContractEvents {
     const val DEVICE_REGISTER: String = "device.register"
     const val DEVICE_REGISTERED: String = "device.registered"
+    const val DEVICE_PAIR_START: String = "device.pair_start"
+    const val DEVICE_LIST: String = "device.list"
+    const val DEVICE_KEY_ROTATE: String = "device.key_rotate"
+    const val DEVICE_REVOKE: String = "device.revoke"
+    const val CONVERSATION_CREATE: String = "conversation.create"
+    const val CONVERSATION_LIST: String = "conversation.list"
+    const val CONVERSATION_HISTORY: String = "conversation.history"
+    const val CONVERSATION_SEND: String = "conversation.send"
     const val CHAT_MESSAGE: String = "chat.message"
     const val CHAT_CHUNK: String = "chat.chunk"
     const val CHAT_END: String = "chat.end"
+    const val MEMORY_WRITE: String = "memory.write"
+    const val MEMORY_UPDATE: String = "memory.update"
+    const val MEMORY_SEARCH: String = "memory.search"
+    const val MEMORY_DELETE: String = "memory.delete"
+    const val QUEUE_LIST: String = "queue.list"
+    const val QUEUE_ENQUEUE: String = "queue.enqueue"
+    const val QUEUE_APPROVE: String = "queue.approve"
+    const val QUEUE_REJECT: String = "queue.reject"
+    const val QUEUE_CHANGED: String = "queue.changed"
+    const val DECISIONS_LIST: String = "decisions.list"
+    const val DECISIONS_SHOW: String = "decisions.show"
+    const val DECISIONS_REFRESH: String = "decisions.refresh"
+    const val DECISIONS_PENDING: String = "decisions.pending"
+    const val ORDERS_LIST: String = "orders.list"
+    const val AGENTS_START: String = "agents.start"
+    const val AGENTS_STATUS: String = "agents.status"
+    const val AGENTS_MESSAGE: String = "agents.message"
+    const val AGENTS_STOP: String = "agents.stop"
+    const val AGENTS_STATE: String = "agents.state"
+    const val NOTIFY_CREATED: String = "notify.created"
+    const val AUTONOMY_LIST: String = "autonomy.list"
+    const val AUTONOMY_UPDATE: String = "autonomy.update"
+    const val AUDIT_LIST: String = "audit.list"
+    const val AUDIT_UNDO: String = "audit.undo"
+    const val SYSTEM_SNAPSHOT: String = "system.snapshot"
+    const val SYSTEM_HEARTBEAT: String = "system.heartbeat"
+    const val SYSTEM_HEALTH: String = "system.health"
+    const val STREAM_OPEN: String = "stream.open"
+    const val AUTH_CHALLENGE: String = "auth.challenge"
+    const val AUTH_RESPONSE: String = "auth.response"
+    const val STREAM_READY: String = "stream.ready"
     const val ERROR: String = "error"
 }
 
@@ -199,6 +778,7 @@ object ContractErrors {
         ContractError("E_UNAUTHORIZED", 401, "Brak ważnego podpisu urządzenia albo urządzenie nie jest zarejestrowane."),
         ContractError("E_FORBIDDEN", 403, "Działanie niedozwolone na poziomie tego urządzenia lub wymaga potwierdzenia."),
         ContractError("E_NOT_FOUND", 404, "Nie znaleziono żądanego zasobu."),
+        ContractError("E_CONFLICT", 409, "Działanie niemożliwe w obecnym stanie zasobu."),
         ContractError("E_PAIRING_CODE_INVALID", 403, "Kod rejestracji jest nieprawidłowy lub został już użyty."),
         ContractError("E_PAIRING_CODE_EXPIRED", 403, "Kod rejestracji wygasł (ważność 10 minut)."),
         ContractError("E_DEVICE_REVOKED", 403, "Urządzenie zostało odwołane; zarejestruj je ponownie."),
@@ -208,6 +788,8 @@ object ContractErrors {
         ContractError("E_RATE_LIMITED", 429, "Zbyt wiele żądań; spróbuj ponownie za chwilę."),
         ContractError("E_EXTERNAL_ORIGIN_BLOCKED", 422, "Działanie zablokowane: polecenie pochodzi z treści zewnętrznej, która jest tylko danymi."),
         ContractError("E_MODEL_UNAVAILABLE", 503, "Model jest chwilowo niedostępny."),
+        ContractError("E_AGENT_UNAVAILABLE", 503, "Agenci w tle są niedostępni lub odrzucili zlecenie."),
+        ContractError("E_DATABASE_UNAVAILABLE", 503, "Baza danych rdzenia jest niedostępna."),
         ContractError("E_INTERNAL", 500, "Wewnętrzny błąd rdzenia; szczegóły w dzienniku technicznym.")
     )
 

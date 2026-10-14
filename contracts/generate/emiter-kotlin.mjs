@@ -63,6 +63,11 @@ export function emitujKotlin(kontrakt, hash) {
   const klasa = (nazwa, opis, pola) => {
     w.push(kdoc(opis));
     w.push('@Serializable');
+    if (pola.length === 0) {
+      // data class wymaga co najmniej jednego parametru — typ pusty jest zwykłą klasą
+      w.push(`class ${nazwa}\n`);
+      return;
+    }
     w.push(`data class ${nazwa}(`);
     w.push(
       pola

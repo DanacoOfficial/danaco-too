@@ -1,6 +1,6 @@
 """WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
 
-Źródło: contracts/contract.json, contractVersion 0.1.0, hash 021de346d018d97e.
+Źródło: contracts/contract.json, contractVersion 0.2.0, hash 2f90c9746c8a087c.
 Atrybuty mają nazwy pól JSON (camelCase), dzięki czemu to_dict/from_dict nie tłumaczą nazw.
 """
 
@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from enum import Enum, IntEnum
 from typing import Any
 
-CONTRACT_VERSION = "0.1.0"
-CONTRACT_HASH = "021de346d018d97e"
+CONTRACT_VERSION = "0.2.0"
+CONTRACT_HASH = "2f90c9746c8a087c"
 
 class ContractValidationError(ValueError):
     """Dane nie spełniają kontraktu (bez treści wiadomości w komunikacie)."""
@@ -121,16 +121,44 @@ class ChatEndReason(str, Enum):
         return self.value
 
 
+class MemoryKind(str, Enum):
+    """Rodzaj wpisu pamięci (ADR-7)."""
+
+    SHORT_TERM = "short_term"  # Pamięć krótkoterminowa.
+    LONG_TERM = "long_term"  # Pamięć długoterminowa (przegląd co 90 dni).
+    PROCESS = "process"  # Pamięć procesowa (reguły i nawyki).
+
+    def __str__(self) -> str:
+        return self.value
+
+
+class JobState(str, Enum):
+    """Stan zadania w kolejce (ADR-8)."""
+
+    PENDING_APPROVAL = "pending_approval"  # Czeka na zatwierdzenie Danaco Official.
+    QUEUED = "queued"  # W kolejce do wykonania (po opóźnieniu run_at).
+    RUNNING = "running"  # Wykonywane przez workera.
+    DONE = "done"  # Wykonane.
+    FAILED = "failed"  # Zakończone błędem bez ponowień.
+    DEFERRED = "deferred"  # Wyczerpane próby — na liście odłożonych.
+    REJECTED = "rejected"  # Odrzucone przez użytkownika.
+
+    def __str__(self) -> str:
+        return self.value
+
+
 @dataclass
 class Envelope:
     """Koperta każdego komunikatu sterowania (WebSocket i HTTP/SSE)."""
 
     type: str  # Typ zdarzenia w postaci obszar.czynnosc, np. chat.message.
     id: str  # Unikalny identyfikator komunikatu (UUID); klucz idempotencji.
-    sessionId: str  # Identyfikator sesji rozmowy lub połączenia.
+    sessionId: str  # Identyfikator sesji rozmowy lub połączenia; dla zdarzeń ogólnych: system.
     payload: Any  # Ładunek zależny od type; kształt opisuje sekcja events.
     status: EnvelopeStatus  # Stan komunikatu.
     timestamp: str  # Czas nadania, RFC 3339 w UTC.
+    seq: int | None = None  # Numer zdarzenia nadawany wyłącznie przez rdzeń; rosnący; podstawa wznowienia (lastEventId).
+    correlationId: str | None = None  # Identyfikator koperty polecenia, na które odpowiada zdarzenie.
 
     @classmethod
     def from_dict(cls, dane: Any) -> Envelope:
@@ -142,6 +170,8 @@ class Envelope:
             payload=dane["payload"],
             status=EnvelopeStatus(dane["status"]),
             timestamp=_jako_str(dane["timestamp"]),
+            seq=(_jako_int(dane["seq"]) if dane.get("seq") is not None else None),
+            correlationId=(_jako_str(dane["correlationId"]) if dane.get("correlationId") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -152,17 +182,37 @@ class Envelope:
         wynik["payload"] = self.payload
         wynik["status"] = self.status.value
         wynik["timestamp"] = self.timestamp
+        if self.seq is not None:
+            wynik["seq"] = self.seq
+        if self.correlationId is not None:
+            wynik["correlationId"] = self.correlationId
+        return wynik
+
+
+@dataclass
+class Empty:
+    """Pusty ładunek (żądanie lub odpowiedź bez pól)."""
+
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> Empty:
+        _wymagane(dane, (), "Empty")
+        return cls(
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
         return wynik
 
 
 @dataclass
 class DeviceRegistration:
-    """Żądanie rejestracji urządzenia kodem jednorazowym (ADR-12)."""
+    """Żądanie rejestracji urządzenia kodem jednorazowym (ADR-12). Żądanie musi być podpisane rejestrowanym kluczem (dowód posiadania)."""
 
     pairingCode: str  # Kod jednorazowy, 10 znaków.
     deviceName: str  # Nazwa urządzenia nadana przez użytkownika.
     deviceType: DeviceType  # Rodzaj urządzenia.
-    publicKey: str  # Klucz publiczny urządzenia (Base64).
+    publicKey: str  # Klucz publiczny Ed25519 urządzenia (32 bajty, Base64).
     attestation: list[str] | None = None  # Łańcuch atestacji klucza (Base64), jeśli platforma go udostępnia.
 
     @classmethod
@@ -189,7 +239,7 @@ class DeviceRegistration:
 
 @dataclass
 class DeviceRegistered:
-    """Odpowiedź rdzenia na udaną rejestrację."""
+    """Odpowiedź rdzenia na udaną rejestrację lub odświeżenie klucza."""
 
     deviceId: str  # Identyfikator urządzenia nadany przez rdzeń.
     level: DeviceLevel  # Poziom zaufania urządzenia.
@@ -213,11 +263,181 @@ class DeviceRegistered:
 
 
 @dataclass
+class PairingCodeCreated:
+    """Kod rejestracji nowego urządzenia (wyświetlany raz; w bazie tylko skrót)."""
+
+    code: str  # Kod jednorazowy, 10 znaków.
+    expiresAt: str  # Wygaśnięcie kodu (10 minut).
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> PairingCodeCreated:
+        _wymagane(dane, ("code", "expiresAt"), "PairingCodeCreated")
+        return cls(
+            code=_jako_str(dane["code"]),
+            expiresAt=_jako_str(dane["expiresAt"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["code"] = self.code
+        wynik["expiresAt"] = self.expiresAt
+        return wynik
+
+
+@dataclass
+class KeyRotation:
+    """Odświeżenie klucza urządzenia: żądanie podpisane starym kluczem, dowód posiadania nowego w polu proof."""
+
+    newPublicKey: str  # Nowy klucz publiczny Ed25519 (Base64).
+    proof: str  # Podpis nowym kluczem nad tekstem DANACO-TOO-KEY-V1, deviceId i newPublicKey rozdzielonymi znakiem nowego wiersza (Base64).
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> KeyRotation:
+        _wymagane(dane, ("newPublicKey", "proof"), "KeyRotation")
+        return cls(
+            newPublicKey=_jako_str(dane["newPublicKey"]),
+            proof=_jako_str(dane["proof"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["newPublicKey"] = self.newPublicKey
+        wynik["proof"] = self.proof
+        return wynik
+
+
+@dataclass
+class DeviceInfo:
+    """Wpis rejestru urządzeń (bez klucza publicznego)."""
+
+    deviceId: str  # Identyfikator urządzenia.
+    name: str  # Nazwa urządzenia.
+    deviceType: DeviceType  # Rodzaj urządzenia.
+    level: DeviceLevel  # Poziom zaufania.
+    createdAt: str  # Czas rejestracji.
+    lastSeen: str | None = None  # Ostatnie podpisane żądanie.
+    revokedAt: str | None = None  # Czas odwołania; brak = aktywne.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> DeviceInfo:
+        _wymagane(dane, ("deviceId", "name", "deviceType", "level", "createdAt"), "DeviceInfo")
+        return cls(
+            deviceId=_jako_str(dane["deviceId"]),
+            name=_jako_str(dane["name"]),
+            deviceType=DeviceType(dane["deviceType"]),
+            level=DeviceLevel(dane["level"]),
+            createdAt=_jako_str(dane["createdAt"]),
+            lastSeen=(_jako_str(dane["lastSeen"]) if dane.get("lastSeen") is not None else None),
+            revokedAt=(_jako_str(dane["revokedAt"]) if dane.get("revokedAt") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["deviceId"] = self.deviceId
+        wynik["name"] = self.name
+        wynik["deviceType"] = self.deviceType.value
+        wynik["level"] = self.level.value
+        wynik["createdAt"] = self.createdAt
+        if self.lastSeen is not None:
+            wynik["lastSeen"] = self.lastSeen
+        if self.revokedAt is not None:
+            wynik["revokedAt"] = self.revokedAt
+        return wynik
+
+
+@dataclass
+class DeviceList:
+    """Lista urządzeń."""
+
+    items: list[DeviceInfo]  # Urządzenia.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> DeviceList:
+        _wymagane(dane, ("items",), "DeviceList")
+        return cls(
+            items=[DeviceInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["items"] = [x.to_dict() for x in self.items]
+        return wynik
+
+
+@dataclass
+class ConversationCreate:
+    """Założenie rozmowy."""
+
+    title: str | None = None  # Tytuł rozmowy.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> ConversationCreate:
+        _wymagane(dane, (), "ConversationCreate")
+        return cls(
+            title=(_jako_str(dane["title"]) if dane.get("title") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        if self.title is not None:
+            wynik["title"] = self.title
+        return wynik
+
+
+@dataclass
+class ConversationInfo:
+    """Rozmowa."""
+
+    conversationId: str  # Identyfikator rozmowy.
+    createdAt: str  # Czas założenia.
+    updatedAt: str  # Czas ostatniej zmiany.
+    title: str | None = None  # Tytuł rozmowy.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> ConversationInfo:
+        _wymagane(dane, ("conversationId", "createdAt", "updatedAt"), "ConversationInfo")
+        return cls(
+            conversationId=_jako_str(dane["conversationId"]),
+            createdAt=_jako_str(dane["createdAt"]),
+            updatedAt=_jako_str(dane["updatedAt"]),
+            title=(_jako_str(dane["title"]) if dane.get("title") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["conversationId"] = self.conversationId
+        wynik["createdAt"] = self.createdAt
+        wynik["updatedAt"] = self.updatedAt
+        if self.title is not None:
+            wynik["title"] = self.title
+        return wynik
+
+
+@dataclass
+class ConversationList:
+    """Lista rozmów (od najnowszej)."""
+
+    items: list[ConversationInfo]  # Rozmowy.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> ConversationList:
+        _wymagane(dane, ("items",), "ConversationList")
+        return cls(
+            items=[ConversationInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["items"] = [x.to_dict() for x in self.items]
+        return wynik
+
+
+@dataclass
 class ChatUserMessage:
     """Wiadomość użytkownika w rozmowie."""
 
     conversationId: str  # Identyfikator rozmowy.
-    text: str  # Treść wiadomości (nie trafia do dziennika technicznego).
+    text: str  # Treść wiadomości (nie trafia do dziennika technicznego ani audytowego).
 
     @classmethod
     def from_dict(cls, dane: Any) -> ChatUserMessage:
@@ -231,6 +451,113 @@ class ChatUserMessage:
         wynik: dict[str, Any] = {}
         wynik["conversationId"] = self.conversationId
         wynik["text"] = self.text
+        return wynik
+
+
+@dataclass
+class SendMessage:
+    """Ciało POST /api/rozmowy/{id}/wiadomosci (identyfikator rozmowy jest w ścieżce)."""
+
+    text: str  # Treść wiadomości (nie trafia do dziennika technicznego ani audytowego).
+    clientId: str | None = None  # Klucz idempotencji klienta; ponowienie z tym samym kluczem nie uruchamia drugiej odpowiedzi.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> SendMessage:
+        _wymagane(dane, ("text",), "SendMessage")
+        return cls(
+            text=_jako_str(dane["text"]),
+            clientId=(_jako_str(dane["clientId"]) if dane.get("clientId") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["text"] = self.text
+        if self.clientId is not None:
+            wynik["clientId"] = self.clientId
+        return wynik
+
+
+@dataclass
+class MessageAccepted:
+    """Potwierdzenie przyjęcia wiadomości; odpowiedź przychodzi strumieniem zdarzeń chat.chunk i chat.end."""
+
+    conversationId: str  # Identyfikator rozmowy.
+    messageId: str  # Identyfikator zapisanej wiadomości.
+    duplicate: bool  # Prawda, gdy ta sama koperta (id) była już przyjęta; odpowiedź nie jest generowana drugi raz.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> MessageAccepted:
+        _wymagane(dane, ("conversationId", "messageId", "duplicate"), "MessageAccepted")
+        return cls(
+            conversationId=_jako_str(dane["conversationId"]),
+            messageId=_jako_str(dane["messageId"]),
+            duplicate=_jako_bool(dane["duplicate"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["conversationId"] = self.conversationId
+        wynik["messageId"] = self.messageId
+        wynik["duplicate"] = self.duplicate
+        return wynik
+
+
+@dataclass
+class MessageInfo:
+    """Wiadomość z historii rozmowy."""
+
+    messageId: str  # Identyfikator wiadomości.
+    seq: int  # Kolejny numer wiadomości w bazie (rosnący); kursor stronicowania.
+    role: str  # user, assistant lub system.
+    text: str  # Treść wiadomości.
+    status: str  # complete, interrupted lub failed.
+    createdAt: str  # Czas zapisu.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> MessageInfo:
+        _wymagane(dane, ("messageId", "seq", "role", "text", "status", "createdAt"), "MessageInfo")
+        return cls(
+            messageId=_jako_str(dane["messageId"]),
+            seq=_jako_int(dane["seq"]),
+            role=_jako_str(dane["role"]),
+            text=_jako_str(dane["text"]),
+            status=_jako_str(dane["status"]),
+            createdAt=_jako_str(dane["createdAt"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["messageId"] = self.messageId
+        wynik["seq"] = self.seq
+        wynik["role"] = self.role
+        wynik["text"] = self.text
+        wynik["status"] = self.status
+        wynik["createdAt"] = self.createdAt
+        return wynik
+
+
+@dataclass
+class MessageList:
+    """Historia rozmowy (rosnąco po seq)."""
+
+    conversationId: str  # Identyfikator rozmowy.
+    items: list[MessageInfo]  # Wiadomości.
+    hasMore: bool  # Prawda, gdy są dalsze wiadomości po ostatniej zwróconej.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> MessageList:
+        _wymagane(dane, ("conversationId", "items", "hasMore"), "MessageList")
+        return cls(
+            conversationId=_jako_str(dane["conversationId"]),
+            items=[MessageInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+            hasMore=_jako_bool(dane["hasMore"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["conversationId"] = self.conversationId
+        wynik["items"] = [x.to_dict() for x in self.items]
+        wynik["hasMore"] = self.hasMore
         return wynik
 
 
@@ -285,6 +612,869 @@ class ChatEnd:
 
 
 @dataclass
+class MemoryWrite:
+    """Zapis wpisu pamięci (osadzenie liczy rdzeń lokalnie)."""
+
+    kind: MemoryKind  # Rodzaj pamięci.
+    text: str  # Treść wpisu.
+    source: str | None = None  # Źródło wpisu (domyślnie user).
+    confidence: float | None = None  # Pewność 0–1 (domyślnie 1).
+    retentionClass: str | None = None  # Klasa retencji (domyślnie zależna od rodzaju).
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> MemoryWrite:
+        _wymagane(dane, ("kind", "text"), "MemoryWrite")
+        return cls(
+            kind=MemoryKind(dane["kind"]),
+            text=_jako_str(dane["text"]),
+            source=(_jako_str(dane["source"]) if dane.get("source") is not None else None),
+            confidence=(_jako_float(dane["confidence"]) if dane.get("confidence") is not None else None),
+            retentionClass=(_jako_str(dane["retentionClass"]) if dane.get("retentionClass") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["kind"] = self.kind.value
+        wynik["text"] = self.text
+        if self.source is not None:
+            wynik["source"] = self.source
+        if self.confidence is not None:
+            wynik["confidence"] = self.confidence
+        if self.retentionClass is not None:
+            wynik["retentionClass"] = self.retentionClass
+        return wynik
+
+
+@dataclass
+class MemoryUpdate:
+    """Zmiana wpisu pamięci; pominięte pola zostają bez zmian."""
+
+    text: str | None = None  # Nowa treść (osadzenie jest liczone ponownie).
+    confidence: float | None = None  # Nowa pewność 0–1.
+    kind: MemoryKind | None = None  # Nowy rodzaj.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> MemoryUpdate:
+        _wymagane(dane, (), "MemoryUpdate")
+        return cls(
+            text=(_jako_str(dane["text"]) if dane.get("text") is not None else None),
+            confidence=(_jako_float(dane["confidence"]) if dane.get("confidence") is not None else None),
+            kind=(MemoryKind(dane["kind"]) if dane.get("kind") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        if self.text is not None:
+            wynik["text"] = self.text
+        if self.confidence is not None:
+            wynik["confidence"] = self.confidence
+        if self.kind is not None:
+            wynik["kind"] = self.kind.value
+        return wynik
+
+
+@dataclass
+class MemoryItem:
+    """Wpis pamięci."""
+
+    id: str  # Identyfikator wpisu.
+    kind: MemoryKind  # Rodzaj pamięci.
+    text: str  # Treść wpisu.
+    source: str  # Źródło wpisu.
+    confidence: float  # Pewność 0–1.
+    createdAt: str  # Czas zapisu.
+    distance: float | None = None  # Odległość kosinusowa od zapytania (tylko w wyszukiwaniu; mniejsza = bliżej).
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> MemoryItem:
+        _wymagane(dane, ("id", "kind", "text", "source", "confidence", "createdAt"), "MemoryItem")
+        return cls(
+            id=_jako_str(dane["id"]),
+            kind=MemoryKind(dane["kind"]),
+            text=_jako_str(dane["text"]),
+            source=_jako_str(dane["source"]),
+            confidence=_jako_float(dane["confidence"]),
+            createdAt=_jako_str(dane["createdAt"]),
+            distance=(_jako_float(dane["distance"]) if dane.get("distance") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["id"] = self.id
+        wynik["kind"] = self.kind.value
+        wynik["text"] = self.text
+        wynik["source"] = self.source
+        wynik["confidence"] = self.confidence
+        wynik["createdAt"] = self.createdAt
+        if self.distance is not None:
+            wynik["distance"] = self.distance
+        return wynik
+
+
+@dataclass
+class MemoryList:
+    """Wynik wyszukiwania lub listy pamięci."""
+
+    items: list[MemoryItem]  # Wpisy od najtrafniejszego.
+    mode: str  # semantic (indeks pgvector) albo text (zapas bez osadzeń).
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> MemoryList:
+        _wymagane(dane, ("items", "mode"), "MemoryList")
+        return cls(
+            items=[MemoryItem.from_dict(x) for x in _jako_lista(dane["items"])],
+            mode=_jako_str(dane["mode"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["items"] = [x.to_dict() for x in self.items]
+        wynik["mode"] = self.mode
+        return wynik
+
+
+@dataclass
+class MemoryDeleted:
+    """Wynik usunięcia wpisu pamięci."""
+
+    id: str  # Identyfikator wpisu.
+    hard: bool  # Prawda: usunięcie twarde (bez cofnięcia).
+    undoAuditId: int | None = None  # Identyfikator wpisu audytu do cofnięcia w ciągu 7 dni (audit.undo).
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> MemoryDeleted:
+        _wymagane(dane, ("id", "hard"), "MemoryDeleted")
+        return cls(
+            id=_jako_str(dane["id"]),
+            hard=_jako_bool(dane["hard"]),
+            undoAuditId=(_jako_int(dane["undoAuditId"]) if dane.get("undoAuditId") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["id"] = self.id
+        wynik["hard"] = self.hard
+        if self.undoAuditId is not None:
+            wynik["undoAuditId"] = self.undoAuditId
+        return wynik
+
+
+@dataclass
+class JobCreate:
+    """Nowe zadanie kolejki."""
+
+    kind: str  # Rodzaj zadania (obsługiwany przez workera).
+    title: str | None = None  # Krótki opis bez treści wiadomości.
+    requiresApproval: bool | None = None  # Prawda: zadanie czeka na zatwierdzenie (domyślnie fałsz).
+    delaySeconds: int | None = None  # Opóźnienie wykonania (od zatwierdzenia lub od utworzenia).
+    payload: Any | None = None  # Parametry zadania.
+    maxAttempts: int | None = None  # Liczba prób (domyślnie 5).
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> JobCreate:
+        _wymagane(dane, ("kind",), "JobCreate")
+        return cls(
+            kind=_jako_str(dane["kind"]),
+            title=(_jako_str(dane["title"]) if dane.get("title") is not None else None),
+            requiresApproval=(_jako_bool(dane["requiresApproval"]) if dane.get("requiresApproval") is not None else None),
+            delaySeconds=(_jako_int(dane["delaySeconds"]) if dane.get("delaySeconds") is not None else None),
+            payload=(dane["payload"] if dane.get("payload") is not None else None),
+            maxAttempts=(_jako_int(dane["maxAttempts"]) if dane.get("maxAttempts") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["kind"] = self.kind
+        if self.title is not None:
+            wynik["title"] = self.title
+        if self.requiresApproval is not None:
+            wynik["requiresApproval"] = self.requiresApproval
+        if self.delaySeconds is not None:
+            wynik["delaySeconds"] = self.delaySeconds
+        if self.payload is not None:
+            wynik["payload"] = self.payload
+        if self.maxAttempts is not None:
+            wynik["maxAttempts"] = self.maxAttempts
+        return wynik
+
+
+@dataclass
+class JobInfo:
+    """Zadanie kolejki."""
+
+    id: int  # Numer zadania.
+    kind: str  # Rodzaj zadania.
+    state: JobState  # Stan zadania.
+    runAt: str  # Najwcześniejszy czas wykonania.
+    attempts: int  # Liczba wykonanych prób.
+    maxAttempts: int  # Dozwolona liczba prób.
+    createdAt: str  # Czas utworzenia.
+    title: str | None = None  # Krótki opis.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> JobInfo:
+        _wymagane(dane, ("id", "kind", "state", "runAt", "attempts", "maxAttempts", "createdAt"), "JobInfo")
+        return cls(
+            id=_jako_int(dane["id"]),
+            kind=_jako_str(dane["kind"]),
+            state=JobState(dane["state"]),
+            runAt=_jako_str(dane["runAt"]),
+            attempts=_jako_int(dane["attempts"]),
+            maxAttempts=_jako_int(dane["maxAttempts"]),
+            createdAt=_jako_str(dane["createdAt"]),
+            title=(_jako_str(dane["title"]) if dane.get("title") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["id"] = self.id
+        wynik["kind"] = self.kind
+        wynik["state"] = self.state.value
+        wynik["runAt"] = self.runAt
+        wynik["attempts"] = self.attempts
+        wynik["maxAttempts"] = self.maxAttempts
+        wynik["createdAt"] = self.createdAt
+        if self.title is not None:
+            wynik["title"] = self.title
+        return wynik
+
+
+@dataclass
+class JobList:
+    """Lista zadań kolejki (od najnowszego)."""
+
+    items: list[JobInfo]  # Zadania.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> JobList:
+        _wymagane(dane, ("items",), "JobList")
+        return cls(
+            items=[JobInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["items"] = [x.to_dict() for x in self.items]
+        return wynik
+
+
+@dataclass
+class DecisionInfo:
+    """Decyzja oczekująca lub rozstrzygnięta (lustro eksportu decyzji sesji administracyjnych)."""
+
+    id: str  # Identyfikator w postaci konto-sesja8:id decyzji.
+    kind: str  # Rodzaj decyzji z eksportu (np. plan, point-acceptance, limit).
+    title: str  # Tytuł.
+    summary: str  # Streszczenie ≤ 300 znaków po redakcji sekretów.
+    state: str  # pending, resolved lub withdrawn.
+    irreversible: bool  # Prawda: rozstrzygnięcie nieodwracalne (krytyczne).
+    firstSeenAt: str  # Kiedy rdzeń po raz pierwszy zobaczył decyzję.
+    pointNr: int | None = None  # Numer punktu planu.
+    account: str | None = None  # Konto sesji administracyjnej.
+    place: str | None = None  # Miejsce (konfiguracja) sesji.
+    sessionTitle: str | None = None  # Tytuł sesji.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> DecisionInfo:
+        _wymagane(dane, ("id", "kind", "title", "summary", "state", "irreversible", "firstSeenAt"), "DecisionInfo")
+        return cls(
+            id=_jako_str(dane["id"]),
+            kind=_jako_str(dane["kind"]),
+            title=_jako_str(dane["title"]),
+            summary=_jako_str(dane["summary"]),
+            state=_jako_str(dane["state"]),
+            irreversible=_jako_bool(dane["irreversible"]),
+            firstSeenAt=_jako_str(dane["firstSeenAt"]),
+            pointNr=(_jako_int(dane["pointNr"]) if dane.get("pointNr") is not None else None),
+            account=(_jako_str(dane["account"]) if dane.get("account") is not None else None),
+            place=(_jako_str(dane["place"]) if dane.get("place") is not None else None),
+            sessionTitle=(_jako_str(dane["sessionTitle"]) if dane.get("sessionTitle") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["id"] = self.id
+        wynik["kind"] = self.kind
+        wynik["title"] = self.title
+        wynik["summary"] = self.summary
+        wynik["state"] = self.state
+        wynik["irreversible"] = self.irreversible
+        wynik["firstSeenAt"] = self.firstSeenAt
+        if self.pointNr is not None:
+            wynik["pointNr"] = self.pointNr
+        if self.account is not None:
+            wynik["account"] = self.account
+        if self.place is not None:
+            wynik["place"] = self.place
+        if self.sessionTitle is not None:
+            wynik["sessionTitle"] = self.sessionTitle
+        return wynik
+
+
+@dataclass
+class DecisionList:
+    """Lista decyzji (oczekujące najpierw)."""
+
+    items: list[DecisionInfo]  # Decyzje.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> DecisionList:
+        _wymagane(dane, ("items",), "DecisionList")
+        return cls(
+            items=[DecisionInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["items"] = [x.to_dict() for x in self.items]
+        return wynik
+
+
+@dataclass
+class DecisionShown:
+    """Wskazanie sesji, w której rozstrzyga się decyzję (wersja 1 eksportu: rdzeń tylko powiadamia i pokazuje)."""
+
+    id: str  # Identyfikator decyzji.
+    instruction: str  # Polecenie do wpisania w oknie sesji (nadzor-akceptuj lub nadzor-odrzuc).
+    account: str | None = None  # Konto sesji.
+    sessionId: str | None = None  # Identyfikator sesji.
+    place: str | None = None  # Miejsce sesji.
+    pointNr: int | None = None  # Numer punktu.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> DecisionShown:
+        _wymagane(dane, ("id", "instruction"), "DecisionShown")
+        return cls(
+            id=_jako_str(dane["id"]),
+            instruction=_jako_str(dane["instruction"]),
+            account=(_jako_str(dane["account"]) if dane.get("account") is not None else None),
+            sessionId=(_jako_str(dane["sessionId"]) if dane.get("sessionId") is not None else None),
+            place=(_jako_str(dane["place"]) if dane.get("place") is not None else None),
+            pointNr=(_jako_int(dane["pointNr"]) if dane.get("pointNr") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["id"] = self.id
+        wynik["instruction"] = self.instruction
+        if self.account is not None:
+            wynik["account"] = self.account
+        if self.sessionId is not None:
+            wynik["sessionId"] = self.sessionId
+        if self.place is not None:
+            wynik["place"] = self.place
+        if self.pointNr is not None:
+            wynik["pointNr"] = self.pointNr
+        return wynik
+
+
+@dataclass
+class OrderInfo:
+    """Zlecenie agenta w tle (z eksportu work-orders)."""
+
+    id: str  # Identyfikator zlecenia.
+    state: str  # Stan zlecenia (wartości OrderState lub z eksportu).
+    sessionId: str | None = None  # Sesja zlecająca.
+    account: str | None = None  # Konto sesji.
+    role: str | None = None  # Rola agenta.
+    title: str | None = None  # Tytuł.
+    costUsd: float | None = None  # Dotychczasowy koszt w USD.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> OrderInfo:
+        _wymagane(dane, ("id", "state"), "OrderInfo")
+        return cls(
+            id=_jako_str(dane["id"]),
+            state=_jako_str(dane["state"]),
+            sessionId=(_jako_str(dane["sessionId"]) if dane.get("sessionId") is not None else None),
+            account=(_jako_str(dane["account"]) if dane.get("account") is not None else None),
+            role=(_jako_str(dane["role"]) if dane.get("role") is not None else None),
+            title=(_jako_str(dane["title"]) if dane.get("title") is not None else None),
+            costUsd=(_jako_float(dane["costUsd"]) if dane.get("costUsd") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["id"] = self.id
+        wynik["state"] = self.state
+        if self.sessionId is not None:
+            wynik["sessionId"] = self.sessionId
+        if self.account is not None:
+            wynik["account"] = self.account
+        if self.role is not None:
+            wynik["role"] = self.role
+        if self.title is not None:
+            wynik["title"] = self.title
+        if self.costUsd is not None:
+            wynik["costUsd"] = self.costUsd
+        return wynik
+
+
+@dataclass
+class OrderList:
+    """Lista zleceń."""
+
+    items: list[OrderInfo]  # Zlecenia.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> OrderList:
+        _wymagane(dane, ("items",), "OrderList")
+        return cls(
+            items=[OrderInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["items"] = [x.to_dict() for x in self.items]
+        return wynik
+
+
+@dataclass
+class AgentStart:
+    """Uruchomienie agenta w tle (jedna lista parametrów wg części A §A4.13)."""
+
+    agentType: str  # Typ agenta (ogolny, planowanie, rozpoznanie, weryfikator, wykonawca).
+    task: str  # Pełne zadanie dla agenta (nie trafia do dziennika audytowego).
+    sessionId: str | None = None  # Sesja zlecająca (domyślnie sesja rdzenia).
+    description: str | None = None  # Krótki opis.
+    model: str | None = None  # Etykieta modelu.
+    role: str | None = None  # Rola w zespole.
+    effort: str | None = None  # Effort modelu.
+    maxTurns: int | None = None  # Limit tur.
+    budgetUsd: float | None = None  # Budżet w USD.
+    writeScope: list[str] | None = None  # Ścieżki dozwolone do zapisu.
+    worktree: str | None = None  # Drzewo robocze agenta.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> AgentStart:
+        _wymagane(dane, ("agentType", "task"), "AgentStart")
+        return cls(
+            agentType=_jako_str(dane["agentType"]),
+            task=_jako_str(dane["task"]),
+            sessionId=(_jako_str(dane["sessionId"]) if dane.get("sessionId") is not None else None),
+            description=(_jako_str(dane["description"]) if dane.get("description") is not None else None),
+            model=(_jako_str(dane["model"]) if dane.get("model") is not None else None),
+            role=(_jako_str(dane["role"]) if dane.get("role") is not None else None),
+            effort=(_jako_str(dane["effort"]) if dane.get("effort") is not None else None),
+            maxTurns=(_jako_int(dane["maxTurns"]) if dane.get("maxTurns") is not None else None),
+            budgetUsd=(_jako_float(dane["budgetUsd"]) if dane.get("budgetUsd") is not None else None),
+            writeScope=([_jako_str(x) for x in _jako_lista(dane["writeScope"])] if dane.get("writeScope") is not None else None),
+            worktree=(_jako_str(dane["worktree"]) if dane.get("worktree") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["agentType"] = self.agentType
+        wynik["task"] = self.task
+        if self.sessionId is not None:
+            wynik["sessionId"] = self.sessionId
+        if self.description is not None:
+            wynik["description"] = self.description
+        if self.model is not None:
+            wynik["model"] = self.model
+        if self.role is not None:
+            wynik["role"] = self.role
+        if self.effort is not None:
+            wynik["effort"] = self.effort
+        if self.maxTurns is not None:
+            wynik["maxTurns"] = self.maxTurns
+        if self.budgetUsd is not None:
+            wynik["budgetUsd"] = self.budgetUsd
+        if self.writeScope is not None:
+            wynik["writeScope"] = [x for x in self.writeScope]
+        if self.worktree is not None:
+            wynik["worktree"] = self.worktree
+        return wynik
+
+
+@dataclass
+class AgentMessage:
+    """Wiadomość do agenta w tle."""
+
+    text: str  # Treść wiadomości (nie trafia do dziennika audytowego).
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> AgentMessage:
+        _wymagane(dane, ("text",), "AgentMessage")
+        return cls(
+            text=_jako_str(dane["text"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["text"] = self.text
+        return wynik
+
+
+@dataclass
+class AgentInfo:
+    """Stan agenta w tle."""
+
+    sessionId: str  # Sesja zlecająca.
+    number: int  # Numer agenta w sesji.
+    state: str  # Stan agenta.
+    agentType: str | None = None  # Typ agenta.
+    costUsd: float | None = None  # Dotychczasowy koszt.
+    ignoredParams: list[str] | None = None  # Parametry pominięte, bo adapter agentów ich jeszcze nie obsługuje.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> AgentInfo:
+        _wymagane(dane, ("sessionId", "number", "state"), "AgentInfo")
+        return cls(
+            sessionId=_jako_str(dane["sessionId"]),
+            number=_jako_int(dane["number"]),
+            state=_jako_str(dane["state"]),
+            agentType=(_jako_str(dane["agentType"]) if dane.get("agentType") is not None else None),
+            costUsd=(_jako_float(dane["costUsd"]) if dane.get("costUsd") is not None else None),
+            ignoredParams=([_jako_str(x) for x in _jako_lista(dane["ignoredParams"])] if dane.get("ignoredParams") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["sessionId"] = self.sessionId
+        wynik["number"] = self.number
+        wynik["state"] = self.state
+        if self.agentType is not None:
+            wynik["agentType"] = self.agentType
+        if self.costUsd is not None:
+            wynik["costUsd"] = self.costUsd
+        if self.ignoredParams is not None:
+            wynik["ignoredParams"] = [x for x in self.ignoredParams]
+        return wynik
+
+
+@dataclass
+class AutonomySetting:
+    """Ustawienie autonomii kategorii (kategoria * = poziom domyślny)."""
+
+    category: str  # Kategoria.
+    level: AutonomyLevel  # Ustawiony poziom.
+    lockedMaxLevel: int  # Najwyższy dozwolony poziom; 0 = kategoria wyłączona w kodzie.
+    description: str  # Opis kategorii.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> AutonomySetting:
+        _wymagane(dane, ("category", "level", "lockedMaxLevel", "description"), "AutonomySetting")
+        return cls(
+            category=_jako_str(dane["category"]),
+            level=AutonomyLevel(dane["level"]),
+            lockedMaxLevel=_jako_int(dane["lockedMaxLevel"]),
+            description=_jako_str(dane["description"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["category"] = self.category
+        wynik["level"] = self.level.value
+        wynik["lockedMaxLevel"] = self.lockedMaxLevel
+        wynik["description"] = self.description
+        return wynik
+
+
+@dataclass
+class AutonomyList:
+    """Ustawienia autonomii."""
+
+    defaultLevel: AutonomyLevel  # Poziom domyślny.
+    items: list[AutonomySetting]  # Ustawienia kategorii.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> AutonomyList:
+        _wymagane(dane, ("defaultLevel", "items"), "AutonomyList")
+        return cls(
+            defaultLevel=AutonomyLevel(dane["defaultLevel"]),
+            items=[AutonomySetting.from_dict(x) for x in _jako_lista(dane["items"])],
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["defaultLevel"] = self.defaultLevel.value
+        wynik["items"] = [x.to_dict() for x in self.items]
+        return wynik
+
+
+@dataclass
+class AutonomyUpdate:
+    """Zmiana poziomu autonomii kategorii."""
+
+    level: AutonomyLevel  # Nowy poziom; 3 wymaga potwierdzenia biometrycznego (działanie krytyczne).
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> AutonomyUpdate:
+        _wymagane(dane, ("level",), "AutonomyUpdate")
+        return cls(
+            level=AutonomyLevel(dane["level"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["level"] = self.level.value
+        return wynik
+
+
+@dataclass
+class AuditEntry:
+    """Wpis dziennika audytowego (bez treści)."""
+
+    id: int  # Numer wpisu.
+    ts: str  # Czas.
+    actor: str  # device:id, admin:nazwa, rule:id lub system.
+    plane: str  # command, content lub system.
+    action: str  # obszar.czynnosc.
+    level: str  # read, change lub critical.
+    result: str  # Skutek działania.
+    undoable: bool  # Prawda, gdy wpis ma token cofnięcia i nie został cofnięty.
+    conversationId: str | None = None  # Rozmowa, której dotyczy wpis.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> AuditEntry:
+        _wymagane(dane, ("id", "ts", "actor", "plane", "action", "level", "result", "undoable"), "AuditEntry")
+        return cls(
+            id=_jako_int(dane["id"]),
+            ts=_jako_str(dane["ts"]),
+            actor=_jako_str(dane["actor"]),
+            plane=_jako_str(dane["plane"]),
+            action=_jako_str(dane["action"]),
+            level=_jako_str(dane["level"]),
+            result=_jako_str(dane["result"]),
+            undoable=_jako_bool(dane["undoable"]),
+            conversationId=(_jako_str(dane["conversationId"]) if dane.get("conversationId") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["id"] = self.id
+        wynik["ts"] = self.ts
+        wynik["actor"] = self.actor
+        wynik["plane"] = self.plane
+        wynik["action"] = self.action
+        wynik["level"] = self.level
+        wynik["result"] = self.result
+        wynik["undoable"] = self.undoable
+        if self.conversationId is not None:
+            wynik["conversationId"] = self.conversationId
+        return wynik
+
+
+@dataclass
+class AuditList:
+    """Wpisy dziennika audytowego (od najnowszego)."""
+
+    items: list[AuditEntry]  # Wpisy.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> AuditList:
+        _wymagane(dane, ("items",), "AuditList")
+        return cls(
+            items=[AuditEntry.from_dict(x) for x in _jako_lista(dane["items"])],
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["items"] = [x.to_dict() for x in self.items]
+        return wynik
+
+
+@dataclass
+class AuthChallenge:
+    """Wyzwanie uwierzytelniające gniazdo WebSocket (ADR-12); odpowiedź to podpis nonce kluczem urządzenia."""
+
+    nonce: str  # Jednorazowa wartość do podpisania.
+    expiresInSeconds: int  # Czas na odpowiedź.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> AuthChallenge:
+        _wymagane(dane, ("nonce", "expiresInSeconds"), "AuthChallenge")
+        return cls(
+            nonce=_jako_str(dane["nonce"]),
+            expiresInSeconds=_jako_int(dane["expiresInSeconds"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["nonce"] = self.nonce
+        wynik["expiresInSeconds"] = self.expiresInSeconds
+        return wynik
+
+
+@dataclass
+class AuthResponse:
+    """Odpowiedź na wyzwanie: podpis Ed25519 nad tekstem DANACO-TOO-WS-V1, nonce i deviceId rozdzielonymi znakiem nowego wiersza."""
+
+    deviceId: str  # Identyfikator urządzenia.
+    signature: str  # Podpis (Base64).
+    lastEventId: int | None = None  # Ostatni odebrany seq — rdzeń wznawia od następnego zdarzenia.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> AuthResponse:
+        _wymagane(dane, ("deviceId", "signature"), "AuthResponse")
+        return cls(
+            deviceId=_jako_str(dane["deviceId"]),
+            signature=_jako_str(dane["signature"]),
+            lastEventId=(_jako_int(dane["lastEventId"]) if dane.get("lastEventId") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["deviceId"] = self.deviceId
+        wynik["signature"] = self.signature
+        if self.lastEventId is not None:
+            wynik["lastEventId"] = self.lastEventId
+        return wynik
+
+
+@dataclass
+class StreamReady:
+    """Gniazdo uwierzytelnione; strumień zdarzeń rozpoczęty."""
+
+    deviceId: str  # Identyfikator urządzenia.
+    contractVersion: str  # Wersja kontraktu rdzenia.
+    lastSeq: int  # Aktualny numer zdarzenia rdzenia.
+    resumed: bool  # Prawda, gdy rdzeń odtwarza zaległe zdarzenia od lastEventId.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> StreamReady:
+        _wymagane(dane, ("deviceId", "contractVersion", "lastSeq", "resumed"), "StreamReady")
+        return cls(
+            deviceId=_jako_str(dane["deviceId"]),
+            contractVersion=_jako_str(dane["contractVersion"]),
+            lastSeq=_jako_int(dane["lastSeq"]),
+            resumed=_jako_bool(dane["resumed"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["deviceId"] = self.deviceId
+        wynik["contractVersion"] = self.contractVersion
+        wynik["lastSeq"] = self.lastSeq
+        wynik["resumed"] = self.resumed
+        return wynik
+
+
+@dataclass
+class SystemSnapshot:
+    """Stan rdzenia: odpowiedź na brak możliwości wznowienia (E_RESUME_GAP) i na żądanie stanu."""
+
+    lastSeq: int  # Aktualny numer zdarzenia.
+    pendingDecisions: int  # Decyzje oczekujące.
+    pendingJobs: int  # Zadania czekające na zatwierdzenie.
+    activeAgents: int  # Agenci pracujący.
+    conversations: int  # Liczba rozmów.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> SystemSnapshot:
+        _wymagane(dane, ("lastSeq", "pendingDecisions", "pendingJobs", "activeAgents", "conversations"), "SystemSnapshot")
+        return cls(
+            lastSeq=_jako_int(dane["lastSeq"]),
+            pendingDecisions=_jako_int(dane["pendingDecisions"]),
+            pendingJobs=_jako_int(dane["pendingJobs"]),
+            activeAgents=_jako_int(dane["activeAgents"]),
+            conversations=_jako_int(dane["conversations"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["lastSeq"] = self.lastSeq
+        wynik["pendingDecisions"] = self.pendingDecisions
+        wynik["pendingJobs"] = self.pendingJobs
+        wynik["activeAgents"] = self.activeAgents
+        wynik["conversations"] = self.conversations
+        return wynik
+
+
+@dataclass
+class Notification:
+    """Powiadomienie dla klientów (bez treści wiadomości osób trzecich)."""
+
+    kind: str  # decision, job lub agent.
+    title: str  # Tytuł powiadomienia.
+    refId: str | None = None  # Identyfikator powiązanego zasobu.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> Notification:
+        _wymagane(dane, ("kind", "title"), "Notification")
+        return cls(
+            kind=_jako_str(dane["kind"]),
+            title=_jako_str(dane["title"]),
+            refId=(_jako_str(dane["refId"]) if dane.get("refId") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["kind"] = self.kind
+        wynik["title"] = self.title
+        if self.refId is not None:
+            wynik["refId"] = self.refId
+        return wynik
+
+
+@dataclass
+class QueueChanged:
+    """Zmiana stanu zadania kolejki."""
+
+    jobId: int  # Numer zadania.
+    state: JobState  # Nowy stan.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> QueueChanged:
+        _wymagane(dane, ("jobId", "state"), "QueueChanged")
+        return cls(
+            jobId=_jako_int(dane["jobId"]),
+            state=JobState(dane["state"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["jobId"] = self.jobId
+        wynik["state"] = self.state.value
+        return wynik
+
+
+@dataclass
+class Heartbeat:
+    """Sygnał żywotności połączenia (co 10 s; nie jest buforowany do wznowienia)."""
+
+    time: str  # Czas rdzenia.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> Heartbeat:
+        _wymagane(dane, ("time",), "Heartbeat")
+        return cls(
+            time=_jako_str(dane["time"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["time"] = self.time
+        return wynik
+
+
+@dataclass
+class HealthStatus:
+    """Odpowiedź punktu zdrowia (bez danych wrażliwych, dostępna bez podpisu)."""
+
+    status: str  # ok, gdy proces rdzenia działa.
+    version: str  # Wersja rdzenia.
+    sha: str  # Skrót commita wydania.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> HealthStatus:
+        _wymagane(dane, ("status", "version", "sha"), "HealthStatus")
+        return cls(
+            status=_jako_str(dane["status"]),
+            version=_jako_str(dane["version"]),
+            sha=_jako_str(dane["sha"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["status"] = self.status
+        wynik["version"] = self.version
+        wynik["sha"] = self.sha
+        return wynik
+
+
+@dataclass
 class ErrorPayload:
     """Ładunek koperty o statusie error (bez danych treści)."""
 
@@ -309,18 +1499,96 @@ class ErrorPayload:
 EVENT_PAYLOADS: dict[str, type] = {
     "device.register": DeviceRegistration,
     "device.registered": DeviceRegistered,
+    "device.pair_start": Empty,
+    "device.list": Empty,
+    "device.key_rotate": KeyRotation,
+    "device.revoke": Empty,
+    "conversation.create": ConversationCreate,
+    "conversation.list": Empty,
+    "conversation.history": Empty,
+    "conversation.send": SendMessage,
     "chat.message": ChatUserMessage,
     "chat.chunk": ChatChunk,
     "chat.end": ChatEnd,
+    "memory.write": MemoryWrite,
+    "memory.update": MemoryUpdate,
+    "memory.search": Empty,
+    "memory.delete": Empty,
+    "queue.list": Empty,
+    "queue.enqueue": JobCreate,
+    "queue.approve": Empty,
+    "queue.reject": Empty,
+    "queue.changed": QueueChanged,
+    "decisions.list": Empty,
+    "decisions.show": Empty,
+    "decisions.refresh": Empty,
+    "decisions.pending": DecisionInfo,
+    "orders.list": Empty,
+    "agents.start": AgentStart,
+    "agents.status": Empty,
+    "agents.message": AgentMessage,
+    "agents.stop": Empty,
+    "agents.state": OrderList,
+    "notify.created": Notification,
+    "autonomy.list": Empty,
+    "autonomy.update": AutonomyUpdate,
+    "audit.list": Empty,
+    "audit.undo": Empty,
+    "system.snapshot": SystemSnapshot,
+    "system.heartbeat": Heartbeat,
+    "system.health": Empty,
+    "stream.open": Empty,
+    "auth.challenge": AuthChallenge,
+    "auth.response": AuthResponse,
+    "stream.ready": StreamReady,
     "error": ErrorPayload,
 }
 
 EVENT_DIRECTIONS: dict[str, str] = {
     "device.register": "client_to_core",
     "device.registered": "core_to_client",
+    "device.pair_start": "client_to_core",
+    "device.list": "client_to_core",
+    "device.key_rotate": "client_to_core",
+    "device.revoke": "client_to_core",
+    "conversation.create": "client_to_core",
+    "conversation.list": "client_to_core",
+    "conversation.history": "client_to_core",
+    "conversation.send": "client_to_core",
     "chat.message": "client_to_core",
     "chat.chunk": "core_to_client",
     "chat.end": "core_to_client",
+    "memory.write": "client_to_core",
+    "memory.update": "client_to_core",
+    "memory.search": "client_to_core",
+    "memory.delete": "client_to_core",
+    "queue.list": "client_to_core",
+    "queue.enqueue": "client_to_core",
+    "queue.approve": "client_to_core",
+    "queue.reject": "client_to_core",
+    "queue.changed": "core_to_client",
+    "decisions.list": "client_to_core",
+    "decisions.show": "client_to_core",
+    "decisions.refresh": "client_to_core",
+    "decisions.pending": "core_to_client",
+    "orders.list": "client_to_core",
+    "agents.start": "client_to_core",
+    "agents.status": "client_to_core",
+    "agents.message": "client_to_core",
+    "agents.stop": "client_to_core",
+    "agents.state": "core_to_client",
+    "notify.created": "core_to_client",
+    "autonomy.list": "client_to_core",
+    "autonomy.update": "client_to_core",
+    "audit.list": "client_to_core",
+    "audit.undo": "client_to_core",
+    "system.snapshot": "core_to_client",
+    "system.heartbeat": "core_to_client",
+    "system.health": "client_to_core",
+    "stream.open": "client_to_core",
+    "auth.challenge": "core_to_client",
+    "auth.response": "client_to_core",
+    "stream.ready": "core_to_client",
     "error": "core_to_client",
 }
 
@@ -329,6 +1597,7 @@ ERRORS: dict[str, dict[str, Any]] = {
     "E_UNAUTHORIZED": {"httpStatus": 401, "message": "Brak ważnego podpisu urządzenia albo urządzenie nie jest zarejestrowane."},
     "E_FORBIDDEN": {"httpStatus": 403, "message": "Działanie niedozwolone na poziomie tego urządzenia lub wymaga potwierdzenia."},
     "E_NOT_FOUND": {"httpStatus": 404, "message": "Nie znaleziono żądanego zasobu."},
+    "E_CONFLICT": {"httpStatus": 409, "message": "Działanie niemożliwe w obecnym stanie zasobu."},
     "E_PAIRING_CODE_INVALID": {"httpStatus": 403, "message": "Kod rejestracji jest nieprawidłowy lub został już użyty."},
     "E_PAIRING_CODE_EXPIRED": {"httpStatus": 403, "message": "Kod rejestracji wygasł (ważność 10 minut)."},
     "E_DEVICE_REVOKED": {"httpStatus": 403, "message": "Urządzenie zostało odwołane; zarejestruj je ponownie."},
@@ -338,6 +1607,8 @@ ERRORS: dict[str, dict[str, Any]] = {
     "E_RATE_LIMITED": {"httpStatus": 429, "message": "Zbyt wiele żądań; spróbuj ponownie za chwilę."},
     "E_EXTERNAL_ORIGIN_BLOCKED": {"httpStatus": 422, "message": "Działanie zablokowane: polecenie pochodzi z treści zewnętrznej, która jest tylko danymi."},
     "E_MODEL_UNAVAILABLE": {"httpStatus": 503, "message": "Model jest chwilowo niedostępny."},
+    "E_AGENT_UNAVAILABLE": {"httpStatus": 503, "message": "Agenci w tle są niedostępni lub odrzucili zlecenie."},
+    "E_DATABASE_UNAVAILABLE": {"httpStatus": 503, "message": "Baza danych rdzenia jest niedostępna."},
     "E_INTERNAL": {"httpStatus": 500, "message": "Wewnętrzny błąd rdzenia; szczegóły w dzienniku technicznym."},
 }
 

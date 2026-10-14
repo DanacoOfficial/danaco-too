@@ -5,6 +5,7 @@ import unittest
 from dataclasses import fields
 from pathlib import Path
 
+from danaco_too.koperta import nowa_koperta
 from danaco_too_contract import (
     ERRORS,
     EVENT_PAYLOADS,
@@ -14,24 +15,27 @@ from danaco_too_contract import (
     EnvelopeStatus,
     OrderState,
 )
-from danaco_too_core.koperta import nowa_koperta
 
 KONTRAKT = json.loads(
     (Path(__file__).resolve().parents[2] / "contracts" / "contract.json").read_text(encoding="utf-8")
 )
 POLA_KOPERTY = [pole["name"] for pole in KONTRAKT["envelope"]["fields"]]
+POLA_WYMAGANE = [pole["name"] for pole in KONTRAKT["envelope"]["fields"] if pole["required"]]
 
 
 class TestKopertaZgodnaZKontraktem(unittest.TestCase):
     def test_koperta_ma_dokladnie_pola_z_kontraktu(self) -> None:
         self.assertEqual(
-            POLA_KOPERTY, ["type", "id", "sessionId", "payload", "status", "timestamp"]
+            POLA_KOPERTY,
+            ["type", "id", "sessionId", "payload", "status", "timestamp", "seq", "correlationId"],
         )
-        self.assertEqual([pole.name for pole in fields(Envelope)], POLA_KOPERTY)
+        # pola wymagane (v0) + opcjonalne seq i correlationId (kontrakt 0.2, ADR-6)
+        self.assertEqual(POLA_WYMAGANE, ["type", "id", "sessionId", "payload", "status", "timestamp"])
+        self.assertEqual({pole.name for pole in fields(Envelope)}, set(POLA_KOPERTY))
 
     def test_nowa_koperta_zawiera_wszystkie_wymagane_pola(self) -> None:
         koperta = nowa_koperta("chat.message", "sesja-1", {"conversationId": "c", "text": "x"})
-        self.assertEqual(list(koperta), POLA_KOPERTY)
+        self.assertEqual(list(koperta), POLA_WYMAGANE)
         self.assertIn(koperta["status"], [w["value"] for w in self._enum("EnvelopeStatus")])
 
     def test_koperta_bez_pola_jest_odrzucona(self) -> None:

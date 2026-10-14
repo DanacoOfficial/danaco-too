@@ -1,17 +1,19 @@
 {
-  "contractVersion": "0.1.0",
-  "title": "Danaco Too — kontrakt komunikacji klientów z rdzeniem (wersja 0)",
-  "description": "Jedyne źródło prawdy dla koperty, zdarzeń, błędów i wyliczeń (ADR-5). Pliki w packages/{typescript,kotlin,python} oraz apps/windows/src-tauri/src/contract.rs są wytworami generatora contracts/generate/generate.mjs — nie edytuje się ich ręcznie. Podpisano: Danaco Official.",
+  "contractVersion": "0.2.0",
+  "title": "Danaco Too — kontrakt komunikacji klientów z rdzeniem (wersja 0.2)",
+  "description": "Jedyne źródło prawdy dla koperty, zdarzeń, tras HTTP, błędów i wyliczeń (ADR-5). Pliki w packages/{typescript,kotlin,python} oraz apps/windows/src-tauri/src/contract.rs są wytworami generatora contracts/generate/generate.mjs — nie edytuje się ich ręcznie. Zdarzenia z polem route opisują także trasę HTTP rdzenia (metoda i ścieżka; payload = ciało żądania, response = ciało odpowiedzi). Podpisano: Danaco Official.",
   "envelope": {
     "name": "Envelope",
     "description": "Koperta każdego komunikatu sterowania (WebSocket i HTTP/SSE).",
     "fields": [
       { "name": "type", "type": "string", "required": true, "description": "Typ zdarzenia w postaci obszar.czynnosc, np. chat.message." },
       { "name": "id", "type": "string", "required": true, "description": "Unikalny identyfikator komunikatu (UUID); klucz idempotencji." },
-      { "name": "sessionId", "type": "string", "required": true, "description": "Identyfikator sesji rozmowy lub połączenia." },
+      { "name": "sessionId", "type": "string", "required": true, "description": "Identyfikator sesji rozmowy lub połączenia; dla zdarzeń ogólnych: system." },
       { "name": "payload", "type": "json", "required": true, "description": "Ładunek zależny od type; kształt opisuje sekcja events." },
       { "name": "status", "type": "enum:EnvelopeStatus", "required": true, "description": "Stan komunikatu." },
-      { "name": "timestamp", "type": "timestamp", "required": true, "description": "Czas nadania, RFC 3339 w UTC." }
+      { "name": "timestamp", "type": "timestamp", "required": true, "description": "Czas nadania, RFC 3339 w UTC." },
+      { "name": "seq", "type": "int", "required": false, "description": "Numer zdarzenia nadawany wyłącznie przez rdzeń; rosnący; podstawa wznowienia (lastEventId)." },
+      { "name": "correlationId", "type": "string", "required": false, "description": "Identyfikator koperty polecenia, na które odpowiada zdarzenie." }
     ]
   },
   "enums": [
@@ -77,23 +79,52 @@
         { "name": "INTERRUPTED", "value": "interrupted", "description": "Przerwana przez użytkownika." },
         { "name": "FAILED", "value": "failed", "description": "Przerwana błędem." }
       ]
+    },
+    {
+      "name": "MemoryKind",
+      "description": "Rodzaj wpisu pamięci (ADR-7).",
+      "base": "string",
+      "values": [
+        { "name": "SHORT_TERM", "value": "short_term", "description": "Pamięć krótkoterminowa." },
+        { "name": "LONG_TERM", "value": "long_term", "description": "Pamięć długoterminowa (przegląd co 90 dni)." },
+        { "name": "PROCESS", "value": "process", "description": "Pamięć procesowa (reguły i nawyki)." }
+      ]
+    },
+    {
+      "name": "JobState",
+      "description": "Stan zadania w kolejce (ADR-8).",
+      "base": "string",
+      "values": [
+        { "name": "PENDING_APPROVAL", "value": "pending_approval", "description": "Czeka na zatwierdzenie Danaco Official." },
+        { "name": "QUEUED", "value": "queued", "description": "W kolejce do wykonania (po opóźnieniu run_at)." },
+        { "name": "RUNNING", "value": "running", "description": "Wykonywane przez workera." },
+        { "name": "DONE", "value": "done", "description": "Wykonane." },
+        { "name": "FAILED", "value": "failed", "description": "Zakończone błędem bez ponowień." },
+        { "name": "DEFERRED", "value": "deferred", "description": "Wyczerpane próby — na liście odłożonych." },
+        { "name": "REJECTED", "value": "rejected", "description": "Odrzucone przez użytkownika." }
+      ]
     }
   ],
   "types": [
     {
+      "name": "Empty",
+      "description": "Pusty ładunek (żądanie lub odpowiedź bez pól).",
+      "fields": []
+    },
+    {
       "name": "DeviceRegistration",
-      "description": "Żądanie rejestracji urządzenia kodem jednorazowym (ADR-12).",
+      "description": "Żądanie rejestracji urządzenia kodem jednorazowym (ADR-12). Żądanie musi być podpisane rejestrowanym kluczem (dowód posiadania).",
       "fields": [
         { "name": "pairingCode", "type": "string", "required": true, "description": "Kod jednorazowy, 10 znaków." },
         { "name": "deviceName", "type": "string", "required": true, "description": "Nazwa urządzenia nadana przez użytkownika." },
         { "name": "deviceType", "type": "enum:DeviceType", "required": true, "description": "Rodzaj urządzenia." },
-        { "name": "publicKey", "type": "string", "required": true, "description": "Klucz publiczny urządzenia (Base64)." },
+        { "name": "publicKey", "type": "string", "required": true, "description": "Klucz publiczny Ed25519 urządzenia (32 bajty, Base64)." },
         { "name": "attestation", "type": "array:string", "required": false, "description": "Łańcuch atestacji klucza (Base64), jeśli platforma go udostępnia." }
       ]
     },
     {
       "name": "DeviceRegistered",
-      "description": "Odpowiedź rdzenia na udaną rejestrację.",
+      "description": "Odpowiedź rdzenia na udaną rejestrację lub odświeżenie klucza.",
       "fields": [
         { "name": "deviceId", "type": "string", "required": true, "description": "Identyfikator urządzenia nadany przez rdzeń." },
         { "name": "level", "type": "enum:DeviceLevel", "required": true, "description": "Poziom zaufania urządzenia." },
@@ -101,11 +132,109 @@
       ]
     },
     {
+      "name": "PairingCodeCreated",
+      "description": "Kod rejestracji nowego urządzenia (wyświetlany raz; w bazie tylko skrót).",
+      "fields": [
+        { "name": "code", "type": "string", "required": true, "description": "Kod jednorazowy, 10 znaków." },
+        { "name": "expiresAt", "type": "timestamp", "required": true, "description": "Wygaśnięcie kodu (10 minut)." }
+      ]
+    },
+    {
+      "name": "KeyRotation",
+      "description": "Odświeżenie klucza urządzenia: żądanie podpisane starym kluczem, dowód posiadania nowego w polu proof.",
+      "fields": [
+        { "name": "newPublicKey", "type": "string", "required": true, "description": "Nowy klucz publiczny Ed25519 (Base64)." },
+        { "name": "proof", "type": "string", "required": true, "description": "Podpis nowym kluczem nad tekstem DANACO-TOO-KEY-V1, deviceId i newPublicKey rozdzielonymi znakiem nowego wiersza (Base64)." }
+      ]
+    },
+    {
+      "name": "DeviceInfo",
+      "description": "Wpis rejestru urządzeń (bez klucza publicznego).",
+      "fields": [
+        { "name": "deviceId", "type": "string", "required": true, "description": "Identyfikator urządzenia." },
+        { "name": "name", "type": "string", "required": true, "description": "Nazwa urządzenia." },
+        { "name": "deviceType", "type": "enum:DeviceType", "required": true, "description": "Rodzaj urządzenia." },
+        { "name": "level", "type": "enum:DeviceLevel", "required": true, "description": "Poziom zaufania." },
+        { "name": "createdAt", "type": "timestamp", "required": true, "description": "Czas rejestracji." },
+        { "name": "lastSeen", "type": "timestamp", "required": false, "description": "Ostatnie podpisane żądanie." },
+        { "name": "revokedAt", "type": "timestamp", "required": false, "description": "Czas odwołania; brak = aktywne." }
+      ]
+    },
+    {
+      "name": "DeviceList",
+      "description": "Lista urządzeń.",
+      "fields": [
+        { "name": "items", "type": "array:type:DeviceInfo", "required": true, "description": "Urządzenia." }
+      ]
+    },
+    {
+      "name": "ConversationCreate",
+      "description": "Założenie rozmowy.",
+      "fields": [
+        { "name": "title", "type": "string", "required": false, "description": "Tytuł rozmowy." }
+      ]
+    },
+    {
+      "name": "ConversationInfo",
+      "description": "Rozmowa.",
+      "fields": [
+        { "name": "conversationId", "type": "string", "required": true, "description": "Identyfikator rozmowy." },
+        { "name": "title", "type": "string", "required": false, "description": "Tytuł rozmowy." },
+        { "name": "createdAt", "type": "timestamp", "required": true, "description": "Czas założenia." },
+        { "name": "updatedAt", "type": "timestamp", "required": true, "description": "Czas ostatniej zmiany." }
+      ]
+    },
+    {
+      "name": "ConversationList",
+      "description": "Lista rozmów (od najnowszej).",
+      "fields": [
+        { "name": "items", "type": "array:type:ConversationInfo", "required": true, "description": "Rozmowy." }
+      ]
+    },
+    {
       "name": "ChatUserMessage",
       "description": "Wiadomość użytkownika w rozmowie.",
       "fields": [
         { "name": "conversationId", "type": "string", "required": true, "description": "Identyfikator rozmowy." },
-        { "name": "text", "type": "string", "required": true, "description": "Treść wiadomości (nie trafia do dziennika technicznego)." }
+        { "name": "text", "type": "string", "required": true, "description": "Treść wiadomości (nie trafia do dziennika technicznego ani audytowego)." }
+      ]
+    },
+    {
+      "name": "SendMessage",
+      "description": "Ciało POST /api/rozmowy/{id}/wiadomosci (identyfikator rozmowy jest w ścieżce).",
+      "fields": [
+        { "name": "text", "type": "string", "required": true, "description": "Treść wiadomości (nie trafia do dziennika technicznego ani audytowego)." },
+        { "name": "clientId", "type": "string", "required": false, "description": "Klucz idempotencji klienta; ponowienie z tym samym kluczem nie uruchamia drugiej odpowiedzi." }
+      ]
+    },
+    {
+      "name": "MessageAccepted",
+      "description": "Potwierdzenie przyjęcia wiadomości; odpowiedź przychodzi strumieniem zdarzeń chat.chunk i chat.end.",
+      "fields": [
+        { "name": "conversationId", "type": "string", "required": true, "description": "Identyfikator rozmowy." },
+        { "name": "messageId", "type": "string", "required": true, "description": "Identyfikator zapisanej wiadomości." },
+        { "name": "duplicate", "type": "bool", "required": true, "description": "Prawda, gdy ta sama koperta (id) była już przyjęta; odpowiedź nie jest generowana drugi raz." }
+      ]
+    },
+    {
+      "name": "MessageInfo",
+      "description": "Wiadomość z historii rozmowy.",
+      "fields": [
+        { "name": "messageId", "type": "string", "required": true, "description": "Identyfikator wiadomości." },
+        { "name": "seq", "type": "int", "required": true, "description": "Kolejny numer wiadomości w bazie (rosnący); kursor stronicowania." },
+        { "name": "role", "type": "string", "required": true, "description": "user, assistant lub system." },
+        { "name": "text", "type": "string", "required": true, "description": "Treść wiadomości." },
+        { "name": "status", "type": "string", "required": true, "description": "complete, interrupted lub failed." },
+        { "name": "createdAt", "type": "timestamp", "required": true, "description": "Czas zapisu." }
+      ]
+    },
+    {
+      "name": "MessageList",
+      "description": "Historia rozmowy (rosnąco po seq).",
+      "fields": [
+        { "name": "conversationId", "type": "string", "required": true, "description": "Identyfikator rozmowy." },
+        { "name": "items", "type": "array:type:MessageInfo", "required": true, "description": "Wiadomości." },
+        { "name": "hasMore", "type": "bool", "required": true, "description": "Prawda, gdy są dalsze wiadomości po ostatniej zwróconej." }
       ]
     },
     {
@@ -127,6 +256,299 @@
       ]
     },
     {
+      "name": "MemoryWrite",
+      "description": "Zapis wpisu pamięci (osadzenie liczy rdzeń lokalnie).",
+      "fields": [
+        { "name": "kind", "type": "enum:MemoryKind", "required": true, "description": "Rodzaj pamięci." },
+        { "name": "text", "type": "string", "required": true, "description": "Treść wpisu." },
+        { "name": "source", "type": "string", "required": false, "description": "Źródło wpisu (domyślnie user)." },
+        { "name": "confidence", "type": "number", "required": false, "description": "Pewność 0–1 (domyślnie 1)." },
+        { "name": "retentionClass", "type": "string", "required": false, "description": "Klasa retencji (domyślnie zależna od rodzaju)." }
+      ]
+    },
+    {
+      "name": "MemoryUpdate",
+      "description": "Zmiana wpisu pamięci; pominięte pola zostają bez zmian.",
+      "fields": [
+        { "name": "text", "type": "string", "required": false, "description": "Nowa treść (osadzenie jest liczone ponownie)." },
+        { "name": "confidence", "type": "number", "required": false, "description": "Nowa pewność 0–1." },
+        { "name": "kind", "type": "enum:MemoryKind", "required": false, "description": "Nowy rodzaj." }
+      ]
+    },
+    {
+      "name": "MemoryItem",
+      "description": "Wpis pamięci.",
+      "fields": [
+        { "name": "id", "type": "string", "required": true, "description": "Identyfikator wpisu." },
+        { "name": "kind", "type": "enum:MemoryKind", "required": true, "description": "Rodzaj pamięci." },
+        { "name": "text", "type": "string", "required": true, "description": "Treść wpisu." },
+        { "name": "source", "type": "string", "required": true, "description": "Źródło wpisu." },
+        { "name": "confidence", "type": "number", "required": true, "description": "Pewność 0–1." },
+        { "name": "createdAt", "type": "timestamp", "required": true, "description": "Czas zapisu." },
+        { "name": "distance", "type": "number", "required": false, "description": "Odległość kosinusowa od zapytania (tylko w wyszukiwaniu; mniejsza = bliżej)." }
+      ]
+    },
+    {
+      "name": "MemoryList",
+      "description": "Wynik wyszukiwania lub listy pamięci.",
+      "fields": [
+        { "name": "items", "type": "array:type:MemoryItem", "required": true, "description": "Wpisy od najtrafniejszego." },
+        { "name": "mode", "type": "string", "required": true, "description": "semantic (indeks pgvector) albo text (zapas bez osadzeń)." }
+      ]
+    },
+    {
+      "name": "MemoryDeleted",
+      "description": "Wynik usunięcia wpisu pamięci.",
+      "fields": [
+        { "name": "id", "type": "string", "required": true, "description": "Identyfikator wpisu." },
+        { "name": "hard", "type": "bool", "required": true, "description": "Prawda: usunięcie twarde (bez cofnięcia)." },
+        { "name": "undoAuditId", "type": "int", "required": false, "description": "Identyfikator wpisu audytu do cofnięcia w ciągu 7 dni (audit.undo)." }
+      ]
+    },
+    {
+      "name": "JobCreate",
+      "description": "Nowe zadanie kolejki.",
+      "fields": [
+        { "name": "kind", "type": "string", "required": true, "description": "Rodzaj zadania (obsługiwany przez workera)." },
+        { "name": "title", "type": "string", "required": false, "description": "Krótki opis bez treści wiadomości." },
+        { "name": "requiresApproval", "type": "bool", "required": false, "description": "Prawda: zadanie czeka na zatwierdzenie (domyślnie fałsz)." },
+        { "name": "delaySeconds", "type": "int", "required": false, "description": "Opóźnienie wykonania (od zatwierdzenia lub od utworzenia)." },
+        { "name": "payload", "type": "json", "required": false, "description": "Parametry zadania." },
+        { "name": "maxAttempts", "type": "int", "required": false, "description": "Liczba prób (domyślnie 5)." }
+      ]
+    },
+    {
+      "name": "JobInfo",
+      "description": "Zadanie kolejki.",
+      "fields": [
+        { "name": "id", "type": "int", "required": true, "description": "Numer zadania." },
+        { "name": "kind", "type": "string", "required": true, "description": "Rodzaj zadania." },
+        { "name": "title", "type": "string", "required": false, "description": "Krótki opis." },
+        { "name": "state", "type": "enum:JobState", "required": true, "description": "Stan zadania." },
+        { "name": "runAt", "type": "timestamp", "required": true, "description": "Najwcześniejszy czas wykonania." },
+        { "name": "attempts", "type": "int", "required": true, "description": "Liczba wykonanych prób." },
+        { "name": "maxAttempts", "type": "int", "required": true, "description": "Dozwolona liczba prób." },
+        { "name": "createdAt", "type": "timestamp", "required": true, "description": "Czas utworzenia." }
+      ]
+    },
+    {
+      "name": "JobList",
+      "description": "Lista zadań kolejki (od najnowszego).",
+      "fields": [
+        { "name": "items", "type": "array:type:JobInfo", "required": true, "description": "Zadania." }
+      ]
+    },
+    {
+      "name": "DecisionInfo",
+      "description": "Decyzja oczekująca lub rozstrzygnięta (lustro eksportu decyzji sesji administracyjnych).",
+      "fields": [
+        { "name": "id", "type": "string", "required": true, "description": "Identyfikator w postaci konto-sesja8:id decyzji." },
+        { "name": "kind", "type": "string", "required": true, "description": "Rodzaj decyzji z eksportu (np. plan, point-acceptance, limit)." },
+        { "name": "title", "type": "string", "required": true, "description": "Tytuł." },
+        { "name": "summary", "type": "string", "required": true, "description": "Streszczenie ≤ 300 znaków po redakcji sekretów." },
+        { "name": "state", "type": "string", "required": true, "description": "pending, resolved lub withdrawn." },
+        { "name": "pointNr", "type": "int", "required": false, "description": "Numer punktu planu." },
+        { "name": "irreversible", "type": "bool", "required": true, "description": "Prawda: rozstrzygnięcie nieodwracalne (krytyczne)." },
+        { "name": "account", "type": "string", "required": false, "description": "Konto sesji administracyjnej." },
+        { "name": "place", "type": "string", "required": false, "description": "Miejsce (konfiguracja) sesji." },
+        { "name": "sessionTitle", "type": "string", "required": false, "description": "Tytuł sesji." },
+        { "name": "firstSeenAt", "type": "timestamp", "required": true, "description": "Kiedy rdzeń po raz pierwszy zobaczył decyzję." }
+      ]
+    },
+    {
+      "name": "DecisionList",
+      "description": "Lista decyzji (oczekujące najpierw).",
+      "fields": [
+        { "name": "items", "type": "array:type:DecisionInfo", "required": true, "description": "Decyzje." }
+      ]
+    },
+    {
+      "name": "DecisionShown",
+      "description": "Wskazanie sesji, w której rozstrzyga się decyzję (wersja 1 eksportu: rdzeń tylko powiadamia i pokazuje).",
+      "fields": [
+        { "name": "id", "type": "string", "required": true, "description": "Identyfikator decyzji." },
+        { "name": "account", "type": "string", "required": false, "description": "Konto sesji." },
+        { "name": "sessionId", "type": "string", "required": false, "description": "Identyfikator sesji." },
+        { "name": "place", "type": "string", "required": false, "description": "Miejsce sesji." },
+        { "name": "pointNr", "type": "int", "required": false, "description": "Numer punktu." },
+        { "name": "instruction", "type": "string", "required": true, "description": "Polecenie do wpisania w oknie sesji (nadzor-akceptuj lub nadzor-odrzuc)." }
+      ]
+    },
+    {
+      "name": "OrderInfo",
+      "description": "Zlecenie agenta w tle (z eksportu work-orders).",
+      "fields": [
+        { "name": "id", "type": "string", "required": true, "description": "Identyfikator zlecenia." },
+        { "name": "sessionId", "type": "string", "required": false, "description": "Sesja zlecająca." },
+        { "name": "account", "type": "string", "required": false, "description": "Konto sesji." },
+        { "name": "role", "type": "string", "required": false, "description": "Rola agenta." },
+        { "name": "state", "type": "string", "required": true, "description": "Stan zlecenia (wartości OrderState lub z eksportu)." },
+        { "name": "title", "type": "string", "required": false, "description": "Tytuł." },
+        { "name": "costUsd", "type": "number", "required": false, "description": "Dotychczasowy koszt w USD." }
+      ]
+    },
+    {
+      "name": "OrderList",
+      "description": "Lista zleceń.",
+      "fields": [
+        { "name": "items", "type": "array:type:OrderInfo", "required": true, "description": "Zlecenia." }
+      ]
+    },
+    {
+      "name": "AgentStart",
+      "description": "Uruchomienie agenta w tle (jedna lista parametrów wg części A §A4.13).",
+      "fields": [
+        { "name": "sessionId", "type": "string", "required": false, "description": "Sesja zlecająca (domyślnie sesja rdzenia)." },
+        { "name": "agentType", "type": "string", "required": true, "description": "Typ agenta (ogolny, planowanie, rozpoznanie, weryfikator, wykonawca)." },
+        { "name": "task", "type": "string", "required": true, "description": "Pełne zadanie dla agenta (nie trafia do dziennika audytowego)." },
+        { "name": "description", "type": "string", "required": false, "description": "Krótki opis." },
+        { "name": "model", "type": "string", "required": false, "description": "Etykieta modelu." },
+        { "name": "role", "type": "string", "required": false, "description": "Rola w zespole." },
+        { "name": "effort", "type": "string", "required": false, "description": "Effort modelu." },
+        { "name": "maxTurns", "type": "int", "required": false, "description": "Limit tur." },
+        { "name": "budgetUsd", "type": "number", "required": false, "description": "Budżet w USD." },
+        { "name": "writeScope", "type": "array:string", "required": false, "description": "Ścieżki dozwolone do zapisu." },
+        { "name": "worktree", "type": "string", "required": false, "description": "Drzewo robocze agenta." }
+      ]
+    },
+    {
+      "name": "AgentMessage",
+      "description": "Wiadomość do agenta w tle.",
+      "fields": [
+        { "name": "text", "type": "string", "required": true, "description": "Treść wiadomości (nie trafia do dziennika audytowego)." }
+      ]
+    },
+    {
+      "name": "AgentInfo",
+      "description": "Stan agenta w tle.",
+      "fields": [
+        { "name": "sessionId", "type": "string", "required": true, "description": "Sesja zlecająca." },
+        { "name": "number", "type": "int", "required": true, "description": "Numer agenta w sesji." },
+        { "name": "state", "type": "string", "required": true, "description": "Stan agenta." },
+        { "name": "agentType", "type": "string", "required": false, "description": "Typ agenta." },
+        { "name": "costUsd", "type": "number", "required": false, "description": "Dotychczasowy koszt." },
+        { "name": "ignoredParams", "type": "array:string", "required": false, "description": "Parametry pominięte, bo adapter agentów ich jeszcze nie obsługuje." }
+      ]
+    },
+    {
+      "name": "AutonomySetting",
+      "description": "Ustawienie autonomii kategorii (kategoria * = poziom domyślny).",
+      "fields": [
+        { "name": "category", "type": "string", "required": true, "description": "Kategoria." },
+        { "name": "level", "type": "enum:AutonomyLevel", "required": true, "description": "Ustawiony poziom." },
+        { "name": "lockedMaxLevel", "type": "int", "required": true, "description": "Najwyższy dozwolony poziom; 0 = kategoria wyłączona w kodzie." },
+        { "name": "description", "type": "string", "required": true, "description": "Opis kategorii." }
+      ]
+    },
+    {
+      "name": "AutonomyList",
+      "description": "Ustawienia autonomii.",
+      "fields": [
+        { "name": "defaultLevel", "type": "enum:AutonomyLevel", "required": true, "description": "Poziom domyślny." },
+        { "name": "items", "type": "array:type:AutonomySetting", "required": true, "description": "Ustawienia kategorii." }
+      ]
+    },
+    {
+      "name": "AutonomyUpdate",
+      "description": "Zmiana poziomu autonomii kategorii.",
+      "fields": [
+        { "name": "level", "type": "enum:AutonomyLevel", "required": true, "description": "Nowy poziom; 3 wymaga potwierdzenia biometrycznego (działanie krytyczne)." }
+      ]
+    },
+    {
+      "name": "AuditEntry",
+      "description": "Wpis dziennika audytowego (bez treści).",
+      "fields": [
+        { "name": "id", "type": "int", "required": true, "description": "Numer wpisu." },
+        { "name": "ts", "type": "timestamp", "required": true, "description": "Czas." },
+        { "name": "actor", "type": "string", "required": true, "description": "device:id, admin:nazwa, rule:id lub system." },
+        { "name": "plane", "type": "string", "required": true, "description": "command, content lub system." },
+        { "name": "action", "type": "string", "required": true, "description": "obszar.czynnosc." },
+        { "name": "level", "type": "string", "required": true, "description": "read, change lub critical." },
+        { "name": "result", "type": "string", "required": true, "description": "Skutek działania." },
+        { "name": "conversationId", "type": "string", "required": false, "description": "Rozmowa, której dotyczy wpis." },
+        { "name": "undoable", "type": "bool", "required": true, "description": "Prawda, gdy wpis ma token cofnięcia i nie został cofnięty." }
+      ]
+    },
+    {
+      "name": "AuditList",
+      "description": "Wpisy dziennika audytowego (od najnowszego).",
+      "fields": [
+        { "name": "items", "type": "array:type:AuditEntry", "required": true, "description": "Wpisy." }
+      ]
+    },
+    {
+      "name": "AuthChallenge",
+      "description": "Wyzwanie uwierzytelniające gniazdo WebSocket (ADR-12); odpowiedź to podpis nonce kluczem urządzenia.",
+      "fields": [
+        { "name": "nonce", "type": "string", "required": true, "description": "Jednorazowa wartość do podpisania." },
+        { "name": "expiresInSeconds", "type": "int", "required": true, "description": "Czas na odpowiedź." }
+      ]
+    },
+    {
+      "name": "AuthResponse",
+      "description": "Odpowiedź na wyzwanie: podpis Ed25519 nad tekstem DANACO-TOO-WS-V1, nonce i deviceId rozdzielonymi znakiem nowego wiersza.",
+      "fields": [
+        { "name": "deviceId", "type": "string", "required": true, "description": "Identyfikator urządzenia." },
+        { "name": "signature", "type": "string", "required": true, "description": "Podpis (Base64)." },
+        { "name": "lastEventId", "type": "int", "required": false, "description": "Ostatni odebrany seq — rdzeń wznawia od następnego zdarzenia." }
+      ]
+    },
+    {
+      "name": "StreamReady",
+      "description": "Gniazdo uwierzytelnione; strumień zdarzeń rozpoczęty.",
+      "fields": [
+        { "name": "deviceId", "type": "string", "required": true, "description": "Identyfikator urządzenia." },
+        { "name": "contractVersion", "type": "string", "required": true, "description": "Wersja kontraktu rdzenia." },
+        { "name": "lastSeq", "type": "int", "required": true, "description": "Aktualny numer zdarzenia rdzenia." },
+        { "name": "resumed", "type": "bool", "required": true, "description": "Prawda, gdy rdzeń odtwarza zaległe zdarzenia od lastEventId." }
+      ]
+    },
+    {
+      "name": "SystemSnapshot",
+      "description": "Stan rdzenia: odpowiedź na brak możliwości wznowienia (E_RESUME_GAP) i na żądanie stanu.",
+      "fields": [
+        { "name": "lastSeq", "type": "int", "required": true, "description": "Aktualny numer zdarzenia." },
+        { "name": "pendingDecisions", "type": "int", "required": true, "description": "Decyzje oczekujące." },
+        { "name": "pendingJobs", "type": "int", "required": true, "description": "Zadania czekające na zatwierdzenie." },
+        { "name": "activeAgents", "type": "int", "required": true, "description": "Agenci pracujący." },
+        { "name": "conversations", "type": "int", "required": true, "description": "Liczba rozmów." }
+      ]
+    },
+    {
+      "name": "Notification",
+      "description": "Powiadomienie dla klientów (bez treści wiadomości osób trzecich).",
+      "fields": [
+        { "name": "kind", "type": "string", "required": true, "description": "decision, job lub agent." },
+        { "name": "title", "type": "string", "required": true, "description": "Tytuł powiadomienia." },
+        { "name": "refId", "type": "string", "required": false, "description": "Identyfikator powiązanego zasobu." }
+      ]
+    },
+    {
+      "name": "QueueChanged",
+      "description": "Zmiana stanu zadania kolejki.",
+      "fields": [
+        { "name": "jobId", "type": "int", "required": true, "description": "Numer zadania." },
+        { "name": "state", "type": "enum:JobState", "required": true, "description": "Nowy stan." }
+      ]
+    },
+    {
+      "name": "Heartbeat",
+      "description": "Sygnał żywotności połączenia (co 10 s; nie jest buforowany do wznowienia).",
+      "fields": [
+        { "name": "time", "type": "timestamp", "required": true, "description": "Czas rdzenia." }
+      ]
+    },
+    {
+      "name": "HealthStatus",
+      "description": "Odpowiedź punktu zdrowia (bez danych wrażliwych, dostępna bez podpisu).",
+      "fields": [
+        { "name": "status", "type": "string", "required": true, "description": "ok, gdy proces rdzenia działa." },
+        { "name": "version", "type": "string", "required": true, "description": "Wersja rdzenia." },
+        { "name": "sha", "type": "string", "required": true, "description": "Skrót commita wydania." }
+      ]
+    },
+    {
       "name": "ErrorPayload",
       "description": "Ładunek koperty o statusie error (bez danych treści).",
       "fields": [
@@ -136,11 +558,50 @@
     }
   ],
   "events": [
-    { "type": "device.register", "direction": "client_to_core", "payload": "DeviceRegistration", "description": "Rejestracja urządzenia kodem jednorazowym." },
+    { "type": "device.register", "direction": "client_to_core", "payload": "DeviceRegistration", "response": "DeviceRegistered", "route": "POST /api/urzadzenia/rejestracja", "description": "Rejestracja urządzenia kodem jednorazowym." },
     { "type": "device.registered", "direction": "core_to_client", "payload": "DeviceRegistered", "description": "Potwierdzenie rejestracji urządzenia." },
-    { "type": "chat.message", "direction": "client_to_core", "payload": "ChatUserMessage", "description": "Wiadomość użytkownika." },
+    { "type": "device.pair_start", "direction": "client_to_core", "payload": "Empty", "response": "PairingCodeCreated", "route": "POST /api/urzadzenia/parowanie", "description": "Wygenerowanie kodu rejestracji nowego urządzenia (urządzenie poziomu full)." },
+    { "type": "device.list", "direction": "client_to_core", "payload": "Empty", "response": "DeviceList", "route": "GET /api/urzadzenia", "description": "Lista urządzeń." },
+    { "type": "device.key_rotate", "direction": "client_to_core", "payload": "KeyRotation", "response": "DeviceRegistered", "route": "POST /api/urzadzenia/klucz", "description": "Odświeżenie klucza urządzenia." },
+    { "type": "device.revoke", "direction": "client_to_core", "payload": "Empty", "response": "DeviceInfo", "route": "POST /api/urzadzenia/{id}/odwolaj", "description": "Odwołanie urządzenia (działanie krytyczne: inne urządzenie full albo konsola administracyjna)." },
+    { "type": "conversation.create", "direction": "client_to_core", "payload": "ConversationCreate", "response": "ConversationInfo", "route": "POST /api/rozmowy", "description": "Założenie rozmowy." },
+    { "type": "conversation.list", "direction": "client_to_core", "payload": "Empty", "response": "ConversationList", "route": "GET /api/rozmowy", "description": "Lista rozmów." },
+    { "type": "conversation.history", "direction": "client_to_core", "payload": "Empty", "response": "MessageList", "route": "GET /api/rozmowy/{id}/wiadomosci", "description": "Historia rozmowy (parametry po, limit)." },
+    { "type": "conversation.send", "direction": "client_to_core", "payload": "SendMessage", "response": "MessageAccepted", "route": "POST /api/rozmowy/{id}/wiadomosci", "description": "Wysłanie wiadomości do rozmowy; odpowiedź płynie zdarzeniami chat.chunk i chat.end." },
+    { "type": "chat.message", "direction": "client_to_core", "payload": "ChatUserMessage", "response": "MessageAccepted", "route": "POST /api/polecenia", "description": "Wiadomość użytkownika w kopercie (zapas HTTP kanału WebSocket; id koperty = klucz idempotencji)." },
     { "type": "chat.chunk", "direction": "core_to_client", "payload": "ChatChunk", "description": "Fragment odpowiedzi strumieniowej." },
     { "type": "chat.end", "direction": "core_to_client", "payload": "ChatEnd", "description": "Koniec odpowiedzi strumieniowej." },
+    { "type": "memory.write", "direction": "client_to_core", "payload": "MemoryWrite", "response": "MemoryItem", "route": "POST /api/pamiec", "description": "Zapis wpisu pamięci." },
+    { "type": "memory.update", "direction": "client_to_core", "payload": "MemoryUpdate", "response": "MemoryItem", "route": "PUT /api/pamiec/{id}", "description": "Zmiana wpisu pamięci." },
+    { "type": "memory.search", "direction": "client_to_core", "payload": "Empty", "response": "MemoryList", "route": "GET /api/pamiec/szukaj", "description": "Wyszukiwanie semantyczne (parametry q, limit, maxDistance)." },
+    { "type": "memory.delete", "direction": "client_to_core", "payload": "Empty", "response": "MemoryDeleted", "route": "DELETE /api/pamiec/{id}", "description": "Usunięcie wpisu pamięci (miękkie z cofnięciem 7 dni albo twarde: parametr twarde=1)." },
+    { "type": "queue.list", "direction": "client_to_core", "payload": "Empty", "response": "JobList", "route": "GET /api/kolejka", "description": "Lista zadań kolejki (parametr stan)." },
+    { "type": "queue.enqueue", "direction": "client_to_core", "payload": "JobCreate", "response": "JobInfo", "route": "POST /api/kolejka", "description": "Dodanie zadania do kolejki." },
+    { "type": "queue.approve", "direction": "client_to_core", "payload": "Empty", "response": "JobInfo", "route": "POST /api/kolejka/{id}/zatwierdz", "description": "Zatwierdzenie zadania." },
+    { "type": "queue.reject", "direction": "client_to_core", "payload": "Empty", "response": "JobInfo", "route": "POST /api/kolejka/{id}/odrzuc", "description": "Odrzucenie zadania." },
+    { "type": "queue.changed", "direction": "core_to_client", "payload": "QueueChanged", "description": "Zmiana stanu zadania." },
+    { "type": "decisions.list", "direction": "client_to_core", "payload": "Empty", "response": "DecisionList", "route": "GET /api/decyzje", "description": "Decyzje z eksportu sesji administracyjnych (parametr stan)." },
+    { "type": "decisions.show", "direction": "client_to_core", "payload": "Empty", "response": "DecisionShown", "route": "POST /api/decyzje/{id}/pokaz-w-sesji", "description": "Pokaż w sesji: wskazanie sesji i polecenia do rozstrzygnięcia w jej oknie." },
+    { "type": "decisions.refresh", "direction": "client_to_core", "payload": "Empty", "response": "DecisionList", "route": "POST /api/decyzje/odswiez", "description": "Natychmiastowe wczytanie eksportów decyzji." },
+    { "type": "decisions.pending", "direction": "core_to_client", "payload": "DecisionInfo", "description": "Nowa decyzja czeka na Danaco Official." },
+    { "type": "orders.list", "direction": "client_to_core", "payload": "Empty", "response": "OrderList", "route": "GET /api/zlecenia", "description": "Zlecenia z eksportu work-orders." },
+    { "type": "agents.start", "direction": "client_to_core", "payload": "AgentStart", "response": "AgentInfo", "route": "POST /api/agenci", "description": "Uruchomienie agenta w tle." },
+    { "type": "agents.status", "direction": "client_to_core", "payload": "Empty", "response": "AgentInfo", "route": "GET /api/agenci/{sesja}/{nr}", "description": "Stan agenta w tle." },
+    { "type": "agents.message", "direction": "client_to_core", "payload": "AgentMessage", "response": "AgentInfo", "route": "POST /api/agenci/{sesja}/{nr}/wiadomosc", "description": "Wiadomość do agenta (wznowienie, jeśli zakończył)." },
+    { "type": "agents.stop", "direction": "client_to_core", "payload": "Empty", "response": "AgentInfo", "route": "POST /api/agenci/{sesja}/{nr}/zatrzymaj", "description": "Zatrzymanie agenta." },
+    { "type": "agents.state", "direction": "core_to_client", "payload": "OrderList", "description": "Zmiana stanu zleceń lub agentów." },
+    { "type": "notify.created", "direction": "core_to_client", "payload": "Notification", "description": "Powiadomienie dla klientów." },
+    { "type": "autonomy.list", "direction": "client_to_core", "payload": "Empty", "response": "AutonomyList", "route": "GET /api/autonomia", "description": "Ustawienia autonomii." },
+    { "type": "autonomy.update", "direction": "client_to_core", "payload": "AutonomyUpdate", "response": "AutonomySetting", "route": "PUT /api/autonomia/{kategoria}", "description": "Zmiana poziomu autonomii kategorii." },
+    { "type": "audit.list", "direction": "client_to_core", "payload": "Empty", "response": "AuditList", "route": "GET /api/audyt", "description": "Dziennik audytowy (parametry limit, przed, akcja)." },
+    { "type": "audit.undo", "direction": "client_to_core", "payload": "Empty", "response": "MemoryItem", "route": "POST /api/audyt/{id}/cofnij", "description": "Cofnięcie działania z tokenem cofnięcia (przywrócenie wpisu pamięci w 7 dni)." },
+    { "type": "system.snapshot", "direction": "core_to_client", "payload": "SystemSnapshot", "route": "GET /api/stan", "response": "SystemSnapshot", "description": "Stan rdzenia (także po E_RESUME_GAP)." },
+    { "type": "system.heartbeat", "direction": "core_to_client", "payload": "Heartbeat", "description": "Sygnał żywotności." },
+    { "type": "system.health", "direction": "client_to_core", "payload": "Empty", "response": "HealthStatus", "route": "GET /api/zdrowie", "description": "Punkt zdrowia rdzenia (bez podpisu)." },
+    { "type": "stream.open", "direction": "client_to_core", "payload": "Empty", "response": "StreamReady", "route": "GET /api/zdarzenia", "description": "Zapas SSE dla kanału WebSocket: strumień zdarzeń (Last-Event-ID albo last_event_id, tryb=odczyt kończy po zaległych)." },
+    { "type": "auth.challenge", "direction": "core_to_client", "payload": "AuthChallenge", "description": "Wyzwanie uwierzytelniające gniazdo (przy otwarciu i co 15 minut)." },
+    { "type": "auth.response", "direction": "client_to_core", "payload": "AuthResponse", "description": "Odpowiedź na wyzwanie: podpis kluczem urządzenia i opcjonalnie lastEventId." },
+    { "type": "stream.ready", "direction": "core_to_client", "payload": "StreamReady", "description": "Gniazdo uwierzytelnione; od tej chwili płyną zdarzenia." },
     { "type": "error", "direction": "core_to_client", "payload": "ErrorPayload", "description": "Błąd; koperta ma status error." }
   ],
   "errors": [
@@ -148,6 +609,7 @@
     { "code": "E_UNAUTHORIZED", "httpStatus": 401, "message": "Brak ważnego podpisu urządzenia albo urządzenie nie jest zarejestrowane." },
     { "code": "E_FORBIDDEN", "httpStatus": 403, "message": "Działanie niedozwolone na poziomie tego urządzenia lub wymaga potwierdzenia." },
     { "code": "E_NOT_FOUND", "httpStatus": 404, "message": "Nie znaleziono żądanego zasobu." },
+    { "code": "E_CONFLICT", "httpStatus": 409, "message": "Działanie niemożliwe w obecnym stanie zasobu." },
     { "code": "E_PAIRING_CODE_INVALID", "httpStatus": 403, "message": "Kod rejestracji jest nieprawidłowy lub został już użyty." },
     { "code": "E_PAIRING_CODE_EXPIRED", "httpStatus": 403, "message": "Kod rejestracji wygasł (ważność 10 minut)." },
     { "code": "E_DEVICE_REVOKED", "httpStatus": 403, "message": "Urządzenie zostało odwołane; zarejestruj je ponownie." },
@@ -157,6 +619,8 @@
     { "code": "E_RATE_LIMITED", "httpStatus": 429, "message": "Zbyt wiele żądań; spróbuj ponownie za chwilę." },
     { "code": "E_EXTERNAL_ORIGIN_BLOCKED", "httpStatus": 422, "message": "Działanie zablokowane: polecenie pochodzi z treści zewnętrznej, która jest tylko danymi." },
     { "code": "E_MODEL_UNAVAILABLE", "httpStatus": 503, "message": "Model jest chwilowo niedostępny." },
+    { "code": "E_AGENT_UNAVAILABLE", "httpStatus": 503, "message": "Agenci w tle są niedostępni lub odrzucili zlecenie." },
+    { "code": "E_DATABASE_UNAVAILABLE", "httpStatus": 503, "message": "Baza danych rdzenia jest niedostępna." },
     { "code": "E_INTERNAL", "httpStatus": 500, "message": "Wewnętrzny błąd rdzenia; szczegóły w dzienniku technicznym." }
   ]
 }
