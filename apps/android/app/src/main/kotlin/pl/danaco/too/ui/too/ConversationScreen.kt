@@ -95,7 +95,7 @@ fun ConversationScreen(session: TooSession, focusInput: Boolean, onHistory: () -
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleLarge, color = c.tekst, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, softWrap = false, modifier = Modifier.testTag("tytul_rozmowy"))
                 Text(
-                    if (state.bubbles.isEmpty()) "Napisz pierwszą wiadomość" else "${state.bubbles.size} wiadomości",
+                    if (state.bubbles.isEmpty()) "Napisz pierwszą wiadomość" else liczbaWiadomosci(state.bubbles.size),
                     color = c.tekst3,
                     fontSize = 12.sp,
                 )
@@ -235,4 +235,14 @@ private fun BubbleView(bubble: Bubble, onRetry: () -> Unit) {
             }
         }
     }
+}
+
+/** „1 wiadomość”, „2 wiadomości”, „5 wiadomości” — formy z contracts/tekst-pl.json (rozmowa.licznik). */
+internal fun liczbaWiadomosci(n: Int): String {
+    val forma = when {
+        n == 1 -> "wiadomość"
+        n % 10 in 2..4 && n % 100 !in 12..14 -> "wiadomości"
+        else -> "wiadomości"
+    }
+    return "$n $forma"
 }
