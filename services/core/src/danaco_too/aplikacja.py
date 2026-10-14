@@ -12,7 +12,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from . import api, ws
+from . import api, dostepy_api, ws
 from .config import Config, wczytaj_konfiguracje
 from .errors import ApiError
 from .integrations import api as integracje_api  # C5a: poczta, kalendarz, kontekst, telefon
@@ -73,6 +73,7 @@ def utworz_aplikacje(konfiguracja: Config | None = None, fabryka_uslug: FabrykaU
             Route("/api/zdrowie", zdrowie, methods=["GET"]),
             *api.trasy(),
             *integracje_api.trasy(),  # C5a
+            *dostepy_api.trasy(),  # „Dostępy”: sejf poświadczeń
             *ws.trasy(),
         ],
         lifespan=cykl_zycia,

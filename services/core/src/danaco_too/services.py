@@ -8,6 +8,7 @@ import logging
 from dataclasses import dataclass, field
 
 import asyncpg
+import httpx
 
 from .agents import AgentAdapter, utworz_adapter_agentow
 from .audit import AuditLog
@@ -16,12 +17,16 @@ from .conversation import ConversationService
 from .db import utworz_pule
 from .decisions import WynikSynchronizacji, synchronizuj
 from .devices import DeviceService
+from .dostepy import Sejf
+from .dostepy_sprawdz import Sprawdzacz
 from .embeddings import Embedder, utworz_embedder
 from .hub import EventHub
+from .integrations.settings import wczytaj_ustawienia
 from .memory import MemoryService
 from .memory_review import NasluchPowiadomien
 from .modelgate import ModelGate, utworz_brame
 from .orders import ObserwatorZlecen
+from .privilege_broker import PrivilegeBroker, Uruchamiacz
 from .queue import JobQueue
 from .voice import Mowa, VoiceService, utworz_glos
 
@@ -42,6 +47,9 @@ class Services:
     orders: ObserwatorZlecen
     voice: VoiceService | None = None
     nasluch: NasluchPowiadomien | None = None
+    sejf: Sejf | None = None  # „Dostępy”: sejf poświadczeń, broker uprawnień, sprawdzanie
+    broker: PrivilegeBroker | None = None
+    sprawdzacz: Sprawdzacz | None = None
     ostatni_blad_uwierzytelnienia: float = 0.0  # ogranicza wpisy auth.failed do jednego na sekundę
     _zadania: list[asyncio.Task[None]] = field(default_factory=list)
 
@@ -98,6 +106,8 @@ async def zbuduj_uslugi(
     adapter_agentow: AgentAdapter | None = None,
     embedder: Embedder | None = None,
     mowa: Mowa | None = None,
+    uruchamiacz: Uruchamiacz | None = None,
+    jmap_transport: httpx.AsyncBaseTransport | None = None,
 ) -> Services:
     """Buduje usługi; argumenty nazwane pozwalają podmienić adaptery (mocki w testach)."""
     pula = pula or await utworz_pule(konfiguracja)
@@ -105,7 +115,12 @@ async def zbuduj_uslugi(
     audyt = AuditLog(pula)
     embedder = embedder or utworz_embedder(konfiguracja)
     brama = brama_modelu or utworz_brame(konfiguracja)
+    sejf = Sejf(pula, konfiguracja.credentials_key_file)
+    broker = PrivilegeBroker(sejf, audyt, uruchamiacz)
     uslugi = Services(
+        sejf=sejf,
+        broker=broker,
+        sprawdzacz=Sprawdzacz(broker, konfiguracja, wczytaj_ustawienia().jmap_url, jmap_transport=jmap_transport),
         config=konfiguracja,
         pool=pula,
         hub=hub,

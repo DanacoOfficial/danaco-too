@@ -1,8 +1,8 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.2.0, hash 73531f4affcab6af.
+// Źródło: contracts/contract.json, contractVersion 0.2.0, hash 5b8dd4de681d0482.
 
 export const CONTRACT_VERSION = '0.2.0';
-export const CONTRACT_HASH = '73531f4affcab6af';
+export const CONTRACT_HASH = '5b8dd4de681d0482';
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [klucz: string]: JsonValue };
 
@@ -107,6 +107,37 @@ export const JobState = {
   REJECTED: 'rejected',
 } as const;
 export type JobState = (typeof JobState)[keyof typeof JobState];
+
+/** Rodzaj dostępu w sejfie (schemat rozszerzalny). */
+export const CredentialKind = {
+  /** Hasło aplikacji skrzynki Stalwart (JMAP). */
+  MAIL_APP_PASSWORD: 'mail_app_password',
+  /** Tunel SSH do komputera: adres, użytkownik, klucz albo hasło. */
+  COMPUTER_TUNNEL: 'computer_tunnel',
+  /** Hasło administratora serwera (polecenia z podwyższeniem uprawnień). */
+  SERVER_SUDO: 'server_sudo',
+  /** Hasło odblokowujące sesję Code CLI. */
+  SESSION_PASSWORD: 'session_password',
+} as const;
+export type CredentialKind = (typeof CredentialKind)[keyof typeof CredentialKind];
+
+/** Stan dostępu w sejfie. */
+export const CredentialState = {
+  /** Aktywny — asystent może go używać. */
+  ACTIVE: 'active',
+  /** Odwołany — wartość usunięta z sejfu. */
+  REVOKED: 'revoked',
+} as const;
+export type CredentialState = (typeof CredentialState)[keyof typeof CredentialState];
+
+/** Sposób potwierdzenia działania krytycznego na urządzeniu. */
+export const ConfirmationMethod = {
+  /** Biometria urządzenia. */
+  BIOMETRIC: 'biometric',
+  /** Hasło lub PIN urządzenia. */
+  DEVICE_PASSWORD: 'device_password',
+} as const;
+export type ConfirmationMethod = (typeof ConfirmationMethod)[keyof typeof ConfirmationMethod];
 
 /** Koperta każdego komunikatu sterowania (WebSocket i HTTP/SSE). */
 export interface Envelope {
@@ -918,6 +949,68 @@ export interface VoiceAudio {
   bytes: number;
 }
 
+/** Potwierdzenie działania krytycznego z urządzenia: podpis kluczem urządzenia składany po biometrii albo haśle urządzenia. Podpisywany tekst: DANACO-TOO-CONFIRM-V1, deviceId, działanie, SHA-256 kanonicznego ciała bez pola confirmation, signedAt (znaki nowego wiersza między polami). */
+export interface CredentialConfirmation {
+  /** Sposób potwierdzenia na urządzeniu. */
+  method: ConfirmationMethod;
+  /** Czas Unix (sekundy) podpisania; okno ±120 s. */
+  signedAt: number;
+  /** Podpis Ed25519 (Base64, 64 bajty) kluczem urządzenia. */
+  signature: string;
+}
+
+/** Żądanie dodania dostępu do sejfu. secret zależy od rodzaju: mail_app_password {password, user?}; computer_tunnel {host, user, port?, privateKey albo password}; server_sudo {server, password, sshTarget?}; session_password {password}. */
+export interface CredentialCreate {
+  /** Rodzaj dostępu. */
+  kind: CredentialKind;
+  /** Nazwa dostępu (skrzynka, komputer, serwer, sesja); unikalna wśród aktywnych danego rodzaju. */
+  name: string;
+  /** Wartości sekretne wg rodzaju; nigdy nie wracają w odpowiedziach. */
+  secret: JsonValue;
+  /** Potwierdzenie krytyczne z urządzenia. */
+  confirmation: CredentialConfirmation;
+}
+
+/** Opis dostępu w sejfie — bez wartości sekretów. */
+export interface CredentialInfo {
+  /** Identyfikator dostępu (UUID). */
+  id: string;
+  /** Rodzaj dostępu. */
+  kind: CredentialKind;
+  /** Nazwa dostępu. */
+  name: string;
+  /** Jawny zakres: np. {mailbox}, {host, user, port, auth}, {server}, {}. */
+  scope: JsonValue;
+  /** Stan dostępu. */
+  state: CredentialState;
+  /** Czas dodania. */
+  createdAt: string;
+  /** Czas odwołania. */
+  revokedAt?: string;
+  /** Czas ostatniego użycia przez asystenta. */
+  lastUsedAt?: string;
+}
+
+/** Lista dostępów (aktywne i odwołane, od najnowszych). */
+export interface CredentialList {
+  /** Dostępy. */
+  items: CredentialInfo[];
+}
+
+/** Wynik sprawdzenia dostępu. */
+export interface CredentialCheckResult {
+  /** Identyfikator dostępu. */
+  id: string;
+  /** Prawda: dostęp działa. */
+  ok: boolean;
+  /** Sposób potwierdzenia działania (jmap, ssh, sudo_nopasswd, sudo_password, stored) albo failed. */
+  mode: string;
+  /** Kod przyczyny porażki (auth_failed, unreachable, ssh_failed, sudo_failed, timeout) — bez szczegółów poświadczeń. */
+  reason?: string;
+  /** Czas sprawdzenia. */
+  checkedAt: string;
+}
+
 /** Zdarzenia: typ → ładunek. */
 export interface EventPayloads {
   'device.register': DeviceRegistration;
@@ -981,6 +1074,11 @@ export interface EventPayloads {
   'agents.list': Empty;
   'voice.stt': Empty;
   'voice.tts': VoiceSpeak;
+  'access.list': Empty;
+  'access.add': CredentialCreate;
+  'access.revoke': Empty;
+  'access.check': Empty;
+  'access.changed': CredentialInfo;
 }
 export type EventType = keyof EventPayloads;
 
@@ -1046,6 +1144,11 @@ export const EVENT_DIRECTIONS: Record<EventType, 'client_to_core' | 'core_to_cli
   'agents.list': 'client_to_core',
   'voice.stt': 'client_to_core',
   'voice.tts': 'client_to_core',
+  'access.list': 'client_to_core',
+  'access.add': 'client_to_core',
+  'access.revoke': 'client_to_core',
+  'access.check': 'client_to_core',
+  'access.changed': 'core_to_client',
 };
 
 export const ERRORS = {
@@ -1067,6 +1170,9 @@ export const ERRORS = {
   E_INTEGRATION_UNAVAILABLE: { httpStatus: 503, message: "Usługa zewnętrzna (poczta JMAP albo kalendarz CalDAV) jest niedostępna lub nieskonfigurowana." },
   E_VOICE_UNAVAILABLE: { httpStatus: 503, message: "Usługa mowy jest niedostępna lub nie jest skonfigurowana." },
   E_DATABASE_UNAVAILABLE: { httpStatus: 503, message: "Baza danych rdzenia jest niedostępna." },
+  E_CONFIRMATION_REQUIRED: { httpStatus: 403, message: "Działanie krytyczne wymaga potwierdzenia z urządzenia (biometria albo hasło urządzenia); brak lub zły podpis potwierdzenia." },
+  E_CREDENTIAL_REVOKED: { httpStatus: 409, message: "Dostęp został odwołany i nie może być użyty ani sprawdzony." },
+  E_CREDENTIAL_KEY_UNAVAILABLE: { httpStatus: 503, message: "Sejf dostępów jest niedostępny: brak lub nieprawidłowy klucz szyfrujący na serwerze." },
   E_INTERNAL: { httpStatus: 500, message: "Wewnętrzny błąd rdzenia; szczegóły w dzienniku technicznym." },
 } as const;
 export type ErrorCode = keyof typeof ERRORS;

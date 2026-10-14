@@ -103,6 +103,35 @@
         { "name": "DEFERRED", "value": "deferred", "description": "Wyczerpane próby — na liście odłożonych." },
         { "name": "REJECTED", "value": "rejected", "description": "Odrzucone przez użytkownika." }
       ]
+    },
+    {
+      "name": "CredentialKind",
+      "description": "Rodzaj dostępu w sejfie (schemat rozszerzalny).",
+      "base": "string",
+      "values": [
+        { "name": "MAIL_APP_PASSWORD", "value": "mail_app_password", "description": "Hasło aplikacji skrzynki Stalwart (JMAP)." },
+        { "name": "COMPUTER_TUNNEL", "value": "computer_tunnel", "description": "Tunel SSH do komputera: adres, użytkownik, klucz albo hasło." },
+        { "name": "SERVER_SUDO", "value": "server_sudo", "description": "Hasło administratora serwera (polecenia z podwyższeniem uprawnień)." },
+        { "name": "SESSION_PASSWORD", "value": "session_password", "description": "Hasło odblokowujące sesję Code CLI." }
+      ]
+    },
+    {
+      "name": "CredentialState",
+      "description": "Stan dostępu w sejfie.",
+      "base": "string",
+      "values": [
+        { "name": "ACTIVE", "value": "active", "description": "Aktywny — asystent może go używać." },
+        { "name": "REVOKED", "value": "revoked", "description": "Odwołany — wartość usunięta z sejfu." }
+      ]
+    },
+    {
+      "name": "ConfirmationMethod",
+      "description": "Sposób potwierdzenia działania krytycznego na urządzeniu.",
+      "base": "string",
+      "values": [
+        { "name": "BIOMETRIC", "value": "biometric", "description": "Biometria urządzenia." },
+        { "name": "DEVICE_PASSWORD", "value": "device_password", "description": "Hasło lub PIN urządzenia." }
+      ]
     }
   ],
   "types": [
@@ -771,6 +800,57 @@
         { "name": "mimeType", "type": "string", "required": true, "description": "audio/ogg (kodek Opus)." },
         { "name": "bytes", "type": "int", "required": true, "description": "Rozmiar dźwięku w bajtach przed kodowaniem." }
       ]
+    },
+    {
+      "name": "CredentialConfirmation",
+      "description": "Potwierdzenie działania krytycznego z urządzenia: podpis kluczem urządzenia składany po biometrii albo haśle urządzenia. Podpisywany tekst: DANACO-TOO-CONFIRM-V1, deviceId, działanie, SHA-256 kanonicznego ciała bez pola confirmation, signedAt (znaki nowego wiersza między polami).",
+      "fields": [
+        { "name": "method", "type": "enum:ConfirmationMethod", "required": true, "description": "Sposób potwierdzenia na urządzeniu." },
+        { "name": "signedAt", "type": "int", "required": true, "description": "Czas Unix (sekundy) podpisania; okno ±120 s." },
+        { "name": "signature", "type": "string", "required": true, "description": "Podpis Ed25519 (Base64, 64 bajty) kluczem urządzenia." }
+      ]
+    },
+    {
+      "name": "CredentialCreate",
+      "description": "Żądanie dodania dostępu do sejfu. secret zależy od rodzaju: mail_app_password {password, user?}; computer_tunnel {host, user, port?, privateKey albo password}; server_sudo {server, password, sshTarget?}; session_password {password}.",
+      "fields": [
+        { "name": "kind", "type": "enum:CredentialKind", "required": true, "description": "Rodzaj dostępu." },
+        { "name": "name", "type": "string", "required": true, "description": "Nazwa dostępu (skrzynka, komputer, serwer, sesja); unikalna wśród aktywnych danego rodzaju." },
+        { "name": "secret", "type": "json", "required": true, "description": "Wartości sekretne wg rodzaju; nigdy nie wracają w odpowiedziach." },
+        { "name": "confirmation", "type": "type:CredentialConfirmation", "required": true, "description": "Potwierdzenie krytyczne z urządzenia." }
+      ]
+    },
+    {
+      "name": "CredentialInfo",
+      "description": "Opis dostępu w sejfie — bez wartości sekretów.",
+      "fields": [
+        { "name": "id", "type": "string", "required": true, "description": "Identyfikator dostępu (UUID)." },
+        { "name": "kind", "type": "enum:CredentialKind", "required": true, "description": "Rodzaj dostępu." },
+        { "name": "name", "type": "string", "required": true, "description": "Nazwa dostępu." },
+        { "name": "scope", "type": "json", "required": true, "description": "Jawny zakres: np. {mailbox}, {host, user, port, auth}, {server}, {}." },
+        { "name": "state", "type": "enum:CredentialState", "required": true, "description": "Stan dostępu." },
+        { "name": "createdAt", "type": "timestamp", "required": true, "description": "Czas dodania." },
+        { "name": "revokedAt", "type": "timestamp", "required": false, "description": "Czas odwołania." },
+        { "name": "lastUsedAt", "type": "timestamp", "required": false, "description": "Czas ostatniego użycia przez asystenta." }
+      ]
+    },
+    {
+      "name": "CredentialList",
+      "description": "Lista dostępów (aktywne i odwołane, od najnowszych).",
+      "fields": [
+        { "name": "items", "type": "array:type:CredentialInfo", "required": true, "description": "Dostępy." }
+      ]
+    },
+    {
+      "name": "CredentialCheckResult",
+      "description": "Wynik sprawdzenia dostępu.",
+      "fields": [
+        { "name": "id", "type": "string", "required": true, "description": "Identyfikator dostępu." },
+        { "name": "ok", "type": "bool", "required": true, "description": "Prawda: dostęp działa." },
+        { "name": "mode", "type": "string", "required": true, "description": "Sposób potwierdzenia działania (jmap, ssh, sudo_nopasswd, sudo_password, stored) albo failed." },
+        { "name": "reason", "type": "string", "required": false, "description": "Kod przyczyny porażki (auth_failed, unreachable, ssh_failed, sudo_failed, timeout) — bez szczegółów poświadczeń." },
+        { "name": "checkedAt", "type": "timestamp", "required": true, "description": "Czas sprawdzenia." }
+      ]
     }
   ],
   "events": [
@@ -834,7 +914,12 @@
     { "type": "memory.review_confirm", "direction": "client_to_core", "payload": "Empty", "response": "MemoryItem", "route": "POST /api/pamiec/{id}/potwierdz", "description": "Potwierdzenie wpisu w przeglądzie (odnawia termin o 90 dni)." },
     { "type": "agents.list", "direction": "client_to_core", "payload": "Empty", "response": "AgentList", "route": "GET /api/agenci", "description": "Lista agentów w tle sesji (parametr sesja, domyślnie sesja rdzenia)." },
     { "type": "voice.stt", "direction": "client_to_core", "payload": "Empty", "response": "VoiceTranscript", "route": "POST /api/glos/rozpoznaj", "description": "Rozpoznawanie mowy: ciało = strumień audio (parametry kodek=OGG_OPUS|WEBM_OPUS|LINEAR16, czestotliwosc)." },
-    { "type": "voice.tts", "direction": "client_to_core", "payload": "VoiceSpeak", "response": "VoiceAudio", "route": "POST /api/glos/mow", "description": "Synteza mowy: tekst na dźwięk Opus." }
+    { "type": "voice.tts", "direction": "client_to_core", "payload": "VoiceSpeak", "response": "VoiceAudio", "route": "POST /api/glos/mow", "description": "Synteza mowy: tekst na dźwięk Opus." },
+    { "type": "access.list", "direction": "client_to_core", "payload": "Empty", "response": "CredentialList", "route": "GET /api/dostepy", "description": "Lista dostępów w sejfie (rodzaj, nazwa, zakres, stan, daty) — bez wartości sekretów." },
+    { "type": "access.add", "direction": "client_to_core", "payload": "CredentialCreate", "response": "CredentialInfo", "route": "POST /api/dostepy", "description": "Dodanie dostępu do sejfu (działanie krytyczne: wymaga pola confirmation podpisanego na urządzeniu po biometrii albo haśle)." },
+    { "type": "access.revoke", "direction": "client_to_core", "payload": "Empty", "response": "CredentialInfo", "route": "DELETE /api/dostepy/{id}", "description": "Odwołanie dostępu — natychmiastowe, wartość jest nieodwracalnie usuwana z sejfu." },
+    { "type": "access.check", "direction": "client_to_core", "payload": "Empty", "response": "CredentialCheckResult", "route": "POST /api/dostepy/{id}/sprawdz", "description": "Próba użycia dostępu (JMAP, SSH, sudo) i wynik bez ujawniania wartości." },
+    { "type": "access.changed", "direction": "core_to_client", "payload": "CredentialInfo", "description": "Dostęp dodany, odwołany albo sprawdzony (bez wartości sekretów)." }
   ],
   "errors": [
     { "code": "E_BAD_REQUEST", "httpStatus": 400, "message": "Nieprawidłowe żądanie: brakuje wymaganych pól lub mają zły format." },
@@ -855,6 +940,9 @@
     { "code": "E_INTEGRATION_UNAVAILABLE", "httpStatus": 503, "message": "Usługa zewnętrzna (poczta JMAP albo kalendarz CalDAV) jest niedostępna lub nieskonfigurowana." },
     { "code": "E_VOICE_UNAVAILABLE", "httpStatus": 503, "message": "Usługa mowy jest niedostępna lub nie jest skonfigurowana." },
     { "code": "E_DATABASE_UNAVAILABLE", "httpStatus": 503, "message": "Baza danych rdzenia jest niedostępna." },
+    { "code": "E_CONFIRMATION_REQUIRED", "httpStatus": 403, "message": "Działanie krytyczne wymaga potwierdzenia z urządzenia (biometria albo hasło urządzenia); brak lub zły podpis potwierdzenia." },
+    { "code": "E_CREDENTIAL_REVOKED", "httpStatus": 409, "message": "Dostęp został odwołany i nie może być użyty ani sprawdzony." },
+    { "code": "E_CREDENTIAL_KEY_UNAVAILABLE", "httpStatus": 503, "message": "Sejf dostępów jest niedostępny: brak lub nieprawidłowy klucz szyfrujący na serwerze." },
     { "code": "E_INTERNAL", "httpStatus": 500, "message": "Wewnętrzny błąd rdzenia; szczegóły w dzienniku technicznym." }
   ]
 }

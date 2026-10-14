@@ -4,6 +4,8 @@
   devices               lista urządzeń (bez kluczy)
   revoke <id>           odwołuje urządzenie (anuluje oczekujące zatwierdzenia i kody, rozłącza strumienie)
   audit-verify          sprawdza łańcuch skrótów dziennika audytowego (kod 0 = poprawny)
+  init-credentials-key [--file ŚCIEŻKA]
+                        tworzy klucz sejfu „Dostępy” (0640 root:danaco-too; uruchom jako root; nie nadpisuje istniejącego)
 
 Kod rejestracji zatwierdza Danaco Official w sesji: tworzy go tym poleceniem i przepisuje na urządzenie. Każde
 polecenie zostawia wpis w dzienniku audytowym (aktor admin:<nazwa>).
@@ -13,7 +15,10 @@ from __future__ import annotations
 
 import asyncio
 import getpass
+import os
+import shutil
 import sys
+from pathlib import Path
 
 import asyncpg
 
@@ -22,6 +27,7 @@ from .config import wczytaj_konfiguracje
 from .db import iso
 from .db import utworz_pule as _utworz_pule
 from .devices import DeviceService
+from .dostepy import nowy_klucz_b64
 from .errors import ApiError
 from .hub import EventHub
 
@@ -62,9 +68,36 @@ async def _wykonaj(argumenty: list[str]) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def inicjuj_klucz_dostepow(sciezka: str) -> int:
+    """Tworzy klucz sejfu dostępów (256 bitów, Base64) z prawami 0640 root:danaco-too; istniejącego nigdy nie nadpisuje."""
+    plik = Path(sciezka)
+    if plik.exists():
+        print(f"Klucz sejfu już istnieje ({sciezka}); nie nadpisuję (utrata klucza = utrata zapisanych dostępów).")
+        return 0
+    plik.parent.mkdir(parents=True, exist_ok=True)
+    deskryptor = os.open(plik, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o640)
     try:
-        return asyncio.run(_wykonaj(sys.argv[1:] if argv is None else argv))
+        os.write(deskryptor, (nowy_klucz_b64() + "\n").encode("ascii"))
+    finally:
+        os.close(deskryptor)
+    try:
+        shutil.chown(plik, user="root", group="danaco-too")
+        os.chmod(plik, 0o640)
+    except (PermissionError, LookupError) as blad:
+        os.unlink(plik)  # plik bez właściwego właściciela nie może zostać
+        print(f"admin: nie można ustawić właściciela root:danaco-too ({type(blad).__name__}); uruchom jako root.", file=sys.stderr)
+        return 1
+    print(f"Utworzono klucz sejfu dostępów: {sciezka} (0640 root:danaco-too). Wartość nie jest wypisywana.")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    argumenty = sys.argv[1:] if argv is None else argv
+    if argumenty[:1] == ["init-credentials-key"]:
+        sciezka = argumenty[argumenty.index("--file") + 1] if "--file" in argumenty else wczytaj_konfiguracje().credentials_key_file
+        return inicjuj_klucz_dostepow(sciezka)
+    try:
+        return asyncio.run(_wykonaj(argumenty))
     except (ApiError, OSError, asyncpg.PostgresError) as blad:
         print(f"admin: {type(blad).__name__}: {blad}", file=sys.stderr)
         return 1

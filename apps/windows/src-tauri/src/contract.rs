@@ -1,11 +1,11 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.2.0, hash 73531f4affcab6af.
+// Źródło: contracts/contract.json, contractVersion 0.2.0, hash 5b8dd4de681d0482.
 #![allow(dead_code)]
 
 use serde::{Deserialize, Serialize};
 
 pub const CONTRACT_VERSION: &str = "0.2.0";
-pub const CONTRACT_HASH: &str = "73531f4affcab6af";
+pub const CONTRACT_HASH: &str = "5b8dd4de681d0482";
 
 /// Stan koperty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -153,6 +153,45 @@ pub enum JobState {
     /// Odrzucone przez użytkownika.
     #[serde(rename = "rejected")]
     Rejected,
+}
+
+/// Rodzaj dostępu w sejfie (schemat rozszerzalny).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CredentialKind {
+    /// Hasło aplikacji skrzynki Stalwart (JMAP).
+    #[serde(rename = "mail_app_password")]
+    MailAppPassword,
+    /// Tunel SSH do komputera: adres, użytkownik, klucz albo hasło.
+    #[serde(rename = "computer_tunnel")]
+    ComputerTunnel,
+    /// Hasło administratora serwera (polecenia z podwyższeniem uprawnień).
+    #[serde(rename = "server_sudo")]
+    ServerSudo,
+    /// Hasło odblokowujące sesję Code CLI.
+    #[serde(rename = "session_password")]
+    SessionPassword,
+}
+
+/// Stan dostępu w sejfie.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CredentialState {
+    /// Aktywny — asystent może go używać.
+    #[serde(rename = "active")]
+    Active,
+    /// Odwołany — wartość usunięta z sejfu.
+    #[serde(rename = "revoked")]
+    Revoked,
+}
+
+/// Sposób potwierdzenia działania krytycznego na urządzeniu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ConfirmationMethod {
+    /// Biometria urządzenia.
+    #[serde(rename = "biometric")]
+    Biometric,
+    /// Hasło lub PIN urządzenia.
+    #[serde(rename = "device_password")]
+    DevicePassword,
 }
 
 /// Koperta każdego komunikatu sterowania (WebSocket i HTTP/SSE).
@@ -1374,6 +1413,97 @@ pub struct VoiceAudio {
     pub bytes: i64,
 }
 
+/// Potwierdzenie działania krytycznego z urządzenia: podpis kluczem urządzenia składany po biometrii albo haśle urządzenia. Podpisywany tekst: DANACO-TOO-CONFIRM-V1, deviceId, działanie, SHA-256 kanonicznego ciała bez pola confirmation, signedAt (znaki nowego wiersza między polami).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CredentialConfirmation {
+    /// Sposób potwierdzenia na urządzeniu.
+    #[serde(rename = "method")]
+    pub method: ConfirmationMethod,
+    /// Czas Unix (sekundy) podpisania; okno ±120 s.
+    #[serde(rename = "signedAt")]
+    pub signed_at: i64,
+    /// Podpis Ed25519 (Base64, 64 bajty) kluczem urządzenia.
+    #[serde(rename = "signature")]
+    pub signature: String,
+}
+
+/// Żądanie dodania dostępu do sejfu. secret zależy od rodzaju: mail_app_password {password, user?}; computer_tunnel {host, user, port?, privateKey albo password}; server_sudo {server, password, sshTarget?}; session_password {password}.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CredentialCreate {
+    /// Rodzaj dostępu.
+    #[serde(rename = "kind")]
+    pub kind: CredentialKind,
+    /// Nazwa dostępu (skrzynka, komputer, serwer, sesja); unikalna wśród aktywnych danego rodzaju.
+    #[serde(rename = "name")]
+    pub name: String,
+    /// Wartości sekretne wg rodzaju; nigdy nie wracają w odpowiedziach.
+    #[serde(rename = "secret")]
+    pub secret: serde_json::Value,
+    /// Potwierdzenie krytyczne z urządzenia.
+    #[serde(rename = "confirmation")]
+    pub confirmation: CredentialConfirmation,
+}
+
+/// Opis dostępu w sejfie — bez wartości sekretów.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CredentialInfo {
+    /// Identyfikator dostępu (UUID).
+    #[serde(rename = "id")]
+    pub id: String,
+    /// Rodzaj dostępu.
+    #[serde(rename = "kind")]
+    pub kind: CredentialKind,
+    /// Nazwa dostępu.
+    #[serde(rename = "name")]
+    pub name: String,
+    /// Jawny zakres: np. {mailbox}, {host, user, port, auth}, {server}, {}.
+    #[serde(rename = "scope")]
+    pub scope: serde_json::Value,
+    /// Stan dostępu.
+    #[serde(rename = "state")]
+    pub state: CredentialState,
+    /// Czas dodania.
+    #[serde(rename = "createdAt")]
+    pub created_at: String,
+    /// Czas odwołania.
+    #[serde(rename = "revokedAt")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revoked_at: Option<String>,
+    /// Czas ostatniego użycia przez asystenta.
+    #[serde(rename = "lastUsedAt")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_used_at: Option<String>,
+}
+
+/// Lista dostępów (aktywne i odwołane, od najnowszych).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CredentialList {
+    /// Dostępy.
+    #[serde(rename = "items")]
+    pub items: Vec<CredentialInfo>,
+}
+
+/// Wynik sprawdzenia dostępu.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CredentialCheckResult {
+    /// Identyfikator dostępu.
+    #[serde(rename = "id")]
+    pub id: String,
+    /// Prawda: dostęp działa.
+    #[serde(rename = "ok")]
+    pub ok: bool,
+    /// Sposób potwierdzenia działania (jmap, ssh, sudo_nopasswd, sudo_password, stored) albo failed.
+    #[serde(rename = "mode")]
+    pub mode: String,
+    /// Kod przyczyny porażki (auth_failed, unreachable, ssh_failed, sudo_failed, timeout) — bez szczegółów poświadczeń.
+    #[serde(rename = "reason")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// Czas sprawdzenia.
+    #[serde(rename = "checkedAt")]
+    pub checked_at: String,
+}
+
 /// Zdarzenia kontraktu (typ zdarzenia).
 pub mod events {
     pub const DEVICE_REGISTER: &str = "device.register";
@@ -1437,6 +1567,11 @@ pub mod events {
     pub const AGENTS_LIST: &str = "agents.list";
     pub const VOICE_STT: &str = "voice.stt";
     pub const VOICE_TTS: &str = "voice.tts";
+    pub const ACCESS_LIST: &str = "access.list";
+    pub const ACCESS_ADD: &str = "access.add";
+    pub const ACCESS_REVOKE: &str = "access.revoke";
+    pub const ACCESS_CHECK: &str = "access.check";
+    pub const ACCESS_CHANGED: &str = "access.changed";
 }
 
 /// Błędy kontraktu: (kod, status HTTP, opis po polsku).
@@ -1459,5 +1594,8 @@ pub const ERRORS: &[(&str, u16, &str)] = &[
     ("E_INTEGRATION_UNAVAILABLE", 503, "Usługa zewnętrzna (poczta JMAP albo kalendarz CalDAV) jest niedostępna lub nieskonfigurowana."),
     ("E_VOICE_UNAVAILABLE", 503, "Usługa mowy jest niedostępna lub nie jest skonfigurowana."),
     ("E_DATABASE_UNAVAILABLE", 503, "Baza danych rdzenia jest niedostępna."),
+    ("E_CONFIRMATION_REQUIRED", 403, "Działanie krytyczne wymaga potwierdzenia z urządzenia (biometria albo hasło urządzenia); brak lub zły podpis potwierdzenia."),
+    ("E_CREDENTIAL_REVOKED", 409, "Dostęp został odwołany i nie może być użyty ani sprawdzony."),
+    ("E_CREDENTIAL_KEY_UNAVAILABLE", 503, "Sejf dostępów jest niedostępny: brak lub nieprawidłowy klucz szyfrujący na serwerze."),
     ("E_INTERNAL", 500, "Wewnętrzny błąd rdzenia; szczegóły w dzienniku technicznym."),
 ];

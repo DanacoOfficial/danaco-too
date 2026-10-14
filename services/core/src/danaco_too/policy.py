@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from . import auth
 from .errors import ApiError
 from .modele import Device
 
@@ -55,7 +56,13 @@ DZIALANIA: dict[str, tuple[str, bool]] = {
     "agents.list": ("read", False),
     "voice.stt": ("change", False),
     "voice.tts": ("change", False),
+    # moduł „Dostępy” (sejf poświadczeń): dodanie = krytyczne z potwierdzeniem z urządzenia
+    "access.list": ("read", True),
+    "access.add": ("critical", True),
+    "access.revoke": ("change", True),
+    "access.check": ("change", True),
     # działania systemowe (wpisy audytu bez trasy HTTP)
+    "credential.use": ("change", False),
     "memory.review": ("read", False),
     "memory.capture": ("change", False),
 }
@@ -77,6 +84,16 @@ def autoryzuj(device: Device, akcja: str) -> str:
     if (tylko_full or poziom == "critical") and device.level != "full":
         raise ApiError("E_FORBIDDEN", "To działanie wymaga urządzenia poziomu full (rozszerzenie przeglądarki go nie ma).")
     return poziom
+
+
+def wymagaj_potwierdzenia(device: Device, akcja: str, cialo: dict[str, Any], okno_s: int = 120) -> str:
+    """Działanie krytyczne wymaga pola `confirmation` podpisanego kluczem urządzenia (biometria albo hasło urządzenia).
+
+    Zwraca metodę potwierdzenia; dla działań poniżej poziomu krytycznego nic nie sprawdza i zwraca „none”.
+    """
+    if poziom_dzialania(akcja) != "critical":
+        return "none"
+    return auth.sprawdz_potwierdzenie(device.public_key, device.id, akcja, cialo, okno_s)
 
 
 @dataclass(frozen=True)
