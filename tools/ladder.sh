@@ -2,6 +2,9 @@
 # Drabina jakości Danaco Too (PC3 §T2.2).
 #   tools/ladder.sh fast   składnia, lint dostępnych języków, testy jednostkowe Pythona, świeżość kontraktu i tokenów
 #   tools/ladder.sh full   fast + testy integracyjne (mocki) + testy rdzenia na tymczasowym klastrze PostgreSQL 18
+#   tools/ladder.sh release  full + budżety rozmiaru, bezpieczeństwo (SEC01–SEC13), E2E rdzenia, wydajność rdzenia, zestawy platform
+#                            (emulator Androida, maszyna windows, rozszerzenie — gdy LADDER_ANDROID/LADDER_WINDOWS/LADDER_EXTENSION=1)
+#                            Tylko na danaco-nexus (klaster próbny, programy skanujące); bramka C6 i C8 (PC3 §T2.2). Wyniki: artifacts/test-runs/release/<sha>-<krok>.log
 # Kod wyjścia: 0 = wszystko zielone, ≠ 0 = pierwszy nieudany krok.
 set -u
 set -o pipefail
@@ -13,8 +16,9 @@ TRYB="${1:-fast}"
 case "$TRYB" in
   fast | szybka) TRYB=fast ;;
   full | pelna) TRYB=full ;;
+  release | wydanie) TRYB=release ;;
   *)
-    echo "Użycie: tools/ladder.sh fast|full" >&2
+    echo "Użycie: tools/ladder.sh fast|full|release" >&2
     exit 2
     ;;
 esac
@@ -111,8 +115,8 @@ pokaz "4. świeżość kontraktu i tokenów"
 bash tools/check-freshness.sh || blad "świeżość wytworów generatorów (uruchom: node contracts/generate/generate.mjs oraz node tools/generate-tokens.mjs)"
 ok "kontrakt i tokeny świeże"
 
-# --- 5. Testy integracyjne (tylko full) -----------------------------------------
-if [ "$TRYB" = full ]; then
+# --- 5. Testy integracyjne (full i release) --------------------------------------
+if [ "$TRYB" = full ] || [ "$TRYB" = release ]; then
   pokaz "5. testy integracyjne (mocki)"
   if "$PY" -c 'import pytest' > /dev/null 2>&1; then
     # testy rdzenia z bazą (tests/integration/core) uruchamia krok 6 na tymczasowym klastrze PostgreSQL
@@ -130,6 +134,86 @@ if [ "$TRYB" = full ]; then
   else
     info "brak initdb albo zależności rdzenia (pytest, asyncpg, starlette) — krok wykonuje się na danaco-nexus"
   fi
+fi
+
+# --- 7–12. Bramka wydania (tylko release; PC3 §T2.2) ------------------------------
+if [ "$TRYB" = release ]; then
+  SHA="$(git rev-parse --short=12 HEAD 2> /dev/null || echo bez-gita)"
+  [ -z "$(git status --porcelain 2> /dev/null)" ] || SHA="$SHA-zmiany"
+  WYNIK_RELEASE="$KORZEN/artifacts/test-runs/release"
+  mkdir -p "$WYNIK_RELEASE"
+  # Wymagania wydania: klaster próbny i zależności rdzenia (tylko danaco-nexus) — ich brak to błąd, nie pominięcie.
+  command -v initdb > /dev/null 2>&1 || blad "release wymaga initdb (klaster próbny) — uruchom na danaco-nexus"
+  "$PY" -c 'import pytest, asyncpg, starlette, httpx, websockets' > /dev/null 2>&1 \
+    || blad "release wymaga pytest, asyncpg, starlette, httpx, websockets w $PY (tools/setup-venv.sh; uv pip install -r tests/performance/requirements.txt)"
+  # Uruchamia krok z zapisem do artifacts/test-runs/release/<sha>-<krok>.log (zasada „jedno uruchomienie”).
+  krok_logowany() {
+    local nazwa="$1"
+    shift
+    "$@" 2>&1 | tee "$WYNIK_RELEASE/$SHA-$nazwa.log"
+    return "${PIPESTATUS[0]}"
+  }
+
+  pokaz "7. budżety rozmiaru (APK ≤ 25 MB, NSIS ≤ 15 MB, ZIP ≤ 500 KB)"
+  krok_logowany rozmiary bash tests/performance/budzety_rozmiaru.sh || blad "budżety rozmiaru (tests/performance/budzety_rozmiaru.sh)"
+  ok "budżety rozmiaru"
+
+  pokaz "8. bezpieczeństwo: SEC01–SEC13 na klastrze próbnym"
+  krok_logowany bezpieczenstwo-testy bash tools/klaster-testowy.sh "$PY" -m pytest -q -p no:cacheprovider \
+    --junitxml="$WYNIK_RELEASE/$SHA-bezpieczenstwo.xml" tests/security || blad "testy bezpieczeństwa (tests/security)"
+  ok "testy: tests/security (SEC01–SEC08, SEC10, SEC12 + manifesty)"
+  krok_logowany bezpieczenstwo-skany bash tests/security/skany.sh "$WYNIK_RELEASE/$SHA-skany" || blad "skany SEC11 (tests/security/skany.sh)"
+  ok "SEC11: skany zależności i kodu, gitleaks"
+  if [ -n "${DANACO_TOO_STAGING_URL:-}" ]; then
+    krok_logowany staging bash tests/security/api_staging.sh "$DANACO_TOO_STAGING_URL" "$WYNIK_RELEASE/$SHA-staging" \
+      || blad "SEC13 i TLS na staging (tests/security/api_staging.sh)"
+    ok "SEC13 i TLS: staging"
+  else
+    info "SEC13/TLS — brak DANACO_TOO_STAGING_URL (staging: T8-Q8)"
+  fi
+  if [ -n "${DANACO_TOO_ARTEFAKTY:-}" ]; then
+    ok "SEC04/SEC12 na rozpakowanych artefaktach: wykonane w kroku testów (DANACO_TOO_ARTEFAKTY=$DANACO_TOO_ARTEFAKTY)"
+  else
+    info "SEC04/SEC12 na artefaktach (APK, NSIS, ZIP) — brak DANACO_TOO_ARTEFAKTY; skanowane tylko źródła klientów"
+  fi
+
+  pokaz "9. E2E: scenariusze S01–S15 (część rdzeniowa)"
+  krok_logowany e2e bash tools/klaster-testowy.sh "$PY" -m pytest -q -p no:cacheprovider \
+    --junitxml="$WYNIK_RELEASE/$SHA-e2e.xml" tests/e2e || blad "testy E2E (tests/e2e)"
+  ok "testy: tests/e2e (rdzeń; części urządzeniowe pominięte do czasu klientów C2–C4)"
+
+  pokaz "10. wydajność rdzenia (P09, P13, P14)"
+  krok_logowany wydajnosc bash tools/klaster-testowy.sh "$PY" tests/performance/pomiar_rdzenia.py \
+    --wyniki "$WYNIK_RELEASE/$SHA-wydajnosc" || blad "wydajność rdzenia (tests/performance/pomiar_rdzenia.py)"
+  ok "wydajność rdzenia: cele z cele.json spełnione"
+
+  pokaz "11. zestawy platform (emulator Androida, maszyna windows, rozszerzenie)"
+  if [ "${LADDER_ANDROID:-0}" = 1 ]; then
+    krok_logowany android env DANACO_TOO_E2E_ANDROID=1 bash tools/klaster-testowy.sh "$PY" -m pytest -q -p no:cacheprovider tests/e2e \
+      || blad "zestaw emulatora Androida (tests/e2e z DANACO_TOO_E2E_ANDROID=1)"
+    krok_logowany android-start bash tests/performance/urzadzenia/start_android.sh zimny || blad "start Androida: zimny (P02)"
+    krok_logowany android-start-cieply bash tests/performance/urzadzenia/start_android.sh cieply || blad "start Androida: ciepły (P03)"
+    ok "emulator Androida: przepływy E2E i start aplikacji"
+  else
+    info "emulator Androida — LADDER_ANDROID=1 po scaleniu C2 (instrumentacja, maestro, start, bateria-trend)"
+  fi
+  if [ "${LADDER_WINDOWS:-0}" = 1 ]; then
+    krok_logowany windows env DANACO_TOO_E2E_WINDOWS=1 bash tools/klaster-testowy.sh "$PY" -m pytest -q -p no:cacheprovider tests/e2e \
+      || blad "zestaw maszyny windows (tests/e2e z DANACO_TOO_E2E_WINDOWS=1)"
+    ok "maszyna windows: przepływy E2E"
+  else
+    info "maszyna windows — LADDER_WINDOWS=1 po scaleniu C3 (budowa, WebDriver, start, aktualizacja)"
+  fi
+  if [ "${LADDER_EXTENSION:-0}" = 1 ]; then
+    krok_logowany rozszerzenie env DANACO_TOO_E2E_EXTENSION=1 bash tools/klaster-testowy.sh "$PY" -m pytest -q -p no:cacheprovider tests/e2e \
+      || blad "zestaw rozszerzenia (tests/e2e z DANACO_TOO_E2E_EXTENSION=1)"
+    ok "rozszerzenie: przepływy E2E"
+  else
+    info "rozszerzenie — LADDER_EXTENSION=1 po scaleniu C4 (Playwright, nakładka, CSP)"
+  fi
+
+  pokaz "12. dostępność, regresja wizualna, aktualizacje"
+  info "dostępność (C6.6), regresja wizualna (C6.7), test aktualizacji APK/Tauri (C6.8) — zestawy powstają w następnych WP C6"
 fi
 
 printf '\nladder %s: OK (%s kroków zielonych)\n' "$TRYB" "$KROKI_OK"
