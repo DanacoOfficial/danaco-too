@@ -1,6 +1,7 @@
 // Manifest V3 dla dwóch celów z jednego źródła: Chromium (Chrome, Edge) i Firefox.
 // Uprawnienia minimalne: bez stałych skryptów treści, bez „tabs”, bez <all_urls>; odczyt karty wyłącznie na gest użytkownika
 // (activeTab: ikona okienka, menu kontekstowe, skróty klawiszowe); stały dostęp wyłącznie do adresu rdzenia.
+// Mikrofon nie wymaga uprawnienia w manifeście: zgodę daje przeglądarka (karta zgody.html), odczyt odpowiedzi — media-src blob:.
 
 export const RDZEN_PRODUKCYJNY = 'https://too.danaco-group.pl';
 export const ID_GECKO = 'too@danaco-group.pl';
@@ -19,6 +20,7 @@ export function zbudujManifest(cel, { wersja, rdzen = RDZEN_PRODUKCYJNY, e2e = f
     _execute_action: { suggested_key: { default: 'Alt+Shift+D' }, description: 'Pokaż dzisiejszy dzień (Danaco Too)' },
     [firefox ? '_execute_sidebar_action' : 'otworz-panel']: { suggested_key: { default: 'Alt+Shift+O' }, description: 'Otwórz panel rozmowy Danaco Too' },
     'zapytaj-o-strone': { suggested_key: { default: 'Alt+Shift+Y' }, description: 'Zapytaj Danaco Too o tę stronę (zaznaczenie albo treść karty)' },
+    'rozmowa-glosowa': { suggested_key: { default: 'Alt+Shift+M' }, description: 'Rozmowa głosowa z Danaco Too (mikrofon w panelu)' },
   };
   const manifest = {
     manifest_version: 3,
@@ -33,7 +35,7 @@ export function zbudujManifest(cel, { wersja, rdzen = RDZEN_PRODUKCYJNY, e2e = f
     commands: komendy,
     content_security_policy: {
       extension_pages:
-        `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; ` +
+        `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; media-src blob:; ` +
         `connect-src ${polaczenia}; base-uri 'none'; form-action 'none'; object-src 'none'`,
     },
   };

@@ -30,6 +30,8 @@ export interface ZdarzeniaSterownika {
   blad: (tekst: string) => void;
   /** Rdzeń nie zna urządzenia albo je odwołał — panel wraca do logowania. */
   wylogowano: (powod: string) => void;
+  /** Koniec odpowiedzi asystenta (chat.end) — tekst ostatniego dymka asystenta i powód zakończenia. */
+  koniecOdpowiedzi?: (tekst: string, powod: string) => void;
 }
 
 export class SterownikRozmowy {
@@ -147,6 +149,10 @@ export class SterownikRozmowy {
       case 'chat.end': {
         const k = ladunek as unknown as ChatEnd;
         this.rozmowa = zakonczOdpowiedz(this.rozmowa, k.conversationId, k.reason, czasKrotki(koperta.timestamp));
+        if (k.conversationId === this.rozmowa.rozmowaId) {
+          const odpowiedz = [...this.rozmowa.dymki].reverse().find((d) => d.rola === 'assistant');
+          this.zdarzenia.koniecOdpowiedzi?.(odpowiedz?.tekst ?? '', k.reason);
+        }
         break;
       }
       case 'error':

@@ -15,7 +15,10 @@ test('Chromium: uprawnienia minimalne, panel boczny, skróty', () => {
   assert.equal(m.optional_host_permissions, undefined);
   assert.equal(m.side_panel.default_path, 'panel.html');
   assert.equal(m.action.default_popup, 'okienko.html');
-  assert.deepEqual(Object.keys(m.commands).sort(), ['_execute_action', 'otworz-panel', 'zapytaj-o-strone']);
+  assert.deepEqual(Object.keys(m.commands).sort(), ['_execute_action', 'otworz-panel', 'rozmowa-glosowa', 'zapytaj-o-strone']);
+  assert.equal(m.commands['rozmowa-glosowa'].suggested_key.default, 'Alt+Shift+M');
+  assert.ok(Object.values(m.commands).filter((k) => (k as { suggested_key?: unknown }).suggested_key).length <= 4, 'Chromium przyjmuje najwyżej 4 sugerowane skróty');
+  assert.match(m.content_security_policy.extension_pages, /media-src blob:;/);
   assert.ok(!JSON.stringify(m).includes('<all_urls>'));
   assert.match(m.content_security_policy.extension_pages, /script-src 'self';/);
   assert.match(m.content_security_policy.extension_pages, /connect-src 'self' https:\/\/too\.danaco-group\.pl wss:\/\/too\.danaco-group\.pl;/);
@@ -30,6 +33,7 @@ test('Firefox: gecko.id, skrypt tła, sidebar_action, deklaracja zbierania danyc
   assert.equal(m.sidebar_action.default_panel, 'panel.html');
   assert.ok(!m.permissions.includes('sidePanel'));
   assert.ok('_execute_sidebar_action' in m.commands);
+  assert.ok('rozmowa-glosowa' in m.commands);
 });
 
 for (const cel of ['chromium', 'firefox']) {
