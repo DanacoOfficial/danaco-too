@@ -1,6 +1,6 @@
 {
   "name": "@danaco-too/extension",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Danaco Too — rozszerzenie przeglądarki Manifest V3 (Chromium i Firefox): panel boczny z rozmową, „zapytaj o tę stronę”, popup „Dziś”.",
   "type": "module",
