@@ -53,6 +53,7 @@ import pl.danaco.too.ui.too.MemoryScreen
 import pl.danaco.too.ui.too.MoreScreen
 import pl.danaco.too.ui.too.MoreTarget
 import pl.danaco.too.ui.too.PairingScreen
+import pl.danaco.too.ui.too.PrzejscieEkranu
 
 /** Cele dolnego paska (jak nawigacja dolna klienta web: Rozmowa, Kontekst/Dzień, Pamięć, Więcej). */
 enum class Destination(val label: String, @DrawableRes val icon: Int, val tag: String, val key: String) {
@@ -120,7 +121,8 @@ fun TooApp(container: AppContainer, requestedScreen: String? = null, focusInput:
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             val close = { more = null }
-            val target = more
+            // Przejście między ekranami (Ruch.kt): przenikanie z przesunięciem; przy ograniczonym ruchu bez animacji.
+            PrzejscieEkranu(more to destination) { (target, ekran) ->
             if (target != null) {
                 when (target) {
                     MoreTarget.Access -> AccessScreen(session, container.guard, close)
@@ -145,12 +147,13 @@ fun TooApp(container: AppContainer, requestedScreen: String? = null, focusInput:
                     }
                 }
             } else {
-                when (destination) {
+                when (ekran) {
                     Destination.Chat -> ConversationScreen(session, focus) { more = MoreTarget.History }
                     Destination.Day -> DayScreen(session)
                     Destination.Memory -> MemoryScreen(session)
                     Destination.More -> MoreScreen(session) { more = it }
                 }
+            }
             }
         }
     }

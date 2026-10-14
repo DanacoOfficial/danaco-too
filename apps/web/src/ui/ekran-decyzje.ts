@@ -3,6 +3,7 @@ import type { DecisionInfo, DecisionShown, OrderInfo } from '@danaco-too/contrac
 import { t, TEKST } from '../tekst/pl.ts';
 import { dataKrotka, esc, ikona, plakietka, stanPusty, stanSzkieletu, usd, type RodzajPlakietki } from './html.ts';
 import { komunikatZBledu, tytulZBledu } from './tekst-html.ts';
+import { pojawienieListy } from './ruch.ts';
 import type { Aplikacja } from './typy.ts';
 
 type Zakladka = 'oczekujace' | 'rozstrzygniete' | 'agenci';
@@ -85,6 +86,7 @@ export function montujDecyzje(aplikacja: Aplikacja, korzen: HTMLElement): () => 
       decyzje = d.items;
       zlecenia = z.items;
       rysuj();
+      pojawienieListy(panel);
     } catch (blad) {
       panel.innerHTML = komunikatZBledu(blad, T.blad, 'odswiez');
     } finally {

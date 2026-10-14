@@ -7,6 +7,7 @@ import { zlozPotwierdzenie } from '../core/podpis.ts';
 import { t, TEKST } from '../tekst/pl.ts';
 import { czasWzgledny, dataKrotka, esc, ikona, plakietka, stanSzkieletu } from './html.ts';
 import { blokSzczegolow, komunikatZBledu, tytulZBledu } from './tekst-html.ts';
+import { aliasSsh, dlugosc, host, kluczPrywatny, nazwaKonta, podlaczWalidacje, port, wymagane, type MapaRegul, type Walidator } from './walidacja.ts';
 import type { Aplikacja } from './typy.ts';
 
 export const SKRZYNKI = ['dnaharnowicz', 'dnaharnowicz-com', 'dnaharnowicz-nah'];
@@ -139,6 +140,22 @@ function polaFormularza(kind: CredentialKind): string {
   }
 }
 
+/** Reguły pól formularza dostępu dla rodzaju (pola ukryte, np. hasło przy logowaniu kluczem, walidator pomija). */
+export function regulyDostepu(kind: CredentialKind): MapaRegul {
+  const nazwa = [wymagane, dlugosc(2, 80)];
+  switch (kind) {
+    case 'mail_app_password':
+      return { 'f-nazwa': nazwa, 'f-haslo': [wymagane, dlugosc(1, 256)], 'f-uzytkownik': [nazwaKonta] };
+    case 'computer_tunnel':
+      return { 'f-nazwa': nazwa, 'f-host': [wymagane, host], 'f-port': [port], 'f-uzytkownik': [wymagane, nazwaKonta],
+        'f-klucz': [wymagane, kluczPrywatny], 'f-haslo': [wymagane, dlugosc(1, 256)] };
+    case 'server_sudo':
+      return { 'f-haslo': [wymagane, dlugosc(1, 256)], 'f-alias': [aliasSsh] };
+    default:
+      return { 'f-nazwa': nazwa, 'f-haslo': [wymagane, dlugosc(1, 256)] };
+  }
+}
+
 export function montujDostepy(aplikacja: Aplikacja, kontener: HTMLElement): () => void {
   kontener.innerHTML = `
     <div class="app-rzad app-rzad--rozpiete"><h3 class="app-ustawienia__tytul">${esc(T.tytul)}</h3><button class="too-btn too-btn--glowny too-btn--maly" type="button" data-akcja="dodaj" id="przycisk-dodaj" disabled>${ikona('plus', true)}${esc(T.dodaj)}</button></div>
@@ -157,6 +174,7 @@ export function montujDostepy(aplikacja: Aplikacja, kontener: HTMLElement): () =
   let rodzajFormularza: CredentialKind | null = null;
   let uwierzytelnienie: 'key' | 'password' = 'key';
   let zapisuje = false;
+  let walidator: Walidator | null = null;
 
   function rysujListe(): void {
     const aktywne = dostepy.filter((d) => d.state === 'active');
@@ -203,6 +221,10 @@ export function montujDostepy(aplikacja: Aplikacja, kontener: HTMLElement): () =
         <div class="app-przyciski"><button class="too-btn too-btn--glowny" type="submit" id="zapisz-dostep">${esc(TEKST.ogolne.zapisz)}</button><button class="too-btn too-btn--wtorny" type="button" data-akcja="anuluj-formularz">${esc(TEKST.ogolne.anuluj)}</button></div>
       </form>`;
     if (rodzajFormularza === 'computer_tunnel') ustawUwierzytelnienie(uwierzytelnienie);
+    walidator?.odlacz();
+    const formularz = miejsceFormularza.querySelector<HTMLElement>('#formularz-dostepu')!;
+    walidator = podlaczWalidacje(formularz, () => (rodzajFormularza ? regulyDostepu(rodzajFormularza) : {}),
+      miejsceFormularza.querySelector<HTMLElement>('#blad-formularza'));
   }
 
   function ustawUwierzytelnienie(tryb: 'key' | 'password'): void {
@@ -226,6 +248,8 @@ export function montujDostepy(aplikacja: Aplikacja, kontener: HTMLElement): () =
   function wyzerujFormularz(): void {
     for (const el of miejsceFormularza.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')) el.value = '';
     rodzajFormularza = null;
+    walidator?.odlacz();
+    walidator = null;
     miejsceFormularza.innerHTML = '';
   }
 
@@ -310,6 +334,7 @@ export function montujDostepy(aplikacja: Aplikacja, kontener: HTMLElement): () =
     z.preventDefault();
     const miejsce = miejsceFormularza.querySelector<HTMLElement>('#potwierdzenie-dostepu');
     if (!miejsce || !rodzajFormularza) return;
+    if (walidator && !walidator.sprawdzWszystko()) return;
     const { cialo, brakujace } = zbudujCialo(rodzajFormularza, odczytajPola(rodzajFormularza));
     if (!cialo) { pokazBladFormularza(t(brakujace.length === 1 ? T.uzupelnijPole : T.uzupelnijPola, { pola: brakujace.join(', ') })); return; }
     miejsceFormularza.querySelector<HTMLElement>('#blad-formularza')!.innerHTML = '';
@@ -326,5 +351,5 @@ export function montujDostepy(aplikacja: Aplikacja, kontener: HTMLElement): () =
 
   const wypisz = aplikacja.nasluchuj((k) => { if (k.type === 'access.changed') void wczytaj(); });
   void wczytaj();
-  return () => { aktywny = false; wypisz(); };
+  return () => { aktywny = false; walidator?.odlacz(); wypisz(); };
 }

@@ -29,6 +29,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
@@ -54,24 +59,28 @@ fun PairingScreen(session: TooSession, notice: String?) {
     var name by rememberSaveable { mutableStateOf("Telefon ${Build.MODEL}".take(60)) }
     var busy by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
+    // Walidacja pól (Walidacja.kt, teksty z contracts/tekst-pl.json): błędy pod polami po próbie wysłania,
+    // potem na bieżąco — komunikat znika zaraz po poprawieniu wartości.
+    var sprawdzono by rememberSaveable { mutableStateOf(false) }
+    val bledy = if (sprawdzono) Walidacja.formularzParowania(code, name, url) else LinkedHashMap()
+    val ognisko = remember { mapOf("kod" to FocusRequester(), "nazwa" to FocusRequester(), "adres" to FocusRequester()) }
     val scope = rememberCoroutineScope()
 
     fun submit() {
         if (busy) return
-        val clean = code.replace(Regex("[\\s-]"), "")
-        if (clean.length < 6) {
-            error = "Wpisz kod z 10 znaków."
+        sprawdzono = true
+        val bledyTeraz = Walidacja.formularzParowania(code, name, url)
+        if (bledyTeraz.isNotEmpty()) {
+            error = null
+            runCatching { ognisko.getValue(bledyTeraz.keys.first()).requestFocus() }
             return
         }
-        if (!url.startsWith("https://") && !url.startsWith("http://")) {
-            error = "Adres rdzenia musi zaczynać się od https://"
-            return
-        }
+        val clean = Walidacja.czystyKod(code)
         busy = true
         error = null
         scope.launch {
             try {
-                session.pair(url, clean, name.ifBlank { "Telefon" })
+                session.pair(url.trim(), clean, name.trim())
             } catch (e: CoreApiException) {
                 error = e.message
             } catch (e: Exception) {
@@ -106,25 +115,39 @@ fun PairingScreen(session: TooSession, notice: String?) {
             onValueChange = { code = it.uppercase().take(14) },
             label = { Text("Kod parowania") },
             singleLine = true,
+            isError = "kod" in bledy,
+            supportingText = { PodpisPola(bledy["kod"], "Kod ma 10 znaków, jest jednorazowy i ważny 10 minut.") },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
-            modifier = Modifier.fillMaxWidth().testTag("pole_kodu"),
+            modifier = Modifier.fillMaxWidth().focusRequester(ognisko.getValue("kod")).bladPola(bledy["kod"]).testTag("pole_kodu"),
         )
         OutlinedTextField(
             value = name,
             onValueChange = { name = it.take(80) },
             label = { Text("Nazwa urządzenia") },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("pole_nazwy"),
+            isError = "nazwa" in bledy,
+            supportingText = { PodpisPola(bledy["nazwa"], "Pod tą nazwą telefon pojawi się na liście urządzeń.") },
+            modifier = Modifier.fillMaxWidth().focusRequester(ognisko.getValue("nazwa")).bladPola(bledy["nazwa"]).testTag("pole_nazwy"),
         )
         OutlinedTextField(
             value = url,
             onValueChange = { url = it.trim() },
-            label = { Text("Adres rdzenia") },
+            label = { Text("Adres serwera") },
             singleLine = true,
+            isError = "adres" in bledy,
+            supportingText = bledy["adres"]?.let { { PodpisPola(it, "") } },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            modifier = Modifier.fillMaxWidth().testTag("pole_adresu"),
+            modifier = Modifier.fillMaxWidth().focusRequester(ognisko.getValue("adres")).bladPola(bledy["adres"]).testTag("pole_adresu"),
         )
-        if (error != null) ErrorBox("Nie zalogowano", error)
+        KomunikatZRuchem(bledy.isNotEmpty()) {
+            Text(
+                if (bledy.size == 1) Walidacja.Teksty.PODSUMOWANIE_JEDNO else Walidacja.Teksty.PODSUMOWANIE,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag("podsumowanie_walidacji"),
+            )
+        }
+        KomunikatZRuchem(error != null) { ErrorBox("Nie zalogowano", error ?: "") }
         Button(
             onClick = { submit() },
             enabled = !busy,
@@ -140,3 +163,13 @@ fun PairingScreen(session: TooSession, notice: String?) {
         )
     }
 }
+
+/** Podpis pod polem: komunikat błędu (z ruchem) albo podpowiedź, gdy pole jest poprawne. */
+@Composable
+private fun PodpisPola(blad: String?, podpowiedz: String) {
+    KomunikatZRuchem(blad != null) { Text(blad ?: "") }
+    if (blad == null && podpowiedz.isNotEmpty()) Text(podpowiedz)
+}
+
+/** Czytnik ekranu ogłasza błąd pola (semantyka `error`). */
+private fun Modifier.bladPola(blad: String?): Modifier = if (blad == null) this else semantics { error(blad) }

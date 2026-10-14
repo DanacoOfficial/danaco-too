@@ -6,6 +6,7 @@ import { TEKST } from '../../../web/src/tekst/pl.ts';
 import { esc, ikona } from '../../../web/src/ui/html.ts';
 import { blokSzczegolow } from '../../../web/src/ui/tekst-html.ts';
 import type { Aplikacja } from '../../../web/src/ui/typy.ts';
+import { czystyKodParowania, dlugosc, kodParowania, podlaczWalidacje, wymagane } from '../../../web/src/ui/walidacja.ts';
 
 // Moduł zastępuje oryginał dla importów z apps/web/src, więc eksportuje wszystko, czego tam się z niego używa.
 export { BladObslugi } from '../../../web/src/ui/ekran-parowanie.ts';
@@ -59,6 +60,7 @@ export function montujParowanie(aplikacja: Aplikacja, korzen: HTMLElement, komun
   const nazwa = korzen.querySelector<HTMLInputElement>('#nazwa')!;
   const komunikatBledu = korzen.querySelector<HTMLElement>('#blad-parowania')!;
   const przycisk = korzen.querySelector<HTMLButtonElement>('#przycisk-parowania')!;
+  const walidator = podlaczWalidacje(formularz, { kod: [wymagane, kodParowania], nazwa: [wymagane, dlugosc(2, 60)] });
   kod.addEventListener('input', () => {
     const pozycja = kod.selectionStart ?? kod.value.length;
     kod.value = kod.value.toUpperCase().replace(/[^A-Z0-9-]/g, '');
@@ -67,17 +69,8 @@ export function montujParowanie(aplikacja: Aplikacja, korzen: HTMLElement, komun
   formularz.addEventListener('submit', async (zdarzenie) => {
     zdarzenie.preventDefault();
     komunikatBledu.innerHTML = '';
-    const czystyKod = kod.value.replace(/[\s-]/g, '').toUpperCase();
-    if (czystyKod.length !== 10) {
-      komunikatBledu.innerHTML = blad(p.kodZaKrotki);
-      kod.focus();
-      return;
-    }
-    if (!nazwa.value.trim()) {
-      komunikatBledu.innerHTML = blad(p.brakNazwy);
-      nazwa.focus();
-      return;
-    }
+    if (!walidator.sprawdzWszystko()) return; // komunikaty pod polami (TEKST.walidacja), ognisko na pierwszym błędnym polu
+    const czystyKod = czystyKodParowania(kod.value);
     przycisk.classList.add('too-btn--laduje');
     przycisk.disabled = true;
     try {

@@ -1,6 +1,10 @@
 // Panel boczny Danaco Too: logowanie (parowanie kodem jednorazowym), rozmowa na żywo (WebSocket /ws, zapas SSE),
 // „zapytaj o tę stronę” z kartą zgody — treść strony opuszcza przeglądarkę dopiero po kliknięciu „Dołącz do pytania”.
 import type { Dymek } from '../../web/src/core/rozmowa.ts';
+import { czystyKodParowania, dlugosc, kodParowania, podlaczWalidacje, ustawKlasyPola, wymagane } from '../../web/src/ui/walidacja.ts';
+
+// Walidacja pól z komunikatami z contracts/tekst-pl.json (TEKST.walidacja) na klasach pól rozszerzenia.
+ustawKlasyPola({ pole: 'pole', komunikat: 'pole__opis', blad: 'pole--blad' });
 import { h, ikona, komunikat, plakietka, wyczysc } from './lib/dom.ts';
 import {
   blokDanych, hostAdresu, PYTANIA_DOMYSLNE, rozbijWiadomosc, zakresDomyslny, zlozWiadomosc, type KontekstStrony, type Zakres,
@@ -57,6 +61,7 @@ function ekranLogowania(powod?: string): void {
         h('p', {}, 'Kod wystawia Danaco Official: na sparowanym telefonie lub komputerze (Ustawienia → Urządzenia → Dodaj urządzenie) albo na serwerze rdzenia. Rozszerzenie dostaje poziom ', h('b', {}, 'browser'), ': rozmowa i podgląd, bez działań krytycznych.'))));
   const kod = formularz.querySelector<HTMLInputElement>('#kod')!;
   const nazwa = formularz.querySelector<HTMLInputElement>('#nazwa')!;
+  const walidator = podlaczWalidacje(formularz, { kod: [wymagane, kodParowania], nazwa: [wymagane, dlugosc(2, 60)] }, bledy);
   kod.addEventListener('input', () => {
     const p = kod.selectionStart ?? kod.value.length;
     kod.value = kod.value.toUpperCase().replace(/[^A-Z0-9-]/g, '');
@@ -65,9 +70,8 @@ function ekranLogowania(powod?: string): void {
   formularz.addEventListener('submit', (z) => {
     z.preventDefault();
     wyczysc(bledy);
-    const czysty = kod.value.replace(/[\s-]/g, '').toUpperCase();
-    if (czysty.length !== 10) { bledy.append(komunikat('blad', 'Kod parowania ma 10 znaków.', 'Sprawdź kod otrzymany od Danaco Official.')); kod.focus(); return; }
-    if (!nazwa.value.trim()) { bledy.append(komunikat('blad', 'Podaj nazwę przeglądarki.')); nazwa.focus(); return; }
+    if (!walidator.sprawdzWszystko()) return; // komunikaty pod polami, ognisko na pierwszym błędnym polu
+    const czysty = czystyKodParowania(kod.value);
     przycisk.disabled = true;
     przycisk.classList.add('btn--laduje');
     przycisk.textContent = 'Logowanie…';

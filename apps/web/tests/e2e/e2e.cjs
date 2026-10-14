@@ -59,6 +59,36 @@ async function krok(nazwa, praca) {
       assert.equal(dane.akcent.toUpperCase(), '#A298FE');
       assert.equal(dane.nexus, false);
     });
+    await krok('walidacja: krótki kod i pusta nazwa — komunikaty pod polami, aria-invalid, ognisko na pierwszym polu', async () => {
+      await strona.fill('#kod', 'ABC');
+      await strona.fill('#nazwa', '');
+      await strona.click('#przycisk-parowania');
+      await strona.waitForSelector('#kod[aria-invalid=true]');
+      assert.equal(await strona.locator('#nazwa').getAttribute('aria-invalid'), 'true');
+      assert.match(await strona.locator('#kod-opis').innerText(), /Kod parowania ma 10\s?znaków/);
+      assert.match(await strona.locator('#nazwa-opis').innerText(), /Uzupełnij to pole\./);
+      assert.equal(await strona.evaluate(() => document.activeElement && document.activeElement.id), 'kod');
+      assert.equal(await strona.locator('.app-boczny').count(), 0, 'bez żądania parowania');
+      await strona.fill('#kod', 'ABCDE-23456');
+      await strona.fill('#nazwa', 'Chrome · Linux');
+      await strona.locator('#nazwa').blur();
+      assert.equal(await strona.locator('#kod').getAttribute('aria-invalid'), null, 'błąd znika po poprawieniu');
+      assert.match(await strona.locator('#kod-opis').innerText(), /jednorazowy/, 'wraca opis pierwotny');
+    });
+    await krok('ruch: przejście ekranu animowane, przy ograniczonym ruchu bez animacji', async () => {
+      const policz = () => strona.evaluate(() => document.getAnimations().filter((a) => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition)).length);
+      await strona.evaluate(() => Promise.all(document.getAnimations().filter((a) => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition))
+        .map((a) => a.finished.catch(() => null)))); // poprzedni krok: sygnały błędów pól jeszcze trwają
+      await strona.emulateMedia({ reducedMotion: 'reduce' });
+      await strona.fill('#kod', 'ABC');
+      await strona.click('#przycisk-parowania');
+      assert.equal(await policz(), 0, 'reduced-motion: żadnej animacji WAAPI');
+      await strona.emulateMedia({ reducedMotion: 'no-preference' });
+      await strona.fill('#kod', 'AB');
+      await strona.click('#przycisk-parowania');
+      assert.ok(await policz() >= 1, 'sygnał błędu pola animowany');
+      await strona.fill('#kod', '');
+    });
     await krok('zły kod pokazuje błąd i nie loguje', async () => {
       await strona.fill('#kod', 'ZLYKOD0000');
       await strona.click('#przycisk-parowania');

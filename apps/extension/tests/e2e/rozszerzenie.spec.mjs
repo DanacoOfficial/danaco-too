@@ -119,7 +119,10 @@ test('logowanie, rozmowa przez WebSocket, zapytaj o tę stronę za zgodą, okien
   await zrzut(panel, 'chromium-panel-logowanie');
   await panel.getByLabel('Kod parowania').fill('ZLY');
   await panel.getByRole('button', { name: 'Zaloguj się' }).click();
-  await expect(panel.locator('#blad-logowania')).toContainText('Kod parowania ma 10 znaków');
+  // walidacja pól (TEKST.walidacja): komunikat pod polem, aria-invalid, podsumowanie ogłaszane w #blad-logowania
+  await expect(panel.locator('#kod-opis')).toContainText(/Kod parowania ma 10\s?znaków/);
+  await expect(panel.getByLabel('Kod parowania')).toHaveAttribute('aria-invalid', 'true');
+  await expect(panel.locator('#blad-logowania')).toContainText('Popraw zaznaczone pole.');
   await panel.getByLabel('Kod parowania').fill('ZZZZZ-99999');
   await panel.getByRole('button', { name: 'Zaloguj się' }).click();
   await expect(panel.locator('#blad-logowania')).toContainText('E_PAIRING_CODE_INVALID');

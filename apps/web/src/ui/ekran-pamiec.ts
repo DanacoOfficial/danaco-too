@@ -4,6 +4,7 @@ import type { MemoryItem, MemoryKind } from '@danaco-too/contract';
 import { forma, t, TEKST } from '../tekst/pl.ts';
 import { czasWzgledny, esc, ikona, plakietka, stanPusty, stanSzkieletu, type RodzajPlakietki } from './html.ts';
 import { komunikatZBledu, tytulZBledu } from './tekst-html.ts';
+import { dlugosc, sprawdz, ustawBlad, wymagane } from './walidacja.ts';
 import type { Aplikacja } from './typy.ts';
 
 type FiltrRodzaju = 'wszystko' | MemoryKind;
@@ -205,6 +206,15 @@ export function montujPamiec(aplikacja: Aplikacja, korzen: HTMLElement): () => v
     const akcja = cel.closest<HTMLElement>('[data-akcja]')?.dataset['akcja'];
     if (!akcja) return;
     const tresc = (): string => korzen.querySelector<HTMLTextAreaElement>('#tresc, #tresc-nowy')?.value.trim() ?? '';
+    /** Walidacja treści wpisu w polu (komunikat pod polem, ognisko na polu); `true`, gdy treść jest poprawna. */
+    const trescPoprawna = (): boolean => {
+      const pole = korzen.querySelector<HTMLTextAreaElement>('#tresc, #tresc-nowy');
+      if (!pole) return false;
+      const komunikat = sprawdz(pole.value, [wymagane, dlugosc(2, 2000)]);
+      ustawBlad(pole, komunikat, { sygnal: true });
+      if (komunikat) pole.focus();
+      return komunikat === null;
+    };
     const kindZFormularza = (): MemoryKind => (korzen.querySelector<HTMLElement>('[data-rodzaj-wpisu][aria-pressed=true]')?.dataset['rodzajWpisu'] ?? 'short_term') as MemoryKind;
     switch (akcja) {
       case 'dodaj': nowy = true; wybranyId = null; rysujListe(); rysujSzczegol(); korzen.querySelector<HTMLElement>('#tresc-nowy')?.focus(); break;
@@ -212,7 +222,7 @@ export function montujPamiec(aplikacja: Aplikacja, korzen: HTMLElement): () => v
       case 'ponow': void szukajLubPrzeglad(); break;
       case 'zapisz-nowy': {
         const tekst = tresc();
-        if (!tekst) { aplikacja.toast(T.wpiszTresc, 'blad'); break; }
+        if (!trescPoprawna()) break;
         void aplikacja.klient.pamiecZapisz({ kind: kindZFormularza(), text: tekst, source: 'user' }).then((w) => {
           wpisy = [w, ...wpisy]; wybranyId = w.id; nowy = false; aplikacja.toast(T.zapisano); rysujListe(); rysujSzczegol();
         }).catch((e) => pokazBlad(e, T.bladZapisu));
@@ -221,7 +231,7 @@ export function montujPamiec(aplikacja: Aplikacja, korzen: HTMLElement): () => v
       case 'zapisz': {
         const w = wybrany();
         const tekst = tresc();
-        if (!w || !tekst) { aplikacja.toast(T.pustaTresc, 'blad'); break; }
+        if (!w || !trescPoprawna()) break;
         void aplikacja.klient.pamiecZmien(w.id, { text: tekst, kind: kindZFormularza() }).then((n) => {
           wpisy = wpisy.map((x) => (x.id === n.id ? { ...x, ...n } : x)); aplikacja.toast(T.zmianyZapisane); rysujListe(); rysujSzczegol();
         }).catch((e) => pokazBlad(e, T.bladZmian));

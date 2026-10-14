@@ -4,6 +4,7 @@ import type { AutonomyList, MailDraftInfo, MailMessageInfo } from '@danaco-too/c
 import { t, TEKST } from '../tekst/pl.ts';
 import { czasWzgledny, esc, ikona, inicjaly, plakietka, stanPusty, stanSzkieletu, type RodzajPlakietki } from './html.ts';
 import { blokSzczegolow, komunikatZBledu, tytulZBledu } from './tekst-html.ts';
+import { pojawienieListy } from './ruch.ts';
 import type { Aplikacja } from './typy.ts';
 
 type Etykieta = '' | 'urgent' | 'important' | 'info';
@@ -150,6 +151,7 @@ export function montujWiadomosci(aplikacja: Aplikacja, korzen: HTMLElement): () 
       wiadomosci = p.items; szkice = s.items; autonomia = a;
       if (wybranaId !== null && !wiadomosci.some((m) => m.id === wybranaId)) wybranaId = null;
       rysujListe();
+      pojawienieListy(lista.querySelector('.app-stos'));
       rysujSzczegol();
     } catch (blad) {
       if (!aktywny) return;

@@ -4,6 +4,7 @@ import { TEKST } from '../tekst/pl.ts';
 import { esc, ikona } from './html.ts';
 import { blokSzczegolow } from './tekst-html.ts';
 import type { Aplikacja } from './typy.ts';
+import { czystyKodParowania, dlugosc, kodParowania, podlaczWalidacje, wymagane } from './walidacja.ts';
 
 function proponowanaNazwa(): string {
   const ua = navigator.userAgent;
@@ -58,6 +59,7 @@ export function montujParowanie(aplikacja: Aplikacja, korzen: HTMLElement, komun
   const nazwa = korzen.querySelector<HTMLInputElement>('#nazwa')!;
   const komunikatBledu = korzen.querySelector<HTMLElement>('#blad-parowania')!;
   const przycisk = korzen.querySelector<HTMLButtonElement>('#przycisk-parowania')!;
+  const walidator = podlaczWalidacje(formularz, { kod: [wymagane, kodParowania], nazwa: [wymagane, dlugosc(2, 60)] });
   kod.addEventListener('input', () => {
     const pozycja = kod.selectionStart ?? kod.value.length;
     kod.value = kod.value.toUpperCase().replace(/[^A-Z0-9-]/g, '');
@@ -66,17 +68,8 @@ export function montujParowanie(aplikacja: Aplikacja, korzen: HTMLElement, komun
   formularz.addEventListener('submit', async (zdarzenie) => {
     zdarzenie.preventDefault();
     komunikatBledu.innerHTML = '';
-    const czystyKod = kod.value.replace(/[\s-]/g, '').toUpperCase();
-    if (czystyKod.length !== 10) {
-      komunikatBledu.innerHTML = blad(p.kodZaKrotki);
-      kod.focus();
-      return;
-    }
-    if (!nazwa.value.trim()) {
-      komunikatBledu.innerHTML = blad(p.brakNazwy);
-      nazwa.focus();
-      return;
-    }
+    if (!walidator.sprawdzWszystko()) return; // komunikaty pod polami, ognisko na pierwszym błędnym polu
+    const czystyKod = czystyKodParowania(kod.value);
     przycisk.classList.add('too-btn--laduje');
     przycisk.disabled = true;
     try {

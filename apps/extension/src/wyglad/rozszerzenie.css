@@ -96,6 +96,8 @@ html[data-theme=dark] .btn--glowny:hover:not(:disabled) { background: var(--too-
 #kod { font: 600 18px/1 var(--too-font-mono); letter-spacing: .12em; text-transform: uppercase; }
 #kod::placeholder { font: 400 var(--too-fs-baza)/1 var(--too-font-ui); letter-spacing: normal; text-transform: none; color: var(--too-tekst-3); }
 .pole__opis { color: var(--too-tekst-3); font-size: var(--too-fs-etykieta); line-height: var(--too-lh-etykieta); }
+.pole--blad input { border-color: var(--too-blad); }
+.pole--blad .pole__opis { color: var(--too-blad); }
 
 /* ------------------------------------------------------------ panel boczny */
 .strona-panelu { min-width: 280px; overflow: hidden; }

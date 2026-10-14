@@ -11,6 +11,7 @@ import {
 import { adresWs, BladKanaluWs, uruchomKanalWs, type FabrykaGniazda } from '../core/ws.ts';
 import { esc, ikona, plakietka } from './html.ts';
 import { przelaczMotyw } from './motyw.ts';
+import { wejscieEkranu, wejsciePowiadomienia, wyjsciePowiadomienia } from './ruch.ts';
 import type { Aplikacja, MontujEkran, NazwaEkranu, Odmontuj, StanPolaczenia, Transport } from './typy.ts';
 import { BladObslugi, montujParowanie } from './ekran-parowanie.ts';
 import { t, TEKST } from '../tekst/pl.ts';
@@ -285,6 +286,7 @@ export class AplikacjaToo implements Aplikacja {
       if (pozycja.panel) this.odmontujPanel = montujPanelTeraz(this, panel);
     }
     this.odmontujEkran = pozycja.montuj(this, korzen, podsciezka) ?? null;
+    wejscieEkranu(korzen);
     document.title = t(TEKST.aplikacja.tytulOkna, { ekran: pozycja.nazwa });
   }
 
@@ -303,7 +305,8 @@ export class AplikacjaToo implements Aplikacja {
     el.innerHTML = `<span class="too-ikona-tlo too-ikona-tlo--${rodzaj === 'blad' ? 'blad' : 'ok'}" style="width:30px;height:30px">${ikona(rodzaj === 'blad' ? 'uwaga' : 'ok', true)}</span><div class="too-lista__tytul"></div>`;
     el.querySelector('.too-lista__tytul')!.textContent = tekst;
     kontener.append(el);
-    setTimeout(() => el.remove(), 6000);
+    wejsciePowiadomienia(el);
+    setTimeout(() => wyjsciePowiadomienia(el, () => el.remove()), 6000);
   }
 
   // --- zdarzenia ---

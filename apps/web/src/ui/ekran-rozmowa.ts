@@ -2,6 +2,7 @@
 import type { OrderInfo } from '@danaco-too/contract';
 import type { Dymek } from '../core/rozmowa.ts';
 import { esc, ikona, plakietka, dataKrotka } from './html.ts';
+import { pojawienie, pojawienieKarty, sygnalBledu } from './ruch.ts';
 import type { Aplikacja } from './typy.ts';
 import { liczebnik, t, TEKST } from '../tekst/pl.ts';
 
@@ -59,13 +60,18 @@ export function montujRozmowe(aplikacja: Aplikacja, korzen: HTMLElement): () => 
   function rysujDymki(): void {
     const przy = wat.scrollHeight - wat.scrollTop - wat.clientHeight < 80;
     const dymki = aplikacja.rozmowa.dymki;
+    const wczesniej = narysowane;
+    narysowane = dymki.length;
     wat.innerHTML = dymki.length === 0
       ? `<div class="app-pusty">${ikona('rozmowa')}<h3>${esc(T.pustyTytul)}</h3><p>${esc(T.pustyOpis)}</p></div>`
       : dymki.map(dymekHtml).join('');
     if (przy || dymki.length <= 1) wat.scrollTop = wat.scrollHeight;
+    // tylko nowe dymki dostają ruch (kolejne fragmenty strumienia odświeżają treść bez animacji)
+    if (wczesniej >= 0 && dymki.length > wczesniej) [...wat.children].slice(wczesniej).forEach((el, i) => pojawienie(el, i));
     rysujStan();
   }
 
+  let narysowane = -1; // pierwszy rysunek ekranu: bez animacji dymków (ruch daje wejście ekranu)
   rysujDymki();
   const wypiszKoperty = aplikacja.nasluchuj((k) => {
     if (k.type === 'chat.chunk' || k.type === 'chat.end' || k.type === 'ui.rozmowa') rysujDymki();
@@ -75,7 +81,7 @@ export function montujRozmowe(aplikacja: Aplikacja, korzen: HTMLElement): () => 
   formularz.addEventListener('submit', (z) => {
     z.preventDefault();
     const tekst = pole.value;
-    if (!tekst.trim()) return;
+    if (!tekst.trim()) { sygnalBledu(pole); pole.focus(); return; }
     pole.value = '';
     void aplikacja.wyslijWiadomosc(tekst);
     pole.focus();
@@ -97,6 +103,7 @@ export function montujPanelTeraz(aplikacja: Aplikacja, panel: HTMLElement): () =
   const P = TEKST.teraz;
   let zlecenia: OrderInfo[] = [];
   let aktywny = true;
+  let bylaDecyzja = false;
   function rysuj(): void {
     if (!aktywny) return;
     const m = aplikacja.migawka;
@@ -116,6 +123,9 @@ export function montujPanelTeraz(aplikacja: Aplikacja, panel: HTMLElement): () =
         <div class="too-lista__poz"><span class="too-lista__tytul">${esc(P.rozmowy)}</span><div class="too-lista__koniec too-num">${m ? m.conversations : '–'}</div></div></div></div>
       ${decyzja}`;
     panel.querySelector('[data-akcja=decyzje]')?.addEventListener('click', () => aplikacja.idz('decyzje'));
+    const karta = panel.querySelector('.too-decyzja');
+    if (karta && !bylaDecyzja) pojawienieKarty(karta); // karta decyzji: sprężyste pojawienie tylko przy pierwszym pokazaniu
+    bylaDecyzja = karta !== null;
   }
   async function wczytaj(): Promise<void> {
     try { zlecenia = (await aplikacja.klient.zlecenia()).items; } catch { zlecenia = []; }
