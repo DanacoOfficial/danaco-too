@@ -4,7 +4,7 @@ Dokument uruchomieniowy części B fazy C5 (`services/core`). Podpisano: Danaco 
 
 ## 1. Droga do modelu (ADR-14, wariant B)
 
-Rdzeń nie woła API modelu. Dla miejsca `danaco-too/voice` (`model_place`) uruchamia proces Code CLI **bez narzędzi** i czyta jego strumień JSON (`CodeCliModelGate`). Połączenie z dostawcą modelu zapewnia brama `danaco-code-cli-brama` (127.0.0.1:18480, konto programu `danaco-code-cli-brama`, jednostka z `danaco-config/danaco-serwer-config/code-cli-brama/`): silnik sesji dostaje `ANTHROPIC_BASE_URL=http://127.0.0.1:18480` i atrapę tokenu, brama wybiera konto modelu (`danaco-model-accounts pick`, rotacja po 401/403/429). Rdzeń nie widzi ani tokenu, ani adresu dostawcy.
+Rdzeń nie woła API modelu. Dla miejsca `danaco-too/voice` (`model_place`) uruchamia proces Code CLI **bez narzędzi** i czyta jego strumień JSON (`CodeCliModelGate`). Połączenie z dostawcą modelu zapewnia brama `danaco-code-cli-brama` (127.0.0.1:18480, konto programu `danaco-code-cli-brama`, jednostka z `danaco-config/danaco-server-config/code-cli-brama/`): silnik sesji dostaje `ANTHROPIC_BASE_URL=http://127.0.0.1:18480` i atrapę tokenu, brama wybiera konto modelu (`danaco-model-accounts pick`, rotacja po 401/403/429). Rdzeń nie widzi ani tokenu, ani adresu dostawcy.
 
 Wzorzec wywołania (jak e-kancelaria, Lynx, eadmin-core): `danaco-code-cli command danaco-too/voice` zwraca JSON (`program`, `argumenty`, `zmienne`, `jednostka`); rdzeń dopisuje flagi strumienia (`--print --output-format stream-json --include-partial-messages --verbose`, `--resume <sesja>`) i uruchamia proces kontem rdzenia (grupa `danaco-code-cli`). Zmienne w środowisku procesu ograniczone do `PATH HOME USER LANG LC_ALL` plus zmienne miejsca; wartości zaczynające się od `<` są pomijane.
 

@@ -20,7 +20,7 @@ Uzasadnienie modelu: budowa działa na koncie `admin` bez `sudo`, więc potrzebu
 z sekretami, a na katalogach wyłącznie `x` (przejście bez listowania): inne konta (agent, klienci środowisk) nic nie odczytają, a skrypt nie potrzebuje
 roota. Hasła są czytane z plików do zmiennych środowiska procesu potomnego (`apksigner --ks-pass env:STOREPASS`) i do pseudoterminala `rsign`
 (`tools/release/rsign-haslo.py`) — nigdy nie trafiają do wiersza poleceń, dziennika ani repozytorium. Zmiany praw wykonuje wyłącznie root
-(`sudo setfacl`); wykaz plików: `danaco-serwer-config/secrets-manifest.md` i `secrets/opisy-sekretow.tsv`.
+(`sudo setfacl`); wykaz plików: `danaco-server-config/secrets-manifest.md` i `secrets/opisy-sekretow.tsv`.
 
 Kopie zapasowe kluczy: utratę keystore'a Androida powoduje niemożność aktualizacji zainstalowanych aplikacji (inny certyfikat) — trzeba go objąć kopią
 administratora (poza repozytorium i poza danaco-server).

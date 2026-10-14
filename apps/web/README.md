@@ -9,7 +9,7 @@ SPA w TypeScript bez frameworka (komponenty `too-*`, bundler Vite) oraz witryna 
 | `/pobierz/`, `/polityka-prywatnosci/` | strony pobierania, instalacji, weryfikacji; polityka prywatności | `public/pobierz/`, `witryna/strony/polityka-prywatnosci/` |
 | `/fonty/`, `/logo/`, `/too-ikony.svg`, `/ikona.svg` | pliki publiczne wspólne dla witryny i aplikacji | `public/` (kopiowane przez budowę witryny; `publicDir: false` w Vite) |
 
-Stare adresy aplikacji `/#<ekran>` przekierowuje komponent `przekierowanie-aplikacji` do `/app/#<ekran>`. Konfiguracja Caddy: `danaco-config`, `danaco-serwer-config/services/caddy/server/witryny/too.caddy` (blok `handle /app/*` z zapasowym `/app/index.html`).
+Stare adresy aplikacji `/#<ekran>` przekierowuje komponent `przekierowanie-aplikacji` do `/app/#<ekran>`. Konfiguracja Caddy: `danaco-config`, `danaco-server-config/services/caddy/server/witryny/too.caddy` (blok `handle /app/*` z zapasowym `/app/index.html`).
 
 ## Pierwsze urządzenie
 
@@ -56,4 +56,4 @@ tools/publish.sh [-n]            # publikacja dist/ do data/www (rsync --delete 
 
 ## Wdrożenie WebSocket
 
-Caddy musi przekazywać `/ws*` do rdzenia (`danaco-config`, `danaco-serwer-config/services/caddy/server/witryny/too.caddy`, blok `handle /ws*` z `read_timeout 24h`). Bez tego klient działa na zapasie SSE.
+Caddy musi przekazywać `/ws*` do rdzenia (`danaco-config`, `danaco-server-config/services/caddy/server/witryny/too.caddy`, blok `handle /ws*` z `read_timeout 24h`). Bez tego klient działa na zapasie SSE.
