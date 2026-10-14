@@ -1,0 +1,72 @@
+package pl.danaco.too.ui.decisions
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import pl.danaco.too.domain.CoreRepository
+import pl.danaco.too.domain.Decision
+import pl.danaco.too.notify.NotifyResult
+import pl.danaco.too.notify.SessionNotifier
+
+sealed interface DecisionsUiState {
+    data object Loading : DecisionsUiState
+
+    data class Error(val message: String) : DecisionsUiState
+
+    /** Lista wczytana; pusta oznacza brak spraw. */
+    data class Ready(val items: List<Decision>) : DecisionsUiState
+}
+
+/** Jednorazowe komunikaty ekranu decyzji. */
+sealed interface DecisionsMessage {
+    data object Shown : DecisionsMessage
+
+    /** Brak zgody na powiadomienia — ekran prosi o nią i ponawia dla [decision]. */
+    data class NeedsPermission(val decision: Decision) : DecisionsMessage
+
+    data object PermissionDenied : DecisionsMessage
+}
+
+class DecisionsViewModel(
+    private val repository: CoreRepository,
+    private val notifier: SessionNotifier,
+) : ViewModel() {
+
+    private val _state = MutableStateFlow<DecisionsUiState>(DecisionsUiState.Loading)
+    val state: StateFlow<DecisionsUiState> = _state.asStateFlow()
+
+    private val _messages = MutableSharedFlow<DecisionsMessage>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    val messages: SharedFlow<DecisionsMessage> = _messages.asSharedFlow()
+
+    init {
+        load()
+    }
+
+    fun load() {
+        _state.value = DecisionsUiState.Loading
+        viewModelScope.launch {
+            _state.value = repository.loadDecisions().fold(
+                onSuccess = { DecisionsUiState.Ready(it) },
+                onFailure = { DecisionsUiState.Error(it.message ?: "Nieznany błąd") },
+            )
+        }
+    }
+
+    fun showInSession(decision: Decision) {
+        when (notifier.showInSession(decision)) {
+            NotifyResult.SHOWN -> _messages.tryEmit(DecisionsMessage.Shown)
+            NotifyResult.NO_PERMISSION -> _messages.tryEmit(DecisionsMessage.NeedsPermission(decision))
+        }
+    }
+
+    fun permissionDenied() {
+        _messages.tryEmit(DecisionsMessage.PermissionDenied)
+    }
+}

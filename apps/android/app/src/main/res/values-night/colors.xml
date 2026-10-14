@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Token tlo (motyw ciemny). -->
+    <color name="too_window_background">#0E1524</color>
+</resources>

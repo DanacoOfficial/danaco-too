@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Danaco Too</string>
+
+    <!-- Nawigacja -->
+    <string name="nav_chat">Rozmowa</string>
+    <string name="nav_memory">Pamięć</string>
+    <string name="nav_decisions">Decyzje</string>
+    <string name="nav_settings">Ustawienia</string>
+
+    <!-- Rozmowa -->
+    <string name="chat_title">Rozmowa</string>
+    <string name="chat_input_hint">Napisz wiadomość</string>
+    <string name="chat_send">Wyślij</string>
+    <string name="chat_mic">Mów</string>
+    <string name="chat_voice_unavailable">Wpisywanie głosem będzie dostępne w kolejnej wersji.</string>
+    <string name="chat_loading">Wczytywanie rozmowy…</string>
+    <string name="chat_error_title">Nie udało się wczytać rozmowy</string>
+    <string name="chat_retry_load">Spróbuj ponownie</string>
+    <string name="chat_empty_title">Nowa rozmowa</string>
+    <string name="chat_empty_hint">Zapytaj o serwery, wiadomości lub terminy.</string>
+    <string name="chat_author_user">Ty</string>
+    <string name="chat_author_assistant">Danaco</string>
+    <string name="chat_status_sending">Wysyłanie…</string>
+    <string name="chat_status_queued">W kolejce — wyślę po powrocie zasięgu</string>
+    <string name="chat_status_failed">Nie wysłano</string>
+    <string name="chat_status_streaming">Odpowiada…</string>
+    <string name="chat_status_interrupted">Odpowiedź przerwana</string>
+    <string name="chat_status_answer_failed">Odpowiedź zakończona błędem</string>
+    <string name="chat_retry_send">Ponów</string>
+    <string name="chat_problem_dismiss">Zamknij</string>
+    <string name="chat_messages_list">Lista wiadomości</string>
+
+    <!-- Pasek stanu połączenia -->
+    <string name="link_connected">Połączono z rdzeniem</string>
+    <string name="link_connecting">Łączenie z rdzeniem…</string>
+    <string name="link_reconnecting">Rdzeń niedostępny. Ponawiam za %1$d s (próba %2$d).</string>
+    <string name="link_disconnected">Rozłączono</string>
+    <string name="link_pending">W kolejce: %1$d</string>
+
+    <!-- Pamięć -->
+    <string name="memory_title">Pamięć</string>
+    <string name="memory_tab_short">Krótko</string>
+    <string name="memory_tab_long">Długo</string>
+    <string name="memory_tab_process">Procesy</string>
+    <string name="memory_empty">Brak wpisów w tej zakładce.</string>
+    <string name="memory_loading">Wczytywanie pamięci…</string>
+    <string name="memory_error_title">Nie udało się wczytać pamięci</string>
+    <string name="memory_kind_short">Krótko</string>
+    <string name="memory_kind_long">Długo</string>
+    <string name="memory_kind_process">Proces</string>
+
+    <!-- Decyzje -->
+    <string name="decisions_title">Decyzje</string>
+    <string name="decisions_loading">Wczytywanie spraw…</string>
+    <string name="decisions_error_title">Nie udało się wczytać spraw</string>
+    <string name="decisions_empty_title">Nic nie czeka na decyzję</string>
+    <string name="decisions_empty_hint">Sprawy z eksportu pojawią się tutaj, gdy agenci poproszą o decyzję.</string>
+    <string name="decisions_state_awaiting">Czeka na decyzję</string>
+    <string name="decisions_state_other">Bez decyzji</string>
+    <string name="decisions_show_in_session">Pokaż w sesji</string>
+    <string name="decisions_retry">Spróbuj ponownie</string>
+    <string name="decisions_snackbar_shown">Powiadomienie wysłane. Otwórz sesję na komputerze, aby podjąć decyzję.</string>
+    <string name="decisions_snackbar_denied">Brak zgody na powiadomienia. Włącz je w ustawieniach systemu.</string>
+
+    <!-- Ustawienia -->
+    <string name="settings_title">Ustawienia</string>
+    <string name="settings_section_core">Rdzeń</string>
+    <string name="settings_core_url">Adres rdzenia</string>
+    <string name="settings_core_url_error">Podaj adres zaczynający się od https:// lub http://</string>
+    <string name="settings_core_url_save">Zapisz adres</string>
+    <string name="settings_section_autonomy">Autonomia odpowiedzi</string>
+    <string name="settings_autonomy_0">0 · Wyłączone</string>
+    <string name="settings_autonomy_0_desc">Tylko podsumowanie.</string>
+    <string name="settings_autonomy_1">1 · Zatwierdzanie</string>
+    <string name="settings_autonomy_1_desc">Projekt odpowiedzi do zatwierdzenia jednym dotknięciem. Ustawienie domyślne.</string>
+    <string name="settings_autonomy_2">2 · Według reguł</string>
+    <string name="settings_autonomy_2_desc">Automatycznie według reguł: kategoria, okno godzin, limity.</string>
+    <string name="settings_autonomy_3">3 · Pełna</string>
+    <string name="settings_autonomy_3_desc">Pełna autonomia dla wskazanych kontaktów. Zmiana wymaga potwierdzenia.</string>
+    <string name="settings_critical_title">Poziom 3 wymaga potwierdzenia</string>
+    <string name="settings_critical_text">Zmiana na pełną autonomię jest działaniem krytycznym i wymaga potwierdzenia na innym urządzeniu lub w panelu. W tej wersji aplikacji potwierdzenie nie jest jeszcze dostępne, więc poziom pozostaje bez zmian.</string>
+    <string name="settings_critical_ok">Rozumiem</string>
+    <string name="settings_section_preview">Podgląd</string>
+    <string name="settings_mock_core">Atrapa rdzenia</string>
+    <string name="settings_mock_core_desc">Dane przykładowe zamiast połączenia z rdzeniem. Przydatne bez sieci.</string>
+    <string name="settings_section_about">O aplikacji</string>
+    <string name="settings_about_version">Wersja aplikacji %1$s</string>
+    <string name="settings_about_contract">Kontrakt %1$s (%2$s)</string>
+
+    <!-- Powiadomienia -->
+    <string name="notify_channel_decisions">Sprawy do decyzji</string>
+    <string name="notify_decision_title">Sprawa czeka na Twoją decyzję</string>
+    <string name="notify_decision_text">%1$s\n%2$s\nOtwórz sesję na komputerze, aby podjąć decyzję.</string>
+
+    <!-- Ogólne -->
+    <string name="common_error_generic">Coś poszło nie tak.</string>
+</resources>
