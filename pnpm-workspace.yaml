@@ -2,3 +2,5 @@ packages:
   - "apps/windows"
   - "apps/browser-extension"
   - "packages/typescript/*"
+allowBuilds:
+  esbuild: true
