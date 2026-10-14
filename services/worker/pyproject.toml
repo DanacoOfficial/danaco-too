@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "danaco-too-worker"
+version = "0.2.0"
+description = "Danaco Too — worker kolejki (SKIP LOCKED), planista integracji, retencja"
+requires-python = ">=3.13"
+dependencies = ["danaco-too-core"]
+
+[project.scripts]
+danaco-too-worker = "danaco_too_worker.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
