@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="pl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Danaco Too · Rozmowa na komputerze</title>
+<link rel="icon" type="image/svg+xml" href="logo/too-sygnet.svg">
+<link rel="stylesheet" href="too.css">
+<link rel="stylesheet" href="too-kit.css">
+<script src="too-makieta.js"></script>
+<style>
+  .kom-okno { width: 1200px; height: 800px; }
+  .kom-cialo { flex: 1; display: flex; min-height: 0; }
+  .kom-rozmowa { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
+  .kom-rozmowa__glowa { display: flex; align-items: center; gap: 12px; padding: 18px 28px; border-bottom: 1px solid var(--too-linia); }
+  .kom-rozmowa__glowa h2 { font-size: 17px; }
+  .kom-rozmowa__glowa p { font-size: 12.5px; color: var(--too-tekst-3); }
+  .kom-watek { flex: 1; overflow: hidden; padding: 28px 28px 120px; max-width: 760px; width: 100%; margin: 0 auto; }
+  .kom-kompozytor { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(704px, calc(100% - 56px)); }
+  .kom-podpowiedzi { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .kom-panel { width: 300px; flex: none; border-left: 1px solid var(--too-linia); background: var(--too-powierzchnia-wglebiona); padding: 18px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
+  .kom-panel h3 { font-size: 13px; font-family: var(--too-font-ui); font-weight: 600; letter-spacing: 0; display: flex; align-items: center; gap: 8px; }
+  .kom-mini { padding: 14px; border-radius: var(--too-r-lg); background: var(--too-powierzchnia); border: 1px solid var(--too-linia); }
+  .kom-mini .too-lista__poz { padding: 8px 2px; }
+  .kom-mini .too-lista__poz:hover { background: transparent; }
+  .kom-agent-postep { display: grid; gap: 6px; margin-top: 4px; }
+  .kom-krawedz { width: 420px; height: 720px; }
+  .kom-krawedz .kom-watek { padding: 18px 16px 110px; }
+  .kom-krawedz .kom-kompozytor { width: calc(100% - 28px); bottom: 14px; }
+  .kom-stan-glowa { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--too-linia); }
+  .kom-zasobnik { width: 300px; padding: 8px; border-radius: var(--too-r-lg); }
+  .kom-zasobnik__glowa { display: flex; align-items: center; gap: 10px; padding: 10px 10px 12px; border-bottom: 1px solid var(--too-linia); margin-bottom: 6px; }
+  .kom-zasobnik__poz { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: var(--too-r-md); font-size: 13.5px; color: var(--too-tekst); cursor: pointer; transition: background-color var(--too-t-krotki); }
+  .kom-zasobnik__poz:hover { background: var(--too-powierzchnia-2); }
+  .kom-zasobnik__poz .too-kbd { margin-left: auto; }
+  .kom-zasobnik__poz--blad { color: var(--too-blad); }
+  .kom-pulpit { padding: 28px; border-radius: var(--too-r-xl); background: linear-gradient(135deg, #20163F, #0B2433 60%, #0D0F17); position: relative; min-height: 360px; display: flex; align-items: flex-end; justify-content: flex-end; }
+  .kom-pasek-zadan { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; border-radius: 0 0 var(--too-r-xl) var(--too-r-xl); background: rgba(13,15,23,.72); backdrop-filter: blur(20px); display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 0 16px; color: #C8CCD6; font-size: 12px; }
+  .kom-pasek-zadan img { width: 20px; height: 20px; }
+  .kom-pulpit .kom-zasobnik { margin-bottom: 52px; }
+</style>
+</head>
+<body>
+<header data-too-pasek></header>
+<section class="too-makieta-naglowek">
+  <p class="too-nadtytul">02 · Windows (Tauri) · moduł rozmowy</p>
+  <h1>Rozmowa na <span class="too-zorza-tekst">komputerze</span></h1>
+  <p>Okno pełne i okno przy krawędzi dzielą te same komponenty. Skrót globalny <span class="too-kbd">Ctrl</span> <span class="too-kbd">Spacja</span> otwiera pole wiadomości; mikrofon włącza słuchanie (kliknij, aby zobaczyć falę).</p>
+</section>
+
+<main class="too-makieta-tresc">
+  <div class="too-scena">
+    <div>
+      <div class="too-okno kom-okno">
+        <div class="too-okno__belka"><img src="logo/too-sygnet.svg" width="20" height="20" alt="">Danaco Too<span class="too-plakietka too-plakietka--ok" style="margin-left:8px">Połączono</span><div class="too-okno__sterowanie"><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-minus"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-warstwy"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-zamknij"/></svg></span></div></div>
+        <div class="kom-cialo">
+          <nav class="too-boczny" aria-label="Moduły">
+            <a class="too-boczny__poz" href="#" aria-current="page"><svg class="too-i" aria-hidden="true"><use href="too-ikony.svg#i-rozmowa"/></svg>Rozmowa</a>
+            <a class="too-boczny__poz" href="too-05-kontekst.html"><svg class="too-i" aria-hidden="true"><use href="too-ikony.svg#i-kontekst"/></svg>Kontekst</a>
+            <a class="too-boczny__poz" href="too-07-decyzje-agenci.html"><svg class="too-i" aria-hidden="true"><use href="too-ikony.svg#i-decyzja"/></svg>Decyzje<span class="too-plakietka too-plakietka--decyzja too-plakietka--bez-kropki">1</span></a>
+            <a class="too-boczny__poz" href="too-06-wiadomosci.html"><svg class="too-i" aria-hidden="true"><use href="too-ikony.svg#i-wiadomosc"/></svg>Wiadomości<span class="too-plakietka too-plakietka--bez-kropki">3</span></a>
+            <a class="too-boczny__poz" href="too-04-pamiec.html"><svg class="too-i" aria-hidden="true"><use href="too-ikony.svg#i-pamiec"/></svg>Pamięć</a>
+            <a class="too-boczny__poz" href="too-12-dziennik-dzialan.html"><svg class="too-i" aria-hidden="true"><use href="too-ikony.svg#i-dziennik"/></svg>Dziennik</a>
+            <div class="too-boczny__naglowek">Ostatnie rozmowy</div>
+            <a class="too-boczny__poz" href="#">Koszty agentów</a>
+            <a class="too-boczny__poz" href="#">Kopia bazy po nocy</a>
+            <a class="too-boczny__poz" href="#">Termin w sądzie</a>
+            <div style="margin-top:auto"><a class="too-boczny__poz" href="too-11-ustawienia.html"><svg class="too-i" aria-hidden="true"><use href="too-ikony.svg#i-ustawienia"/></svg>Ustawienia</a></div>
+          </nav>
+          <section class="kom-rozmowa" aria-label="Rozmowa">
+            <div class="kom-rozmowa__glowa"><div><h2>Koszty agentów</h2><p>Dzisiaj · 14 wiadomości · kontynuowane z telefonu</p></div><div style="margin-left:auto;display:flex;gap:6px"><button class="too-btn too-btn--cichy too-btn--ikona too-btn--maly" type="button" aria-label="Szukaj"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-szukaj"/></svg></button><button class="too-btn too-btn--cichy too-btn--ikona too-btn--maly" type="button" aria-label="Przypnij"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-pinezka"/></svg></button></div></div>
+            <div class="kom-watek too-watek">
+              <div class="too-wiad too-wiad--uz"><div class="too-wiad__dymek">Pokaż koszty agentów z dzisiaj<div class="too-wiad__meta">10:12</div></div></div>
+              <div class="too-wiad too-wiad--as" style="animation-delay:120ms"><span class="too-awatar"><img src="logo/too-sygnet.svg" alt=""></span><div class="too-wiad__dymek">Dzisiaj uruchomiono <b>4 agentów</b>. Łączny koszt <b class="too-num">12,40 zł</b> z budżetu 40 zł. Najdroższy: „budowa-android” — <b class="too-num">6,90 zł</b>, 62 % zadania.
+                <div class="too-postep" style="--too-postep:31%;margin-top:12px"><span></span></div>
+                <div class="too-wiad__meta"><span class="too-zrodlo"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-portfel"/></svg>Koszty · sesje</span><span>10:12</span></div></div></div>
+              <div class="too-wiad too-wiad--uz" style="animation-delay:240ms"><div class="too-wiad__dymek">Wstrzymaj go, gdy dojdzie do 8 zł<div class="too-wiad__meta">10:13</div></div></div>
+              <div class="too-wiad too-wiad--as" style="animation-delay:360ms"><span class="too-awatar"><img src="logo/too-sygnet.svg" alt=""></span><div class="too-wiad__dymek"><span class="too-kursor">Ustawiam próg: agent „budowa-android” zostanie wstrzymany przy <b class="too-num">8,00 zł</b>. Dostaniesz powiadomienie i kartę decyzji</span></div></div>
+            </div>
+            <div class="kom-kompozytor">
+              <div class="kom-podpowiedzi"><button class="too-chip" type="button">Pokaż wszystkich agentów</button><button class="too-chip" type="button">Ustaw limit dzienny</button><button class="too-chip" type="button">Raport tygodnia</button></div>
+              <div class="too-kompozytor">
+                <svg class="too-i" aria-hidden="true" style="color:var(--too-tekst-3)"><use href="too-ikony.svg#i-plus"/></svg>
+                <input aria-label="Wiadomość do Too" placeholder="Napisz albo powiedz, co zrobić…">
+                <div class="too-fala too-fala--cicha" id="fala-okno" style="height:22px;width:56px" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                <button class="too-mikrofon" type="button" aria-label="Mów do Too" data-too-mikrofon="#fala-okno"><svg class="too-i" aria-hidden="true"><use href="too-ikony.svg#i-mikrofon"/></svg></button>
+              </div>
+            </div>
+          </section>
+          <aside class="kom-panel" aria-label="Teraz">
+            <h3><svg class="too-i too-i--s" aria-hidden="true" style="color:var(--too-too)"><use href="too-ikony.svg#i-too"/></svg>Teraz</h3>
+            <div class="kom-mini too-sekwencja">
+              <div class="too-nadtytul">Agenci</div>
+              <div class="too-lista">
+                <div class="too-lista__poz"><span class="too-ikona-tlo too-ikona-tlo--too" style="width:30px;height:30px"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-agent"/></svg></span><div style="flex:1"><div class="too-lista__tytul">budowa-android</div><div class="kom-agent-postep"><div class="too-postep" style="--too-postep:62%"><span></span></div><span class="too-lista__opis too-num">6,90 / 8,00 zł</span></div></div></div>
+                <div class="too-lista__poz"><span class="too-ikona-tlo" style="width:30px;height:30px"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-agent"/></svg></span><div><div class="too-lista__tytul">diagnostic</div><div class="too-lista__opis">czeka na zatwierdzenie</div></div><div class="too-lista__koniec"><span class="too-plakietka too-plakietka--decyzja">Czeka</span></div></div>
+              </div>
+            </div>
+            <div class="kom-mini">
+              <div class="too-nadtytul" style="margin-bottom:6px">Serwery</div>
+              <div class="too-lista">
+                <div class="too-lista__poz"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-serwer"/></svg><span class="too-lista__tytul">danaco-server</span><div class="too-lista__koniec"><span class="too-plakietka too-plakietka--ok">OK</span></div></div>
+                <div class="too-lista__poz"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-serwer"/></svg><span class="too-lista__tytul">danaco-nexus</span><div class="too-lista__koniec"><span class="too-plakietka too-plakietka--ok">OK</span></div></div>
+              </div>
+            </div>
+            <div class="too-decyzja">
+              <div class="too-nadtytul" style="color:var(--too-decyzja-tekst)">Decyzja</div>
+              <div class="too-decyzja__tytul" style="margin:4px 0 10px">Wybór bazy dla modułu pamięci</div>
+              <button class="too-btn too-btn--decyzja too-btn--maly" type="button">Otwórz</button>
+            </div>
+          </aside>
+        </div>
+      </div>
+      <p class="too-scena__opis"><b>A · Okno rozwinięte 1200 × 800 px</b>Rozmowa z panelem „Teraz” (agenci, serwery, decyzja). Odpowiedź strumieniowana z kursorem w kolorze laguny; pole wiadomości ze szkła.</p>
+    </div>
+
+    <div>
+      <div class="too-okno kom-krawedz">
+        <div class="too-okno__belka"><img src="logo/too-sygnet.svg" width="20" height="20" alt="">Danaco Too<div class="too-okno__sterowanie"><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-minus"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-zamknij"/></svg></span></div></div>
+        <section class="kom-rozmowa" aria-label="Rozmowa przy krawędzi">
+          <div class="kom-watek too-watek">
+            <div class="too-wiad too-wiad--uz"><div class="too-wiad__dymek">Kto napisał do mnie rano?</div></div>
+            <div class="too-wiad too-wiad--as"><span class="too-awatar"><img src="logo/too-sygnet.svg" alt=""></span><div class="too-wiad__dymek">Dwie wiadomości: e-mail z <b>Kancelarii Orzeł i Wspólnicy</b> (termin odpowiedzi do piątku) oraz SMS od zespołu serwisu.<div class="too-wiad__meta"><span class="too-zrodlo"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-wiadomosc"/></svg>Poczta</span><span class="too-zrodlo">SMS</span></div></div></div>
+            <div class="too-karta" style="padding:16px;border-radius:var(--too-r-xl);animation:too-pojawienie var(--too-t-umiarkowany) var(--too-ease-sprezyna) both .3s">
+              <div class="too-nadtytul">Projekt odpowiedzi</div>
+              <p style="margin:8px 0 14px;font-size:14px">„Dziękuję, odpowiem do czwartku.”</p>
+              <div style="display:flex;gap:8px"><button class="too-btn too-btn--glowny too-btn--maly" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-wyslij"/></svg>Wyślij</button><button class="too-btn too-btn--wtorny too-btn--maly" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-edytuj"/></svg>Edytuj</button></div>
+            </div>
+          </div>
+          <div class="kom-kompozytor">
+            <div class="too-kompozytor">
+              <input aria-label="Wiadomość do Too" placeholder="Zapytaj Too…">
+              <button class="too-mikrofon too-mikrofon--aktywny" type="button" aria-label="Słucham — zatrzymaj"><svg class="too-i" aria-hidden="true"><use href="too-ikony.svg#i-mikrofon"/></svg></button>
+            </div>
+          </div>
+        </section>
+      </div>
+      <p class="too-scena__opis"><b>B · Okno przy krawędzi 420 × 720 px</b>Dokowane przy prawej krawędzi monitora; jedna kolumna, karta projektu odpowiedzi, mikrofon w stanie „słucham” (pulsujący pierścień).</p>
+    </div>
+
+    <div>
+      <div class="too-okno kom-krawedz" style="height:520px">
+        <div class="too-okno__belka"><img src="logo/too-sygnet.svg" width="20" height="20" alt="">Danaco Too<span class="too-plakietka too-plakietka--blad" style="margin-left:8px">Offline</span></div>
+        <div style="padding:16px;display:grid;gap:16px">
+          <div class="too-komunikat too-komunikat--blad" role="alert"><svg class="too-i" aria-hidden="true"><use href="too-ikony.svg#i-chmura-wyl"/></svg><div><div class="too-komunikat__tytul">Brak połączenia z rdzeniem</div><div class="too-komunikat__opis">Zapis lokalny. Wiadomości zostaną wysłane po powrocie sieci.</div><button class="too-btn too-btn--wtorny too-btn--maly" type="button" style="margin-top:10px">Spróbuj ponownie</button></div></div>
+          <div class="too-wiad too-wiad--uz"><div class="too-wiad__dymek" style="opacity:.75">Przypomnij o rozprawie jutro o 9:00<div class="too-wiad__meta"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-dziennik"/></svg>W kolejce</div></div></div>
+          <div class="too-karta" style="padding:16px;display:grid;gap:10px" aria-busy="true" aria-label="Ładowanie"><div class="too-szkielet" style="width:40%"></div><div class="too-szkielet" style="width:92%"></div><div class="too-szkielet" style="width:76%"></div></div>
+        </div>
+      </div>
+      <p class="too-scena__opis"><b>C · Stan offline</b>Okno 420 px: błąd z objaśnieniem i działaniem, kolejka offline, szkielet ładowania.</p>
+    </div>
+
+    <div>
+      <div class="kom-pulpit">
+        <div class="kom-zasobnik too-szklo" role="menu" aria-label="Menu zasobnika Danaco Too" style="animation:too-wjazd var(--too-t-umiarkowany) var(--too-ease-sprezyna) both">
+          <div class="kom-zasobnik__glowa"><img src="logo/too-sygnet.svg" width="32" height="32" alt=""><div><div style="font-weight:600;font-size:14px">Danaco Too</div><div style="font-size:12px;color:var(--too-tekst-3)">Słucha · 2 agentów pracuje</div></div><span class="too-plakietka too-plakietka--too" style="margin-left:auto">Aktywny</span></div>
+          <div class="kom-zasobnik__poz" role="menuitem"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-warstwy"/></svg>Otwórz okno<span class="too-kbd">Ctrl Spacja</span></div>
+          <div class="kom-zasobnik__poz" role="menuitem"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-mikrofon-wyl"/></svg>Wstrzymaj słuchanie</div>
+          <div class="kom-zasobnik__poz" role="menuitem"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-ustawienia"/></svg>Ustawienia</div>
+          <div class="kom-zasobnik__poz kom-zasobnik__poz--blad" role="menuitem" style="border-top:1px solid var(--too-linia);margin-top:6px;border-radius:0 0 var(--too-r-md) var(--too-r-md)"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-moc"/></svg>Wyłącz awaryjnie</div>
+        </div>
+        <div class="kom-pasek-zadan"><span>PL</span><img src="logo/too-sygnet.svg" alt="Danaco Too w zasobniku"><span class="too-num">10:14</span></div>
+      </div>
+      <p class="too-scena__opis"><b>D · Menu zasobnika</b>Szklane menu nad paskiem zadań: wstrzymanie słuchania i wyłącznik awaryjny.</p>
+    </div>
+  </div>
+</main>
+</body>
+</html>

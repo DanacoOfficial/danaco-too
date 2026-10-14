@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 128" role="img" aria-labelledby="t">
+  <title id="t">Danaco Too — pełny znak z nazwą (ciemne tło)</title>
+  <defs>
+    <linearGradient id="zorza" x1="20" y1="108" x2="108" y2="20" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8A72FE"/>
+      <stop offset=".55" stop-color="#3BA7FF"/>
+      <stop offset="1" stop-color="#2EE6C8"/>
+    </linearGradient>
+  </defs>
+  <path d="M64 0C107.5 0 128 20.5 128 64S107.5 128 64 128 0 107.5 0 64 20.5 0 64 0Z" fill="#191B25"/>
+  <path d="M64 .5C107.2.5 127.5 20.8 127.5 64S107.2 127.5 64 127.5.5 107.2.5 64 20.8.5 64 .5Z" fill="none" stroke="#FFFFFF" stroke-opacity=".12"/>
+  <path d="M94 64A30 30 0 1 1 64 34" fill="none" stroke="url(#zorza)" stroke-width="12.5" stroke-linecap="round"/>
+  <circle cx="85.25" cy="42.75" r="7.75" fill="#2EE6C8"/>
+  <text x="156" y="84" font-family="Figtree, Inter, system-ui, sans-serif" font-size="58" letter-spacing="-1.5"><tspan fill="#9A9EA9" font-weight="400">danaco</tspan><tspan fill="#F9FAFE" font-weight="700" dx="14">too</tspan></text>
+</svg>

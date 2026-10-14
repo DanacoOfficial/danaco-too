@@ -57,13 +57,16 @@ function wygenerujCss() {
 
   const stale = [];
   stale.push(`  --too-font-ui: ${tokeny.font.family.ui.$value.map((f) => (f.includes(' ') ? `"${f}"` : f)).join(', ')};`);
+  stale.push(`  --too-font-naglowek: ${tokeny.font.family.naglowek.$value.map((f) => (f.includes(' ') ? `"${f}"` : f)).join(', ')};`);
   stale.push(`  --too-font-mono: ${tokeny.font.family.mono.$value.map((f) => (f.includes(' ') ? `"${f}"` : f)).join(', ')};`);
   for (const [n, t] of wpisy(tokeny.font.weight)) stale.push(`  --too-fw-${n}: ${t.$value};`);
   for (const [n, t] of wpisy(tokeny.text)) {
     const komputer = t.$extensions['too.platform'].komputer.fontSize;
+    const rodzina = /\{font\.family\.([a-z]+)\}/.exec(t.$value.fontFamily)[1];
     stale.push(`  --too-fs-${n}: ${komputer};`);
     stale.push(`  --too-lh-${n}: ${t.$value.lineHeight.replace('sp', 'px')};`);
     stale.push(`  --too-fw-text-${n}: ${t.$value.fontWeight};`);
+    stale.push(`  --too-ff-${n}: var(--too-font-${rodzina});`);
   }
   for (const [n, t] of wpisy(tokeny.space)) stale.push(`  --too-${n}: ${t.$value};`);
   for (const [n, t] of wpisy(tokeny.size)) stale.push(`  --too-size-${n}: ${t.$value};`);
@@ -74,6 +77,17 @@ function wygenerujCss() {
     stale.push(`  --too-ease-${n}: cubic-bezier(${t.$value.join(', ')});`);
   }
   for (const [n, t] of wpisy(tokeny.z)) stale.push(`  --too-z-${n}: ${t.$value};`);
+  for (const [n, t] of wpisy(tokeny.effects)) stale.push(`  --too-${n}: ${t.$value};`);
+  // Gradienty: wspólne w :root; gradient z too.mode.light ma osobną wartość jasną i ciemną.
+  for (const [n, t] of wpisy(tokeny.gradient)) {
+    const jasnyGradient = t.$extensions['too.mode']?.light;
+    if (jasnyGradient) {
+      jasneZmienne.push(`  --too-g-${n}: ${jasnyGradient};`);
+      ciemneZmienne.push(`  --too-g-${n}: ${t.$extensions['too.css']};`);
+    } else {
+      stale.push(`  --too-g-${n}: ${t.$extensions['too.css']};`);
+    }
+  }
 
   return [
     '/* WYTWÓR GENERATORA — nie edytuj ręcznie (tools/generate-tokens.mjs). */',
@@ -93,6 +107,9 @@ function wygenerujCss() {
     '    --too-t-krotki: 0ms;',
     '    --too-t-zwykly: 0ms;',
     '    --too-t-dlugi: 0ms;',
+    '    --too-t-umiarkowany: 0ms;',
+    '    --too-t-znak: 0ms;',
+    '    --too-t-oddech: 0ms;',
     '  }',
     '}',
     '',
@@ -100,7 +117,11 @@ function wygenerujCss() {
 }
 
 // --- Kotlin ----------------------------------------------------------------------
-const kolor = (hex) => `Color(0xFF${hex.slice(1).toUpperCase()})`;
+/** #RRGGBB → Color(0xFFRRGGBB); #RRGGBBAA → Color(0xAARRGGBB). */
+const kolor = (hex) => {
+  const h = hex.slice(1).toUpperCase();
+  return h.length === 8 ? `Color(0x${h.slice(6)}${h.slice(0, 6)})` : `Color(0xFF${h})`;
+};
 
 function wygenerujKotlin() {
   const w = [];
@@ -131,7 +152,16 @@ function wygenerujKotlin() {
     w.push(`    const val ${wielkie(n)}_WEIGHT: Int = ${t.$value.fontWeight}`);
   }
   w.push('    const val FAMILY_UI: String = "' + tokeny.font.family.ui.$value[0] + '"');
+  w.push('    const val FAMILY_HEADING: String = "' + tokeny.font.family.naglowek.$value[0] + '"');
   w.push('    const val FAMILY_MONO: String = "' + tokeny.font.family.mono.$value[0] + '"');
+  w.push('}\n');
+
+  w.push('/** Gradienty marki: przystanki (położenie 0–1 to kolor) do Brush.linearGradient(*stops). */');
+  w.push('object TooGradient {');
+  for (const [n, t] of wpisy(tokeny.gradient)) {
+    const przystanki = t.$value.map((p) => `${p.position}f to ${kolor(p.color)}`).join(', ');
+    w.push(`    val ${kamel(n)}: List<Pair<Float, Color>> = listOf(${przystanki})`);
+  }
   w.push('}\n');
 
   w.push('/** Odstępy (space). */');
