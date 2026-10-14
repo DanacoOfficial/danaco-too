@@ -1,0 +1,121 @@
+// Czysta logika ekranów: dostępy (formularz wg rodzaju, komunikaty), pamięć, dziennik, kontekst, wiadomości, trasy.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import type { AuditEntry, AutonomyList, ContextSnapshot, MailMessageInfo, MemoryItem } from '@danaco-too/contract';
+import { komunikatSprawdzenia, opisZakresu, zbudujCialo } from '../src/ui/ekran-dostepy.ts';
+import { csvDziennika, czyBlad, filtruj, opisCzynnosci } from '../src/ui/ekran-dziennik.ts';
+import { filtrujWpisy, nazwaRodzaju, tytulWpisu } from '../src/ui/ekran-pamiec.ts';
+import { nieprzeczytane, terminy, zdanieKontekstu } from '../src/ui/ekran-kontekst.ts';
+import { czyPolecenieWTresci, poziomKategorii } from '../src/ui/ekran-wiadomosci.ts';
+import { grupaZPodsciezki } from '../src/ui/ekran-ustawienia.ts';
+import { rozbijHash } from '../src/ui/app.ts';
+import { inicjaly } from '../src/ui/html.ts';
+
+test('formularz dostępu: poczta składa secret {password, user?} i wymaga hasła', () => {
+  assert.deepEqual(zbudujCialo('mail_app_password', { nazwa: 'dnaharnowicz', haslo: 'x', uzytkownik: ' ' }).cialo, { kind: 'mail_app_password', name: 'dnaharnowicz', secret: { password: 'x' } });
+  assert.deepEqual(zbudujCialo('mail_app_password', { nazwa: 'dnaharnowicz', haslo: '' }).brakujace, ['hasło']);
+  assert.equal(zbudujCialo('mail_app_password', { nazwa: 'a', haslo: 'x', uzytkownik: 'konto' }).cialo?.secret['user'], 'konto');
+});
+
+test('formularz dostępu: komputer — port domyślny 22, dokładnie jedno z klucz/hasło', () => {
+  const klucz = zbudujCialo('computer_tunnel', { nazwa: 'biuro', haslo: '', host: '10.0.0.5', uzytkownik: 'admin', port: '', uwierzytelnienie: 'key', kluczPrywatny: 'KLUCZ' });
+  assert.deepEqual(klucz.cialo?.secret, { host: '10.0.0.5', user: 'admin', port: 22, privateKey: 'KLUCZ' });
+  const haslo = zbudujCialo('computer_tunnel', { nazwa: 'biuro', haslo: 'h', host: '10.0.0.5', uzytkownik: 'admin', port: '2222', uwierzytelnienie: 'password' });
+  assert.deepEqual(haslo.cialo?.secret, { host: '10.0.0.5', user: 'admin', port: 2222, password: 'h' });
+  assert.deepEqual(zbudujCialo('computer_tunnel', { nazwa: '', haslo: '', host: '', uzytkownik: '', uwierzytelnienie: 'key', kluczPrywatny: '' }).brakujace, ['nazwa', 'adres', 'użytkownik', 'klucz']);
+  assert.ok(zbudujCialo('computer_tunnel', { nazwa: 'x', haslo: '', host: 'h', uzytkownik: 'u', port: '70000', uwierzytelnienie: 'key', kluczPrywatny: 'k' }).brakujace.includes('port'));
+});
+
+test('formularz dostępu: serwer sudo ma server = nazwa i opcjonalny alias SSH; sesja — samo hasło', () => {
+  assert.deepEqual(zbudujCialo('server_sudo', { nazwa: 'danaco-nexus', haslo: 'p', alias: 'nexus' }).cialo?.secret, { password: 'p', server: 'danaco-nexus', sshTarget: 'nexus' });
+  assert.deepEqual(zbudujCialo('session_password', { nazwa: 'sesja-1', haslo: 'p' }).cialo, { kind: 'session_password', name: 'sesja-1', secret: { password: 'p' } });
+});
+
+test('komunikaty sprawdzenia dostępu zgodne z tabelą docs/design/dostepy.md', () => {
+  const k = (mode: string, ok = true, reason?: string) => komunikatSprawdzenia({ id: 'i', ok, mode, reason, checkedAt: 't' });
+  assert.equal(k('jmap').tekst, 'Działa: logowanie JMAP.');
+  assert.equal(k('ssh').tekst, 'Działa: połączenie SSH.');
+  assert.equal(k('sudo_nopasswd').tekst, 'Działa: sudo bez hasła.');
+  assert.equal(k('sudo_password').tekst, 'Działa: hasło sudo poprawne.');
+  assert.equal(k('stored').tekst, 'Wartość odczytana poprawnie.');
+  assert.equal(k('failed', false, 'auth_failed').tekst, 'Serwer odrzucił hasło.');
+  assert.equal(k('failed', false, 'unreachable').tekst, 'Brak połączenia z serwerem (SSH).');
+  assert.equal(k('failed', false, 'ssh_failed').tekst, 'Brak połączenia z serwerem (SSH).');
+  assert.equal(k('failed', false, 'sudo_failed').tekst, 'Hasło sudo jest nieprawidłowe.');
+  assert.equal(k('failed', false, 'timeout').tekst, 'Przekroczono czas oczekiwania.');
+  assert.equal(k('failed', false, 'auth_failed').ok, false);
+});
+
+test('jawny zakres dostępu bez sekretów', () => {
+  const baza = { id: '1', state: 'active', createdAt: 't' } as const;
+  assert.equal(opisZakresu({ ...baza, kind: 'mail_app_password', name: 'dnaharnowicz', scope: { mailbox: 'dnaharnowicz' } }), 'dnaharnowicz');
+  assert.equal(opisZakresu({ ...baza, kind: 'computer_tunnel', name: 'biuro', scope: { host: 'h', user: 'admin', port: 22, auth: 'key' } }), 'admin@h · klucz SSH');
+  assert.equal(opisZakresu({ ...baza, kind: 'computer_tunnel', name: 'biuro', scope: { host: 'h', user: 'a', port: 2222, auth: 'password' } }), 'a@h:2222 · hasło');
+  assert.equal(opisZakresu({ ...baza, kind: 'server_sudo', name: 'danaco-nexus', scope: { server: 'danaco-nexus', sshTarget: 'nexus' } }), 'danaco-nexus · nexus');
+});
+
+const WPISY: AuditEntry[] = [
+  { id: 3, ts: '2026-10-14T09:41:00Z', actor: 'device:a', plane: 'command', action: 'memory.delete', level: 'change', result: 'ok', undoable: true },
+  { id: 2, ts: '2026-10-14T09:12:00Z', actor: 'device:a', plane: 'command', action: 'chat.message', level: 'change', result: 'error:E_FORBIDDEN', undoable: false },
+  { id: 1, ts: '2026-10-13T09:12:00Z', actor: 'system', plane: 'system', action: 'x.nieznana', level: 'read', result: 'ok', undoable: false },
+];
+
+test('dziennik: filtry „Do cofnięcia” i „Błędy”, nazwy czynności i eksport CSV', () => {
+  assert.deepEqual(filtruj(WPISY, 'cofniecie').map((w) => w.id), [3]);
+  assert.deepEqual(filtruj(WPISY, 'bledy').map((w) => w.id), [2]);
+  assert.equal(filtruj(WPISY, 'wszystko').length, 3);
+  assert.equal(czyBlad(WPISY[1]!), true);
+  assert.equal(opisCzynnosci('memory.delete').opis, 'Usunięto wpis pamięci');
+  assert.equal(opisCzynnosci('x.nieznana').opis, 'x.nieznana');
+  const csv = csvDziennika(WPISY).split('\n');
+  assert.equal(csv[0], 'id,czas,aktor,czynnosc,poziom,wynik');
+  assert.equal(csv[2], '"2","2026-10-14T09:12:00Z","device:a","chat.message","change","error:E_FORBIDDEN"');
+});
+
+test('pamięć: filtr rodzaju, nazwy rodzajów, skrócony tytuł wpisu', () => {
+  const w = (kind: MemoryItem['kind'], text: string): MemoryItem => ({ id: text, kind, text, source: 's', confidence: 1, createdAt: 't' });
+  const lista = [w('short_term', 'a'), w('long_term', 'b'), w('process', 'c')];
+  assert.deepEqual(filtrujWpisy(lista, 'long_term').map((x) => x.id), ['b']);
+  assert.equal(filtrujWpisy(lista, 'wszystko').length, 3);
+  assert.equal(nazwaRodzaju('short_term'), 'Krótko');
+  assert.equal(nazwaRodzaju('process'), 'Proces');
+  assert.equal(tytulWpisu('Pierwszy wiersz\ndrugi'), 'Pierwszy wiersz');
+  assert.equal(tytulWpisu('x'.repeat(100)).length, 78);
+});
+
+const KONTEKST = {
+  generatedAt: '2026-10-14T09:41:00Z',
+  calendar: { now: [{ uid: 'a', start: 's', end: 'e', summary: 'Teraz', allDay: false }], next24h: [{ uid: 'b', start: 's2', end: 'e2', summary: 'Później', allDay: false }] },
+  unread: { mail: 4, phone: 1, urgentMail: [{ id: 1, from: 'X' }] },
+  openDecisions: 2, pendingApprovals: 1,
+} as unknown as ContextSnapshot;
+
+test('kontekst: terminy, nieprzeczytane i jedno zdanie podsumowania', () => {
+  assert.deepEqual(terminy(KONTEKST).map((t) => t.summary), ['Teraz', 'Później']);
+  assert.deepEqual(nieprzeczytane(KONTEKST), { mail: 4, phone: 1, urgentMail: [{ id: 1, from: 'X' }] });
+  assert.equal(zdanieKontekstu(KONTEKST, 2, '0.2.0'), 'Rdzeń działa (wersja 0.2.0). Agentów w pracy: 2. Do podjęcia: 2 decyzji. Do zatwierdzenia: 1 zadanie. Pilnych wiadomości: 1.');
+  assert.equal(zdanieKontekstu({ ...KONTEKST, openDecisions: 0, pendingApprovals: 0, unread: {} } as unknown as ContextSnapshot, 0, ''), 'Rdzeń działa. Żaden agent nie pracuje.');
+});
+
+test('wiadomości: poziom autonomii kategorii (z blokadą) i wykrycie polecenia w treści', () => {
+  const autonomia: AutonomyList = { defaultLevel: 1, items: [
+    { category: 'praca', level: 2, lockedMaxLevel: 2, description: '' }, { category: 'finanse', level: 2, lockedMaxLevel: 0, description: '' }] };
+  assert.equal(poziomKategorii(autonomia, 'praca'), 2);
+  assert.equal(poziomKategorii(autonomia, 'finanse'), 0);
+  assert.equal(poziomKategorii(autonomia, 'inna'), 1);
+  assert.equal(poziomKategorii(null, 'x'), 1);
+  const m = (reasons: string[]): MailMessageInfo => ({ id: 1, account: 'a', sender: 's', subject: 't', receivedAt: 't', unread: true, label: 'noise', category: 'c', confidence: 1, reasons });
+  assert.equal(czyPolecenieWTresci(m(['wyjście modelu odrzucone: injection_suspected'])), true);
+  assert.equal(czyPolecenieWTresci(m(['nadawca znany'])), false);
+});
+
+test('trasy hash i inicjały', () => {
+  assert.deepEqual(rozbijHash('#/ustawienia/dostepy'), { ekran: 'ustawienia', podsciezka: 'dostepy' });
+  assert.deepEqual(rozbijHash('#/pamiec'), { ekran: 'pamiec', podsciezka: '' });
+  assert.deepEqual(rozbijHash('#/nieznany'), { ekran: 'rozmowa', podsciezka: '' });
+  assert.deepEqual(rozbijHash(''), { ekran: 'rozmowa', podsciezka: '' });
+  assert.equal(grupaZPodsciezki('dostepy'), 'dostepy');
+  assert.equal(grupaZPodsciezki('cokolwiek'), 'wyglad');
+  assert.equal(inicjaly('Kancelaria Orzeł i Wspólnicy'), 'KO');
+  assert.equal(inicjaly('serwis@example.pl'), 'SE');
+});
