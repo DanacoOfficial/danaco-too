@@ -68,31 +68,42 @@ info "wysyłka na $SERWER:$CEL_KATALOG"
 for p in "${PLIKI_DO_WYSLANIA[@]}" "$LATEST" "$LATEST.minisig"; do
   "${SCP[@]}" "$p" "$SERWER:$CEL_KATALOG/.$(basename "$p").nowy"
 done
+# 1. wytwory pod docelowymi nazwami (latest.json jeszcze stary)
+"${SSH[@]}" "$SERWER" bash -s -- "$CEL_KATALOG" << 'ZDALNIE'
+set -euo pipefail
+cd "$1"
+for n in .*.nowy; do
+  case "$n" in .latest.json.nowy | .latest.json.minisig.nowy) continue ;; esac
+  docelowa="${n#.}"
+  mv -f "$n" "${docelowa%.nowy}"
+done
+ZDALNIE
+
+info "kontrola wytworów przez HTTPS przed przełączeniem latest.json"
+POBRANE="$(mktemp -d)"
+trap 'rm -rf "$POBRANE"' EXIT
+while IFS=$'\t' read -r plik sha; do
+  kod="$(curl -s -o "$POBRANE/$plik" -w '%{http_code}' --max-time 300 "$ADRES/$plik")"
+  [ "$kod" = 200 ] || blad "$ADRES/$plik → HTTP $kod (latest.json NIE został przełączony)"
+  [ "$(sha256_pliku "$POBRANE/$plik")" = "$sha" ] || blad "skrót pobranego $plik ≠ latest.json (latest.json NIE został przełączony)"
+  info "   $ADRES/$plik → 200, SHA-256 zgodny"
+done < <(jq -r '.pliki[] | [.plik, .sha256] | @tsv' "$LATEST")
+
+# 2. przełączenie latest.json (poprzedni zostaje jako *.poprzedni)
 "${SSH[@]}" "$SERWER" bash -s -- "$CEL_KATALOG" << 'ZDALNIE'
 set -euo pipefail
 cd "$1"
 for f in latest.json latest.json.minisig; do [ ! -f "$f" ] || cp -p "$f" "$f.poprzedni"; done
-for n in .*.nowy; do
-  case "$n" in .latest.json.nowy | .latest.json.minisig.nowy) continue ;; esac
-  mv -f "$n" "${n#.}"
-done
 mv -f .latest.json.minisig.nowy latest.json.minisig
 mv -f .latest.json.nowy latest.json
 ZDALNIE
 
-info "kontrola po publikacji (HTTPS, skróty, podpis)"
-POBRANE="$(mktemp -d)"
-trap 'rm -rf "$POBRANE"' EXIT
-adresy=(latest.json latest.json.minisig)
-while IFS= read -r nazwa; do adresy+=("$nazwa"); done < <(jq -r '.pliki[].plik' "$LATEST")
-for a in "${adresy[@]}"; do
-  kod="$(curl -s -o "$POBRANE/$a" -w '%{http_code}' --max-time 120 "$ADRES/$a")"
+info "kontrola latest.json po publikacji (HTTPS, podpis)"
+for a in latest.json latest.json.minisig; do
+  kod="$(curl -s -o "$POBRANE/$a" -w '%{http_code}' --max-time 60 "$ADRES/$a")"
   [ "$kod" = 200 ] || blad "$ADRES/$a → HTTP $kod"
   info "   $ADRES/$a → 200"
 done
-while IFS=$'\t' read -r plik sha; do
-  [ "$(sha256_pliku "$POBRANE/$plik")" = "$sha" ] || blad "skrót pobranego $plik ≠ latest.json"
-done < <(jq -r '.pliki[] | [.plik, .sha256] | @tsv' "$POBRANE/latest.json")
 cmp -s "$POBRANE/latest.json" "$LATEST" || blad "pobrany latest.json różni się od wysłanego"
 sprawdz_minisign "$POBRANE/latest.json" "$POBRANE/latest.json.minisig"
 info "wydanie $WER opublikowane: skróty zgodne z latest.json, podpis minisign poprawny"
