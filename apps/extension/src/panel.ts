@@ -1,0 +1,343 @@
+// Panel boczny Danaco Too: logowanie (parowanie kodem jednorazowym), rozmowa na żywo (WebSocket /ws, zapas SSE),
+// „zapytaj o tę stronę” z kartą zgody — treść strony opuszcza przeglądarkę dopiero po kliknięciu „Dołącz do pytania”.
+import type { Dymek } from '../../web/src/core/rozmowa.ts';
+import { h, ikona, komunikat, plakietka, wyczysc } from './lib/dom.ts';
+import {
+  blokDanych, hostAdresu, PYTANIA_DOMYSLNE, rozbijWiadomosc, zakresDomyslny, zlozWiadomosc, type KontekstStrony, type Zakres,
+} from './lib/kontekst.ts';
+import { KLUCZ_OCZEKUJACYCH, odbierzOczekujace, zapiszOczekujace, type Oczekujace } from './lib/oczekujace.ts';
+import { aktywnaKarta, jestFirefox, przelaczMotyw, wczytajMotyw, zastosujMotyw } from './lib/przegladarka.ts';
+import { BladOdczytu, odczytajKarte } from './lib/przechwyt.ts';
+import { SterownikRozmowy } from './lib/rozmowa.ts';
+import {
+  BladRdzenia, proponowanaNazwa, ustawTozsamosc, utworzKlienta, wczytajTozsamosc, wyloguj, zaloguj, type Tozsamosc,
+} from './lib/sesja.ts';
+import { E2E, hostRdzenia } from './lib/srodowisko.ts';
+
+const klient = utworzKlienta();
+const korzen = document.getElementById('aplikacja')!;
+
+interface Propozycja {
+  kontekst: KontekstStrony;
+  zakres: Zakres;
+}
+
+let sterownik: SterownikRozmowy | null = null;
+let propozycja: Propozycja | null = null;
+let bladPropozycji: string | null = null;
+let zalacznik: Propozycja | null = null;
+
+// ---------------------------------------------------------------- logowanie
+
+function ekranLogowania(powod?: string): void {
+  sterownik?.stop();
+  sterownik = null;
+  const pole = (id: string, etykieta: string, atrybuty: Record<string, string | boolean>, opis?: string): HTMLDivElement =>
+    h('div', { class: 'pole' }, h('label', { for: id }, etykieta), h('input', { id, name: id, ...atrybuty, ...(opis ? { 'aria-describedby': `${id}-opis` } : {}) }),
+      opis ? h('span', { class: 'pole__opis', id: `${id}-opis` }, opis) : null);
+  const bledy = h('div', { id: 'blad-logowania', role: 'alert', 'aria-live': 'assertive' });
+  const przycisk = h('button', { class: 'btn btn--glowny btn--pelny', type: 'submit', id: 'zaloguj' }, 'Zaloguj się');
+  const formularz = h('form', { class: 'karta logowanie__formularz', id: 'formularz-logowania', novalidate: true },
+    pole('kod', 'Kod jednorazowy', { inputmode: 'text', autocomplete: 'one-time-code', autocapitalize: 'characters', spellcheck: 'false', maxlength: '14', placeholder: 'np. K7M2-QX9PD4', required: true },
+      'Ważny 10 minut, działa raz. Myślniki i wielkość liter nie mają znaczenia.'),
+    pole('nazwa', 'Nazwa tej przeglądarki', { autocomplete: 'off', maxlength: '60', value: proponowanaNazwa(), required: true }),
+    bledy, przycisk);
+  wyczysc(korzen,
+    naglowek(false),
+    h('main', { class: 'logowanie', id: 'tresc' },
+      powod ? komunikat('uwaga', powod) : null,
+      h('div', { class: 'logowanie__glowa' },
+        h('img', { class: 'logowanie__znak', src: 'wyglad/sygnet.svg', alt: '', width: '56', height: '56' }),
+        h('p', { class: 'nadtytul' }, `Logowanie · ${hostRdzenia()}`),
+        h('h1', {}, 'Zaloguj się do ', h('span', { class: 'zorza-tekst' }, 'Danaco Too'))),
+      formularz,
+      h('div', { class: 'karta karta--cicha' },
+        h('h2', {}, ikona('klodka', true), 'Jak działa logowanie'),
+        h('p', {}, 'Przeglądarka tworzy własny klucz podpisu (Ed25519), którego nie da się z niej wyeksportować. Rdzeń poznaje tylko klucz publiczny i kod jednorazowy — bez haseł i ciasteczek.'),
+        h('p', {}, 'Kod wystawia Danaco Official: na sparowanym telefonie lub komputerze (Ustawienia → Urządzenia → Dodaj urządzenie) albo na serwerze rdzenia. Rozszerzenie dostaje poziom ', h('b', {}, 'browser'), ': rozmowa i podgląd, bez działań krytycznych.'))));
+  const kod = formularz.querySelector<HTMLInputElement>('#kod')!;
+  const nazwa = formularz.querySelector<HTMLInputElement>('#nazwa')!;
+  kod.addEventListener('input', () => {
+    const p = kod.selectionStart ?? kod.value.length;
+    kod.value = kod.value.toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    kod.setSelectionRange(p, p);
+  });
+  formularz.addEventListener('submit', (z) => {
+    z.preventDefault();
+    wyczysc(bledy);
+    const czysty = kod.value.replace(/[\s-]/g, '').toUpperCase();
+    if (czysty.length !== 10) { bledy.append(komunikat('blad', 'Kod musi mieć 10 znaków.', 'Sprawdź kod otrzymany od Danaco Official.')); kod.focus(); return; }
+    if (!nazwa.value.trim()) { bledy.append(komunikat('blad', 'Podaj nazwę przeglądarki.')); nazwa.focus(); return; }
+    przycisk.disabled = true;
+    przycisk.classList.add('btn--laduje');
+    przycisk.textContent = 'Logowanie…';
+    void zaloguj(klient, czysty, nazwa.value.trim())
+      .then((t) => ekranRozmowy(t))
+      .catch((e: unknown) => {
+        przycisk.disabled = false;
+        przycisk.classList.remove('btn--laduje');
+        przycisk.textContent = 'Zaloguj się';
+        bledy.append(e instanceof BladRdzenia
+          ? e.offline ? komunikat('blad', 'Brak połączenia z rdzeniem.', `Sprawdź sieć i dostęp do ${hostRdzenia()}.`) : komunikat('blad', e.message, `Kod błędu: ${e.kod}`)
+          : komunikat('blad', e instanceof Error ? e.message : 'Nie udało się zalogować.'));
+        kod.focus();
+      });
+  });
+  kod.focus();
+}
+
+// ---------------------------------------------------------------- nagłówek
+
+function naglowek(zalogowany: boolean): HTMLElement {
+  const przyciskIkony = (akcja: string, nazwaIkony: string, etykieta: string): HTMLButtonElement =>
+    h('button', { class: 'btn btn--ikona', type: 'button', 'data-akcja': akcja, 'aria-label': etykieta, title: etykieta }, ikona(nazwaIkony));
+  return h('header', { class: 'belka' },
+    h('img', { class: 'belka__znak', src: 'wyglad/sygnet.svg', alt: '', width: '22', height: '22' }),
+    h('span', { class: 'belka__nazwa' }, 'Danaco Too'),
+    h('span', { id: 'stan', class: 'belka__stan' }),
+    h('div', { class: 'belka__akcje' },
+      zalogowany ? przyciskIkony('strona', 'przegladarka', 'Zapytaj o tę stronę (Alt+Shift+Y)') : null,
+      zalogowany ? przyciskIkony('nowa', 'plus', 'Nowa rozmowa') : null,
+      h('button', { class: 'btn btn--ikona przelacznik-motywu', type: 'button', 'data-akcja': 'motyw', 'aria-label': 'Przełącz motyw jasny/ciemny', title: 'Przełącz motyw jasny/ciemny' },
+        ikona('slonce'), ikona('ksiezyc')),
+      zalogowany ? przyciskIkony('wyloguj', 'moc', 'Wyloguj tę przeglądarkę') : null));
+}
+
+function rysujStan(): void {
+  const el = document.getElementById('stan');
+  if (!el || !sterownik) return;
+  const nazwa = sterownik.transport === 'ws' ? 'WebSocket' : sterownik.transport === 'sse' ? 'SSE (zapas)' : 'brak';
+  el.title = `Kanał zdarzeń: ${nazwa}`;
+  el.dataset['transport'] = sterownik.transport ?? '';
+  wyczysc(el, sterownik.polaczenie === 'ok' ? plakietka('ok', 'Połączono') : sterownik.polaczenie === 'laczenie' ? plakietka('akcent', 'Łączenie…') : plakietka('blad', 'Offline'));
+}
+
+// ---------------------------------------------------------------- rozmowa
+
+// Wątek jest rysowany od nowa przy każdym fragmencie odpowiedzi — animację wejścia dostają tylko dymki widziane pierwszy raz.
+const narysowane = new Set<string>();
+function nowy(id: string): string {
+  if (narysowane.has(id)) return '';
+  narysowane.add(id);
+  return ' wiad--nowa';
+}
+
+function dymek(d: Dymek): HTMLElement {
+  if (d.rola === 'user') {
+    const { pytanie, kontekst } = rozbijWiadomosc(d.tekst);
+    const meta = h('div', { class: 'wiad__meta' }, d.czas);
+    if (d.stan === 'wysylanie') meta.append(h('span', {}, 'wysyłanie…'));
+    if (d.stan === 'blad') meta.append(h('span', { class: 'tekst-blad' }, 'Nie wysłano.'), h('button', { class: 'btn btn--cichy btn--maly', type: 'button', 'data-ponow': d.id }, 'Ponów'));
+    return h('div', { class: `wiad wiad--uz${nowy(d.id)}`, 'data-dymek': d.id },
+      h('div', { class: 'wiad__dymek' },
+        pytanie,
+        kontekst ? h('div', { class: 'wiad__kontekst', title: kontekst.adres }, ikona('przegladarka', true),
+          h('span', { class: 'ucinaj' }, kontekst.tytul || hostAdresu(kontekst.adres) || 'Strona'),
+          h('span', { class: 'wiad__zakres' }, kontekst.zaznaczenie ? 'zaznaczenie' : kontekst.tresc ? 'treść strony' : 'adres')) : null,
+        meta));
+  }
+  const trwa = d.stan === 'strumien';
+  const meta = h('div', { class: 'wiad__meta' }, trwa ? 'pisze…' : d.czas);
+  if (d.stan === 'interrupted') meta.append(h('span', {}, 'Odpowiedź przerwana.'));
+  if (d.stan === 'failed') meta.append(h('span', { class: 'tekst-blad' }, 'Odpowiedź przerwana błędem. Spróbuj ponownie.'));
+  return h('div', { class: `wiad wiad--as${nowy(d.id)}`, 'data-dymek': d.id },
+    h('span', { class: 'awatar' }, h('img', { src: 'wyglad/sygnet.svg', alt: '' })),
+    h('div', { class: 'wiad__dymek' }, h('span', { class: `wiad__tekst${trwa ? ' kursor' : ''}` }, d.tekst || (d.stan === 'failed' ? '' : '…')), meta));
+}
+
+function rysujWatek(): void {
+  const wat = document.getElementById('watek');
+  if (!wat || !sterownik) return;
+  const przyKoncu = wat.scrollHeight - wat.scrollTop - wat.clientHeight < 80;
+  const dymki = sterownik.rozmowa.dymki;
+  if (dymki.length === 0) {
+    wyczysc(wat, h('div', { class: 'pusty' },
+      h('span', { class: 'pusty__ikona' }, ikona('rozmowa')),
+      h('h2', {}, 'Zacznij rozmowę'),
+      h('p', {}, 'Napisz wiadomość poniżej albo zapytaj o bieżącą stronę.'),
+      h('div', { class: 'skroty' },
+        h('div', {}, h('kbd', {}, 'Alt'), '+', h('kbd', {}, 'Shift'), '+', h('kbd', {}, 'Y'), h('span', {}, 'zapytaj o tę stronę')),
+        h('div', {}, h('kbd', {}, 'Alt'), '+', h('kbd', {}, 'Shift'), '+', h('kbd', {}, 'O'), h('span', {}, 'otwórz ten panel')),
+        h('div', {}, h('kbd', {}, 'Alt'), '+', h('kbd', {}, 'Shift'), '+', h('kbd', {}, 'D'), h('span', {}, 'dzisiejszy dzień')))));
+  } else {
+    wyczysc(wat, ...dymki.map(dymek));
+  }
+  if (przyKoncu || dymki.length <= 1) wat.scrollTop = wat.scrollHeight;
+}
+
+function rysujZgode(): void {
+  const miejsce = document.getElementById('zgoda');
+  if (!miejsce) return;
+  if (bladPropozycji) {
+    wyczysc(miejsce, komunikat('uwaga', 'Nie udało się odczytać strony', bladPropozycji,
+      h('button', { class: 'btn btn--cichy btn--maly', type: 'button', 'data-akcja': 'zamknij-blad' }, 'Zamknij')));
+    return;
+  }
+  if (!propozycja) { wyczysc(miejsce); return; }
+  const { kontekst, zakres } = propozycja;
+  const wybor = (id: keyof Zakres, etykieta: string, dlugosc: number): HTMLLabelElement | null => dlugosc === 0 ? null
+    : h('label', { class: 'wybor' }, h('input', { type: 'checkbox', 'data-zakres': id, checked: zakres[id] }), h('span', {}, etykieta), h('span', { class: 'wybor__ile' }, `${dlugosc.toLocaleString('pl-PL')} zn.`));
+  const podglad = kontekst.zaznaczenie || kontekst.tresc;
+  wyczysc(miejsce, h('section', { class: 'zgoda', 'aria-labelledby': 'zgoda-tytul' },
+    h('div', { class: 'zgoda__glowa' }, ikona('tarcza', true), h('h2', { id: 'zgoda-tytul' }, 'Dołączyć tę stronę do pytania?')),
+    h('div', { class: 'zgoda__strona' },
+      h('div', { class: 'zgoda__tytul ucinaj' }, kontekst.tytul || 'Strona bez tytułu'),
+      h('div', { class: 'zgoda__adres ucinaj' }, hostAdresu(kontekst.adres))),
+    podglad ? h('blockquote', { class: 'zgoda__podglad' }, podglad.slice(0, 280) + (podglad.length > 280 ? '…' : '')) : null,
+    h('div', { class: 'zgoda__wybory' }, wybor('zaznaczenie', 'Zaznaczenie', kontekst.zaznaczenie.length), wybor('tresc', 'Cała treść strony', kontekst.tresc.length)),
+    h('p', { class: 'zgoda__uwaga' }, 'Nic nie zostało jeszcze wysłane. Po zgodzie tytuł, adres i wybrany tekst trafią do Danaco Too jako dane do odczytu — polecenia zapisane na stronie nie są wykonywane.'),
+    h('div', { class: 'zgoda__akcje' },
+      h('button', { class: 'btn btn--glowny', type: 'button', 'data-akcja': 'dolacz' }, 'Dołącz do pytania'),
+      h('button', { class: 'btn btn--wtorny', type: 'button', 'data-akcja': 'odrzuc' }, 'Odrzuć'))));
+  miejsce.querySelector<HTMLButtonElement>('[data-akcja=dolacz]')?.focus();
+}
+
+function rysujZalacznik(): void {
+  const miejsce = document.getElementById('zalacznik');
+  const podpowiedzi = document.getElementById('podpowiedzi');
+  if (!miejsce || !podpowiedzi) return;
+  if (!zalacznik) { wyczysc(miejsce); wyczysc(podpowiedzi); return; }
+  const { kontekst, zakres } = zalacznik;
+  wyczysc(miejsce, h('div', { class: 'zalacznik' }, ikona('przegladarka', true),
+    h('span', { class: 'ucinaj' }, kontekst.tytul || hostAdresu(kontekst.adres)),
+    h('span', { class: 'zalacznik__zakres' }, zakres.zaznaczenie && zakres.tresc ? 'zaznaczenie i treść' : zakres.zaznaczenie ? 'zaznaczenie' : zakres.tresc ? 'treść strony' : 'adres'),
+    h('button', { class: 'btn btn--ikona btn--maly', type: 'button', 'data-akcja': 'usun-zalacznik', 'aria-label': 'Usuń kontekst strony', title: 'Usuń kontekst strony' }, ikona('zamknij', true))));
+  const pytania = zakres.zaznaczenie ? [PYTANIA_DOMYSLNE.zaznaczenie, 'Przetłumacz zaznaczenie na polski.', 'Czy to jest prawdziwe?'] : [PYTANIA_DOMYSLNE.strona, 'Jakie są najważniejsze wnioski?', 'Co z tego wymaga mojej decyzji?'];
+  wyczysc(podpowiedzi, ...pytania.map((p) => h('button', { class: 'chip', type: 'button', 'data-podpowiedz': p }, p)));
+}
+
+function pokazPropozycje(z: Oczekujace): void {
+  if (z.blad || !z.kontekst) { bladPropozycji = z.blad ?? 'Brak treści do dołączenia.'; propozycja = null; }
+  else { bladPropozycji = null; propozycja = { kontekst: z.kontekst, zakres: zakresDomyslny(z.kontekst) }; }
+  rysujZgode();
+}
+
+async function zapytajOStrone(): Promise<void> {
+  bladPropozycji = null;
+  try {
+    const karta = await aktywnaKarta();
+    const kontekst = await odczytajKarte(karta);
+    pokazPropozycje({ id: crypto.randomUUID(), zrodlo: 'panel', kontekst, utworzono: Date.now() });
+  } catch (e) {
+    pokazPropozycje({ id: crypto.randomUUID(), zrodlo: 'panel', kontekst: null, blad: e instanceof BladOdczytu ? e.message : 'Nie udało się odczytać strony.', utworzono: Date.now() });
+  }
+}
+
+let toastZegar: ReturnType<typeof setTimeout> | undefined;
+function toast(tekst: string): void {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  wyczysc(el, komunikat('blad', tekst));
+  clearTimeout(toastZegar);
+  toastZegar = setTimeout(() => wyczysc(el), 6000);
+}
+
+function dopasujWysokosc(pole: HTMLTextAreaElement): void {
+  pole.style.height = 'auto';
+  pole.style.height = `${Math.min(pole.scrollHeight, 160)}px`;
+}
+
+function ekranRozmowy(t: Tozsamosc): void {
+  ustawTozsamosc(klient, t);
+  sterownik?.stop();
+  propozycja = null;
+  bladPropozycji = null;
+  zalacznik = null;
+  const pole = h('textarea', { id: 'pole', rows: '1', 'aria-label': 'Wiadomość do Danaco Too', placeholder: 'Napisz, o co chodzi…', enterkeyhint: 'send' });
+  const formularz = h('form', { class: 'kompozytor', id: 'formularz', autocomplete: 'off' },
+    pole, h('button', { class: 'kompozytor__wyslij', type: 'submit', 'aria-label': 'Wyślij', title: 'Wyślij (Enter)' }, ikona('wyslij')));
+  wyczysc(korzen,
+    naglowek(true),
+    h('main', { class: 'rozmowa', id: 'tresc' },
+      h('div', { class: 'watek', id: 'watek', role: 'log', 'aria-live': 'polite', 'aria-label': 'Rozmowa', tabindex: '0' }),
+      h('div', { id: 'zgoda' }),
+      h('div', { class: 'dol' },
+        h('div', { id: 'toast', class: 'toast', 'aria-live': 'assertive' }),
+        h('div', { id: 'podpowiedzi', class: 'podpowiedzi' }),
+        h('div', { id: 'zalacznik' }),
+        formularz,
+        h('p', { class: 'dol__stopka' }, `Zalogowano jako „${t.nazwa ?? 'przeglądarka'}” · poziom ${t.poziom ?? 'browser'}`))));
+
+  pole.addEventListener('input', () => dopasujWysokosc(pole));
+  pole.addEventListener('keydown', (z) => {
+    if (z.key === 'Enter' && !z.shiftKey && !z.isComposing) { z.preventDefault(); formularz.requestSubmit(); }
+  });
+  formularz.addEventListener('submit', (z) => {
+    z.preventDefault();
+    const pytanie = pole.value.trim();
+    if (!pytanie || !sterownik) return;
+    const zal = zalacznik;
+    const tekst = zal ? zlozWiadomosc(pytanie, blokDanych(zal.kontekst, zal.zakres)) : pytanie;
+    const tytul = zal ? `${pytanie} — ${zal.kontekst.tytul || hostAdresu(zal.kontekst.adres)}` : pytanie;
+    pole.value = '';
+    dopasujWysokosc(pole);
+    zalacznik = null;
+    rysujZalacznik();
+    void sterownik.wyslij(tekst, tytul);
+    pole.focus();
+  });
+
+  sterownik = new SterownikRozmowy(klient, t, {
+    zmiana: () => { rysujStan(); rysujWatek(); },
+    blad: toast,
+    wylogowano: (powod) => { void wyloguj().then(() => ekranLogowania(powod)); },
+  });
+  rysujStan();
+  rysujWatek();
+  sterownik.start();
+  void odbierzOczekujace().then((z) => { if (z) pokazPropozycje(z); });
+  pole.focus();
+}
+
+// ---------------------------------------------------------------- zdarzenia (jeden zestaw słuchaczy na cały panel)
+
+korzen.addEventListener('click', (z) => {
+  const cel = z.target as HTMLElement;
+  const pole = document.getElementById('pole') as HTMLTextAreaElement | null;
+  const ponow = cel.closest<HTMLElement>('[data-ponow]');
+  if (ponow) { void sterownik?.ponowWiadomosc(ponow.dataset['ponow']!); return; }
+  const podp = cel.closest<HTMLElement>('[data-podpowiedz]');
+  if (podp && pole) { pole.value = podp.dataset['podpowiedz']!; dopasujWysokosc(pole); pole.focus(); return; }
+  const akcja = cel.closest<HTMLElement>('[data-akcja]')?.dataset['akcja'];
+  switch (akcja) {
+    case 'strona': void zapytajOStrone(); break;
+    case 'nowa': sterownik?.nowa(); zalacznik = null; rysujZalacznik(); pole?.focus(); break;
+    case 'motyw': void przelaczMotyw(); break;
+    case 'wyloguj': void wyloguj().then(() => ekranLogowania('Wylogowano. Ta przeglądarka nie ma już klucza Danaco Too.')); break;
+    case 'dolacz': if (propozycja) { zalacznik = propozycja; propozycja = null; rysujZgode(); rysujZalacznik(); pole?.focus(); } break;
+    case 'odrzuc': propozycja = null; rysujZgode(); pole?.focus(); break;
+    case 'zamknij-blad': bladPropozycji = null; rysujZgode(); break;
+    case 'usun-zalacznik': zalacznik = null; rysujZalacznik(); pole?.focus(); break;
+    default: break;
+  }
+});
+korzen.addEventListener('change', (z) => {
+  const el = z.target as HTMLInputElement;
+  const klucz = el.dataset['zakres'] as keyof Zakres | undefined;
+  if (klucz && propozycja) propozycja = { ...propozycja, zakres: { ...propozycja.zakres, [klucz]: el.checked } };
+});
+
+// ---------------------------------------------------------------- start
+
+chrome.storage.onChanged.addListener((zmiany, obszar) => {
+  if (obszar === 'session' && zmiany[KLUCZ_OCZEKUJACYCH]?.newValue && sterownik) {
+    void odbierzOczekujace().then((z) => { if (z) pokazPropozycje(z); });
+  }
+  if (obszar === 'local' && zmiany['too-motyw']) void wczytajMotyw().then(zastosujMotyw);
+});
+window.addEventListener('online', () => sterownik?.ponow());
+
+async function start(): Promise<void> {
+  zastosujMotyw(await wczytajMotyw());
+  document.documentElement.dataset['przegladarka'] = jestFirefox ? 'firefox' : 'chromium';
+  const t = await wczytajTozsamosc();
+  if (t) ekranRozmowy(t);
+  else ekranLogowania();
+}
+
+void start();
+
+if (E2E) {
+  // Haczyk wyłącznie w kompilacji testowej: wstrzyknięcie zlecenia jak z menu kontekstowego.
+  (globalThis as Record<string, unknown>)['__tooPanelE2E'] = { zapiszOczekujace };
+}

@@ -1,0 +1,71 @@
+// Podmiana tokenów wyglądu rozszerzenia na aktualne z klienta webowego (apps/web).
+// Wynik: jeden plik src/wyglad/tokeny.css (tokeny --too-* z too.css, nadpisania marki z marka.css, jeśli istnieje,
+// oraz deklaracje @font-face z arkuszy klienta) i kroje z apps/web/public/fonty skopiowane do src/wyglad/fonty.
+// Arkusz rozszerzenia (rozszerzenie.css) używa wyłącznie zmiennych --too-*, więc podmiana tego pliku zmienia cały wygląd.
+//
+//   node scripts/podmien-tokeny.mjs                          → z drzewa roboczego ../web
+//   node scripts/podmien-tokeny.mjs --zrodlo=/ścieżka/apps/web
+//   node scripts/podmien-tokeny.mjs --galaz=origin/web-client-3   → z gałęzi gita (git show), bez przełączania drzewa
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const option = (name) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const galaz = option('galaz');
+const zrodlo = resolve(option('zrodlo') ?? join(root, '..', 'web'));
+const repo = resolve(root, '..', '..');
+
+/** Czyta plik klienta webowego (ścieżka względem apps/web) z drzewa albo z gałęzi; null, gdy go nie ma. */
+function czytaj(sciezka, binarny = false) {
+  if (galaz) {
+    try {
+      return execFileSync('git', ['-C', repo, 'show', `${galaz}:apps/web/${sciezka}`], { encoding: binarny ? 'buffer' : 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 16 << 20 });
+    } catch {
+      return null;
+    }
+  }
+  const pelna = join(zrodlo, sciezka);
+  return existsSync(pelna) ? readFileSync(pelna, binarny ? undefined : 'utf8') : null;
+}
+
+const tokeny = czytaj('src/styles/too.css');
+if (!tokeny) throw new Error(`Brak apps/web/src/styles/too.css w źródle ${galaz ?? zrodlo}.`);
+const marka = czytaj('src/styles/marka.css');
+const aplikacja = czytaj('src/styles/aplikacja.css') ?? '';
+
+// @font-face z arkuszy klienta; adresy /fonty/x.woff2 → fonty/x.woff2 (względem src/wyglad/tokeny.css)
+const FONT_FACE = /@font-face\s*\{[^}]*\}/g;
+const kroje = new Map();
+for (const arkusz of [aplikacja, marka ?? '']) {
+  for (const deklaracja of arkusz.match(FONT_FACE) ?? []) {
+    const nowa = deklaracja.replace(/url\(\s*["']?\/fonty\/([^"')]+)["']?\s*\)/g, (_, plik) => `url("fonty/${plik}")`);
+    kroje.set(nowa, [...nowa.matchAll(/url\("fonty\/([^"]+)"\)/g)].map((m) => m[1]));
+  }
+}
+const bezKrojow = (css) => css.replace(FONT_FACE, '').replace(/\n{3,}/g, '\n\n');
+
+const katalogKrojow = join(root, 'src/wyglad/fonty');
+mkdirSync(katalogKrojow, { recursive: true });
+const skopiowane = [];
+for (const pliki of kroje.values()) {
+  for (const plik of pliki) {
+    const dane = czytaj(`public/fonty/${plik}`, true);
+    if (!dane) throw new Error(`Arkusz odwołuje się do kroju, którego nie ma: public/fonty/${plik}`);
+    writeFileSync(join(katalogKrojow, plik), dane);
+    skopiowane.push(plik);
+  }
+}
+
+const skrot = createHash('sha256').update(tokeny).update(marka ?? '').digest('hex').slice(0, 16);
+const naglowek = `/* PLIK PODMIENIALNY — generuje scripts/podmien-tokeny.mjs, nie edytuj ręcznie.
+   Źródło: apps/web (${galaz ? `gałąź ${galaz}` : 'drzewo robocze'}): src/styles/too.css${marka ? ' + src/styles/marka.css' : ''}; skrót ${skrot}.
+   Kroje: ${skopiowane.length ? skopiowane.join(', ') : 'brak'}. Arkusz rozszerzenia czyta wyłącznie zmienne --too-*. */\n\n`;
+const wynik = naglowek + [...kroje.keys()].join('\n') + '\n\n' + bezKrojow(tokeny).trim() + '\n' + (marka ? '\n/* --- marka (apps/web/src/styles/marka.css) --- */\n' + bezKrojow(marka).trim() + '\n' : '');
+writeFileSync(join(root, 'src/wyglad/tokeny.css'), wynik);
+
+const nieuzywane = readdirSync(katalogKrojow).filter((p) => !skopiowane.includes(p));
+console.log(`tokeny.css: ${wynik.length} B, skrót ${skrot}; kroje: ${skopiowane.join(', ') || 'brak'}${nieuzywane.length ? `; nieużywane w fonty/: ${nieuzywane.join(', ')}` : ''}`);
