@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Danaco Too · Głos i samochód</title>
+<link rel="icon" type="image/svg+xml" href="logo/too-sygnet.svg">
+<link rel="stylesheet" href="too.css">
+<link rel="stylesheet" href="too-kit.css">
+<script src="too-makieta.js"></script>
+<style>
+  .gl-scena { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 0 24px; text-align: center; }
+  .gl-orb { position: relative; width: 200px; height: 200px; display: grid; place-items: center; }
+  .gl-orb .too-kula { --too-kula: 150px; }
+  .gl-mysle { width: 150px; height: 150px; border-radius: 50%; position: relative; }
+  .gl-mysle::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 55%, #3BA7FF 75%, #2EE6C8 100%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); animation: too-obrot 1.1s linear infinite; }
+  .gl-mysle::after { content: ""; position: absolute; inset: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.18), transparent 50%), linear-gradient(140deg, #34177B, #0B3A52); animation: too-oddech var(--too-t-oddech) infinite; }
+  .gl-przerwano { width: 150px; height: 150px; border-radius: 50%; border: 3px dashed var(--too-linia-mocna); display: grid; place-items: center; color: var(--too-tekst-2); }
+  .gl-stan { font: 700 30px/1.1 var(--too-font-naglowek); letter-spacing: -0.03em; }
+  .gl-opis { color: var(--too-tekst-2); font-size: 14px; max-width: 280px; }
+  .gl-transkrypcja { padding: 14px 16px; border-radius: var(--too-r-lg); background: var(--too-powierzchnia-2); border: 1px solid var(--too-linia); font-size: 14px; text-align: left; width: 100%; }
+  .gl-akcje { display: flex; gap: 10px; padding: 0 16px 14px; }
+  .gl-akcje .too-btn { flex: 1; }
+  .gl-auto { --too-tlo: #05060A; background: #05060A; color: #F9FAFE; }
+  .gl-auto .too-telefon__status { color: #F9FAFE; }
+  .gl-auto__siatka { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px 22px; }
+  .gl-auto__przycisk { height: 120px; border-radius: 24px; border: 1px solid #292C37; background: #191B25; color: #F9FAFE; display: grid; place-items: center; align-content: center; gap: 8px; font: 600 17px var(--too-font-ui); cursor: pointer; transition: transform var(--too-t-natychmiast), border-color var(--too-t-krotki); }
+  .gl-auto__przycisk:active { transform: scale(.97); }
+  .gl-auto__przycisk svg { width: 34px; height: 34px; color: #A298FE; }
+  .gl-auto__przycisk--cisza { background: #FE758B; color: #0D0F17; border-color: transparent; }
+  .gl-auto__przycisk--cisza svg { color: #0D0F17; }
+  .gl-auto__stopka { text-align: center; color: #9A9EA9; font-size: 12px; padding: 0 20px 22px; }
+</style>
+</head>
+<body>
+<header data-too-pasek></header>
+<section class="too-makieta-naglowek">
+  <p class="too-nadtytul">03 · moduł głosu</p>
+  <h1>Głos i <span class="too-zorza-tekst">samochód</span></h1>
+  <p>Cztery stany głosowe — słucham, myślę, mówię, przerwano — każdy z inną animacją i zawsze z nazwą stanu tekstem. Tryb w samochodzie: stale ciemny, cele ≥ 88 dp, odpowiedzi ≤ 2 zdania.</p>
+</section>
+<main class="too-makieta-tresc">
+  <div class="too-scena">
+    <div>
+      <div class="too-telefon"><div class="too-telefon__ekran">
+        <div class="too-telefon__status"><span class="too-num">9:41</span><span class="too-telefon__wyspa"></span><span>5G · 82 %</span></div>
+        <div class="too-ekran-glowa"><img src="logo/too-sygnet.svg" width="30" height="30" alt=""><h2>Głos</h2><div class="too-ekran-glowa__koniec"><span class="too-plakietka too-plakietka--too">Słucham</span></div></div>
+        <div class="gl-scena">
+          <div class="gl-orb"><span class="too-pulsar"></span><span class="too-pulsar"></span><span class="too-pulsar"></span><div class="too-kula"></div></div>
+          <p class="gl-stan">Słucham</p>
+          <p class="gl-opis">Powiedz, co mam zrobić. Cisza przez 3 s kończy nagrywanie.</p>
+          <div class="too-fala" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <p class="gl-opis too-kursor">„Odczytaj ostatni SMS od kancelarii…”</p>
+        </div>
+        <div class="gl-akcje"><button class="too-btn too-btn--wtorny too-btn--duzy" type="button"><svg class="too-i" aria-hidden="true"><use href="too-ikony.svg#i-mikrofon-wyl"/></svg>Wycisz</button><button class="too-btn too-btn--usun too-btn--duzy" type="button"><svg class="too-i" aria-hidden="true"><use href="too-ikony.svg#i-stop"/></svg>Zakończ</button></div>
+      </div></div>
+      <p class="too-scena__opis"><b>A · Słucham</b>Kula oddycha, pulsar rozchodzi się falami, fala reaguje na głośność. Przy ograniczonym ruchu — statyczne.</p>
+    </div>
+    <div>
+      <div class="too-telefon"><div class="too-telefon__ekran">
+        <div class="too-telefon__status"><span class="too-num">9:41</span><span class="too-telefon__wyspa"></span><span>5G · 82 %</span></div>
+        <div class="too-ekran-glowa"><img src="logo/too-sygnet.svg" width="30" height="30" alt=""><h2>Głos</h2><div class="too-ekran-glowa__koniec"><span class="too-plakietka too-plakietka--akcent">Myślę</span></div></div>
+        <div class="gl-scena">
+          <div class="gl-orb"><div class="gl-mysle" role="progressbar" aria-label="Too przygotowuje odpowiedź"></div></div>
+          <p class="gl-stan">Myślę</p>
+          <p class="gl-opis">Sprawdzam wiadomości i kalendarz.</p>
+          <div class="gl-transkrypcja" style="display:grid;gap:8px"><div class="too-szkielet" style="width:85%"></div><div class="too-szkielet" style="width:60%"></div></div>
+          <div style="display:flex;gap:6px"><span class="too-zrodlo"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-wiadomosc"/></svg>Poczta ✓</span><span class="too-zrodlo"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-kalendarz"/></svg>Kalendarz…</span></div>
+        </div>
+        <div class="gl-akcje"><button class="too-btn too-btn--wtorny too-btn--duzy" type="button">Wycisz</button><button class="too-btn too-btn--usun too-btn--duzy" type="button">Zakończ</button></div>
+      </div></div>
+      <p class="too-scena__opis"><b>B · Myślę</b>Łuk gradientu obraca się wokół ciemnej kuli; szkielet odpowiedzi i źródła sprawdzane na żywo.</p>
+    </div>
+    <div>
+      <div class="too-telefon"><div class="too-telefon__ekran">
+        <div class="too-telefon__status"><span class="too-num">9:41</span><span class="too-telefon__wyspa"></span><span>5G · 82 %</span></div>
+        <div class="too-ekran-glowa"><img src="logo/too-sygnet.svg" width="30" height="30" alt=""><h2>Głos</h2><div class="too-ekran-glowa__koniec"><span class="too-plakietka too-plakietka--too">Mówię</span></div></div>
+        <div class="gl-scena">
+          <div class="gl-orb"><div class="too-kula" style="--too-kula:120px"></div></div>
+          <div class="too-fala" aria-hidden="true" style="height:56px"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <p class="gl-stan">Mówię</p>
+          <p class="gl-opis">Możesz mi przerwać w każdej chwili.</p>
+          <div class="gl-transkrypcja"><span class="too-kursor">Masz jedną wiadomość: przeniesienie terminu rozprawy na wtorek, godz. 10:30…</span></div>
+        </div>
+        <div class="gl-akcje"><button class="too-btn too-btn--wtorny too-btn--duzy" type="button"><svg class="too-i" aria-hidden="true"><use href="too-ikony.svg#i-pauza"/></svg>Przerwij</button><button class="too-btn too-btn--usun too-btn--duzy" type="button">Zakończ</button></div>
+      </div></div>
+      <p class="too-scena__opis"><b>C · Mówię</b>Fala w gradiencie Zorzy i transkrypcja odpowiedzi z kursorem; przerwanie głosem („stop”) lub dotknięciem.</p>
+    </div>
+    <div>
+      <div class="too-telefon"><div class="too-telefon__ekran">
+        <div class="too-telefon__status"><span class="too-num">9:41</span><span class="too-telefon__wyspa"></span><span>5G · 82 %</span></div>
+        <div class="too-ekran-glowa"><img src="logo/too-sygnet.svg" width="30" height="30" alt=""><h2>Głos</h2><div class="too-ekran-glowa__koniec"><span class="too-plakietka">Przerwano</span></div></div>
+        <div class="gl-scena">
+          <div class="gl-orb"><div class="gl-przerwano"><svg class="too-i" aria-hidden="true" style="width:40px;height:40px"><use href="too-ikony.svg#i-pauza"/></svg></div></div>
+          <p class="gl-stan">Przerwano</p>
+          <p class="gl-opis">Zatrzymałam odpowiedź. Słucham dalej.</p>
+          <button class="too-btn too-btn--glowny too-btn--duzy" type="button"><svg class="too-i" aria-hidden="true"><use href="too-ikony.svg#i-start"/></svg>Wznów od miejsca</button>
+        </div>
+        <div class="gl-akcje"><button class="too-btn too-btn--wtorny too-btn--duzy" type="button">Wycisz</button><button class="too-btn too-btn--usun too-btn--duzy" type="button">Zakończ</button></div>
+      </div></div>
+      <p class="too-scena__opis"><b>D · Przerwano</b>Przerywana obwódka bez ruchu i „Wznów od miejsca”.</p>
+    </div>
+    <div>
+      <div class="too-telefon"><div class="too-telefon__ekran gl-auto">
+        <div class="too-telefon__status"><span class="too-num">9:41</span><span class="too-telefon__wyspa"></span><span>5G · 82 %</span></div>
+        <div class="too-ekran-glowa" style="color:#F9FAFE"><svg class="too-i" aria-hidden="true" style="color:#2EE6C8"><use href="too-ikony.svg#i-samochod"/></svg><h2>W samochodzie</h2><div class="too-ekran-glowa__koniec"><span class="too-plakietka too-plakietka--too">Słucham</span></div></div>
+        <div class="gl-scena" style="gap:10px">
+          <div class="gl-orb" style="width:150px;height:150px"><span class="too-pulsar"></span><span class="too-pulsar"></span><div class="too-kula" style="--too-kula:110px"></div></div>
+          <p class="gl-opis" style="color:#C8CCD6;font-size:16px">Mów normalnie. Odpowiem głosem.</p>
+        </div>
+        <div class="gl-auto__siatka">
+          <button class="gl-auto__przycisk" type="button"><svg aria-hidden="true" class="too-i"><use href="too-ikony.svg#i-wiadomosc"/></svg>Wiadomości</button>
+          <button class="gl-auto__przycisk" type="button"><svg aria-hidden="true" class="too-i"><use href="too-ikony.svg#i-kalendarz"/></svg>Terminy</button>
+          <button class="gl-auto__przycisk" type="button"><svg aria-hidden="true" class="too-i"><use href="too-ikony.svg#i-telefon"/></svg>Oddzwoń</button>
+          <button class="gl-auto__przycisk gl-auto__przycisk--cisza" type="button"><svg aria-hidden="true" class="too-i"><use href="too-ikony.svg#i-mikrofon-wyl"/></svg>Cisza</button>
+        </div>
+        <p class="gl-auto__stopka">Odpowiedzi ≤ 2 zdania · akcje krytyczne wyłączone</p>
+      </div></div>
+      <p class="too-scena__opis"><b>E · Ekran trybu</b>Stale ciemne tło niezależnie od motywu, cztery cele ≥ 88 dp, „Cisza” kończy mówienie i wycisza powiadomienia.</p>
+    </div>
+    <div>
+      <div class="too-telefon"><div class="too-telefon__ekran">
+        <div class="too-telefon__status"><span class="too-num">9:41</span><span class="too-telefon__wyspa"></span><span>5G · 82 %</span></div>
+        <div class="too-ekran-glowa"><h2>Tryb w samochodzie</h2></div>
+        <div class="too-ekran-tresc">
+          <div class="too-karta" style="padding:6px 16px">
+            <div class="too-wiersz-ustawien"><div class="too-wiersz-ustawien__tekst"><div class="too-lista__tytul">Wiadomości</div><div class="too-lista__opis">Czytaj na głos, odpowiadaj dyktowaniem</div></div><button class="too-przelacznik" type="button" role="switch" aria-checked="true" aria-label="Wiadomości"></button></div>
+            <div class="too-wiersz-ustawien"><div class="too-wiersz-ustawien__tekst"><div class="too-lista__tytul">Powiadomienia</div><div class="too-lista__opis">Tylko pilne, odczyt na głos</div></div><button class="too-przelacznik" type="button" role="switch" aria-checked="true" aria-label="Powiadomienia"></button></div>
+            <div class="too-wiersz-ustawien"><div class="too-wiersz-ustawien__tekst"><div class="too-lista__tytul">Zlecenia agentom</div><div class="too-lista__opis">Wymagają potwierdzenia po zatrzymaniu</div></div><button class="too-przelacznik" type="button" role="switch" aria-checked="false" aria-label="Zlecenia agentom"></button></div>
+            <div class="too-wiersz-ustawien"><div class="too-wiersz-ustawien__tekst"><div class="too-lista__tytul">Wysyłka automatyczna</div><div class="too-lista__opis">Zawsze poziom 1, także dla poziomów 2–3</div></div><span class="too-plakietka too-plakietka--blad"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-ikony.svg#i-klodka"/></svg>Zablokowana</span></div>
+          </div>
+          <div class="too-komunikat"><svg class="too-i" aria-hidden="true" style="color:var(--too-akcent)"><use href="too-ikony.svg#i-info"/></svg><div class="too-komunikat__opis">Tryb włącza się po połączeniu z zestawem głośnomówiącym lub ręcznie. Akcje krytyczne (usunięcie, konta, produkcja) są w jeździe niedostępne.</div></div>
+          <button class="too-btn too-btn--glowny too-btn--duzy" type="button" style="margin-top:auto"><svg class="too-i" aria-hidden="true"><use href="too-ikony.svg#i-samochod"/></svg>Włącz teraz</button>
+        </div>
+      </div></div>
+      <p class="too-scena__opis"><b>F · Reguły trybu</b>Ograniczona liczba akcji; wysyłka tylko z zatwierdzeniem; blokada podana ikoną i tekstem.</p>
+    </div>
+  </div>
+</main>
+</body>
+</html>
