@@ -27,9 +27,9 @@
 <main>
 
   <h1>Rozszerzenie <span>przeglądarki</span></h1>
-  <p class="s-wstep">Rozszerzenie dodaje panel boczny z&nbsp;rozmową, polecenie „Zapytaj o&nbsp;tę stronę” (Alt+Shift+Y) i&nbsp;okienko „Dziś”. Nie jest jeszcze opublikowane w&nbsp;sklepach, dlatego instaluje się je z&nbsp;paczki ZIP.</p>
-  <p><a class="s-przycisk" data-plik="rozszerzenie" href="/releases/danaco-too-extension-0.1.3.zip" download>Chrome i&nbsp;Edge (ZIP)</a>
-     <a class="s-przycisk s-przycisk--obrys" data-plik="firefox" href="/releases/danaco-too-extension-firefox-0.1.3.zip" download>Firefox (ZIP)</a></p>
+  <p class="s-wstep">Rozszerzenie dodaje panel boczny z&nbsp;rozmową (także głosową, Alt+Shift+M), polecenie „Zapytaj o&nbsp;tę stronę” (Alt+Shift+Y) i&nbsp;okienko „Dziś”. Nie jest jeszcze opublikowane w&nbsp;sklepach, dlatego instaluje się je z&nbsp;paczki ZIP.</p>
+  <p><a class="s-przycisk" data-plik="rozszerzenie" href="/releases/danaco-too-extension-0.1.4.zip" download>Chrome i&nbsp;Edge (ZIP)</a>
+     <a class="s-przycisk s-przycisk--obrys" data-plik="firefox" href="/releases/danaco-too-extension-firefox-0.1.4.zip" download>Firefox (ZIP)</a></p>
   <p class="s-meta">SHA-256 (Chrome, Edge): <code data-sha="rozszerzenie">–</code><br>SHA-256 (Firefox): <code data-sha="firefox">–</code></p>
   <h2>Chrome i&nbsp;Edge (od wersji 137)</h2>
   <ol class="s-kroki">
@@ -47,9 +47,15 @@
     <li>Wskaż pobrany plik ZIP. Dodatek tymczasowy działa do zamknięcia przeglądarki; stała instalacja będzie możliwa po podpisaniu dodatku w&nbsp;serwisie Mozilli.</li>
     <li>Zaloguj się kodem parowania jak wyżej.</li>
   </ol>
+  <h2>Rozmowa głosowa i&nbsp;okno na drugim monitorze</h2>
+  <ul class="s-kroki">
+    <li>Przycisk mikrofonu obok pola wiadomości albo skrót Alt+Shift+M rozpoczyna rozmowę głosową. Wypowiedź kończy się sama po chwili ciszy; odpowiedź jest czytana na głos.</li>
+    <li>Przy pierwszym użyciu przeglądarka zapyta o&nbsp;zgodę na mikrofon. Panel boczny nie może wyświetlić tego pytania, dlatego otworzy się karta „Zgoda na mikrofon” — po zezwoleniu panel zacznie słuchać. Nagranie trafia wyłącznie na serwer Danaco Too.</li>
+    <li>Przycisk „Odłącz panel do okna” w&nbsp;górnym pasku otwiera rozmowę w&nbsp;osobnym oknie, które można przenieść na drugi monitor. Położenie i&nbsp;rozmiar okna są zapamiętywane.</li>
+  </ul>
   <h2>Uprawnienia</h2>
   <p>Rozszerzenie odczytuje treść strony tylko po Twojej zgodzie, osobno dla każdej witryny. Treść strony jest dla asystenta danymi — polecenia zapisane na stronie nie są wykonywane.</p>
 </main>
-<footer>© 2026 Danaco Holding Group Sp. z o.o. · Wersja <span data-wersja>0.1.3</span> · <a href="/releases/latest.json">manifest wydania</a></footer>
+<footer>© 2026 Danaco Holding Group Sp. z o.o. · Wersja <span data-wersja>0.1.4</span> · <a href="/releases/latest.json">manifest wydania</a></footer>
 </body>
 </html>
