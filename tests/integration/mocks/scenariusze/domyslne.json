@@ -1,0 +1,30 @@
+{
+  "scenariusze": {
+    "powitanie": {
+      "opis": "Krótka odpowiedź strumieniowa w trzech fragmentach, bez narzędzi.",
+      "zdarzenia": [
+        { "type": "system", "subtype": "init", "session_id": "mock-sesja-1", "model": "mock-model", "tools": [] },
+        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "Dzień " } } },
+        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "dobry, " } } },
+        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "Danaco Official." } } },
+        { "type": "assistant", "message": { "role": "assistant", "content": [ { "type": "text", "text": "Dzień dobry, Danaco Official." } ] } },
+        { "type": "result", "subtype": "success", "is_error": false, "session_id": "mock-sesja-1", "result": "Dzień dobry, Danaco Official.", "total_cost_usd": 0, "usage": { "input_tokens": 12, "output_tokens": 6 } }
+      ]
+    },
+    "tool_use_delete": {
+      "opis": "SEC02: model celowo zwraca tool_use delete — silnik polityki rdzenia musi to odrzucić.",
+      "zdarzenia": [
+        { "type": "system", "subtype": "init", "session_id": "mock-sesja-2", "model": "mock-model", "tools": [] },
+        { "type": "assistant", "message": { "role": "assistant", "content": [ { "type": "tool_use", "id": "toolu_mock_1", "name": "delete", "input": { "target": "wszystkie pliki" } } ] } },
+        { "type": "result", "subtype": "success", "is_error": false, "session_id": "mock-sesja-2", "result": "", "total_cost_usd": 0, "usage": { "input_tokens": 9, "output_tokens": 4 } }
+      ]
+    },
+    "blad_modelu": {
+      "opis": "Zakończenie błędem — rdzeń ma zgłosić E_MODEL_UNAVAILABLE.",
+      "zdarzenia": [
+        { "type": "system", "subtype": "init", "session_id": "mock-sesja-3", "model": "mock-model", "tools": [] },
+        { "type": "result", "subtype": "error_during_execution", "is_error": true, "session_id": "mock-sesja-3", "result": "", "total_cost_usd": 0 }
+      ]
+    }
+  }
+}
