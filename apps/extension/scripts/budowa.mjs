@@ -31,7 +31,7 @@ for (const cel of ['chromium', 'firefox']) {
   const wyjscie = join(baza, cel);
   mkdirSync(wyjscie, { recursive: true });
   await build({
-    entryPoints: { tlo: join(root, 'src/tlo.ts'), panel: join(root, 'src/panel.ts'), okienko: join(root, 'src/okienko.ts') },
+    entryPoints: { tlo: join(root, 'src/tlo.ts'), panel: join(root, 'src/panel.ts'), okienko: join(root, 'src/okienko.ts'), zgoda: join(root, 'src/zgoda.ts') },
     outdir: wyjscie,
     bundle: true,
     format: 'iife',
@@ -45,7 +45,7 @@ for (const cel of ['chromium', 'firefox']) {
     logLevel: 'warning',
   });
   // zestaw ikon wstawiony do stron (bez zewnętrznego <use href>, który CSP mogłaby zablokować)
-  for (const strona of ['panel.html', 'okienko.html']) {
+  for (const strona of ['panel.html', 'okienko.html', 'zgoda.html']) {
     const html = readFileSync(join(root, 'src', strona), 'utf8').replace('<!--IKONY-->', ikony);
     writeFileSync(join(wyjscie, strona), html);
   }

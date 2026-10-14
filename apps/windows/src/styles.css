@@ -77,6 +77,41 @@ body.too-okno-pomocnicze { background: transparent; }
 .too-pomocnik__cytat { margin: 0; padding: 6px 10px; border-left: 3px solid var(--too-akcent); background: var(--too-powierzchnia-wglebiona); color: var(--too-tekst-2); font-size: var(--too-fs-maly); line-height: var(--too-lh-maly); max-height: 72px; overflow: auto; overflow-wrap: anywhere; }
 .too-pomocnik__akcje { display: flex; gap: 6px; flex-wrap: wrap; }
 .too-pomocnik__wynik { flex: 1; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
-.too-przybornik { margin: 4px; padding: 6px; background: var(--too-powierzchnia); border: 1px solid var(--too-linia); border-radius: 14px; box-shadow: var(--too-sh-3); display: flex; flex-direction: column; gap: 6px; height: calc(100% - 8px); }
-.too-przybornik__akcja { border: 0; background: var(--too-akcent-tlo); color: var(--too-akcent); border-radius: 10px; min-height: 44px; cursor: pointer; font-size: var(--too-fs-etykieta); font-weight: var(--too-fw-polgruba); }
-.too-przybornik__akcja:hover { background: var(--too-powierzchnia-wglebiona); }
+.too-ik { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* pomocnik: rozmowa głosowa */
+.too-mikrofon { display: inline-flex; align-items: center; gap: 6px; }
+.too-mikrofon[data-stan='sluchanie'] { background: var(--too-blad-tlo); color: var(--too-blad); border-color: transparent; animation: too-tetno 1.4s ease-in-out infinite; }
+.too-mikrofon[data-stan='rozpoznawanie'], .too-mikrofon[data-stan='oczekiwanie'] { background: var(--too-akcent-tlo); color: var(--too-akcent); border-color: transparent; }
+.too-mikrofon[data-stan='odczyt'] { background: var(--too-too-tlo, var(--too-akcent-tlo)); color: var(--too-too, var(--too-akcent)); border-color: transparent; }
+.too-pomocnik__glos { font-size: var(--too-fs-etykieta); color: var(--too-tekst-2); min-height: 0; }
+.too-pomocnik__glos:empty { display: none; }
+.too-pomocnik__wypowiedz { font-size: var(--too-fs-maly); color: var(--too-tekst); font-style: italic; }
+@keyframes too-tetno { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .too-mikrofon { animation: none; } }
+
+/* przybornik krawędzi: uchwyt (schowany), pasek (wysunięty), ustawienia */
+html[data-krawedz] body.too-okno-pomocnicze { background: var(--too-powierzchnia); overflow: hidden; }
+.too-przybornik { height: 100%; background: var(--too-powierzchnia); display: flex; flex-direction: column; gap: 6px; }
+.too-przybornik--gorna.too-przybornik--wysuniety, .too-przybornik--dolna.too-przybornik--wysuniety { flex-direction: row; }
+.too-przybornik--schowany { padding: 0; background: transparent; }
+.too-uchwyt { flex: 1; width: 100%; border: 0; padding: 0; cursor: pointer; background: var(--too-g-zorza, var(--too-akcent)); border-radius: 3px; opacity: .85; }
+.too-uchwyt:hover, .too-uchwyt:focus-visible { opacity: 1; }
+.too-przybornik--wysuniety { padding: 8px 6px; align-items: center; border: 1px solid var(--too-linia); box-shadow: var(--too-sh-3); }
+.too-przybornik--prawa.too-przybornik--wysuniety { border-radius: 14px 0 0 14px; border-right: 0; }
+.too-przybornik--lewa.too-przybornik--wysuniety { border-radius: 0 14px 14px 0; border-left: 0; }
+.too-przybornik--gorna.too-przybornik--wysuniety { border-radius: 0 0 14px 14px; border-top: 0; padding: 6px 8px; }
+.too-przybornik--dolna.too-przybornik--wysuniety { border-radius: 14px 14px 0 0; border-bottom: 0; padding: 6px 8px; }
+.too-przybornik__znak { flex: none; margin: 2px; }
+.too-przybornik__akcja { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 54px; min-height: 48px; padding: 6px 2px; border: 0; border-radius: 10px; background: transparent; cursor: pointer; font-size: 11px; line-height: 14px; color: var(--too-tekst-2); }
+.too-przybornik__akcja:hover, .too-przybornik__akcja:focus-visible { background: var(--too-akcent-tlo); color: var(--too-akcent); }
+.too-przybornik__akcja span:empty { display: none; }
+.too-przybornik--ustawienia { padding: 14px 16px; gap: 12px; border: 1px solid var(--too-linia); box-shadow: var(--too-sh-3); overflow: auto; }
+.too-przybornik__tytul { font-size: var(--too-fs-duzy); line-height: var(--too-lh-duzy); margin: 0; }
+.too-przybornik__grupa { display: flex; flex-direction: column; gap: 6px; border: 0; margin: 0; padding: 0; }
+.too-przybornik__grupa legend, .too-przybornik__grupa > label:first-child { font-size: var(--too-fs-etykieta); font-weight: var(--too-fw-polgruba); color: var(--too-tekst-2); padding: 0; margin-bottom: 4px; }
+.too-przybornik__grupa select { padding: 6px 8px; border: 1px solid var(--too-linia-mocna); border-radius: 8px; background: var(--too-powierzchnia); }
+.too-przybornik__wybor { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.too-przybornik__opis { margin: 0; font-size: var(--too-fs-etykieta); color: var(--too-tekst-3); }
+.too-przybornik__dol { display: flex; justify-content: space-between; gap: 8px; margin-top: auto; }
+

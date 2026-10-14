@@ -34,3 +34,16 @@ windows-sys = { version = "0.59", features = [
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_WindowsAndMessaging",
 ] }
+# Windows Hello (UserConsentVerifier + interop okna), AppBar (SHAppBarMessage), okno potwierdzenia; wersje zgodne z Tauri/wry.
+windows = { version = "0.62", features = [
+  "Foundation",
+  "Security_Credentials_UI",
+  "Win32_Foundation",
+  "Win32_System_WinRT",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+# Zgoda WebView2 na mikrofon dla stron aplikacji (PermissionRequested), ta sama wersja co w wry.
+webview2-com = "0.39"
+# IAsyncOperation::join (oczekiwanie na wynik WinRT) — wydzielone z `windows` od 0.62.
+windows-future = "0.3"

@@ -1,8 +1,8 @@
 //! Tożsamość urządzenia: klucz Ed25519 (kontrakt wymaga Ed25519; TPM/NCrypt nie wspiera tej krzywej) oraz deviceId,
 //! nazwa i poziom nadane przy parowaniu. Całość jest jednym poświadczeniem w Menedżerze poświadczeń Windows
 //! (`CredWriteW`, typ ogólny, trwałość „komputer lokalny” — dostępne tylko dla zalogowanego konta, szyfrowane przez system).
-//! Poza Windows magazyn jest atrapą w pamięci (testy i budowa na Linuksie). Zgoda użytkownika (Windows Hello) to osobny
-//! interfejs `Zgoda` — w tej fazie atrapa.
+//! Poza Windows magazyn jest atrapą w pamięci (testy i budowa na Linuksie). Zgoda użytkownika przed utworzeniem i usunięciem
+//! klucza to interfejs `Zgoda`: Windows Hello (`ZgodaWindows`), a bez Hello — jawne okno potwierdzenia.
 
 use crate::podpis;
 use ed25519_dalek::{Signer, SigningKey};
@@ -134,10 +134,17 @@ pub fn domyslny_magazyn() -> Box<dyn Magazyn> {
     }
 }
 
-/// Zgoda użytkownika przed operacją na kluczu (Windows Hello, `UserConsentVerifier`). Interfejs z atrapą.
+/// Zgoda użytkownika przed operacją na kluczu: Windows Hello (`UserConsentVerifier`), a gdy Hello nie jest skonfigurowane —
+/// jawne okno potwierdzenia systemu z komunikatem, że Hello jest niedostępne. Poza Windows — atrapa (testy na Linuksie).
 pub trait Zgoda: Send + Sync {
+    /// Sposób potwierdzenia: `windows-hello`, `okno-potwierdzenia` albo `atrapa`.
     fn nazwa(&self) -> &'static str;
+    /// Blokuje do decyzji użytkownika — wołać poza wątkiem interfejsu.
     fn potwierdz(&self, powod: &str) -> bool;
+    /// Okno-rodzic dialogu (uchwyt HWND okna głównego).
+    fn ustaw_okno(&self, _hwnd: isize) {}
+    /// Sprawdza dostępność Hello (wołać w tle przy starcie).
+    fn sprawdz(&self) {}
 }
 
 pub struct ZgodaAtrapa;
@@ -148,6 +155,111 @@ impl Zgoda for ZgodaAtrapa {
     }
     fn potwierdz(&self, _powod: &str) -> bool {
         true
+    }
+}
+
+/// Windows Hello przez WinRT (`Windows.Security.Credentials.UI.UserConsentVerifier`), dialog przypięty do okna aplikacji
+/// (`IUserConsentVerifierInterop::RequestVerificationForWindowAsync`). Fallback: `MessageBoxW` Tak/Nie z jawnym komunikatem.
+#[cfg(windows)]
+pub struct ZgodaWindows {
+    okno: std::sync::atomic::AtomicIsize,
+    /// 0 = nie sprawdzono, 1 = Hello dostępne, 2 = niedostępne.
+    dostepnosc: std::sync::atomic::AtomicU8,
+}
+
+#[cfg(windows)]
+impl Default for ZgodaWindows {
+    fn default() -> Self {
+        Self { okno: std::sync::atomic::AtomicIsize::new(0), dostepnosc: std::sync::atomic::AtomicU8::new(0) }
+    }
+}
+
+#[cfg(windows)]
+impl ZgodaWindows {
+    fn hello_dostepne(&self) -> bool {
+        use std::sync::atomic::Ordering;
+        use windows::Security::Credentials::UI::{UserConsentVerifier, UserConsentVerifierAvailability};
+        match self.dostepnosc.load(Ordering::Relaxed) {
+            1 => return true,
+            2 => return false,
+            _ => {}
+        }
+        let jest = UserConsentVerifier::CheckAvailabilityAsync()
+            .and_then(|o| o.join())
+            .map(|a| a == UserConsentVerifierAvailability::Available)
+            .unwrap_or(false);
+        self.dostepnosc.store(if jest { 1 } else { 2 }, Ordering::Relaxed);
+        jest
+    }
+
+    fn hello(&self, powod: &str) -> Result<bool, String> {
+        use windows::core::{factory, HSTRING};
+        use windows_future::IAsyncOperation;
+        use windows::Security::Credentials::UI::{UserConsentVerificationResult, UserConsentVerifier};
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::System::WinRT::IUserConsentVerifierInterop;
+        let komunikat = HSTRING::from(powod);
+        let hwnd = self.okno.load(std::sync::atomic::Ordering::Relaxed);
+        let operacja: IAsyncOperation<UserConsentVerificationResult> = if hwnd != 0 {
+            let interop = factory::<UserConsentVerifier, IUserConsentVerifierInterop>().map_err(|e| e.to_string())?;
+            // SAFETY: uchwyt okna głównego aplikacji, ważny przez cały czas życia procesu.
+            unsafe { interop.RequestVerificationForWindowAsync(HWND(hwnd as *mut core::ffi::c_void), &komunikat) }.map_err(|e| e.to_string())?
+        } else {
+            UserConsentVerifier::RequestVerificationAsync(&komunikat).map_err(|e| e.to_string())?
+        };
+        Ok(operacja.join().map_err(|e| e.to_string())? == UserConsentVerificationResult::Verified)
+    }
+
+    fn okno_potwierdzenia(&self, powod: &str) -> bool {
+        use windows::core::HSTRING;
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, IDYES, MB_ICONQUESTION, MB_SETFOREGROUND, MB_TOPMOST, MB_YESNO};
+        let tresc = HSTRING::from(crate::teksty::szablon(&["funkcjeUrzadzen", "hello", "niedostepne"], &[("powod", powod)]));
+        let tytul = HSTRING::from(crate::teksty::tekst(&["funkcjeUrzadzen", "hello", "niedostepneTytul"]));
+        let hwnd = self.okno.load(std::sync::atomic::Ordering::Relaxed);
+        let rodzic = (hwnd != 0).then(|| HWND(hwnd as *mut core::ffi::c_void));
+        // SAFETY: napisy HSTRING żyją do końca wywołania; rodzic opcjonalny.
+        unsafe { MessageBoxW(rodzic, &tresc, &tytul, MB_YESNO | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND) == IDYES }
+    }
+}
+
+#[cfg(windows)]
+impl Zgoda for ZgodaWindows {
+    fn nazwa(&self) -> &'static str {
+        match self.dostepnosc.load(std::sync::atomic::Ordering::Relaxed) {
+            2 => "okno-potwierdzenia",
+            _ => "windows-hello",
+        }
+    }
+    fn potwierdz(&self, powod: &str) -> bool {
+        if self.hello_dostepne() {
+            match self.hello(powod) {
+                Ok(wynik) => return wynik,
+                Err(_) => {
+                    // Hello zgłosiło dostępność, ale wywołanie się nie powiodło (np. urządzenie zajęte) — jawne okno.
+                    self.dostepnosc.store(2, std::sync::atomic::Ordering::Relaxed);
+                }
+            }
+        }
+        self.okno_potwierdzenia(powod)
+    }
+    fn ustaw_okno(&self, hwnd: isize) {
+        self.okno.store(hwnd, std::sync::atomic::Ordering::Relaxed);
+    }
+    fn sprawdz(&self) {
+        let _ = self.hello_dostepne();
+    }
+}
+
+/// Zgoda właściwa dla systemu: Windows Hello na Windows, atrapa gdzie indziej.
+pub fn domyslna_zgoda() -> Box<dyn Zgoda> {
+    #[cfg(windows)]
+    {
+        Box::new(ZgodaWindows::default())
+    }
+    #[cfg(not(windows))]
+    {
+        Box::new(ZgodaAtrapa)
     }
 }
 

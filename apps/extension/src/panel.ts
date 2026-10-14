@@ -5,18 +5,23 @@ import { czystyKodParowania, dlugosc, kodParowania, podlaczWalidacje, ustawKlasy
 
 // Walidacja pól z komunikatami z contracts/tekst-pl.json (TEKST.walidacja) na klasach pól rozszerzenia.
 ustawKlasyPola({ pole: 'pole', komunikat: 'pole__opis', blad: 'pole--blad' });
+import { TEKST, t as szablon } from '../../web/src/tekst/pl.ts';
 import { h, ikona, komunikat, plakietka, wyczysc } from './lib/dom.ts';
+import { SterownikGlosu } from './lib/glos.ts';
+import { opisStanu, type Komunikat, type StanGlosu } from './lib/glos-logika.ts';
 import {
   blokDanych, hostAdresu, PYTANIA_DOMYSLNE, rozbijWiadomosc, zakresDomyslny, zlozWiadomosc, type KontekstStrony, type Zakres,
 } from './lib/kontekst.ts';
 import { KLUCZ_OCZEKUJACYCH, odbierzOczekujace, zapiszOczekujace, type Oczekujace } from './lib/oczekujace.ts';
-import { aktywnaKarta, jestFirefox, przelaczMotyw, wczytajMotyw, zastosujMotyw } from './lib/przegladarka.ts';
+import { jestOknemOdlaczonym, KLUCZ_OKNA, odlaczPanel, sledzPolozenie } from './lib/okno.ts';
+import { aktywnaKarta, jestFirefox, otworzPanel, przelaczMotyw, wczytajMotyw, zastosujMotyw } from './lib/przegladarka.ts';
 import { BladOdczytu, odczytajKarte } from './lib/przechwyt.ts';
 import { SterownikRozmowy } from './lib/rozmowa.ts';
 import {
   BladRdzenia, proponowanaNazwa, ustawTozsamosc, utworzKlienta, wczytajTozsamosc, wyloguj, zaloguj, type Tozsamosc,
 } from './lib/sesja.ts';
 import { E2E, hostRdzenia } from './lib/srodowisko.ts';
+import { KLUCZ_STARTU_GLOSU, KLUCZ_ZGODY_GLOSU, sygnalAktualny } from './lib/sygnaly.ts';
 
 const klient = utworzKlienta();
 const korzen = document.getElementById('aplikacja')!;
@@ -27,6 +32,14 @@ interface Propozycja {
 }
 
 let sterownik: SterownikRozmowy | null = null;
+let glos: SterownikGlosu | null = null;
+/** Czas prośby o zgodę na mikrofon (karta zgody) — po udzieleniu zgody nagrywanie startuje samo. */
+let prosbaOZgode = 0;
+const G = TEKST.funkcjeUrzadzen.glos;
+const OKNO = TEKST.funkcjeUrzadzen.oknoOdlaczone;
+const trybOkna = jestOknemOdlaczonym();
+/** Okno przeglądarki, do którego wraca panel boczny z okna odłączonego (sidePanel.open wymaga identyfikatora w geście). */
+let oknoPrzegladarki: number | undefined;
 let propozycja: Propozycja | null = null;
 let bladPropozycji: string | null = null;
 let zalacznik: Propozycja | null = null;
@@ -36,6 +49,8 @@ let zalacznik: Propozycja | null = null;
 function ekranLogowania(powod?: string): void {
   sterownik?.stop();
   sterownik = null;
+  glos?.anuluj();
+  glos = null;
   const pole = (id: string, etykieta: string, atrybuty: Record<string, string | boolean>, opis?: string): HTMLDivElement =>
     h('div', { class: 'pole' }, h('label', { for: id }, etykieta), h('input', { id, name: id, ...atrybuty, ...(opis ? { 'aria-describedby': `${id}-opis` } : {}) }),
       opis ? h('span', { class: 'pole__opis', id: `${id}-opis` }, opis) : null);
@@ -101,6 +116,7 @@ function naglowek(zalogowany: boolean): HTMLElement {
     h('span', { id: 'stan', class: 'belka__stan' }),
     h('div', { class: 'belka__akcje' },
       zalogowany ? przyciskIkony('strona', 'przegladarka', 'Zapytaj o tę stronę (Alt+Shift+Y)') : null,
+      trybOkna ? przyciskIkony('wroc', 'krawedz', OKNO.wroc) : przyciskIkony('odlacz', 'warstwy', OKNO.odlacz),
       zalogowany ? przyciskIkony('nowa', 'plus', 'Nowa rozmowa') : null,
       h('button', { class: 'btn btn--ikona przelacznik-motywu', type: 'button', 'data-akcja': 'motyw', 'aria-label': 'Przełącz motyw jasny lub ciemny', title: 'Przełącz motyw jasny lub ciemny' },
         ikona('slonce'), ikona('ksiezyc')),
@@ -161,6 +177,7 @@ function rysujWatek(): void {
       h('p', {}, 'Napisz wiadomość poniżej albo zapytaj o bieżącą stronę.'),
       h('div', { class: 'skroty' },
         h('div', {}, h('kbd', {}, 'Alt'), '+', h('kbd', {}, 'Shift'), '+', h('kbd', {}, 'Y'), h('span', {}, 'zapytaj o tę stronę')),
+        h('div', {}, h('kbd', {}, 'Alt'), '+', h('kbd', {}, 'Shift'), '+', h('kbd', {}, 'M'), h('span', {}, G.skrotOpis)),
         h('div', {}, h('kbd', {}, 'Alt'), '+', h('kbd', {}, 'Shift'), '+', h('kbd', {}, 'O'), h('span', {}, 'otwórz ten panel')),
         h('div', {}, h('kbd', {}, 'Alt'), '+', h('kbd', {}, 'Shift'), '+', h('kbd', {}, 'D'), h('span', {}, 'dzisiejszy dzień')))));
   } else {
@@ -228,10 +245,10 @@ async function zapytajOStrone(): Promise<void> {
 }
 
 let toastZegar: ReturnType<typeof setTimeout> | undefined;
-function toast(tekst: string): void {
+function toast(tekst: string | Komunikat, rodzaj: 'blad' | 'uwaga' = 'blad'): void {
   const el = document.getElementById('toast');
   if (!el) return;
-  wyczysc(el, komunikat('blad', tekst));
+  wyczysc(el, typeof tekst === 'string' ? komunikat(rodzaj, tekst) : komunikat(rodzaj, tekst.tytul, tekst.opis));
   clearTimeout(toastZegar);
   toastZegar = setTimeout(() => wyczysc(el), 6000);
 }
@@ -248,8 +265,12 @@ function ekranRozmowy(t: Tozsamosc): void {
   bladPropozycji = null;
   zalacznik = null;
   const pole = h('textarea', { id: 'pole', rows: '1', 'aria-label': 'Wiadomość do asystenta', placeholder: 'Napisz wiadomość…', enterkeyhint: 'send' });
+  const mikrofon = h('button', {
+    class: 'kompozytor__mikrofon', type: 'button', id: 'mikrofon', 'data-akcja': 'glos', 'data-stan': 'bezczynny', 'aria-pressed': 'false',
+    'aria-label': G.przycisk, title: szablon(G.przyciskSkrot, { skrot: 'Alt+Shift+M' }),
+  }, ikona('mikrofon'));
   const formularz = h('form', { class: 'kompozytor', id: 'formularz', autocomplete: 'off' },
-    pole, h('button', { class: 'kompozytor__wyslij', type: 'submit', 'aria-label': 'Wyślij', title: 'Wyślij (Enter)' }, ikona('wyslij')));
+    pole, mikrofon, h('button', { class: 'kompozytor__wyslij', type: 'submit', 'aria-label': 'Wyślij', title: 'Wyślij (Enter)' }, ikona('wyslij')));
   wyczysc(korzen,
     naglowek(true),
     h('main', { class: 'rozmowa', id: 'tresc' },
@@ -259,6 +280,7 @@ function ekranRozmowy(t: Tozsamosc): void {
         h('div', { id: 'toast', class: 'toast', 'aria-live': 'assertive' }),
         h('div', { id: 'podpowiedzi', class: 'podpowiedzi' }),
         h('div', { id: 'zalacznik' }),
+        h('div', { id: 'stan-glosu', class: 'stan-glosu', role: 'status', 'aria-live': 'polite' }),
         formularz,
         h('p', { class: 'dol__stopka' }, `Zalogowano jako „${t.nazwa ?? 'przeglądarka'}” · poziom ${t.poziom ?? 'browser'}`))));
 
@@ -285,12 +307,49 @@ function ekranRozmowy(t: Tozsamosc): void {
     zmiana: () => { rysujStan(); rysujWatek(); },
     blad: toast,
     wylogowano: (powod) => { void wyloguj().then(() => ekranLogowania(powod)); },
+    koniecOdpowiedzi: (tekst, powod) => { void glos?.naOdpowiedz(tekst, powod === 'complete'); },
+  });
+  glos?.anuluj();
+  glos = new SterownikGlosu(klient, t, {
+    stan: rysujGlos,
+    blad: (k) => toast(k),
+    wyslij: (tekst) => sterownik ? sterownik.wyslij(tekst) : Promise.resolve(false),
+    otworzKarteZgody: () => { prosbaOZgode = Date.now(); void chrome.tabs.create({ url: chrome.runtime.getURL('zgoda.html') }); },
   });
   rysujStan();
   rysujWatek();
   sterownik.start();
   void odbierzOczekujace().then((z) => { if (z) pokazPropozycje(z); });
+  void odbierzStartGlosu();
   pole.focus();
+}
+
+// ---------------------------------------------------------------- głos
+
+const IKONA_STANU: Record<StanGlosu, string> = { bezczynny: 'mikrofon', sluchanie: 'stop', rozpoznawanie: 'stop', oczekiwanie: 'stop', odczyt: 'glosnik' };
+
+function rysujGlos(s: StanGlosu): void {
+  const przycisk = document.getElementById('mikrofon');
+  const opis = document.getElementById('stan-glosu');
+  if (!przycisk || !opis) return;
+  przycisk.dataset['stan'] = s;
+  przycisk.setAttribute('aria-pressed', String(s !== 'bezczynny'));
+  const etykieta = s === 'bezczynny' ? G.przycisk : s === 'sluchanie' ? G.zakoncz : s === 'odczyt' ? G.przerwij : TEKST.ogolne.anuluj;
+  przycisk.setAttribute('aria-label', etykieta);
+  przycisk.title = s === 'bezczynny' ? szablon(G.przyciskSkrot, { skrot: 'Alt+Shift+M' }) : etykieta;
+  wyczysc(przycisk, ikona(IKONA_STANU[s]));
+  const tekst = opisStanu(s);
+  wyczysc(opis, tekst ? h('span', { class: 'stan-glosu__kropka', 'aria-hidden': 'true' }) : null, tekst);
+  opis.dataset['stan'] = s;
+}
+
+/** Sygnał startu ze skrótu Alt+Shift+M (tło zapisuje znacznik czasu, panel mógł się dopiero otworzyć). */
+async function odbierzStartGlosu(): Promise<void> {
+  const z = await chrome.storage.session.get([KLUCZ_STARTU_GLOSU, KLUCZ_OKNA]);
+  if (!sygnalAktualny(z[KLUCZ_STARTU_GLOSU])) return;
+  if (!trybOkna && typeof z[KLUCZ_OKNA] === 'number') return; // otwarte okno odłączone przejmuje rozmowę głosową
+  await chrome.storage.session.remove(KLUCZ_STARTU_GLOSU);
+  void glos?.start();
 }
 
 // ---------------------------------------------------------------- zdarzenia (jeden zestaw słuchaczy na cały panel)
@@ -305,6 +364,13 @@ korzen.addEventListener('click', (z) => {
   const akcja = cel.closest<HTMLElement>('[data-akcja]')?.dataset['akcja'];
   switch (akcja) {
     case 'strona': void zapytajOStrone(); break;
+    case 'glos': glos?.przelacz(); break;
+    case 'odlacz': void odlacz(); break;
+    case 'wroc': {
+      const panel = otworzPanel(oknoPrzegladarki); // synchronicznie w geście kliknięcia
+      void panel.then(() => window.close());
+      break;
+    }
     case 'nowa': sterownik?.nowa(); zalacznik = null; rysujZalacznik(); pole?.focus(); break;
     case 'motyw': void przelaczMotyw(); break;
     case 'wyloguj': void wyloguj().then(() => ekranLogowania('Wylogowano. Ta przeglądarka nie ma już klucza Danaco Too.')); break;
@@ -328,11 +394,35 @@ chrome.storage.onChanged.addListener((zmiany, obszar) => {
     void odbierzOczekujace().then((z) => { if (z) pokazPropozycje(z); });
   }
   if (obszar === 'local' && zmiany['too-motyw']) void wczytajMotyw().then(zastosujMotyw);
+  if (obszar === 'session' && zmiany[KLUCZ_STARTU_GLOSU]?.newValue && glos) {
+    void odbierzStartGlosu();
+  }
+  if (obszar === 'session' && zmiany[KLUCZ_ZGODY_GLOSU]?.newValue && glos && Date.now() - prosbaOZgode < 120_000) {
+    prosbaOZgode = 0;
+    void glos.start();
+  }
 });
+
+async function odlacz(): Promise<void> {
+  try {
+    await odlaczPanel();
+    // Panel boczny zamyka się po odłączeniu (w kompilacji testowej panel jest zwykłą kartą — zostaje).
+    if (!E2E) window.close();
+  } catch {
+    toast(OKNO.bladOkna);
+  }
+}
 window.addEventListener('online', () => sterownik?.ponow());
 
 async function start(): Promise<void> {
   zastosujMotyw(await wczytajMotyw());
+  if (trybOkna) {
+    document.title = OKNO.tytulOkna;
+    document.documentElement.dataset['tryb'] = 'okno';
+    sledzPolozenie();
+    void chrome.windows.getAll({ windowTypes: ['normal'] }).then((w) => { oknoPrzegladarki = (w.find((x) => x.focused) ?? w[0])?.id; }).catch(() => undefined);
+    void chrome.windows.getCurrent().then((w) => { if (w.id !== undefined) return chrome.storage.session.set({ [KLUCZ_OKNA]: w.id }); return undefined; }).catch(() => undefined);
+  }
   document.documentElement.dataset['przegladarka'] = jestFirefox ? 'firefox' : 'chromium';
   const t = await wczytajTozsamosc();
   if (t) ekranRozmowy(t);
@@ -343,5 +433,5 @@ void start();
 
 if (E2E) {
   // Haczyk wyłącznie w kompilacji testowej: wstrzyknięcie zlecenia jak z menu kontekstowego.
-  (globalThis as Record<string, unknown>)['__tooPanelE2E'] = { zapiszOczekujace };
+  (globalThis as Record<string, unknown>)['__tooPanelE2E'] = { zapiszOczekujace, glos: () => glos };
 }

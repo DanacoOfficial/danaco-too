@@ -15,3 +15,10 @@ html[data-platforma='windows'], html[data-platforma='windows'] body { height: 10
 .okno-sterowanie__przycisk:hover { background: var(--too-powierzchnia-2); color: var(--too-tekst); }
 .okno-sterowanie__przycisk--zamknij:hover { background: #C42B1C; color: #FFFFFF; }
 .okno-sterowanie__przycisk:focus-visible { outline: 2px solid var(--too-ognisko); outline-offset: -2px; }
+
+/* pierwsze uruchomienie (ekran parowania) */
+.app-pierwsze__wybor { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; }
+.app-pierwsze__wybor input { margin-top: 4px; }
+.app-pierwsze__opis { display: block; color: var(--too-tekst-2); font-size: var(--too-fs-maly); }
+.app-pierwsze { border: 0; margin: 4px 0 0; padding: 12px 0 0; min-width: 0; border-top: 1px solid var(--too-linia); display: grid; gap: 2px; }
+.app-pierwsze legend { float: left; width: 100%; padding: 0; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--too-tekst-2); }

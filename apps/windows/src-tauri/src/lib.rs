@@ -1,20 +1,24 @@
 //! Danaco Too — klient Windows (Tauri 2). Interfejs okna głównego to klient webowy `apps/web` (te same ekrany),
 //! a ta warstwa daje funkcje natywne: zasobnik, skróty globalne, powiadomienia, autostart, pomocnik przy kursorze
-//! i tożsamość urządzenia (klucz Ed25519 + deviceId) w Menedżerze poświadczeń Windows.
+//! (także rozmowa głosowa), przybornik krawędzi (wysuwany, AppBar) i tożsamość urządzenia (klucz Ed25519 + deviceId)
+//! w Menedżerze poświadczeń Windows, chronioną zgodą Windows Hello.
 //! Typy kontraktu są generowane (`contract.rs`) — nie edytuj ich ręcznie.
 
 pub mod autostart;
 pub mod contract;
 pub mod klucz;
 pub mod podpis;
+pub mod przybornik;
 pub mod rdzen;
 pub mod systemowe;
+pub mod teksty;
 pub mod ustawienia;
 
-use klucz::{SkladKlucza, TozsamoscPubliczna, Zgoda, ZgodaAtrapa};
+use klucz::{SkladKlucza, TozsamoscPubliczna, Zgoda};
+use przybornik::{Krawedz, Prostokat, Tryb};
 use serde::Serialize;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::menu::{CheckMenuItem, MenuBuilder, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -29,11 +33,20 @@ pub struct Stan {
     sciezka_ustawien: PathBuf,
     ustawienia: Mutex<Ustawienia>,
     zaznaczenie: Mutex<String>,
+    /// Pomocnik ma zacząć słuchać (odbiera go raz polecenie `pomocnik_odbierz_glos`).
+    glos_oczekuje: AtomicBool,
     zgoda: Box<dyn Zgoda>,
     skrot_wstrzymany: AtomicBool,
     /// Poprawka zegara wobec rdzenia (s) dla podpisów żądań wykonywanych w Rust (pomocnik).
     przesuniecie_zegara: AtomicI64,
     pozycja_autostartu: Mutex<Option<CheckMenuItem<Wry>>>,
+    pozycja_przybornika: Mutex<Option<CheckMenuItem<Wry>>>,
+    /// Bieżący tryb przybornika krawędzi i numer animacji (nowsza przerywa starszą).
+    tryb_przybornika: Mutex<Tryb>,
+    animacja_przybornika: AtomicU64,
+    /// Przybornik zarejestrowany jako AppBar (rezerwacja miejsca przy krawędzi).
+    #[cfg_attr(not(windows), allow(dead_code))]
+    appbar: AtomicBool,
 }
 
 type Wspolny<'a> = State<'a, Arc<Stan>>;
@@ -56,16 +69,27 @@ struct Konfiguracja {
     ochrona_klucza: &'static str,
     skrot_okna: &'static str,
     skrot_pomocnika: &'static str,
+    skrot_glosu: &'static str,
+    skrot_przybornika: &'static str,
 }
 
 const OPIS_SKROTU_OKNA: &str = "Ctrl+Alt+Spacja";
 const OPIS_SKROTU_POMOCNIKA: &str = "Ctrl+Spacja";
+const OPIS_SKROTU_GLOSU: &str = "Ctrl+Alt+M";
+const OPIS_SKROTU_PRZYBORNIKA: &str = "Ctrl+Alt+P";
 
 fn skrot_pomocnika() -> Shortcut {
     Shortcut::new(Some(Modifiers::CONTROL), Code::Space)
 }
 fn skrot_okna() -> Shortcut {
     Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::Space)
+}
+/// Rozmowa głosowa: pomocnik przy kursorze od razu słucha.
+fn skrot_glosu() -> Shortcut {
+    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyM)
+}
+fn skrot_przybornika() -> Shortcut {
+    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyP)
 }
 
 /// Okno główne mieści się w obszarze roboczym monitora (bez paska zadań) i jest w nim wyśrodkowane — na małych ekranach
@@ -121,17 +145,73 @@ fn przechwyc_zaznaczenie(app: &AppHandle) -> String {
     tekst.chars().take(8000).collect()
 }
 
+/// Mikrofon w oknach aplikacji: WebView2 pyta o zgodę osobnym oknem; dla stron aplikacji (tauri.localhost) zgoda jest
+/// udzielana od razu — nagrywanie startuje wyłącznie na wyraźne działanie (przycisk albo skrót), a ustawienia prywatności
+/// Windows („Zezwalaj aplikacjom klasycznym na dostęp do mikrofonu”) nadal obowiązują.
+#[cfg(windows)]
+fn zezwol_na_mikrofon(app: &AppHandle, okno: &tauri::WebviewWindow) {
+    let wynik = okno.with_webview(|w| {
+        use webview2_com::Microsoft::Web::WebView2::Win32::{
+            ICoreWebView2PermissionRequestedEventArgs, COREWEBVIEW2_PERMISSION_KIND, COREWEBVIEW2_PERMISSION_KIND_MICROPHONE,
+            COREWEBVIEW2_PERMISSION_STATE_ALLOW,
+        };
+        use webview2_com::PermissionRequestedEventHandler;
+        // SAFETY: wywołania COM na kontrolerze WebView2 tego okna, w wątku interfejsu (with_webview).
+        unsafe {
+            let Ok(rdzen) = w.controller().CoreWebView2() else { return };
+            let mut znacznik = Default::default();
+            let obsluga = PermissionRequestedEventHandler::create(Box::new(
+                |_, argumenty: Option<ICoreWebView2PermissionRequestedEventArgs>| {
+                    if let Some(a) = argumenty {
+                        let mut rodzaj = COREWEBVIEW2_PERMISSION_KIND::default();
+                        a.PermissionKind(&mut rodzaj)?;
+                        let mut adres = windows::core::PWSTR::null();
+                        a.Uri(&mut adres)?;
+                        let adres = webview2_com::take_pwstr(adres);
+                        if rodzaj == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE && adres.contains("tauri.localhost") {
+                            a.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW)?;
+                        }
+                    }
+                    Ok(())
+                },
+            ));
+            let _ = rdzen.add_PermissionRequested(&obsluga, &mut znacznik);
+        }
+    });
+    if let Err(e) = wynik {
+        dziennik(app, &format!("mikrofon: brak obsługi zgody WebView2 ({e})"));
+    }
+}
+#[cfg(not(windows))]
+fn zezwol_na_mikrofon(_app: &AppHandle, _okno: &tauri::WebviewWindow) {}
+
 fn pokaz_pomocnika(app: &AppHandle) {
-    dziennik(app, "pomocnik: start");
+    pokaz_pomocnika_z(app, false);
+}
+
+/// Okna pomocnicze w tym samym środowisku WebView2 co okno główne: te same argumenty przeglądarki (WebView2 odrzuca drugie
+/// środowisko o innych opcjach w tym samym katalogu danych) i ten sam schemat https (wspólny localStorage — motyw).
+fn okno_pomocnicze<'a>(app: &'a AppHandle, etykieta: &str, strona: &str) -> WebviewWindowBuilder<'a, Wry, AppHandle> {
+    let glowne = app.config().app.windows.iter().find(|w| w.label == "main");
+    let mut b = WebviewWindowBuilder::new(app, etykieta, WebviewUrl::App(strona.into())).use_https_scheme(true);
+    if let Some(argumenty) = glowne.and_then(|w| w.additional_browser_args.clone()) {
+        b = b.additional_browser_args(&argumenty);
+    }
+    b
+}
+
+fn pokaz_pomocnika_z(app: &AppHandle, glos: bool) {
+    dziennik(app, if glos { "pomocnik: start (głos)" } else { "pomocnik: start" });
     let stan = app.state::<Arc<Stan>>();
     let tekst = przechwyc_zaznaczenie(app);
     *stan.zaznaczenie.lock().unwrap() = tekst.clone();
+    stan.glos_oczekuje.store(glos, Ordering::SeqCst);
     let (x, y) = systemowe::polozenie_kursora();
     let okno = match app.get_webview_window("pomocnik") {
         Some(o) => o,
-        None => match WebviewWindowBuilder::new(app, "pomocnik", WebviewUrl::App("pomocnik.html".into()))
+        None => match okno_pomocnicze(app, "pomocnik", "pomocnik.html")
             .title("Danaco Too — pomocnik")
-            .inner_size(340.0, 260.0)
+            .inner_size(360.0, 340.0)
             .decorations(false)
             .always_on_top(true)
             .skip_taskbar(true)
@@ -139,7 +219,10 @@ fn pokaz_pomocnika(app: &AppHandle) {
             .visible(false)
             .build()
         {
-            Ok(o) => o,
+            Ok(o) => {
+                zezwol_na_mikrofon(app, &o);
+                o
+            }
             Err(e) => return dziennik(app, &format!("pomocnik: nie utworzono okna: {e}")),
         },
     };
@@ -156,6 +239,9 @@ fn pokaz_pomocnika(app: &AppHandle) {
     let _ = okno.show();
     let _ = okno.set_focus();
     let _ = okno.emit("pomocnik:zaznaczenie", tekst);
+    if glos {
+        let _ = okno.emit("pomocnik:glos", ());
+    }
     dziennik(app, "pomocnik: okno pokazane");
 }
 
@@ -170,36 +256,224 @@ fn dziennik(app: &AppHandle, wiersz: &str) {
     }
 }
 
-fn przelacz_przybornik(app: &AppHandle) {
-    dziennik(app, "przybornik: start");
-    if let Some(o) = app.get_webview_window("przybornik") {
-        let _ = o.close();
-        return;
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct OpisMonitora {
+    nazwa: String,
+    etykieta: String,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct StanPrzybornika {
+    wlaczony: bool,
+    krawedz: Krawedz,
+    monitor: Option<String>,
+    rezerwuj: bool,
+    tryb: Tryb,
+    monitory: Vec<OpisMonitora>,
+    rezerwacja_dostepna: bool,
+}
+
+fn monitory(app: &AppHandle) -> Vec<tauri::Monitor> {
+    app.available_monitors().unwrap_or_default()
+}
+
+fn opis_monitorow(app: &AppHandle) -> Vec<OpisMonitora> {
+    let glowny = app.primary_monitor().ok().flatten().and_then(|m| m.name().cloned());
+    monitory(app)
+        .iter()
+        .enumerate()
+        .map(|(i, m)| {
+            let nazwa = m.name().cloned().unwrap_or_else(|| format!("monitor-{}", i + 1));
+            let n = (i + 1).to_string();
+            let klucz = if glowny.as_deref() == Some(nazwa.as_str()) { "monitorGlowny" } else { "monitorNumer" };
+            OpisMonitora { etykieta: teksty::szablon(&["funkcjeUrzadzen", "przybornik", klucz], &[("n", &n)]), nazwa }
+        })
+        .collect()
+}
+
+fn stan_przybornika(app: &AppHandle) -> StanPrzybornika {
+    let stan = app.state::<Arc<Stan>>();
+    let u = stan.ustawienia.lock().unwrap().przybornik.clone();
+    let tryb = *stan.tryb_przybornika.lock().unwrap();
+    StanPrzybornika {
+        wlaczony: u.wlaczony,
+        krawedz: u.krawedz,
+        monitor: u.monitor,
+        rezerwuj: u.rezerwuj,
+        tryb,
+        monitory: opis_monitorow(app),
+        rezerwacja_dostepna: cfg!(windows),
     }
-    let okno = match WebviewWindowBuilder::new(app, "przybornik", WebviewUrl::App("przybornik.html".into()))
-        .title("Danaco Too — przybornik")
-        .inner_size(64.0, 300.0)
+}
+
+/// Monitor przybornika: zapisany po nazwie, a gdy go nie ma (odłączony) — główny.
+fn monitor_przybornika(app: &AppHandle, nazwa: Option<&str>) -> Option<tauri::Monitor> {
+    nazwa
+        .and_then(|n| monitory(app).into_iter().find(|m| m.name().map(String::as_str) == Some(n)))
+        .or_else(|| app.primary_monitor().ok().flatten())
+        .or_else(|| monitory(app).into_iter().next())
+}
+
+fn okno_przybornika(app: &AppHandle) -> Option<tauri::WebviewWindow> {
+    if let Some(o) = app.get_webview_window("przybornik") {
+        return Some(o);
+    }
+    match okno_pomocnicze(app, "przybornik", "przybornik.html")
+        .title(teksty::tekst(&["funkcjeUrzadzen", "przybornik", "nazwa"]))
+        .inner_size(6.0, 120.0)
         .decorations(false)
         .always_on_top(true)
         .skip_taskbar(true)
         .resizable(false)
+        .shadow(false)
+        .focused(false)
         .visible(false)
         .build()
     {
-        Ok(o) => o,
-        Err(e) => return dziennik(app, &format!("przybornik: nie utworzono okna: {e}")),
-    };
-    // Prawa krawędź głównego monitora, środek wysokości.
-    if let Ok(Some(m)) = app.primary_monitor() {
-        let rozmiar = m.size();
-        let poz = m.position();
-        if let Ok(ow) = okno.outer_size() {
-            let x = poz.x + rozmiar.width as i32 - ow.width as i32;
-            let y = poz.y + (rozmiar.height as i32 - ow.height as i32) / 2;
-            let _ = okno.set_position(PhysicalPosition::new(x, y));
+        Ok(o) => {
+            zezwol_na_mikrofon(app, &o);
+            Some(o)
+        }
+        Err(e) => {
+            dziennik(app, &format!("przybornik: nie utworzono okna: {e}"));
+            None
         }
     }
-    let _ = okno.show();
+}
+
+fn prostokat_okna(o: &tauri::WebviewWindow) -> Option<Prostokat> {
+    let (p, r) = (o.outer_position().ok()?, o.outer_size().ok()?);
+    Some(Prostokat { x: p.x, y: p.y, w: r.width as i32, h: r.height as i32 })
+}
+
+fn ustaw_prostokat(o: &tauri::WebviewWindow, p: Prostokat) {
+    let _ = o.set_size(tauri::PhysicalSize::new(p.w.max(1) as u32, p.h.max(1) as u32));
+    let _ = o.set_position(PhysicalPosition::new(p.x, p.y));
+}
+
+#[cfg(windows)]
+fn hwnd(o: &tauri::WebviewWindow) -> isize {
+    o.hwnd().map(|h| h.0 as isize).unwrap_or(0)
+}
+
+/// Układa przybornik w trybie `tryb` przy krawędzi wybranego monitora; z animacją, gdy okno jest już widoczne.
+/// Wołać poza wątkiem interfejsu (tworzenie okna i klatki animacji).
+fn uloz_przybornik(app: &AppHandle, tryb: Tryb) {
+    let stan = app.state::<Arc<Stan>>();
+    let u = stan.ustawienia.lock().unwrap().przybornik.clone();
+    let Some(okno) = okno_przybornika(app) else { return };
+    let Some(m) = monitor_przybornika(app, u.monitor.as_deref()) else { return dziennik(app, "przybornik: brak monitora") };
+    let skala = m.scale_factor();
+    let robocze = m.work_area();
+    let obszar = Prostokat { x: robocze.position.x, y: robocze.position.y, w: robocze.size.width as i32, h: robocze.size.height as i32 };
+    // Rezerwacja miejsca: pasek zawsze wysunięty, zarejestrowany jako AppBar na całej długości krawędzi.
+    let tryb = if u.rezerwuj && tryb == Tryb::Schowany { Tryb::Wysuniety } else { tryb };
+    #[allow(unused_mut)] // zmieniane tylko przy AppBar (Windows)
+    let mut cel = przybornik::prostokat(u.krawedz, obszar, tryb, skala);
+    #[cfg(windows)]
+    {
+        let h = hwnd(&okno);
+        if u.rezerwuj && tryb == Tryb::Wysuniety && h != 0 {
+            let caly = Prostokat { x: m.position().x, y: m.position().y, w: m.size().width as i32, h: m.size().height as i32 };
+            let grubosc = if u.krawedz.pionowa() { cel.w } else { cel.h };
+            match przybornik::appbar::zarejestruj(h, u.krawedz, caly, grubosc) {
+                Ok(p) => {
+                    stan.appbar.store(true, Ordering::SeqCst);
+                    // pasek na rezerwacji: grubość z AppBar, długość wyśrodkowana jak zwykle
+                    cel = if u.krawedz.pionowa() { Prostokat { x: p.x, w: p.w, ..cel } } else { Prostokat { y: p.y, h: p.h, ..cel } };
+                    dziennik(app, &format!("przybornik: AppBar {:?} {}x{}", u.krawedz, p.w, p.h));
+                }
+                Err(e) => dziennik(app, &format!("przybornik: AppBar niedostępny ({e}) — okno na wierzchu")),
+            }
+        } else if !u.rezerwuj && stan.appbar.swap(false, Ordering::SeqCst) {
+            przybornik::appbar::usun(h);
+            dziennik(app, "przybornik: AppBar zwolniony");
+        }
+    }
+    *stan.tryb_przybornika.lock().unwrap() = tryb;
+    let numer = stan.animacja_przybornika.fetch_add(1, Ordering::SeqCst) + 1;
+    let _ = okno.emit("przybornik:tryb", stan_przybornika(app));
+    let widoczne = okno.is_visible().unwrap_or(false);
+    match prostokat_okna(&okno).filter(|_| widoczne) {
+        Some(od) if od != cel => {
+            for k in przybornik::klatki(od, cel, 8) {
+                if stan.animacja_przybornika.load(Ordering::SeqCst) != numer {
+                    return; // nowsze polecenie przejęło przybornik
+                }
+                ustaw_prostokat(&okno, k);
+                std::thread::sleep(std::time::Duration::from_millis(14));
+            }
+        }
+        _ => ustaw_prostokat(&okno, cel),
+    }
+    if !widoczne {
+        let _ = okno.show();
+        let _ = okno.set_always_on_top(true);
+    }
+    if tryb == Tryb::Ustawienia {
+        let _ = okno.set_focus();
+    }
+}
+
+fn zamknij_przybornik(app: &AppHandle) {
+    let stan = app.state::<Arc<Stan>>();
+    stan.animacja_przybornika.fetch_add(1, Ordering::SeqCst);
+    if let Some(o) = app.get_webview_window("przybornik") {
+        #[cfg(windows)]
+        if stan.appbar.swap(false, Ordering::SeqCst) {
+            przybornik::appbar::usun(hwnd(&o));
+        }
+        let _ = o.close();
+    }
+    *stan.tryb_przybornika.lock().unwrap() = Tryb::Schowany;
+}
+
+/// Zmienia ustawienia przybornika, zapisuje je i układa (albo zamyka) okno.
+fn zmien_przybornik(app: &AppHandle, zmiana: impl FnOnce(&mut przybornik::UstawieniaPrzybornika)) -> Result<(), String> {
+    let stan = app.state::<Arc<Stan>>();
+    let wlaczony = {
+        let mut u = stan.ustawienia.lock().unwrap();
+        zmiana(&mut u.przybornik);
+        ustawienia::zapisz(&stan.sciezka_ustawien, &u)?;
+        u.przybornik.wlaczony
+    };
+    if let Some(p) = stan.pozycja_przybornika.lock().unwrap().as_ref() {
+        let _ = p.set_checked(wlaczony);
+    }
+    if wlaczony {
+        let tryb = *stan.tryb_przybornika.lock().unwrap();
+        uloz_przybornik(app, tryb);
+    } else {
+        zamknij_przybornik(app);
+    }
+    dziennik(app, &format!("przybornik: włączony {wlaczony}"));
+    Ok(())
+}
+
+fn przelacz_przybornik(app: &AppHandle) {
+    let wlaczony = app.state::<Arc<Stan>>().ustawienia.lock().unwrap().przybornik.wlaczony;
+    if let Err(e) = zmien_przybornik(app, |u| u.wlaczony = !wlaczony) {
+        dziennik(app, &format!("przybornik: błąd {e}"));
+    }
+}
+
+/// Skrót przybornika: włącza go (gdy wyłączony) i przełącza wysunięcie.
+fn skrot_przybornika_wcisniety(app: &AppHandle) {
+    let stan = app.state::<Arc<Stan>>();
+    if !stan.ustawienia.lock().unwrap().przybornik.wlaczony {
+        *stan.tryb_przybornika.lock().unwrap() = Tryb::Wysuniety;
+        if let Err(e) = zmien_przybornik(app, |u| u.wlaczony = true) {
+            dziennik(app, &format!("przybornik: błąd {e}"));
+        }
+    } else {
+        let teraz = *stan.tryb_przybornika.lock().unwrap();
+        uloz_przybornik(app, if teraz == Tryb::Schowany { Tryb::Wysuniety } else { Tryb::Schowany });
+    }
+    if let Some(o) = app.get_webview_window("przybornik") {
+        let _ = o.set_focus();
+    }
 }
 
 fn ustaw_autostart(app: &AppHandle, wlaczony: bool) -> Result<bool, String> {
@@ -222,6 +496,8 @@ fn konfiguracja(stan: Wspolny<'_>) -> Konfiguracja {
         ochrona_klucza: stan.sklad.ochrona(),
         skrot_okna: OPIS_SKROTU_OKNA,
         skrot_pomocnika: OPIS_SKROTU_POMOCNIKA,
+        skrot_glosu: OPIS_SKROTU_GLOSU,
+        skrot_przybornika: OPIS_SKROTU_PRZYBORNIKA,
     }
 }
 
@@ -254,13 +530,22 @@ fn tozsamosc_wczytaj(stan: Wspolny<'_>) -> Result<Option<TozsamoscPubliczna>, St
     stan.sklad.tozsamosc()
 }
 
-/// Tworzy klucz urządzenia (gdy go nie ma) i zwraca klucz publiczny w Base64.
+/// Tworzy klucz urządzenia (gdy go nie ma, po zgodzie Windows Hello) i zwraca klucz publiczny w Base64.
 #[tauri::command]
-fn klucz_utworz(stan: Wspolny<'_>) -> Result<String, String> {
-    if !stan.sklad.istnieje() && !stan.zgoda.potwierdz("Utworzenie klucza urządzenia") {
-        return Err("Brak zgody użytkownika na utworzenie klucza urządzenia".into());
-    }
-    stan.sklad.publiczny_b64()
+async fn klucz_utworz(app: AppHandle, stan: Wspolny<'_>) -> Result<String, String> {
+    let stan = Arc::clone(&stan);
+    tauri::async_runtime::spawn_blocking(move || {
+        if !stan.sklad.istnieje() {
+            let zgoda = stan.zgoda.potwierdz(&teksty::tekst(&["funkcjeUrzadzen", "hello", "utworzenie"]));
+            dziennik(&app, &format!("zgoda ({}): utworzenie klucza {}", stan.zgoda.nazwa(), if zgoda { "potwierdzone" } else { "odrzucone" }));
+            if !zgoda {
+                return Err(teksty::tekst(&["funkcjeUrzadzen", "hello", "odmowa"]));
+            }
+        }
+        stan.sklad.publiczny_b64()
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Zapamiętuje wynik parowania obok klucza.
@@ -275,13 +560,20 @@ fn tozsamosc_zapisz(stan: Wspolny<'_>, device_id: Option<String>, nazwa: Option<
     stan.sklad.ustaw_urzadzenie(device_id, nazwa, poziom)
 }
 
-/// Usuwa klucz i tożsamość z Menedżera poświadczeń (wylogowanie lokalne).
+/// Usuwa klucz i tożsamość z Menedżera poświadczeń (wylogowanie lokalne) — po zgodzie Windows Hello.
 #[tauri::command]
-fn tozsamosc_usun(stan: Wspolny<'_>) -> Result<(), String> {
-    if !stan.zgoda.potwierdz("Usunięcie klucza urządzenia") {
-        return Err("Brak zgody użytkownika".into());
-    }
-    stan.sklad.usun()
+async fn tozsamosc_usun(app: AppHandle, stan: Wspolny<'_>) -> Result<(), String> {
+    let stan = Arc::clone(&stan);
+    tauri::async_runtime::spawn_blocking(move || {
+        let zgoda = stan.zgoda.potwierdz(&teksty::tekst(&["funkcjeUrzadzen", "hello", "usuniecie"]));
+        dziennik(&app, &format!("zgoda ({}): usunięcie klucza {}", stan.zgoda.nazwa(), if zgoda { "potwierdzone" } else { "odrzucone" }));
+        if !zgoda {
+            return Err(teksty::tekst(&["funkcjeUrzadzen", "hello", "odmowa"]));
+        }
+        stan.sklad.usun()
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Podpis Ed25519 kluczem urządzenia. Dozwolone wyłącznie teksty protokołu rdzenia (ADR-12): żądanie HTTP,
@@ -315,6 +607,30 @@ async fn rdzen_zadanie(stan: Wspolny<'_>, metoda: String, cel: String, cialo: Op
     .map_err(|e| e.to_string())?
 }
 
+/// Rozpoznanie mowy przez rdzeń (voice.stt, `POST /api/glos/rozpoznaj`): nagranie Opus w Base64 z pomocnika, podpis
+/// urządzenia nad bajtami nagrania (ADR-12). Kodek wynika z formatu nagrania (WebM/Opus z WebView2), 48 kHz.
+#[tauri::command]
+async fn rdzen_glos_rozpoznaj(stan: Wspolny<'_>, mime: String, audio: String) -> Result<WynikHttp, String> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    let typ = rdzen::typ_nagrania(&mime)?;
+    let bajty = STANDARD.decode(audio.as_bytes()).map_err(|_| "Nagranie nie jest poprawnym Base64".to_string())?;
+    if bajty.is_empty() || bajty.len() > 10 * 1024 * 1024 {
+        return Err("Nagranie jest puste albo większe niż 10 MB".into());
+    }
+    let kodek = if typ == "audio/ogg" { "OGG_OPUS" } else { "WEBM_OPUS" };
+    let stan = Arc::clone(&stan);
+    tauri::async_runtime::spawn_blocking(move || {
+        let adres = stan.ustawienia.lock().unwrap().core_url.clone();
+        let id = stan.sklad.device_id().ok_or("Urządzenie nie jest sparowane z rdzeniem")?;
+        let czas = podpis::czas_unix().saturating_add_signed(stan.przesuniecie_zegara.load(Ordering::Relaxed));
+        let cel = format!("/api/glos/rozpoznaj?kodek={kodek}&czestotliwosc=48000");
+        let o = rdzen::zadanie_bajtowe(&adres, "POST", &cel, Some(&bajty), typ, &stan.sklad, &id, czas)?;
+        Ok(WynikHttp { status: o.status, body: o.body })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Podpis odpowiedzi na wyzwanie WebSocket (`auth.challenge`) dla pomocnika; zwraca deviceId i podpis.
 #[tauri::command]
 fn rdzen_podpisz_wyzwanie(stan: Wspolny<'_>, nonce: String) -> Result<(String, String), String> {
@@ -335,6 +651,11 @@ fn zaznaczenie_biezace(stan: Wspolny<'_>) -> String {
 }
 
 #[tauri::command]
+fn pomocnik_odbierz_glos(stan: Wspolny<'_>) -> bool {
+    stan.glos_oczekuje.swap(false, Ordering::SeqCst)
+}
+
+#[tauri::command]
 fn zamknij_okno_pomocnicze(app: AppHandle, etykieta: String) {
     if etykieta == "pomocnik" || etykieta == "przybornik" {
         if let Some(o) = app.get_webview_window(&etykieta) {
@@ -346,6 +667,64 @@ fn zamknij_okno_pomocnicze(app: AppHandle, etykieta: String) {
 #[tauri::command]
 fn otworz_pomocnika(app: AppHandle) {
     std::thread::spawn(move || pokaz_pomocnika(&app));
+}
+
+/// Pomocnik od razu w trybie rozmowy głosowej (przycisk „Mów” przybornika).
+#[tauri::command]
+fn otworz_pomocnika_glos(app: AppHandle) {
+    std::thread::spawn(move || pokaz_pomocnika_z(&app, true));
+}
+
+#[tauri::command]
+fn przybornik_stan(app: AppHandle) -> StanPrzybornika {
+    stan_przybornika(&app)
+}
+
+/// Tryb przybornika z interfejsu: najechanie kursorem (wysunięty), opuszczenie (schowany), ustawienia.
+#[tauri::command]
+fn przybornik_tryb(app: AppHandle, tryb: String) -> Result<(), String> {
+    let tryb = Tryb::z_napisu(&tryb).ok_or("Nieznany tryb przybornika")?;
+    std::thread::spawn(move || uloz_przybornik(&app, tryb));
+    Ok(())
+}
+
+#[tauri::command]
+fn przybornik_ustaw(
+    app: AppHandle,
+    wlaczony: Option<bool>,
+    krawedz: Option<String>,
+    monitor: Option<String>,
+    rezerwuj: Option<bool>,
+) -> Result<(), String> {
+    let krawedz = match krawedz {
+        Some(k) => Some(Krawedz::z_napisu(&k).ok_or("Nieznana krawędź")?),
+        None => None,
+    };
+    if let Some(m) = &monitor {
+        if m.len() > 128 {
+            return Err("Nieprawidłowa nazwa monitora".into());
+        }
+    }
+    std::thread::spawn(move || {
+        let wynik = zmien_przybornik(&app, |u| {
+            if let Some(w) = wlaczony {
+                u.wlaczony = w;
+            }
+            if let Some(k) = krawedz {
+                u.krawedz = k;
+            }
+            if let Some(m) = monitor {
+                u.monitor = Some(m);
+            }
+            if let Some(r) = rezerwuj {
+                u.rezerwuj = r;
+            }
+        });
+        if let Err(e) = wynik {
+            dziennik(&app, &format!("przybornik: błąd zapisu {e}"));
+        }
+    });
+    Ok(())
 }
 
 #[tauri::command]
@@ -397,6 +776,11 @@ pub fn run() {
                     let app = app.clone();
                     if *skrot == skrot_pomocnika() {
                         std::thread::spawn(move || pokaz_pomocnika(&app));
+                    } else if *skrot == skrot_glosu() {
+                        dziennik(&app, "skrót: rozmowa głosowa");
+                        std::thread::spawn(move || pokaz_pomocnika_z(&app, true));
+                    } else if *skrot == skrot_przybornika() {
+                        std::thread::spawn(move || skrot_przybornika_wcisniety(&app));
                     } else if *skrot == skrot_okna() {
                         dziennik(&app, "skrót: okno główne");
                         przelacz_okno_glowne(&app);
@@ -412,16 +796,42 @@ pub fn run() {
                 ustawienia: Mutex::new(ustawienia::wczytaj(&sciezka_ustawien)),
                 sciezka_ustawien,
                 zaznaczenie: Mutex::new(String::new()),
-                zgoda: Box::new(ZgodaAtrapa),
+                glos_oczekuje: AtomicBool::new(false),
+                zgoda: klucz::domyslna_zgoda(),
                 skrot_wstrzymany: AtomicBool::new(false),
                 przesuniecie_zegara: AtomicI64::new(0),
                 pozycja_autostartu: Mutex::new(None),
+                pozycja_przybornika: Mutex::new(None),
+                tryb_przybornika: Mutex::new(Tryb::Schowany),
+                animacja_przybornika: AtomicU64::new(0),
+                appbar: AtomicBool::new(false),
             });
             app.manage(Arc::clone(&stan));
             let uchwyt = app.handle().clone();
             dziennik(&uchwyt, &format!("start {} (ochrona klucza: {})", env!("CARGO_PKG_VERSION"), stan.sklad.ochrona()));
 
-            for (skrot, opis) in [(skrot_okna(), OPIS_SKROTU_OKNA), (skrot_pomocnika(), OPIS_SKROTU_POMOCNIKA)] {
+            // Windows Hello: dialog przypięty do okna głównego; dostępność sprawdzana w tle (wynik w dzienniku).
+            #[cfg(windows)]
+            if let Some(o) = app.get_webview_window("main") {
+                stan.zgoda.ustaw_okno(hwnd(&o));
+            }
+            {
+                let (stan, uchwyt) = (Arc::clone(&stan), uchwyt.clone());
+                std::thread::spawn(move || {
+                    stan.zgoda.sprawdz();
+                    dziennik(&uchwyt, &format!("zgoda na operacje kluczem: {}", stan.zgoda.nazwa()));
+                });
+            }
+            if let Some(o) = app.get_webview_window("main") {
+                zezwol_na_mikrofon(&uchwyt, &o);
+            }
+
+            for (skrot, opis) in [
+                (skrot_okna(), OPIS_SKROTU_OKNA),
+                (skrot_pomocnika(), OPIS_SKROTU_POMOCNIKA),
+                (skrot_glosu(), OPIS_SKROTU_GLOSU),
+                (skrot_przybornika(), OPIS_SKROTU_PRZYBORNIKA),
+            ] {
                 match app.global_shortcut().register(skrot) {
                     Ok(()) => dziennik(&uchwyt, &format!("skrót {opis}: zarejestrowany")),
                     Err(e) => dziennik(&uchwyt, &format!("skrót {opis}: nie zarejestrowano ({e})")),
@@ -431,11 +841,27 @@ pub fn run() {
             let autostart_wlaczony = autostart::wlaczony();
             let pozycja_autostartu = CheckMenuItem::with_id(app, "autostart", "Uruchamiaj przy logowaniu", true, autostart_wlaczony, None::<&str>)?;
             let pozycja_skrotu = CheckMenuItem::with_id(app, "wstrzymaj", "Wstrzymaj skróty globalne", true, false, None::<&str>)?;
+            let przybornik_wlaczony = stan.ustawienia.lock().unwrap().przybornik.wlaczony;
+            let pozycja_przybornika = CheckMenuItem::with_id(
+                app,
+                "przybornik",
+                format!("{}\t{OPIS_SKROTU_PRZYBORNIKA}", teksty::tekst(&["funkcjeUrzadzen", "przybornik", "nazwa"])),
+                true,
+                przybornik_wlaczony,
+                None::<&str>,
+            )?;
             let menu = MenuBuilder::new(app)
                 .item(&MenuItem::with_id(app, "otworz", format!("Otwórz okno\t{OPIS_SKROTU_OKNA}"), true, None::<&str>)?)
                 .item(&MenuItem::with_id(app, "nowa", "Nowa rozmowa", true, None::<&str>)?)
                 .item(&MenuItem::with_id(app, "pomocnik", format!("Pomocnik przy kursorze\t{OPIS_SKROTU_POMOCNIKA}"), true, None::<&str>)?)
-                .item(&MenuItem::with_id(app, "przybornik", "Przybornik krawędzi", true, None::<&str>)?)
+                .item(&MenuItem::with_id(
+                    app,
+                    "glos",
+                    format!("{}\t{OPIS_SKROTU_GLOSU}", teksty::tekst(&["funkcjeUrzadzen", "glos", "przycisk"])),
+                    true,
+                    None::<&str>,
+                )?)
+                .item(&pozycja_przybornika)
                 .separator()
                 .item(&pozycja_autostartu)
                 .item(&pozycja_skrotu)
@@ -444,6 +870,7 @@ pub fn run() {
                 .item(&MenuItem::with_id(app, "wylacz", "Wyłącz awaryjnie", true, None::<&str>)?)
                 .build()?;
             *stan.pozycja_autostartu.lock().unwrap() = Some(pozycja_autostartu);
+            *stan.pozycja_przybornika.lock().unwrap() = Some(pozycja_przybornika);
             let mut tray = TrayIconBuilder::with_id("zasobnik")
                 .tooltip("Danaco Too")
                 .menu(&menu)
@@ -461,6 +888,10 @@ pub fn run() {
                     "przybornik" => {
                         let app = app.clone();
                         std::thread::spawn(move || przelacz_przybornik(&app));
+                    }
+                    "glos" => {
+                        let app = app.clone();
+                        std::thread::spawn(move || pokaz_pomocnika_z(&app, true));
                     }
                     "autostart" => {
                         let teraz = autostart::wlaczony();
@@ -495,6 +926,10 @@ pub fn run() {
             if !std::env::args().any(|a| a == autostart::ARGUMENT_UKRYTY) {
                 pokaz_okno_glowne(&uchwyt);
             }
+            if przybornik_wlaczony {
+                let app = uchwyt.clone();
+                std::thread::spawn(move || uloz_przybornik(&app, Tryb::Schowany));
+            }
             Ok(())
         })
         .on_window_event(|okno, zdarzenie| {
@@ -520,7 +955,13 @@ pub fn run() {
             zaznaczenie_biezace,
             zamknij_okno_pomocnicze,
             otworz_pomocnika,
+            otworz_pomocnika_glos,
+            pomocnik_odbierz_glos,
             otworz_okno_glowne,
+            przybornik_stan,
+            przybornik_tryb,
+            przybornik_ustaw,
+            rdzen_glos_rozpoznaj,
             autostart_stan,
             autostart_ustaw,
             powiadom,
