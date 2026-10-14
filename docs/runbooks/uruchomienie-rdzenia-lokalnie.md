@@ -1,40 +1,39 @@
 # Uruchomienie rdzenia lokalnie
 
-Szkielet rdzenia (faza C0) udostępnia `GET /api/zdrowie` na `127.0.0.1:18481`. Podpisano: Danaco Official.
+Rdzeń (faza C1) udostępnia API `/api/...`, kanał `WS /ws` i zapas SSE na `127.0.0.1:18481`. Szczegóły tras, konfiguracji i
+uwierzytelnienia: [services/core/README.md](../../services/core/README.md). Podpisano: Danaco Official.
 
 ## Wymagania
 
-- Python ≥ 3.13 (`requires-python` w `services/core/pyproject.toml`; sprawdzone na 3.13 i 3.14).
-- Instalacja zależności (Starlette, uvicorn, pytest, httpx) **wyłącznie w środowisku wirtualnym** `.venv` (ignorowane przez git). Na danaco-server nie ma `pip` ani `ensurepip` — instalację i testy rdzenia wykonuje się na nexusie (klon repozytorium w `$TMPDIR`).
+- Python ≥ 3.13 (`requires-python` w `services/core/pyproject.toml`). Na danaco-server jest tylko 3.14 bez `pip` — instalację i testy
+  rdzenia wykonuje się na nexusie (`uv`, Python 3.13), w katalogu tymczasowym `$TMPDIR`.
+- Zależności tylko w `.venv`: starlette, uvicorn, asyncpg, pydantic, cryptography, httpx (+ pytest, ruff, jsonschema do testów).
+- PostgreSQL 18 z pgvector 0.8.1 (rozszerzenie `vector` i `pg_trgm`). Do prób: klaster tymczasowy ze skilla `psql`
+  (`scripts/klaster-probny.sh start KATALOG PORT --rozszerzenia`).
 
 ## Kroki
 
 ```bash
-tools/setup-venv.sh                       # .venv + pip install -e services/core[dev]
-PYTHONPATH=packages/python .venv/bin/python -m danaco_too_core
-curl -s http://127.0.0.1:18481/api/zdrowie
-# {"status":"ok","version":"0.1.0","sha":"<skrót commita>"}
+tools/setup-venv.sh                                     # .venv + pip install -e services/core[dev]
+export PYTHONPATH=packages/python:services/core/src
+export DANACO_TOO_PG_HOST=<katalog gniazda> DANACO_TOO_PG_PORT=<port> DANACO_TOO_PG_USER=<rola> DANACO_TOO_PG_DATABASE=too
+.venv/bin/python -m danaco_too.migrate up               # schemat bazy
+.venv/bin/python -m danaco_too.admin pair               # kod rejestracji pierwszego urządzenia
+.venv/bin/python -m danaco_too                          # API na 127.0.0.1:18481
+curl -s http://127.0.0.1:18481/api/zdrowie              # {"status":"ok","version":"0.2.0","sha":"…"}
 ```
 
-Konfiguracja (kolejność: domyślne ← plik JSON ← zmienne środowiska):
-
-| Zmienna | Znaczenie | Domyślnie |
-|---|---|---|
-| `DANACO_TOO_CONFIG` | ścieżka pliku JSON z kluczami `host`, `port`, `log_level` | brak |
-| `DANACO_TOO_HOST` | adres nasłuchu | `127.0.0.1` |
-| `DANACO_TOO_PORT` | port | `18481` |
-| `DANACO_TOO_LOG_LEVEL` | poziom dziennika | `INFO` |
-| `DANACO_TOO_SHA` | skrót wydania (zamiast `git rev-parse`) | z gita |
-
-Dziennik: jeden obiekt JSON na wiersz, bez treści wiadomości (pola `text`, `payload`, `content` itp. są odrzucane).
+Bez `PG_HOST`/`PG_DSN` rdzeń odpowiada tylko na `/api/zdrowie`, a pozostałe trasy zwracają `E_DATABASE_UNAVAILABLE` (503).
+Model: `DANACO_TOO_MODEL_MODE=cli` (proces miejsca `danaco-too/voice`) albo, do prób, `DANACO_TOO_MODEL_COMMAND='["python","tests/integration/mocks/mock_model.py","--name","powitanie"]'`.
 
 ## Testy
 
 ```bash
-tools/ladder.sh fast      # składnia, lint, testy jednostkowe, świeżość kontraktu i tokenów
-tools/ladder.sh full      # + testy integracyjne (atrapy mock-core i mock-model)
+tools/ladder.sh fast          # składnia, lint, testy jednostkowe, świeżość kontraktu i tokenów
+tests/run-integration.sh core # integracyjne z tymczasowym klastrem PostgreSQL (nexus)
+tools/ladder.sh full          # fast + mocki + integracyjne rdzenia
 ```
 
-Atrapy ręcznie: `python tests/integration/mocks/mock_core.py --port 18491`, `python tests/integration/mocks/mock_model.py --name powitanie`.
+Mocki ręcznie: `python tests/integration/mocks/mock_core.py --port 18491`, `python tests/integration/mocks/mock_model.py --name powitanie`.
 
 Przed próbą sprawdź, czy port jest wolny (`ss -ltn 'sport = :18481'`) i po próbie zakończ proces.

@@ -1,0 +1,100 @@
+# services/core — rdzeń Danaco Too
+
+Rdzeń (Python ≥ 3.13, Starlette + uvicorn, `asyncpg`, `pydantic`): rejestr i uwierzytelnienie urządzeń, rozmowy ze strumieniem
+odpowiedzi modelu, kanał zdarzeń WebSocket i SSE, pamięć (PostgreSQL 18 + pgvector), kolejka zadań (`SKIP LOCKED`),
+integracja eksportów decyzji i zleceń, adapter agentów w tle, moduł zasad, dziennik audytowy. Pakiet: `danaco_too` (`src/danaco_too/`).
+Faza C1 planu; stan i dowody: raport C1.
+
+## Uruchomienie
+
+```bash
+tools/setup-venv.sh                                   # .venv z zależnościami (na nexusie: uv, Python 3.13)
+export PYTHONPATH=packages/python:services/core/src   # pakiet kontraktu + rdzeń
+export DANACO_TOO_PG_HOST=/ścieżka/do/gniazda DANACO_TOO_PG_PORT=5432 DANACO_TOO_PG_USER=danaco-too DANACO_TOO_PG_DATABASE=too
+python -m danaco_too.migrate up                       # migracje (idempotentne); status | down
+python -m danaco_too                                  # API + WS na 127.0.0.1:18481
+python -m danaco_too.worker                           # worker kolejki (osobna jednostka)
+python -m danaco_too.retention [--dry-run]            # retencja (jednostka danaco-too-retention, timer 03:30 UTC)
+python -m danaco_too.admin pair | devices | revoke <id> | audit-verify   # konsola lokalna (gniazdo bazy)
+```
+
+Pierwsze urządzenie: `python -m danaco_too.admin pair` wypisuje kod (10 znaków, ważny 10 minut, jednorazowy); Danaco Official
+przepisuje go na urządzenie, które rejestruje się na `POST /api/urzadzenia/rejestracja`. Kolejne kody wystawia zarejestrowane
+urządzenie poziomu `full` (`POST /api/urzadzenia/parowanie`).
+
+## Konfiguracja
+
+Kolejność: wartości domyślne ← plik JSON (`DANACO_TOO_CONFIG`) ← plik `environment.env` (`DANACO_TOO_ENV_FILE`) ← zmienne
+środowiska `DANACO_TOO_<POLE>` (jednostka systemd czyta `environment.env` przez `EnvironmentFile`). Pola: `src/danaco_too/config.py`.
+
+| Zmienna | Znaczenie | Domyślnie |
+|---|---|---|
+| `HOST`, `PORT`, `LOG_LEVEL` | nasłuch i poziom dziennika technicznego | `127.0.0.1`, `18481`, `INFO` |
+| `PG_HOST` / `PG_DSN`, `PG_PORT`, `PG_USER`, `PG_DATABASE` | PostgreSQL przez gniazdo w katalogu projektu (bez TCP); rola mapowana `pg_ident`; hasło tylko `PG_PASSWORD` z pliku 0600 | brak, `5432`, —, `too` |
+| `VECTOR_DIM` | wymiar osadzeń (podstawiany do migracji 0003); zmiana modelu = nowa migracja + ponowne osadzenie | `1024` (bge-m3) |
+| `EMBEDDER`, `EMBEDDING_URL`, `EMBEDDING_MODEL` | `none` (zapas tekstowy) · `hash` (tylko próby) · `http` (lokalna usługa osadzeń) | `none`, —, `bge-m3` |
+| `DEFAULT_AUTONOMY` | domyślny poziom autonomii 0–3 (migracja 0006) | `1` |
+| `DECISIONS_DIR`, `ORDERS_DIR` | eksporty `work-decisions/*.json` i `work-orders/*.json` (tylko odczyt) | `/danaco-server/danaco-cache/system/…` |
+| `SYNC_INTERVAL_S` | pętla obserwatora (decyzje, zlecenia, zadania utknięte); `0` = wyłączona | `5` |
+| `MODEL_MODE`, `MODEL_COMMAND`, `MODEL_PLACE`, `MODEL_TIMEOUT_S` | wariant B: `cli` uruchamia proces miejsca `danaco-too/voice`; `MODEL_COMMAND` (JSON) nadpisuje polecenie (mock-model) | `off`, —, `danaco-too/voice`, `120` |
+| `AGENTS_MODE`, `AGENTS_MODULE_DIR`, `AGENTS_SESSION` | `background` łączy `agenci_w_tle` | `off` |
+| `SIGNATURE_WINDOW_S`, `NONCE_TTL_S`, `PAIRING_TTL_S` | okno czasu podpisu, ważność nonce (≥ 2× okno), ważność kodu | `120`, `300`, `600` |
+| `HEARTBEAT_S`, `REAUTH_INTERVAL_S`, `REAUTH_TIMEOUT_S`, `SUBSCRIBER_QUEUE_LIMIT`, `EVENT_BUFFER` | kanał zdarzeń (ADR-6) | `10`, `900`, `30`, `256`, `2000` |
+| `RETENTION_*_DAYS`, `AUDIT_DIGEST_DIR` | okresy retencji i katalog skrótów dobowych audytu | patrz `config.py` |
+
+## Uwierzytelnienie urządzeń (ADR-12)
+
+Klucz Ed25519 (32 bajty, Base64). Każde żądanie niesie nagłówki `X-Too-Device`, `X-Too-Timestamp` (sekundy Unix, okno ±120 s),
+`X-Too-Nonce` (16–64 znaków `[A-Za-z0-9_-]`, jednorazowy), `X-Too-Signature` (Base64) — podpis nad tekstem (wiersze rozdzielone `\n`):
+`DANACO-TOO-V1`, METODA, cel żądania (ścieżka z zapytaniem dokładnie jak w linii żądania), SHA-256 ciała (hex), czas, nonce, deviceId.
+Rejestracja podpisuje w polu deviceId wartość `register` kluczem z ciała (dowód posiadania). Gniazdo WebSocket: wyzwanie
+`auth.challenge` → odpowiedź `auth.response` (podpis `DANACO-TOO-WS-V1\n<nonce>\n<deviceId>`), ponawiane co 15 minut.
+Odświeżenie klucza: `POST /api/urzadzenia/klucz` z dowodem posiadania nowego klucza (`DANACO-TOO-KEY-V1\n<deviceId>\n<nowy klucz>`).
+Klient referencyjny: `danaco_too.auth.KluczUrzadzenia`.
+
+## Trasy HTTP
+
+Źródłem prawdy jest `contracts/contract.json` (zdarzenia z polem `route`); test `tests/contract/test_trasy_kontrakt.py` kontroluje zgodność.
+
+| Obszar | Trasy |
+|---|---|
+| zdrowie | `GET /api/zdrowie` (bez podpisu) |
+| urządzenia | `POST /api/urzadzenia/rejestracja` (kod + dowód klucza), `POST …/parowanie`, `GET /api/urzadzenia`, `POST …/klucz`, `POST …/{id}/odwolaj` |
+| rozmowy | `POST /api/rozmowy`, `GET /api/rozmowy`, `POST`/`GET /api/rozmowy/{id}/wiadomosci` (`po`, `limit`), `POST /api/polecenia` (koperta `chat.message`, id = klucz idempotencji) |
+| pamięć | `POST /api/pamiec`, `PUT`/`DELETE /api/pamiec/{id}` (`twarde=1` = usunięcie twarde), `GET /api/pamiec/szukaj` (`q`, `limit`, `maxDistance`) |
+| kolejka | `GET`/`POST /api/kolejka`, `POST /api/kolejka/{id}/zatwierdz`, `…/odrzuc` |
+| decyzje, zlecenia | `GET /api/decyzje` (`stan`), `POST /api/decyzje/odswiez`, `POST /api/decyzje/{id}/pokaz-w-sesji`, `GET /api/zlecenia` |
+| agenci | `POST /api/agenci`, `GET /api/agenci/{sesja}/{nr}`, `POST …/wiadomosc`, `POST …/zatrzymaj` |
+| autonomia | `GET /api/autonomia`, `PUT /api/autonomia/{kategoria}` (poziom 3 odrzucany do czasu potwierdzenia biometrycznego) |
+| audyt, stan | `GET /api/audyt` (`limit`, `przed`, `akcja`), `POST /api/audyt/{id}/cofnij`, `GET /api/stan` |
+| zdarzenia | `GET /api/zdarzenia` (SSE; `Last-Event-ID`/`last_event_id`; `tryb=odczyt` kończy po zaległych), `WS /ws` |
+
+Błędy: `{"code": "E_…", "message": "…", "status": "error"}` z kodem HTTP z kontraktu. Komunikaty nie zawierają treści wiadomości.
+
+## Zdarzenia (koperta z kontraktu, `seq` nadaje rdzeń)
+
+Na żywo i do wznowienia: `chat.chunk`, `chat.end`, `error`, `notify.created`, `decisions.pending`, `queue.changed`, `agents.state`,
+`device.registered`. Prywatne (bez `seq`): `auth.challenge`, `stream.ready`, `system.heartbeat`, `system.snapshot`. Wznowienie:
+`lastEventId` w `auth.response` (WS) albo `Last-Event-ID` (SSE); brak ciągłości → `E_RESUME_GAP` + `system.snapshot`. Nadmiar w kolejce
+subskrybenta (256) zamyka gniazdo kodem 4408 — klient wznawia od `lastEventId`.
+
+## Dziennik audytowy
+
+Tabela `audit_log` tylko do dopisywania (wyzwalacze), łańcuch skrótów liczony w bazie, kontrola `audit_log_verify()`. Wpis: aktor
+(`device:<id>`, `admin:<nazwa>`, `system`), płaszczyzna, działanie `obszar.czynnosc`, poziom (read/change/critical), skrót i zredagowane
+parametry (`redact.py`: bez treści i sekretów), skutek (`ok`, `denied:E_…`, `error:E_…`), token cofnięcia. Każda trasa zostawia wpis.
+
+## Testy
+
+```bash
+tools/ladder.sh fast                       # składnia, lint, testy jednostkowe (unittest/pytest), świeżość kontraktu
+tests/run-integration.sh core              # tymczasowy klaster PostgreSQL 18 + pgvector (nexus), JUnit w artifacts/test-runs/core/
+tools/ladder.sh full                       # wszystko razem
+```
+
+## Odstępstwa od ADR i otwarte pozycje
+
+- Sterownik bazy: `asyncpg` (zlecenie C1) zamiast `psycopg 3` z ADR-4. Walidacja żądań: `pydantic` v2 (ADR-5); pakiet kontraktu pozostaje stdlib.
+- Wyszukiwanie semantyczne działa z osadzeniami lokalnymi przez interfejs `Embedder`; prawdziwy model (bge-m3) i brama modelu
+  (proces Code CLI przez `danaco-code-cli-brama`) wymagają dowodu na serwerze z kontem — patrz raport C1.
+- Dziennik audytowy nie ma retencji (nienaruszalny); partycjonowanie i archiwizacja — C1, ciąg dalszy.
