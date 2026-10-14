@@ -1,0 +1,82 @@
+// Klient API rdzenia. Żądania podpisuje i wysyła Rust (polecenie `rdzen_zadanie`).
+import type {
+  AutonomyList,
+  ConversationInfo,
+  ConversationList,
+  DecisionInfo,
+  DecisionList,
+  MessageAccepted,
+  MessageList,
+} from '@danaco-too/contract';
+import { wywolaj } from './most';
+
+export interface WynikHttp {
+  status: number;
+  body: string;
+}
+
+export class BladRdzenia extends Error {
+  constructor(
+    readonly kod: string,
+    komunikat: string,
+    readonly status: number,
+  ) {
+    super(komunikat);
+    this.name = 'BladRdzenia';
+  }
+}
+
+export type Zadanie = (metoda: string, cel: string, cialo?: string) => Promise<WynikHttp>;
+
+const domyslneZadanie: Zadanie = (metoda, cel, cialo) =>
+  wywolaj<WynikHttp>('rdzen_zadanie', { metoda, cel, cialo: cialo ?? null });
+
+/** Zamienia odpowiedź HTTP na obiekt albo BladRdzenia (kształt błędu: {code, message, status:"error"}). */
+export function rozpakuj<T>(w: WynikHttp): T {
+  let dane: unknown = null;
+  try {
+    dane = w.body ? JSON.parse(w.body) : null;
+  } catch {
+    dane = null;
+  }
+  if (w.status >= 400) {
+    const b = (dane ?? {}) as { code?: string; message?: string };
+    throw new BladRdzenia(b.code ?? 'E_HTTP', b.message ?? `Rdzeń odpowiedział kodem ${w.status}`, w.status);
+  }
+  return dane as T;
+}
+
+export class RdzenApi {
+  constructor(private readonly zadanie: Zadanie = domyslneZadanie) {}
+
+  private async wolaj<T>(metoda: string, cel: string, cialo?: unknown): Promise<T> {
+    return rozpakuj<T>(await this.zadanie(metoda, cel, cialo === undefined ? undefined : JSON.stringify(cialo)));
+  }
+
+  rozmowy(): Promise<ConversationList> {
+    return this.wolaj('GET', '/api/rozmowy');
+  }
+  zalozRozmowe(title?: string): Promise<ConversationInfo> {
+    return this.wolaj('POST', '/api/rozmowy', title ? { title } : {});
+  }
+  historia(id: string, po = 0): Promise<MessageList> {
+    return this.wolaj('GET', `/api/rozmowy/${encodeURIComponent(id)}/wiadomosci?po=${po}&limit=100`);
+  }
+  wyslij(id: string, text: string, clientId: string): Promise<MessageAccepted> {
+    return this.wolaj('POST', `/api/rozmowy/${encodeURIComponent(id)}/wiadomosci`, { text, clientId });
+  }
+  decyzje(): Promise<DecisionList> {
+    return this.wolaj('GET', '/api/decyzje?stan=pending');
+  }
+  pokazDecyzjeWSesji(id: string): Promise<unknown> {
+    return this.wolaj('POST', `/api/decyzje/${encodeURIComponent(id)}/pokaz-w-sesji`, {});
+  }
+  autonomia(): Promise<AutonomyList> {
+    return this.wolaj('GET', '/api/autonomia');
+  }
+  zmienAutonomie(kategoria: string, level: number): Promise<unknown> {
+    return this.wolaj('PUT', `/api/autonomia/${encodeURIComponent(kategoria)}`, { level });
+  }
+}
+
+export type { DecisionInfo };
