@@ -1,36 +1,35 @@
 // Historia rozmów: lista z rdzenia (GET /api/rozmowy), otwarcie wybranej rozmowy.
 import { BladRdzenia } from '../core/klient.ts';
-import { dataKrotka, esc, ikona } from './html.ts';
+import { czasWzgledny, esc, ikona, komunikatBledu, stanPusty, stanSzkieletu } from './html.ts';
 import type { Aplikacja } from './typy.ts';
 
 export function montujHistorie(aplikacja: Aplikacja, korzen: HTMLElement): () => void {
   korzen.innerHTML = `
-    <div class="too-nag"><h2>Historia rozmów</h2>
-      <button class="too-btn too-btn--ik too-btn--duch" type="button" data-akcja="odswiez" aria-label="Odśwież listę" title="Odśwież">${ikona('cofnij')}</button>
-      <button class="too-btn too-btn--ik too-btn--duch" type="button" data-akcja="nowa" aria-label="Nowa rozmowa" title="Nowa rozmowa">${ikona('plus')}</button></div>
-    <div class="too-lista-przewijana" id="zawartosc" aria-live="polite" aria-busy="true"></div>`;
+    <div class="too-ekran-glowa"><h2>Historia rozmów</h2><div class="too-ekran-glowa__koniec">
+      <button class="too-btn too-btn--cichy too-btn--maly" type="button" data-akcja="odswiez" aria-label="Odśwież listę">Odśwież</button>
+      <button class="too-btn too-btn--glowny too-btn--maly" type="button" data-akcja="nowa">${ikona('plus', true)}Nowa rozmowa</button></div></div>
+    <div class="app-tresc" id="zawartosc" aria-live="polite" aria-busy="true"></div>`;
   const zawartosc = korzen.querySelector<HTMLElement>('#zawartosc')!;
   let aktywny = true;
 
   async function wczytaj(): Promise<void> {
     zawartosc.setAttribute('aria-busy', 'true');
-    zawartosc.innerHTML = '<div class="too-tresc"><div class="too-szk" style="width:70%"></div><div class="too-szk" style="width:50%"></div><div class="too-szk" style="width:60%"></div></div>';
+    zawartosc.innerHTML = stanSzkieletu();
     try {
       const wynik = await aplikacja.klient.rozmowy(100);
       if (!aktywny) return;
-      if (wynik.items.length === 0) {
-        zawartosc.innerHTML = `<div class="too-tresc"><div class="too-pusty">${ikona('czat')}<b>Brak rozmów</b><span>Zacznij pierwszą rozmowę — pojawi się tutaj.</span><button class="too-btn too-btn--glowny" data-akcja="nowa">Nowa rozmowa</button></div></div>`;
-      } else {
-        zawartosc.innerHTML = `<div class="too-lista" role="list">${wynik.items.map((r) => `
-          <button type="button" class="too-wiersz" role="listitem" data-id="${esc(r.conversationId)}"${aplikacja.rozmowa.rozmowaId === r.conversationId ? ' aria-current="true"' : ''}>
-            <span class="too-ik">${ikona('czat')}</span>
-            <span class="too-wt"><b>${esc(r.title || 'Rozmowa bez tytułu')}</b><small>Ostatnia zmiana: ${esc(dataKrotka(r.updatedAt))}</small></span>
-            ${ikona('prawo', true)}</button>`).join('')}</div>`;
-      }
+      zawartosc.innerHTML = wynik.items.length === 0
+        ? stanPusty('rozmowa', 'Brak rozmów', 'Zacznij pierwszą rozmowę — pojawi się tutaj.')
+        : `<div class="too-karta app-karta-lista"><div class="too-lista" role="list">${wynik.items.map((r) => `
+          <button type="button" class="too-lista__poz app-wiersz" role="listitem" data-id="${esc(r.conversationId)}"${aplikacja.rozmowa.rozmowaId === r.conversationId ? ' aria-current="true"' : ''}>
+            <span class="too-ikona-tlo">${ikona('rozmowa')}</span>
+            <span style="flex:1;min-width:0;text-align:left"><span class="too-lista__tytul app-ucinaj" style="display:block">${esc(r.title || 'Rozmowa bez tytułu')}</span><span class="too-lista__opis">Ostatnia zmiana: ${esc(czasWzgledny(r.updatedAt))}</span></span>
+            ${ikona('strzalka', true)}</button>`).join('')}</div></div>`;
     } catch (blad) {
       if (!aktywny) return;
       const offline = blad instanceof BladRdzenia && blad.offline;
-      zawartosc.innerHTML = `<div class="too-tresc"><div class="too-blad" role="alert">${ikona('uwaga')}<div>${offline ? 'Brak połączenia z rdzeniem' : esc(blad instanceof Error ? blad.message : 'Nie udało się pobrać historii')}<br><span>${offline ? 'Historia pojawi się po powrocie sieci.' : 'Spróbuj ponownie za chwilę.'}</span></div></div><button class="too-btn" data-akcja="odswiez">Spróbuj ponownie</button></div>`;
+      zawartosc.innerHTML = komunikatBledu(offline ? 'Brak połączenia z rdzeniem' : (blad instanceof Error ? blad.message : 'Nie udało się pobrać historii'),
+        offline ? 'Historia pojawi się po powrocie sieci.' : 'Spróbuj ponownie za chwilę.', 'odswiez');
     } finally {
       zawartosc.setAttribute('aria-busy', 'false');
     }

@@ -1,60 +1,58 @@
-// Decyzje i agenci (widok): decyzje oczekujące/rozstrzygnięte z rdzenia, zlecenia agentów w tle. Rozstrzyga Danaco Official w sesji.
+// Decyzje i agenci (makieta too-07): karty decyzji oczekujących/rozstrzygniętych, zlecenia agentów w tle. Rozstrzyga Danaco Official w sesji.
 import type { DecisionInfo, DecisionShown, OrderInfo } from '@danaco-too/contract';
 import { BladRdzenia } from '../core/klient.ts';
-import { dataKrotka, esc, ikona, plakietka } from './html.ts';
+import { dataKrotka, esc, ikona, komunikatBledu, plakietka, stanPusty, stanSzkieletu, usd, type RodzajPlakietki } from './html.ts';
 import type { Aplikacja } from './typy.ts';
 
 type Zakladka = 'oczekujace' | 'rozstrzygniete' | 'agenci';
 
-const STANY_ZLECEN: Record<string, { tekst: string; rodzaj: 'ok' | 'uwaga' | 'info' | '' | 'blad' }> = {
-  running: { tekst: 'Pracuje', rodzaj: 'info' },
+const STANY_ZLECEN: Record<string, { tekst: string; rodzaj: RodzajPlakietki }> = {
+  running: { tekst: 'Pracuje', rodzaj: 'too' },
   queued: { tekst: 'W kolejce', rodzaj: '' },
-  awaiting_decision: { tekst: 'Czeka na decyzję', rodzaj: 'uwaga' },
+  awaiting_decision: { tekst: 'Czeka', rodzaj: 'decyzja' },
   completed: { tekst: 'Zakończone', rodzaj: 'ok' },
   failed: { tekst: 'Błąd', rodzaj: 'blad' },
   cancelled: { tekst: 'Anulowane', rodzaj: '' },
 };
 
-function plakietkaZlecenia(stan: string): string {
-  const opis = STANY_ZLECEN[stan] ?? { tekst: stan, rodzaj: '' as const };
-  const rodzaj = opis.rodzaj === 'blad' ? '' : opis.rodzaj;
-  return opis.rodzaj === 'blad'
-    ? `<span class="too-plak too-plak--blad">${ikona('uwaga')}${esc(opis.tekst)}</span>`
-    : plakietka(rodzaj, '', opis.tekst);
-}
-
 function kartaDecyzji(d: DecisionInfo, pokazano?: DecisionShown): string {
   const oczekuje = d.state === 'pending';
   const meta = [d.account, d.place, d.pointNr ? `punkt ${d.pointNr}` : ''].filter(Boolean).join(' · ');
-  return `<article class="too-karta${oczekuje ? ' too-dec' : ''}" data-decyzja="${esc(d.id)}">
-    <div class="too-rzad too-rzad--r"><h3>${esc(d.title)}</h3>
-      ${oczekuje ? plakietka('', '', 'Oczekuje').replace('too-plak"', 'too-plak too-plak--dec"') : d.state === 'withdrawn' ? plakietka('', '', 'Wycofana') : plakietka('ok', 'ok', 'Rozstrzygnięta')}</div>
-    <p>${esc(d.summary)}</p>
-    <div class="too-rzad"><span class="too-mala">${esc(meta)}${meta ? ' · ' : ''}${esc(dataKrotka(d.firstSeenAt))}</span>
-      ${d.irreversible ? `<span class="too-plak too-plak--blad">${ikona('uwaga')}Nieodwracalna</span>` : ''}</div>
-    ${oczekuje ? `<div class="too-rzad"><button class="too-btn too-btn--decyzja" type="button" data-pokaz="${esc(d.id)}">${ikona('decyzja', true)}Pokaż w sesji</button></div>` : ''}
-    ${pokazano ? `<div class="too-karta" role="status"><h3>Rozstrzygnij w sesji Danaco Official</h3>
-      <p>Decyzje zatwierdza Danaco Official w oknie sesji${pokazano.place ? ` <b>${esc(pokazano.place)}</b>` : ''}. Wpisz tam polecenie:</p>
-      <code class="too-mono too-polecenie" id="polecenie-${esc(d.id)}">${esc(pokazano.instruction)}</code>
-      <div class="too-rzad"><button class="too-btn" type="button" data-kopiuj="polecenie-${esc(d.id)}">${ikona('kopiuj', true)}Kopiuj polecenie</button></div></div>` : ''}
+  return `<article class="too-decyzja${d.irreversible ? ' app-krytyczna' : ''}" data-decyzja="${esc(d.id)}">
+    <div class="too-decyzja__glowa"><div style="flex:1"><div class="too-nadtytul" style="color:${d.irreversible ? 'var(--too-blad)' : 'var(--too-decyzja-tekst)'}">${d.irreversible ? 'Krytyczna' : 'Decyzja'}</div>
+      <div class="too-decyzja__tytul">${esc(d.title)}</div></div>
+      ${oczekuje ? plakietka('decyzja', 'Oczekuje', true) : d.state === 'withdrawn' ? plakietka('', 'Wycofana', true) : plakietka('ok', 'Rozstrzygnięta', true)}</div>
+    <p class="too-decyzja__opis">${esc(d.summary)}</p>
+    <div class="app-meta">${esc(meta)}${meta ? ' · ' : ''}${esc(dataKrotka(d.firstSeenAt))}</div>
+    ${d.irreversible ? `<div class="app-odcisk">${ikona('klodka')}Nieodwracalna — wymaga potwierdzenia na urządzeniu pełnym</div>` : ''}
+    ${oczekuje ? `<div class="too-decyzja__akcje"><button class="too-btn too-btn--decyzja too-btn--maly" type="button" data-pokaz="${esc(d.id)}">${ikona('decyzja', true)}Pokaż w sesji</button></div>` : ''}
+    ${pokazano ? `<div class="too-komunikat" role="status" style="margin-top:12px">${ikona('info')}<div style="flex:1;min-width:0"><div class="too-komunikat__tytul">Rozstrzygnij w sesji Danaco Official</div>
+      <div class="too-komunikat__opis">Decyzje zatwierdza Danaco Official w oknie sesji${pokazano.place ? ` <b>${esc(pokazano.place)}</b>` : ''}. Wpisz tam polecenie:</div>
+      <code class="too-mono app-polecenie" id="polecenie-${esc(d.id)}">${esc(pokazano.instruction)}</code>
+      <button class="too-btn too-btn--wtorny too-btn--maly" type="button" data-kopiuj="polecenie-${esc(d.id)}" style="margin-top:8px">${ikona('kopiuj', true)}Kopiuj polecenie</button></div></div>` : ''}
   </article>`;
 }
 
 function kartaZlecenia(z: OrderInfo): string {
-  return `<article class="too-karta"><div class="too-rzad too-rzad--r"><h3>${ikona('agent', true)} ${esc(z.title || z.id)}</h3>${plakietkaZlecenia(z.state)}</div>
-    <div class="too-met"><span>Rola</span><b>${esc(z.role || '–')}</b></div>
-    ${typeof z.costUsd === 'number' ? `<div class="too-met"><span>Koszt</span><b>${z.costUsd.toFixed(2).replace('.', ',')} USD</b></div>` : ''}</article>`;
+  const stan = STANY_ZLECEN[z.state] ?? { tekst: z.state, rodzaj: '' as RodzajPlakietki };
+  const pracuje = z.state === 'running';
+  return `<article class="app-agent${pracuje ? ' app-agent--pracuje' : ''}"><div class="app-agent__glowa">
+      <span class="too-ikona-tlo ${pracuje ? 'too-ikona-tlo--too' : z.state === 'awaiting_decision' ? 'too-ikona-tlo--decyzja' : ''}">${ikona('agent')}</span>
+      <div style="flex:1;min-width:0"><div class="too-lista__tytul app-ucinaj">${esc(z.title || z.id)}</div><div class="too-lista__opis">${esc(z.role || '–')}</div></div>
+      ${plakietka(stan.rodzaj, stan.tekst)}</div>
+    ${typeof z.costUsd === 'number' ? `<span class="too-num app-meta">Koszt: ${esc(usd(z.costUsd))}</span>` : ''}</article>`;
 }
 
 export function montujDecyzje(aplikacja: Aplikacja, korzen: HTMLElement): () => void {
   korzen.innerHTML = `
-    <div class="too-nag"><h2>Decyzje i agenci</h2>
-      <button class="too-btn too-btn--ik too-btn--duch" type="button" data-akcja="odswiez" aria-label="Odśwież z eksportu sesji" title="Odśwież">${ikona('cofnij')}</button></div>
-    <div class="too-tab" role="tablist" aria-label="Widok">
-      <button role="tab" id="tab-oczekujace" aria-selected="true" aria-controls="panel" data-tab="oczekujace">Oczekujące</button>
-      <button role="tab" id="tab-rozstrzygniete" aria-selected="false" aria-controls="panel" data-tab="rozstrzygniete" tabindex="-1">Rozstrzygnięte</button>
-      <button role="tab" id="tab-agenci" aria-selected="false" aria-controls="panel" data-tab="agenci" tabindex="-1">Agenci</button></div>
-    <div class="too-tresc" id="panel" role="tabpanel" aria-live="polite" aria-busy="true"></div>`;
+    <div class="too-ekran-glowa"><h2>Decyzje i agenci</h2><div class="too-ekran-glowa__koniec">
+      <button class="too-btn too-btn--cichy too-btn--maly" type="button" data-akcja="odswiez" aria-label="Odśwież z eksportu sesji" title="Odśwież z eksportu sesji">Odśwież</button></div></div>
+    <div class="app-tresc">
+      <div class="too-zakladki" role="tablist" aria-label="Widok">
+        <button role="tab" id="tab-oczekujace" aria-selected="true" aria-pressed="true" data-tab="oczekujace">Oczekujące</button>
+        <button role="tab" id="tab-rozstrzygniete" aria-selected="false" aria-pressed="false" data-tab="rozstrzygniete" tabindex="-1">Rozstrzygnięte</button>
+        <button role="tab" id="tab-agenci" aria-selected="false" aria-pressed="false" data-tab="agenci" tabindex="-1">Agenci</button></div>
+      <div id="panel" role="tabpanel" aria-live="polite" aria-busy="true" class="app-stos"></div></div>`;
   const panel = korzen.querySelector<HTMLElement>('#panel')!;
   let zakladka: Zakladka = 'oczekujace';
   let decyzje: DecisionInfo[] = [];
@@ -66,19 +64,20 @@ export function montujDecyzje(aplikacja: Aplikacja, korzen: HTMLElement): () => 
     if (!aktywny) return;
     if (zakladka === 'agenci') {
       panel.innerHTML = zlecenia.length === 0
-        ? `<div class="too-pusty">${ikona('agent')}<b>Brak zleceń agentów</b><span>Gdy agenci w tle dostaną zadania, pojawią się tutaj.</span></div>`
+        ? stanPusty('agent', 'Brak zleceń agentów', 'Gdy agenci w tle dostaną zadania, pojawią się tutaj.')
         : zlecenia.map(kartaZlecenia).join('');
       return;
     }
     const lista = decyzje.filter((d) => (zakladka === 'oczekujace' ? d.state === 'pending' : d.state !== 'pending'));
     panel.innerHTML = lista.length === 0
-      ? `<div class="too-pusty">${ikona('decyzja')}<b>${zakladka === 'oczekujace' ? 'Brak decyzji do podjęcia' : 'Brak rozstrzygniętych decyzji'}</b><span>${zakladka === 'oczekujace' ? 'Nowe decyzje z sesji administracyjnych pojawią się tutaj i w powiadomieniu.' : 'Historia pojawi się po pierwszych rozstrzygnięciach.'}</span></div>`
+      ? stanPusty('decyzja', zakladka === 'oczekujace' ? 'Brak decyzji do podjęcia' : 'Brak rozstrzygniętych decyzji',
+        zakladka === 'oczekujace' ? 'Nowe decyzje z sesji administracyjnych pojawią się tutaj i w powiadomieniu.' : 'Historia pojawi się po pierwszych rozstrzygnięciach.')
       : lista.map((d) => kartaDecyzji(d, pokazane.get(d.id))).join('');
   }
 
   async function wczytaj(odswiez = false): Promise<void> {
     panel.setAttribute('aria-busy', 'true');
-    panel.innerHTML = '<div class="too-szk" style="width:70%"></div><div class="too-szk" style="width:50%"></div><div class="too-szk" style="width:60%"></div>';
+    panel.innerHTML = stanSzkieletu();
     try {
       const [d, z] = await Promise.all([odswiez ? aplikacja.klient.odswiezDecyzje() : aplikacja.klient.decyzje(), aplikacja.klient.zlecenia()]);
       decyzje = d.items;
@@ -86,7 +85,8 @@ export function montujDecyzje(aplikacja: Aplikacja, korzen: HTMLElement): () => 
       rysuj();
     } catch (blad) {
       const offline = blad instanceof BladRdzenia && blad.offline;
-      panel.innerHTML = `<div class="too-blad" role="alert">${ikona('uwaga')}<div>${offline ? 'Brak połączenia z rdzeniem' : esc(blad instanceof Error ? blad.message : 'Nie udało się pobrać decyzji')}<br><span>${offline ? 'Dane pojawią się po powrocie sieci.' : 'Spróbuj ponownie za chwilę.'}</span></div></div><div><button class="too-btn" data-akcja="odswiez">Spróbuj ponownie</button></div>`;
+      panel.innerHTML = komunikatBledu(offline ? 'Brak połączenia z rdzeniem' : (blad instanceof Error ? blad.message : 'Nie udało się pobrać decyzji'),
+        offline ? 'Dane pojawią się po powrocie sieci.' : 'Spróbuj ponownie za chwilę.', 'odswiez');
     } finally {
       panel.setAttribute('aria-busy', 'false');
     }
@@ -100,6 +100,7 @@ export function montujDecyzje(aplikacja: Aplikacja, korzen: HTMLElement): () => 
       for (const t of korzen.querySelectorAll<HTMLElement>('[role=tab]')) {
         const wybrana = t === tab;
         t.setAttribute('aria-selected', String(wybrana));
+        t.setAttribute('aria-pressed', String(wybrana));
         t.tabIndex = wybrana ? 0 : -1;
       }
       rysuj();

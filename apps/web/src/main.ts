@@ -1,11 +1,12 @@
 // Punkt wejścia klienta webowego Danaco Too.
-import "./styles/tokeny-nexus.css";
-import "./styles/wyglad.css";
+import './styles/too.css';
+import './styles/zestaw.css';
+import './styles/aplikacja.css';
 import { AplikacjaToo } from './ui/app.ts';
 import { zarejestrujKomponenty } from './ui/html.ts';
-import { ustawMotyw, wczytajMotyw } from './ui/motyw.ts';
+import { zastosujWyglad } from './ui/motyw.ts';
 
-ustawMotyw(wczytajMotyw());
+zastosujWyglad();
 zarejestrujKomponenty();
 const korzen = document.getElementById('aplikacja');
 if (!korzen) throw new Error('Brak elementu #aplikacja');

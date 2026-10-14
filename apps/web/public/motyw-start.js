@@ -1,9 +1,9 @@
-/* Ustawia motyw przed pierwszym malowaniem (bez błysku jasnego tła). */
+/* Ustawia motyw i rozmiar tekstu przed pierwszym malowaniem (bez błysku jasnego tła). Domyślnie ciemny. */
 (function () {
-  var motyw = null;
-  try { motyw = localStorage.getItem('too-motyw'); } catch (e) { /* brak magazynu */ }
-  if (motyw !== 'light' && motyw !== 'dark') {
-    motyw = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  }
+  var wybor = null;
+  try { wybor = localStorage.getItem('too-motyw'); } catch (e) { /* brak magazynu */ }
+  var motyw = 'dark';
+  if (wybor === 'light') motyw = 'light';
+  else if (wybor === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) motyw = 'light';
   document.documentElement.setAttribute('data-theme', motyw);
 })();

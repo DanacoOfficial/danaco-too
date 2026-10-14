@@ -1,20 +1,27 @@
 // Wspólne typy interfejsu: kontekst aplikacji udostępniany ekranom.
-import type { Envelope, SystemSnapshot } from '@danaco-too/contract';
+import type { ConversationInfo, Envelope, SystemSnapshot } from '@danaco-too/contract';
 import type { KlientRdzenia } from '../core/klient.ts';
 import type { Tozsamosc } from '../core/magazyn.ts';
 import type { StanRozmowy } from '../core/rozmowa.ts';
 
 export type StanPolaczenia = 'laczenie' | 'ok' | 'offline';
-export type NazwaEkranu = 'rozmowa' | 'historia' | 'decyzje' | 'dziennik' | 'aplikacje' | 'ustawienia';
+export type Transport = 'ws' | 'sse' | null;
+export type NazwaEkranu =
+  | 'rozmowa' | 'historia' | 'kontekst' | 'decyzje' | 'wiadomosci' | 'pamiec' | 'dziennik' | 'aplikacje' | 'ustawienia' | 'wiecej';
 
 export interface Aplikacja {
   readonly klient: KlientRdzenia;
   tozsamosc: Tozsamosc | null;
   polaczenie: StanPolaczenia;
+  /** Kanał zdarzeń w użyciu: WebSocket (główny) albo SSE (zapas). */
+  transport: Transport;
   migawka: SystemSnapshot | null;
   rozmowa: StanRozmowy;
-  /** Przejście do ekranu (zmienia hash adresu). */
-  idz(ekran: NazwaEkranu): void;
+  wersjaRdzenia: string;
+  pierwszaDecyzja: { id: string; title: string } | null;
+  ostatnieRozmowy: ConversationInfo[];
+  /** Przejście do ekranu (zmienia hash adresu); `podsciezka` dla ustawień, np. „dostepy”. */
+  idz(ekran: NazwaEkranu, podsciezka?: string): void;
   toast(tekst: string, rodzaj?: 'info' | 'blad'): void;
   /** Nasłuch kopert ze strumienia zdarzeń; zwraca funkcję wypisującą. */
   nasluchuj(funkcja: (koperta: Envelope) => void): () => void;
@@ -34,4 +41,4 @@ export interface Aplikacja {
 }
 
 export type Odmontuj = () => void;
-export type MontujEkran = (aplikacja: Aplikacja, korzen: HTMLElement) => Odmontuj | void;
+export type MontujEkran = (aplikacja: Aplikacja, korzen: HTMLElement, podsciezka: string) => Odmontuj | void;

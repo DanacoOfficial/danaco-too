@@ -1,0 +1,107 @@
+// Kanał główny zdarzeń: WebSocket /ws (ADR-6, ADR-12). Po otwarciu rdzeń wysyła `auth.challenge`; klient odpowiada `auth.response`
+// (podpis Ed25519 nad nonce i deviceId, opcjonalnie lastEventId). Wyzwanie wraca co 15 minut — odpowiadamy na każde.
+import type { Envelope } from '@danaco-too/contract';
+import { losowyId } from './kodowanie.ts';
+import { podpisz, tekstWyzwania } from './podpis.ts';
+
+/** Minimalny interfejs gniazda (przeglądarkowy WebSocket albo atrapa w testach). */
+export interface GniazdoWs {
+  onopen: ((z: unknown) => void) | null;
+  onmessage: ((z: { data: unknown }) => void) | null;
+  onerror: ((z: unknown) => void) | null;
+  onclose: ((z: { code: number; reason?: string }) => void) | null;
+  send(dane: string): void;
+  close(kod?: number): void;
+}
+
+export type FabrykaGniazda = (adres: string) => GniazdoWs;
+
+export interface OpcjeKanaluWs {
+  adres: string;
+  deviceId: string;
+  prywatny: CryptoKey;
+  ostatnieId: number | null;
+  fabryka?: FabrykaGniazda;
+  /** Wywoływane przy każdej kopercie (także heartbeat, auth.challenge) — do watchdogu aktywności. */
+  naAktywnosc?: () => void;
+}
+
+export class BladKanaluWs extends Error {
+  /** Prawda, gdy gniazdo nie dotarło do stream.ready (kanał niedostępny → zapas SSE). */
+  readonly przedGotowoscia: boolean;
+  readonly kod: number;
+  constructor(komunikat: string, przedGotowoscia: boolean, kod: number) {
+    super(komunikat);
+    this.name = 'BladKanaluWs';
+    this.przedGotowoscia = przedGotowoscia;
+    this.kod = kod;
+  }
+}
+
+export function adresWs(lokalizacja: { protocol: string; host: string }): string {
+  return `${lokalizacja.protocol === 'https:' ? 'wss' : 'ws'}://${lokalizacja.host}/ws`;
+}
+
+export function kopertaOdpowiedzi(deviceId: string, podpis: string, ostatnieId: number | null): Envelope {
+  const ladunek: Record<string, unknown> = { deviceId, signature: podpis };
+  if (ostatnieId !== null) ladunek['lastEventId'] = ostatnieId;
+  return { type: 'auth.response', id: losowyId(), sessionId: 'system', payload: ladunek as Envelope['payload'], status: 'ok', timestamp: new Date().toISOString() } as Envelope;
+}
+
+/**
+ * Otwiera kanał i działa do zamknięcia gniazda. `naZdarzenie` dostaje koperty biznesowe (bez auth.challenge i heartbeat).
+ * Zwraca normalnie po zamknięciu przez serwer lub sygnał; błąd BladKanaluWs, gdy gniazdo padło.
+ */
+export function uruchomKanalWs(opcje: OpcjeKanaluWs, naZdarzenie: (k: Envelope) => void, sygnal: AbortSignal, naGotowe?: () => void): Promise<void> {
+  const fabryka = opcje.fabryka ?? ((adres: string) => new WebSocket(adres) as unknown as GniazdoWs);
+  return new Promise<void>((rozwiaz, odrzuc) => {
+    if (sygnal.aborted) { rozwiaz(); return; }
+    let gniazdo: GniazdoWs;
+    try {
+      gniazdo = fabryka(opcje.adres);
+    } catch {
+      odrzuc(new BladKanaluWs('Nie można otworzyć gniazda WebSocket.', true, 0));
+      return;
+    }
+    let gotowe = false;
+    let pierwszeWyzwanie = true;
+    let zakonczone = false;
+    const zakoncz = (blad?: BladKanaluWs): void => {
+      if (zakonczone) return;
+      zakonczone = true;
+      sygnal.removeEventListener('abort', przerwanie);
+      if (blad) odrzuc(blad); else rozwiaz();
+    };
+    const przerwanie = (): void => { try { gniazdo.close(1000); } catch { /* już zamknięte */ } zakoncz(); };
+    sygnal.addEventListener('abort', przerwanie, { once: true });
+
+    gniazdo.onerror = () => { /* szczegóły w onclose */ };
+    gniazdo.onclose = (z) => {
+      if (sygnal.aborted) { zakoncz(); return; }
+      if (z.code === 4401 || z.code === 4403) { zakoncz(new BladKanaluWs(z.code === 4403 ? 'Urządzenie odwołane.' : 'Wyzwanie odrzucone.', !gotowe, z.code)); return; }
+      if (!gotowe) { zakoncz(new BladKanaluWs('Kanał WebSocket zamknięty przed gotowością.', true, z.code)); return; }
+      zakoncz(new BladKanaluWs('Kanał WebSocket zamknięty.', false, z.code));
+    };
+    gniazdo.onmessage = (z) => {
+      opcje.naAktywnosc?.();
+      let koperta: Envelope;
+      try {
+        koperta = JSON.parse(String(z.data)) as Envelope;
+      } catch {
+        return;
+      }
+      if (koperta.type === 'auth.challenge') {
+        const nonce = String((koperta.payload as Record<string, unknown>)['nonce'] ?? '');
+        const lastId = pierwszeWyzwanie ? opcje.ostatnieId : null;
+        pierwszeWyzwanie = false;
+        void podpisz(opcje.prywatny, tekstWyzwania(nonce, opcje.deviceId))
+          .then((podpis) => { if (!zakonczone) gniazdo.send(JSON.stringify(kopertaOdpowiedzi(opcje.deviceId, podpis, lastId))); })
+          .catch(() => zakoncz(new BladKanaluWs('Nie można podpisać wyzwania.', !gotowe, 0)));
+        return;
+      }
+      if (koperta.type === 'system.heartbeat') return;
+      if (koperta.type === 'stream.ready' && !gotowe) { gotowe = true; naGotowe?.(); }
+      naZdarzenie(koperta);
+    };
+  });
+}

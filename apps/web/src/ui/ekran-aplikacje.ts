@@ -1,5 +1,5 @@
 // Aplikacje: wersje testowe do pobrania (Android, Windows, rozszerzenie przeglądarki) z /releases/latest.json.
-import { esc, ikona } from './html.ts';
+import { esc, ikona, komunikatBledu, plakietka, stanPusty, stanSzkieletu } from './html.ts';
 import type { Aplikacja } from './typy.ts';
 
 export interface PlikWydania {
@@ -37,8 +37,8 @@ export function poprawnaListaWydan(dane: unknown): PlikWydania[] {
 
 export function montujAplikacje(_aplikacja: Aplikacja, korzen: HTMLElement): () => void {
   korzen.innerHTML = `
-    <div class="too-nag"><h2>Aplikacje</h2></div>
-    <div class="too-tresc" id="aplikacje" aria-live="polite" aria-busy="true"><div class="too-szk" style="width:60%"></div><div class="too-szk" style="width:45%"></div></div>`;
+    <div class="too-ekran-glowa"><h2>Aplikacje</h2></div>
+    <div class="app-tresc" id="aplikacje" aria-live="polite" aria-busy="true">${stanSzkieletu()}</div>`;
   const kontener = korzen.querySelector<HTMLElement>('#aplikacje')!;
   let aktywny = true;
   async function wczytaj(): Promise<void> {
@@ -48,17 +48,18 @@ export function montujAplikacje(_aplikacja: Aplikacja, korzen: HTMLElement): () 
       const pliki = poprawnaListaWydan(await odp.json());
       if (!aktywny) return;
       kontener.innerHTML = pliki.length === 0
-        ? `<div class="too-pusty">${ikona('pobierz')}<b>Brak wersji testowych</b><span>Wersje testowe pojawią się tutaj po opublikowaniu.</span></div>`
-        : `<p class="too-mala">Wersje testowe — mogą zawierać błędy. Pobieranie z tego samego serwera co aplikacja.</p>${pliki.map((p) => `
-          <article class="too-karta"><div class="too-rzad too-rzad--r"><h3>${ikona('pobierz', true)} ${esc(p.nazwa)}</h3><span class="too-plak too-plak--info">${esc(p.wersja)}</span></div>
-            <p>${esc(opisPliku(p))}</p>
-            <div class="too-rzad"><a class="too-btn too-btn--glowny" href="/releases/${encodeURIComponent(p.plik)}" download>${ikona('pobierz', true)}Pobierz${p.rozmiar ? ` (${esc(formatRozmiaru(p.rozmiar))})` : ''}</a>
-              <span class="too-mala too-mono">${esc(p.plik)}</span></div>
-            ${p.sha256 ? `<small>SHA-256: <span class="too-mono">${esc(p.sha256)}</span></small>` : ''}</article>`).join('')}`;
+        ? stanPusty('start', 'Brak wersji testowych', 'Wersje testowe pojawią się tutaj po opublikowaniu.')
+        : `<p class="app-pomoc">Wersje testowe — mogą zawierać błędy. Pobieranie z tego samego serwera co aplikacja.</p><div class="too-siatka">${pliki.map((p) => `
+          <article class="too-karta app-karta-wydania"><div class="app-rzad"><h3>${esc(p.nazwa)}</h3>${plakietka('akcent', p.wersja, true)}</div>
+            <p class="app-pomoc">${esc(opisPliku(p))}</p>
+            <div class="app-rzad"><a class="too-btn too-btn--glowny too-btn--maly" href="/releases/${encodeURIComponent(p.plik)}" download>${ikona('start', true)}Pobierz${p.rozmiar ? ` (${esc(formatRozmiaru(p.rozmiar))})` : ''}</a>
+              <span class="too-mono app-ucinaj">${esc(p.plik)}</span></div>
+            ${p.sha256 ? `<small class="app-pomoc">SHA-256: <span class="too-mono">${esc(p.sha256)}</span></small>` : ''}</article>`).join('')}</div>`;
     } catch (blad) {
       if (!aktywny) return;
       const brak = blad instanceof Error && blad.message === 'brak';
-      kontener.innerHTML = `<div class="too-pusty">${ikona('pobierz')}<b>${brak ? 'Brak opublikowanych wersji' : 'Nie udało się pobrać listy'}</b><span>${brak ? 'Wersje testowe nie zostały jeszcze opublikowane.' : 'Sprawdź połączenie i spróbuj ponownie.'}</span><button class="too-btn" type="button" data-akcja="ponow">Spróbuj ponownie</button></div>`;
+      kontener.innerHTML = komunikatBledu(brak ? 'Brak opublikowanych wersji' : 'Nie udało się pobrać listy',
+        brak ? 'Wersje testowe nie zostały jeszcze opublikowane.' : 'Sprawdź połączenie i spróbuj ponownie.', 'ponow');
     } finally {
       kontener.setAttribute('aria-busy', 'false');
     }

@@ -80,3 +80,42 @@ export async function naglowkiPodpisu(
 }
 
 export { naHex };
+
+// --- Potwierdzenie działania krytycznego (docs/design/dostepy.md §3) ---
+
+export const PREFIKS_POTWIERDZENIA = 'DANACO-TOO-CONFIRM-V1';
+export type MetodaPotwierdzenia = 'biometric' | 'device_password';
+
+/** Kanoniczny JSON: klucze posortowane, bez spacji, UTF-8 bez ucieczki znaków spoza ASCII (jak rdzeń: sort_keys, ensure_ascii=False). */
+export function kanonicznyJson(wartosc: unknown): string {
+  if (Array.isArray(wartosc)) return `[${wartosc.map(kanonicznyJson).join(',')}]`;
+  if (wartosc !== null && typeof wartosc === 'object') {
+    const obiekt = wartosc as Record<string, unknown>;
+    const pola = Object.keys(obiekt).filter((k) => obiekt[k] !== undefined).sort();
+    return `{${pola.map((k) => `${JSON.stringify(k)}:${kanonicznyJson(obiekt[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(wartosc) ?? 'null';
+}
+
+export function tekstPotwierdzenia(deviceId: string, akcja: string, skrotCiala: string, czas: number): string {
+  return [PREFIKS_POTWIERDZENIA, deviceId, akcja, skrotCiala, String(czas)].join('\n');
+}
+
+export interface Potwierdzenie {
+  method: MetodaPotwierdzenia;
+  signedAt: number;
+  signature: string;
+}
+
+/** Składa pole `confirmation`: podpis kluczem urządzenia nad działaniem i skrótem ciała bez tego pola. */
+export async function zlozPotwierdzenie(
+  prywatny: CryptoKey,
+  deviceId: string,
+  akcja: string,
+  cialoBezPotwierdzenia: Record<string, unknown>,
+  metoda: MetodaPotwierdzenia,
+  czas: number = Math.floor(Date.now() / 1000),
+): Promise<Potwierdzenie> {
+  const skrot = await sha256Hex(kanonicznyJson(cialoBezPotwierdzenia));
+  return { method: metoda, signedAt: czas, signature: await podpisz(prywatny, tekstPotwierdzenia(deviceId, akcja, skrot, czas)) };
+}

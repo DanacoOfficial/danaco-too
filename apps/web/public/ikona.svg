@@ -1,118 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="780" viewBox="0 0 1200 780" role="img" aria-labelledby="t d" font-family="Manrope, 'Segoe UI', Roboto, system-ui, sans-serif">
-<title id="t">Danaco Too — ikona aplikacji</title>
-<desc id="d">Znak: dwa „o” — pełne (Danaco Official) i obrys (asystent) — z żółtym punktem styku (zatwierdzenie). Warstwy adaptacyjne Androida 108 dp, maski, rozmiary i ikona statusu.</desc>
-<defs>
-  <!-- siatka 108 dp; strefa bezpieczna: koło o średnicy 66 dp; widoczny obszar 72×72 dp -->
-  <rect id="tlo" width="108" height="108" fill="#22325C"/>
-  <g id="pp">
-    <circle cx="39" cy="54" r="15" fill="#F6F3EC"/>
-    <circle cx="69" cy="54" r="13.5" fill="none" stroke="#1AB4EA" stroke-width="5"/>
-    <circle cx="54" cy="54" r="5.5" fill="#FDD000"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="t">
+  <title id="t">Danaco Too — sygnet (ikona aplikacji, ciemne tło)</title>
+  <defs>
+    <linearGradient id="zorza" x1="160" y1="864" x2="864" y2="160" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8A72FE"/>
+      <stop offset=".55" stop-color="#3BA7FF"/>
+      <stop offset="1" stop-color="#2EE6C8"/>
+    </linearGradient>
+    <linearGradient id="kafel" x1="0" y1="0" x2="0" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1F2230"/>
+      <stop offset="1" stop-color="#0D0F17"/>
+    </linearGradient>
+    <radialGradient id="poswiata" cx="512" cy="560" r="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7B5CFF" stop-opacity=".38"/>
+      <stop offset="1" stop-color="#7B5CFF" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="blask" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="26"/>
+    </filter>
+  </defs>
+  <path d="M512 0C860 0 1024 164 1024 512S860 1024 512 1024 0 860 0 512 164 0 512 0Z" fill="url(#kafel)"/>
+  <path d="M512 0C860 0 1024 164 1024 512S860 1024 512 1024 0 860 0 512 164 0 512 0Z" fill="url(#poswiata)"/>
+  <path d="M512 2C858 2 1022 166 1022 512S858 1022 512 1022 2 858 2 512 166 2 512 2Z" fill="none" stroke="#FFFFFF" stroke-opacity=".10" stroke-width="4"/>
+  <g filter="url(#blask)" opacity=".55">
+    <path d="M752 512A240 240 0 1 1 512 272" fill="none" stroke="url(#zorza)" stroke-width="100" stroke-linecap="round"/>
   </g>
-  <g id="mono" fill="#18233B">
-    <circle cx="39" cy="54" r="15"/>
-    <circle cx="69" cy="54" r="13.5" fill="none" stroke="#18233B" stroke-width="5"/>
-    <circle cx="54" cy="54" r="5.5"/>
-  </g>
-  <!-- wariant uproszczony do 32 px: grubsze kształty -->
-  <g id="prosty">
-    <circle cx="36" cy="54" r="19" fill="#F6F3EC"/>
-    <circle cx="72" cy="54" r="16" fill="none" stroke="#1AB4EA" stroke-width="8"/>
-    <circle cx="54" cy="54" r="7" fill="#FDD000"/>
-  </g>
-  <clipPath id="kolo"><circle cx="54" cy="54" r="54"/></clipPath>
-  <clipPath id="kwadrat"><rect width="108" height="108" rx="27"/></clipPath>
-  <clipPath id="gniazdo"><path d="M54 0C94 0 108 14 108 54S94 108 54 108 0 94 0 54 14 0 54 0z"/></clipPath>
-  <clipPath id="master"><rect width="108" height="108" rx="24"/></clipPath>
-  <g id="siatka" fill="none" stroke="#18233B" stroke-opacity=".35" stroke-width=".5">
-    <path d="M18 18H90V90H18Z" stroke-dasharray="2 1.5"/>
-    <circle cx="54" cy="54" r="33" stroke-dasharray="2 1.5"/>
-    <path d="M54 0V108M0 54H108" stroke-opacity=".2"/>
-  </g>
-  <symbol id="status" viewBox="0 0 24 24"><circle cx="8" cy="12" r="5" fill="#fff"/><circle cx="16" cy="12" r="4" fill="none" stroke="#fff" stroke-width="2"/></symbol>
-</defs>
-<rect width="1200" height="780" fill="#F6F3EC"/>
-<text x="40" y="44" font-size="26" font-weight="800" fill="#18233B">Danaco Too — ikona aplikacji</text>
-<text x="40" y="66" font-size="14" fill="#566071">Idea: dwa „o” z nazwy — pełne (Danaco Official) i obrys (asystent); żółty punkt styku = zatwierdzenie jednym dotknięciem.</text>
-
-<!-- 1. ikona główna 1024 (pokazana 240 px) -->
-<g transform="translate(40 92)">
-  <svg width="240" height="240" viewBox="0 0 108 108"><g clip-path="url(#master)"><use href="#tlo"/><use href="#pp"/></g></svg>
-  <text y="268" font-size="14" font-weight="700" fill="#18233B">Ikona 1024 px (sklep, rozszerzenie 128)</text>
-  <text y="288" font-size="12" fill="#566071">promień narożnika 22 %, bez cienia</text>
-</g>
-
-<!-- 2. warstwy adaptacyjne -->
-<g transform="translate(330 92)">
-  <svg width="200" height="200" viewBox="0 0 108 108"><use href="#tlo"/><use href="#siatka" stroke="#F6F3EC"/></svg>
-  <text y="224" font-size="14" font-weight="700" fill="#18233B">background</text>
-  <text y="242" font-size="12" fill="#566071">108 dp, pełne pole #22325C</text>
-</g>
-<g transform="translate(550 92)">
-  <svg width="200" height="200" viewBox="0 0 108 108"><rect width="108" height="108" fill="#E5E0D2"/><use href="#pp"/><use href="#siatka"/></svg>
-  <text y="224" font-size="14" font-weight="700" fill="#18233B">foreground</text>
-  <text y="242" font-size="12" fill="#566071">strefa bezpieczna Ø 66 dp</text>
-</g>
-<g transform="translate(770 92)">
-  <svg width="200" height="200" viewBox="0 0 108 108"><rect width="108" height="108" fill="#E5E0D2"/><use href="#mono"/><use href="#siatka"/></svg>
-  <text y="224" font-size="14" font-weight="700" fill="#18233B">monochrome</text>
-  <text y="242" font-size="12" fill="#566071">jeden kolor, tintowany przez system</text>
-</g>
-
-<!-- 3. maski -->
-<g transform="translate(330 372)">
-  <svg width="110" height="110" viewBox="0 0 108 108"><g clip-path="url(#kolo)"><use href="#tlo"/><use href="#pp"/></g></svg>
-  <text y="134" font-size="12" fill="#566071">koło</text>
-</g>
-<g transform="translate(460 372)">
-  <svg width="110" height="110" viewBox="0 0 108 108"><g clip-path="url(#kwadrat)"><use href="#tlo"/><use href="#pp"/></g></svg>
-  <text y="134" font-size="12" fill="#566071">zaokrąglony kwadrat</text>
-</g>
-<g transform="translate(590 372)">
-  <svg width="110" height="110" viewBox="0 0 108 108"><g clip-path="url(#gniazdo)"><use href="#tlo"/><use href="#pp"/></g></svg>
-  <text y="134" font-size="12" fill="#566071">gniazdo (squircle)</text>
-</g>
-
-<!-- 4. rozmiary -->
-<g transform="translate(790 372)">
-  <svg width="96" height="96" viewBox="0 0 108 108"><g clip-path="url(#master)"><use href="#tlo"/><use href="#pp"/></g></svg>
-  <svg x="116" y="48" width="48" height="48" viewBox="0 0 108 108"><g clip-path="url(#master)"><use href="#tlo"/><use href="#prosty"/></g></svg>
-  <svg x="176" y="64" width="32" height="32" viewBox="0 0 108 108"><g clip-path="url(#master)"><use href="#tlo"/><use href="#prosty"/></g></svg>
-  <svg x="220" y="72" width="24" height="24" viewBox="0 0 108 108"><g clip-path="url(#master)"><use href="#tlo"/><use href="#prosty"/></g></svg>
-  <svg x="256" y="80" width="16" height="16" viewBox="0 0 108 108"><g clip-path="url(#master)"><use href="#tlo"/><use href="#prosty"/></g></svg>
-  <text y="134" font-size="12" fill="#566071">96 · 48 · 32 · 24 · 16 px — od 48 px wariant uproszczony</text>
-</g>
-
-<!-- 5. ikona statusu -->
-<g transform="translate(40 460)">
-  <rect width="260" height="48" rx="8" fill="#18233B"/>
-  <svg x="16" y="12" width="24" height="24" viewBox="0 0 24 24"><use href="#status"/></svg>
-  <svg x="52" y="12" width="24" height="24" viewBox="0 0 24 24" opacity=".6"><rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="#fff" stroke-width="1.75"/></svg>
-  <text x="96" y="30" font-size="12" fill="#CAD2DD">09:41 · pasek statusu</text>
-  <text y="72" font-size="14" font-weight="700" fill="#18233B">Ikona statusu 24 dp (monochrom, przezroczystość)</text>
-  <text y="90" font-size="12" fill="#566071">disk + obrys; bez punktu żółtego; res/drawable/ic_stat_too.xml</text>
-</g>
-
-<!-- 6. rozszerzenie i .ico -->
-<g transform="translate(40 580)">
-  <svg width="128" height="128" viewBox="0 0 108 108"><g clip-path="url(#master)"><use href="#tlo"/><use href="#pp"/></g></svg>
-  <svg x="152" y="80" width="48" height="48" viewBox="0 0 108 108"><g clip-path="url(#master)"><use href="#tlo"/><use href="#prosty"/></g></svg>
-  <svg x="224" y="96" width="32" height="32" viewBox="0 0 108 108"><g clip-path="url(#master)"><use href="#tlo"/><use href="#prosty"/></g></svg>
-  <svg x="280" y="112" width="16" height="16" viewBox="0 0 108 108"><g clip-path="url(#master)"><use href="#tlo"/><use href="#prosty"/></g></svg>
-  <text y="156" font-size="14" font-weight="700" fill="#18233B">Rozszerzenie 128 · 48 · 32 · 16 px</text>
-  <text y="174" font-size="12" fill="#566071">.ico Windows: 16, 24, 32, 48, 64, 128, 256 (PNG w ICO)</text>
-</g>
-
-<!-- 7. znak słowny -->
-<g transform="translate(560 600)">
-  <svg width="96" height="96" viewBox="0 0 108 108"><g clip-path="url(#master)"><use href="#tlo"/><use href="#pp"/></g></svg>
-  <text x="116" y="62" font-size="48" font-weight="800" fill="#18233B" letter-spacing="-1">Danaco <tspan fill="#0A6486">Too</tspan></text>
-  <text x="116" y="88" font-size="14" fill="#566071">Manrope 800 · pole ochronne = średnica małego „o” · min. 16 px bez nazwy</text>
-</g>
-<g transform="translate(560 720)">
-  <rect width="640" height="36" fill="#18233B" rx="8"/>
-  <svg x="12" y="6" width="24" height="24" viewBox="0 0 108 108"><g clip-path="url(#master)"><use href="#tlo"/><use href="#prosty"/></g></svg>
-  <text x="48" y="24" font-size="16" font-weight="800" fill="#F6F3EC">Danaco <tspan fill="#1AB4EA">Too</tspan></text>
-  <text x="200" y="24" font-size="12" fill="#CAD2DD">wariant na ciemnym: „Too” w cyjanie #1AB4EA (7,6 : 1 na #0E1524)</text>
-</g>
+  <path d="M752 512A240 240 0 1 1 512 272" fill="none" stroke="url(#zorza)" stroke-width="100" stroke-linecap="round"/>
+  <circle cx="682" cy="342" r="62" fill="#2EE6C8"/>
 </svg>

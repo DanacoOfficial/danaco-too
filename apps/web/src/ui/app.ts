@@ -1,5 +1,5 @@
-// Powłoka aplikacji: stan, połączenie ze strumieniem zdarzeń, nawigacja i układ okna (wg makiety too-02).
-import type { ChatChunk, ChatEnd, Envelope, SystemSnapshot } from '@danaco-too/contract';
+// Powłoka aplikacji: stan, kanał zdarzeń (WebSocket główny, SSE zapas), nawigacja i układ okna (wg makiet too-02, too-05, too-07).
+import type { ChatChunk, ChatEnd, ConversationInfo, Envelope, SystemSnapshot } from '@danaco-too/contract';
 import { BladRdzenia, KlientRdzenia } from '../core/klient.ts';
 import { MagazynIndexedDb, type Magazyn, type Tozsamosc } from '../core/magazyn.ts';
 import { generujPare, kluczPublicznyBase64, obslugujeEd25519 } from '../core/podpis.ts';
@@ -8,36 +8,50 @@ import {
   czasKrotki, dodajWiadomoscUzytkownika, opoznieniePonowienMs, oznaczWyslana, pustaRozmowa, zHistorii, zakonczOdpowiedz,
   zastosujFragment, type StanRozmowy,
 } from '../core/rozmowa.ts';
+import { adresWs, BladKanaluWs, uruchomKanalWs, type FabrykaGniazda } from '../core/ws.ts';
 import { esc, ikona, plakietka } from './html.ts';
 import { przelaczMotyw } from './motyw.ts';
-import type { Aplikacja, MontujEkran, NazwaEkranu, Odmontuj, StanPolaczenia } from './typy.ts';
+import type { Aplikacja, MontujEkran, NazwaEkranu, Odmontuj, StanPolaczenia, Transport } from './typy.ts';
 import { montujParowanie } from './ekran-parowanie.ts';
-import { montujRozmowe } from './ekran-rozmowa.ts';
+import { montujRozmowe, montujPanelTeraz } from './ekran-rozmowa.ts';
 import { montujHistorie } from './ekran-historia.ts';
 import { montujDecyzje } from './ekran-decyzje.ts';
 import { montujUstawienia } from './ekran-ustawienia.ts';
 import { montujDziennik } from './ekran-dziennik.ts';
 import { montujAplikacje } from './ekran-aplikacje.ts';
+import { montujPamiec } from './ekran-pamiec.ts';
+import { montujKontekst } from './ekran-kontekst.ts';
+import { montujWiadomosci } from './ekran-wiadomosci.ts';
+import { montujWiecej } from './ekran-wiecej.ts';
 
 interface PozycjaNawigacji {
   ekran: NazwaEkranu;
   nazwa: string;
   ikona: string;
   montuj: MontujEkran;
-  panel: boolean;
+  panel?: boolean;
 }
 
-const POZYCJE: PozycjaNawigacji[] = [
-  { ekran: 'rozmowa', nazwa: 'Rozmowa', ikona: 'czat', montuj: montujRozmowe, panel: true },
-  { ekran: 'historia', nazwa: 'Historia', ikona: 'zegar', montuj: montujHistorie, panel: false },
-  { ekran: 'decyzje', nazwa: 'Decyzje', ikona: 'decyzja', montuj: montujDecyzje, panel: false },
-  { ekran: 'dziennik', nazwa: 'Dziennik', ikona: 'lista', montuj: montujDziennik, panel: false },
-  { ekran: 'aplikacje', nazwa: 'Aplikacje', ikona: 'pobierz', montuj: montujAplikacje, panel: false },
+/** Moduły w pasku bocznym (kolejność wg makiety too-02). */
+const MODULY: PozycjaNawigacji[] = [
+  { ekran: 'rozmowa', nazwa: 'Rozmowa', ikona: 'rozmowa', montuj: montujRozmowe, panel: true },
+  { ekran: 'kontekst', nazwa: 'Kontekst', ikona: 'kontekst', montuj: montujKontekst },
+  { ekran: 'decyzje', nazwa: 'Decyzje', ikona: 'decyzja', montuj: montujDecyzje },
+  { ekran: 'wiadomosci', nazwa: 'Wiadomości', ikona: 'wiadomosc', montuj: montujWiadomosci },
+  { ekran: 'pamiec', nazwa: 'Pamięć', ikona: 'pamiec', montuj: montujPamiec },
+  { ekran: 'dziennik', nazwa: 'Dziennik', ikona: 'dziennik', montuj: montujDziennik },
 ];
-const POZYCJA_USTAWIEN: PozycjaNawigacji = { ekran: 'ustawienia', nazwa: 'Ustawienia', ikona: 'ustaw', montuj: montujUstawienia, panel: false };
+const POZOSTALE: PozycjaNawigacji[] = [
+  { ekran: 'historia', nazwa: 'Historia rozmów', ikona: 'rozmowa', montuj: montujHistorie },
+  { ekran: 'aplikacje', nazwa: 'Aplikacje', ikona: 'start', montuj: montujAplikacje },
+  { ekran: 'ustawienia', nazwa: 'Ustawienia', ikona: 'ustawienia', montuj: montujUstawienia },
+  { ekran: 'wiecej', nazwa: 'Więcej', ikona: 'wiecej', montuj: montujWiecej },
+];
+const WSZYSTKIE = [...MODULY, ...POZOSTALE];
 
 const KLUCZ_ROZMOWY = 'too-rozmowa';
 const OKNO_BEZ_AKTYWNOSCI_MS = 35_000;
+const PRZERWA_NA_WS_MS = 60_000;
 
 function czekaj(ms: number, sygnal: AbortSignal): Promise<void> {
   return new Promise((rozwiaz) => {
@@ -46,21 +60,31 @@ function czekaj(ms: number, sygnal: AbortSignal): Promise<void> {
   });
 }
 
+export function rozbijHash(hash: string): { ekran: NazwaEkranu; podsciezka: string } {
+  const [nazwa, ...reszta] = hash.replace(/^#\/?/, '').split('?')[0]!.split('/');
+  const znany = WSZYSTKIE.some((p) => p.ekran === nazwa);
+  return { ekran: (znany ? nazwa : 'rozmowa') as NazwaEkranu, podsciezka: reszta.join('/') };
+}
+
 export class AplikacjaToo implements Aplikacja {
   readonly klient: KlientRdzenia;
   tozsamosc: Tozsamosc | null = null;
   polaczenie: StanPolaczenia = 'laczenie';
+  transport: Transport = null;
   migawka: SystemSnapshot | null = null;
   rozmowa: StanRozmowy = pustaRozmowa;
   wersjaRdzenia = '';
   pierwszaDecyzja: { id: string; title: string } | null = null;
+  ostatnieRozmowy: ConversationInfo[] = [];
 
   private korzen!: HTMLElement;
   private magazyn: Magazyn;
+  private fabrykaWs: FabrykaGniazda | undefined;
   private sluchacze = new Set<(k: Envelope) => void>();
   private sluchaczeZmian = new Set<() => void>();
   private odmontujEkran: Odmontuj | null = null;
-  private ekranBiezacy: NazwaEkranu | null = null;
+  private odmontujPanel: Odmontuj | null = null;
+  private ekranBiezacy: string | null = null;
   private zatrzymany = false;
   private sterowanie: AbortController | null = null;
   private ostatniSeq: number | null = null;
@@ -70,10 +94,12 @@ export class AplikacjaToo implements Aplikacja {
   private zegary: number[] = [];
   private pobieranieStanu = false;
   private bylaPrzerwa = false;
+  private wsOdCzasu = 0;
 
-  constructor(klient: KlientRdzenia = new KlientRdzenia(''), magazyn: Magazyn = new MagazynIndexedDb()) {
+  constructor(klient: KlientRdzenia = new KlientRdzenia(''), magazyn: Magazyn = new MagazynIndexedDb(), fabrykaWs?: FabrykaGniazda) {
     this.klient = klient;
     this.magazyn = magazyn;
+    this.fabrykaWs = fabrykaWs;
   }
 
   // --- uruchomienie ---
@@ -95,6 +121,8 @@ export class AplikacjaToo implements Aplikacja {
   private async zalogujZ(tozsamosc: Tozsamosc): Promise<void> {
     this.tozsamosc = tozsamosc;
     this.zatrzymany = false;
+    this.ostatniSeq = null;
+    this.wsOdCzasu = 0;
     this.klient.ustawTozsamosc({ deviceId: tozsamosc.deviceId!, prywatny: tozsamosc.klucze.prywatny });
     this.zbudujPowloke();
     this.pokazEkran();
@@ -113,15 +141,18 @@ export class AplikacjaToo implements Aplikacja {
     this.zatrzymajPolaczenie();
     this.odmontujBiezacy();
     this.korzen.innerHTML = '';
-    const ramka = document.createElement('div');
-    ramka.className = 'too-pc too-okno';
-    ramka.innerHTML = `
-      <div class="too-pc-belka"><span class="too-logo"><span class="too-logo-znak">${ikona('asystent')}</span><span>danaco <b>too</b></span></span><span class="too-sp"></span>
-        <button type="button" data-akcja="motyw" aria-label="Przełącz motyw jasny/ciemny" title="Przełącz motyw">${ikona('motyw')}</button></div>
-      <div class="too-pc-cialo"><div class="too-glowny" id="ekran-korzen"></div></div>`;
-    this.korzen.append(ramka);
-    ramka.querySelector('[data-akcja=motyw]')!.addEventListener('click', () => przelaczMotyw());
-    montujParowanie(this, ramka.querySelector<HTMLElement>('#ekran-korzen')!, komunikat);
+    const okno = document.createElement('div');
+    okno.className = 'app-okno';
+    okno.innerHTML = `
+      <header class="too-okno__belka app-belka"><img src="/logo/too-sygnet.svg" width="22" height="22" alt="">Danaco Too<div class="app-belka__koniec">${this.przelacznikMotywu()}</div></header>
+      <main class="app-parowanie" id="ekran-korzen"></main>`;
+    this.korzen.append(okno);
+    okno.querySelector('[data-akcja=motyw]')!.addEventListener('click', () => przelaczMotyw());
+    montujParowanie(this, okno.querySelector<HTMLElement>('#ekran-korzen')!, komunikat);
+  }
+
+  private przelacznikMotywu(): string {
+    return `<button type="button" class="too-motyw" data-akcja="motyw" aria-label="Przełącz motyw jasny/ciemny" title="Przełącz motyw"><span class="too-motyw__galka"><span class="too-motyw__slonce">${ikona('slonce')}</span><span class="too-motyw__ksiezyc">${ikona('ksiezyc')}</span></span></button>`;
   }
 
   /** Generuje klucz Ed25519 (niewyeksportowywalny), rejestruje urządzenie kodem jednorazowym i zapisuje tożsamość. */
@@ -145,6 +176,7 @@ export class AplikacjaToo implements Aplikacja {
     this.klient.ustawTozsamosc(null);
     this.rozmowa = pustaRozmowa;
     this.skrzynka = [];
+    this.ostatnieRozmowy = [];
     try { localStorage.removeItem(KLUCZ_ROZMOWY); } catch { /* brak magazynu */ }
     this.pokazParowanie('Urządzenie zostało usunięte z tej przeglądarki. Aby korzystać z Danaco Too, sparuj je ponownie.');
   }
@@ -153,99 +185,119 @@ export class AplikacjaToo implements Aplikacja {
   private zbudujPowloke(): void {
     this.korzen.innerHTML = '';
     const okno = document.createElement('div');
-    okno.className = 'too-pc too-okno';
-    const nawigacja = [...POZYCJE, POZYCJA_USTAWIEN];
-    const link = (p: PozycjaNawigacji): string =>
-      `<a href="#/${p.ekran}" data-ekran="${p.ekran}" aria-label="${esc(p.nazwa)}" title="${esc(p.nazwa)}">${ikona(p.ikona)}<span class="too-szyna-nazwa">${esc(p.nazwa)}</span></a>`;
+    okno.className = 'app-okno';
+    const pozycjaBoczna = (p: PozycjaNawigacji): string =>
+      `<a class="too-boczny__poz" href="#/${p.ekran}" data-ekran="${p.ekran}">${ikona(p.ikona)}${esc(p.nazwa)}<span class="app-licznik" data-licznik="${p.ekran}" hidden></span></a>`;
+    const pozycjaDolna = (p: PozycjaNawigacji): string =>
+      `<a href="#/${p.ekran}" data-ekran="${p.ekran}">${ikona(p.ikona)}${esc(p.nazwa)}<span class="too-licznik" data-licznik="${p.ekran}" hidden></span></a>`;
     okno.innerHTML = `
-      <div class="too-pc-belka"><span class="too-logo"><span class="too-logo-znak">${ikona('asystent')}</span><span>danaco <b>too</b></span></span><span class="too-sp"></span>
+      <header class="too-okno__belka app-belka"><img src="/logo/too-sygnet.svg" width="22" height="22" alt="">Danaco Too
         <span id="belka-stan"></span>
-        <button type="button" data-akcja="motyw" aria-label="Przełącz motyw jasny/ciemny" title="Przełącz motyw">${ikona('motyw')}</button></div>
-      <div class="too-pc-cialo">
-        <nav class="too-szyna" aria-label="Główna">${nawigacja.filter((p) => p.ekran !== 'ustawienia').map(link).join('')}<span style="flex:1"></span>${link(POZYCJA_USTAWIEN)}</nav>
-        <div class="too-glowny" style="flex-direction:row">
-          <main class="too-kol" style="flex:1" id="ekran-korzen"></main>
-          <aside class="too-kol too-kol--b too-teraz" style="width:250px" aria-label="Kontekst" id="panel-teraz" hidden></aside>
-        </div>
+        <div class="app-belka__koniec">${this.przelacznikMotywu()}</div></header>
+      <div class="app-cialo">
+        <nav class="too-boczny app-boczny" aria-label="Moduły">
+          ${MODULY.map(pozycjaBoczna).join('')}
+          <div class="too-boczny__naglowek">Ostatnie rozmowy</div>
+          <div id="ostatnie-rozmowy"></div>
+          <div class="app-boczny__dol">
+            <a class="too-boczny__poz" href="#/aplikacje" data-ekran="aplikacje">${ikona('start')}Aplikacje</a>
+            <a class="too-boczny__poz" href="#/ustawienia" data-ekran="ustawienia">${ikona('ustawienia')}Ustawienia</a>
+          </div>
+        </nav>
+        <main class="app-glowny" id="ekran-korzen"></main>
+        <aside class="app-panel" id="panel-teraz" aria-label="Teraz" hidden></aside>
       </div>
-      <div class="too-toasty" id="toasty" aria-live="polite"></div>`;
+      <nav class="too-nawigacja-dol app-dol" aria-label="Główna">
+        ${[MODULY[0]!, MODULY[1]!, MODULY[2]!].map(pozycjaDolna).join('')}
+        <a href="#/wiecej" data-ekran="wiecej">${ikona('wiecej')}Więcej</a>
+      </nav>
+      <div class="app-toasty" id="toasty" aria-live="polite"></div>`;
     this.korzen.append(okno);
     okno.querySelector('[data-akcja=motyw]')!.addEventListener('click', () => przelaczMotyw());
-    this.naZmianie(() => { this.rysujBelke(); this.rysujPanel(); });
+    this.naZmianie(() => { this.rysujBelke(); this.rysujLicznikiIRozmowy(); });
     this.rysujBelke();
-    this.rysujPanel();
+    this.rysujLicznikiIRozmowy();
   }
 
   private rysujBelke(): void {
     const el = this.korzen.querySelector('#belka-stan');
     if (!el) return;
+    const nazwaTransportu = this.transport === 'ws' ? 'WebSocket' : this.transport === 'sse' ? 'SSE (zapas)' : '';
+    el.setAttribute('data-transport', this.transport ?? '');
+    el.setAttribute('title', nazwaTransportu ? `Kanał zdarzeń: ${nazwaTransportu}` : 'Brak kanału zdarzeń');
     el.innerHTML = this.polaczenie === 'ok'
-      ? plakietka('ok', 'ok', 'Połączono')
-      : this.polaczenie === 'laczenie'
-        ? plakietka('info', 'wifi', 'Łączenie…')
-        : plakietka('uwaga', 'wifi', 'Offline');
+      ? plakietka('ok', 'Połączono')
+      : this.polaczenie === 'laczenie' ? plakietka('akcent', 'Łączenie…') : plakietka('blad', 'Offline');
   }
 
-  private rysujPanel(): void {
-    const panel = this.korzen.querySelector<HTMLElement>('#panel-teraz');
-    if (!panel) return;
-    const m = this.migawka;
-    const decyzja = m && m.pendingDecisions > 0
-      ? `<div class="too-karta too-dec"><h3>Decyzja</h3><small>${esc(this.pierwszaDecyzja?.title ?? `Oczekujące: ${m.pendingDecisions}`)}</small><button class="too-btn too-btn--decyzja" data-akcja="decyzje">Otwórz</button></div>`
-      : `<div class="too-karta"><h3>Decyzje</h3><small>Brak decyzji do podjęcia.</small></div>`;
-    panel.innerHTML = `
-      <div class="too-nag"><h3>Teraz</h3></div>
-      <div class="too-tresc">
-        <div class="too-karta"><h3>${ikona('agent', true)} Agenci</h3>
-          <div class="too-met"><span>Pracuje</span><b>${m ? m.activeAgents : '–'}</b></div>
-          <div class="too-met"><span>Czeka</span><b>${m ? m.pendingJobs : '–'}</b></div></div>
-        <div class="too-karta"><h3>${ikona('serwer', true)} Rdzeń</h3>
-          <div class="too-met"><span>Połączenie</span>${this.polaczenie === 'ok' ? plakietka('ok', 'ok', 'OK') : this.polaczenie === 'laczenie' ? plakietka('info', 'wifi', 'Łączenie') : plakietka('uwaga', 'wifi', 'Offline')}</div>
-          <div class="too-met"><span>Wersja</span><b>${esc(this.wersjaRdzenia || '–')}</b></div>
-          <div class="too-met"><span>Rozmowy</span><b>${m ? m.conversations : '–'}</b></div></div>
-        ${decyzja}
-      </div>`;
-    panel.querySelector('[data-akcja=decyzje]')?.addEventListener('click', () => this.idz('decyzje'));
+  private rysujLicznikiIRozmowy(): void {
+    const decyzje = this.migawka?.pendingDecisions ?? 0;
+    for (const el of this.korzen.querySelectorAll<HTMLElement>('[data-licznik=decyzje]')) {
+      el.hidden = decyzje === 0;
+      el.textContent = String(decyzje);
+      el.className = el.classList.contains('too-licznik') ? 'too-licznik' : 'too-plakietka too-plakietka--decyzja too-plakietka--bez-kropki app-licznik';
+    }
+    const lista = this.korzen.querySelector<HTMLElement>('#ostatnie-rozmowy');
+    if (lista) {
+      lista.innerHTML = this.ostatnieRozmowy.length === 0
+        ? '<span class="app-boczny__pusto">Brak rozmów</span>'
+        : this.ostatnieRozmowy.slice(0, 5).map((r) =>
+          `<a class="too-boczny__poz app-rozmowa-poz" href="#/rozmowa" data-rozmowa="${esc(r.conversationId)}"${this.rozmowa.rozmowaId === r.conversationId ? ' aria-current="true"' : ''}><span class="app-ucinaj">${esc(r.title || 'Rozmowa bez tytułu')}</span></a>`).join('')
+        + '<a class="too-boczny__poz" href="#/historia" data-ekran="historia">Wszystkie rozmowy…</a>';
+      for (const a of lista.querySelectorAll<HTMLElement>('[data-rozmowa]')) {
+        a.addEventListener('click', (z) => { z.preventDefault(); void this.otworzRozmowe(a.dataset['rozmowa']!).then(() => this.idz('rozmowa')).catch(() => this.toast('Nie udało się otworzyć rozmowy.', 'blad')); });
+      }
+    }
   }
 
   private odmontujBiezacy(): void {
     this.odmontujEkran?.();
     this.odmontujEkran = null;
+    this.odmontujPanel?.();
+    this.odmontujPanel = null;
     this.ekranBiezacy = null;
   }
 
   private pokazEkran(): void {
     if (!this.tozsamosc) return;
-    const nazwa = (location.hash.replace(/^#\/?/, '').split('?')[0] || 'rozmowa') as NazwaEkranu;
-    const pozycja = [...POZYCJE, POZYCJA_USTAWIEN].find((p) => p.ekran === nazwa) ?? POZYCJE[0]!;
+    const { ekran, podsciezka } = rozbijHash(location.hash);
+    const pozycja = WSZYSTKIE.find((p) => p.ekran === ekran) ?? MODULY[0]!;
     const korzen = this.korzen.querySelector<HTMLElement>('#ekran-korzen');
     if (!korzen) return;
-    if (this.ekranBiezacy === pozycja.ekran) return;
+    const klucz = `${pozycja.ekran}/${podsciezka}`;
+    if (this.ekranBiezacy === klucz) return;
     this.odmontujBiezacy();
-    this.ekranBiezacy = pozycja.ekran;
+    this.ekranBiezacy = klucz;
     korzen.innerHTML = '';
-    for (const a of this.korzen.querySelectorAll<HTMLElement>('.too-szyna a')) {
-      if (a.dataset['ekran'] === pozycja.ekran) a.setAttribute('aria-current', 'page');
+    const aktywnaSekcja = pozycja.ekran === 'historia' ? 'rozmowa' : pozycja.ekran;
+    for (const a of this.korzen.querySelectorAll<HTMLElement>('[data-ekran]')) {
+      if (a.dataset['ekran'] === aktywnaSekcja || (pozycja.ekran === 'historia' && a.dataset['ekran'] === 'historia')) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     }
     const panel = this.korzen.querySelector<HTMLElement>('#panel-teraz');
-    if (panel) panel.hidden = !pozycja.panel;
-    this.odmontujEkran = pozycja.montuj(this, korzen) ?? null;
+    if (panel) {
+      panel.hidden = !pozycja.panel;
+      panel.innerHTML = '';
+      if (pozycja.panel) this.odmontujPanel = montujPanelTeraz(this, panel);
+    }
+    this.odmontujEkran = pozycja.montuj(this, korzen, podsciezka) ?? null;
     document.title = `${pozycja.nazwa} · Danaco Too`;
   }
 
-  idz(ekran: NazwaEkranu): void {
-    if (location.hash === `#/${ekran}`) { this.ekranBiezacy = null; this.pokazEkran(); }
-    else location.hash = `#/${ekran}`;
+  idz(ekran: NazwaEkranu, podsciezka = ''): void {
+    const cel = `#/${ekran}${podsciezka ? `/${podsciezka}` : ''}`;
+    if (location.hash === cel) { this.ekranBiezacy = null; this.pokazEkran(); }
+    else location.hash = cel;
   }
 
   toast(tekst: string, rodzaj: 'info' | 'blad' = 'info'): void {
     const kontener = this.korzen.querySelector('#toasty');
     if (!kontener) return;
     const el = document.createElement('div');
-    el.className = `too-toast${rodzaj === 'blad' ? ' too-toast--blad' : ''}`;
+    el.className = `too-toast too-szklo app-toast${rodzaj === 'blad' ? ' app-toast--blad' : ''}`;
     el.setAttribute('role', rodzaj === 'blad' ? 'alert' : 'status');
-    el.textContent = tekst;
+    el.innerHTML = `<span class="too-ikona-tlo too-ikona-tlo--${rodzaj === 'blad' ? 'blad' : 'ok'}" style="width:30px;height:30px">${ikona(rodzaj === 'blad' ? 'uwaga' : 'ok', true)}</span><div class="too-lista__tytul"></div>`;
+    el.querySelector('.too-lista__tytul')!.textContent = tekst;
     kontener.append(el);
     setTimeout(() => el.remove(), 6000);
   }
@@ -267,8 +319,14 @@ export class AplikacjaToo implements Aplikacja {
 
   private ustawPolaczenie(stan: StanPolaczenia): void {
     if (this.polaczenie === stan) return;
-    if (stan === 'offline') this.bylaPrzerwa = true;
+    if (stan === 'offline') { this.bylaPrzerwa = true; this.transport = null; }
     this.polaczenie = stan;
+    this.powiadomOZmianie();
+  }
+
+  private ustawTransport(transport: Transport): void {
+    if (this.transport === transport) return;
+    this.transport = transport;
     this.powiadomOZmianie();
   }
 
@@ -279,10 +337,31 @@ export class AplikacjaToo implements Aplikacja {
     this.zegary = [];
     this.sluchaczeZmian.clear();
     this.sluchacze.clear();
+    this.transport = null;
   }
 
   private ponowPolaczenie(): void {
     this.sterowanie?.abort();
+  }
+
+  /** Jeden cykl połączenia: najpierw WebSocket, a gdy nie dojdzie do gotowości — zapas SSE. Zwraca po zamknięciu kanału. */
+  private async cyklPolaczenia(sterowanie: AbortController, naGotowe: () => void): Promise<void> {
+    const tozsamosc = this.tozsamosc!;
+    if (typeof WebSocket !== 'undefined' && Date.now() >= this.wsOdCzasu) {
+      try {
+        await uruchomKanalWs(
+          { adres: adresWs(location), deviceId: tozsamosc.deviceId!, prywatny: tozsamosc.klucze.prywatny, ostatnieId: this.ostatniSeq, fabryka: this.fabrykaWs, naAktywnosc: () => { this.aktywnosc = Date.now(); } },
+          (k) => this.obsluz(k), sterowanie.signal, () => { this.ustawTransport('ws'); naGotowe(); },
+        );
+        return;
+      } catch (blad) {
+        if (!(blad instanceof BladKanaluWs) || !blad.przedGotowoscia) return;
+        this.wsOdCzasu = Date.now() + PRZERWA_NA_WS_MS; // WebSocket niedostępny (np. proxy bez /ws) — zapas SSE
+      }
+    }
+    if (sterowanie.signal.aborted) return;
+    await this.klient.strumien(this.ostatniSeq, (k) => this.obsluz(k), sterowanie.signal,
+      () => { this.ustawTransport('sse'); naGotowe(); }, () => { this.aktywnosc = Date.now(); });
   }
 
   private async petlaStrumienia(): Promise<void> {
@@ -292,7 +371,7 @@ export class AplikacjaToo implements Aplikacja {
       this.sterowanie = sterowanie;
       this.aktywnosc = Date.now();
       try {
-        await this.klient.strumien(this.ostatniSeq, (k) => this.obsluz(k), sterowanie.signal, () => { proba = 0; this.aktywnosc = Date.now(); });
+        await this.cyklPolaczenia(sterowanie, () => { proba = 0; this.aktywnosc = Date.now(); });
       } catch (blad) {
         if (blad instanceof BladRdzenia && (blad.kod === 'E_DEVICE_REVOKED' || blad.status === 401)) {
           this.pokazParowanie(blad.kod === 'E_DEVICE_REVOKED'
@@ -329,6 +408,7 @@ export class AplikacjaToo implements Aplikacja {
       case 'chat.end': {
         const k = ladunek as unknown as ChatEnd;
         this.rozmowa = zakonczOdpowiedz(this.rozmowa, k.conversationId, k.reason, czasKrotki(koperta.timestamp));
+        void this.odswiezRozmowy();
         break;
       }
       case 'error':
@@ -361,6 +441,7 @@ export class AplikacjaToo implements Aplikacja {
       } else {
         this.pierwszaDecyzja = null;
       }
+      void this.odswiezRozmowy();
       if (this.polaczenie === 'offline') this.ponowPolaczenie();
       this.powiadomOZmianie();
     } catch (blad) {
@@ -368,6 +449,13 @@ export class AplikacjaToo implements Aplikacja {
     } finally {
       this.pobieranieStanu = false;
     }
+  }
+
+  private async odswiezRozmowy(): Promise<void> {
+    try {
+      this.ostatnieRozmowy = (await this.klient.rozmowy(6)).items;
+      this.rysujLicznikiIRozmowy();
+    } catch { /* lista pomocnicza — błąd nie przeszkadza */ }
   }
 
   // --- rozmowa ---
@@ -389,6 +477,10 @@ export class AplikacjaToo implements Aplikacja {
     if (this.rozmowa.rozmowaId) await this.otworzRozmowe(this.rozmowa.rozmowaId).catch(() => undefined);
   }
 
+  private powiadomUi(): void {
+    for (const f of this.sluchacze) f({ type: 'ui.rozmowa', id: '', sessionId: '', payload: {}, status: 'ok', timestamp: new Date().toISOString() });
+  }
+
   async otworzRozmowe(id: string): Promise<void> {
     const historia = await this.klient.historia(id);
     const niewyslane = this.rozmowa.rozmowaId === id ? this.rozmowa.dymki.filter((d) => d.rola === 'user' && (d.stan === 'blad' || d.stan === 'wysylanie')) : [];
@@ -396,13 +488,13 @@ export class AplikacjaToo implements Aplikacja {
     this.rozmowa = { ...this.rozmowa, dymki: [...this.rozmowa.dymki, ...niewyslane] };
     this.zapamietajRozmowe(id);
     this.powiadomOZmianie();
-    for (const f of this.sluchacze) f({ type: 'ui.rozmowa', id: '', sessionId: '', payload: {}, status: 'ok', timestamp: new Date().toISOString() });
+    this.powiadomUi();
   }
 
   nowaRozmowa(): void {
     this.rozmowa = pustaRozmowa;
     this.zapamietajRozmowe(null);
-    for (const f of this.sluchacze) f({ type: 'ui.rozmowa', id: '', sessionId: '', payload: {}, status: 'ok', timestamp: new Date().toISOString() });
+    this.powiadomUi();
   }
 
   async wyslijWiadomosc(tekst: string): Promise<void> {
@@ -418,6 +510,7 @@ export class AplikacjaToo implements Aplikacja {
         this.rozmowa = dodajWiadomoscUzytkownika(this.rozmowa, id, czysty, czasKrotki(new Date().toISOString()));
         this.rozmowa = oznaczWyslana(this.rozmowa, id, false);
         this.skrzynka.push({ id, tekst: czysty, rozmowaId: '' });
+        this.powiadomUi();
         this.zglosBlad(blad);
         return;
       }
@@ -425,10 +518,6 @@ export class AplikacjaToo implements Aplikacja {
     this.rozmowa = dodajWiadomoscUzytkownika(this.rozmowa, id, czysty, czasKrotki(new Date().toISOString()));
     this.powiadomUi();
     await this.wyslijJedna(id, czysty, this.rozmowa.rozmowaId!);
-  }
-
-  private powiadomUi(): void {
-    for (const f of this.sluchacze) f({ type: 'ui.rozmowa', id: '', sessionId: '', payload: {}, status: 'ok', timestamp: new Date().toISOString() });
   }
 
   private async wyslijJedna(id: string, tekst: string, rozmowaId: string): Promise<boolean> {

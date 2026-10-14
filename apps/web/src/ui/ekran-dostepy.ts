@@ -1,0 +1,330 @@
+// Ustawienia → Dostępy (docs/design/dostepy.md §6): lista wg rodzaju, formularz dodania wg rodzaju, „Sprawdź”, „Odwołaj”, potwierdzenie krytyczne.
+// Wartości sekretów nigdy nie są pokazywane ani odczytywalne po zapisie; pola formularza są zerowane po wysłaniu.
+import type { CredentialCheckResult, CredentialInfo, CredentialKind } from '@danaco-too/contract';
+import { BladRdzenia } from '../core/klient.ts';
+import { zlozPotwierdzenie } from '../core/podpis.ts';
+import { czasWzgledny, dataKrotka, esc, ikona, komunikatBledu, plakietka, stanSzkieletu } from './html.ts';
+import type { Aplikacja } from './typy.ts';
+
+export const SKRZYNKI = ['dnaharnowicz', 'dnaharnowicz-com', 'dnaharnowicz-nah'];
+export const SERWERY = ['danaco-server', 'danaco-nexus'];
+
+interface OpisRodzaju { kind: CredentialKind; grupa: string; nazwa: string; ikona: string }
+export const RODZAJE: OpisRodzaju[] = [
+  { kind: 'mail_app_password', grupa: 'Poczta', nazwa: 'Poczta', ikona: 'wiadomosc' },
+  { kind: 'computer_tunnel', grupa: 'Komputer', nazwa: 'Komputer', ikona: 'monitor' },
+  { kind: 'server_sudo', grupa: 'Serwery', nazwa: 'Serwer (sudo)', ikona: 'serwer' },
+  { kind: 'session_password', grupa: 'Sesje', nazwa: 'Sesja Code CLI', ikona: 'klodka' },
+];
+
+const TRYBY: Record<string, string> = {
+  jmap: 'Działa: logowanie JMAP.', ssh: 'Działa: połączenie SSH.', sudo_nopasswd: 'Działa: sudo bez hasła.',
+  sudo_password: 'Działa: hasło sudo poprawne.', stored: 'Wartość odczytana poprawnie.',
+};
+const POWODY: Record<string, string> = {
+  auth_failed: 'Serwer odrzucił hasło.', unreachable: 'Brak połączenia z serwerem (SSH).', ssh_failed: 'Brak połączenia z serwerem (SSH).',
+  sudo_failed: 'Hasło sudo jest nieprawidłowe.', timeout: 'Przekroczono czas oczekiwania.',
+};
+
+/** Komunikat po sprawdzeniu dostępu (tabela z docs/design/dostepy.md). */
+export function komunikatSprawdzenia(w: CredentialCheckResult): { ok: boolean; tekst: string } {
+  if (w.ok) return { ok: true, tekst: TRYBY[w.mode] ?? 'Działa.' };
+  return { ok: false, tekst: POWODY[w.reason ?? ''] ?? 'Sprawdzenie nie powiodło się.' };
+}
+
+/** Jawny zakres dostępu do pokazania na karcie (bez wartości sekretów). */
+export function opisZakresu(d: CredentialInfo): string {
+  const s = (d.scope ?? {}) as Record<string, unknown>;
+  switch (d.kind) {
+    case 'mail_app_password': return String(s['mailbox'] ?? d.name);
+    case 'computer_tunnel': return `${String(s['user'] ?? '?')}@${String(s['host'] ?? '?')}${s['port'] && s['port'] !== 22 ? `:${String(s['port'])}` : ''} · ${s['auth'] === 'key' ? 'klucz SSH' : 'hasło'}`;
+    case 'server_sudo': return `${String(s['server'] ?? d.name)}${s['sshTarget'] ? ` · ${String(s['sshTarget'])}` : ''}`;
+    default: return 'hasło odblokowujące';
+  }
+}
+
+export interface PolaFormularza {
+  nazwa: string;
+  haslo: string;
+  uzytkownik?: string;
+  host?: string;
+  port?: string;
+  uwierzytelnienie?: 'key' | 'password';
+  kluczPrywatny?: string;
+  alias?: string;
+}
+
+/** Składa ciało `POST /api/dostepy` (bez `confirmation`) wg rodzaju albo zwraca listę brakujących pól. */
+export function zbudujCialo(kind: CredentialKind, p: PolaFormularza): { cialo?: { kind: CredentialKind; name: string; secret: Record<string, unknown> }; brakujace: string[] } {
+  const brak: string[] = [];
+  const nazwa = p.nazwa.trim();
+  if (!nazwa) brak.push('nazwa');
+  let secret: Record<string, unknown> = {};
+  switch (kind) {
+    case 'mail_app_password':
+      if (!p.haslo) brak.push('hasło');
+      secret = { password: p.haslo };
+      if (p.uzytkownik?.trim()) secret['user'] = p.uzytkownik.trim();
+      break;
+    case 'computer_tunnel': {
+      if (!p.host?.trim()) brak.push('adres');
+      if (!p.uzytkownik?.trim()) brak.push('użytkownik');
+      const port = p.port?.trim() ? Number(p.port) : 22;
+      if (!Number.isInteger(port) || port < 1 || port > 65535) brak.push('port');
+      secret = { host: p.host?.trim(), user: p.uzytkownik?.trim(), port };
+      if (p.uwierzytelnienie === 'key') { if (!p.kluczPrywatny?.trim()) brak.push('klucz'); secret['privateKey'] = p.kluczPrywatny; } else { if (!p.haslo) brak.push('hasło'); secret['password'] = p.haslo; }
+      break;
+    }
+    case 'server_sudo':
+      if (!p.haslo) brak.push('hasło');
+      secret = { password: p.haslo, server: nazwa };
+      if (p.alias?.trim()) secret['sshTarget'] = p.alias.trim();
+      break;
+    default:
+      if (!p.haslo) brak.push('hasło');
+      secret = { password: p.haslo };
+  }
+  return brak.length > 0 ? { brakujace: brak } : { cialo: { kind, name: nazwa, secret }, brakujace: [] };
+}
+
+type StanKarty = { faza: 'sprawdzam' } | { faza: 'wynik'; ok: boolean; tekst: string };
+
+function kartaDostepu(d: CredentialInfo, stan: StanKarty | undefined, doOdwolania: string | null): string {
+  const r = RODZAJE.find((x) => x.kind === d.kind);
+  let plak = plakietka('ok', 'Aktywny');
+  if (stan?.faza === 'sprawdzam') plak = plakietka('akcent', 'Sprawdzanie…');
+  else if (stan?.faza === 'wynik') plak = stan.ok ? plakietka('too', 'Działa') : plakietka('blad', 'Błąd');
+  const uzycie = d.lastUsedAt ? `Ostatnie użycie: ${czasWzgledny(d.lastUsedAt)}` : 'Jeszcze nie użyto';
+  return `<article class="app-dostep" data-dostep="${esc(d.id)}">
+    <div class="app-dostep__glowa"><span class="too-ikona-tlo">${ikona(r?.ikona ?? 'klodka')}</span>
+      <div style="flex:1;min-width:0"><div class="too-lista__tytul app-ucinaj">${esc(d.name)}</div><div class="too-lista__opis app-ucinaj">${esc(opisZakresu(d))}</div></div>${plak}</div>
+    <div class="app-meta">${esc(uzycie)}</div>
+    ${stan?.faza === 'wynik' ? `<div class="app-wynik ${stan.ok ? 'app-wynik--ok' : 'app-wynik--blad'}" role="status">${ikona(stan.ok ? 'ok' : 'uwaga', true)}${esc(stan.tekst)}</div>` : ''}
+    <div class="app-przyciski"><button class="too-btn too-btn--wtorny too-btn--maly" type="button" data-sprawdz="${esc(d.id)}"${stan?.faza === 'sprawdzam' ? ' disabled' : ''}>${ikona('ok', true)}Sprawdź</button>
+      <button class="too-btn too-btn--usun too-btn--maly" type="button" data-odwolaj="${esc(d.id)}">${ikona('kosz', true)}Odwołaj</button></div>
+    ${doOdwolania === d.id ? `<div class="app-dialog too-szklo" role="alertdialog" aria-labelledby="odw-${esc(d.id)}"><h3 id="odw-${esc(d.id)}">Odwołać dostęp ${esc(d.name)}?</h3>
+      <p>Asystent natychmiast przestanie go używać, a wartość zostanie nieodwracalnie usunięta.</p>
+      <div class="app-przyciski"><button class="too-btn app-usun-tak" type="button" data-odwolaj-tak="${esc(d.id)}" style="flex:1">Odwołaj</button><button class="too-btn too-btn--wtorny" type="button" data-odwolaj-nie style="flex:1">Anuluj</button></div></div>` : ''}
+  </article>`;
+}
+
+function kartaOdwolana(d: CredentialInfo): string {
+  const r = RODZAJE.find((x) => x.kind === d.kind);
+  return `<article class="app-dostep app-dostep--odwolany"><div class="app-dostep__glowa"><span class="too-ikona-tlo">${ikona(r?.ikona ?? 'klodka')}</span>
+    <div style="flex:1;min-width:0"><div class="too-lista__tytul app-ucinaj">${esc(d.name)}</div><div class="too-lista__opis">Odwołany ${esc(dataKrotka(d.revokedAt))}</div></div>${plakietka('', 'Odwołany')}</div></article>`;
+}
+
+function polaFormularza(kind: CredentialKind): string {
+  const haslo = (etykieta: string): string => `<div class="too-pole"><label for="f-haslo">${etykieta}</label><input id="f-haslo" type="password" autocomplete="new-password" spellcheck="false"></div>`;
+  switch (kind) {
+    case 'mail_app_password':
+      return `<div class="too-pole"><label for="f-skrzynka">Skrzynka</label><select id="f-skrzynka">${SKRZYNKI.map((s) => `<option value="${s}">${s}</option>`).join('')}<option value="">inna…</option></select></div>
+        <div class="too-pole" id="f-inna-blok" hidden><label for="f-nazwa">Nazwa skrzynki</label><input id="f-nazwa" autocomplete="off"></div>
+        ${haslo('Hasło aplikacji')}
+        <div class="too-pole"><label for="f-uzytkownik">Konto (opcjonalnie)</label><input id="f-uzytkownik" autocomplete="off"><span class="too-pole__komunikat">Domyślnie nazwa skrzynki.</span></div>`;
+    case 'computer_tunnel':
+      return `<div class="too-pole"><label for="f-nazwa">Nazwa komputera</label><input id="f-nazwa" autocomplete="off"></div>
+        <div class="app-formularz__rzad"><div class="too-pole" style="flex:1"><label for="f-host">Adres</label><input id="f-host" autocomplete="off" spellcheck="false"></div>
+          <div class="too-pole" style="width:96px"><label for="f-port">Port</label><input id="f-port" inputmode="numeric" value="22" autocomplete="off"></div></div>
+        <div class="too-pole"><label for="f-uzytkownik">Użytkownik</label><input id="f-uzytkownik" autocomplete="off"></div>
+        <div class="too-segment" role="group" aria-label="Uwierzytelnienie"><button type="button" data-uwierzytelnienie="key" aria-pressed="true">Klucz SSH</button><button type="button" data-uwierzytelnienie="password" aria-pressed="false">Hasło</button></div>
+        <div class="too-pole" id="f-klucz-blok"><label for="f-klucz">Klucz prywatny (wklej albo wybierz plik)</label><textarea id="f-klucz" rows="4" spellcheck="false" autocomplete="off" style="height:auto;padding:10px 14px;font-family:var(--too-font-mono)"></textarea><input id="f-plik" type="file" aria-label="Wybierz plik klucza"></div>
+        <div id="f-haslo-blok" hidden>${haslo('Hasło')}</div>`;
+    case 'server_sudo':
+      return `<div class="too-pole"><label for="f-nazwa">Serwer</label><select id="f-nazwa">${SERWERY.map((s) => `<option value="${s}">${s}</option>`).join('')}</select></div>
+        ${haslo('Hasło sudo')}
+        <div class="too-pole"><label for="f-alias">Alias SSH (opcjonalnie)</label><input id="f-alias" autocomplete="off" spellcheck="false"></div>`;
+    default:
+      return `<div class="too-pole"><label for="f-nazwa">Etykieta sesji</label><input id="f-nazwa" autocomplete="off"></div>${haslo('Hasło odblokowujące')}`;
+  }
+}
+
+export function montujDostepy(aplikacja: Aplikacja, kontener: HTMLElement): () => void {
+  kontener.innerHTML = `
+    <div class="app-rzad app-rzad--rozpiete"><h3 class="app-ustawienia__tytul">Dostępy</h3><button class="too-btn too-btn--glowny too-btn--maly" type="button" data-akcja="dodaj" id="przycisk-dodaj" disabled>${ikona('plus', true)}Dodaj dostęp</button></div>
+    <p class="app-meta">Sejf poświadczeń Danaco Official: wpisujesz poświadczenie raz, a asystent używa go w Twoim imieniu aż do odwołania. Wartości nigdy nie wracają na ekran.</p>
+    <div id="formularz-miejsce"></div><div id="po-zapisie"></div>
+    <div id="lista-dostepow" aria-live="polite" aria-busy="true">${stanSzkieletu()}</div>`;
+  const lista = kontener.querySelector<HTMLElement>('#lista-dostepow')!;
+  const miejsceFormularza = kontener.querySelector<HTMLElement>('#formularz-miejsce')!;
+  const poZapisie = kontener.querySelector<HTMLElement>('#po-zapisie')!;
+  const przyciskDodaj = kontener.querySelector<HTMLButtonElement>('#przycisk-dodaj')!;
+
+  let aktywny = true;
+  let dostepy: CredentialInfo[] = [];
+  const stany = new Map<string, StanKarty>();
+  let doOdwolania: string | null = null;
+  let rodzajFormularza: CredentialKind | null = null;
+  let uwierzytelnienie: 'key' | 'password' = 'key';
+  let zapisuje = false;
+
+  function rysujListe(): void {
+    const aktywne = dostepy.filter((d) => d.state === 'active');
+    const odwolane = dostepy.filter((d) => d.state !== 'active');
+    let html = '';
+    for (const r of RODZAJE) {
+      const grupa = aktywne.filter((d) => d.kind === r.kind);
+      if (grupa.length === 0) continue;
+      html += `<section class="app-grupa" aria-label="${esc(r.grupa)}"><div class="too-nadtytul">${esc(r.grupa)}</div><div class="app-siatka-kart">${grupa.map((d) => kartaDostepu(d, stany.get(d.id), doOdwolania)).join('')}</div></section>`;
+    }
+    if (aktywne.length === 0) html += `<div class="app-pusty">${ikona('klodka')}<h3>Brak aktywnych dostępów</h3><p>Dodaj pierwszy dostęp przyciskiem „Dodaj dostęp”.</p></div>`;
+    if (odwolane.length > 0) html += `<details class="app-odwolane"><summary>Odwołane (${odwolane.length})</summary><div class="app-siatka-kart">${odwolane.map(kartaOdwolana).join('')}</div></details>`;
+    lista.innerHTML = html;
+    lista.setAttribute('aria-busy', 'false');
+  }
+
+  async function wczytaj(): Promise<void> {
+    try {
+      dostepy = (await aplikacja.klient.dostepy()).items;
+      if (!aktywny) return;
+      przyciskDodaj.disabled = false;
+      rysujListe();
+    } catch (blad) {
+      if (!aktywny) return;
+      przyciskDodaj.disabled = true;
+      if (blad instanceof BladRdzenia && blad.kod === 'E_FORBIDDEN') {
+        lista.innerHTML = `<div class="too-komunikat" role="note" data-dostepy-zablokowane>${ikona('klodka')}<div><div class="too-komunikat__tytul">Sejf niedostępny na tym urządzeniu</div><div class="too-komunikat__opis">Ta przeglądarka ma poziom „browser” — sejf dostępów obsługują wyłącznie urządzenia pełne (telefon i komputer). Dostępami zarządzaj z aplikacji na telefonie lub komputerze.</div></div></div>`;
+      } else {
+        const offline = blad instanceof BladRdzenia && blad.offline;
+        lista.innerHTML = komunikatBledu(offline ? 'Brak połączenia z rdzeniem' : (blad instanceof Error ? blad.message : 'Nie udało się pobrać dostępów'), 'Spróbuj ponownie za chwilę.', 'ponow');
+      }
+      lista.setAttribute('aria-busy', 'false');
+    }
+  }
+
+  function rysujFormularz(): void {
+    if (!rodzajFormularza) { miejsceFormularza.innerHTML = ''; return; }
+    miejsceFormularza.innerHTML = `
+      <form class="too-karta app-formularz" id="formularz-dostepu" novalidate autocomplete="off" aria-label="Dodaj dostęp">
+        <div class="too-nadtytul">Dodaj dostęp</div>
+        <div class="too-segment app-segment-rodzaju" role="group" aria-label="Rodzaj dostępu">${RODZAJE.map((r) => `<button type="button" data-rodzaj="${r.kind}" aria-pressed="${r.kind === rodzajFormularza}">${esc(r.nazwa)}</button>`).join('')}</div>
+        ${polaFormularza(rodzajFormularza)}
+        <div id="blad-formularza" role="alert"></div>
+        <div id="potwierdzenie-dostepu"></div>
+        <div class="app-przyciski"><button class="too-btn too-btn--glowny" type="submit" id="zapisz-dostep">Zapisz</button><button class="too-btn too-btn--wtorny" type="button" data-akcja="anuluj-formularz">Anuluj</button></div>
+      </form>`;
+    if (rodzajFormularza === 'computer_tunnel') ustawUwierzytelnienie(uwierzytelnienie);
+  }
+
+  function ustawUwierzytelnienie(tryb: 'key' | 'password'): void {
+    uwierzytelnienie = tryb;
+    for (const b of miejsceFormularza.querySelectorAll<HTMLElement>('[data-uwierzytelnienie]')) b.setAttribute('aria-pressed', String(b.dataset['uwierzytelnienie'] === tryb));
+    miejsceFormularza.querySelector<HTMLElement>('#f-klucz-blok')!.hidden = tryb !== 'key';
+    miejsceFormularza.querySelector<HTMLElement>('#f-haslo-blok')!.hidden = tryb !== 'password';
+  }
+
+  const pole = (id: string): string => miejsceFormularza.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`#${id}`)?.value ?? '';
+
+  function odczytajPola(kind: CredentialKind): PolaFormularza {
+    let nazwa = pole('f-nazwa');
+    if (kind === 'mail_app_password') nazwa = pole('f-skrzynka') || pole('f-nazwa');
+    return {
+      nazwa, haslo: pole('f-haslo'), uzytkownik: pole('f-uzytkownik'), host: pole('f-host'), port: pole('f-port'),
+      uwierzytelnienie, kluczPrywatny: pole('f-klucz'), alias: pole('f-alias'),
+    };
+  }
+
+  function wyzerujFormularz(): void {
+    for (const el of miejsceFormularza.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')) el.value = '';
+    rodzajFormularza = null;
+    miejsceFormularza.innerHTML = '';
+  }
+
+  function pokazBladFormularza(tekst: string): void {
+    const el = miejsceFormularza.querySelector<HTMLElement>('#blad-formularza');
+    if (el) el.innerHTML = `<div class="too-komunikat too-komunikat--blad">${ikona('uwaga')}<div class="too-komunikat__opis" style="color:var(--too-tekst)">${esc(tekst)}</div></div>`;
+  }
+
+  async function zapisz(): Promise<void> {
+    if (!rodzajFormularza || zapisuje) return;
+    const { cialo, brakujace } = zbudujCialo(rodzajFormularza, odczytajPola(rodzajFormularza));
+    if (!cialo) { pokazBladFormularza(`Sprawdź pola: ${brakujace.join(', ')}.`); return; }
+    const tozsamosc = aplikacja.klient.tozsamoscDoPotwierdzen();
+    if (!tozsamosc) { pokazBladFormularza('Brak tożsamości urządzenia.'); return; }
+    zapisuje = true;
+    const przycisk = miejsceFormularza.querySelector<HTMLButtonElement>('#zapisz-dostep');
+    przycisk?.classList.add('too-btn--laduje');
+    try {
+      const confirmation = await zlozPotwierdzenie(tozsamosc.prywatny, tozsamosc.deviceId, 'access.add', cialo as unknown as Record<string, unknown>, 'device_password');
+      const nowy = await aplikacja.klient.dodajDostep({ ...cialo, confirmation } as never);
+      wyzerujFormularz();
+      aplikacja.toast('Dostęp zapisany w sejfie.');
+      await wczytaj();
+      poZapisie.innerHTML = `<div class="too-komunikat" role="status" data-po-zapisie>${ikona('ok')}<div style="flex:1"><div class="too-komunikat__tytul">Sprawdzić teraz?</div><div class="too-komunikat__opis">Dostęp „${esc(nowy.name)}” jest w sejfie. Możesz od razu potwierdzić, że działa.</div>
+        <div class="app-przyciski" style="margin-top:10px"><button class="too-btn too-btn--glowny too-btn--maly" type="button" data-sprawdz="${esc(nowy.id)}" data-z-propozycji>Sprawdź teraz</button><button class="too-btn too-btn--cichy too-btn--maly" type="button" data-akcja="pozniej">Później</button></div></div></div>`;
+    } catch (blad) {
+      przycisk?.classList.remove('too-btn--laduje');
+      pokazBladFormularza(blad instanceof BladRdzenia ? (blad.offline ? 'Brak połączenia z rdzeniem.' : blad.message) : 'Nie udało się zapisać dostępu.');
+    } finally {
+      zapisuje = false;
+    }
+  }
+
+  async function sprawdz(id: string): Promise<void> {
+    stany.set(id, { faza: 'sprawdzam' });
+    rysujListe();
+    try {
+      const w = await aplikacja.klient.sprawdzDostep(id);
+      const m = komunikatSprawdzenia(w);
+      stany.set(id, { faza: 'wynik', ok: m.ok, tekst: m.tekst });
+    } catch (blad) {
+      stany.set(id, { faza: 'wynik', ok: false, tekst: blad instanceof BladRdzenia ? blad.message : 'Sprawdzenie nie powiodło się.' });
+    }
+    if (aktywny) rysujListe();
+  }
+
+  kontener.addEventListener('click', (z) => {
+    const cel = z.target as HTMLElement;
+    const rodzaj = cel.closest<HTMLElement>('[data-rodzaj]');
+    if (rodzaj) { rodzajFormularza = rodzaj.dataset['rodzaj'] as CredentialKind; rysujFormularz(); return; }
+    const uw = cel.closest<HTMLElement>('[data-uwierzytelnienie]');
+    if (uw) { ustawUwierzytelnienie(uw.dataset['uwierzytelnienie'] as 'key' | 'password'); return; }
+    const sprawdzEl = cel.closest<HTMLElement>('[data-sprawdz]');
+    if (sprawdzEl) { poZapisie.innerHTML = ''; void sprawdz(sprawdzEl.dataset['sprawdz']!); return; }
+    const odwolaj = cel.closest<HTMLElement>('[data-odwolaj]');
+    if (odwolaj) { doOdwolania = odwolaj.dataset['odwolaj']!; rysujListe(); return; }
+    if (cel.closest('[data-odwolaj-nie]')) { doOdwolania = null; rysujListe(); return; }
+    const odwolajTak = cel.closest<HTMLElement>('[data-odwolaj-tak]');
+    if (odwolajTak) {
+      const id = odwolajTak.dataset['odwolajTak']!;
+      doOdwolania = null;
+      void aplikacja.klient.odwolajDostep(id).then(() => { stany.delete(id); aplikacja.toast('Dostęp odwołany. Wartość usunięto z sejfu.'); return wczytaj(); })
+        .catch((e) => { aplikacja.toast(e instanceof Error ? e.message : 'Nie udało się odwołać dostępu.', 'blad'); void wczytaj(); });
+      return;
+    }
+    const akcja = cel.closest<HTMLElement>('[data-akcja]')?.dataset['akcja'];
+    if (akcja === 'dodaj') { rodzajFormularza = rodzajFormularza ?? 'mail_app_password'; poZapisie.innerHTML = ''; rysujFormularz(); miejsceFormularza.querySelector<HTMLElement>('input, select')?.focus(); }
+    if (akcja === 'anuluj-formularz') wyzerujFormularz();
+    if (akcja === 'pozniej') poZapisie.innerHTML = '';
+    if (akcja === 'ponow') void wczytaj();
+  });
+  kontener.addEventListener('change', (z) => {
+    const el = z.target as HTMLElement;
+    if (el.id === 'f-skrzynka') miejsceFormularza.querySelector<HTMLElement>('#f-inna-blok')!.hidden = (el as HTMLSelectElement).value !== '';
+    if (el.id === 'f-plik') {
+      const plik = (el as HTMLInputElement).files?.[0];
+      if (plik && plik.size < 64_000) void plik.text().then((t) => { const k = miejsceFormularza.querySelector<HTMLTextAreaElement>('#f-klucz'); if (k) k.value = t; (el as HTMLInputElement).value = ''; });
+    }
+  });
+  kontener.addEventListener('submit', (z) => {
+    z.preventDefault();
+    const miejsce = miejsceFormularza.querySelector<HTMLElement>('#potwierdzenie-dostepu');
+    if (!miejsce || !rodzajFormularza) return;
+    const { cialo, brakujace } = zbudujCialo(rodzajFormularza, odczytajPola(rodzajFormularza));
+    if (!cialo) { pokazBladFormularza(`Sprawdź pola: ${brakujace.join(', ')}.`); return; }
+    miejsceFormularza.querySelector<HTMLElement>('#blad-formularza')!.innerHTML = '';
+    miejsce.innerHTML = `<div class="app-dialog too-szklo" role="alertdialog" aria-labelledby="potw-t"><h3 id="potw-t">Potwierdź zapis dostępu</h3>
+      <p>Zapis w sejfie to działanie krytyczne. Ta przeglądarka nie ma biometrii — potwierdzenie podpisuje klucz tego urządzenia po Twojej zgodzie. Podpis obejmuje to działanie i tę treść.</p>
+      <div class="app-przyciski"><button class="too-btn too-btn--glowny" type="button" data-potwierdz-zapis style="flex:1">Potwierdzam i zapisuję</button><button class="too-btn too-btn--wtorny" type="button" data-anuluj-zapis style="flex:1">Anuluj</button></div></div>`;
+    miejsce.querySelector<HTMLElement>('[data-potwierdz-zapis]')?.focus();
+  });
+  kontener.addEventListener('click', (z) => {
+    const cel = z.target as HTMLElement;
+    if (cel.closest('[data-potwierdz-zapis]')) void zapisz();
+    if (cel.closest('[data-anuluj-zapis]')) { const m = miejsceFormularza.querySelector<HTMLElement>('#potwierdzenie-dostepu'); if (m) m.innerHTML = ''; }
+  });
+
+  const wypisz = aplikacja.nasluchuj((k) => { if (k.type === 'access.changed') void wczytaj(); });
+  void wczytaj();
+  return () => { aktywny = false; wypisz(); };
+}
