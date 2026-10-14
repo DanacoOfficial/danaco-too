@@ -22,8 +22,8 @@ info "Android $WER (versionCode $(kod_wersji)): assembleRelease"
 NIEPODPISANY="$(find "$KORZEN/apps/android/app/build/outputs/apk/release" -name '*.apk' | head -n1)"
 [ -n "$NIEPODPISANY" ] || blad "gradle nie wytworzył APK release"
 
-info "zipalign (4 B, strony 16 KB dla bibliotek natywnych)"
-zipalign -f -p -P 16 4 "$NIEPODPISANY" "$ROBOCZY/wyrownany.apk"
+info "zipalign (4 B; biblioteki .so na granicy strony 16 KB)"
+zipalign -f -P 16 4 "$NIEPODPISANY" "$ROBOCZY/wyrownany.apk"
 zipalign -c -P 16 4 "$ROBOCZY/wyrownany.apk" || blad "zipalign -c: APK niewyrównany"
 
 info "apksigner sign (alias $ALIAS_KEYSTORE, schematy v2 i v3)"

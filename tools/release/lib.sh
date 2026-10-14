@@ -3,6 +3,8 @@
 # Budowa i podpis wyłącznie na danaco-nexus: klucze są w /etc/danaco/secrets/danaco-too/ (decyzja 11) i nigdy
 # nie trafiają do repozytorium ani na danaco-server. Wartości sekretów nie są wypisywane.
 
+# Zmienne poniżej używają skrypty wczytujące ten plik (source).
+# shellcheck disable=SC2034
 KORZEN="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export KORZEN
 SEKRETY="${DANACO_TOO_SEKRETY:-/etc/danaco/secrets/danaco-too}"

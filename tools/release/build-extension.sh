@@ -14,8 +14,7 @@ WER="$(wersja)"
 KATALOG="$(katalog_wersji)"
 CEL="$KATALOG/danaco-too-extension-$WER.zip"
 
-info "rozszerzenie $WER: tokeny, pnpm install, pack"
-( cd "$KORZEN" && node tools/generate-tokens.mjs > /dev/null )
+info "rozszerzenie $WER: pnpm install, pack (tokeny z packages/typescript/design-tokens/dist — świeżość pilnuje ladder fast)"
 ( cd "$KORZEN/apps/browser-extension" && pnpm install --frozen-lockfile && pnpm run pack )
 
 cp -f "$KORZEN/apps/browser-extension/out/danaco-too-extension-$WER.zip" "$CEL"
