@@ -1,39 +1,54 @@
-// Podmiana ekranu parowania klienta webowego (apps/web/src/ui/ekran-parowanie.ts) w aplikacji Windows: ten sam układ
-// i komponenty too-*, treść dla komputera — klucz w Menedżerze poświadczeń Windows, poziom „full”.
-import { BladRdzenia } from '../../../web/src/core/klient.ts';
+// Podmiana ekranu parowania klienta webowego (apps/web/src/ui/ekran-parowanie.ts) w aplikacji Windows: ten sam układ,
+// komponenty too-* i teksty TEKST.parowanie (contracts/tekst-pl.json). Własne są tylko treści o komputerze:
+// klucz w Menedżerze poświadczeń Windows zamiast WebCrypto i pełny zakres urządzenia (poziom „full”).
+import { opisBledu, type OpisBledu } from '../../../web/src/tekst/bledy.ts';
+import { TEKST } from '../../../web/src/tekst/pl.ts';
 import { esc, ikona } from '../../../web/src/ui/html.ts';
+import { blokSzczegolow } from '../../../web/src/ui/tekst-html.ts';
 import type { Aplikacja } from '../../../web/src/ui/typy.ts';
 
-function proponowanaNazwa(): string {
-  return 'Danaco Too · Windows';
-}
+/** Treści, którymi komputer różni się od przeglądarki; reszta ekranu pochodzi z TEKST.parowanie. */
+export const TEKST_KOMPUTERA = {
+  tytul: 'Połącz ten komputer z',
+  nazwaDomyslna: 'Danaco Too · Windows',
+  nazwaOpis: 'Pod tą nazwą komputer pojawi się na liście urządzeń.',
+  bezpieczenstwoOpis: 'Ten komputer otrzyma własny klucz zabezpieczeń zapisany w Menedżerze poświadczeń Windows. Klucz zostaje na tym urządzeniu i nie trafia na serwer.',
+  bezpieczenstwoSzczegoly: 'Klucz podpisu Ed25519 w Menedżerze poświadczeń Windows tego konta (poświadczenie „Danaco Too/urzadzenie”). Serwer zapisuje tylko klucz publiczny, po sprawdzeniu jednorazowego kodu parowania.',
+  zakresOpis: 'Na komputerze dostępne są rozmowa, pamięć, kontekst, wiadomości, decyzje, autonomia i zarządzanie dostępami.',
+} as const;
 
-function blad(tytul: string, opis?: string): string {
-  return `<div class="too-komunikat too-komunikat--blad" role="alert">${ikona('uwaga')}<div><div class="too-komunikat__tytul">${tytul}</div>${opis ? `<div class="too-komunikat__opis">${opis}</div>` : ''}</div></div>`;
+function blad(b: Partial<OpisBledu> & { tytul: string }): string {
+  return `<div class="too-komunikat too-komunikat--blad" role="alert">${ikona('uwaga')}<div><div class="too-komunikat__tytul">${esc(b.tytul)}</div>${b.opis ? `<div class="too-komunikat__opis">${esc(b.opis)}</div>` : ''}${blokSzczegolow(b.szczegoly)}</div></div>`;
 }
 
 export function montujParowanie(aplikacja: Aplikacja, korzen: HTMLElement, komunikat?: string): void {
+  const p = TEKST.parowanie;
+  const k = TEKST_KOMPUTERA;
   korzen.innerHTML = `
     <div class="app-parowanie__kolumna too-parowanie">
-      ${komunikat ? blad(esc(komunikat)) : ''}
-      <p class="too-nadtytul">Logowanie urządzenia</p>
-      <h1 class="app-parowanie__tytul">Połącz ten komputer z <span class="too-zorza-tekst">Danaco&nbsp;Too</span></h1>
+      ${komunikat ? blad({ tytul: komunikat }) : ''}
+      <p class="too-nadtytul">${esc(p.nadtytul)}</p>
+      <h1 class="app-parowanie__tytul">${esc(k.tytul)} <span class="too-zorza-tekst">Danaco&nbsp;Too</span></h1>
+      <div class="too-karta app-parowanie__karta">
+        <h3>${esc(p.bezpieczenstwoTytul)}</h3>
+        <p>${esc(k.bezpieczenstwoOpis)}</p>
+        ${blokSzczegolow(k.bezpieczenstwoSzczegoly)}
+      </div>
       <form class="too-karta app-parowanie__karta app-formularz" id="formularz-parowania" novalidate>
-        <div class="too-pole"><label for="kod">Kod parowania (10 znaków)</label>
-          <input class="app-pole-kod" id="kod" name="kod" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" placeholder="np. K7M2-QX9PD4" aria-describedby="kod-opis" required data-testid="kod-parowania">
-          <span class="too-pole__komunikat" id="kod-opis">Kod jest ważny 10 minut i działa raz. Wielkość liter i myślniki nie mają znaczenia.</span></div>
-        <div class="too-pole"><label for="nazwa">Nazwa urządzenia</label>
-          <input id="nazwa" name="nazwa" autocomplete="off" maxlength="60" value="${esc(proponowanaNazwa())}" required></div>
+        <div class="too-pole"><label for="kod">${esc(p.kodEtykieta)}</label>
+          <input class="app-pole-kod" id="kod" name="kod" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" placeholder="${esc(p.kodPodpowiedz)}" aria-describedby="kod-opis" required data-testid="kod-parowania">
+          <span class="too-pole__komunikat" id="kod-opis">${esc(p.kodOpis)}</span></div>
+        <div class="too-pole"><label for="nazwa">${esc(p.nazwaEtykieta)}</label>
+          <input id="nazwa" name="nazwa" autocomplete="off" maxlength="60" value="${esc(k.nazwaDomyslna)}" aria-describedby="nazwa-opis" required>
+          <span class="too-pole__komunikat" id="nazwa-opis">${esc(k.nazwaOpis)}</span></div>
         <div id="blad-parowania" role="alert" aria-live="assertive"></div>
-        <div><button class="too-btn too-btn--glowny too-btn--duzy" type="submit" id="przycisk-parowania" data-testid="przycisk-parowania">Zaloguj komputer</button></div>
+        <div><button class="too-btn too-btn--glowny too-btn--duzy" type="submit" id="przycisk-parowania" data-testid="przycisk-parowania">${esc(p.przycisk)}</button></div>
       </form>
       <div class="too-karta app-parowanie__karta">
-        <h3>${ikona('tarcza', true)} Klucz w Menedżerze poświadczeń Windows</h3>
-        <p>Aplikacja tworzy własny klucz podpisu (Ed25519) i zapisuje go w Menedżerze poświadczeń Windows tego konta (poświadczenie „Danaco Too/urzadzenie”). Klucz nie trafia do interfejsu ani na serwer — rdzeń poznaje tylko klucz publiczny i kod jednorazowy, a każde żądanie jest podpisane.</p>
-      </div>
-      <div class="too-karta app-parowanie__karta">
-        <h3>${ikona('info', true)} Skąd wziąć kod</h3>
-        <p><b>Kod wystawia Danaco Official</b> — na serwerze rdzenia poleceniem <code class="too-mono">python -m danaco_too.admin pair</code> albo na już sparowanym urządzeniu (Ustawienia → Urządzenia → Dodaj urządzenie). Komputer otrzymuje poziom <b>full</b>: rozmowa, pamięć, kontekst, wiadomości, decyzje, autonomia i sejf dostępów. Odwołać urządzenie można poleceniem <code class="too-mono">admin revoke</code>.</p>
+        <h3>${ikona('tarcza', true)} ${esc(p.kodSkadTytul)}</h3>
+        <p>${esc(p.kodSkadOpis)}</p>
+        <p>${esc(k.zakresOpis)}</p>
+        ${blokSzczegolow(p.kodSkadSzczegoly)}
       </div>
     </div>`;
   const formularz = korzen.querySelector<HTMLFormElement>('#formularz-parowania')!;
@@ -51,12 +66,12 @@ export function montujParowanie(aplikacja: Aplikacja, korzen: HTMLElement, komun
     komunikatBledu.innerHTML = '';
     const czystyKod = kod.value.replace(/[\s-]/g, '').toUpperCase();
     if (czystyKod.length !== 10) {
-      komunikatBledu.innerHTML = blad('Kod musi mieć 10 znaków.', 'Sprawdź kod otrzymany od Danaco Official.');
+      komunikatBledu.innerHTML = blad(p.kodZaKrotki);
       kod.focus();
       return;
     }
     if (!nazwa.value.trim()) {
-      komunikatBledu.innerHTML = blad('Podaj nazwę urządzenia.');
+      komunikatBledu.innerHTML = blad(p.brakNazwy);
       nazwa.focus();
       return;
     }
@@ -67,9 +82,7 @@ export function montujParowanie(aplikacja: Aplikacja, korzen: HTMLElement, komun
     } catch (e) {
       przycisk.classList.remove('too-btn--laduje');
       przycisk.disabled = false;
-      komunikatBledu.innerHTML = e instanceof BladRdzenia
-        ? e.offline ? blad('Brak połączenia z rdzeniem.', 'Sprawdź sieć i spróbuj ponownie.') : blad(esc(e.message), `Kod błędu: ${esc(e.kod)}`)
-        : blad(esc(e instanceof Error ? e.message : typeof e === 'string' ? e : 'Nie udało się zalogować komputera.'));
+      komunikatBledu.innerHTML = blad(opisBledu(e, p.bladOgolny));
       kod.focus();
     }
   });

@@ -91,3 +91,31 @@ describe('poprawka zegara wobec rdzenia', async () => {
     expect(ustawZNaglowkaDate(null, teraz, teraz)).toBe(0);
   });
 });
+
+describe('teksty rejestracji z contracts/tekst-pl.json', async () => {
+  const { KlientWindows } = await import('../src/platforma/klient.ts');
+  const { TEKST } = await import('../../web/src/tekst/pl.ts');
+  const { TEKST_KOMPUTERA } = await import('../src/platforma/ekran-parowanie.ts');
+  const klient = (odpowiedz: () => Promise<Response>) => new KlientWindows('https://rdzen.test', odpowiedz);
+
+  it('błąd kodu parowania: tytuł i opis z TEKST.bledy, kod w szczegółach', async () => {
+    const k = klient(async () => new Response(JSON.stringify({ code: 'E_PAIRING_CODE_INVALID', message: 'invalid code' }), { status: 400 }));
+    const blad = await k.zarejestruj('ABCDEFGHJK', 'PC', 'KLUCZ', {} as CryptoKey).then(() => { throw new Error('oczekiwano błędu'); }, (e: unknown) => e as { message: string; opis: string; szczegoly: string });
+    expect(blad.message).toBe(TEKST.bledy.kody.E_PAIRING_CODE_INVALID.tytul);
+    expect(blad.opis).toBe(TEKST.bledy.kody.E_PAIRING_CODE_INVALID.opis);
+    expect(blad.szczegoly).toContain('E_PAIRING_CODE_INVALID');
+  });
+
+  it('brak sieci: E_OFFLINE z tekstem kontraktu', async () => {
+    const k = klient(async () => { throw new TypeError('fetch failed'); });
+    const blad = await k.zarejestruj('ABCDEFGHJK', 'PC', 'KLUCZ', {} as CryptoKey).then(() => { throw new Error('oczekiwano błędu'); }, (e: unknown) => e as { message: string; offline: boolean });
+    expect(blad.offline).toBe(true);
+    expect(blad.message).toBe(TEKST.bledy.kody.E_OFFLINE.tytul);
+  });
+
+  it('ekran parowania komputera: własne są tylko treści o komputerze', () => {
+    for (const [klucz, tekst] of Object.entries(TEKST_KOMPUTERA)) {
+      expect(tekst, klucz).not.toMatch(/przeglądark/i);
+    }
+  });
+});
