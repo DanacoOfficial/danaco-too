@@ -18,7 +18,7 @@ def main() -> int:
         return 2
     plik, ile = sys.argv[1], int(sys.argv[2])
     polecenie = sys.argv[sys.argv.index("--") + 1:]
-    with open(plik, "r", encoding="utf-8") as f:
+    with open(plik, encoding="utf-8") as f:
         haslo = f.read().strip()
     pid, fd = pty.fork()
     if pid == 0:
