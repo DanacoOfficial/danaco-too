@@ -1,0 +1,9 @@
+[package]
+name = "danaco-too-windows"
+version.workspace = true
+edition.workspace = true
+description = "Danaco Too — klient Windows (szkielet fazy C0; powłoka Tauri 2 w fazie C2)"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

@@ -1,0 +1,162 @@
+{
+  "contractVersion": "0.1.0",
+  "title": "Danaco Too — kontrakt komunikacji klientów z rdzeniem (wersja 0)",
+  "description": "Jedyne źródło prawdy dla koperty, zdarzeń, błędów i wyliczeń (ADR-5). Pliki w packages/{typescript,kotlin,python} oraz apps/windows/src-tauri/src/contract.rs są wytworami generatora contracts/generate/generate.mjs — nie edytuje się ich ręcznie. Podpisano: Danaco Official.",
+  "envelope": {
+    "name": "Envelope",
+    "description": "Koperta każdego komunikatu sterowania (WebSocket i HTTP/SSE).",
+    "fields": [
+      { "name": "type", "type": "string", "required": true, "description": "Typ zdarzenia w postaci obszar.czynnosc, np. chat.message." },
+      { "name": "id", "type": "string", "required": true, "description": "Unikalny identyfikator komunikatu (UUID); klucz idempotencji." },
+      { "name": "sessionId", "type": "string", "required": true, "description": "Identyfikator sesji rozmowy lub połączenia." },
+      { "name": "payload", "type": "json", "required": true, "description": "Ładunek zależny od type; kształt opisuje sekcja events." },
+      { "name": "status", "type": "enum:EnvelopeStatus", "required": true, "description": "Stan komunikatu." },
+      { "name": "timestamp", "type": "timestamp", "required": true, "description": "Czas nadania, RFC 3339 w UTC." }
+    ]
+  },
+  "enums": [
+    {
+      "name": "EnvelopeStatus",
+      "description": "Stan koperty.",
+      "base": "string",
+      "values": [
+        { "name": "OK", "value": "ok", "description": "Komunikat poprawny." },
+        { "name": "PENDING", "value": "pending", "description": "Komunikat przyjęty, odpowiedź w toku." },
+        { "name": "ERROR", "value": "error", "description": "Komunikat opisuje błąd; ładunek to ErrorPayload." }
+      ]
+    },
+    {
+      "name": "AutonomyLevel",
+      "description": "Poziom autonomii odpowiedzi (PC1 §5.3).",
+      "base": "int",
+      "values": [
+        { "name": "OFF", "value": 0, "description": "Wyłączone — tylko podsumowanie." },
+        { "name": "APPROVE", "value": 1, "description": "Projekt do zatwierdzenia jednym dotknięciem (domyślny)." },
+        { "name": "RULES", "value": 2, "description": "Automatycznie według reguł (kategoria, okno godzin, limity)." },
+        { "name": "FULL", "value": 3, "description": "Pełna autonomia dla wskazanych kontaktów; zmiana na ten poziom jest działaniem krytycznym." }
+      ]
+    },
+    {
+      "name": "OrderState",
+      "description": "Stan zlecenia agenta w tle.",
+      "base": "string",
+      "values": [
+        { "name": "QUEUED", "value": "queued", "description": "W kolejce." },
+        { "name": "RUNNING", "value": "running", "description": "W toku." },
+        { "name": "AWAITING_DECISION", "value": "awaiting_decision", "description": "Czeka na decyzję Danaco Official." },
+        { "name": "COMPLETED", "value": "completed", "description": "Zakończone powodzeniem." },
+        { "name": "FAILED", "value": "failed", "description": "Zakończone błędem." },
+        { "name": "CANCELLED", "value": "cancelled", "description": "Anulowane." }
+      ]
+    },
+    {
+      "name": "DeviceType",
+      "description": "Rodzaj urządzenia klienckiego.",
+      "base": "string",
+      "values": [
+        { "name": "ANDROID", "value": "android", "description": "Telefon z Androidem." },
+        { "name": "WINDOWS", "value": "windows", "description": "Komputer z Windows." },
+        { "name": "BROWSER", "value": "browser", "description": "Rozszerzenie przeglądarki." }
+      ]
+    },
+    {
+      "name": "DeviceLevel",
+      "description": "Poziom zaufania urządzenia (ADR-12).",
+      "base": "string",
+      "values": [
+        { "name": "FULL", "value": "full", "description": "Telefon lub komputer." },
+        { "name": "BROWSER", "value": "browser", "description": "Rozszerzenie przeglądarki — bez działań krytycznych." }
+      ]
+    },
+    {
+      "name": "ChatEndReason",
+      "description": "Powód zakończenia odpowiedzi strumieniowej.",
+      "base": "string",
+      "values": [
+        { "name": "COMPLETE", "value": "complete", "description": "Odpowiedź zakończona normalnie." },
+        { "name": "INTERRUPTED", "value": "interrupted", "description": "Przerwana przez użytkownika." },
+        { "name": "FAILED", "value": "failed", "description": "Przerwana błędem." }
+      ]
+    }
+  ],
+  "types": [
+    {
+      "name": "DeviceRegistration",
+      "description": "Żądanie rejestracji urządzenia kodem jednorazowym (ADR-12).",
+      "fields": [
+        { "name": "pairingCode", "type": "string", "required": true, "description": "Kod jednorazowy, 10 znaków." },
+        { "name": "deviceName", "type": "string", "required": true, "description": "Nazwa urządzenia nadana przez użytkownika." },
+        { "name": "deviceType", "type": "enum:DeviceType", "required": true, "description": "Rodzaj urządzenia." },
+        { "name": "publicKey", "type": "string", "required": true, "description": "Klucz publiczny urządzenia (Base64)." },
+        { "name": "attestation", "type": "array:string", "required": false, "description": "Łańcuch atestacji klucza (Base64), jeśli platforma go udostępnia." }
+      ]
+    },
+    {
+      "name": "DeviceRegistered",
+      "description": "Odpowiedź rdzenia na udaną rejestrację.",
+      "fields": [
+        { "name": "deviceId", "type": "string", "required": true, "description": "Identyfikator urządzenia nadany przez rdzeń." },
+        { "name": "level", "type": "enum:DeviceLevel", "required": true, "description": "Poziom zaufania urządzenia." },
+        { "name": "contractVersion", "type": "string", "required": true, "description": "Wersja kontraktu obowiązująca w rdzeniu." }
+      ]
+    },
+    {
+      "name": "ChatUserMessage",
+      "description": "Wiadomość użytkownika w rozmowie.",
+      "fields": [
+        { "name": "conversationId", "type": "string", "required": true, "description": "Identyfikator rozmowy." },
+        { "name": "text", "type": "string", "required": true, "description": "Treść wiadomości (nie trafia do dziennika technicznego)." }
+      ]
+    },
+    {
+      "name": "ChatChunk",
+      "description": "Fragment odpowiedzi strumieniowej.",
+      "fields": [
+        { "name": "conversationId", "type": "string", "required": true, "description": "Identyfikator rozmowy." },
+        { "name": "index", "type": "int", "required": true, "description": "Numer fragmentu od 0." },
+        { "name": "text", "type": "string", "required": true, "description": "Fragment tekstu odpowiedzi." }
+      ]
+    },
+    {
+      "name": "ChatEnd",
+      "description": "Zakończenie odpowiedzi strumieniowej.",
+      "fields": [
+        { "name": "conversationId", "type": "string", "required": true, "description": "Identyfikator rozmowy." },
+        { "name": "reason", "type": "enum:ChatEndReason", "required": true, "description": "Powód zakończenia." },
+        { "name": "chunks", "type": "int", "required": true, "description": "Liczba wysłanych fragmentów." }
+      ]
+    },
+    {
+      "name": "ErrorPayload",
+      "description": "Ładunek koperty o statusie error (bez danych treści).",
+      "fields": [
+        { "name": "code", "type": "string", "required": true, "description": "Kod błędu z sekcji errors." },
+        { "name": "message", "type": "string", "required": true, "description": "Opis po polsku, bez danych treści wiadomości." }
+      ]
+    }
+  ],
+  "events": [
+    { "type": "device.register", "direction": "client_to_core", "payload": "DeviceRegistration", "description": "Rejestracja urządzenia kodem jednorazowym." },
+    { "type": "device.registered", "direction": "core_to_client", "payload": "DeviceRegistered", "description": "Potwierdzenie rejestracji urządzenia." },
+    { "type": "chat.message", "direction": "client_to_core", "payload": "ChatUserMessage", "description": "Wiadomość użytkownika." },
+    { "type": "chat.chunk", "direction": "core_to_client", "payload": "ChatChunk", "description": "Fragment odpowiedzi strumieniowej." },
+    { "type": "chat.end", "direction": "core_to_client", "payload": "ChatEnd", "description": "Koniec odpowiedzi strumieniowej." },
+    { "type": "error", "direction": "core_to_client", "payload": "ErrorPayload", "description": "Błąd; koperta ma status error." }
+  ],
+  "errors": [
+    { "code": "E_BAD_REQUEST", "httpStatus": 400, "message": "Nieprawidłowe żądanie: brakuje wymaganych pól lub mają zły format." },
+    { "code": "E_UNAUTHORIZED", "httpStatus": 401, "message": "Brak ważnego podpisu urządzenia albo urządzenie nie jest zarejestrowane." },
+    { "code": "E_FORBIDDEN", "httpStatus": 403, "message": "Działanie niedozwolone na poziomie tego urządzenia lub wymaga potwierdzenia." },
+    { "code": "E_NOT_FOUND", "httpStatus": 404, "message": "Nie znaleziono żądanego zasobu." },
+    { "code": "E_PAIRING_CODE_INVALID", "httpStatus": 403, "message": "Kod rejestracji jest nieprawidłowy lub został już użyty." },
+    { "code": "E_PAIRING_CODE_EXPIRED", "httpStatus": 403, "message": "Kod rejestracji wygasł (ważność 10 minut)." },
+    { "code": "E_DEVICE_REVOKED", "httpStatus": 403, "message": "Urządzenie zostało odwołane; zarejestruj je ponownie." },
+    { "code": "E_REPLAY", "httpStatus": 409, "message": "Powtórzony identyfikator lub nonce; żądanie odrzucone." },
+    { "code": "E_RESUME_GAP", "httpStatus": 409, "message": "Nie można wznowić strumienia od wskazanego miejsca; pobierz pełny stan od nowa." },
+    { "code": "E_CONTRACT_VERSION", "httpStatus": 426, "message": "Wersja kontraktu klienta jest nieobsługiwana; zaktualizuj aplikację." },
+    { "code": "E_RATE_LIMITED", "httpStatus": 429, "message": "Zbyt wiele żądań; spróbuj ponownie za chwilę." },
+    { "code": "E_EXTERNAL_ORIGIN_BLOCKED", "httpStatus": 422, "message": "Działanie zablokowane: polecenie pochodzi z treści zewnętrznej, która jest tylko danymi." },
+    { "code": "E_MODEL_UNAVAILABLE", "httpStatus": 503, "message": "Model jest chwilowo niedostępny." },
+    { "code": "E_INTERNAL", "httpStatus": 500, "message": "Wewnętrzny błąd rdzenia; szczegóły w dzienniku technicznym." }
+  ]
+}

@@ -1,0 +1,66 @@
+"""Zgodność koperty rdzenia z contracts/contract.json (stdlib, bez Starlette)."""
+
+import json
+import unittest
+from dataclasses import fields
+from pathlib import Path
+
+from danaco_too_contract import (
+    ERRORS,
+    EVENT_PAYLOADS,
+    AutonomyLevel,
+    ContractValidationError,
+    Envelope,
+    EnvelopeStatus,
+    OrderState,
+)
+from danaco_too_core.koperta import nowa_koperta
+
+KONTRAKT = json.loads(
+    (Path(__file__).resolve().parents[2] / "contracts" / "contract.json").read_text(encoding="utf-8")
+)
+POLA_KOPERTY = [pole["name"] for pole in KONTRAKT["envelope"]["fields"]]
+
+
+class TestKopertaZgodnaZKontraktem(unittest.TestCase):
+    def test_koperta_ma_dokladnie_pola_z_kontraktu(self) -> None:
+        self.assertEqual(
+            POLA_KOPERTY, ["type", "id", "sessionId", "payload", "status", "timestamp"]
+        )
+        self.assertEqual([pole.name for pole in fields(Envelope)], POLA_KOPERTY)
+
+    def test_nowa_koperta_zawiera_wszystkie_wymagane_pola(self) -> None:
+        koperta = nowa_koperta("chat.message", "sesja-1", {"conversationId": "c", "text": "x"})
+        self.assertEqual(list(koperta), POLA_KOPERTY)
+        self.assertIn(koperta["status"], [w["value"] for w in self._enum("EnvelopeStatus")])
+
+    def test_koperta_bez_pola_jest_odrzucona(self) -> None:
+        with self.assertRaises(ContractValidationError):
+            Envelope.from_dict({"type": "chat.message", "id": "1"})
+
+    def test_nieznany_status_jest_odrzucony(self) -> None:
+        with self.assertRaises(ValueError):
+            nowa_koperta("chat.message", "s", {}, status="niezdefiniowany")
+
+    def test_enumy_zgodne_z_kontraktem(self) -> None:
+        self.assertEqual([int(p) for p in AutonomyLevel], [0, 1, 2, 3])
+        self.assertEqual(
+            {w["value"] for w in self._enum("OrderState")}, {s.value for s in OrderState}
+        )
+        self.assertEqual(
+            {w["value"] for w in self._enum("EnvelopeStatus")}, {s.value for s in EnvelopeStatus}
+        )
+
+    def test_zdarzenia_i_bledy_zgodne_z_kontraktem(self) -> None:
+        self.assertEqual({z["type"] for z in KONTRAKT["events"]}, set(EVENT_PAYLOADS))
+        self.assertEqual({b["code"] for b in KONTRAKT["errors"]}, set(ERRORS))
+        for blad in KONTRAKT["errors"]:
+            self.assertTrue(blad["message"].strip(), blad["code"])
+
+    @staticmethod
+    def _enum(nazwa: str) -> list[dict]:
+        return next(e["values"] for e in KONTRAKT["enums"] if e["name"] == nazwa)
+
+
+if __name__ == "__main__":
+    unittest.main()

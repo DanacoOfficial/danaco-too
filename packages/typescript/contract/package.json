@@ -1,0 +1,9 @@
+{
+  "name": "@danaco-too/contract",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Typy kontraktu Danaco Too (wytwór generatora).",
+  "type": "module",
+  "main": "index.ts",
+  "types": "index.ts"
+}
