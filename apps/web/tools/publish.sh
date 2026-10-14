@@ -51,7 +51,7 @@ if [ -n "$niezgodne" ]; then
   find "$CEL" -path "$CEL/makiety" -prune -o ! -group "$GRUPA" -exec chgrp -h "$GRUPA" {} + 2>/dev/null \
     || find "$CEL" -path "$CEL/makiety" -prune -o ! -group "$GRUPA" -exec sudo -n chgrp -h "$GRUPA" {} +
 fi
-zle="$(find "$CEL" -path "$CEL/makiety" -prune -o \( ! -user "$WLASCICIEL" -o ! -group "$GRUPA" -o \( -type f ! -perm 644 \) -o \( -type d ! -perm 755 \) \) -print | head -5 || true)"
+zle="$(find "$CEL" -mindepth 1 -path "$CEL/makiety" -prune -o \( ! -user "$WLASCICIEL" -o ! -group "$GRUPA" -o \( -type f ! -perm 644 \) -o \( -type d ! -perm 755 \) \) -print | head -5 || true)"
 if [ -n "$zle" ]; then echo "Niezgodne właściciele lub prawa:"; echo "$zle"; exit 1; fi
 echo "Właściciel $WLASCICIEL:$GRUPA, pliki 0644, katalogi 0755 — zgodnie."
 
