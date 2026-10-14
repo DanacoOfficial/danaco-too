@@ -8,6 +8,12 @@ import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import pl.danaco.too.asystent.GlosnikAndroid
+import pl.danaco.too.asystent.MagazynAsystenta
+import pl.danaco.too.asystent.MikrofonAndroid
+import pl.danaco.too.asystent.PrefsAsystenta
+import pl.danaco.too.asystent.RozmowaGlosowa
+import pl.danaco.too.asystent.SerwerToo
 import pl.danaco.too.audit.ActionLog
 import pl.danaco.too.core.IdentityStore
 import pl.danaco.too.core.KeystoreSeedWrapper
@@ -113,6 +119,18 @@ class AppContainer(context: Context) {
     val callMonitor = CallMonitor(appContext, scope, CallLogReader(appContext), { coordinator.onMissedCall(it) })
 
     val deviceKeys: DeviceKeyStore = AndroidDeviceKeyStore()
+
+    /** Ustawienia asystenta systemowego i nakładki krawędzi. */
+    val asystent: MagazynAsystenta = PrefsAsystenta(appContext.getSharedPreferences("asystent", Context.MODE_PRIVATE))
+
+    /** Rozmowa głosowa asystenta (panel z przycisku bocznego, kafelka, nakładki) z prawdziwym serwerem Too. */
+    val rozmowa: RozmowaGlosowa = RozmowaGlosowa(
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+        mikrofon = MikrofonAndroid(capture),
+        serwer = SerwerToo(session),
+        glosnik = GlosnikAndroid(appContext),
+        ustawienia = { asystent.stan.value },
+    )
 
     private var activityRef: WeakReference<FragmentActivity>? = null
 

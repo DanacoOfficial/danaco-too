@@ -51,7 +51,7 @@ fun NotificationSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                     "przelacznik_usluga",
                 ) { value ->
                     update { it.copy(keepConnected = value) }
-                    CoreConnectionService.sync(context, value)
+                    CoreConnectionService.sync(context, CoreConnectionService.potrzebna(context))
                 }
             }
             SectionCard {

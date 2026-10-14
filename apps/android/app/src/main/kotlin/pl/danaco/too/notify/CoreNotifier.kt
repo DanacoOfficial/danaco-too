@@ -9,6 +9,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.RemoteInput
+import pl.danaco.too.asystent.AsystentActivity
+import pl.danaco.too.asystent.OdpowiedzZPowiadomieniaReceiver
+import pl.danaco.too.tekst.Teksty
 import androidx.core.content.ContextCompat
 import pl.danaco.too.MainActivity
 import pl.danaco.too.R
@@ -26,7 +30,7 @@ class CoreNotifier(private val context: Context) : SessionObserver {
         create(context)
     }
 
-    override fun onAnswerInBackground(conversationTitle: String, answer: String) {
+    override fun onAnswerInBackground(conversationTitle: String, answer: String, conversationId: String) {
         val short = answer.trim().ifEmpty { "Odpowiedź gotowa." }
         post(
             ANSWER_ID,
@@ -37,8 +41,39 @@ class CoreNotifier(private val context: Context) : SessionObserver {
                 .setStyle(NotificationCompat.BigTextStyle().bigText(short.take(1200)))
                 .setContentIntent(openApp(MainActivity.SCREEN_CHAT))
                 .setAutoCancel(true)
-                .setCategory(NotificationCompat.CATEGORY_MESSAGE),
+                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .addAction(replyAction(conversationId))
+                .addAction(
+                    NotificationCompat.Action.Builder(
+                        R.drawable.ic_mic,
+                        Teksty.t("powiadomienie.mow"),
+                        PendingIntent.getActivity(
+                            context,
+                            43,
+                            AsystentActivity.intencja(context, "powiadomienie-odpowiedzi"),
+                            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                        ),
+                    ).build(),
+                ),
         )
+    }
+
+    /** „Odpowiedz” z polem tekstowym w powiadomieniu (RemoteInput) — wiadomość trafia do tej samej rozmowy. */
+    private fun replyAction(conversationId: String): NotificationCompat.Action {
+        val input = RemoteInput.Builder(OdpowiedzZPowiadomieniaReceiver.KLUCZ_ODPOWIEDZI)
+            .setLabel(Teksty.t("powiadomienie.odpowiedzPodpowiedz"))
+            .build()
+        val intent = Intent(context, OdpowiedzZPowiadomieniaReceiver::class.java)
+            .setAction(OdpowiedzZPowiadomieniaReceiver.ACTION_ODPOWIEDZ)
+            .putExtra(OdpowiedzZPowiadomieniaReceiver.EXTRA_ROZMOWA, conversationId)
+        // RemoteInput wymaga PendingIntent zmiennego (system dopisuje wpisany tekst); intencja jest jawna.
+        val pending = PendingIntent.getBroadcast(context, 42, intent, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return NotificationCompat.Action.Builder(R.drawable.ic_send, Teksty.t("powiadomienie.odpowiedz"), pending)
+            .addRemoteInput(input)
+            .setAllowGeneratedReplies(false)
+            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+            .setShowsUserInterface(false)
+            .build()
     }
 
     override fun onCoreNotification(title: String, kind: String) {
@@ -87,7 +122,7 @@ class CoreNotifier(private val context: Context) : SessionObserver {
     companion object {
         const val CHANNEL_ANSWERS = "odpowiedzi"
         const val CHANNEL_CORE = "z-rdzenia"
-        private const val ANSWER_ID = 2001
+        const val ANSWER_ID = 2001
         private const val EVENT_ID_BASE = 3000
 
         fun create(context: Context) {

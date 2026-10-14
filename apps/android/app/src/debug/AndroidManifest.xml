@@ -14,7 +14,13 @@
                 <action android:name="pl.danaco.too.debug.SMS_IN" />
                 <action android:name="pl.danaco.too.debug.MISSED_CALL" />
                 <action android:name="pl.danaco.too.debug.CORE_SMS_SEND" />
+                <action android:name="pl.danaco.too.debug.NAKLADKA" />
             </intent-filter>
         </receiver>
+        <!-- Tylko debug: podgląd ekranu „Asystent telefonu” i kreatora bez parowania (zrzuty na emulatorze). -->
+        <activity
+            android:name=".debug.PodgladAsystentaActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Too" />
     </application>
 </manifest>

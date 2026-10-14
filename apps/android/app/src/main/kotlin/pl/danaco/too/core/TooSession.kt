@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -23,7 +24,7 @@ import pl.danaco.too.contract.SystemSnapshot
 /** Zdarzenia sesji dla powiadomień i widżetu (bez treści wiadomości osób trzecich). */
 interface SessionObserver {
     /** Odpowiedź modelu zakończona, gdy aplikacja nie jest na ekranie. */
-    fun onAnswerInBackground(conversationTitle: String, answer: String) {}
+    fun onAnswerInBackground(conversationTitle: String, answer: String, conversationId: String = "") {}
 
     /** `notify.created` z rdzenia. */
     fun onCoreNotification(title: String, kind: String) {}
@@ -189,7 +190,7 @@ class TooSession(
                     lastAnswer = answer.text
                     if (!inForeground && answer.state == BubbleState.Complete) {
                         val title = _recent.value.firstOrNull { it.conversationId == id }?.title ?: "Rozmowa"
-                        observer?.onAnswerInBackground(title, answer.text)
+                        observer?.onAnswerInBackground(title, answer.text, id)
                     }
                 }
                 scope.launch { refreshRecent() }
@@ -308,6 +309,31 @@ class TooSession(
             false
         }
     }
+
+    /**
+     * Wysyła wiadomość i czeka na zakończoną odpowiedź asystenta (asystent systemowy, odpowiedź z powiadomienia).
+     * Rzuca [CoreApiException] z kodem `E_OFFLINE`, gdy wiadomość nie wyszła, i `E_TIMEOUT` po [timeoutMs].
+     */
+    suspend fun ask(text: String, timeoutMs: Long = 120_000): String {
+        val before = _conversation.value.bubbles.size
+        send(text)
+        val after = _conversation.value.bubbles.drop(before)
+        if (after.any { it.role == Role.User && it.state == BubbleState.Failed }) {
+            throw CoreApiException(CoreApiException.E_OFFLINE, LOCAL_MESSAGES.getValue(CoreApiException.E_OFFLINE), 0)
+        }
+        val done = setOf(BubbleState.Complete, BubbleState.Interrupted, BubbleState.AnswerFailed)
+        val state = kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
+            conversation.first { st -> st.bubbles.drop(before).any { it.role == Role.Assistant && it.state in done } }
+        } ?: throw CoreApiException("E_TIMEOUT", "Asystent nie odpowiedział na czas.", 0)
+        return state.bubbles.drop(before).last { it.role == Role.Assistant }.text
+    }
+
+    /** Otwiera rozmowę [id], jeśli nie jest bieżąca (odpowiedź z powiadomienia do konkretnej rozmowy). */
+    suspend fun ensureConversation(id: String) {
+        if (_conversation.value.conversationId != id) open(id)
+    }
+
+    val currentConversationId: String? get() = _conversation.value.conversationId
 
     suspend fun retry(id: String) {
         val item = outboxLock.withLock { outbox.firstOrNull { it.id == id } } ?: return

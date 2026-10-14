@@ -34,10 +34,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import pl.danaco.too.core.TooSession
+import pl.danaco.too.tekst.Teksty
 import pl.danaco.too.ui.theme.LocalTooColors
 
 /** Cele z ekranu „Więcej”. */
-enum class MoreTarget { Access, History, PhoneSettings, Car, Sms, Log, Notifications, Security }
+enum class MoreTarget { Access, History, PhoneSettings, Car, Sms, Log, Notifications, Security, Assistant }
 
 /** Więcej (jak `ekran-wiecej.ts` + Ustawienia → Urządzenia): dostępy, historia, urządzenie, funkcje telefonu. */
 @Composable
@@ -59,6 +60,8 @@ fun MoreScreen(session: TooSession, onOpen: (MoreTarget) -> Unit) {
             }
             Card {
                 Overline("Telefon")
+                Entry(Teksty.t("ustawienia.tytul"), Teksty.t("ustawienia.wpis"), "wiecej_asystent") { onOpen(MoreTarget.Assistant) }
+                HorizontalDivider(color = c.linia)
                 Entry("Tryb w samochodzie", "Głos i duże przyciski", "wiecej_samochod") { onOpen(MoreTarget.Car) }
                 HorizontalDivider(color = c.linia)
                 Entry("Kolejka SMS", "Projekty odpowiedzi do zatwierdzenia", "wiecej_sms") { onOpen(MoreTarget.Sms) }

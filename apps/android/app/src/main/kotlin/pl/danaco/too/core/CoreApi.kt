@@ -225,6 +225,35 @@ class CoreApi(
     suspend fun checkCredential(id: String): CredentialCheckResult =
         call("POST", "/api/dostepy/${enc(id)}/sprawdz", CredentialCheckResult.serializer(), JsonObject(emptyMap()))
 
+    // --- głos (voice.stt, voice.tts) ---
+
+    /** Rozpoznanie mowy: surowe PCM 16-bit mono (`LINEAR16`) → tekst. Ciało podpisane jak każde inne. */
+    suspend fun stt(pcm: ByteArray, sampleRate: Int): String = withContext(Dispatchers.IO) {
+        val s = requireSigner()
+        val target = url("/api/glos/rozpoznaj?kodek=LINEAR16&czestotliwosc=$sampleRate")
+        val builder = Request.Builder().url(target)
+        signedHeaders("POST", target, pcm, s).forEach { (k, v) -> builder.header(k, v) }
+        builder.post(pcm.toRequestBody(AUDIO_TYPE))
+        val response: Response = try {
+            http.newCall(builder.build()).execute()
+        } catch (e: IOException) {
+            throw CoreApiException(CoreApiException.E_OFFLINE, LOCAL_MESSAGES.getValue(CoreApiException.E_OFFLINE), 0)
+        }
+        response.use { r ->
+            val text = r.body?.string().orEmpty()
+            if (!r.isSuccessful) throw errorOf(r.code, text)
+            json.parseToJsonElement(text).jsonObject["text"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        }
+    }
+
+    /** Synteza mowy: tekst → dźwięk Ogg/Opus. */
+    suspend fun tts(text: String): ByteArray {
+        val body = buildJsonObject { put("text", text.take(4800)) }
+        val result = call("POST", "/api/glos/mow", JsonElement.serializer(), body).jsonObject
+        val audio = result["audio"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        return java.util.Base64.getDecoder().decode(audio)
+    }
+
     /** Adres strumienia SSE (zapas kanału zdarzeń) i nagłówki podpisu. */
     fun sseRequest(lastSeq: Long?): Request {
         val target = url("/api/zdarzenia")
@@ -247,6 +276,7 @@ class CoreApi(
 
     companion object {
         private val JSON_TYPE = "application/json".toMediaType()
+        private val AUDIO_TYPE = "application/octet-stream".toMediaType()
 
         fun enc(value: String): String = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 

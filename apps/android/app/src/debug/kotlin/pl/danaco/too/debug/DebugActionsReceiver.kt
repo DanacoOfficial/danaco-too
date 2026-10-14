@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import java.util.UUID
 import pl.danaco.too.TooApplication
+import pl.danaco.too.asystent.Strona
+import pl.danaco.too.service.CoreConnectionService
 import pl.danaco.too.calls.MissedCallRecord
 import pl.danaco.too.client.DeviceCommand
 import pl.danaco.too.client.SmsSend
@@ -15,7 +17,21 @@ import pl.danaco.too.client.SmsSend
  */
 class DebugActionsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val coordinator = (context.applicationContext as TooApplication).container.coordinator
+        val container = (context.applicationContext as TooApplication).container
+        if (intent.action == "pl.danaco.too.debug.NAKLADKA") {
+            // `am broadcast … -a pl.danaco.too.debug.NAKLADKA --ez wlacz true --es strona LEWA --ei polozenie 40 --ei widocznosc 80`
+            container.asystent.zmien {
+                it.copy(
+                    nakladka = intent.getBooleanExtra("wlacz", true),
+                    strona = runCatching { Strona.valueOf(intent.getStringExtra("strona") ?: it.strona.name) }.getOrDefault(it.strona),
+                    polozenie = intent.getIntExtra("polozenie", it.polozenie),
+                    widocznosc = intent.getIntExtra("widocznosc", it.widocznosc),
+                )
+            }
+            CoreConnectionService.sync(context, CoreConnectionService.potrzebna(context), CoreConnectionService.ACTION_NAKLADKA)
+            return
+        }
+        val coordinator = container.coordinator
         coordinator.start()
         when (intent.action) {
             "pl.danaco.too.debug.SMS_IN" ->

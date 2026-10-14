@@ -35,7 +35,7 @@ class MainActivity : FragmentActivity() {
         container.attachActivity(this)
         readIntent(intent)
         container.session.start()
-        if (container.settings.settings.value.keepConnected) CoreConnectionService.sync(this, true)
+        if (CoreConnectionService.potrzebna(this)) CoreConnectionService.sync(this, true)
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
@@ -83,5 +83,6 @@ class MainActivity : FragmentActivity() {
         const val SCREEN_DAY = "dzien"
         const val SCREEN_MEMORY = "pamiec"
         const val SCREEN_MORE = "wiecej"
+        const val SCREEN_ASSISTANT = "asystent"
     }
 }

@@ -46,6 +46,8 @@ import pl.danaco.too.ui.settings.SettingsRoute
 import pl.danaco.too.ui.settings.SettingsViewModel
 import pl.danaco.too.ui.theme.LocalTooColors
 import pl.danaco.too.ui.too.AccessScreen
+import pl.danaco.too.ui.too.AsystentScreen
+import pl.danaco.too.ui.too.KreatorAsystenta
 import pl.danaco.too.ui.too.ConversationScreen
 import pl.danaco.too.ui.too.DayScreen
 import pl.danaco.too.ui.too.HistoryScreen
@@ -76,6 +78,15 @@ fun TooApp(container: AppContainer, requestedScreen: String? = null, focusInput:
         return
     }
 
+    // Kreator „Too jako asystent” raz po sparowaniu (rola asystenta, mikrofon, nakładka, praca w tle).
+    val asystent by container.asystent.stan.collectAsStateWithLifecycle()
+    if (!asystent.kreatorPokazany) {
+        Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
+            KreatorAsystenta(container) { container.asystent.zmien { it.copy(kreatorPokazany = true) } }
+        }
+        return
+    }
+
     var destination by rememberSaveable { mutableStateOf(Destination.Chat) }
     var more by rememberSaveable { mutableStateOf<MoreTarget?>(null) }
     var focus by remember { mutableStateOf(false) }
@@ -86,6 +97,7 @@ fun TooApp(container: AppContainer, requestedScreen: String? = null, focusInput:
         if (requestedScreen != null) {
             Destination.entries.firstOrNull { it.key == requestedScreen }?.let { destination = it; more = null }
             when (requestedScreen) {
+                MainActivity.SCREEN_ASSISTANT -> { destination = Destination.More; more = MoreTarget.Assistant }
                 "sms" -> { destination = Destination.More; more = MoreTarget.Sms }
                 "log" -> { destination = Destination.More; more = MoreTarget.Log }
             }
@@ -132,6 +144,7 @@ fun TooApp(container: AppContainer, requestedScreen: String? = null, focusInput:
                     MoreTarget.Log -> ActionLogScreen(container, close)
                     MoreTarget.Notifications -> NotificationSettingsScreen(container, close)
                     MoreTarget.Security -> SecurityScreen(container, close)
+                    MoreTarget.Assistant -> AsystentScreen(container, close)
                     MoreTarget.PhoneSettings -> {
                         val vm: SettingsViewModel = viewModel(factory = viewModelFactory { initializer { SettingsViewModel(container.settings) } })
                         val state by vm.state.collectAsStateWithLifecycle()
