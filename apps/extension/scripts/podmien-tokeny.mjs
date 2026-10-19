@@ -1,5 +1,7 @@
-// Podmiana tokenów wyglądu rozszerzenia na aktualne z klienta webowego (apps/web).
-// Wynik: jeden plik src/wyglad/tokeny.css (tokeny --too-* z too.css, nadpisania marki z marka.css, jeśli istnieje,
+// Podmiana tokenów wyglądu rozszerzenia na aktualne: tokeny --too-* z wytworu generatora
+// (packages/typescript/design-tokens/dist/too.css; gdy go nie ma w źródle — z apps/web/src/styles/too.css),
+// nadpisania marki i kroje z klienta webowego (apps/web).
+// Wynik: jeden plik src/wyglad/tokeny.css (tokeny --too-*, nadpisania marki z marka.css, jeśli istnieje,
 // oraz deklaracje @font-face z arkuszy klienta) i kroje z apps/web/public/fonty skopiowane do src/wyglad/fonty.
 // Arkusz rozszerzenia (rozszerzenie.css) używa wyłącznie zmiennych --too-*, więc podmiana tego pliku zmienia cały wygląd.
 //
@@ -32,8 +34,22 @@ function czytaj(sciezka, binarny = false) {
   return existsSync(pelna) ? readFileSync(pelna, binarny ? undefined : 'utf8') : null;
 }
 
-const tokeny = czytaj('src/styles/too.css');
-if (!tokeny) throw new Error(`Brak apps/web/src/styles/too.css w źródle ${galaz ?? zrodlo}.`);
+/** Czyta wytwór generatora tokenów z drzewa albo z gałęzi; null, gdy go nie ma. */
+function czytajDist() {
+  const wzgledna = 'packages/typescript/design-tokens/dist/too.css';
+  if (galaz) {
+    try {
+      return execFileSync('git', ['-C', repo, 'show', `${galaz}:${wzgledna}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 16 << 20 });
+    } catch {
+      return null;
+    }
+  }
+  const pelna = join(zrodlo, '..', '..', wzgledna);
+  return existsSync(pelna) ? readFileSync(pelna, 'utf8') : null;
+}
+
+const tokeny = czytajDist() ?? czytaj('src/styles/too.css');
+if (!tokeny) throw new Error(`Brak tokenów (dist/too.css ani apps/web/src/styles/too.css) w źródle ${galaz ?? zrodlo}.`);
 const marka = czytaj('src/styles/marka.css');
 const aplikacja = czytaj('src/styles/aplikacja.css') ?? '';
 
@@ -62,7 +78,7 @@ for (const pliki of kroje.values()) {
 
 const skrot = createHash('sha256').update(tokeny).update(marka ?? '').digest('hex').slice(0, 16);
 const naglowek = `/* PLIK PODMIENIALNY — generuje scripts/podmien-tokeny.mjs, nie edytuj ręcznie.
-   Źródło: apps/web (${galaz ? `gałąź ${galaz}` : 'drzewo robocze'}): src/styles/too.css${marka ? ' + src/styles/marka.css' : ''}; skrót ${skrot}.
+   Źródło (${galaz ? `gałąź ${galaz}` : 'drzewo robocze'}): packages/typescript/design-tokens/dist/too.css${marka ? ' + apps/web/src/styles/marka.css' : ''}; skrót ${skrot}.
    Kroje: ${skopiowane.length ? skopiowane.join(', ') : 'brak'}. Arkusz rozszerzenia czyta wyłącznie zmienne --too-*. */\n\n`;
 const wynik = naglowek + [...kroje.keys()].join('\n') + '\n\n' + bezKrojow(tokeny).trim() + '\n' + (marka ? '\n/* --- marka (apps/web/src/styles/marka.css) --- */\n' + bezKrojow(marka).trim() + '\n' : '');
 writeFileSync(join(root, 'src/wyglad/tokeny.css'), wynik);
