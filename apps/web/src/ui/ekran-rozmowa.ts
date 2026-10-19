@@ -9,6 +9,79 @@ import { liczebnik, t, TEKST } from '../tekst/pl.ts';
 const T = TEKST.rozmowa;
 const PODPOWIEDZI = T.podpowiedzi;
 
+const trescOdpowiedzi = (d: Dymek): string => d.tekst || (d.stan === 'failed' ? '' : '…');
+
+/** Najmniejszy zestaw operacji na węźle dymka i kontenerze wątku (prawdziwy DOM albo atrapa w testach). */
+export interface WezelDymka {
+  replaceWith(nowy: WezelDymka): void;
+  querySelector(selektor: string): { textContent: string | null } | null;
+}
+export interface KontenerWatku {
+  append(...wezly: WezelDymka[]): void;
+  replaceChildren(...wezly: WezelDymka[]): void;
+  setAttribute(nazwa: string, wartosc: string): void;
+}
+/** Stan synchronizacji wątku: węzły dymków po identyfikatorze, kolejność i znacznik stanu pustego. */
+export interface StanWatku {
+  wpisy: Map<string, { wezel: WezelDymka; html: string; szkielet: string }>;
+  kolejnosc: string[];
+  pusty: boolean;
+}
+export const nowyStanWatku = (): StanWatku => ({ wpisy: new Map(), kolejnosc: [], pusty: false });
+
+/**
+ * Aktualizuje region `role=log` bez przebudowy całości: zmieniony dymek dostaje nową treść (odpowiedź w toku — sam
+ * `textContent`) albo jest podmieniany, nowe dymki są dopisywane przez `append`. Dzięki temu czytnik ekranu nie
+ * odczytuje wątku od początku, a zaznaczenie tekstu i pozycja przewinięcia w pozostałych dymkach zostają.
+ * Zwraca węzły dopisane w tym wywołaniu (do animacji wejścia). Trwająca odpowiedź ustawia `aria-busy=true`.
+ */
+export function synchronizujDymki(wat: KontenerWatku, dymki: Dymek[], stan: StanWatku, utworz: (html: string) => WezelDymka, pustyHtml: string): WezelDymka[] {
+  const ostatni = dymki[dymki.length - 1];
+  wat.setAttribute('aria-busy', String(ostatni?.rola === 'assistant' && ostatni.stan === 'strumien'));
+  if (dymki.length === 0) {
+    if (!stan.pusty) wat.replaceChildren(utworz(pustyHtml));
+    stan.wpisy.clear();
+    stan.kolejnosc = [];
+    stan.pusty = true;
+    return [];
+  }
+  const ids = dymki.map((d) => d.id);
+  const przedrostek = !stan.pusty && stan.kolejnosc.length <= ids.length && stan.kolejnosc.every((id, i) => id === ids[i]);
+  if (!przedrostek) { wat.replaceChildren(); stan.wpisy.clear(); stan.kolejnosc = []; }
+  stan.pusty = false;
+  const nowe: WezelDymka[] = [];
+  for (const d of dymki) {
+    const html = dymekHtml(d);
+    const szkielet = d.rola === 'assistant' ? dymekHtml({ ...d, tekst: '' }) : html;
+    const wpis = stan.wpisy.get(d.id);
+    if (!wpis) {
+      const wezel = utworz(html);
+      wat.append(wezel);
+      stan.wpisy.set(d.id, { wezel, html, szkielet });
+      nowe.push(wezel);
+    } else if (wpis.html !== html) {
+      const miejsce = d.rola === 'assistant' && wpis.szkielet === szkielet ? wpis.wezel.querySelector('.app-tekst-odpowiedzi') : null;
+      if (miejsce) {
+        miejsce.textContent = trescOdpowiedzi(d);
+      } else {
+        const wezel = utworz(html);
+        wpis.wezel.replaceWith(wezel);
+        wpis.wezel = wezel;
+      }
+      wpis.html = html;
+      wpis.szkielet = szkielet;
+    }
+  }
+  stan.kolejnosc = ids;
+  return nowe;
+}
+
+function utworzWezel(html: string): WezelDymka {
+  const szablon = document.createElement('template');
+  szablon.innerHTML = html.trim();
+  return szablon.content.firstElementChild as unknown as WezelDymka;
+}
+
 function dymekHtml(d: Dymek): string {
   if (d.rola === 'user') {
     let status = '';
@@ -20,7 +93,7 @@ function dymekHtml(d: Dymek): string {
   let uwaga = '';
   if (d.stan === 'interrupted') uwaga = `<span>${esc(T.przerwana)}</span>`;
   if (d.stan === 'failed') uwaga = `<span class="app-blad-tekst">${ikona('uwaga', true)} ${esc(T.przerwanaBledem)}</span>`;
-  const tresc = d.tekst || (d.stan === 'failed' ? '' : '…');
+  const tresc = trescOdpowiedzi(d);
   return `<div class="too-wiad too-wiad--as" data-dymek="${esc(d.id)}"><span class="too-awatar"><img src="/logo/too-sygnet.svg" alt=""></span><div class="too-wiad__dymek"><span class="app-tekst-odpowiedzi${trwa ? ' too-kursor' : ''}">${esc(tresc)}</span><div class="too-wiad__meta"><span>${esc(trwa ? T.pisze : d.czas)}</span>${uwaga}</div></div></div>`;
 }
 
@@ -57,17 +130,18 @@ export function montujRozmowe(aplikacja: Aplikacja, korzen: HTMLElement): () => 
     opis.textContent = liczba === 0 ? T.opisPusty : `${liczebnik(liczba, T.licznik)}${biezaca ? ` · ${dataKrotka(biezaca.updatedAt)}` : ''}`;
   }
 
+  const stanWatku = nowyStanWatku();
+  const PUSTY = `<div class="app-pusty">${ikona('rozmowa')}<h3>${esc(T.pustyTytul)}</h3><p>${esc(T.pustyOpis)}</p></div>`;
+
   function rysujDymki(): void {
     const przy = wat.scrollHeight - wat.scrollTop - wat.clientHeight < 80;
     const dymki = aplikacja.rozmowa.dymki;
     const wczesniej = narysowane;
     narysowane = dymki.length;
-    wat.innerHTML = dymki.length === 0
-      ? `<div class="app-pusty">${ikona('rozmowa')}<h3>${esc(T.pustyTytul)}</h3><p>${esc(T.pustyOpis)}</p></div>`
-      : dymki.map(dymekHtml).join('');
+    const nowe = synchronizujDymki(wat as unknown as KontenerWatku, dymki, stanWatku, utworzWezel, PUSTY);
     if (przy || dymki.length <= 1) wat.scrollTop = wat.scrollHeight;
     // tylko nowe dymki dostają ruch (kolejne fragmenty strumienia odświeżają treść bez animacji)
-    if (wczesniej >= 0 && dymki.length > wczesniej) [...wat.children].slice(wczesniej).forEach((el, i) => pojawienie(el, i));
+    if (wczesniej >= 0 && dymki.length > wczesniej) nowe.slice(-(dymki.length - wczesniej)).forEach((el, i) => pojawienie(el as unknown as Element, i));
     rysujStan();
   }
 

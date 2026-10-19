@@ -6,8 +6,11 @@ import { komunikatSprawdzenia, opisZakresu, zbudujCialo } from '../src/ui/ekran-
 import { csvDziennika, czyBlad, filtruj, opisCzynnosci } from '../src/ui/ekran-dziennik.ts';
 import { filtrujWpisy, nazwaRodzaju, tytulWpisu } from '../src/ui/ekran-pamiec.ts';
 import { nieprzeczytane, terminy, zdanieKontekstu } from '../src/ui/ekran-kontekst.ts';
-import { czyPolecenieWTresci, poziomKategorii } from '../src/ui/ekran-wiadomosci.ts';
-import { grupaZPodsciezki } from '../src/ui/ekran-ustawienia.ts';
+import { czyPolecenieWTresci, licznikGeneracji, poziomKategorii, wykonajZadanieKolejki } from '../src/ui/ekran-wiadomosci.ts';
+import { grupaZPodsciezki, indeksPoKlawiszu } from '../src/ui/ekran-ustawienia.ts';
+import { nowyStanWatku, synchronizujDymki, type KontenerWatku, type WezelDymka } from '../src/ui/ekran-rozmowa.ts';
+import { BladRdzenia } from '../src/core/klient.ts';
+import type { Dymek } from '../src/core/rozmowa.ts';
 import { rozbijHash } from '../src/ui/app.ts';
 import { inicjaly } from '../src/ui/html.ts';
 
@@ -118,4 +121,117 @@ test('trasy hash i inicjały', () => {
   assert.equal(grupaZPodsciezki('cokolwiek'), 'wyglad');
   assert.equal(inicjaly('Kancelaria Orzeł i Wspólnicy'), 'KO');
   assert.equal(inicjaly('serwis@example.pl'), 'SE');
+});
+
+test('grupa motywów: strzałki z zawijaniem, Home i End, inne klawisze nie ruszają fokusu', () => {
+  assert.equal(indeksPoKlawiszu('ArrowRight', 0, 3), 1);
+  assert.equal(indeksPoKlawiszu('ArrowDown', 2, 3), 0);
+  assert.equal(indeksPoKlawiszu('ArrowLeft', 0, 3), 2);
+  assert.equal(indeksPoKlawiszu('ArrowUp', 2, 3), 1);
+  assert.equal(indeksPoKlawiszu('Home', 2, 3), 0);
+  assert.equal(indeksPoKlawiszu('End', 0, 3), 2);
+  assert.equal(indeksPoKlawiszu('Tab', 0, 3), null);
+  assert.equal(indeksPoKlawiszu('ArrowRight', 0, 0), null);
+});
+
+test('wiadomości: starsza odpowiedź (wyścig filtrów) nie nadpisuje nowszej', async () => {
+  const g = licznikGeneracji();
+  let wynik = '';
+  async function wczytaj(filtr: string, opoznienie: number): Promise<void> {
+    const moja = g.nastepna();
+    await new Promise((r) => setTimeout(r, opoznienie));
+    if (!g.aktualna(moja)) return;
+    wynik = filtr;
+  }
+  await Promise.all([wczytaj('wszystkie', 30), wczytaj('pilne', 5)]);
+  assert.equal(wynik, 'pilne');
+});
+
+test('wiadomości: przycisk zablokowany do końca żądania, drugie kliknięcie pominięte', async () => {
+  const wToku = new Set<number>();
+  const stany: boolean[] = [];
+  let koniec!: () => void;
+  const zadanie = (): Promise<void> => new Promise((r) => { koniec = r; });
+  const pierwsze = wykonajZadanieKolejki(wToku, 7, zadanie, () => stany.push(wToku.has(7)));
+  assert.equal(wToku.has(7), true, 'w trakcie żądania zadanie jest zajęte (przyciski disabled + aria-busy)');
+  assert.deepEqual(await wykonajZadanieKolejki(wToku, 7, async () => { throw new Error('nie wolno'); }, () => undefined), { wynik: 'pominieto' });
+  koniec();
+  assert.deepEqual(await pierwsze, { wynik: 'ok' });
+  assert.equal(wToku.has(7), false);
+  assert.deepEqual(stany, [true, false]);
+});
+
+test('wiadomości: E_CONFLICT to odświeżenie listy, a nie błąd; inne błędy są zgłaszane', async () => {
+  const wToku = new Set<number>();
+  const konflikt = await wykonajZadanieKolejki(wToku, 1, async () => { throw new BladRdzenia('E_CONFLICT', 'już rozstrzygnięte', 409); }, () => undefined);
+  assert.deepEqual(konflikt, { wynik: 'konflikt' });
+  const inny = await wykonajZadanieKolejki(wToku, 1, async () => { throw new BladRdzenia('E_FORBIDDEN', undefined, 403); }, () => undefined);
+  assert.equal(inny.wynik, 'blad');
+  assert.equal(wToku.size, 0, 'po błędzie przycisk wraca do działania');
+});
+
+// --- rozmowa: aktualizacja dymka bez przebudowy regionu role=log (atrapa DOM) ---
+
+class Wezel implements WezelDymka {
+  rodzic: Atrapa | null = null;
+  html: string;
+  tekst: { textContent: string | null };
+  constructor(html: string, tekst: { textContent: string | null } = { textContent: null }) { this.html = html; this.tekst = tekst; }
+  replaceWith(nowy: WezelDymka): void {
+    const i = this.rodzic!.dzieci.indexOf(this);
+    this.rodzic!.dzieci[i] = nowy as Wezel;
+    (nowy as Wezel).rodzic = this.rodzic;
+  }
+  querySelector(selektor: string): { textContent: string | null } | null {
+    return selektor === '.app-tekst-odpowiedzi' && this.html.includes('app-tekst-odpowiedzi') ? this.tekst : null;
+  }
+}
+class Atrapa implements KontenerWatku {
+  dzieci: Wezel[] = [];
+  atrybuty: Record<string, string> = {};
+  append(...w: WezelDymka[]): void { for (const x of w as Wezel[]) { x.rodzic = this; this.dzieci.push(x); } }
+  replaceChildren(...w: WezelDymka[]): void { this.dzieci = []; this.append(...w); }
+  setAttribute(n: string, v: string): void { this.atrybuty[n] = v; }
+}
+const utworz = (html: string): WezelDymka => new Wezel(html, { textContent: html.match(/app-tekst-odpowiedzi[^>]*>([^<]*)</)?.[1] ?? null });
+const odp = (tekst: string, stan: Dymek['stan']): Dymek => ({ id: 'odp-1-0', rola: 'assistant', tekst, stan, czas: '10:00' });
+const pytanie: Dymek = { id: 'u1', rola: 'user', tekst: 'Cześć', stan: 'wyslano', czas: '10:00' };
+
+test('rozmowa: fragment odpowiedzi zmienia tylko tekst ostatniego dymka, pozostałe węzły zostają', () => {
+  const wat = new Atrapa();
+  const stan = nowyStanWatku();
+  synchronizujDymki(wat, [pytanie], stan, utworz, '<pusty>');
+  const wezelPytania = wat.dzieci[0]!;
+  let nowe = synchronizujDymki(wat, [pytanie, odp('Dzień', 'strumien')], stan, utworz, '<pusty>');
+  assert.equal(nowe.length, 1, 'nowy dymek dopisany przez append');
+  const wezelOdpowiedzi = wat.dzieci[1]!;
+  assert.equal(wat.atrybuty['aria-busy'], 'true', 'odpowiedź w toku');
+  nowe = synchronizujDymki(wat, [pytanie, odp('Dzień dobry', 'strumien')], stan, utworz, '<pusty>');
+  assert.equal(nowe.length, 0);
+  assert.equal(wat.dzieci[0], wezelPytania);
+  assert.equal(wat.dzieci[1], wezelOdpowiedzi, 'węzeł odpowiedzi ten sam — zmienił się tylko textContent');
+  assert.equal(wezelOdpowiedzi.tekst.textContent, 'Dzień dobry');
+  // koniec odpowiedzi: zmiana struktury podmienia wyłącznie ten dymek, a aria-busy jest zdejmowane
+  synchronizujDymki(wat, [pytanie, odp('Dzień dobry', 'complete')], stan, utworz, '<pusty>');
+  assert.equal(wat.atrybuty['aria-busy'], 'false');
+  assert.equal(wat.dzieci[0], wezelPytania);
+  assert.notEqual(wat.dzieci[1], wezelOdpowiedzi);
+});
+
+test('rozmowa: pusty wątek i zmiana rozmowy przebudowują region, ten sam stan niczego nie rusza', () => {
+  const wat = new Atrapa();
+  const stan = nowyStanWatku();
+  synchronizujDymki(wat, [], stan, utworz, '<pusty>');
+  assert.equal(wat.dzieci.length, 1);
+  const pustyWezel = wat.dzieci[0];
+  synchronizujDymki(wat, [], stan, utworz, '<pusty>');
+  assert.equal(wat.dzieci[0], pustyWezel);
+  synchronizujDymki(wat, [pytanie], stan, utworz, '<pusty>');
+  assert.equal(wat.dzieci.length, 1);
+  assert.notEqual(wat.dzieci[0], pustyWezel);
+  const wezel = wat.dzieci[0];
+  synchronizujDymki(wat, [pytanie], stan, utworz, '<pusty>');
+  assert.equal(wat.dzieci[0], wezel);
+  synchronizujDymki(wat, [{ ...pytanie, id: 'inny' }], stan, utworz, '<pusty>');
+  assert.notEqual(wat.dzieci[0], wezel, 'inna rozmowa — nowe węzły');
 });
