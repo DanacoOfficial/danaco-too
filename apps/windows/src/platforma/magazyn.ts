@@ -28,7 +28,16 @@ export class MagazynWindows implements Magazyn {
     await invoke('tozsamosc_zapisz', { deviceId: tozsamosc.deviceId ?? null, nazwa: tozsamosc.nazwa ?? null, poziom: tozsamosc.poziom ?? null });
   }
 
+  /** Odłączenie na życzenie użytkownika: Rust żąda zgody Windows Hello (odmowa kończy się błędem i tożsamość zostaje). */
   async usun(): Promise<void> {
     await invoke('tozsamosc_usun');
+  }
+
+  /**
+   * Usunięcie tożsamości odwołanej przez rdzeń (E_DEVICE_REVOKED): klucz jest już bezwartościowy, więc bez Windows Hello.
+   * Klient webowy używa tej metody tylko po odwołaniu urządzenia; zwykłe odłączenie zawsze idzie przez `usun`.
+   */
+  async uniewaznij(): Promise<void> {
+    await invoke('tozsamosc_uniewaznij');
   }
 }

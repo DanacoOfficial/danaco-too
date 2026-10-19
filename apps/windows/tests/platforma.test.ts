@@ -8,13 +8,14 @@ vi.mock('@tauri-apps/api/core', () => ({
     wywolania.push({ polecenie, argumenty });
     if (polecenie === 'podpisz_tekst') return `podpis(${String(argumenty?.['tekst']).split('\n')[0]})`;
     if (polecenie === 'klucz_utworz') return 'KLUCZ-PUBLICZNY';
+    if (polecenie === 'podpisz_potwierdzenie') return { method: 'biometric', signedAt: 5, signature: 'podpis(DANACO-TOO-CONFIRM-V1)' };
     if (polecenie === 'tozsamosc_wczytaj') return tozsamosc;
     return null;
   },
 }));
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: vi.fn() }));
 
-const { naglowkiPodpisu, generujPare, kluczPublicznyBase64, zlozPotwierdzenie, tekstWyzwania, UCHWYT_PRYWATNY } = await import('../src/platforma/podpis.ts');
+const { naglowkiPodpisu, generujPare, kluczPublicznyBase64, zlozPotwierdzenie, tekstWyzwania, UCHWYT_PRYWATNY, POTWIERDZENIE_NATYWNE } = await import('../src/platforma/podpis.ts');
 const { MagazynWindows } = await import('../src/platforma/magazyn.ts');
 const { adresWsRdzenia } = await import('../src/platforma/natywny.ts');
 
@@ -47,9 +48,15 @@ describe('podpis przez Menedżer poświadczeń', () => {
     expect(await kluczPublicznyBase64(para.publiczny)).toBe('KLUCZ-PUBLICZNY');
   });
 
-  it('potwierdzenie działania krytycznego i wyzwanie WS z klienta webowego', async () => {
-    const p = await zlozPotwierdzenie(UCHWYT_PRYWATNY, 'dev-1', 'access.add', { b: 1, a: 2 }, 'biometric', 5);
+  it('potwierdzenie działania krytycznego składa Rust po zgodzie Hello, nie podpisz_tekst', async () => {
+    const p = await zlozPotwierdzenie(UCHWYT_PRYWATNY, 'dev-1', 'access.add', { b: 1, a: 2 }, 'device_password', 5);
     expect(p).toEqual({ method: 'biometric', signedAt: 5, signature: 'podpis(DANACO-TOO-CONFIRM-V1)' });
+    // Do Rust idą tylko działanie i ciało; skrót, metodę, czas i deviceId wyznacza warstwa natywna.
+    expect(wywolania).toEqual([{ polecenie: 'podpisz_potwierdzenie', argumenty: { akcja: 'access.add', cialo: { b: 1, a: 2 } } }]);
+    expect(POTWIERDZENIE_NATYWNE).toBe(true);
+  });
+
+  it('wyzwanie WS pochodzi z klienta webowego', () => {
     expect(tekstWyzwania('abc', 'dev-1')).toBe('DANACO-TOO-WS-V1\nabc\ndev-1');
   });
 });
@@ -57,6 +64,13 @@ describe('podpis przez Menedżer poświadczeń', () => {
 describe('magazyn tożsamości', () => {
   it('brak poświadczenia = brak tożsamości (ekran logowania)', async () => {
     expect(await new MagazynWindows().wczytaj()).toBeNull();
+  });
+
+  it('odłączenie idzie przez zgodę Hello (usun), a unieważnienie po odwołaniu osobnym poleceniem', async () => {
+    const m = new MagazynWindows();
+    await m.usun();
+    await m.uniewaznij();
+    expect(wywolania.map((w) => w.polecenie)).toEqual(['tozsamosc_usun', 'tozsamosc_uniewaznij']);
   });
 
   it('mapuje tożsamość z Rust i zapisuje wynik parowania', async () => {
@@ -89,6 +103,19 @@ describe('poprawka zegara wobec rdzenia', async () => {
     const teraz = Date.now();
     expect(ustawZNaglowkaDate(new Date(teraz + 2_000).toUTCString(), teraz, teraz)).toBe(0);
     expect(ustawZNaglowkaDate(null, teraz, teraz)).toBe(0);
+  });
+});
+
+describe('wspólny zegar z klientem webowym', async () => {
+  const web = await import('../../web/src/core/czas.ts');
+  const okno = await import('../src/platforma/czas.ts');
+  it('korekta ustawiona w Windows jest widoczna w podpisach klienta webowego (jedno przesunięcie)', () => {
+    const teraz = Date.now();
+    okno.ustawZNaglowkaDate(new Date(teraz + 3_600_000).toUTCString(), teraz, teraz);
+    expect(web.przesuniecieZegara()).toBeGreaterThan(3_590);
+    expect(Math.abs(web.czasRdzenia() - (Math.floor(teraz / 1000) + 3_600))).toBeLessThan(3);
+    web.zerujPrzesuniecie();
+    expect(okno.przesuniecieZegara()).toBe(0);
   });
 });
 

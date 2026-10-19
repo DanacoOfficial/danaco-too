@@ -1,13 +1,15 @@
 // Podmiana modułu apps/web/src/core/podpis.ts w aplikacji Windows (wtyczka `podmiana-modulow-web` w vite.config.ts).
 // Klucz Ed25519 nie żyje w WebCrypto webview, tylko w Rust: jest zapisany w Menedżerze poświadczeń Windows i nigdy nie
 // trafia do JavaScriptu. Interfejs dostaje nieprzezroczyste uchwyty zamiast CryptoKey, a podpis wykonuje polecenie
-// `podpisz_tekst` (Rust przyjmuje wyłącznie teksty protokołu: żądanie, wyzwanie WS, potwierdzenie).
+// `podpisz_tekst` (Rust przyjmuje wyłącznie teksty protokołu: żądanie i wyzwanie WS). Potwierdzenia działań krytycznych
+// (`confirmation`) składa osobne polecenie `podpisz_potwierdzenie`: Rust sam liczy skrót ciała, żąda zgody Windows Hello
+// i dopiero wtedy podpisuje — interfejs nie podpisze potwierdzenia bez weryfikacji użytkownika.
 // Pozostałe funkcje (teksty do podpisu, kanoniczny JSON, odcisk) pochodzą bez zmian z klienta webowego.
 import { invoke } from '@tauri-apps/api/core';
 import { losowyNonce, sha256Hex } from '../../../web/src/core/kodowanie.ts';
 import { czasRdzenia } from './czas.ts';
 import {
-  IDENTYFIKATOR_REJESTRACJI, kanonicznyJson, tekstPotwierdzenia, tekstZadania,
+  IDENTYFIKATOR_REJESTRACJI, tekstZadania,
   type MetodaPotwierdzenia, type NaglowkiPodpisu, type ParaKluczy, type Potwierdzenie,
 } from '../../../web/src/core/podpis.ts';
 
@@ -20,6 +22,9 @@ function uchwyt(type: 'private' | 'public'): CryptoKey {
 
 export const UCHWYT_PRYWATNY = uchwyt('private');
 export const UCHWYT_PUBLICZNY = uchwyt('public');
+
+/** Aplikacja Windows potwierdza działania krytyczne weryfikacją użytkownika (Windows Hello) w warstwie natywnej. */
+export const POTWIERDZENIE_NATYWNE = true;
 
 export function obslugujeEd25519(): boolean {
   return true;
@@ -55,14 +60,18 @@ export async function naglowkiPodpisu(
   return naglowki;
 }
 
+/**
+ * Potwierdzenie działania krytycznego przez Rust (Windows Hello). Sygnatura jak w kliencie webowym, ale deviceId, czas
+ * i metodę (`biometric` przy Windows Hello) wyznacza warstwa natywna — argumenty `deviceId`, `metoda` i `czas` są pomijane,
+ * żeby interfejs nie mógł wymusić innej metody ani podpisać cudzego identyfikatora.
+ */
 export async function zlozPotwierdzenie(
-  prywatny: CryptoKey,
-  deviceId: string,
+  _prywatny: CryptoKey,
+  _deviceId: string,
   akcja: string,
   cialoBezPotwierdzenia: Record<string, unknown>,
-  metoda: MetodaPotwierdzenia,
-  czas: number = czasRdzenia(),
+  _metoda?: MetodaPotwierdzenia,
+  _czas?: number,
 ): Promise<Potwierdzenie> {
-  const skrot = await sha256Hex(kanonicznyJson(cialoBezPotwierdzenia));
-  return { method: metoda, signedAt: czas, signature: await podpisz(prywatny, tekstPotwierdzenia(deviceId, akcja, skrot, czas)) };
+  return invoke<Potwierdzenie>('podpisz_potwierdzenie', { akcja, cialo: cialoBezPotwierdzenia });
 }

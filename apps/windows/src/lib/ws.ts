@@ -21,9 +21,15 @@ export interface OpcjeWs {
   planuj?(f: () => void, ms: number): unknown;
   opoznienie?(proba: number): number;
   naLuke?(): void;
+  /** Limit czasu od otwarcia gniazda do stream.ready — obejmuje wyzwanie, podpis i odpowiedź (domyślnie 15 s). */
+  limitGotowosciMs?: number;
+  /** Limit ciszy w kanale; każda ramka, także system.heartbeat, odnawia odliczanie (domyślnie 35 s). */
+  limitCiszyMs?: number;
 }
 
 const KOD_ODWOLANE = 4403;
+export const LIMIT_GOTOWOSCI_MS = 15_000;
+export const LIMIT_CISZY_MS = 35_000;
 
 export const opoznienieDomyslne = (proba: number): number => Math.min(30_000, 1000 * 2 ** Math.min(proba, 5));
 
@@ -36,6 +42,8 @@ export class SesjaWs {
   private ostatnieSeq: number | undefined;
   private proba = 0;
   private zatrzymana = false;
+  private zegarGotowosci: ReturnType<typeof setTimeout> | undefined;
+  private zegarCiszy: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly o: OpcjeWs) {}
 
@@ -46,6 +54,7 @@ export class SesjaWs {
 
   stop(): void {
     this.zatrzymana = true;
+    this.rozbrojZegary();
     this.gniazdo?.close();
     this.gniazdo = null;
   }
@@ -61,28 +70,65 @@ export class SesjaWs {
     return true;
   }
 
+  private rozbrojZegary(): void {
+    clearTimeout(this.zegarGotowosci);
+    clearTimeout(this.zegarCiszy);
+    this.zegarGotowosci = undefined;
+    this.zegarCiszy = undefined;
+  }
+
+  private odnowCisze(g: GniazdoLike): void {
+    clearTimeout(this.zegarCiszy);
+    this.zegarCiszy = setTimeout(() => this.zerwij(g), this.o.limitCiszyMs ?? LIMIT_CISZY_MS);
+  }
+
+  /** Planuje ponowne połączenie z narastającym opóźnieniem (po zamknięciu gniazda albo zerwaniu przez watchdog). */
+  private planujPonowienie(): void {
+    this.o.naStan('offline');
+    const ms = (this.o.opoznienie ?? opoznienieDomyslne)(this.proba++);
+    (this.o.planuj ?? ((f, t) => setTimeout(f, t)))(() => !this.zatrzymana && this.polacz(), ms);
+  }
+
+  /**
+   * Gniazdo nie doszło do stream.ready w limicie albo zamilkło (brak jakiejkolwiek ramki, także heartbeat) — zamykamy je
+   * sami, bo zerwane połączenie (uśpienie komputera, pośrednik) może nigdy nie zgłosić `onclose`. Późne zdarzenia ignorujemy.
+   */
+  private zerwij(g: GniazdoLike): void {
+    if (this.gniazdo !== g) return;
+    this.rozbrojZegary();
+    this.gniazdo = null;
+    g.onmessage = null;
+    g.onclose = null;
+    try { g.close(); } catch { /* już zamknięte */ }
+    if (this.zatrzymana) return;
+    this.planujPonowienie();
+  }
+
   private polacz(): void {
     this.o.naStan('laczenie');
     const fabryka = this.o.fabryka ?? ((u: string) => new WebSocket(u) as unknown as GniazdoLike);
     const g = fabryka(this.o.url);
     this.gniazdo = g;
-    g.onmessage = (e) => void this.obsluz(g, String(e.data));
+    this.rozbrojZegary();
+    this.zegarGotowosci = setTimeout(() => this.zerwij(g), this.o.limitGotowosciMs ?? LIMIT_GOTOWOSCI_MS);
+    this.odnowCisze(g);
+    g.onmessage = (e) => { this.odnowCisze(g); void this.obsluz(g, String(e.data)); };
     g.onclose = (e) => {
       if (this.gniazdo !== g) return;
+      this.rozbrojZegary();
       this.gniazdo = null;
       if (this.zatrzymana) return;
       if (e.code === KOD_ODWOLANE) {
         this.o.naStan('odwolane');
         return;
       }
-      this.o.naStan('offline');
-      const ms = (this.o.opoznienie ?? opoznienieDomyslne)(this.proba++);
-      (this.o.planuj ?? ((f, t) => setTimeout(f, t)))(() => !this.zatrzymana && this.polacz(), ms);
+      this.planujPonowienie();
     };
     g.onerror = () => {};
   }
 
   private async obsluz(g: GniazdoLike, surowe: string): Promise<void> {
+    if (this.gniazdo !== g) return;
     let k: Envelope;
     try {
       k = JSON.parse(surowe) as Envelope;
@@ -97,6 +143,7 @@ export class SesjaWs {
         this.o.naStan('uwierzytelnianie');
         const nonce = (k.payload as { nonce: string }).nonce;
         const { deviceId, signature } = await this.o.podpisz(nonce);
+        if (this.gniazdo !== g) return; // gniazdo zerwane w trakcie podpisywania
         const odp: Envelope = {
           type: 'auth.response',
           id: crypto.randomUUID(),
@@ -109,6 +156,8 @@ export class SesjaWs {
         return;
       }
       case 'stream.ready':
+        clearTimeout(this.zegarGotowosci);
+        this.zegarGotowosci = undefined;
         this.proba = 0;
         this.o.naStan('polaczono');
         return;
