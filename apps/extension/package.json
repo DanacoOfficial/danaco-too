@@ -4,12 +4,15 @@
   "private": true,
   "description": "Danaco Too — rozszerzenie przeglądarki Manifest V3 (Chromium i Firefox): panel boczny z rozmową, „zapytaj o tę stronę”, popup „Dziś”.",
   "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "build": "node scripts/budowa.mjs",
     "pack": "node scripts/budowa.mjs --pakuj",
     "build:e2e": "node scripts/budowa.mjs --e2e --rdzen=http://127.0.0.1:18611",
     "typecheck": "tsc --noEmit -p .",
-    "test": "node --test tests/unit/",
+    "test": "node --test 'tests/unit/*.test.ts'",
     "e2e": "playwright test --config tests/e2e/playwright.config.mjs",
     "e2e:firefox": "node tests/e2e/firefox.mjs",
     "tokeny": "node scripts/podmien-tokeny.mjs"
@@ -18,6 +21,7 @@
     "@playwright/test": "1.63.0",
     "@types/chrome": "^0.3.5",
     "@types/node": "^26.6.5",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "typescript": "5.9.3"
   }
 }

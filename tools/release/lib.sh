@@ -22,7 +22,11 @@ elif [ -x "$RSIGN_DOMYSLNY" ]; then RSIGN="$RSIGN_DOMYSLNY"
 else RSIGN="$(command -v rsign 2>/dev/null || printf '%s' "$RSIGN_DOMYSLNY")"; fi
 ALIAS_KEYSTORE="danaco-too"
 
-# Katalog wytworów: <WYNIK>/<wersja>/ (poza repozytorium: artifacts/ jest w .gitignore).
+# Budżet rozmiaru ZIP rozszerzenia (500 KB, PC3 §T3.1 P12) — wspólny dla build-extension.sh i tests/performance/budzety_rozmiaru.sh.
+BUDZET_ZIP_ROZSZERZENIA=512000
+export BUDZET_ZIP_ROZSZERZENIA
+
+# Katalog wytworów:<WYNIK>/<wersja>/ (poza repozytorium: artifacts/ jest w .gitignore).
 WYNIK="${DANACO_TOO_WYDANIE_WYNIK:-$KORZEN/artifacts/release}"
 
 info() { printf '[wydanie] %s\n' "$*"; }

@@ -1,14 +1,38 @@
 #!/usr/bin/env bash
-# Budżety rozmiaru paczek (PC3 §T3.1: P10–P12): APK arm64 ≤ 25 MB (uniwersalny ≤ 45 MB), NSIS ≤ 15 MB, ZIP rozszerzenia ≤ 500 KB.
-#   tests/performance/budzety_rozmiaru.sh [katalog_wytworow]
-# Szuka wytworów w katalogu (domyślnie korzeń repozytorium): *.apk, *-setup.exe / *.exe w bundle/nsis, dist/*.zip rozszerzenia.
-# Brak wytworu = POMINIĘTO (kod 0) — budżety włączają się po scaleniu C2–C4; wytwór ponad budżet = kod 1.
+# Budżety rozmiaru paczek (PC3 §T3.1: P10–P12): APK arm64 ≤ 25 MB (uniwersalny ≤ 45 MB), NSIS ≤ 15 MB,
+# ZIP rozszerzenia ≤ BUDZET_ZIP_ROZSZERZENIA (tools/release/lib.sh, 500 KB).
+#   tests/performance/budzety_rozmiaru.sh [--wymagaj] [katalog_wytworow]
+# Bez katalogu szuka wytworów BIEŻĄCEJ wersji (contracts/version.json): w apps/ (wyniki budowy, np. apps/extension/out)
+# i w artifacts/release/<wersja>/ (wydanie z tools/release/build-*.sh). Z katalogiem — w całym katalogu.
+# Szuka: *.apk, bundle/nsis/*.exe oraz danaco-too-*-<wersja>.zip (rozszerzenie: ZIP Chromium i Firefox).
+# Brak wytworu = POMINIĘTO (kod 0), chyba że podano --wymagaj (ladder release): wtedy brak jakichkolwiek wytworów to błąd.
+# Wytwór ponad budżet = kod 1.
 set -u
 KORZEN="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SZUKAJ="${1:-$KORZEN}"
+# shellcheck source=tools/release/lib.sh
+. "$KORZEN/tools/release/lib.sh"
+WYMAGAJ=0
+SZUKAJ=()
+for argument in "$@"; do
+  case "$argument" in
+    --wymagaj) WYMAGAJ=1 ;;
+    *) SZUKAJ+=("$argument") ;;
+  esac
+done
+WER="$(sed -n 's/.*"wersja"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$KORZEN/contracts/version.json" | head -n1)"
+[ -n "$WER" ] || { echo "[BŁĄD] brak wersji w contracts/version.json" >&2; exit 2; }
+[ "${#SZUKAJ[@]}" -gt 0 ] || SZUKAJ=("$KORZEN/apps" "$KORZEN/artifacts/release/$WER")
+KORZENIE=()
+for katalog in "${SZUKAJ[@]}"; do
+  [ -d "$katalog" ] && KORZENIE+=("$katalog")
+done
 STATUS=0
 POMIJANE=(-not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/.venv/*')
 
+szukaj() { # argumenty find (bez katalogów)
+  [ "${#KORZENIE[@]}" -gt 0 ] || return 0
+  find "${KORZENIE[@]}" "$@" "${POMIJANE[@]}" 2> /dev/null
+}
 rozmiar_b() { stat -c %s "$1"; }
 sprawdz() { # nazwa plik limit_bajtow
   local rozmiar
@@ -32,22 +56,29 @@ while IFS= read -r plik; do
     *debug*) printf '   [POMINIĘTO] %s (wersja debug nie podlega budżetowi)\n' "$plik" ;;
     *) sprawdz "APK (traktowany jak arm64)" "$plik" $((25 * 1024 * 1024)) ;;
   esac
-done < <(find "$SZUKAJ" -name '*.apk' "${POMIJANE[@]}" 2> /dev/null)
+done < <(szukaj -name '*.apk')
 
 printf '== instalator NSIS\n'
 while IFS= read -r plik; do
   [ -n "$plik" ] || continue
   znaleziono=1
   sprawdz "NSIS" "$plik" $((15 * 1024 * 1024))
-done < <(find "$SZUKAJ" -path '*bundle/nsis/*.exe' "${POMIJANE[@]}" 2> /dev/null)
+done < <(szukaj -path '*bundle/nsis/*.exe')
 
-printf '== ZIP rozszerzenia\n'
+printf '== ZIP rozszerzenia (wersja %s)\n' "$WER"
 while IFS= read -r plik; do
   [ -n "$plik" ] || continue
   znaleziono=1
-  sprawdz "ZIP rozszerzenia" "$plik" $((500 * 1000))
-done < <(find "$SZUKAJ" -path '*browser-extension*' -name '*.zip' "${POMIJANE[@]}" 2> /dev/null)
+  sprawdz "ZIP rozszerzenia" "$plik" "$BUDZET_ZIP_ROZSZERZENIA"
+done < <(szukaj -name "danaco-too-*-$WER.zip")
 
-[ "$znaleziono" -eq 1 ] || echo "   [POMINIĘTO] brak wytworów (APK, NSIS, ZIP) w $SZUKAJ — budżety włączają się po scaleniu C2–C4"
+if [ "$znaleziono" -ne 1 ]; then
+  if [ "$WYMAGAJ" -eq 1 ]; then
+    echo "   [BŁĄD] brak wytworów (APK, NSIS, ZIP) wersji $WER w: ${SZUKAJ[*]} — zbuduj je (tools/release/build-*.sh)"
+    STATUS=1
+  else
+    echo "   [POMINIĘTO] brak wytworów (APK, NSIS, ZIP) wersji $WER w: ${SZUKAJ[*]} — budżety włączają się po zbudowaniu klientów"
+  fi
+fi
 [ "$STATUS" -eq 0 ] && echo "budżety rozmiaru: OK" || echo "budżety rozmiaru: BŁĄD"
 exit "$STATUS"

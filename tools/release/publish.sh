@@ -87,17 +87,33 @@ fi
 
 info "wysyłka na $SERWER:$CEL_KATALOG"
 "${SSH[@]}" "$SERWER" "test -d '$CEL_KATALOG' && test -w '$CEL_KATALOG'" || blad "katalog docelowy niedostępny do zapisu na $SERWER"
+# Jawna lista „skrót:nazwa” plików tego wydania (bez latest.json): zdalny skrypt przenosi wyłącznie je (JAK-14), a nie wszystko, co pasuje do .*.nowy.
+# Nazwy trafiają do powłoki zdalnej, więc dopuszczamy tylko bezpieczny zestaw znaków.
+WYSYLKA=()
+for p in "${PLIKI_DO_WYSLANIA[@]}"; do
+  nazwa="$(basename "$p")"
+  [[ "$nazwa" =~ ^[A-Za-z0-9._-]+$ ]] || blad "niedozwolona nazwa pliku do wysyłki: $nazwa"
+  WYSYLKA+=("$(sha256_pliku "$p"):$nazwa")
+done
+# Pozostałości po przerwanej wysyłce (.*.nowy) usuwamy przed wysyłką, żeby nie wpłynęły na to wydanie.
+"${SSH[@]}" "$SERWER" "cd '$CEL_KATALOG' && rm -f .*.nowy" || blad "nie udało się wyczyścić plików tymczasowych (.*.nowy) na $SERWER"
 for p in "${PLIKI_DO_WYSLANIA[@]}" "$LATEST" "$LATEST.minisig"; do
   "${SCP[@]}" "$p" "$SERWER:$CEL_KATALOG/.$(basename "$p").nowy"
 done
-# 1. wytwory pod docelowymi nazwami (latest.json jeszcze stary)
-"${SSH[@]}" "$SERWER" bash -s -- "$CEL_KATALOG" << 'ZDALNIE'
+# 1. wytwory pod docelowymi nazwami (latest.json jeszcze stary): najpierw sha256sum na serwerze dla każdego pliku z listy, potem mv
+"${SSH[@]}" "$SERWER" bash -s -- "$CEL_KATALOG" "${WYSYLKA[@]}" << 'ZDALNIE' || blad "kontrola lub przeniesienie wytworów na $SERWER nieudane (latest.json NIE został przełączony)"
 set -euo pipefail
 cd "$1"
-for n in .*.nowy; do
-  case "$n" in .latest.json.nowy | .latest.json.minisig.nowy) continue ;; esac
-  docelowa="${n#.}"
-  mv -f "$n" "${docelowa%.nowy}"
+shift
+for wpis in "$@"; do
+  skrot="${wpis%%:*}"
+  nazwa="${wpis#*:}"
+  [ -f ".$nazwa.nowy" ] || { echo "brak przesłanego pliku .$nazwa.nowy" >&2; exit 1; }
+  printf '%s  %s\n' "$skrot" ".$nazwa.nowy" | sha256sum -c --quiet - || { echo "skrót SHA-256 ≠ po wysyłce: $nazwa" >&2; exit 1; }
+done
+for wpis in "$@"; do
+  nazwa="${wpis#*:}"
+  mv -f ".$nazwa.nowy" "$nazwa"
 done
 ZDALNIE
 

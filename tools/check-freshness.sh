@@ -3,6 +3,8 @@
 # wyemitują ze źródeł (contracts/contract.json, contracts/design-tokens.json).
 # Nie modyfikuje drzewa roboczego — generuje do katalogu tymczasowego i porównuje.
 set -eu
+# Generatory i diff nie mogą zostawiać ani wymagać plików __pycache__/*.pyc (JAK-01).
+export PYTHONDONTWRITEBYTECODE=1
 
 KORZEN="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$KORZEN"
@@ -17,7 +19,7 @@ node tools/generate-tokens.mjs --root "$TMP" > /dev/null
 
 STATUS=0
 # Pliki budowy dopisane ręcznie obok wytworów (np. packages/kotlin/contract/build.gradle.kts z C2) nie pochodzą z generatora.
-POMIJANE=(-x build.gradle.kts)
+POMIJANE=(-x build.gradle.kts -x __pycache__ -x '*.pyc')
 WYTWORY=(
   packages/typescript/contract
   packages/kotlin/contract
@@ -25,6 +27,8 @@ WYTWORY=(
   apps/windows/src-tauri/src/contract.rs
   packages/typescript/design-tokens/dist
   packages/kotlin/design-tokens
+  apps/web/src/styles/too.css
+  apps/windows/src/wyglad/tokeny.css
 )
 for sciezka in "${WYTWORY[@]}"; do
   if [ ! -e "$TMP/$sciezka" ]; then
@@ -38,6 +42,15 @@ for sciezka in "${WYTWORY[@]}"; do
     STATUS=1
   fi
 done
+
+# Kopia tokenów rozszerzenia powstaje przez apps/extension/scripts/podmien-tokeny.mjs (dopisuje @font-face i nadpisania marki),
+# więc porównujemy zmienne --too-* z wytworem dist/too.css (KON-11).
+KOPIA_ROZSZERZENIA=apps/extension/src/wyglad/tokeny.css
+if ! diff <(grep -E '^[[:space:]]+--too-[a-z0-9-]+:' "$TMP/packages/typescript/design-tokens/dist/too.css") \
+          <(grep -E '^[[:space:]]+--too-[a-z0-9-]+:' "$KORZEN/$KOPIA_ROZSZERZENIA") > /dev/null 2>&1; then
+  echo "NIEŚWIEŻA kopia tokenów: $KOPIA_ROZSZERZENIA (zmienne --too-* różnią się od dist/too.css; uruchom: node apps/extension/scripts/podmien-tokeny.mjs)" >&2
+  STATUS=1
+fi
 
 if [ "$STATUS" -eq 0 ]; then
   echo "   świeżość: wszystkie wytwory zgodne ze źródłami"

@@ -4,6 +4,8 @@
 // Czyta contracts/design-tokens.json (format W3C DTCG, prefiks wyjścia --too-*) i emituje:
 //   packages/typescript/design-tokens/dist/too.css   (zmienne CSS: jasny :root, ciemny [data-theme=dark])
 //   packages/kotlin/design-tokens/Theme.kt           (TooColors, TooLight/TooDark, stałe typografii, odstępy, ruch)
+//   apps/web/src/styles/too.css, apps/windows/src/wyglad/tokeny.css   (kopie dist/too.css; rozszerzenie bierze tokeny przez
+//                                                                      apps/extension/scripts/podmien-tokeny.mjs z dist/too.css)
 // CSS dotyczy klientów komputerowych (Windows, rozszerzenie), więc rozmiary tekstu pochodzą z
 // $extensions.too.platform.komputer; Kotlin używa rozmiarów telefonu (sp). --root: katalog wyjściowy (test świeżości).
 import { createHash } from 'node:crypto';
@@ -192,6 +194,14 @@ const plikCss = join(wyjscie, 'packages', 'typescript', 'design-tokens', 'dist',
 const plikKotlin = join(wyjscie, 'packages', 'kotlin', 'design-tokens', 'Theme.kt');
 mkdirSync(dirname(plikCss), { recursive: true });
 mkdirSync(dirname(plikKotlin), { recursive: true });
-writeFileSync(plikCss, wygenerujCss(), 'utf8');
+const css = wygenerujCss();
+writeFileSync(plikCss, css, 'utf8');
+// Kopie CSS klientów (KON-11): identyczne z dist/too.css, więc test świeżości obejmuje je pełnym diffem.
+const kopieCss = [join('apps', 'web', 'src', 'styles', 'too.css'), join('apps', 'windows', 'src', 'wyglad', 'tokeny.css')];
+for (const kopia of kopieCss) {
+  const plik = join(wyjscie, kopia);
+  mkdirSync(dirname(plik), { recursive: true });
+  writeFileSync(plik, css, 'utf8');
+}
 writeFileSync(plikKotlin, wygenerujKotlin(), 'utf8');
-console.log(`generate-tokens.mjs: tokeny (hash ${hash}), zapisano 2 pliki w ${wyjscie}`);
+console.log(`generate-tokens.mjs: tokeny (hash ${hash}), zapisano ${2 + kopieCss.length} pliki w ${wyjscie}`);
