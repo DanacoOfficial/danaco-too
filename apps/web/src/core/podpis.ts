@@ -1,4 +1,5 @@
 // Podpisy żądań i wyzwań wg ADR-12 (Ed25519, WebCrypto). Klucz prywatny jest niewyeksportowywalny.
+import { czasRdzenia } from './czas.ts';
 import { doBase64, losowyNonce, sha256Hex, naHex } from './kodowanie.ts';
 
 export const PREFIKS_ZADANIA = 'DANACO-TOO-V1';
@@ -65,7 +66,7 @@ export async function naglowkiPodpisu(
   cel: string,
   cialo: string,
   deviceId: string,
-  czas: number = Math.floor(Date.now() / 1000),
+  czas: number = czasRdzenia(),
   nonce: string = losowyNonce(),
 ): Promise<NaglowkiPodpisu> {
   const skrot = await sha256Hex(cialo);
@@ -107,6 +108,13 @@ export interface Potwierdzenie {
   signature: string;
 }
 
+/**
+ * Czy platforma potwierdza działania krytyczne weryfikacją użytkownika (Windows Hello, biometria). W czystej przeglądarce
+ * nie ma takiej weryfikacji, więc to `false` — klient nie składa wtedy `confirmation` po samym kliknięciu (metoda
+ * `device_password` bez sprawdzenia hasła byłaby fałszywym dowodem). Aplikacja Windows podmienia ten moduł i ustawia `true`.
+ */
+export const POTWIERDZENIE_NATYWNE = false;
+
 /** Składa pole `confirmation`: podpis kluczem urządzenia nad działaniem i skrótem ciała bez tego pola. */
 export async function zlozPotwierdzenie(
   prywatny: CryptoKey,
@@ -114,7 +122,7 @@ export async function zlozPotwierdzenie(
   akcja: string,
   cialoBezPotwierdzenia: Record<string, unknown>,
   metoda: MetodaPotwierdzenia,
-  czas: number = Math.floor(Date.now() / 1000),
+  czas: number = czasRdzenia(),
 ): Promise<Potwierdzenie> {
   const skrot = await sha256Hex(kanonicznyJson(cialoBezPotwierdzenia));
   return { method: metoda, signedAt: czas, signature: await podpisz(prywatny, tekstPotwierdzenia(deviceId, akcja, skrot, czas)) };

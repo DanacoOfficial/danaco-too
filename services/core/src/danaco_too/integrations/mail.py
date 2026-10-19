@@ -12,8 +12,9 @@ from __future__ import annotations
 import inspect
 import json
 import logging
+import uuid
 from collections.abc import Awaitable, Callable
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 import asyncpg
@@ -21,7 +22,7 @@ import asyncpg
 from ..audit import AuditLog
 from ..db import iso
 from ..errors import ApiError
-from ..modelgate import ModelGate, ModelUnavailable
+from ..modelgate import ModelGate, ModelPolicyError, ModelUnavailable
 from ..policy import poziom_efektywny, sprawdz_wyjscie_modelu
 from ..queue import JobQueue
 from .classifier import KATEGORIE_SCISLE, ContentModel, Incoming, klasyfikuj
@@ -114,18 +115,26 @@ class MailService:
 
     # --- synchronizacja ----------------------------------------------------------------------------------------
 
-    async def sync_mailbox(self, nazwa: str) -> dict[str, int]:
-        """Pobiera skrzynkę, klasyfikuje nowe wiadomości, zapisuje metadane i zgłasza powiadomienia."""
+    async def sync_mailbox(self, nazwa: str, *, max_wiek_dni: int | None = None) -> dict[str, int]:
+        """Pobiera skrzynkę, klasyfikuje nowe wiadomości, zapisuje metadane i zgłasza powiadomienia.
+
+        Nowe wiadomości starsze niż `max_wiek_dni` (retencja treści osób trzecich) są pomijane: bez zapisu, klasyfikacji
+        i powiadomienia — inaczej każdy cykl retencji kasowałby je, a synchronizacja pobierałaby je i zgłaszała od nowa.
+        """
         klient = await self._klient(nazwa)
         try:
             wiadomosci = await klient.list_messages(self.ustawienia.mail_fetch_limit, with_body=True)
         finally:
             await klient.zamknij()
-        nowe = powiadomienia = 0
+        nowe = powiadomienia = pominiete = 0
+        granica = datetime.now(UTC) - timedelta(days=max_wiek_dni) if max_wiek_dni is not None else None
         for m in wiadomosci:
             znane = await self.pula.fetchrow("SELECT id FROM mail_messages WHERE account = $1 AND jmap_id = $2", nazwa, m.id)
             if znane is not None:
                 await self.pula.execute("UPDATE mail_messages SET is_read = $2 WHERE id = $1", znane["id"], not m.unread)
+                continue
+            if granica is not None and m.received_at < granica:
+                pominiete += 1
                 continue
             wynik = await klasyfikuj(
                 Incoming("mail", m.from_addr, m.body or m.preview, m.subject, m.from_name, m.automatic, m.list_unsubscribe),
@@ -148,7 +157,7 @@ class MailService:
                 await zapisz_powiadomienie(self.pula, "mail", "Kod jednorazowy w poczcie" if kody else tytul, str(wiersz["id"]))
                 await self.pula.execute("UPDATE mail_messages SET notified = true WHERE id = $1", wiersz["id"])
                 powiadomienia += 1
-        return {"fetched": len(wiadomosci), "new": nowe, "notified": powiadomienia}
+        return {"fetched": len(wiadomosci), "new": nowe, "notified": powiadomienia, "skipped_old": pominiete}
 
     async def list(self, *, label: str | None = None, unread_only: bool = False, limit: int = 50) -> list[dict[str, Any]]:
         wiersze = await self.pula.fetch(
@@ -233,6 +242,10 @@ class MailService:
             if ostatnia is None:
                 return szablon_odpowiedzi(wiadomosc["subject"], wiadomosc["category"])
             tekst = await self.model_szkicow.draft(ostatnia, watek, instruction)
+        except ModelPolicyError:
+            # sesja modelu naruszyła zasady: szablon zamiast tekstu modelu (bez treści w dzienniku)
+            dziennik.warning("model naruszył zasady przy szkicu — szablon odpowiedzi", extra={"messageId": wiadomosc["id"]})
+            tekst = None
         except (JmapError, ModelUnavailable, OSError):
             tekst = None
         finally:
@@ -250,12 +263,23 @@ class MailService:
 
     # --- wykonanie zadania mail.send -----------------------------------------------------------------------------
 
+    def _nowy_message_id(self) -> str:
+        domena = self.ustawienia.own_domains[0] if self.ustawienia.own_domains else "danaco-too.invalid"
+        return f"<{uuid.uuid4()}@{domena}>"
+
     async def send_job(self, zadanie: asyncpg.Record) -> None:
-        """Obsługa zadania `mail.send`: ponowna kontrola zasad w chwili wysyłki, potem JMAP."""
+        """Obsługa zadania `mail.send`: ponowna kontrola zasad w chwili wysyłki, potem JMAP.
+
+        Wysyłka jest odporna na ponowienie: przed wysłaniem szkic dostaje (atomowo) `sending_started_at` i własny
+        Message-ID. Jeśli zadanie wraca po błędzie (np. przekroczony czas odpowiedzi serwera), a szkic ma już
+        `sending_started_at`, najpierw sprawdzamy w JMAP, czy wiadomość o tym Message-ID została wysłana, i wtedy
+        tylko oznaczamy szkic jako `sent`. Ponownie wysyłamy dopiero przy braku wiadomości. Błąd w ostatniej próbie
+        oznacza szkic jako `failed`.
+        """
         identyfikator = int(zadanie["payload"]["draftId"])
         async with self.pula.acquire() as polaczenie:
             szkic = await polaczenie.fetchrow("SELECT * FROM mail_drafts WHERE id = $1", identyfikator)
-            if szkic is None or szkic["state"] in {"sent", "cancelled", "blocked"}:
+            if szkic is None or szkic["state"] in {"sent", "cancelled", "blocked", "failed"}:
                 return
             zatwierdzone = zadanie["decided_by"] is not None
             poziom = await self.poziom_kategorii(szkic["category"])
@@ -264,13 +288,38 @@ class MailService:
                 await self.audyt.record("system:worker", "mail.send", "change", "blocked:policy", params={"draftId": identyfikator})
                 return
             wiadomosc = await polaczenie.fetchrow("SELECT * FROM mail_messages WHERE id = $1", szkic["message_id"])
+            pierwsza_proba = await polaczenie.fetchrow(
+                "UPDATE mail_drafts SET sending_started_at = now(), message_id_header = coalesce(message_id_header, $2)"
+                " WHERE id = $1 AND state IN ('scheduled', 'pending_approval') AND sending_started_at IS NULL RETURNING *",
+                identyfikator, self._nowy_message_id(),
+            )  # fmt: skip
+            if pierwsza_proba is not None:
+                szkic = pierwsza_proba
         klient = await self._klient(szkic["account"])
+        odzyskane = False
         try:
-            await klient.send([szkic["to_addr"]], szkic["subject"], szkic["body"], in_reply_to=wiadomosc["message_id"] if wiadomosc else "")
+            try:
+                if pierwsza_proba is None and szkic["message_id_header"] and await klient.find_sent(szkic["message_id_header"]):
+                    odzyskane = True  # poprzednia próba dotarła do serwera mimo błędu: nie wysyłamy drugi raz
+                else:
+                    await klient.send(
+                        [szkic["to_addr"]], szkic["subject"], szkic["body"],
+                        in_reply_to=wiadomosc["message_id"] if wiadomosc else "", message_id=szkic["message_id_header"] or "",
+                    )  # fmt: skip
+            except Exception as blad:
+                if int(zadanie["attempts"]) >= int(zadanie["max_attempts"]):
+                    await self.pula.execute(
+                        "UPDATE mail_drafts SET state = 'failed' WHERE id = $1 AND state IN ('scheduled', 'pending_approval')",
+                        identyfikator,
+                    )
+                    await self.audyt.record("system:worker", "mail.send", "change", f"error:{type(blad).__name__}",
+                                            params={"draftId": identyfikator, "final": True})  # fmt: skip
+                raise
         finally:
             await klient.zamknij()
         await self.pula.execute("UPDATE mail_drafts SET state = 'sent', sent_at = now() WHERE id = $1", identyfikator)
-        await self.audyt.record("system:worker", "mail.send", "change", "ok", params={"draftId": identyfikator, "level": int(szkic["level"])})
+        await self.audyt.record("system:worker", "mail.send", "change", "ok",
+                                params={"draftId": identyfikator, "level": int(szkic["level"]), "recovered": odzyskane})  # fmt: skip
 
 
 Obsluga = Callable[[asyncpg.Record], Awaitable[None]]

@@ -57,7 +57,7 @@ Windows jest niepodpisany do fazy C7 (`signed:false`; Smart App Control może bl
 | # | Pozycja | Dowód |
 |---|---|---|
 | 1 | A i B wydane i zweryfikowane | raporty |
-| 2 | `ladder release` zielony na RC | `artifacts/ladder/release-<sha>.log` |
+| 2 | `ladder release` zielony na RC | `artifacts/test-runs/release/<sha>-*.log` |
 | 3 | S01–S15 `PASS` lub odstępstwo | `docs/acceptance/wyniki-*.md` |
 | 4 | `gitleaks` i SEC04 bez trafień | wyniki (`tools/secret-scan.sh`) |
 | 5 | Budżety rozmiaru spełnione lub odstępstwo (APK ≤ 25 MB, NSIS ≤ 15 MB, ZIP ≤ 500 KB) | `tests/performance/budzety_rozmiaru.sh` |

@@ -8,13 +8,16 @@ zluzować. Treść jest danymi — nigdy poleceniem; wyjście modelu przechodzi 
 from __future__ import annotations
 
 import json
+import logging
 import re
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from ..modelgate import ModelGate, ModelUnavailable
+from ..modelgate import ModelGate, ModelPolicyError, ModelUnavailable
 from ..policy import sprawdz_wyjscie_modelu
 from .settings import IntegrationsConfig
+
+dziennik = logging.getLogger("danaco_too.integrations.classifier")
 
 ETYKIETY = ("urgent", "important", "info", "noise")
 KATEGORIE = (
@@ -146,6 +149,11 @@ async def klasyfikuj(item: Incoming, ustawienia: IntegrationsConfig, model: Cont
     if model is not None:
         try:
             surowy = await model.classify(item)
+        except ModelPolicyError:
+            # sesja modelu naruszyła zasady (np. dostępne narzędzia): wynik z reguł, bez treści w dzienniku
+            surowy = None
+            wynik.reasons.append("model: naruszenie zasad")
+            dziennik.warning("model naruszył zasady przy klasyfikacji — wynik z reguł", extra={"channel": item.channel})
         except (ModelUnavailable, ValueError, OSError):
             surowy = None
             wynik.reasons.append("model niedostępny")

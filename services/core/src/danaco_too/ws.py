@@ -8,6 +8,9 @@ Polecenia klienta: koperta `chat.message` (ta sama ścieżka co POST /api/polece
 
 SSE: nagłówki podpisu jak w REST; `Last-Event-ID` albo `?last_event_id=`; `?tryb=odczyt` kończy strumień po
 zaległych zdarzeniach (odpytywanie zamiast połączenia stałego — usługa tła MV3 bywa wstrzymywana).
+
+Odwołanie urządzenia zamyka jego strumienie natychmiast (powiadomienie `too_revoke`, odwolania.py), a dodatkowo pętle
+strumieni co `OKRES_SPRAWDZANIA_ODWOLAN_S` sprawdzają `devices.revoked_at` (zapas na utratę powiadomienia).
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from danaco_too_contract import CONTRACT_VERSION, ContractValidationError, Envelope
+from starlette.background import BackgroundTask
 from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
 from starlette.routing import Route, WebSocketRoute
@@ -40,6 +44,12 @@ dziennik = logging.getLogger("danaco_too.ws")
 KOD_ZAMKNIECIA_BEZ_UWIERZYTELNIENIA = 4401
 KOD_ZAMKNIECIA_ODWOLANE = 4403
 KOD_ZAMKNIECIA_PRZEPELNIENIE = 4408
+OKRES_SPRAWDZANIA_ODWOLAN_S = 30.0
+
+
+async def _urzadzenie_odwolane(s: Services, device_id: str) -> bool:
+    wiersz = await s.devices.get(device_id)
+    return wiersz is None or wiersz["revoked_at"] is not None
 
 
 def _dane_zdarzenia(koperta: dict[str, Any]) -> str:
@@ -173,14 +183,18 @@ async def ws_endpoint(gniazdo: WebSocket) -> None:
             asyncio.create_task(_petla_odczytu(polaczenie)),
             asyncio.create_task(_petla_czasu(polaczenie)),
         ]
-        zakonczone, pozostale = await asyncio.wait(zadania, return_when=asyncio.FIRST_COMPLETED)
-        for zadanie in pozostale:
-            zadanie.cancel()
-        await asyncio.gather(*pozostale, return_exceptions=True)
+        try:
+            zakonczone, _ = await asyncio.wait(zadania, return_when=asyncio.FIRST_COMPLETED)
+        finally:  # także przy anulowaniu endpointu (zamknięcie serwera): żadna pętla nie zostaje osierocona
+            for zadanie in zadania:
+                zadanie.cancel()
+            await asyncio.gather(*zadania, return_exceptions=True)
         kod = 1000
         if subskrybent.overflow:
             kod = KOD_ZAMKNIECIA_PRZEPELNIENIE
-        elif subskrybent.closed.is_set():
+        elif subskrybent.closed.is_set() or any(
+            z.result() == "revoked" for z in zakonczone if not z.cancelled() and z.exception() is None
+        ):
             kod = KOD_ZAMKNIECIA_ODWOLANE
         elif any(z.result() == "reauth" for z in zakonczone if not z.cancelled() and z.exception() is None):
             kod = KOD_ZAMKNIECIA_BEZ_UWIERZYTELNIENIA
@@ -203,11 +217,13 @@ async def _petla_zapisu(polaczenie: _Polaczenie, subskrybent: Subscriber) -> str
     try:
         while True:
             odbior = asyncio.create_task(subskrybent.queue.get())
-            gotowe, _ = await asyncio.wait({odbior, zamkniecie}, return_when=asyncio.FIRST_COMPLETED)
-            if odbior not in gotowe:
-                odbior.cancel()
-                return "closed"
-            koperta = odbior.result()
+            try:
+                gotowe, _ = await asyncio.wait({odbior, zamkniecie}, return_when=asyncio.FIRST_COMPLETED)
+                if odbior not in gotowe:
+                    return "closed"
+                koperta = odbior.result()
+            finally:
+                odbior.cancel()  # bez skutku dla zakończonego zadania; przy wyjściu albo anulowaniu nie zostaje queue.get()
             seq = koperta.get("seq")
             if seq is not None:
                 if seq <= polaczenie.ostatnie_seq:
@@ -271,11 +287,16 @@ async def _petla_czasu(polaczenie: _Polaczenie) -> str:
     """Heartbeat co heartbeat_s oraz ponawianie wyzwania co reauth_interval_s (brak odpowiedzi = zamknięcie)."""
     s = polaczenie.s
     nastepne_wyzwanie = time.monotonic() + s.config.reauth_interval_s
+    nastepne_sprawdzenie_odwolania = time.monotonic() + OKRES_SPRAWDZANIA_ODWOLAN_S
     while True:
         await asyncio.sleep(s.config.heartbeat_s)
         teraz = time.monotonic()
         if polaczenie.oczekujacy_nonce is not None and teraz > polaczenie.termin:
             return "reauth"
+        if teraz >= nastepne_sprawdzenie_odwolania:
+            nastepne_sprawdzenie_odwolania = teraz + OKRES_SPRAWDZANIA_ODWOLAN_S
+            if polaczenie.device is not None and await _urzadzenie_odwolane(s, polaczenie.device.id):
+                return "revoked"
         if polaczenie.oczekujacy_nonce is None and teraz >= nastepne_wyzwanie:
             await polaczenie.wyslij_wyzwanie()
             nastepne_wyzwanie = teraz + s.config.reauth_interval_s
@@ -312,15 +333,21 @@ async def zdarzenia_sse(request: Request) -> Response:
     tylko_zalegle = request.query_params.get("tryb") == "odczyt"
     await s.audit.record(f"device:{device.id}", "events.stream", "read", "ok",
                          params={"transport": "sse", "resume": ostatnie is not None})  # fmt: skip
-    subskrybent = s.hub.subscribe(device.id)
-    zalegle: list[dict[str, Any]] = []
-    luka = False
-    if ostatnie is not None:
-        try:
-            zalegle = s.hub.replay_since(ostatnie)
-        except ResumeGap:
-            luka = True
-    poczatkowa_migawka = await migawka(s) if luka else None
+    # tryb odczytu kończy się po zaległych zdarzeniach, więc nie potrzebuje subskrypcji
+    subskrybent = None if tylko_zalegle else s.hub.subscribe(device.id)
+    try:
+        zalegle: list[dict[str, Any]] = []
+        luka = False
+        if ostatnie is not None:
+            try:
+                zalegle = s.hub.replay_since(ostatnie)
+            except ResumeGap:
+                luka = True
+        poczatkowa_migawka = await migawka(s) if luka else None
+    except BaseException:  # błąd (albo anulowanie) przed startem generatora nie może zostawić subskrybenta w centrum zdarzeń
+        if subskrybent is not None:
+            s.hub.unsubscribe(subskrybent)
+        raise
 
     async def generator() -> AsyncIterator[bytes]:
         ostatnie_seq = ostatnie if ostatnie is not None and not luka else 0
@@ -337,23 +364,32 @@ async def zdarzenia_sse(request: Request) -> Response:
             for koperta in zalegle:
                 ostatnie_seq = koperta["seq"]
                 yield _ramka_sse(koperta)
-            if tylko_zalegle:
+            if subskrybent is None:
                 return
             zamkniecie = asyncio.create_task(subskrybent.closed.wait())
+            nastepne_sprawdzenie_odwolania = time.monotonic() + OKRES_SPRAWDZANIA_ODWOLAN_S
             try:
                 while True:
                     odbior = asyncio.create_task(subskrybent.queue.get())
-                    gotowe_zadania, _ = await asyncio.wait(
-                        {odbior, zamkniecie}, timeout=s.config.heartbeat_s, return_when=asyncio.FIRST_COMPLETED
-                    )
-                    if zamkniecie in gotowe_zadania:
-                        odbior.cancel()
-                        return
-                    if odbior not in gotowe_zadania:
-                        odbior.cancel()
+                    try:
+                        gotowe_zadania, _ = await asyncio.wait(
+                            {odbior, zamkniecie}, timeout=s.config.heartbeat_s, return_when=asyncio.FIRST_COMPLETED
+                        )
+                        if zamkniecie in gotowe_zadania:
+                            return
+                        brak_zdarzenia = odbior not in gotowe_zadania
+                        koperta = None if brak_zdarzenia else odbior.result()
+                    finally:
+                        odbior.cancel()  # w tym także przy zamknięciu klienta (GeneratorExit/anulowanie)
+                    if brak_zdarzenia:
+                        if time.monotonic() >= nastepne_sprawdzenie_odwolania:
+                            nastepne_sprawdzenie_odwolania = time.monotonic() + OKRES_SPRAWDZANIA_ODWOLAN_S
+                            if await _urzadzenie_odwolane(s, device.id):
+                                blad = ApiError("E_DEVICE_REVOKED")
+                                yield _ramka_sse(s.hub.koperta_prywatna("error", "system", blad.as_payload(), "error"))
+                                return
                         yield b": heartbeat\n\n"
                         continue
-                    koperta = odbior.result()
                     seq = koperta.get("seq")
                     if seq is not None:
                         if seq <= ostatnie_seq:
@@ -363,11 +399,14 @@ async def zdarzenia_sse(request: Request) -> Response:
             finally:
                 zamkniecie.cancel()
         finally:
-            s.hub.unsubscribe(subskrybent)
+            if subskrybent is not None:
+                s.hub.unsubscribe(subskrybent)
 
     return StreamingResponse(
         generator(), media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        # zapas na generator, który nigdy się nie rozpoczął (klient rozłączony przed pierwszym kawałkiem); unsubscribe jest idempotentne
+        background=BackgroundTask(s.hub.unsubscribe, subskrybent) if subskrybent is not None else None,
     )  # fmt: skip
 
 

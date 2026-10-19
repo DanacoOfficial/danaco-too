@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Envelope } from '@danaco-too/contract';
 import { adresWs, opoznienieDomyslne, SesjaWs, type GniazdoLike, type StanPolaczenia } from '../src/lib/ws';
 
@@ -8,8 +8,9 @@ class Falszywe implements GniazdoLike {
   onmessage: ((e: { data: unknown }) => void) | null = null;
   onclose: ((e: { code: number }) => void) | null = null;
   onerror = null;
+  zamknieto = 0;
   send(d: string) { this.wyslane.push(d); }
-  close() {}
+  close() { this.zamknieto++; }
   odbierz(k: Partial<Envelope>) {
     this.onmessage?.({ data: JSON.stringify({ id: 'x', sessionId: 'system', status: 'ok', timestamp: 't', payload: {}, ...k }) });
   }
@@ -95,5 +96,77 @@ describe('SesjaWs', () => {
     expect(adresWs('https://a.pl/')).toBe('wss://a.pl/ws');
     expect(adresWs('http://127.0.0.1:18481')).toBe('ws://127.0.0.1:18481/ws');
     expect([0, 1, 2, 5, 9].map(opoznienieDomyslne)).toEqual([1000, 2000, 4000, 30000, 30000]);
+  });
+});
+
+describe('SesjaWs: limity czasu (CLI-11)', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('brak stream.ready po 15 s zamyka gniazdo i planuje ponowienie z opóźnieniem', () => {
+    vi.useFakeTimers();
+    const u = uklad();
+    u.sesja.start();
+    vi.advanceTimersByTime(14_999);
+    expect(u.plan).toHaveLength(0);
+    expect(u.gniazda[0]!.zamknieto).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(u.gniazda[0]!.zamknieto).toBe(1);
+    expect(u.stany.at(-1)).toBe('offline');
+    expect(u.plan).toHaveLength(1);
+    expect(u.plan[0]!.ms).toBe(1000);
+    u.plan[0]!.f();
+    expect(u.gniazda).toHaveLength(2);
+    expect(u.stany.at(-1)).toBe('laczenie');
+  });
+
+  it('stream.ready odwołuje limit gotowości; cisza 35 s po gotowości zrywa połączenie', () => {
+    vi.useFakeTimers();
+    const u = uklad();
+    u.sesja.start();
+    vi.advanceTimersByTime(10_000);
+    u.gniazda[0]!.odbierz({ type: 'stream.ready', payload: { deviceId: 'dev-1', resumed: false } });
+    expect(u.stany.at(-1)).toBe('polaczono');
+    vi.advanceTimersByTime(34_999);
+    expect(u.gniazda[0]!.zamknieto).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(u.gniazda[0]!.zamknieto).toBe(1);
+    expect(u.stany.at(-1)).toBe('offline');
+    expect(u.plan).toHaveLength(1);
+  });
+
+  it('każda ramka, także heartbeat, odnawia odliczanie ciszy', () => {
+    vi.useFakeTimers();
+    const u = uklad();
+    u.sesja.start();
+    u.gniazda[0]!.odbierz({ type: 'stream.ready', payload: { deviceId: 'dev-1', resumed: false } });
+    for (let i = 0; i < 5; i++) {
+      vi.advanceTimersByTime(30_000);
+      u.gniazda[0]!.odbierz({ type: 'system.heartbeat', payload: { time: 't' } });
+    }
+    expect(u.gniazda[0]!.zamknieto).toBe(0);
+    expect(u.stany.at(-1)).toBe('polaczono');
+    vi.advanceTimersByTime(35_000);
+    expect(u.gniazda[0]!.zamknieto).toBe(1);
+  });
+
+  it('późne zdarzenia zerwanego gniazda są ignorowane (brak podwójnego ponowienia)', () => {
+    vi.useFakeTimers();
+    const u = uklad();
+    u.sesja.start();
+    const stare = u.gniazda[0]!;
+    vi.advanceTimersByTime(15_000);
+    stare.onclose?.({ code: 1006 });
+    stare.odbierz({ type: 'chat.chunk', seq: 9, payload: { conversationId: 'r', index: 0, text: 'a' } });
+    expect(u.plan).toHaveLength(1);
+    expect(u.zdarzenia).toHaveLength(0);
+    expect(u.sesja.lastEventId).toBeUndefined();
+  });
+
+  it('kod 4401 to zwykłe rozłączenie (ponowienie), nie odwołanie; 4403 nadal kończy', () => {
+    const u = uklad();
+    u.sesja.start();
+    u.gniazda[0]!.onclose?.({ code: 4401 });
+    expect(u.stany.at(-1)).toBe('offline');
+    expect(u.plan).toHaveLength(1);
   });
 });

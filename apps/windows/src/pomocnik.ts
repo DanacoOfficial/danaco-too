@@ -8,7 +8,7 @@ import { pustaRozmowa, zastosujFragment, zastosujKoniec, zHistorii, type StanRoz
 import { el } from './lib/dom';
 import { wywolaj } from './lib/most';
 import { api, pobierzStan, uruchomSesje } from './lib/sesja';
-import { budujPolecenie, DZIALANIA, type Dzialanie } from './lib/pomocnik';
+import { budujPolecenie, czekajNa, DZIALANIA, LIMIT_POLACZENIA_MS, type Dzialanie } from './lib/pomocnik';
 import { GlosPomocnika, polecenieGlosowe, type Komunikat, type StanGlosu } from './lib/glos';
 import { opisStanu } from '../../extension/src/lib/glos-logika.ts';
 import { TEKST } from '../../web/src/tekst/pl.ts';
@@ -18,13 +18,14 @@ import { wczytajMotyw } from '../../web/src/ui/motyw.ts';
 const zastosujMotyw = (): void => document.documentElement.setAttribute('data-theme', wczytajMotyw());
 zastosujMotyw();
 window.addEventListener('storage', zastosujMotyw);
-import type { SesjaWs } from './lib/ws';
+import type { SesjaWs, StanPolaczenia } from './lib/ws';
 
 const korzen = document.getElementById('too-aplikacja')!;
 let zaznaczenie = '';
 let rozmowa: StanRozmowy = pustaRozmowa('');
 let sesja: SesjaWs | null = null;
 let gotowe = false;
+let stanPolaczenia: StanPolaczenia = 'niesparowane';
 const G = TEKST.funkcjeUrzadzen.glos;
 const glos = new GlosPomocnika({ stan: rysujGlos, blad: pokazBlad, wypowiedz: wyslijWypowiedz });
 
@@ -52,6 +53,9 @@ function naZdarzenie(k: Envelope): void {
     rozmowa = zastosujKoniec(rozmowa, koniec);
     gotowe = true;
     void glos.naOdpowiedz(wynikTekst(), koniec.reason === 'complete');
+  } else if (k.type === 'error') {
+    glos.naBlad((k.payload as { code?: string }).code);
+    return;
   } else return;
   odswiezWynik();
 }
@@ -89,6 +93,15 @@ function rysujGlos(st: StanGlosu): void {
   if (st === 'sluchanie') document.getElementById('too-pomocnik-blad')?.replaceChildren();
 }
 
+/**
+ * Sesja WS musi być połączona przed wysłaniem polecenia (inaczej fragmenty odpowiedzi przepadają); najwyżej 5 s,
+ * potem polecenie i tak idzie, a odpowiedź dociąga historia rozmowy.
+ */
+async function zapewnijSesje(coreUrl: string): Promise<void> {
+  sesja ??= uruchomSesje(coreUrl, naZdarzenie, (s) => { stanPolaczenia = s; });
+  await czekajNa(() => stanPolaczenia === 'polaczono', LIMIT_POLACZENIA_MS, { przerwij: () => stanPolaczenia === 'odwolane' });
+}
+
 /** Rozpoznana wypowiedź → nowa rozmowa pomocnika (zaznaczenie jako dane), odpowiedź strumieniem i odczyt. */
 async function wyslijWypowiedz(tekst: string): Promise<boolean> {
   const wypowiedz = document.getElementById('too-pomocnik-wypowiedz');
@@ -96,7 +109,7 @@ async function wyslijWypowiedz(tekst: string): Promise<boolean> {
   try {
     const stan = await pobierzStan();
     if (!stan.sparowane) throw new Error('Urządzenie nie jest sparowane — otwórz okno główne.');
-    sesja ??= uruchomSesje(stan.coreUrl, naZdarzenie, () => {});
+    await zapewnijSesje(stan.coreUrl);
     const r = await api.zalozRozmowe(`Pomocnik: ${G.przycisk.toLowerCase()}`);
     rozmowa = pustaRozmowa(r.conversationId);
     gotowe = false;
@@ -113,20 +126,20 @@ async function wyslijWypowiedz(tekst: string): Promise<boolean> {
 const przerwa = (ms: number): Promise<void> => new Promise((r) => window.setTimeout(r, ms));
 
 // Zapas, gdy gniazdo WS nie dostarcza strumienia (np. proxy bez /ws): odpowiedź z historii rozmowy co 1,5 s, najwyżej 90 s.
+// Po chat.end (albo po upływie limitu) zawsze pobiera pełny tekst z historii i podmienia nim wynik — strumień mógł zgubić fragment.
 async function dociagnijZHistorii(id: string): Promise<void> {
   for (let proba = 0; proba < 60; proba++) {
     await przerwa(1500);
-    if (gotowe || rozmowa.id !== id) return;
-    if (rozmowa.wiadomosci.some((w) => w.rola === 'assistant' && w.tekst)) continue; // strumień WS już dochodzi
+    if (rozmowa.id !== id) return;
+    const koniecStrumienia = gotowe; // chat.end już był: odczyt wywołał strumień, historia tylko uzupełnia tekst
     try {
       const h = await api.historia(id);
-      if (h.items.some((m) => m.role === 'assistant' && m.text) && !gotowe && rozmowa.id === id) {
-        rozmowa = zHistorii(id, h.items);
-        gotowe = true;
-        odswiezWynik();
-        void glos.naOdpowiedz(wynikTekst(), true);
-        return;
-      }
+      if (rozmowa.id !== id || !h.items.some((m) => m.role === 'assistant' && m.text)) continue;
+      rozmowa = zHistorii(id, h.items);
+      gotowe = true;
+      odswiezWynik();
+      if (!koniecStrumienia) void glos.naOdpowiedz(wynikTekst(), true);
+      return;
     } catch {
       /* chwilowy błąd sieci — kolejna próba */
     }
@@ -141,7 +154,7 @@ async function uruchom(d: Dzialanie): Promise<void> {
   try {
     const stan = await pobierzStan();
     if (!stan.sparowane) throw new Error('Urządzenie nie jest sparowane — otwórz okno główne.');
-    sesja ??= uruchomSesje(stan.coreUrl, naZdarzenie, () => {});
+    await zapewnijSesje(stan.coreUrl);
     const r = await api.zalozRozmowe(`Pomocnik: ${DZIALANIA[d].etykieta}`);
     rozmowa = pustaRozmowa(r.conversationId);
     gotowe = false;

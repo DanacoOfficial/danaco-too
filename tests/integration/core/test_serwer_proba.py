@@ -11,6 +11,7 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 import urllib.error
@@ -44,14 +45,16 @@ class TestInstancjaProbna(unittest.TestCase):
             "DANACO_TOO_MODEL_MODE": "cli",
             "DANACO_TOO_MODEL_COMMAND": json.dumps([sys.executable, str(MOCK_MODELU), "--name", "strumien_dlugi"]),
         }  # fmt: skip
+        # Wyjście serwera trafia do pliku tymczasowego, a nie do rury: nieczytana rura zapełniłaby bufor i zablokowała serwer (JAK-06).
+        cls.dziennik = tempfile.TemporaryFile(mode="w+", encoding="utf-8")  # noqa: SIM115 - zamykany w tearDownClass
         cls.proces = subprocess.Popen(
-            [sys.executable, "-m", "danaco_too"], env=cls.srodowisko, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+            [sys.executable, "-m", "danaco_too"], env=cls.srodowisko, stdout=cls.dziennik, stderr=subprocess.STDOUT
         )
         cls.adres = f"http://127.0.0.1:{cls.port}"
         koniec = time.monotonic() + 30
         while time.monotonic() < koniec:
             if cls.proces.poll() is not None:
-                raise AssertionError("rdzeń zakończył się przy starcie: " + (cls.proces.stdout.read() if cls.proces.stdout else ""))
+                raise AssertionError("rdzeń zakończył się przy starcie: " + cls.wyjscie_serwera())
             try:
                 with urllib.request.urlopen(f"{cls.adres}/api/zdrowie", timeout=1):
                     break
@@ -61,6 +64,13 @@ class TestInstancjaProbna(unittest.TestCase):
             raise AssertionError("rdzeń nie odpowiada na /api/zdrowie")
 
     @classmethod
+    def wyjscie_serwera(cls) -> str:
+        """Dotychczasowe wyjście serwera (stdout i stderr) z pliku tymczasowego."""
+        cls.dziennik.flush()
+        cls.dziennik.seek(0)
+        return cls.dziennik.read()
+
+    @classmethod
     def tearDownClass(cls) -> None:
         if cls.proces.poll() is None:
             cls.proces.send_signal(signal.SIGTERM)
@@ -68,6 +78,7 @@ class TestInstancjaProbna(unittest.TestCase):
                 cls.proces.wait(timeout=15)
             except subprocess.TimeoutExpired:
                 cls.proces.kill()
+        cls.dziennik.close()
         cls.baza.usun()
 
     # --- pomocnicze ------------------------------------------------------------------------------------------
@@ -159,7 +170,7 @@ class TestInstancjaProbna(unittest.TestCase):
         # uvicorn po łagodnym zamknięciu ponownie podnosi przechwycony sygnał, więc kod bywa 0 albo −SIGTERM;
         # systemd traktuje SIGTERM wysłany przez siebie jako zakończenie prawidłowe
         self.assertIn(kod, (0, -signal.SIGTERM))
-        wyjscie = self.proces.stdout.read()
+        wyjscie = self.wyjscie_serwera()
         self.assertIn("Application shutdown complete", wyjscie)  # wyłączenie aplikacji (zamknięcie puli bazy) wykonane
         self.assertNotIn("TAJNA-TRESC-SERWER-PROBNY", wyjscie)
         wiersze = [w for w in wyjscie.splitlines() if w.strip()]

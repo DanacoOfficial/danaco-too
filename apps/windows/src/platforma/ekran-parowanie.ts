@@ -26,7 +26,7 @@ async function zastosujPierwszeUruchomienie(autostart: boolean, przybornik: bool
 }
 
 // Moduł zastępuje oryginał dla importów z apps/web/src, więc eksportuje wszystko, czego tam się z niego używa.
-export { BladObslugi } from '../../../web/src/ui/ekran-parowanie.ts';
+export { BladObslugi, trybPoczatkowy, type TrybParowania } from '../../../web/src/ui/ekran-parowanie.ts';
 
 /** Treści, którymi komputer różni się od przeglądarki; reszta ekranu pochodzi z TEKST.parowanie. */
 export const TEKST_KOMPUTERA = {

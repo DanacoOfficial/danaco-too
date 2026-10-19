@@ -1,0 +1,281 @@
+{
+  "opis": "Wspólne wektory podpisów ADR-12 dla rdzenia (Python), klienta webowego (TypeScript), Rust i Kotlin. Wartości policzone funkcjami services/core/src/danaco_too/auth.py; reguły kanonizacji w contracts/fixtures/README.md.",
+  "wersja": 1,
+  "kluczPublicznyTestowy": "2qQezCTwh6xwZdGhEzdMnh6bmqqnPs0dEpryD9ZdaXI=",
+  "kluczPublicznyTestowyOpis": "Klucz wyprowadzony z ziarna SHA-256(\"danaco-too/contracts/fixtures/podpisy.json v1\"); wyłącznie do testów, nigdy do urządzeń.",
+  "zadania": [
+    {
+      "nazwa": "post-ze-zapytaniem",
+      "wejscie": {
+        "metoda": "post",
+        "cel": "/api/rozmowy?limit=5",
+        "cialo": "{}",
+        "czas": 1700000000,
+        "nonce": "abcdefghijklmnop",
+        "deviceId": "dev-1"
+      },
+      "skrotCiala": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "tekst": "DANACO-TOO-V1\nPOST\n/api/rozmowy?limit=5\n44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\n1700000000\nabcdefghijklmnop\ndev-1"
+    },
+    {
+      "nazwa": "get-puste-cialo",
+      "wejscie": {
+        "metoda": "GET",
+        "cel": "/api/stan",
+        "cialo": "",
+        "czas": 1700000001,
+        "nonce": "ABCDEFGHIJKLMNOP-_0123",
+        "deviceId": "dev-1"
+      },
+      "skrotCiala": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tekst": "DANACO-TOO-V1\nGET\n/api/stan\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\n1700000001\nABCDEFGHIJKLMNOP-_0123\ndev-1"
+    },
+    {
+      "nazwa": "cialo-z-polskimi-znakami",
+      "wejscie": {
+        "metoda": "POST",
+        "cel": "/api/rozmowy/1/wiadomosci",
+        "cialo": "{\"text\":\"cześć, zażółć gęślą jaźń\"}",
+        "czas": 1700000002,
+        "nonce": "abcdefghijklmnop",
+        "deviceId": "urzadzenie-1"
+      },
+      "skrotCiala": "49de0bf0081ae3db23c07768e02044f70be4b35debf860fd2add7cc980986b35",
+      "tekst": "DANACO-TOO-V1\nPOST\n/api/rozmowy/1/wiadomosci\n49de0bf0081ae3db23c07768e02044f70be4b35debf860fd2add7cc980986b35\n1700000002\nabcdefghijklmnop\nurzadzenie-1"
+    },
+    {
+      "nazwa": "rejestracja",
+      "wejscie": {
+        "metoda": "POST",
+        "cel": "/api/urzadzenia/rejestracja",
+        "cialo": "{}",
+        "czas": 1700000003,
+        "nonce": "abcdefghijklmnop",
+        "deviceId": "register"
+      },
+      "skrotCiala": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "tekst": "DANACO-TOO-V1\nPOST\n/api/urzadzenia/rejestracja\n44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\n1700000003\nabcdefghijklmnop\nregister"
+    },
+    {
+      "nazwa": "z-rozszerzenia",
+      "wejscie": {
+        "metoda": "POST",
+        "cel": "/api/rozmowy",
+        "cialo": "{\"title\":\"Przeglądarka\"}",
+        "czas": 1760000000,
+        "nonce": "4R9FlY-t91zWMwku9CfT9Azp",
+        "deviceId": "dev-cross"
+      },
+      "skrotCiala": "f38d64f91f52cd1f5d32535c3f5dff38d65a826534c7b576f3977f3f9008f047",
+      "tekst": "DANACO-TOO-V1\nPOST\n/api/rozmowy\nf38d64f91f52cd1f5d32535c3f5dff38d65a826534c7b576f3977f3f9008f047\n1760000000\n4R9FlY-t91zWMwku9CfT9Azp\ndev-cross"
+    }
+  ],
+  "wyzwania": [
+    {
+      "nazwa": "krotkie",
+      "wejscie": {
+        "nonce": "abc",
+        "deviceId": "d1"
+      },
+      "tekst": "DANACO-TOO-WS-V1\nabc\nd1"
+    },
+    {
+      "nazwa": "nonce-serwera",
+      "wejscie": {
+        "nonce": "NONCE-ABCDEFGHIJKLMNOP",
+        "deviceId": "dev-cross"
+      },
+      "tekst": "DANACO-TOO-WS-V1\nNONCE-ABCDEFGHIJKLMNOP\ndev-cross"
+    }
+  ],
+  "rotacje": [
+    {
+      "nazwa": "zastepczy-klucz",
+      "wejscie": {
+        "deviceId": "d1",
+        "nowyKlucz": "KLUCZ"
+      },
+      "tekst": "DANACO-TOO-KEY-V1\nd1\nKLUCZ"
+    },
+    {
+      "nazwa": "klucz-base64",
+      "wejscie": {
+        "deviceId": "dev-1",
+        "nowyKlucz": "3z7tMJKCb/m2+gemr9ckC/UjP/jwfY7nClAceYOE5G8="
+      },
+      "tekst": "DANACO-TOO-KEY-V1\ndev-1\n3z7tMJKCb/m2+gemr9ckC/UjP/jwfY7nClAceYOE5G8="
+    }
+  ],
+  "potwierdzenia": [
+    {
+      "nazwa": "cialo-z-polskimi-znakami",
+      "wejscie": {
+        "deviceId": "dev-1",
+        "akcja": "access.add",
+        "cialo": {
+          "kind": "computer_tunnel",
+          "name": "Komputer biurowy",
+          "secret": {
+            "host": "192.168.1.5",
+            "user": "zażółć",
+            "port": 22,
+            "privateKey": "-----BEGIN-----\nżółw \"x\"\n-----END-----",
+            "extra": null,
+            "flag": true,
+            "lista": [
+              3,
+              1,
+              {
+                "b": 2,
+                "a": 1
+              }
+            ]
+          }
+        },
+        "czas": 1700000000
+      },
+      "kanonicznyJson": "{\"kind\":\"computer_tunnel\",\"name\":\"Komputer biurowy\",\"secret\":{\"extra\":null,\"flag\":true,\"host\":\"192.168.1.5\",\"lista\":[3,1,{\"a\":1,\"b\":2}],\"port\":22,\"privateKey\":\"-----BEGIN-----\\nżółw \\\"x\\\"\\n-----END-----\",\"user\":\"zażółć\"}}",
+      "skrotCiala": "a1b7da3e107ac43667480834bdd1767ffb797b39425e34fbea3d83ad806779a0",
+      "tekst": "DANACO-TOO-CONFIRM-V1\ndev-1\naccess.add\na1b7da3e107ac43667480834bdd1767ffb797b39425e34fbea3d83ad806779a0\n1700000000"
+    },
+    {
+      "nazwa": "pole-confirmation-poza-skrotem",
+      "wejscie": {
+        "deviceId": "dev-1",
+        "akcja": "access.add",
+        "cialo": {
+          "kind": "computer_tunnel",
+          "name": "Komputer biurowy",
+          "secret": {
+            "host": "192.168.1.5",
+            "user": "zażółć",
+            "port": 22,
+            "privateKey": "-----BEGIN-----\nżółw \"x\"\n-----END-----",
+            "extra": null,
+            "flag": true,
+            "lista": [
+              3,
+              1,
+              {
+                "b": 2,
+                "a": 1
+              }
+            ]
+          },
+          "confirmation": {
+            "method": "device_password",
+            "signedAt": 1700000000,
+            "signature": "x"
+          }
+        },
+        "czas": 1700000000
+      },
+      "kanonicznyJson": "{\"kind\":\"computer_tunnel\",\"name\":\"Komputer biurowy\",\"secret\":{\"extra\":null,\"flag\":true,\"host\":\"192.168.1.5\",\"lista\":[3,1,{\"a\":1,\"b\":2}],\"port\":22,\"privateKey\":\"-----BEGIN-----\\nżółw \\\"x\\\"\\n-----END-----\",\"user\":\"zażółć\"}}",
+      "skrotCiala": "a1b7da3e107ac43667480834bdd1767ffb797b39425e34fbea3d83ad806779a0",
+      "tekst": "DANACO-TOO-CONFIRM-V1\ndev-1\naccess.add\na1b7da3e107ac43667480834bdd1767ffb797b39425e34fbea3d83ad806779a0\n1700000000"
+    },
+    {
+      "nazwa": "inne-dzialanie",
+      "wejscie": {
+        "deviceId": "dev-2",
+        "akcja": "access.remove",
+        "cialo": {
+          "id": "a1",
+          "reason": "żółć"
+        },
+        "czas": 1700000100
+      },
+      "kanonicznyJson": "{\"id\":\"a1\",\"reason\":\"żółć\"}",
+      "skrotCiala": "8f9cfc99d1f484e83f9b688d4792450ba3b281a93b00d91db79e50df15d7aade",
+      "tekst": "DANACO-TOO-CONFIRM-V1\ndev-2\naccess.remove\n8f9cfc99d1f484e83f9b688d4792450ba3b281a93b00d91db79e50df15d7aade\n1700000100"
+    }
+  ],
+  "podpisy": [
+    {
+      "nazwa": "zadanie: post-ze-zapytaniem",
+      "rodzaj": "zadanie",
+      "kluczPubliczny": "2qQezCTwh6xwZdGhEzdMnh6bmqqnPs0dEpryD9ZdaXI=",
+      "tekst": "DANACO-TOO-V1\nPOST\n/api/rozmowy?limit=5\n44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\n1700000000\nabcdefghijklmnop\ndev-1",
+      "podpis": "Bi3ZC+76BKqhAnWxXdPYyNT0ov47P2ODWsyN8SR9/7DEaB1PYtuGEkZFWjDXDtffvYYul0LP4iO1CDvYJ3f2Cg=="
+    },
+    {
+      "nazwa": "zadanie: get-puste-cialo",
+      "rodzaj": "zadanie",
+      "kluczPubliczny": "2qQezCTwh6xwZdGhEzdMnh6bmqqnPs0dEpryD9ZdaXI=",
+      "tekst": "DANACO-TOO-V1\nGET\n/api/stan\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\n1700000001\nABCDEFGHIJKLMNOP-_0123\ndev-1",
+      "podpis": "mynfyOzDRAW+YMeFZELOckfsq2KEUB2l3529wKLEM7TOCvWdz7CUDuMWxxqoBMTIEEwZbKmiCuNi24+obj2bDw=="
+    },
+    {
+      "nazwa": "zadanie: cialo-z-polskimi-znakami",
+      "rodzaj": "zadanie",
+      "kluczPubliczny": "2qQezCTwh6xwZdGhEzdMnh6bmqqnPs0dEpryD9ZdaXI=",
+      "tekst": "DANACO-TOO-V1\nPOST\n/api/rozmowy/1/wiadomosci\n49de0bf0081ae3db23c07768e02044f70be4b35debf860fd2add7cc980986b35\n1700000002\nabcdefghijklmnop\nurzadzenie-1",
+      "podpis": "o464xoTD2PwZis4WuPnfrAH294cKldIc531mJUlAej+i1bbN3MMFQkhdEqm46mNcIckO7OBCuOFCwf6Cd/U+Bw=="
+    },
+    {
+      "nazwa": "zadanie: rejestracja",
+      "rodzaj": "zadanie",
+      "kluczPubliczny": "2qQezCTwh6xwZdGhEzdMnh6bmqqnPs0dEpryD9ZdaXI=",
+      "tekst": "DANACO-TOO-V1\nPOST\n/api/urzadzenia/rejestracja\n44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\n1700000003\nabcdefghijklmnop\nregister",
+      "podpis": "2zY130dHjxn3hnQ7GN10DAw+NAeVC8wtS1xVC555ZlJ+UQXjMTX/8OutqfM4Dk2DBkawAymgqbApaf7z8INwCw=="
+    },
+    {
+      "nazwa": "zadanie: z-rozszerzenia",
+      "rodzaj": "zadanie",
+      "kluczPubliczny": "FoWXR/XIM46nBba3hflJK2MKZAYz2OGzuf+Qw4EyGWg=",
+      "tekst": "DANACO-TOO-V1\nPOST\n/api/rozmowy\nf38d64f91f52cd1f5d32535c3f5dff38d65a826534c7b576f3977f3f9008f047\n1760000000\n4R9FlY-t91zWMwku9CfT9Azp\ndev-cross",
+      "podpis": "UEF3rwtVi0A0Dvj+Cg2UgtCcW+YQ3xcFfmAjwDSMODgWWHfRxow8VZUn4zaiMvnrUq9U06zPk8tnZbVf9q1xBA==",
+      "zrodlo": "wyemitowane prawdziwym kodem rozszerzenia przeglądarki (starszy, usunięty duplikat rozszerzenia, scripts/crosscheck/emit.ts); klucz losowy, podpisy Ed25519 są deterministyczne"
+    },
+    {
+      "nazwa": "wyzwanie: krotkie",
+      "rodzaj": "wyzwanie",
+      "kluczPubliczny": "2qQezCTwh6xwZdGhEzdMnh6bmqqnPs0dEpryD9ZdaXI=",
+      "tekst": "DANACO-TOO-WS-V1\nabc\nd1",
+      "podpis": "EQFV6iR+QC0svyEVjIpkoiFPyxHErwM2LZV69kP5CtZv5BJWXhcCUaL8H6G6tlNkA/D4IQU4zNgTm2UOb27kDQ=="
+    },
+    {
+      "nazwa": "wyzwanie: nonce-serwera",
+      "rodzaj": "wyzwanie",
+      "kluczPubliczny": "FoWXR/XIM46nBba3hflJK2MKZAYz2OGzuf+Qw4EyGWg=",
+      "tekst": "DANACO-TOO-WS-V1\nNONCE-ABCDEFGHIJKLMNOP\ndev-cross",
+      "podpis": "aUXbaOGHBhswLLdjoesJIg1uLDVgga+muwz5R0ELDiTRtBqmVWpED01r86Qk27CwdeYZWBwdAuRei001zDelDQ==",
+      "zrodlo": "wyemitowane prawdziwym kodem rozszerzenia przeglądarki (starszy, usunięty duplikat rozszerzenia, scripts/crosscheck/emit.ts); klucz losowy, podpisy Ed25519 są deterministyczne"
+    },
+    {
+      "nazwa": "rotacja: zastepczy-klucz",
+      "rodzaj": "rotacja",
+      "kluczPubliczny": "2qQezCTwh6xwZdGhEzdMnh6bmqqnPs0dEpryD9ZdaXI=",
+      "tekst": "DANACO-TOO-KEY-V1\nd1\nKLUCZ",
+      "podpis": "Ujtyb053bTBQfL5SErVwkeFsp5Mxh8IwkiHqWxgLm47KZurduns8un1KRoq9/8Ez+wG8i/9GCdx2RKsh+rtGBw=="
+    },
+    {
+      "nazwa": "rotacja: klucz-base64",
+      "rodzaj": "rotacja",
+      "kluczPubliczny": "2qQezCTwh6xwZdGhEzdMnh6bmqqnPs0dEpryD9ZdaXI=",
+      "tekst": "DANACO-TOO-KEY-V1\ndev-1\n3z7tMJKCb/m2+gemr9ckC/UjP/jwfY7nClAceYOE5G8=",
+      "podpis": "9P6uiEUHjvfsQR4RjmUrPxLXPK0vfAHbRvONfF5kjYzQkul4n2XWlcC5XSgOWgCpYDwoNmvS7LvhVioAcFSPDQ=="
+    },
+    {
+      "nazwa": "potwierdzenie: cialo-z-polskimi-znakami",
+      "rodzaj": "potwierdzenie",
+      "kluczPubliczny": "2qQezCTwh6xwZdGhEzdMnh6bmqqnPs0dEpryD9ZdaXI=",
+      "tekst": "DANACO-TOO-CONFIRM-V1\ndev-1\naccess.add\na1b7da3e107ac43667480834bdd1767ffb797b39425e34fbea3d83ad806779a0\n1700000000",
+      "podpis": "8O4MRHEyYwPl6jmDsRPD5jaKkxBmlGhbJXpvHoAvP6jVq/zB2NbAwxddZt0upHxEkkoMLOkAtQZgEvhF/ic2BA=="
+    },
+    {
+      "nazwa": "potwierdzenie: pole-confirmation-poza-skrotem",
+      "rodzaj": "potwierdzenie",
+      "kluczPubliczny": "2qQezCTwh6xwZdGhEzdMnh6bmqqnPs0dEpryD9ZdaXI=",
+      "tekst": "DANACO-TOO-CONFIRM-V1\ndev-1\naccess.add\na1b7da3e107ac43667480834bdd1767ffb797b39425e34fbea3d83ad806779a0\n1700000000",
+      "podpis": "8O4MRHEyYwPl6jmDsRPD5jaKkxBmlGhbJXpvHoAvP6jVq/zB2NbAwxddZt0upHxEkkoMLOkAtQZgEvhF/ic2BA=="
+    },
+    {
+      "nazwa": "potwierdzenie: inne-dzialanie",
+      "rodzaj": "potwierdzenie",
+      "kluczPubliczny": "2qQezCTwh6xwZdGhEzdMnh6bmqqnPs0dEpryD9ZdaXI=",
+      "tekst": "DANACO-TOO-CONFIRM-V1\ndev-2\naccess.remove\n8f9cfc99d1f484e83f9b688d4792450ba3b281a93b00d91db79e50df15d7aade\n1700000100",
+      "podpis": "FrwLjqQc9Semy743l0t0znd4CT9POWgvqzz1nF9vcWb8pERyLEdr2Vdu4RZhi1NqZLIuNDbfCSV4WEdyZ4R5Bg=="
+    }
+  ]
+}

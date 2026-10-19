@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BladRdzenia, KlientRdzenia } from '../src/core/klient.ts';
+import { BladRdzenia, KlientRdzenia, LicznikOdmowPodpisu, bladAutoryzacjiKanalu, reakcjaNaBlad } from '../src/core/klient.ts';
 import { generujPare } from '../src/core/podpis.ts';
 import { poprawnaListaWydan, formatRozmiaru } from '../src/ui/ekran-aplikacje.ts';
 import { TEKST } from '../src/tekst/pl.ts';
@@ -81,4 +81,93 @@ test('błąd rdzenia: komunikat dla użytkownika z pliku tekstów, komunikat ser
   const nieznany = new KlientRdzenia('', async () => new Response('bramka', { status: 502 }));
   nieznany.ustawTozsamosc({ deviceId: 'dev-1', prywatny: para.prywatny });
   await assert.rejects(nieznany.stan(), (e: unknown) => e instanceof BladRdzenia && e.kod === 'HTTP_502' && e.message === TEKST.bledy.domyslny.tytul);
+});
+
+// --- CLI-01: tożsamość znika wyłącznie po odwołaniu urządzenia ---
+
+test('reakcja na błąd: kasowanie tożsamości tylko dla E_DEVICE_REVOKED, 401 to odmowa podpisu', () => {
+  assert.equal(reakcjaNaBlad(new BladRdzenia('E_DEVICE_REVOKED', undefined, 403)), 'odwolane');
+  assert.equal(reakcjaNaBlad(new BladRdzenia('E_UNAUTHORIZED', undefined, 401)), 'odmowa-podpisu');
+  assert.equal(reakcjaNaBlad(new BladRdzenia('HTTP_401', undefined, 401)), 'odmowa-podpisu');
+  assert.equal(reakcjaNaBlad(new BladRdzenia('E_FORBIDDEN', undefined, 403)), 'inny', '403 z innym kodem nie jest odwołaniem');
+  assert.equal(reakcjaNaBlad(new BladRdzenia('HTTP_403', undefined, 403)), 'inny');
+  assert.equal(reakcjaNaBlad(new BladRdzenia('E_OFFLINE', undefined, 0)), 'inny');
+  assert.equal(reakcjaNaBlad(new Error('x')), 'inny');
+});
+
+test('HTTP: 401 daje błąd odmowy podpisu, 403 E_DEVICE_REVOKED błąd odwołania', async () => {
+  const para = await generujPare();
+  const k401 = new KlientRdzenia('', async () => odpowiedz(401, { code: 'E_UNAUTHORIZED', message: 'x', status: 'error' }));
+  k401.ustawTozsamosc({ deviceId: 'dev-1', prywatny: para.prywatny });
+  await assert.rejects(k401.stan(), (e: unknown) => reakcjaNaBlad(e) === 'odmowa-podpisu');
+  const k403 = new KlientRdzenia('', async () => odpowiedz(403, { code: 'E_DEVICE_REVOKED', message: 'x', status: 'error' }));
+  k403.ustawTozsamosc({ deviceId: 'dev-1', prywatny: para.prywatny });
+  await assert.rejects(k403.stan(), (e: unknown) => reakcjaNaBlad(e) === 'odwolane');
+});
+
+test('kanał WebSocket: 4403 to odwołanie, 4401 przed gotowością odmowa podpisu, 4401 po gotowości zwykłe rozłączenie', () => {
+  assert.equal(reakcjaNaBlad(bladAutoryzacjiKanalu({ kod: 4403, przedGotowoscia: false })), 'odwolane');
+  assert.equal(reakcjaNaBlad(bladAutoryzacjiKanalu({ kod: 4403, przedGotowoscia: true })), 'odwolane');
+  assert.equal(reakcjaNaBlad(bladAutoryzacjiKanalu({ kod: 4401, przedGotowoscia: true })), 'odmowa-podpisu');
+  assert.equal(bladAutoryzacjiKanalu({ kod: 4401, przedGotowoscia: false }), null, 'timeout okresowego wyzwania po uśpieniu nie jest odmową');
+  assert.equal(bladAutoryzacjiKanalu({ kod: 1006, przedGotowoscia: true }), null);
+});
+
+test('propozycja ponownego parowania dopiero po trzech kolejnych odmowach przy skorygowanym zegarze', () => {
+  const licznik = new LicznikOdmowPodpisu();
+  assert.equal(licznik.odmowa(false), false);
+  assert.equal(licznik.odmowa(false), false);
+  assert.equal(licznik.odmowa(false), true, 'trzecia odmowa');
+  assert.equal(licznik.odmowa(false), false);
+  assert.equal(licznik.odmowa(true), false, 'odmowa wyjaśniona korektą zegara zeruje licznik');
+  assert.equal(licznik.odmowa(false), false);
+  assert.equal(licznik.odmowa(false), false);
+  licznik.reset();
+  assert.equal(licznik.odmowa(false), false, 'po osiągnięciu gotowości licznik jest zerowany');
+});
+
+// --- CLI-03: historia stronami ---
+
+function strona(od: number, ile: number, hasMore: boolean): Response {
+  const items = Array.from({ length: ile }, (_, i) => ({ messageId: `m${od + i}`, seq: od + i, role: 'user', text: 't', status: 'complete', createdAt: 't' }));
+  return odpowiedz(200, { conversationId: 'r1', items, hasMore });
+}
+
+test('historiaPelna pobiera kolejne strony z po = ostatni seq, dopóki hasMore', async () => {
+  const para = await generujPare();
+  const adresy: string[] = [];
+  const k = new KlientRdzenia('', async (a) => {
+    adresy.push(a);
+    const po = Number(/po=(\d+)/.exec(a)![1]);
+    return po === 0 ? strona(1, 200, true) : po === 200 ? strona(201, 200, true) : strona(401, 50, false);
+  });
+  k.ustawTozsamosc({ deviceId: 'dev-1', prywatny: para.prywatny });
+  const wynik = await k.historiaPelna('r1');
+  assert.equal(wynik.items.length, 450);
+  assert.equal(wynik.items[449]!.seq, 450);
+  assert.equal(wynik.hasMore, false);
+  assert.deepEqual(adresy.map((a) => /po=(\d+)/.exec(a)![1]), ['0', '200', '400']);
+});
+
+test('historiaPelna trzyma koniec rozmowy: co najwyżej `maks` ostatnich wiadomości', async () => {
+  const para = await generujPare();
+  const k = new KlientRdzenia('', async (a) => {
+    const po = Number(/po=(\d+)/.exec(a)![1]);
+    return po === 0 ? strona(1, 200, true) : po === 200 ? strona(201, 200, true) : strona(401, 100, false);
+  });
+  k.ustawTozsamosc({ deviceId: 'dev-1', prywatny: para.prywatny });
+  const wynik = await k.historiaPelna('r1', 300);
+  assert.equal(wynik.items.length, 300);
+  assert.equal(wynik.items[0]!.seq, 201);
+  assert.equal(wynik.items[299]!.seq, 500);
+});
+
+test('historiaPelna nie zapętla się, gdy rdzeń zgłasza hasMore bez postępu seq', async () => {
+  const para = await generujPare();
+  let wywolania = 0;
+  const k = new KlientRdzenia('', async () => { wywolania += 1; return strona(1, 3, true); });
+  k.ustawTozsamosc({ deviceId: 'dev-1', prywatny: para.prywatny });
+  const wynik = await k.historiaPelna('r1');
+  assert.equal(wywolania, 2, 'drugie pobranie z po=3 zwraca te same seq, więc przerywamy');
+  assert.equal(wynik.hasMore, true);
 });

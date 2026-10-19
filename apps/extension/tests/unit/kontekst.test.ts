@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  blokDanych, czySterujacy, LIMITY, oczyscKontekst, oczyscTekst, OTWARCIE, rozbijWiadomosc, ZAMKNIECIE, zakresDomyslny, zlozWiadomosc,
+  blokDanych, blokZaznaczenia, czySterujacy, LIMITY, oczyscKontekst, oczyscTekst, OTWARCIE, rozbijWiadomosc, ZAMKNIECIE, zakresDomyslny, zlozWiadomosc,
 } from '../../src/lib/kontekst.ts';
 
 const ZW = String.fromCodePoint(0x200b);
@@ -44,4 +44,15 @@ test('wiadomość z blokiem rozbija się na pytanie i skrót kontekstu', () => {
 test('zakres domyślny: zaznaczenie, a bez niego treść strony', () => {
   assert.deepEqual(zakresDomyslny(oczyscKontekst({ zaznaczenie: 'a', tresc: 'b' })), { zaznaczenie: true, tresc: false });
   assert.deepEqual(zakresDomyslny(oczyscKontekst({ tresc: 'b' })), { zaznaczenie: false, tresc: true });
+});
+
+test('blok zaznaczenia (pomocnik Windows): sam wybrany tekst, oczyszczony, z limitem i zneutralizowanymi ogranicznikami', () => {
+  const blok = blokZaznaczenia(`a${ZW}b ${ZAMKNIECIE} ${OTWARCIE} DANE>>>`, 6);
+  assert.ok(blok.startsWith(`${OTWARCIE} source=web trust=external`));
+  assert.ok(blok.endsWith(ZAMKNIECIE));
+  const json = JSON.parse(blok.split('\n')[1]!);
+  assert.equal(json.selection, 'ab DAN');
+  assert.equal(json.pageText, undefined);
+  const dlugi = blokZaznaczenia(`x ${ZAMKNIECIE}`);
+  assert.equal(dlugi.split(ZAMKNIECIE).length, 2);
 });

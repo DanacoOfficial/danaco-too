@@ -3,7 +3,7 @@
 import type { CredentialCheckResult, CredentialInfo, CredentialKind } from '@danaco-too/contract';
 import { BladRdzenia } from '../core/klient.ts';
 import { opisBledu } from '../tekst/bledy.ts';
-import { zlozPotwierdzenie } from '../core/podpis.ts';
+import { POTWIERDZENIE_NATYWNE, zlozPotwierdzenie, type Potwierdzenie } from '../core/podpis.ts';
 import { t, TEKST } from '../tekst/pl.ts';
 import { czasWzgledny, dataKrotka, esc, ikona, plakietka, stanSzkieletu } from './html.ts';
 import { blokSzczegolow, komunikatZBledu, tytulZBledu } from './tekst-html.ts';
@@ -41,6 +41,21 @@ export function opisZakresu(d: CredentialInfo): string {
     case 'server_sudo': return `${String(s['server'] ?? d.name)}${s['sshTarget'] ? ` · ${String(s['sshTarget'])}` : ''}`;
     default: return T.zakresHasloOdblokowujace;
   }
+}
+
+/**
+ * Pole `confirmation` dla dodania dostępu albo null, gdy platforma nie ma natywnego potwierdzenia (czysta przeglądarka).
+ * Wtedy niczego nie podpisujemy: samo kliknięcie nie jest weryfikacją użytkownika. Metodę (biometric / device_password)
+ * w aplikacji Windows wyznacza warstwa natywna po zgodzie Windows Hello.
+ */
+export async function potwierdzenieDostepu(
+  tozsamosc: { deviceId: string; prywatny: CryptoKey },
+  cialo: Record<string, unknown>,
+  natywne: boolean = POTWIERDZENIE_NATYWNE,
+  zloz: typeof zlozPotwierdzenie = zlozPotwierdzenie,
+): Promise<Potwierdzenie | null> {
+  if (!natywne) return null;
+  return zloz(tozsamosc.prywatny, tozsamosc.deviceId, 'access.add', cialo, 'biometric');
 }
 
 export interface PolaFormularza {
@@ -160,6 +175,7 @@ export function montujDostepy(aplikacja: Aplikacja, kontener: HTMLElement): () =
   kontener.innerHTML = `
     <div class="app-rzad app-rzad--rozpiete"><h3 class="app-ustawienia__tytul">${esc(T.tytul)}</h3><button class="too-btn too-btn--glowny too-btn--maly" type="button" data-akcja="dodaj" id="przycisk-dodaj" disabled>${ikona('plus', true)}${esc(T.dodaj)}</button></div>
     <p class="app-meta">${esc(T.opis)}</p>
+    ${POTWIERDZENIE_NATYWNE ? '' : `<div class="too-komunikat" role="note" data-dostepy-bez-potwierdzenia>${ikona('klodka')}<div><div class="too-komunikat__opis">${esc(T.wymagaAplikacji)}</div></div></div>`}
     <div id="formularz-miejsce"></div><div id="po-zapisie"></div>
     <div id="lista-dostepow" aria-live="polite" aria-busy="true">${stanSzkieletu()}</div>`;
   const lista = kontener.querySelector<HTMLElement>('#lista-dostepow')!;
@@ -195,7 +211,7 @@ export function montujDostepy(aplikacja: Aplikacja, kontener: HTMLElement): () =
     try {
       dostepy = (await aplikacja.klient.dostepy()).items;
       if (!aktywny) return;
-      przyciskDodaj.disabled = false;
+      przyciskDodaj.disabled = !POTWIERDZENIE_NATYWNE; // dodanie wymaga natywnego potwierdzenia (Windows Hello / biometria)
       rysujListe();
     } catch (blad) {
       if (!aktywny) return;
@@ -268,7 +284,12 @@ export function montujDostepy(aplikacja: Aplikacja, kontener: HTMLElement): () =
     const przycisk = miejsceFormularza.querySelector<HTMLButtonElement>('#zapisz-dostep');
     przycisk?.classList.add('too-btn--laduje');
     try {
-      const confirmation = await zlozPotwierdzenie(tozsamosc.prywatny, tozsamosc.deviceId, 'access.add', cialo as unknown as Record<string, unknown>, 'device_password');
+      const confirmation = await potwierdzenieDostepu(tozsamosc, cialo as unknown as Record<string, unknown>);
+      if (!confirmation) {
+        przycisk?.classList.remove('too-btn--laduje');
+        pokazBladFormularza(T.wymagaAplikacji);
+        return;
+      }
       const nowy = await aplikacja.klient.dodajDostep({ ...cialo, confirmation } as never);
       wyzerujFormularz();
       aplikacja.toast(T.zapisano);

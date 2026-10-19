@@ -4,9 +4,11 @@ import json
 import time
 import unittest
 import uuid
+from unittest import mock
 
-from danaco_too import auth
+from danaco_too import auth, ws
 from pomocnik import Srodowisko, wymagaj_bazy
+from starlette.websockets import WebSocketDisconnect
 
 
 @wymagaj_bazy
@@ -246,6 +248,65 @@ class TestKluczeIOdwolanie(unittest.TestCase):
         for wiersz in self.s.baza.sql("SELECT params_redacted::text AS p FROM audit_log WHERE params_redacted IS NOT NULL"):
             self.assertNotIn("publicKey", wiersz["p"])
         self.assertIsNone(self.s.baza.sql("SELECT audit_log_verify()", wartosc=True))
+
+
+@wymagaj_bazy
+class TestOdwolanieZamykaStrumienie(unittest.TestCase):
+    """CORE-06: odwołanie w innym procesie (konsola admin) zamyka strumienie dzięki pg_notify, a okresowe sprawdzenie jest zapasem."""
+
+    LIMIT_S = 10.0
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.s = Srodowisko(heartbeat_s=0.2).start()
+        cls.panel = cls.s.urzadzenie("windows")
+        cls.s.czekaj(lambda: cls.s.app.state.nasluch_odwolan.gotowy.is_set())
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.s.stop()
+
+    def test_odwolanie_przez_osobny_serwis_zamyka_otwarty_sse_dzieki_powiadomieniu(self) -> None:
+        telefon = self.s.urzadzenie("android")
+        with mock.patch.object(ws, "OKRES_SPRAWDZANIA_ODWOLAN_S", 3600.0):  # tylko powiadomienie, bez okresowego sprawdzenia
+            strumien = telefon.sse_w_tle()
+            self.assertTrue(strumien.gotowy.wait(self.LIMIT_S), strumien.linie)
+            self.assertEqual(self.s.uslugi.hub.subscribers_count(), 1)
+            start = time.monotonic()
+            self.s.odwolaj_jak_konsola(telefon.id)  # osobny DeviceService i osobne centrum zdarzeń: hub aplikacji o tym nie wie
+            self.assertTrue(strumien.koniec.wait(self.LIMIT_S), "strumień SSE nie został zamknięty po odwołaniu")
+            self.assertLess(time.monotonic() - start, 3.0)
+        self.assertIsNone(strumien.blad)
+        self.s.czekaj(lambda: self.s.uslugi.hub.subscribers_count() == 0)
+
+    def test_okresowe_sprawdzenie_odwolania_zamyka_sse_i_ws_bez_powiadomienia(self) -> None:
+        telefon = self.s.urzadzenie("android")
+        with mock.patch.object(ws, "OKRES_SPRAWDZANIA_ODWOLAN_S", 0.3):
+            strumien = telefon.sse_w_tle()
+            self.assertTrue(strumien.gotowy.wait(self.LIMIT_S))
+            with telefon.otworz_ws() as (gniazdo, _):
+                # odwołanie bez pg_notify: tylko zapis w bazie (np. ręczna zmiana albo utrata powiadomienia)
+                self.s.baza.sql("UPDATE devices SET revoked_at = now() WHERE id = $1", uuid.UUID(telefon.id))
+                self.assertTrue(strumien.koniec.wait(self.LIMIT_S), "SSE nie zauważył odwołania")
+                with self.assertRaises(WebSocketDisconnect) as kontekst:
+                    for _ in range(200):
+                        gniazdo.receive_json()
+                self.assertEqual(kontekst.exception.code, 4403)
+        self.assertIn("event: error", strumien.linie)
+        self.assertTrue(any("E_DEVICE_REVOKED" in linia for linia in strumien.linie), strumien.linie)
+        self.s.czekaj(lambda: self.s.uslugi.hub.subscribers_count() == 0)
+
+    def test_powiadomienie_o_cudzym_albo_zepsutym_identyfikatorze_nie_zamyka_strumieni(self) -> None:
+        telefon = self.s.urzadzenie("android")
+        with mock.patch.object(ws, "OKRES_SPRAWDZANIA_ODWOLAN_S", 3600.0):
+            strumien = telefon.sse_w_tle()
+            self.assertTrue(strumien.gotowy.wait(self.LIMIT_S))
+            for tresc in (str(uuid.uuid4()), "nie-uuid", ""):
+                self.s.baza.sql("SELECT pg_notify('too_revoke', $1)", tresc, wartosc=True)
+            time.sleep(0.5)
+            self.assertFalse(strumien.koniec.is_set())
+            self.s.odwolaj_jak_konsola(telefon.id)
+            self.assertTrue(strumien.koniec.wait(self.LIMIT_S))
 
 
 def auth_urzadzenie(srodowisko, typ: str = "android"):

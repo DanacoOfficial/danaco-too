@@ -106,8 +106,10 @@ async def zaplanuj_przeglad(kolejka: JobQueue, miejsce: int = 0, opoznienie_s: i
             RODZAJ_ZADANIA, {"slot": miejsce}, title="Przegląd pamięci długoterminowej", delay_s=opoznienie_s,
             dedupe_key=f"{RODZAJ_ZADANIA}.{miejsce}",
         )  # fmt: skip
-    except Exception:  # noqa: BLE001 - konflikt klucza = zadanie już zaplanowane
-        return False
+    except ApiError as blad:
+        if blad.code == "E_CONFLICT":  # konflikt klucza = zadanie już zaplanowane
+            return False
+        raise  # inne błędy (np. baza) przechodzą dalej: zadanie przeglądu zostanie ponowione
     return True
 
 

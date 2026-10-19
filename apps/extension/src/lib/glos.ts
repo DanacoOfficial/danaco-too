@@ -77,11 +77,16 @@ export class SterownikGlosu {
   private zegarOczekiwania: ReturnType<typeof setTimeout> | null = null;
   private konczenie = false;
 
-  constructor(
-    private readonly klient: KlientRdzenia,
-    private readonly tozsamosc: Tozsamosc,
-    private readonly zdarzenia: ZdarzeniaGlosu,
-  ) {}
+  private readonly klient: KlientRdzenia;
+  private readonly tozsamosc: Tozsamosc;
+  private readonly zdarzenia: ZdarzeniaGlosu;
+
+  // Pola jawne (bez „parameter properties”): moduł działa też w testach `node --test` z samym usuwaniem typów.
+  constructor(klient: KlientRdzenia, tozsamosc: Tozsamosc, zdarzenia: ZdarzeniaGlosu) {
+    this.klient = klient;
+    this.tozsamosc = tozsamosc;
+    this.zdarzenia = zdarzenia;
+  }
 
   /** Stan czytany po await (mógł się zmienić: anulowanie, przerwanie). */
   private obecny(): StanGlosu {
@@ -113,6 +118,9 @@ export class SterownikGlosu {
     try {
       await n.start((powod) => { void this.zakonczWypowiedz(powod); });
     } catch (e) {
+      n.anuluj(); // zwolnienie mikrofonu także wtedy, gdy start zawiódł po otwarciu strumienia
+      // Anulowano w trakcie prośby o zgodę (lub zaczęła się nowsza wypowiedź): nie nadpisuj stanu ani nie zgłaszaj błędu.
+      if (this.nagrywarka !== n) return;
       this.nagrywarka = null;
       this.ustaw('bezczynny');
       const nazwa = e instanceof DOMException ? e.name : e instanceof Error ? e.name : 'Error';

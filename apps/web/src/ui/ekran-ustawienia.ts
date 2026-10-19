@@ -30,6 +30,18 @@ export function grupaZPodsciezki(podsciezka: string): Grupa {
   return (GRUPY.find((g) => g.klucz === k)?.klucz ?? 'wyglad') as Grupa;
 }
 
+/** Grupa radiowa (WAI-ARIA): indeks opcji po klawiszu z zawijaniem; `null`, gdy klawisz nie porusza fokusu. */
+export function indeksPoKlawiszu(klawisz: string, biezacy: number, liczba: number): number | null {
+  if (liczba <= 0) return null;
+  switch (klawisz) {
+    case 'ArrowRight': case 'ArrowDown': return (biezacy + 1) % liczba;
+    case 'ArrowLeft': case 'ArrowUp': return (biezacy - 1 + liczba) % liczba;
+    case 'Home': return 0;
+    case 'End': return liczba - 1;
+    default: return null;
+  }
+}
+
 export function montujUstawienia(aplikacja: Aplikacja, korzen: HTMLElement, podsciezka = ''): () => void {
   const grupa = grupaZPodsciezki(podsciezka);
   korzen.innerHTML = `
@@ -133,6 +145,31 @@ export function montujUstawienia(aplikacja: Aplikacja, korzen: HTMLElement, pods
     }
   }
 
+  /** Wybór motywu: aria-checked i roving tabindex (tabIndex=0 tylko wybranej opcji). */
+  function wybierzMotyw(motyw: HTMLElement): void {
+    ustawWybor(motyw.dataset['motyw'] as WyborMotywu);
+    for (const b of korzen.querySelectorAll<HTMLElement>('[data-motyw]')) {
+      const wybrany = b === motyw;
+      b.setAttribute('aria-checked', String(wybrany));
+      b.tabIndex = wybrany ? 0 : -1;
+    }
+  }
+
+  // Grupa radiowa motywu: strzałki przesuwają fokus i od razu wybierają (z zawijaniem), Home/End — skrajne opcje.
+  korzen.addEventListener('keydown', (z) => {
+    const grupaMotywow = (z.target as HTMLElement).closest('[role=radiogroup]');
+    if (!grupaMotywow) return;
+    const opcje = [...grupaMotywow.querySelectorAll<HTMLElement>('[data-motyw]')];
+    if (opcje.length === 0) return;
+    const biezaca = Math.max(0, opcje.findIndex((o) => o === z.target || o.contains(z.target as Node)));
+    const nastepna = indeksPoKlawiszu(z.key, biezaca, opcje.length);
+    if (nastepna === null) return;
+    z.preventDefault();
+    const cel = opcje[nastepna]!;
+    wybierzMotyw(cel);
+    cel.focus();
+  });
+
   korzen.addEventListener('click', (z) => {
     const cel = z.target as HTMLElement;
     const przycisk = cel.closest<HTMLButtonElement>('[data-kategoria]');
@@ -144,15 +181,7 @@ export function montujUstawienia(aplikacja: Aplikacja, korzen: HTMLElement, pods
       return;
     }
     const motyw = cel.closest<HTMLElement>('[data-motyw]');
-    if (motyw) {
-      ustawWybor(motyw.dataset['motyw'] as WyborMotywu);
-      for (const b of korzen.querySelectorAll<HTMLElement>('[data-motyw]')) {
-        const wybrany = b === motyw;
-        b.setAttribute('aria-checked', String(wybrany));
-        b.tabIndex = wybrany ? 0 : -1;
-      }
-      return;
-    }
+    if (motyw) { wybierzMotyw(motyw); return; }
     const akcja = cel.closest<HTMLElement>('[data-akcja]')?.dataset['akcja'];
     const potw = kontener.querySelector<HTMLElement>('#potwierdzenie');
     if (akcja === 'ruch') {

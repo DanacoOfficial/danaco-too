@@ -1,12 +1,17 @@
 """Kontrola manifestów klientów: uprawnienia Androida, CSP rozszerzenia (MV3) i CSP Tauri.
 
 Korzeń aplikacji można zmienić zmienną `DANACO_TOO_APPS` (np. kopia gałęzi z klientem); rozpakowane artefakty
-rozszerzenia wskazuje `DANACO_TOO_ARTEFAKTY` (katalogi rozdzielone dwukropkiem). Testy pomijają się, gdy odpowiedniego
-manifestu jeszcze nie ma — włączają się po scaleniu faz C2–C4.
+rozszerzenia wskazuje `DANACO_TOO_ARTEFAKTY` (katalogi rozdzielone dwukropkiem). Testy Androida i Tauri pomijają się, gdy
+odpowiedniego manifestu nie ma. Manifesty rozszerzenia (apps/extension, Chromium i Firefox) powstają z `zbudujManifest`
+przez `node` (oraz z dist/*/manifest.json, gdy istnieją); bez `node` test się pomija, a przy `LADDER_RELEASE=1` kończy błędem.
+Na końcu regresja `tools/secret-scan.sh` dla nazw plików z polskimi znakami (repozytorium tymczasowe).
 """
 
 import json
 import os
+import shutil
+import subprocess
+import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -67,40 +72,100 @@ class TestAndroidUprawnienia(unittest.TestCase):
                     self.assertEqual(komponent.get(f"{self.ANDROID}exported"), "false", "komponent dostępny z zewnątrz bez uprawnienia")
 
 
-def _manifesty_rozszerzenia() -> list[Path]:
-    wynik = [p for p in (APPS / "browser-extension").rglob("manifest.json") if not (POMIJANE & set(p.parts))]
-    wynik += [p / "manifest.json" for p in ARTEFAKTY if (p / "manifest.json").exists()]
+ROZSZERZENIE = APPS / "extension"
+MANIFEST_MJS = ROZSZERZENIE / "scripts" / "manifest.mjs"
+WYMAGAJ_NODE = os.environ.get("LADDER_RELEASE") == "1"
+
+
+def _manifesty_rozszerzenia() -> dict[str, dict]:
+    """Manifesty Chromium i Firefox rozszerzenia (apps/extension): z `zbudujManifest` (node), a gdy istnieją — także z dist/*/manifest.json."""
+    wynik: dict[str, dict] = {}
+    node = shutil.which("node")
+    if node and MANIFEST_MJS.exists():
+        wersja = json.loads((KORZEN / "contracts" / "version.json").read_text(encoding="utf-8"))["wersja"]
+        kod = (
+            f"import {{ zbudujManifest }} from {json.dumps(MANIFEST_MJS.as_uri())};\n"
+            f"const w = {json.dumps(wersja)};\n"
+            "console.log(JSON.stringify({ chromium: zbudujManifest('chromium', { wersja: w }), firefox: zbudujManifest('firefox', { wersja: w }) }));\n"
+        )
+        przebieg = subprocess.run([node, "--input-type=module", "-e", kod], capture_output=True, text=True, timeout=60, check=False)
+        if przebieg.returncode != 0:
+            raise RuntimeError(f"zbudujManifest nie działa: {przebieg.stderr.strip()}")
+        for cel, manifest in json.loads(przebieg.stdout).items():
+            wynik[f"{cel} (zbudujManifest)"] = manifest
+    for cel in ("chromium", "firefox"):
+        plik = ROZSZERZENIE / "dist" / cel / "manifest.json"
+        if plik.exists():
+            wynik[f"{cel} (dist)"] = json.loads(plik.read_text(encoding="utf-8"))
+    for katalog in ARTEFAKTY:
+        if (katalog / "manifest.json").exists():
+            wynik[f"artefakt {katalog.name}"] = json.loads((katalog / "manifest.json").read_text(encoding="utf-8"))
     return wynik
 
 
-@unittest.skipUnless(_manifesty_rozszerzenia(), "brak manifest.json rozszerzenia (faza C4 nie jest scalona)")
+def _dyrektywy(csp: str) -> dict[str, list[str]]:
+    wynik: dict[str, list[str]] = {}
+    for dyrektywa in csp.split(";"):
+        czesci = dyrektywa.split()
+        if czesci:
+            wynik[czesci[0]] = czesci[1:]
+    return wynik
+
+
 class TestCspRozszerzenia(unittest.TestCase):
-    def _manifest(self) -> dict:
-        return json.loads(_manifesty_rozszerzenia()[0].read_text(encoding="utf-8"))
+    """CSP i uprawnienia rozszerzenia (ADR-3): manifesty Chromium i Firefox z apps/extension.
+
+    Bez `node` testy pomijają się; przy `LADDER_RELEASE=1` (bramka wydania) brak `node` jest błędem.
+    """
+
+    manifesty: ClassVar[dict[str, dict]] = {}
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        if not shutil.which("node"):
+            if WYMAGAJ_NODE:
+                raise AssertionError("LADDER_RELEASE=1: brak `node` — nie można zbudować manifestów rozszerzenia")
+            raise unittest.SkipTest("brak `node` — manifesty rozszerzenia nie zostały sprawdzone")
+        if not MANIFEST_MJS.exists():
+            raise AssertionError(f"brak {MANIFEST_MJS.relative_to(KORZEN)}")
+        cls.manifesty = _manifesty_rozszerzenia()
+        if not cls.manifesty:
+            raise AssertionError("nie udało się odczytać żadnego manifestu rozszerzenia")
 
     def test_manifest_v3_i_csp_bez_unsafe(self) -> None:
-        manifest = self._manifest()
-        self.assertEqual(manifest.get("manifest_version"), 3)
-        csp = (manifest.get("content_security_policy") or {}).get("extension_pages", "")
-        self.assertTrue(csp, "brak content_security_policy.extension_pages")
-        for zakazane in ("unsafe-eval", "unsafe-inline", "http:", "ws:", " *", "data:"):
-            self.assertNotIn(zakazane, csp, f"CSP zawiera {zakazane!r}")
-        self.assertIn("script-src 'self'", csp)
-        self.assertIn("object-src 'self'", csp)
+        for nazwa, manifest in self.manifesty.items():
+            with self.subTest(manifest=nazwa):
+                self.assertEqual(manifest.get("manifest_version"), 3)
+                csp = (manifest.get("content_security_policy") or {}).get("extension_pages", "")
+                self.assertTrue(csp, "brak content_security_policy.extension_pages")
+                dyrektywy = _dyrektywy(csp)
+                for zakazane in ("'unsafe-eval'", "'unsafe-inline'"):
+                    self.assertNotIn(zakazane, dyrektywy.get("script-src", []), f"script-src zawiera {zakazane}")
+                self.assertEqual(dyrektywy.get("script-src"), ["'self'"])
+                self.assertEqual(dyrektywy.get("object-src"), ["'none'"])
+                self.assertIn("data:", dyrektywy.get("img-src", []), "ADR-3: obrazy data: są dopuszczone w img-src")
+                for dyrektywa, zrodla in dyrektywy.items():
+                    if dyrektywa != "img-src":
+                        self.assertNotIn("data:", zrodla, f"data: poza img-src ({dyrektywa})")
+                    self.assertNotIn("*", zrodla, f"{dyrektywa}: źródło-wieloznacznik")
+                    self.assertNotIn("'unsafe-eval'", zrodla, f"{dyrektywa}: unsafe-eval")
+                # Połączenia: tylko 'self' i adres rdzenia po TLS (https/wss); jawne http:/ws: tylko w buildzie E2E (dist-e2e, nie wydawanym).
+                polaczenia = " ".join(dyrektywy.get("connect-src", []))
+                self.assertNotRegex(polaczenia, r"(?<![a-z])(http|ws):", "connect-src dopuszcza ruch jawny")
 
     def test_uprawnienia_hostow_sa_waskie(self) -> None:
-        manifest = self._manifest()
         szerokie = {"<all_urls>", "*://*/*", "http://*/*", "https://*/*"}
-        self.assertEqual(szerokie & set(manifest.get("host_permissions", [])), set(), "szerokie host_permissions")
-        self.assertEqual(szerokie & set(manifest.get("permissions", [])), set())
-        for zakazane in ("debugger", "nativeMessaging", "management", "proxy", "webRequestBlocking", "cookies", "history"):
-            self.assertNotIn(zakazane, manifest.get("permissions", []))
-        for zasob in manifest.get("web_accessible_resources", []):
-            self.assertNotIn("<all_urls>", zasob.get("matches", []))
-        self.assertNotIn("externally_connectable", manifest, "rozszerzenie nie powinno przyjmować wiadomości ze stron")
-
-    def test_host_wyszukiwarki_jest_uprawnieniem_opcjonalnym(self) -> None:
-        self.assertTrue(self._manifest().get("optional_host_permissions"), "domena wyszukiwarki wymaga zgody (T4.3 krok 7)")
+        for nazwa, manifest in self.manifesty.items():
+            with self.subTest(manifest=nazwa):
+                self.assertEqual(szerokie & set(manifest.get("host_permissions", [])), set(), "szerokie host_permissions")
+                self.assertEqual(szerokie & set(manifest.get("optional_host_permissions", [])), set(), "szerokie optional_host_permissions")
+                self.assertEqual(szerokie & set(manifest.get("permissions", [])), set())
+                for zakazane in ("debugger", "nativeMessaging", "management", "proxy", "webRequestBlocking", "cookies", "history", "tabs"):
+                    self.assertNotIn(zakazane, manifest.get("permissions", []))
+                self.assertNotIn("content_scripts", manifest, "stałe skrypty treści wymagają decyzji (ADR-3: odczyt karty na gest)")
+                for zasob in manifest.get("web_accessible_resources", []):
+                    self.assertNotIn("<all_urls>", zasob.get("matches", []))
+                self.assertNotIn("externally_connectable", manifest, "rozszerzenie nie powinno przyjmować wiadomości ze stron")
 
 
 def _konfiguracje_tauri() -> list[Path]:
@@ -123,6 +188,39 @@ class TestCspTauri(unittest.TestCase):
             tekst = plik.read_text(encoding="utf-8")
             for zakazane in ("shell:allow-execute", "shell:allow-spawn", "fs:allow-write", "fs:scope", "http:default"):
                 self.assertNotIn(zakazane, tekst, f"{plik.name}: szerokie uprawnienie {zakazane}")
+
+
+@unittest.skipUnless(shutil.which("git") and shutil.which("bash"), "brak git albo bash")
+class TestSkanSekretowNazwyPlikow(unittest.TestCase):
+    """Regresja JAK-10: `tools/secret-scan.sh` widzi pliki o nazwach z polskimi znakami (bez cytowania ścieżek przez git)."""
+
+    def _repozytorium(self, katalog: Path) -> None:
+        (katalog / "tools").mkdir()
+        for nazwa in ("secret-scan.sh", "secret-patterns.txt"):
+            shutil.copy(KORZEN / "tools" / nazwa, katalog / "tools" / nazwa)
+        subprocess.run(["git", "init", "-q"], cwd=katalog, check=True)
+
+    def _skan(self, katalog: Path) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(["bash", "tools/secret-scan.sh"], cwd=katalog, capture_output=True, text=True, check=False)
+
+    def test_klucz_prywatny_w_pliku_z_polskimi_znakami_daje_blad(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            katalog = Path(tmp)
+            self._repozytorium(katalog)
+            (katalog / "dostępy-żółć.txt").write_text("-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n", encoding="utf-8")
+            subprocess.run(["git", "add", "-A"], cwd=katalog, check=True)
+            wynik = self._skan(katalog)
+            self.assertNotEqual(wynik.returncode, 0, wynik.stdout + wynik.stderr)
+            self.assertIn("dostępy-żółć.txt", wynik.stderr)
+            self.assertNotIn("AAAA", wynik.stdout + wynik.stderr, "skan nie może wypisywać wartości")
+
+    def test_czysty_plik_przechodzi(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            katalog = Path(tmp)
+            self._repozytorium(katalog)
+            (katalog / "żółć.txt").write_text("zwykły tekst\n", encoding="utf-8")
+            subprocess.run(["git", "add", "-A"], cwd=katalog, check=True)
+            self.assertEqual(self._skan(katalog).returncode, 0)
 
 
 if __name__ == "__main__":

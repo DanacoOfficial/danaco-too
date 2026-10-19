@@ -17,15 +17,24 @@ WER="$(wersja)"
 KATALOG="$(katalog_wersji)"
 APLIKACJA="$KORZEN/apps/extension"
 
-info "rozszerzenie $WER: pnpm install, budowa i paczki (Chromium, Firefox)"
-( cd "$APLIKACJA" && pnpm install --frozen-lockfile && pnpm run pack )
+info "rozszerzenie $WER: pnpm install, testy jednostkowe, typecheck, budowa i paczki (Chromium, Firefox)"
+(
+  cd "$APLIKACJA" && pnpm install --frozen-lockfile
+  pnpm run test || blad "testy jednostkowe rozszerzenia nie przechodzą (pnpm --dir apps/extension run test)"
+  if [ -x node_modules/.bin/tsc ]; then
+    pnpm run typecheck || blad "typecheck rozszerzenia nie przechodzi (pnpm --dir apps/extension run typecheck)"
+  else
+    info "typescript niedostępny w apps/extension/node_modules — typecheck pominięty"
+  fi
+  pnpm run pack
+)
 
 wydaj() { # cel (chromium|firefox) plik_docelowy nazwa_czytelna
   local cel="$1" plik="$2" nazwa="$3"
   cp -f "$APLIKACJA/out/danaco-too-$cel-$WER.zip" "$plik"
   unzip -tq "$plik" > /dev/null || blad "ZIP uszkodzony: $plik"
   [ "$(unzip -p "$plik" manifest.json | jq -r .version)" = "$WER" ] || blad "wersja w manifest.json ≠ $WER ($cel)"
-  [ "$(rozmiar_pliku "$plik")" -le 512000 ] || blad "ZIP przekracza budżet 500 KB ($cel)"
+  [ "$(rozmiar_pliku "$plik")" -le "$BUDZET_ZIP_ROZSZERZENIA" ] || blad "ZIP przekracza budżet $BUDZET_ZIP_ROZSZERZENIA B ($cel)"
   zapisz_manifest "$plik" "$nazwa" false "brak (paczka rozwojowa; integralność: minisign latest.json)"
   zapisz_sha256 "$plik"
   info "gotowe: $plik ($(rozmiar_pliku "$plik") B)"

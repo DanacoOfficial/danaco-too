@@ -1,5 +1,6 @@
 """Pamięć długoterminowa: zapis, wyszukiwanie semantyczne po indeksie pgvector, zmiana, usunięcie z cofnięciem."""
 
+import time
 import unittest
 import uuid
 from urllib.parse import quote
@@ -124,12 +125,35 @@ class TestUsuwanieIPrzywracanie(unittest.TestCase):
 
     def test_usuniecie_twarde_kasuje_tekst_i_wektor_bez_cofniecia(self) -> None:
         wpis = self.nowy("Wpis do twardego usunięcia")
-        odpowiedz = self.u.delete(f"/api/pamiec/{wpis}?twarde=1")
+        odpowiedz = self.u.usun_twardo(wpis)
         self.assertEqual(odpowiedz.status_code, 200, odpowiedz.text)
         self.assertEqual((odpowiedz.json()["hard"], "undoAuditId" in odpowiedz.json()), (True, False))
         self.assertEqual(self.s.baza.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(wpis), wartosc=True), 0)
         wpisy_audytu = self.s.baza.sql("SELECT level, action, undo_token FROM audit_log WHERE action = 'memory.delete_hard'")
         self.assertEqual((wpisy_audytu[-1]["level"], wpisy_audytu[-1]["undo_token"]), ("critical", None))
+
+    def test_usuniecie_twarde_wymaga_potwierdzenia_z_urzadzenia(self) -> None:
+        wpis = self.nowy("Wpis chroniony potwierdzeniem")
+        inny = self.nowy("Inny wpis")
+        proby = {
+            "brak potwierdzenia": self.u.usun_twardo(wpis, potwierdz=False),
+            "przeterminowane": self.u.usun_twardo(wpis, czas=int(time.time()) - 3600),
+            "podpis nad innym wpisem": self.u.delete(
+                f"/api/pamiec/{wpis}?twarde=1",
+                dane={"confirmation": self.u.potwierdzenie("memory.delete_hard", {"id": inny, "twarde": True})},
+            ),
+            "podpis innego działania": self.u.delete(
+                f"/api/pamiec/{wpis}?twarde=1",
+                dane={"confirmation": self.u.potwierdzenie("memory.delete", {"id": wpis, "twarde": True})},
+            ),
+        }
+        for nazwa, odpowiedz in proby.items():
+            with self.subTest(nazwa):
+                self.assertEqual((odpowiedz.status_code, odpowiedz.json()["code"]), (403, "E_CONFIRMATION_REQUIRED"), odpowiedz.text)
+        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(wpis), wartosc=True), 1)
+        self.assertEqual(self.u.usun_twardo(wpis).status_code, 200)
+        # usunięcie miękkie nie wymaga potwierdzenia
+        self.assertEqual(self.u.delete(f"/api/pamiec/{inny}").status_code, 200)
 
     def test_usuniecie_twarde_jest_dzialaniem_krytycznym_tylko_dla_full(self) -> None:
         przegladarka = self.s.urzadzenie("browser")

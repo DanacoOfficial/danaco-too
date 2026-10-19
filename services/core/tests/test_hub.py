@@ -79,6 +79,21 @@ class TestHub(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(a1.closed.is_set() and a2.closed.is_set())
         self.assertFalse(b.closed.is_set())
 
+    async def test_nasluch_odwolan_zamyka_strumienie_tylko_dla_poprawnego_identyfikatora(self) -> None:
+        from danaco_too.config import wczytaj_konfiguracje
+        from danaco_too.odwolania import NasluchOdwolan
+
+        hub = EventHub()
+        identyfikator = "7d9a1a9e-0000-4000-8000-000000000001"
+        odwolywany, inny = hub.subscribe(identyfikator), hub.subscribe("7d9a1a9e-0000-4000-8000-000000000002")
+        nasluch = NasluchOdwolan(wczytaj_konfiguracje({}), hub)
+        for smiec in ("", "nie-uuid", "7d9a1a9e-0000-4000-8000-0000000000ff"):
+            nasluch._odbierz(None, 1, "too_revoke", smiec)
+        self.assertFalse(odwolywany.closed.is_set() or inny.closed.is_set())
+        nasluch._odbierz(None, 1, "too_revoke", identyfikator.upper() + "\n")
+        self.assertTrue(odwolywany.closed.is_set())
+        self.assertFalse(inny.closed.is_set())
+
     async def test_koperta_prywatna_nie_zmienia_licznika(self) -> None:
         hub = EventHub()
         przed = hub.last_seq

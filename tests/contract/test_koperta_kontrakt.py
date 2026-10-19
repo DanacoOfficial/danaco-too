@@ -55,6 +55,18 @@ class TestKopertaZgodnaZKontraktem(unittest.TestCase):
             {w["value"] for w in self._enum("EnvelopeStatus")}, {s.value for s in EnvelopeStatus}
         )
 
+    def test_ladunek_usuniecia_pamieci_ma_opcjonalne_potwierdzenie(self) -> None:
+        from danaco_too_contract import MemoryDeleteRequest
+
+        puste = MemoryDeleteRequest.from_dict({})
+        self.assertIsNone(puste.confirmation)
+        self.assertEqual(puste.to_dict(), {})
+        potwierdzenie = {"method": "biometric", "signedAt": 1760000000, "signature": "c2ln"}
+        z_potwierdzeniem = MemoryDeleteRequest.from_dict({"confirmation": potwierdzenie})
+        self.assertEqual(z_potwierdzeniem.to_dict(), {"confirmation": potwierdzenie})
+        with self.assertRaises(ContractValidationError):
+            MemoryDeleteRequest.from_dict({"confirmation": {"method": "biometric"}})
+
     def test_zdarzenia_i_bledy_zgodne_z_kontraktem(self) -> None:
         self.assertEqual({z["type"] for z in KONTRAKT["events"]}, set(EVENT_PAYLOADS))
         self.assertEqual({b["code"] for b in KONTRAKT["errors"]}, set(ERRORS))

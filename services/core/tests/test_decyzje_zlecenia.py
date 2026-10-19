@@ -1,8 +1,10 @@
 """Testy czytników eksportów decyzji i zleceń (katalog tymczasowy) oraz zgodności ze schematem decisions-v1."""
 
+import asyncio
 import json
 import os
 import tempfile
+import types
 import unittest
 from pathlib import Path
 
@@ -125,6 +127,159 @@ class TestCzytnikDecyzji(unittest.TestCase):
         self.assertIn("PA-polecenia.md", schemat["description"])  # adnotacja źródła kopii roboczej
         self.zapisz("admin-99999999.json", eksport())
         self.assertEqual(len(decisions.wczytaj_eksporty(self.katalog)[0]), 1)
+
+
+class AtrapaPolaczenia:
+    """Rejestruje polecenia SQL zamiast łączyć się z bazą (synchronizacja decyzji bez PostgreSQL)."""
+
+    def __init__(self, polecenia: list[tuple[str, tuple]]) -> None:
+        self.polecenia = polecenia
+
+    async def fetchval(self, sql: str, *parametry):
+        return None
+
+    async def fetchrow(self, sql: str, *parametry):
+        return {"id": parametry[0], "kind": "k", "title": "t", "summary": "s", "state": "pending", "point_nr": parametry[9],
+                "irreversible": False, "account": None, "place": None, "session_title": None, "first_seen_at": None}  # fmt: skip
+
+    async def fetch(self, sql: str, *parametry):
+        return []
+
+    async def execute(self, sql: str, *parametry) -> str:
+        self.polecenia.append((sql, parametry))
+        return "UPDATE 0"
+
+    def transaction(self):
+        return _Kontekst(None)
+
+
+class _Kontekst:
+    def __init__(self, wartosc) -> None:
+        self.wartosc = wartosc
+
+    async def __aenter__(self):
+        return self.wartosc
+
+    async def __aexit__(self, *_):
+        return False
+
+
+class AtrapaPuli:
+    def __init__(self) -> None:
+        self.polecenia: list[tuple[str, tuple]] = []
+
+    def acquire(self):
+        return _Kontekst(AtrapaPolaczenia(self.polecenia))
+
+    def wycofania(self) -> list[tuple]:
+        return [parametry for sql, parametry in self.polecenia if "'withdrawn'" in sql and "ANY" in sql]
+
+
+@unittest.skipIf(BRAK is not None, f"brak zależności: {BRAK}")
+class TestSynchronizacjaWycofywanie(unittest.TestCase):
+    """CORE-08 i CORE-18: wycofanie zależy od obecności pliku, nie od poprawności jego treści."""
+
+    def setUp(self) -> None:
+        self._k = tempfile.TemporaryDirectory()
+        self.addCleanup(self._k.cleanup)
+        self.katalog = Path(self._k.name)
+        self.pula = AtrapaPuli()
+
+    def synchronizuj(self, katalog=None):
+        return asyncio.run(decisions.synchronizuj(self.pula, katalog or self.katalog))
+
+    def test_brak_katalogu_nie_wycofuje_niczego(self) -> None:
+        wynik = self.synchronizuj(self.katalog / "nie-ma")
+        self.assertEqual((wynik.plikow, wynik.wycofanych), (0, 0))
+        self.assertEqual(self.pula.wycofania(), [])
+
+    def test_uciety_plik_nie_wycofuje_swoich_decyzji(self) -> None:
+        (self.katalog / "admin-11111111.json").write_text('{"version": 1, "pend', encoding="utf-8")
+        wynik = self.synchronizuj()
+        self.assertEqual((wynik.plikow, wynik.nieprawidlowych), (0, 1))
+        (wycofanie,) = self.pula.wycofania()
+        self.assertEqual(wycofanie, (["admin-11111111"],))  # klucz uszkodzonego pliku jest chroniony
+
+    def test_lista_obecnych_plikow_nie_zalezy_od_poprawnosci(self) -> None:
+        (self.katalog / "admin-22222222.json").write_text(json.dumps(eksport(pending=[])), encoding="utf-8")
+        (self.katalog / "admin-23232323.json").write_text("{zepsuty", encoding="utf-8")
+        self.assertEqual(decisions.nazwy_eksportow(self.katalog), {"admin-22222222", "admin-23232323"})
+        self.assertIsNone(decisions.nazwy_eksportow(self.katalog / "nie-ma"))
+
+    def test_numer_punktu_poza_zakresem_psuje_tylko_swoj_plik(self) -> None:
+        zly = eksport()
+        zly["pending"][0]["point_nr"] = 2**31
+        (self.katalog / "admin-33333333.json").write_text(json.dumps(zly), encoding="utf-8")
+        (self.katalog / "admin-44444444.json").write_text(json.dumps(eksport()), encoding="utf-8")
+        wynik = self.synchronizuj()
+        self.assertEqual((wynik.plikow, wynik.nieprawidlowych, wynik.nowych), (1, 1, 1))
+        (wycofanie,) = self.pula.wycofania()
+        self.assertEqual(sorted(wycofanie[0]), ["admin-33333333", "admin-44444444"])
+
+    def test_numer_punktu_na_granicy_zakresu(self) -> None:
+        plik = self.katalog / "admin-55555555.json"
+        for numer, odrzucone in ((0, 0), (2**31 - 1, 0), (-1, 1), (2**31, 1)):
+            dane = eksport()
+            dane["pending"][0]["point_nr"] = numer
+            plik.write_text(json.dumps(dane), encoding="utf-8")
+            self.assertEqual(decisions.wczytaj_eksporty(self.katalog)[1], odrzucone, numer)
+
+    def test_zbyt_gleboki_json_to_plik_niepoprawny_a_nie_wyjatek(self) -> None:
+        (self.katalog / "admin-66666666.json").write_text("[" * 200_000, encoding="utf-8")
+        self.assertEqual(decisions.wczytaj_eksporty(self.katalog), ([], 1))
+
+
+@unittest.skipIf(BRAK is not None, f"brak zależności: {BRAK}")
+class TestPetlaObserwatora(unittest.IsolatedAsyncioTestCase):
+    """CORE-18: każdy krok pętli obserwatora ma własny try/except; powtarzalny błąd jest logowany rzadko."""
+
+    def setUp(self) -> None:
+        from danaco_too import services
+
+        self.services = services
+        self.sluzba = types.SimpleNamespace(_ostatni_log_kroku={})
+
+    async def krok(self, nazwa, funkcja) -> None:
+        await self.services.Services._krok_obserwatora(self.sluzba, nazwa, funkcja)
+
+    async def test_blad_jednego_kroku_nie_blokuje_pozostalych(self) -> None:
+        wykonane = []
+
+        async def decyzje():
+            raise RuntimeError("zły plik")
+
+        def zlecenia():
+            wykonane.append("orders")
+
+        async def kolejka():
+            wykonane.append("reclaim_stale")
+
+        with self.assertLogs("danaco_too.services", level="ERROR"):
+            await self.krok("decisions", decyzje)
+        await self.krok("orders", zlecenia)  # krok synchroniczny też jest obsługiwany
+        await self.krok("queue.reclaim_stale", kolejka)
+        self.assertEqual(wykonane, ["orders", "reclaim_stale"])
+
+    async def test_powtarzalny_blad_jest_logowany_najwyzej_raz_na_minute(self) -> None:
+        async def zle():
+            raise RuntimeError("powtarza się")
+
+        with self.assertLogs("danaco_too.services", level="ERROR") as dziennik:
+            for _ in range(5):
+                await self.krok("decisions", zle)
+            self.assertEqual(len(dziennik.records), 1)
+            await self.krok("orders", zle)  # osobny krok ma własny limit
+            self.assertEqual(len(dziennik.records), 2)
+            self.sluzba._ostatni_log_kroku["decisions"] -= self.services.ODSTEP_LOGU_KROKU_S + 1
+            await self.krok("decisions", zle)
+            self.assertEqual(len(dziennik.records), 3)
+
+    async def test_anulowanie_przechodzi_przez_krok(self) -> None:
+        async def anulowany():
+            raise asyncio.CancelledError
+
+        with self.assertRaises(asyncio.CancelledError):
+            await self.krok("decisions", anulowany)
 
 
 @unittest.skipIf(BRAK is not None, f"brak zależności: {BRAK}")

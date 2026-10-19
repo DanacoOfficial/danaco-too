@@ -1,5 +1,5 @@
 /* PLIK PODMIENIALNY — generuje scripts/podmien-tokeny.mjs, nie edytuj ręcznie.
-   Źródło: apps/web (drzewo robocze): src/styles/too.css; skrót 3575a2b61bcd1d38.
+   Źródło (drzewo robocze): packages/typescript/design-tokens/dist/too.css; skrót 9fa767613777f8e4.
    Kroje: inter.woff2, figtree.woff2, cascadia.woff2. Arkusz rozszerzenia czyta wyłącznie zmienne --too-*. */
 
 @font-face { font-family: Inter; src: url("fonty/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
@@ -138,6 +138,7 @@
   --too-krycie-oczekiwanie: 0.6;
   --too-g-zorza: linear-gradient(120deg, #8A72FE 0%, #3BA7FF 55%, #2EE6C8 100%);
   --too-g-zorza-wyp: linear-gradient(120deg, #754DF7 0%, #1F6FD1 100%);
+  --too-g-nexus: linear-gradient(120deg, #FF8A5B 0%, #F2528F 38%, #7B5CFF 72%, #3BA7FF 100%);
 }
 
 [data-theme=dark] {

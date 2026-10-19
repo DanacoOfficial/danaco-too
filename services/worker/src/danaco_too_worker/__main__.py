@@ -10,7 +10,7 @@ from danaco_too.config import wczytaj_konfiguracje
 from danaco_too.db import init_polaczenia
 from danaco_too.dziennik import skonfiguruj_dziennik
 
-from .demon import podlacz_sygnaly, uruchom
+from .demon import AwariaDemona, podlacz_sygnaly, uruchom
 
 
 async def _glowna() -> int:
@@ -25,8 +25,15 @@ async def _glowna() -> int:
     podlacz_sygnaly(zatrzymaj)
     try:
         await uruchom(pula, konfiguracja, zatrzymaj)
+    except AwariaDemona as blad:
+        # kod ≠ 0: systemd (Restart=on-failure) uruchomi usługę ponownie; w komunikacie tylko nazwy zadań i klasy błędów
+        print(f"worker: awaria zadania roboczego ({blad})", file=sys.stderr)
+        return 1
     finally:
-        await pula.close()
+        try:
+            await asyncio.wait_for(pula.close(), timeout=15)
+        except TimeoutError:
+            pula.terminate()
     return 0
 
 

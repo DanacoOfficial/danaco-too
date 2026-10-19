@@ -3,7 +3,9 @@
 #   tests/security/skany.sh [wyniki_dir]
 # Bramka: 0 krytycznych (CVSS ≥ 9,0 / CRITICAL) bez uzasadnienia w tests/security/sec11-wyjatki.txt (jeden identyfikator w wierszu,
 # komentarz po „#” z uzasadnieniem i terminem). Programy z katalogu danaco-programs na nexusie; brakujący program = krok POMINIĘTY.
-# Raporty (bez wartości sekretów) trafiają do katalogu wyników; kod wyjścia ≠ 0 tylko przy krytycznych albo trafieniach sekretów.
+# Raporty (bez wartości sekretów) trafiają do katalogu wyników; kod wyjścia ≠ 0 przy krytycznych, trafieniach sekretów
+# albo awarii skanera (brak pliku wyniku, błąd odczytu raportu) — awaria nie może wyglądać jak zielony wynik.
+# SEC11_WYMAGAJ=1 (ustawia ladder release): brak narzędzia też jest błędem, a nie pominięciem.
 set -u
 KORZEN="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$KORZEN" || exit 2
@@ -13,7 +15,16 @@ WYJATKI="tests/security/sec11-wyjatki.txt"
 REGULY="${SEMGREP_REGULY:-/danaco-nexus/danaco-programs/bezpieczenstwo/semgrep/reguly}"
 PY="${PYTHON:-$(command -v python3)}"
 STATUS=0
-pomin() { printf '   [POMINIĘTO] %s\n' "$1"; }
+WYMAGAJ="${SEC11_WYMAGAJ:-0}"
+pomin() {
+  if [ "$WYMAGAJ" = 1 ]; then
+    printf '   [BŁĄD] brak narzędzia (SEC11_WYMAGAJ=1): %s\n' "$1"
+    STATUS=1
+  else
+    printf '   [POMINIĘTO] %s\n' "$1"
+  fi
+}
+awaria() { printf '   [BŁĄD] %s\n' "$1"; STATUS=1; }
 wyjatki() { [ -f "$WYJATKI" ] && grep -vE '^[[:space:]]*(#|$)' "$WYJATKI" | sed 's/[[:space:]]*#.*//' || true; }
 
 printf '== osv-scanner\n'
@@ -42,7 +53,7 @@ for wiersz in krytyczne:
 sys.exit(1 if krytyczne else 0)
 KONIEC
   else
-    printf '   osv-scanner: brak wyniku (kod %s)\n' "$KOD"
+    awaria "osv-scanner: brak pliku wyniku (kod $KOD)"
   fi
 else
   pomin "osv-scanner niedostępny"
@@ -50,7 +61,7 @@ fi
 
 printf '== osv-scanner: zależności Pythona z interpretera testowego\n'
 if command -v osv-scanner > /dev/null 2>&1 && command -v uv > /dev/null 2>&1 && [ -n "$PY" ]; then
-  "$PY" - "$WYNIKI/zaleznosci-python.txt" << 'KONIEC' || true
+  "$PY" - "$WYNIKI/zaleznosci-python.txt" << 'KONIEC' || awaria "nie udało się wypisać zależności Pythona (uv pip freeze)"
 import subprocess, sys
 wyjscie = subprocess.run(["uv", "pip", "freeze", "--python", sys.executable], capture_output=True, text=True).stdout
 wiersze = [w for w in wyjscie.splitlines() if "==" in w and not w.startswith("-e")]
@@ -59,13 +70,14 @@ print(f"   pakietów w środowisku: {len(wiersze)}")
 KONIEC
   if [ -s "$WYNIKI/zaleznosci-python.txt" ]; then
     osv-scanner scan source -L "requirements.txt:$WYNIKI/zaleznosci-python.txt" --format json --output-file "$WYNIKI/osv-python.json" > /dev/null 2>&1
+    KOD=$?
     "$PY" - "$WYNIKI/osv-python.json" "$(wyjatki | paste -sd,)" << 'KONIEC' || STATUS=1
 import json, sys
 try:
     dane = json.load(open(sys.argv[1]))
 except (OSError, ValueError):
-    print("   osv-scanner: brak wyniku dla zależności Pythona")
-    sys.exit(0)
+    print("   [BŁĄD] osv-scanner: brak wyniku dla zależności Pythona")
+    sys.exit(1)
 wyjatki = {w for w in sys.argv[2].split(",") if w}
 krytyczne, grupy = [], 0
 for wynik in dane.get("results", []):
@@ -108,7 +120,7 @@ for wiersz in krytyczne:
 sys.exit(1 if krytyczne else 0)
 KONIEC
   else
-    printf '   trivy: brak wyniku\n'
+    awaria "trivy: brak pliku wyniku"
   fi
 else
   pomin "trivy niedostępny"
@@ -128,8 +140,8 @@ import json, sys
 try:
     wyniki = json.load(open(sys.argv[1])).get("results", [])
 except (OSError, ValueError):
-    print("   semgrep: brak wyniku")
-    sys.exit(0)
+    print("   [BŁĄD] semgrep: brak wyniku")
+    sys.exit(1)
 wyjatki = {w for w in sys.argv[2].split(",") if w}
 wyniki = [w for w in wyniki if f'semgrep:{w["check_id"].split(".")[-1]}:{w["path"]}' not in wyjatki]
 print(f"   trafień wagi ERROR (po wyjątkach): {len(wyniki)}")
@@ -148,13 +160,15 @@ printf '== gitleaks (historia)\n'
 if command -v gitleaks > /dev/null 2>&1; then
   if gitleaks git . --no-banner --redact -f json -r "$WYNIKI/gitleaks.json" > /dev/null 2>&1; then
     printf '   0 trafień\n'
-  else
+  elif [ -s "$WYNIKI/gitleaks.json" ] && ! grep -qx 'null\|\[\]' "$WYNIKI/gitleaks.json"; then
     printf '   [SEKRETY] trafienia w historii — szczegóły (zredagowane): %s\n' "$WYNIKI/gitleaks.json"
     STATUS=1
+  else
+    awaria "gitleaks zakończył się błędem bez raportu trafień (awaria skanera)"
   fi
 else
   pomin "gitleaks niedostępny"
 fi
 
-[ "$STATUS" -eq 0 ] && printf 'skany SEC11: OK\n' || printf 'skany SEC11: BŁĄD (krytyczne bez wyjątku)\n'
+[ "$STATUS" -eq 0 ] && printf 'skany SEC11: OK\n' || printf 'skany SEC11: BŁĄD (krytyczne bez wyjątku, sekrety, awaria skanera albo brak wymaganego narzędzia)\n'
 exit "$STATUS"

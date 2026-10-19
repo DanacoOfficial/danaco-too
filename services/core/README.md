@@ -13,7 +13,8 @@ export PYTHONPATH=packages/python:services/core/src   # pakiet kontraktu + rdze�
 export DANACO_TOO_PG_HOST=/ścieżka/do/gniazda DANACO_TOO_PG_PORT=5432 DANACO_TOO_PG_USER=danaco-too DANACO_TOO_PG_DATABASE=too
 python -m danaco_too.migrate up                       # migracje (idempotentne); status | down
 python -m danaco_too                                  # API + WS na 127.0.0.1:18481
-python -m danaco_too.worker                           # worker kolejki (osobna jednostka)
+python -m danaco_too_worker                           # worker kolejki: JEDEN proces produkcyjny (osobna jednostka, services/worker)
+python -m danaco_too.worker                           # tylko diagnostyka: obsługi domyślne; nie uruchamiać równolegle z powyższym
 python -m danaco_too.retention [--dry-run]            # retencja (jednostka danaco-too-retention, timer 03:30 UTC)
 python -m danaco_too.admin pair | devices | revoke <id> | audit-verify   # konsola lokalna (gniazdo bazy)
 ```
@@ -68,6 +69,18 @@ Klient referencyjny: `danaco_too.auth.KluczUrzadzenia`.
 | autonomia | `GET /api/autonomia`, `PUT /api/autonomia/{kategoria}` (poziom 3 odrzucany do czasu potwierdzenia biometrycznego) |
 | audyt, stan | `GET /api/audyt` (`limit`, `przed`, `akcja`), `POST /api/audyt/{id}/cofnij`, `GET /api/stan` |
 | zdarzenia | `GET /api/zdarzenia` (SSE; `Last-Event-ID`/`last_event_id`; `tryb=odczyt` kończy po zaległych), `WS /ws` |
+
+### Kolejka: dzierżawa zadań i retencja
+
+- `claim` ustawia `running`, `locked_by`, `locked_at` i zwiększa `attempts`. `complete` i `fail` działają tylko na zadaniu nadal
+  dzierżawionym przez tego samego workera w tej samej próbie (`state='running' AND locked_by=… AND attempts=…`); spóźnione wywołanie
+  workera, któremu zadanie odebrał `reclaim_stale`, kończy się ostrzeżeniem „utrata dzierżawy” (`fail` zwraca `lost`) i niczego nie zmienia.
+- W trakcie obsługi worker co 60 s odświeża `locked_at` (`JobQueue.heartbeat`), więc długie zadanie nie jest odbierane po 600 s
+  (`reclaim_stale`). Zadanie, które wyczerpało próby, trafia do `deferred` z `finished_at`.
+- Retencja `jobs_finished` liczy od `coalesce(finished_at, run_at, created_at)`; `outbox` w stanach `sent/expired/cancelled` jest usuwany po 7 dniach,
+  puste rozmowy po okresie retencji rozmów. `model_usage` (historia kosztów, bez treści) nie podlega retencji.
+- Produkcyjnie działa jeden proces workera (`danaco_too_worker`). `python -m danaco_too.worker` rejestruje tylko obsługi domyślne
+  (`retention.run`, `memory.review`) i służy do diagnostyki; uruchomiony równolegle ścigałby się o te same rodzaje zadań.
 
 Błędy: `{"code": "E_…", "message": "…", "status": "error"}` z kodem HTTP z kontraktu. Komunikaty nie zawierają treści wiadomości.
 

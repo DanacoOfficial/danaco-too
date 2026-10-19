@@ -32,7 +32,7 @@ Pole ochronne = 2 × średnica kropki. Minimalny rozmiar sygnetu 16 px. Napis w 
 
 ## 3. Tokeny
 
-Źródło: `contracts/design-tokens.json` (DTCG; `$value` = jasny, `$extensions.too.mode.dark` = ciemny). Generator `tools/generate-tokens.mjs` emituje `packages/typescript/design-tokens/dist/too.css` (prefiks `--too-*`) i `packages/kotlin/design-tokens/Theme.kt`. Nowe w generatorze: gradienty (`--too-g-*`, `TooGradient`), szkło i rozmycia (`--too-szklo`, `--too-blur-*`), krój nagłówków (`--too-font-naglowek`, `--too-ff-*`), kolory z alfą w Kotlinie (`#RRGGBBAA` → `Color(0xAARRGGBB)`). Nazwy ról sprzed zmiany zostały zachowane, więc klienci (`apps/windows`, `apps/browser-extension`) nie wymagają zmian w kodzie.
+Źródło: `contracts/design-tokens.json` (DTCG; `$value` = jasny, `$extensions.too.mode.dark` = ciemny). Generator `tools/generate-tokens.mjs` emituje `packages/typescript/design-tokens/dist/too.css` (prefiks `--too-*`) i `packages/kotlin/design-tokens/Theme.kt`. Nowe w generatorze: gradienty (`--too-g-*`, `TooGradient`), szkło i rozmycia (`--too-szklo`, `--too-blur-*`), krój nagłówków (`--too-font-naglowek`, `--too-ff-*`), kolory z alfą w Kotlinie (`#RRGGBBAA` → `Color(0xAARRGGBB)`). Nazwy ról sprzed zmiany zostały zachowane, więc klienci (`apps/windows`, `apps/extension`) nie wymagają zmian w kodzie.
 
 ### Role kolorów (jasny / ciemny)
 

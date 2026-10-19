@@ -1,5 +1,5 @@
 // E2E klienta webowego (Playwright, Chromium): parowanie → rozmowa przez WebSocket → pamięć → kontekst → wiadomości → decyzje → dziennik →
-// ustawienia → zapas SSE po utracie /ws → urządzenie pełne: Dostępy (dodaj, sprawdź, odwołaj) → układ mobilny → offline.
+// ustawienia → zapas SSE po utracie /ws → urządzenie pełne: Dostępy (dodawanie zablokowane bez natywnego potwierdzenia, sprawdź, odwołaj) → układ mobilny → offline.
 // Środowisko: atrapa rdzenia (serwer-atrapy.mjs: prawdziwa weryfikacja podpisów Ed25519, wyzwanie WebSocket i potwierdzeń) + mock-core (zdrowie).
 // Uruchomienie: node e2e.cjs <port> <katalog-wyników>
 const assert = require('node:assert/strict');
@@ -36,7 +36,6 @@ async function krok(nazwa, praca) {
   const atrapa = async (akcja) => (await fetch(`${adres}__atrapa/${akcja}`)).json();
   const zrzut = (nazwa) => strona.screenshot({ path: path.join(wyniki, `zrzut-${nazwa}.png`) }).catch(() => undefined);
   const idz = async (hash) => { await strona.evaluate((h) => { location.hash = h; }, hash); };
-  const HASLO_TAJNE = 'tajne-haslo-e2e-12345';
   let kodZakonczony = 0;
   try {
     await krok('ekran parowania opisuje, skąd wziąć kod; polecenie serwera tylko w „Szczegóły”', async () => {
@@ -297,45 +296,28 @@ async function krok(nazwa, praca) {
       // ekran Ustawień był montowany wielokrotnie: jedno kliknięcie = jedno działanie (słuchacze nie kumulują się)
       assert.equal(await strona.locator('.app-toast:has-text("Poziom autonomii zapisany")').count(), 1);
     });
-    await krok('Dostępy: dodanie poczty z potwierdzeniem krytycznym, pola zerowane, sekret nigdzie na ekranie', async () => {
+    await krok('Dostępy: czysta przeglądarka nie składa potwierdzenia krytycznego — dodawanie zablokowane z objaśnieniem (CLI-08)', async () => {
       await idz('#/ustawienia/dostepy');
-      await strona.waitForSelector('#przycisk-dodaj:not([disabled])');
+      await strona.waitForSelector('[data-dostepy-bez-potwierdzenia]');
       await strona.waitForSelector('text=Brak aktywnych dostępów');
-      await strona.click('#przycisk-dodaj');
-      await strona.selectOption('#f-skrzynka', 'dnaharnowicz');
-      await strona.fill('#f-haslo', HASLO_TAJNE);
-      assert.equal(await strona.getAttribute('#f-haslo', 'type'), 'password');
-      await strona.click('#zapisz-dostep');
-      await strona.waitForSelector('.app-dialog:has-text("Potwierdź zapis dostępu")');
-      await zrzut('10-dostepy-potwierdzenie');
-      await strona.click('[data-potwierdz-zapis]');
-      await strona.waitForSelector('.app-toast:has-text("Dostęp zapisany.")');
-      await strona.waitForSelector('.app-dostep:has-text("dnaharnowicz")');
+      // Samo kliknięcie nie jest weryfikacją użytkownika: bez Windows Hello / biometrii przycisk zostaje wyłączony,
+      // formularz się nie pokazuje i żadne żądanie POST /api/dostepy nie powstaje.
+      assert.equal(await strona.locator('#przycisk-dodaj').isDisabled(), true);
       assert.equal(await strona.locator('#formularz-dostepu').count(), 0);
-      assert.equal((await strona.content()).includes(HASLO_TAJNE), false);
-      assert.equal(await strona.evaluate((h) => [...document.querySelectorAll('input,textarea')].some((e) => e.value.includes(h)), HASLO_TAJNE), false);
-      assert.match(await strona.locator('.app-dostep').first().innerText(), /Jeszcze nieużywany/);
+      assert.match(await strona.locator('[data-dostepy-bez-potwierdzenia]').innerText(), /aplikacji Android lub Windows/);
+      assert.equal((await atrapa('stan')).dostepow, 0);
+      await zrzut('10-dostepy-bez-potwierdzenia');
     });
-    await krok('Dostępy: „Sprawdź” (poczta działa), serwer sudo z błędem sprawdzenia, duplikat odrzucony', async () => {
-      await strona.waitForSelector('[data-po-zapisie]');
-      await strona.click('[data-z-propozycji]');
-      await strona.waitForSelector('.app-wynik--ok:has-text("Działa: logowanie do poczty.")');
-      await strona.click('#przycisk-dodaj');
-      await strona.click('[data-rodzaj=server_sudo]');
-      await strona.selectOption('#f-nazwa', 'danaco-nexus');
-      await strona.fill('#f-haslo', 'inne-tajne-haslo');
-      await strona.click('#zapisz-dostep');
-      await strona.click('[data-potwierdz-zapis]');
+    await krok('Dostępy: wpisy sejfu (zapisane z aplikacji z natywnym potwierdzeniem) na liście; „Sprawdź” (poczta działa), serwer sudo z błędem sprawdzenia', async () => {
+      await atrapa('dostepy-zasiej'); // access.changed w kanale zdarzeń odświeża listę
+      await strona.waitForSelector('.app-dostep:has-text("dnaharnowicz")');
       await strona.waitForSelector('.app-dostep:has-text("danaco-nexus")');
+      assert.match(await strona.locator('.app-dostep:has-text("dnaharnowicz")').innerText(), /Jeszcze nieużywany/);
+      await strona.click('.app-dostep:has-text("dnaharnowicz") [data-sprawdz]');
+      await strona.waitForSelector('.app-wynik--ok:has-text("Działa: logowanie do poczty.")');
       await strona.click('.app-dostep:has-text("danaco-nexus") [data-sprawdz]');
       await strona.waitForSelector('.app-wynik--blad:has-text("Hasło sudo jest nieprawidłowe.")');
-      await strona.click('#przycisk-dodaj');
-      await strona.click('[data-rodzaj=mail_app_password]');
-      await strona.fill('#f-haslo', 'jeszcze-jedno');
-      await strona.click('#zapisz-dostep');
-      await strona.click('[data-potwierdz-zapis]');
-      await strona.waitForSelector('#blad-formularza:has-text("Dostęp o tej nazwie już istnieje.")');
-      await strona.click('[data-akcja=anuluj-formularz]');
+      assert.equal(await strona.locator('#przycisk-dodaj').isDisabled(), true);
       await zrzut('11-dostepy-lista');
     });
     await krok('Dostępy: „Odwołaj” z potwierdzeniem; odwołany trafia do zwijanej listy', async () => {
@@ -345,7 +327,6 @@ async function krok(nazwa, praca) {
       await strona.waitForSelector('.app-toast:has-text("Dostęp odwołany")');
       await strona.waitForSelector('.app-odwolane summary:has-text("Odwołane (1)")');
       assert.equal(await strona.locator('.app-dostep--odwolany [data-odwolaj]').count(), 0);
-      assert.equal((await strona.content()).includes('inne-tajne-haslo'), false);
     });
     await krok('układ mobilny: nawigacja dolna, „Więcej”, lista i szczegół pamięci z powrotem', async () => {
       await strona.setViewportSize({ width: 390, height: 844 });

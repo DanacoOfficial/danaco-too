@@ -4,6 +4,7 @@ import { t, TEKST } from '../tekst/pl.ts';
 import { dataKrotka, esc, ikona, plakietka, stanPusty, stanSzkieletu, usd, type RodzajPlakietki } from './html.ts';
 import { komunikatZBledu, tytulZBledu } from './tekst-html.ts';
 import { pojawienieListy } from './ruch.ts';
+import { licznikGeneracji } from './ekran-wiadomosci.ts';
 import type { Aplikacja } from './typy.ts';
 
 type Zakladka = 'oczekujace' | 'rozstrzygniete' | 'agenci';
@@ -62,6 +63,7 @@ export function montujDecyzje(aplikacja: Aplikacja, korzen: HTMLElement): () => 
   let zlecenia: OrderInfo[] = [];
   const pokazane = new Map<string, DecisionShown>();
   let aktywny = true;
+  const generacja = licznikGeneracji();
 
   function rysuj(): void {
     if (!aktywny) return;
@@ -79,18 +81,21 @@ export function montujDecyzje(aplikacja: Aplikacja, korzen: HTMLElement): () => 
   }
 
   async function wczytaj(odswiez = false): Promise<void> {
+    const g = generacja.nastepna();
     panel.setAttribute('aria-busy', 'true');
     panel.innerHTML = stanSzkieletu();
     try {
       const [d, z] = await Promise.all([odswiez ? aplikacja.klient.odswiezDecyzje() : aplikacja.klient.decyzje(), aplikacja.klient.zlecenia()]);
+      if (!aktywny || !generacja.aktualna(g)) return; // starsza odpowiedź nie nadpisuje nowszej
       decyzje = d.items;
       zlecenia = z.items;
       rysuj();
       pojawienieListy(panel);
     } catch (blad) {
+      if (!aktywny || !generacja.aktualna(g)) return;
       panel.innerHTML = komunikatZBledu(blad, T.blad, 'odswiez');
     } finally {
-      panel.setAttribute('aria-busy', 'false');
+      if (generacja.aktualna(g)) panel.setAttribute('aria-busy', 'false');
     }
   }
 

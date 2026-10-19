@@ -108,6 +108,30 @@ class TestMigracje(unittest.TestCase):
         self.assertEqual(self._wykonaj(lambda p: migrate.migruj_w_gore(p, self.config)), [cofnieta])
         self.assertEqual(self.baza.sql("SELECT count(*) FROM autonomy_settings", wartosc=True), 12)
 
+    def _kolumny_szkicow(self) -> set[str]:
+        wiersze = self.baza.sql("SELECT column_name FROM information_schema.columns WHERE table_name = 'mail_drafts'")
+        return {w["column_name"] for w in wiersze}
+
+    def test_10_migracja_0013_kolumny_wysylki_w_gore_i_w_dol(self) -> None:
+        nowe = {"sending_started_at", "message_id_header"}
+        self.assertLessEqual(nowe, self._kolumny_szkicow())
+        self.assertEqual(self._wykonaj(lambda p: migrate.cofnij_ostatnia(p, self.config))[:4], "0013")
+        self.assertFalse(nowe & self._kolumny_szkicow(), "powrót 0013 usuwa kolumny wysyłki")
+        self.assertEqual(self._wykonaj(lambda p: migrate.migruj_w_gore(p, self.config))[0][:4], "0013")
+        self.assertLessEqual(nowe, self._kolumny_szkicow())
+
+    def test_11_migracja_0013_uzupelnia_finished_at_zakonczonych_zadan(self) -> None:
+        self.baza.sql(
+            "INSERT INTO jobs (kind, state, run_at, created_at, finished_at) VALUES"
+            " ('stare-odlozone', 'deferred', now() - interval '40 days', now() - interval '41 days', NULL),"
+            " ('w-toku', 'queued', now(), now(), NULL)"
+        )
+        self._wykonaj(lambda p: migrate.cofnij_ostatnia(p, self.config))
+        self._wykonaj(lambda p: migrate.migruj_w_gore(p, self.config))
+        wiersze = {w["kind"]: w["finished_at"] for w in self.baza.sql("SELECT kind, finished_at FROM jobs")}
+        self.assertIsNotNone(wiersze["stare-odlozone"])
+        self.assertIsNone(wiersze["w-toku"], "zadania niezakończone nie dostają finished_at")
+
 
 @wymagaj_bazy
 class TestWymiarWektora(unittest.TestCase):

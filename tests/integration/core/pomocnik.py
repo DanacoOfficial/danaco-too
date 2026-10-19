@@ -10,6 +10,7 @@ import asyncio
 import json
 import os
 import sys
+import threading
 import time
 import unittest
 import uuid
@@ -32,6 +33,9 @@ try:
     from danaco_too import auth, migrate
     from danaco_too.aplikacja import utworz_aplikacje
     from danaco_too.config import Config, wczytaj_konfiguracje
+    from danaco_too.db import utworz_pule
+    from danaco_too.devices import DeviceService
+    from danaco_too.hub import EventHub
     from danaco_too.modelgate import CodeCliModelGate, ModelEvent
     from danaco_too.services import zbuduj_uslugi
     from starlette.testclient import TestClient
@@ -209,6 +213,18 @@ class Srodowisko:
         assert odpowiedz.status_code == 201, odpowiedz.text
         return u
 
+    def odwolaj_jak_konsola(self, device_id: str, by: str = "admin:test") -> None:
+        """Odwołanie przez osobny DeviceService z własną pulą i własnym centrum zdarzeń (jak konsola admin albo drugi proces)."""
+
+        async def praca() -> None:
+            pula = await utworz_pule(self.baza.config)
+            try:
+                await DeviceService(pula, self.baza.config, EventHub()).revoke(device_id, by)
+            finally:
+                await pula.close()
+
+        asyncio.run(praca())
+
     def czekaj(self, warunek: Callable[[], Any], limit_s: float = 15.0, krok_s: float = 0.05) -> Any:
         koniec = time.monotonic() + limit_s
         while time.monotonic() < koniec:
@@ -261,6 +277,15 @@ class Urzadzenie:
     def delete(self, sciezka: str, **kw: Any):
         return self.zadanie("DELETE", sciezka, **kw)
 
+    def potwierdzenie(self, akcja: str, cialo: dict[str, Any], **nadpisania: Any) -> dict[str, Any]:
+        """Pole `confirmation` działania krytycznego (podpis kluczem urządzenia nad akcją i skrótem ciała)."""
+        return self.klucz.potwierdzenie(self.id or "", akcja, cialo, **nadpisania)
+
+    def usun_twardo(self, wpis: str, *, potwierdz: bool = True, **nadpisania: Any):
+        """DELETE /api/pamiec/{id}?twarde=1; kanoniczne ciało podpisu to {"id": <id>, "twarde": true}."""
+        cialo = {"confirmation": self.potwierdzenie("memory.delete_hard", {"id": wpis, "twarde": True}, **nadpisania)} if potwierdz else None
+        return self.delete(f"/api/pamiec/{wpis}?twarde=1", dane=cialo)
+
     def odpowiedz_na_wyzwanie(self, wyzwanie: dict[str, Any], last_event_id: int | None = None, device_id: str | None = None,
                               klucz: auth.KluczUrzadzenia | None = None) -> dict[str, Any]:  # fmt: skip
         nonce = wyzwanie["payload"]["nonce"]
@@ -274,9 +299,41 @@ class Urzadzenie:
         return {"type": "auth.response", "id": str(uuid.uuid4()), "sessionId": "system", "payload": ladunek,
                 "status": "ok", "timestamp": "2026-10-14T00:00:00.000Z"}  # fmt: skip
 
+    def sse_w_tle(self, sciezka: str = "/api/zdarzenia") -> StrumienSse:
+        """Otwiera strumień SSE w wątku tła (żywy strumień nie kończy żądania); `koniec` ustawia się, gdy rdzeń go zamknie."""
+        return StrumienSse(self, sciezka)
+
     def otworz_ws(self, last_event_id: int | None = None):
         """Menedżer kontekstu: otwiera /ws, przechodzi wyzwanie i zwraca (gniazdo, koperta stream.ready)."""
         return _SesjaWs(self, last_event_id)
+
+
+class StrumienSse:
+    """Żywy strumień SSE czytany w wątku tła: linie, sygnał gotowości (stream.ready) i sygnał zakończenia strumienia."""
+
+    def __init__(self, urzadzenie: Urzadzenie, sciezka: str) -> None:
+        self.linie: list[str] = []
+        self.gotowy = threading.Event()
+        self.koniec = threading.Event()
+        self.blad: Exception | None = None
+        self._u, self._sciezka = urzadzenie, sciezka
+        self._watek = threading.Thread(target=self._czytaj, daemon=True)
+        self._watek.start()
+
+    def _czytaj(self) -> None:
+        u = self._u
+        try:
+            naglowki = u.klucz.naglowki("GET", self._sciezka, b"", u.id or "")
+            with u.s.klient.stream("GET", self._sciezka, headers=naglowki) as odpowiedz:
+                for linia in odpowiedz.iter_lines():
+                    self.linie.append(linia)
+                    if linia == "event: stream.ready":
+                        self.gotowy.set()
+        except Exception as blad:  # noqa: BLE001 - błąd odczytu wątku tła trafia do asercji testu
+            self.blad = blad
+        finally:
+            self.gotowy.set()
+            self.koniec.set()
 
 
 class _SesjaWs:

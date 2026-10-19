@@ -27,6 +27,7 @@ from .conversation import opis_rozmowy, opis_wiadomosci
 from .db import iso
 from .devices import opis_urzadzenia
 from .errors import ApiError
+from .limit_ciala import LIMIT_CIALA_B, komunikat_limitu
 from .memory import opis_wpisu
 from .modele import Device
 from .orders import wczytaj_zlecenia
@@ -49,7 +50,6 @@ from .services import Services
 
 dziennik = logging.getLogger("danaco_too.api")
 
-LIMIT_CIALA_B = 2_000_000
 LIMIT_AGENTOW_NA_SESJE = 8
 
 
@@ -71,9 +71,21 @@ def uslugi(request: Any) -> Services:
 
 
 async def cialo_json(request: Request) -> Any:
-    surowe = await request.body()
-    if len(surowe) > LIMIT_CIALA_B:
-        raise ApiError("E_BAD_REQUEST", "Ciało żądania jest zbyt duże (limit 2 MB).")
+    """Ciało żądania jako JSON; czytane strumieniowo z licznikiem (limit pilnuje też middleware `limit_ciala`)."""
+    if hasattr(request, "_body"):  # już przeczytane (np. przez uwierzytelnienie), a limit sprawdziło middleware
+        surowe = request._body
+        if len(surowe) > LIMIT_CIALA_B:
+            raise ApiError("E_BAD_REQUEST", komunikat_limitu(LIMIT_CIALA_B))
+    else:
+        kawalki: list[bytes] = []
+        odczytano = 0
+        async for kawalek in request.stream():
+            odczytano += len(kawalek)
+            if odczytano > LIMIT_CIALA_B:
+                raise ApiError("E_BAD_REQUEST", komunikat_limitu(LIMIT_CIALA_B))
+            kawalki.append(kawalek)
+        surowe = b"".join(kawalki)
+        request._body = surowe  # jak Request.body(): kolejne odczyty (podpis żądania) dostają to samo ciało
     try:
         return json.loads(surowe or b"{}")
     except ValueError as blad:
@@ -111,9 +123,11 @@ def trasa(akcja: str) -> Callable[[Obsluga], Callable[[Request], Awaitable[Respo
                 await s.audit.record(actor, akcja, "read", f"denied:{blad.code}")
                 raise
             try:
+                if poziom == "critical":
+                    await _wymagaj_potwierdzenia_krytycznego(request, s, urzadzenie, akcja)
                 wynik = await funkcja(request, s, urzadzenie)
             except ApiError as blad:
-                await s.audit.record(actor, akcja, poziom, f"error:{blad.code}")
+                await s.audit.record(actor, akcja, poziom, f"error:{blad.code}", params=blad.details or None)
                 raise
             akcja_audytu = wynik.akcja_audytu or akcja
             id_audytu, _ = await s.audit.record(
@@ -129,12 +143,42 @@ def trasa(akcja: str) -> Callable[[Obsluga], Callable[[Request], Awaitable[Respo
     return dekorator
 
 
+async def _wymagaj_potwierdzenia_krytycznego(request: Request, s: Services, device: Device, akcja: str) -> None:
+    """Działanie krytyczne: pole `confirmation` w ciele JSON podpisane kluczem urządzenia (policy.wymagaj_potwierdzenia)."""
+    cialo = await cialo_json(request)
+    if not isinstance(cialo, dict):
+        raise ApiError("E_BAD_REQUEST", "Ciało żądania musi być obiektem JSON.")
+    policy.wymagaj_potwierdzenia(device, akcja, cialo, s.config.credential_confirmation_window_s)
+
+
 async def _audyt_bledu_uwierzytelnienia(s: Services, blad: ApiError) -> None:
-    """Nieudane uwierzytelnienie: wpis `auth.failed` ograniczony do jednego na sekundę (bez adresu i nagłówków)."""
+    """Nieudane uwierzytelnienie: wpis `auth.failed` ograniczony do jednego na sekundę (bez adresu i nagłówków).
+
+    Pominięte w tym czasie błędy trafiają do licznika zbiorczego (`suppressed`) następnego wpisu.
+    """
     teraz = time.monotonic()
     if teraz - s.ostatni_blad_uwierzytelnienia >= 1.0:
         s.ostatni_blad_uwierzytelnienia = teraz
-        await s.audit.record("anonymous", "auth.failed", "read", blad.code, plane="system")
+        pominiete, s.devices.pominiete_bledy_uwierzytelnienia = s.devices.pominiete_bledy_uwierzytelnienia, 0
+        await s.audit.record("anonymous", "auth.failed", "read", blad.code, plane="system",
+                             params={"suppressed": pominiete} if pominiete else None)  # fmt: skip
+    else:
+        s.devices.pominiete_bledy_uwierzytelnienia += 1
+
+
+async def _audyt_bledu_rejestracji(s: Services, blad: ApiError, typ_urzadzenia: str) -> None:
+    """Nieudana rejestracja: wpis `device.register error:*` ograniczony do jednego na sekundę (jak `auth.failed`)."""
+    urzadzenia = s.devices
+    teraz = time.monotonic()
+    if teraz - urzadzenia.ostatni_blad_rejestracji >= 1.0:
+        urzadzenia.ostatni_blad_rejestracji = teraz
+        pominiete, urzadzenia.pominiete_bledy_rejestracji = urzadzenia.pominiete_bledy_rejestracji, 0
+        params: dict[str, Any] = {"deviceType": typ_urzadzenia}
+        if pominiete:
+            params["suppressed"] = pominiete
+        await s.audit.record("anonymous", "device.register", "change", f"error:{blad.code}", plane="system", params=params)
+    else:
+        urzadzenia.pominiete_bledy_rejestracji += 1
 
 
 # --- zdrowie jest w aplikacji; poniżej trasy z uwierzytelnieniem -------------------------------------------------
@@ -146,15 +190,15 @@ async def rejestracja_urzadzenia(request: Request) -> Response:
     dane = parsuj(DeviceRegistrationIn, await cialo_json(request))
     auth.dekoduj_klucz_publiczny(dane.publicKey)  # zły format klucza = E_BAD_REQUEST, zanim sprawdzimy podpis
     try:
+        # limit nieudanych kodów sprawdzany PRZED weryfikacją podpisu i zużyciem nonce: zablokowany klient nie zapisuje w bazie
+        if s.devices.limiter_kodow.zablokowany():
+            raise ApiError("E_RATE_LIMITED")
         await s.devices.authenticate_registration(request, dane.publicKey)
         urzadzenie = await s.devices.register(
             dane.pairingCode, dane.deviceName, dane.deviceType, dane.publicKey, dane.attestation
         )  # fmt: skip
     except ApiError as blad:
-        await s.audit.record(
-            "anonymous", "device.register", "change", f"error:{blad.code}", plane="system",
-            params={"deviceType": dane.deviceType},
-        )  # fmt: skip
+        await _audyt_bledu_rejestracji(s, blad, dane.deviceType)
         raise
     odpowiedz = {"deviceId": str(urzadzenie["id"]), "level": urzadzenie["level"], "contractVersion": CONTRACT_VERSION}
     await s.audit.record(
@@ -283,6 +327,12 @@ async def usun_pamiec(request: Request, s: Services, device: Device) -> Wynik:
     akcja = "memory.delete_hard" if twarde else "memory.delete"
     if twarde:
         policy.autoryzuj(device, akcja)
+        # nieodwracalne usunięcie: confirmation w ciele DELETE, podpisane nad kanonicznym ciałem {"id": <id>, "twarde": true}
+        cialo = await cialo_json(request)
+        if not isinstance(cialo, dict):
+            raise ApiError("E_BAD_REQUEST", "Ciało żądania musi być obiektem JSON.")
+        kanoniczne = {"id": request.path_params["id"], "twarde": True, "confirmation": cialo.get("confirmation")}
+        policy.wymagaj_potwierdzenia(device, akcja, kanoniczne, s.config.credential_confirmation_window_s)
     wiersz = await s.memory.delete(request.path_params["id"], hard=twarde)
     identyfikator = str(wiersz["id"])
 
@@ -304,9 +354,24 @@ async def lista_kolejki(request: Request, s: Services, device: Device) -> Wynik:
     return Wynik({"items": [opis_zadania(w) for w in wiersze]})
 
 
+# Rodzaje zadań obsługiwane przez workera (obslugi_domyslne, obslugi_integracji, obslugi_wykonawcze, planista) i ich rodziny:
+# klient nie zleca ich przez POST /api/kolejka. Wyjątek: odświeżenia poczty i kalendarza (bez ładunku, bez skutków ubocznych).
+PREFIKSY_ZADAN_SYSTEMOWYCH = ("exec.", "mail.", "calendar.", "sms.", "phone.", "integrations.", "memory.", "retention.",
+                              "agents.", "credential.")  # fmt: skip
+RODZAJE_ZADAN_DOZWOLONE_Z_API = frozenset({"mail.sync", "calendar.sync"})
+
+
+def rodzaj_zastrzezony(rodzaj: str) -> bool:
+    nazwa = rodzaj.strip().lower()
+    return nazwa.startswith(PREFIKSY_ZADAN_SYSTEMOWYCH) and nazwa not in RODZAJE_ZADAN_DOZWOLONE_Z_API
+
+
 @trasa("queue.enqueue")
 async def dodaj_zadanie(request: Request, s: Services, device: Device) -> Wynik:
     dane = parsuj(JobCreateIn, await cialo_json(request))
+    if rodzaj_zastrzezony(dane.kind):
+        # rodzaje systemowe zakłada tylko rdzeń (integracje, planista); wpis audytu zawiera rodzaj, ale nie ładunek
+        raise ApiError("E_FORBIDDEN", "Ten rodzaj zadania nie może być zlecony przez API.", details={"kind": dane.kind[:80]})
     wiersz = await s.queue.enqueue(
         dane.kind, dane.payload, title=dane.title, delay_s=dane.delaySeconds, max_attempts=dane.maxAttempts,
         requires_approval=dane.requiresApproval, created_by=f"device:{device.id}",
