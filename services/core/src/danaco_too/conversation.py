@@ -51,8 +51,12 @@ class ConversationService:
         self.brama = brama
         self._blokady: dict[str, asyncio.Lock] = {}
         self._zadania: set[asyncio.Task[None]] = set()
-        self._biezace: dict[str, asyncio.Task[None]] = {}  # rozmowa → zadanie trwającej tury (do przerwania)
-        self._przerwane: set[str] = set()
+        # rozmowa → tura, która zdobyła blokadę (trwa proces modelu) i tury czekające na blokadę; obie grupy da się przerwać
+        self._aktywne: dict[str, asyncio.Task[None]] = {}
+        self._oczekujace: dict[str, set[asyncio.Task[None]]] = {}
+        # zadania przerwane przez użytkownika (cancel); znacznik jest per zadanie, więc zamknięcie usługi
+        # (shutdown anuluje zadania bez znacznika) nie jest brane za przerwanie użytkownika
+        self._przerwane: set[asyncio.Task[None]] = set()
         # wywoływane po zakończonej turze: (conversation_id, tekst użytkownika, odpowiedź); błąd nie psuje tury
         self.po_turze: Callable[[str, str, str], Awaitable[None]] | None = None
 
@@ -108,21 +112,44 @@ class ConversationService:
             )
             return istniejaca, True
         await self.pula.execute("UPDATE conversations SET updated_at = now() WHERE id = $1", id_rozmowy)
-        zadanie = asyncio.create_task(self._tura(str(id_rozmowy), tresc, client_id, device_id))
-        self._zadania.add(zadanie)
-        self._biezace[str(id_rozmowy)] = zadanie
-        zadanie.add_done_callback(lambda z, k=str(id_rozmowy): self._biezace.pop(k, None) if self._biezace.get(k) is z else None)
-        zadanie.add_done_callback(self._zadania.discard)
+        self._uruchom_ture(str(id_rozmowy), tresc, client_id, device_id)
         return wiersz, False
 
+    def _uruchom_ture(self, conversation_id: str, prompt: str, client_id: str | None, device_id: str) -> asyncio.Task[None]:
+        zadanie = asyncio.create_task(self._tura(conversation_id, prompt, client_id, device_id))
+        self._zadania.add(zadanie)
+        self._oczekujace.setdefault(conversation_id, set()).add(zadanie)  # do czasu zdobycia blokady rozmowy
+        zadanie.add_done_callback(lambda z, k=conversation_id: self._zakoncz_zadanie(k, z))
+        return zadanie
+
+    def _zakoncz_zadanie(self, conversation_id: str, zadanie: asyncio.Task[None]) -> None:
+        self._zadania.discard(zadanie)
+        self._przerwane.discard(zadanie)
+        if self._aktywne.get(conversation_id) is zadanie:
+            del self._aktywne[conversation_id]
+        oczekujace = self._oczekujace.get(conversation_id)
+        if oczekujace is not None:
+            oczekujace.discard(zadanie)
+            if not oczekujace:
+                del self._oczekujace[conversation_id]
+
     def cancel(self, conversation_id: str) -> bool:
-        """Przerywa trwającą turę rozmowy (proces modelu jest zabijany); zwraca False, gdy żadna nie trwa."""
-        zadanie = self._biezace.get(conversation_id)
-        if zadanie is None or zadanie.done() or conversation_id in self._przerwane:
-            return False
-        self._przerwane.add(conversation_id)
-        zadanie.cancel()
-        return True
+        """Przerywa turę aktywną (proces modelu jest zabijany) i tury czekające na blokadę rozmowy.
+
+        Zwraca False, gdy nic nie trwa. Każda przerwana tura sama zamyka swoją odpowiedź (`chat.end` z reason=interrupted).
+        """
+        kandydaci = list(self._oczekujace.get(conversation_id, ()))
+        aktywne = self._aktywne.get(conversation_id)
+        if aktywne is not None:
+            kandydaci.append(aktywne)
+        przerwano = False
+        for zadanie in kandydaci:
+            if zadanie.done() or zadanie in self._przerwane:
+                continue
+            self._przerwane.add(zadanie)
+            zadanie.cancel()
+            przerwano = True
+        return przerwano
 
     async def wait_idle(self) -> None:
         """Czeka na zakończenie trwających tur (testy i zamykanie usługi)."""
@@ -137,29 +164,34 @@ class ConversationService:
     # --- tura ---------------------------------------------------------------------------------------------------
 
     async def _tura(self, conversation_id: str, prompt: str, client_id: str | None, device_id: str) -> None:
+        zadanie = asyncio.current_task()
+        assert zadanie is not None
         blokada = self._blokady.setdefault(conversation_id, asyncio.Lock())
-        async with blokada:
-            try:
+        try:
+            async with blokada:  # tura czekająca na blokadę też da się przerwać (CancelledError już tutaj)
+                self._aktywne[conversation_id] = zadanie
+                oczekujace = self._oczekujace.get(conversation_id)
+                if oczekujace is not None:
+                    oczekujace.discard(zadanie)
                 await self._wykonaj_ture(conversation_id, prompt, client_id, device_id)
-            except asyncio.CancelledError:
-                if conversation_id not in self._przerwane:
-                    raise  # zamknięcie usługi
-                # przerwanie poza pętlą strumienia (np. przed startem procesu modelu): zamknij odpowiedź jak wyżej
-                self._przerwane.discard(conversation_id)
-                task = asyncio.current_task()
-                if task is not None:
-                    task.uncancel()
-                await self.audyt.record(f"device:{device_id}", "model.call", "change", "interrupted",
-                                        params={"place": self.konfiguracja.model_place, "chunks": 0},
-                                        conversation_id=conversation_id)  # fmt: skip
-                self.hub.publish("chat.end", conversation_id,
-                                 {"conversationId": conversation_id, "reason": "interrupted", "chunks": 0},
-                                 correlation_id=client_id)  # fmt: skip
-            except Exception:  # noqa: BLE001 - tura w tle nie może przerwać usługi; błąd trafia do klienta i audytu
-                dziennik.exception("błąd tury rozmowy", extra={"conversation": conversation_id})
-                self._blad(conversation_id, client_id, "E_INTERNAL")
-                self.hub.publish("chat.end", conversation_id,
-                                 {"conversationId": conversation_id, "reason": "failed", "chunks": 0})  # fmt: skip
+        except asyncio.CancelledError:
+            if zadanie not in self._przerwane:
+                raise  # zamknięcie usługi
+            # przerwanie przez użytkownika poza pętlą strumienia (czekanie na blokadę, start procesu modelu):
+            # zamknij odpowiedź tak samo jak przerwanie w trakcie strumienia
+            self._przerwane.discard(zadanie)
+            zadanie.uncancel()
+            await self.audyt.record(f"device:{device_id}", "model.call", "change", "interrupted",
+                                    params={"place": self.konfiguracja.model_place, "chunks": 0},
+                                    conversation_id=conversation_id)  # fmt: skip
+            self.hub.publish("chat.end", conversation_id,
+                             {"conversationId": conversation_id, "reason": "interrupted", "chunks": 0},
+                             correlation_id=client_id)  # fmt: skip
+        except Exception:  # noqa: BLE001 - tura w tle nie może przerwać usługi; błąd trafia do klienta i audytu
+            dziennik.exception("błąd tury rozmowy", extra={"conversation": conversation_id})
+            self._blad(conversation_id, client_id, "E_INTERNAL")
+            self.hub.publish("chat.end", conversation_id,
+                             {"conversationId": conversation_id, "reason": "failed", "chunks": 0})  # fmt: skip
 
     def _blad(self, conversation_id: str, client_id: str | None, kod: str) -> None:
         blad = ApiError(kod)
@@ -203,12 +235,11 @@ class ConversationService:
                 elif zdarzenie.kind == "result":
                     wynik = zdarzenie.data
         except asyncio.CancelledError:
-            if conversation_id not in self._przerwane:
-                raise  # zamknięcie usługi, nie decyzja użytkownika
-            self._przerwane.discard(conversation_id)
             task = asyncio.current_task()
-            if task is not None:
-                task.uncancel()
+            if task is None or task not in self._przerwane:
+                raise  # zamknięcie usługi, nie decyzja użytkownika
+            self._przerwane.discard(task)
+            task.uncancel()
             powod = "interrupted"
         except ModelPolicyError:
             kod_bledu, powod = "E_MODEL_UNAVAILABLE", "failed"

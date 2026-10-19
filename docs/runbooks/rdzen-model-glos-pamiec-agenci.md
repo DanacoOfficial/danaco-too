@@ -40,7 +40,7 @@ Wpisy mają `embedding_model`; wyszukiwanie porównuje tylko wektory tego samego
 
 ### Przegląd pamięci długoterminowej co 90 dni
 
-Zadanie `memory.review` (worker, `python -m danaco_too.worker`): sprawdza codziennie (samo planuje następne uruchomienie za 24 h; klucze naprzemienne `memory.review.0/1`), czy są wpisy `long_term` bez zmiany od `retention_long_term_review_days` (90). Gdy są, a w ostatnich 90 dniach nie było powiadomienia: `NOTIFY too_events` → rdzeń publikuje `notify.created` (`kind=memory`) i zapisuje audyt `memory.review`. Nic nie jest usuwane. Klient: `GET /api/pamiec/przeglad`, `POST /api/pamiec/{id}/potwierdz` (odnawia termin), `PUT`/`DELETE /api/pamiec/{id}`.
+Zadanie `memory.review` (worker produkcyjny `danaco_too_worker`; `python -m danaco_too.worker` służy tylko do diagnostyki i nie powinien działać równolegle z demonem, bo rodzaje zadań się nakładają): sprawdza codziennie (samo planuje następne uruchomienie za 24 h; klucze naprzemienne `memory.review.0/1`), czy są wpisy `long_term` bez zmiany od `retention_long_term_review_days` (90). Gdy są, a w ostatnich 90 dniach nie było powiadomienia: `NOTIFY too_events` → rdzeń publikuje `notify.created` (`kind=memory`) i zapisuje audyt `memory.review`. Nic nie jest usuwane. Łańcuch jest samoleczący: planista demona co dobę (i przy starcie) wywołuje `zaplanuj_przeglad`, który dodaje zadanie, gdy żadne nie czeka; błąd planowania (inny niż konflikt klucza) kończy zadanie ponowieniem, a nie cichym zgubieniem łańcucha. Klient: `GET /api/pamiec/przeglad`, `POST /api/pamiec/{id}/potwierdz` (odnawia termin), `PUT`/`DELETE /api/pamiec/{id}`.
 
 ## 3. Głos (ADR-9)
 

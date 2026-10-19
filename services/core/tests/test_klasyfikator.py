@@ -10,7 +10,7 @@ from danaco_too.integrations.classifier import (
     klasyfikuj_regulami,
 )
 from danaco_too.integrations.settings import IntegrationsConfig
-from danaco_too.modelgate import ModelEvent
+from danaco_too.modelgate import ModelEvent, ModelPolicyError, ModelUnavailable
 
 USTAWIENIA = IntegrationsConfig(known_senders=("ola@poczta.test", "szef@firma.test"))
 
@@ -68,7 +68,31 @@ class ModelStaly:
         return self.odpowiedz
 
 
+class ModelRzucajacy:
+    def __init__(self, wyjatek: Exception) -> None:
+        self.wyjatek = wyjatek
+
+    async def classify(self, item: Incoming):
+        raise self.wyjatek
+
+
 class TestModel(unittest.IsolatedAsyncioTestCase):
+    async def test_naruszenie_zasad_przez_model_daje_wynik_z_regul(self) -> None:
+        """CORE-14: ModelPolicyError (np. dostępne narzędzia) nie przerywa synchronizacji — klasyfikacja z reguł."""
+        item = mail("szef@firma.test", "Projekt Danaco", "Wdrożenie")
+        bez_modelu = await klasyfikuj(item, USTAWIENIA, None)
+        with self.assertLogs("danaco_too.integrations.classifier", level="WARNING") as dziennik:
+            w = await klasyfikuj(item, USTAWIENIA, ModelRzucajacy(ModelPolicyError("sesja ma narzędzia: TAJNA-TRESC")))
+        self.assertEqual((w.label, w.category, w.by), (bez_modelu.label, bez_modelu.category, "rules"))
+        self.assertIn("model: naruszenie zasad", w.reasons)
+        self.assertNotIn("TAJNA-TRESC", "\n".join(dziennik.output), "w dzienniku nie ma treści ani komunikatu wyjątku")
+
+    async def test_niedostepny_model_daje_wynik_z_regul(self) -> None:
+        item = mail("szef@firma.test", "Projekt Danaco", "Wdrożenie")
+        w = await klasyfikuj(item, USTAWIENIA, ModelRzucajacy(ModelUnavailable("brak")))
+        self.assertEqual((w.category, w.by), ("work_admin", "rules"))
+        self.assertIn("model niedostępny", w.reasons)
+
     async def test_model_doprecyzowuje_gdy_pewniejszy_od_regul(self) -> None:
         item = mail("ola@poczta.test", "Hej", "Coś ogólnego")  # reguły: niepewne
         model = ModelStaly({"label": "important", "category": "personal_family", "confidence": 0.92})

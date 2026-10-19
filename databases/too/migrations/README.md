@@ -22,6 +22,7 @@ Migracje SQL rdzenia — jedyne źródło schematu bazy (PostgreSQL 18 + pgvecto
 | 0011 | `calendar_events` (lustro CalDAV), `phone_events` (SMS i nieodebrane połączenia; C5a) |
 
 | 0012 | `credentials` (sejf „Dostępy”: AES-256-GCM w `encrypted_payload`, klucz poza bazą) |
+| 0013 | `mail_drafts.sending_started_at`, `mail_drafts.message_id_header` (wysyłka odporna na ponowienie); uzupełnienie `jobs.finished_at` |
 
 Numery 0007–0009 są zarezerwowane dla części B fazy C5 (`core-c5b`).
 

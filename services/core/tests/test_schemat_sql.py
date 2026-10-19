@@ -65,6 +65,19 @@ class TestMigracjeSql(unittest.TestCase):
         self.assertIn("CREATE EXTENSION IF NOT EXISTS vector", TRESC)
         self.assertIn("vector({{VECTOR_DIM}})", TRESC)
 
+    def test_migracja_0013_kolumny_wysylki_i_uzupelnienie_zadan(self) -> None:
+        plik = MIGRACJE / "0013-niezawodnosc-kolejki-poczty.sql"
+        tresc = plik.read_text(encoding="utf-8")
+        self.assertIn(plik, PLIKI)
+        self.assertRegex(tresc, r"ALTER TABLE mail_drafts ADD COLUMN IF NOT EXISTS sending_started_at timestamptz;")
+        self.assertRegex(tresc, r"ALTER TABLE mail_drafts ADD COLUMN IF NOT EXISTS message_id_header text;")
+        self.assertRegex(tresc, r"UPDATE jobs SET finished_at = coalesce\(decided_at, run_at, created_at\)")
+        kod = "\n".join(w for w in tresc.splitlines() if not w.lstrip().startswith("--"))
+        self.assertNotIn("CHECK", kod, "stany szkicu (CHECK) opisuje kontrakt — migracja ich nie zmienia")
+        powrot = plik.with_name("0013-niezawodnosc-kolejki-poczty.down.sql").read_text(encoding="utf-8")
+        for kolumna in ("sending_started_at", "message_id_header"):
+            self.assertRegex(powrot, rf"DROP COLUMN IF EXISTS {kolumna}\b")
+
     def test_kolejka_ma_stany_i_proby(self) -> None:
         for fragment in ("max_attempts", "run_at", "locked_by", "'pending_approval'", "'deferred'"):
             self.assertIn(fragment, TRESC)

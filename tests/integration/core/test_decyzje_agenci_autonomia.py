@@ -89,6 +89,34 @@ class TestIntegracjaDecyzji(unittest.TestCase):
         self.u.post("/api/decyzje/odswiez")
         self.assertNotIn("admin-dddddddd:p9", self.lista())
 
+    def test_uciety_plik_i_brak_katalogu_nie_wycofuja_decyzji(self) -> None:
+        self.zapisz("admin-abababab.json", eksport([decyzja(21)]))
+        self.u.post("/api/decyzje/odswiez")
+        self.assertIn("admin-abababab:p21", self.lista())
+        (self.katalog / "admin-abababab.json").write_text('{"version": 1, "pending": [{"id"', encoding="utf-8")  # zapis w toku
+        self.u.post("/api/decyzje/odswiez")
+        self.assertIn("admin-abababab:p21", self.lista(), "ucięty plik nie wycofuje swoich decyzji")
+        # brak katalogu eksportu: nic nie jest wycofywane (nie dubluje się też powiadomień po powrocie katalogu)
+        przesuniety = self.katalog.with_name(self.katalog.name + "-przesuniety")
+        self.katalog.rename(przesuniety)
+        try:
+            self.assertEqual(self.u.post("/api/decyzje/odswiez").status_code, 200)
+            self.assertIn("admin-abababab:p21", self.lista())
+        finally:
+            przesuniety.rename(self.katalog)
+        self.zapisz("admin-abababab.json", eksport([decyzja(21)]))
+        przed = self.s.uslugi.hub.last_seq
+        self.u.post("/api/decyzje/odswiez")
+        self.assertEqual(self.s.uslugi.hub.last_seq, przed, "decyzja nie zostaje ogłoszona drugi raz")
+
+    def test_numer_punktu_poza_zakresem_nie_blokuje_innych_plikow(self) -> None:
+        self.zapisz("admin-cdcdcdcd.json", eksport([decyzja(2**31)]))
+        self.zapisz("admin-efefefef.json", eksport([decyzja(22)]))
+        odpowiedz = self.u.post("/api/decyzje/odswiez")
+        self.assertEqual(odpowiedz.status_code, 200, odpowiedz.text)
+        self.assertIn("admin-efefefef:p22", self.lista())
+        self.assertNotIn("admin-cdcdcdcd:p2147483648", self.lista())
+
     def test_uszkodzony_plik_nie_psuje_pozostalych(self) -> None:
         (self.katalog / "admin-eeeeeeee.json").write_text("{zepsuty", encoding="utf-8")
         self.zapisz("admin-ffffffff.json", eksport([decyzja(2)]))

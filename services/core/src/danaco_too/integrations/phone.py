@@ -49,21 +49,24 @@ class PhoneEventService:
             kody = ocena.category == "one_time_codes"
             czas = z.get("occurredAt")
             wystapilo = datetime.fromisoformat(str(czas)) if czas else datetime.now(UTC)
-            wiersz = await self.pula.fetchrow(
-                "INSERT INTO phone_events (device_id, external_id, kind, peer, snippet, occurred_at, label, category, confidence, reasons)"
-                " VALUES ($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (device_id, external_id) DO NOTHING RETURNING *",
-                device_id, str(z["externalId"])[:120], rodzaj, z.get("peerName") or peer,
-                None if kody or rodzaj != "sms" else tekst[:LIMIT_FRAGMENTU], wystapilo, ocena.label, ocena.category,
-                ocena.confidence, ocena.reasons,
-            )  # fmt: skip
-            if wiersz is None:
-                pominiete += 1
-                continue
-            if ocena.label in {"urgent", "important"}:
-                etykieta = "Nieodebrane połączenie" if rodzaj == "missed_call" else ("Kod jednorazowy w SMS" if kody else "SMS")
-                prefiks = "Pilne: " if ocena.label == "urgent" else ""
-                await zapisz_powiadomienie(self.pula, "phone", f"{prefiks}{etykieta} od {wiersz['peer']}", str(wiersz["id"]))
-                wiersz = await self.pula.fetchrow("UPDATE phone_events SET notified = true WHERE id = $1 RETURNING *", wiersz["id"])
+            # zdarzenie i powiadomienie w jednej transakcji: awaria między zapisami nie gubi powiadomienia
+            # (ponowienie telefonu uznałoby zdarzenie za duplikat i nikt nie zostałby powiadomiony)
+            async with self.pula.acquire() as polaczenie, polaczenie.transaction():
+                wiersz = await polaczenie.fetchrow(
+                    "INSERT INTO phone_events (device_id, external_id, kind, peer, snippet, occurred_at, label, category, confidence, reasons)"
+                    " VALUES ($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (device_id, external_id) DO NOTHING RETURNING *",
+                    device_id, str(z["externalId"])[:120], rodzaj, z.get("peerName") or peer,
+                    None if kody or rodzaj != "sms" else tekst[:LIMIT_FRAGMENTU], wystapilo, ocena.label, ocena.category,
+                    ocena.confidence, ocena.reasons,
+                )  # fmt: skip
+                if wiersz is None:
+                    pominiete += 1
+                    continue
+                if ocena.label in {"urgent", "important"}:
+                    etykieta = "Nieodebrane połączenie" if rodzaj == "missed_call" else ("Kod jednorazowy w SMS" if kody else "SMS")
+                    prefiks = "Pilne: " if ocena.label == "urgent" else ""
+                    await zapisz_powiadomienie(polaczenie, "phone", f"{prefiks}{etykieta} od {wiersz['peer']}", str(wiersz["id"]))
+                    wiersz = await polaczenie.fetchrow("UPDATE phone_events SET notified = true WHERE id = $1 RETURNING *", wiersz["id"])
             przyjete.append(opis_zdarzenia(wiersz))
         return {"accepted": len(przyjete), "duplicates": pominiete, "items": przyjete}
 

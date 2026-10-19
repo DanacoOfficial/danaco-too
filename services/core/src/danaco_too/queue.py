@@ -9,6 +9,7 @@ zatwierdzeniu — anulowanie zadania queued przez reject też jest dozwolone do 
 from __future__ import annotations
 
 import json
+import logging
 from datetime import timedelta
 from typing import Any
 
@@ -16,6 +17,8 @@ import asyncpg
 
 from .db import iso
 from .errors import ApiError
+
+dziennik = logging.getLogger("danaco_too.queue")
 
 STANY = ("pending_approval", "queued", "running", "done", "failed", "deferred", "rejected")
 BAZOWE_OPOZNIENIE_PONOWIENIA_S = 30
@@ -104,30 +107,53 @@ class JobQueue:
             worker_id, kinds,
         )  # fmt: skip
 
-    async def complete(self, job_id: int) -> None:
-        await self.pula.execute(
-            "UPDATE jobs SET state = 'done', finished_at = now(), locked_by = NULL, last_error = NULL WHERE id = $1",
-            job_id,
-        )
+    async def complete(self, job_id: int, worker_id: str, attempts: int) -> bool:
+        """Kończy zadanie, o ile worker nadal je dzierżawi (running, locked_by, ta sama próba); False = utrata dzierżawy.
 
-    async def fail(self, job_id: int, error: str, *, retry: bool = True) -> str:
-        """Błąd wykonania: ponowienie z odstępem 30 s · 2^(próba−1) albo deferred po wyczerpaniu prób."""
+        Spóźnione wywołanie workera, któremu zadanie odebrał `reclaim_stale` (i które przejął inny worker), niczego nie zmienia.
+        """
+        wynik = await self.pula.execute(
+            "UPDATE jobs SET state = 'done', finished_at = now(), locked_by = NULL, last_error = NULL"
+            " WHERE id = $1 AND state = 'running' AND locked_by = $2 AND attempts = $3",
+            job_id, worker_id, attempts,
+        )  # fmt: skip
+        if wynik.rsplit(" ", 1)[-1] == "0":
+            dziennik.warning("utrata dzierżawy zadania (complete pominięte)", extra={"job": job_id, "worker": worker_id})
+            return False
+        return True
+
+    async def fail(self, job_id: int, error: str, *, worker_id: str, attempts: int, retry: bool = True) -> str:
+        """Błąd wykonania: ponowienie z odstępem 30 s · 2^(próba−1) albo deferred po wyczerpaniu prób.
+
+        Działa tylko na zadaniu dzierżawionym przez `worker_id` w próbie `attempts`; przy utracie dzierżawy zwraca "lost".
+        """
         wiersz = await self.pula.fetchrow(
             "UPDATE jobs SET last_error = $2, locked_by = NULL,"
             " state = CASE WHEN NOT $3 THEN 'failed' WHEN attempts >= max_attempts THEN 'deferred' ELSE 'queued' END,"
             " run_at = CASE WHEN $3 AND attempts < max_attempts"
             "   THEN now() + ($4 * power(2, attempts - 1)) * interval '1 second' ELSE run_at END,"
             " finished_at = CASE WHEN $3 AND attempts < max_attempts THEN NULL ELSE now() END"
-            " WHERE id = $1 RETURNING state",
-            job_id, error[:300], retry, float(BAZOWE_OPOZNIENIE_PONOWIENIA_S),
+            " WHERE id = $1 AND state = 'running' AND locked_by = $5 AND attempts = $6 RETURNING state",
+            job_id, error[:300], retry, float(BAZOWE_OPOZNIENIE_PONOWIENIA_S), worker_id, attempts,
         )  # fmt: skip
-        return wiersz["state"] if wiersz else "unknown"
+        if wiersz is None:
+            dziennik.warning("utrata dzierżawy zadania (fail pominięte)", extra={"job": job_id, "worker": worker_id})
+            return "lost"
+        return wiersz["state"]
+
+    async def heartbeat(self, job_id: int, worker_id: str) -> bool:
+        """Odświeża dzierżawę zadania (locked_at), żeby `reclaim_stale` nie odebrał długo trwającego zadania."""
+        wynik = await self.pula.execute(
+            "UPDATE jobs SET locked_at = now() WHERE id = $1 AND locked_by = $2 AND state = 'running'", job_id, worker_id
+        )
+        return wynik.rsplit(" ", 1)[-1] != "0"
 
     async def reclaim_stale(self, timeout_s: int = 600) -> int:
         """Zadania `running` dłużej niż timeout (worker padł) wracają do kolejki albo do listy odłożonych."""
         wiersze = await self.pula.fetch(
             "UPDATE jobs SET last_error = 'przekroczony czas wykonania (worker nie odpowiedział)', locked_by = NULL,"
             " state = CASE WHEN attempts >= max_attempts THEN 'deferred' ELSE 'queued' END,"
+            " finished_at = CASE WHEN attempts >= max_attempts THEN now() ELSE NULL END,"
             " run_at = now() WHERE state = 'running' AND locked_at < now() - $1::interval RETURNING id",
             timedelta(seconds=timeout_s),
         )

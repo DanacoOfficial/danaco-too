@@ -45,11 +45,24 @@ def _reguly(k: Config) -> list[tuple[str, str, tuple[Any, ...]]]:
          "memory_items WHERE kind = 'short_term' AND deleted_at IS NULL AND created_at < now() - $1::interval",
          (dni(k.retention_short_term_memory_days),)),
         ("jobs_finished",
-         "jobs WHERE state IN ('done', 'failed', 'rejected', 'deferred') AND finished_at < now() - $1::interval",
+         ("jobs WHERE state IN ('done', 'failed', 'rejected', 'deferred')"
+          " AND coalesce(finished_at, run_at, created_at) < now() - $1::interval"),
          (dni(k.retention_jobs_days),)),
         ("decisions_closed",
          "decisions WHERE state IN ('resolved', 'withdrawn') AND coalesce(resolved_at, last_seen_at) < now() - $1::interval",
          (dni(k.retention_jobs_days),)),
+        # outbox: zakończone wpisy wysyłki z opóźnieniem (pending zostaje do wysłania albo wygaśnięcia)
+        ("outbox_finished",
+         "outbox WHERE state IN ('sent', 'expired', 'cancelled') AND send_at < now() - interval '7 days'", ()),
+        # rozmowy bez wiadomości (pusta rozmowa po retencji wiadomości); z kosztem w model_usage zostają, bo
+        # ON DELETE CASCADE skasowałby historię kosztów
+        ("conversations_empty",
+         ("conversations c WHERE c.updated_at < now() - $1::interval"
+          " AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id)"
+          " AND NOT EXISTS (SELECT 1 FROM model_usage u WHERE u.conversation_id = c.id)"),
+         (dni(k.retention_assistant_conversation_days),)),
+        # model_usage: bez retencji — to historia kosztów modelu (jeden wąski wiersz na turę, bez treści), potrzebna do
+        # raportów i budżetu; usuwa ją tylko kasowanie rozmowy (CASCADE), którego retencja nie wykonuje dla rozmów z kosztem.
         ("request_nonces", "request_nonces WHERE expires_at < now()", ()),
         ("pairing_codes_expired",
          ("pairing_codes WHERE (used_at IS NULL AND expires_at < now() - interval '1 day')"

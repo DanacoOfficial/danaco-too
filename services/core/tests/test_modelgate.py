@@ -7,6 +7,7 @@ from pathlib import Path
 from danaco_too.config import wczytaj_konfiguracje
 from danaco_too.errors import ApiError
 from danaco_too.modelgate import (
+    LIMIT_WIERSZA_B,
     CodeCliModelGate,
     ModelPolicyError,
     ModelUnavailable,
@@ -79,6 +80,33 @@ class TestBramaModelu(unittest.IsolatedAsyncioTestCase):
         b = brama("powitanie")
         self.assertNotIn("TAJNY-PROMPT", " ".join(b.command))
         await zbierz(b, prompt="TAJNY-PROMPT")
+
+
+def brama_z_wierszem(dlugosc: int) -> CodeCliModelGate:
+    """Proces, który po inicjalizacji wypisuje jeden wiersz `assistant` o zadanej długości, a potem wynik."""
+    program = (
+        "import json,sys\n"
+        "sys.stdin.read()\n"
+        "print(json.dumps({'type':'system','subtype':'init','tools':[],'session_id':'s'}))\n"
+        f"print(json.dumps({{'type':'assistant','message':{{'content':[{{'type':'text','text':'x'*{dlugosc}}}]}}}}))\n"
+        "print(json.dumps({'type':'result','is_error':False,'session_id':'s'}))\n"
+    )
+    return CodeCliModelGate(wczytaj_konfiguracje({}), command=[sys.executable, "-c", program])
+
+
+class TestDlugiWiersz(unittest.IsolatedAsyncioTestCase):
+    async def test_wiersz_powyzej_64_kib_nie_konczy_tury_bledem(self) -> None:
+        """CORE-10: domyślny limit readline() (64 KiB) przerywał długą odpowiedź jednym wierszem."""
+        zdarzenia = await zbierz(brama_z_wierszem(300_000))
+        finalne = [z for z in zdarzenia if z.kind == "final"]
+        self.assertEqual(len(finalne), 1)
+        self.assertEqual(len(finalne[0].text), 300_000)
+        self.assertEqual(zdarzenia[-1].kind, "result")
+
+    async def test_wiersz_powyzej_limitu_to_niedostepnosc_modelu(self) -> None:
+        with self.assertRaises(ModelUnavailable) as kontekst:
+            await zbierz(brama_z_wierszem(LIMIT_WIERSZA_B + 1024))
+        self.assertIn("rozmiar", str(kontekst.exception))
 
 
 class TestFabryka(unittest.TestCase):

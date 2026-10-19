@@ -23,7 +23,7 @@ def obslugi_integracji(integracje: Integrations, pula: asyncpg.Pool, konfiguracj
         bledy = 0
         for nazwa in nazwy:
             try:
-                wynik = await integracje.mail.sync_mailbox(nazwa)
+                wynik = await integracje.mail.sync_mailbox(nazwa, max_wiek_dni=konfiguracja.retention_third_party_content_days)
                 dziennik.info("synchronizacja poczty", extra={"mailbox": nazwa, **wynik})
             except Exception as blad:  # noqa: BLE001 - błąd jednej skrzynki nie zatrzymuje pozostałych
                 bledy += 1
@@ -40,7 +40,13 @@ def obslugi_integracji(integracje: Integrations, pula: asyncpg.Pool, konfiguracj
     async def cleanup(zadanie: asyncpg.Record) -> None:
         """Retencja treści osób trzecich: wiadomości i zdarzenia telefonu starsze niż okres z konfiguracji."""
         dni = konfiguracja.retention_third_party_content_days
-        await pula.execute("DELETE FROM mail_messages WHERE received_at < now() - make_interval(days => $1)", dni)
+        # wiadomość z otwartym szkicem (do zatwierdzenia albo w oknie „cofnij”) zostaje: szkic ma na nią klucz obcy (CASCADE)
+        await pula.execute(
+            "DELETE FROM mail_messages m WHERE m.received_at < now() - make_interval(days => $1)"
+            " AND NOT EXISTS (SELECT 1 FROM mail_drafts d WHERE d.message_id = m.id"
+            " AND d.state IN ('pending_approval', 'scheduled'))",
+            dni,
+        )
         await pula.execute("DELETE FROM phone_events WHERE occurred_at < now() - make_interval(days => $1)", dni)
         await pula.execute("DELETE FROM calendar_events WHERE ends_at < now() - interval '7 days'")
 

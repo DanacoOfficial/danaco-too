@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
 import asyncpg
@@ -32,6 +34,7 @@ from .queue import JobQueue
 from .voice import Mowa, VoiceService, utworz_glos
 
 dziennik = logging.getLogger("danaco_too.services")
+ODSTEP_LOGU_KROKU_S = 60.0  # powtarzający się błąd tego samego kroku obserwatora trafia do dziennika najwyżej raz na minutę
 
 
 @dataclass
@@ -54,6 +57,7 @@ class Services:
     konta_modelu: KolejkaKont | None = None  # kolejka kont modelu i historia rotacji (stan dla /api/stan i panelu)
     ostatni_blad_uwierzytelnienia: float = 0.0  # ogranicza wpisy auth.failed do jednego na sekundę
     _zadania: list[asyncio.Task[None]] = field(default_factory=list)
+    _ostatni_log_kroku: dict[str, float] = field(default_factory=dict)
 
     async def zapisz_ture_w_pamieci(self, conversation_id: str, pytanie: str, odpowiedz: str) -> None:
         """Po zakończonej turze: krótkotrwały wpis pamięci (z osadzeniem), źródło `conversation`."""
@@ -76,16 +80,25 @@ class Services:
         if self.config.sync_interval_s > 0 and not self._zadania:
             self._zadania.append(asyncio.create_task(self._petla(), name="danaco-too-obserwator"))
 
+    async def _krok_obserwatora(self, nazwa: str, krok: Callable[[], Awaitable[object] | object]) -> None:
+        """Jeden krok pętli w osobnym try/except: błąd decyzji nie blokuje zleceń ani odzyskiwania zadań z kolejki."""
+        try:
+            wynik = krok()
+            if isinstance(wynik, Awaitable):
+                await wynik
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - obserwator nie może przerwać usługi
+            teraz = time.monotonic()
+            if teraz - self._ostatni_log_kroku.get(nazwa, -ODSTEP_LOGU_KROKU_S) >= ODSTEP_LOGU_KROKU_S:
+                self._ostatni_log_kroku[nazwa] = teraz
+                dziennik.exception("błąd kroku pętli obserwatora", extra={"step": nazwa})
+
     async def _petla(self) -> None:
         while True:
-            try:
-                await self.synchronizuj_decyzje()
-                self.orders.odpytaj()
-                await self.queue.reclaim_stale()
-            except asyncio.CancelledError:
-                raise
-            except Exception:  # noqa: BLE001 - obserwator nie może przerwać usługi
-                dziennik.exception("błąd pętli obserwatora")
+            await self._krok_obserwatora("decisions", self.synchronizuj_decyzje)
+            await self._krok_obserwatora("orders", self.orders.odpytaj)
+            await self._krok_obserwatora("queue.reclaim_stale", self.queue.reclaim_stale)
             await asyncio.sleep(self.config.sync_interval_s)
 
     async def zamknij(self) -> None:
