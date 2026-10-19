@@ -177,7 +177,7 @@ class TestScenariuszeUrzadzenia(unittest.TestCase):
         EXTENSION.wymagaj("S11", "nakładka SERP i poczta w przeglądarce")
 
     def test_s12_urzadzenie_przejscie_telefon_komputer(self) -> None:
-        """S12: rozmowa zaczęta na telefonie widoczna na PC-ADMIN z historią w ≤ 5 s (zrzuty obu urządzeń)."""
+        """S12: rozmowa zaczęta na telefonie widoczna na DANACO-OFFICIAL z historią w ≤ 5 s (zrzuty obu urządzeń)."""
         ANDROID.wymagaj("S12", "telefon")
         WINDOWS.wymagaj("S12", "komputer")
 

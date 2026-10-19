@@ -231,13 +231,13 @@ class TestKonsolaAdmin(unittest.TestCase):
         self.assertEqual(len(kod), 10)
         from pomocnik import Urzadzenie
 
-        u = Urzadzenie(self.s, "windows", "pc-admin")
+        u = Urzadzenie(self.s, "windows", "danaco-official")
         self.assertEqual(u.zarejestruj(kod).status_code, 201)
         self.assertEqual(u.get("/api/urzadzenia").status_code, 200)
         wpis = self.s.baza.sql("SELECT actor, plane FROM audit_log WHERE action = 'device.pair_start' ORDER BY id DESC LIMIT 1", jeden=True)
         self.assertEqual((wpis["actor"], wpis["plane"]), ("admin:danaco-official", "system"))
         lista = uruchom_modul(self.s, "danaco_too.admin", "devices")
-        self.assertIn("pc-admin", lista.stdout)
+        self.assertIn("danaco-official", lista.stdout)
         self.assertNotIn(kod, lista.stdout)
 
     def test_odwolanie_z_konsoli_i_kontrola_lancucha(self) -> None:

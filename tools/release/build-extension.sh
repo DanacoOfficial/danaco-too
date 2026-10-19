@@ -4,7 +4,7 @@
 # Wynik: <WYNIK>/<wersja>/danaco-too-extension-<wersja>.zip (Chromium: Chrome, Edge)
 #        <WYNIK>/<wersja>/danaco-too-extension-firefox-<wersja>.zip (Firefox)
 #        + .sha256 + .manifest.json każdego.
-# Rozszerzenie nie ma podpisu własnego (CRX po sprawdzeniu zarządzania PC-ADMIN, Firefox: podpis AMO);
+# Rozszerzenie nie ma podpisu własnego (CRX po sprawdzeniu zarządzania DANACO-OFFICIAL, Firefox: podpis AMO);
 # integralność daje minisign w publish.sh.
 set -euo pipefail
 # shellcheck source=tools/release/lib.sh
