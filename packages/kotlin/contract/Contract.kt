@@ -1,5 +1,5 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.3.0, hash 2bf128668dd8fcb4.
+// Źródło: contracts/contract.json, contractVersion 0.3.0, hash 95def09fcb648aef.
 package pl.danaco.too.contract
 
 import kotlinx.serialization.KSerializer
@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonElement
 
 const val CONTRACT_VERSION: String = "0.3.0"
-const val CONTRACT_HASH: String = "2bf128668dd8fcb4"
+const val CONTRACT_HASH: String = "95def09fcb648aef"
 
 /** Stan koperty. */
 @Serializable
@@ -1047,6 +1047,13 @@ data class CredentialConfirmation(
     val signedAt: Long,
     /** Podpis Ed25519 (Base64, 64 bajty) kluczem urządzenia. */
     val signature: String
+)
+
+/** Ciało żądania DELETE /api/pamiec/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr twarde=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {"id": <id wpisu>, "twarde": true} (działanie podpisu: memory.delete_hard). */
+@Serializable
+data class MemoryDeleteRequest(
+    /** Wymagane przy twarde=1; podpis nad {id, twarde:true}. */
+    val confirmation: CredentialConfirmation? = null
 )
 
 /** Żądanie dodania dostępu do sejfu. secret zależy od rodzaju: mail_app_password {password, user?}; computer_tunnel {host, user, port?, privateKey albo password}; server_sudo {server, password, sshTarget?}; session_password {password}. */

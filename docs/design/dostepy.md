@@ -36,7 +36,10 @@ Unikalność: jeden **aktywny** dostęp danego rodzaju o danej nazwie (po odwoł
 ## 3. Potwierdzenie krytyczne (dodanie)
 
 Dodanie dostępu to działanie `critical` (`access.add`): wymaga urządzenia `full` i pola `confirmation` w ciele żądania.
-Klient składa je **po biometrii albo haśle urządzenia** (klucz Ed25519 urządzenia jest chroniony biometrią):
+Klient składa je **po biometrii albo haśle urządzenia**. Uwaga: dziś `confirmation` podpisuje zwykły klucz Ed25519 urządzenia
+(ten sam, którym klient podpisuje każde żądanie), a biometria jest wyłącznie bramką interfejsu klienta, a nie własnością
+klucza. Rdzeń nie ma więc dowodu, że biometria faktycznie odbyła się na urządzeniu; sprzętowe związanie klucza z biometrią
+to osobne ustalenie (SEC-04), odłożone:
 
 ```
 confirmation = { "method": "biometric" | "device_password", "signedAt": <czas Unix s>, "signature": <Base64 Ed25519> }
@@ -47,6 +50,19 @@ podpisywany tekst (UTF-8, znaki nowego wiersza):
   <SHA-256 (hex) kanonicznego ciała bez pola confirmation>
   <signedAt>
 ```
+
+Wymóg dotyczy każdego działania poziomu `critical`. Dekorator `trasa` (api.py) wymusza `confirmation` dla każdej trasy
+o tym poziomie (dziś `access.add`), a `memory.delete_hard` sprawdza je w handlerze `DELETE /api/pamiec/{id}?twarde=1`, bo
+działanie twarde wybiera dopiero parametr zapytania. Dla usunięcia twardego `confirmation` jest w ciele JSON żądania DELETE
+(typ `MemoryDeleteRequest`), a podpis obejmuje działanie `memory.delete_hard` i kanoniczne ciało `{"id": "<id wpisu>", "twarde": true}`.
+Działanie systemowe `exec.run` (wykonanie polecenia na serwerze albo komputerze) jest `critical`, ale nie ma trasy HTTP:
+zadania `exec.*` zakłada tylko rdzeń, a klient nie może ich zlecić przez `POST /api/kolejka` (`E_FORBIDDEN`); każde wykonanie
+zostawia w audycie wpisy `exec.run` (start i koniec, skrót SHA-256 polecenia, bez jego treści).
+
+`device.revoke` jest działaniem poziomu `change` (urządzenie `full`), **bez** potwierdzenia, tak jak `access.revoke`:
+natychmiastowe odcięcie skradzionego urządzenia nie może czekać na biometrię. Odwołanie anuluje oczekujące i zaplanowane
+zadania urządzenia oraz zatwierdzone przez nie, a otwarte szkice poczty z tych zadań ustawia na `cancelled`.
+Zmiana autonomii na poziom 3 (`autonomy.level3`, `critical`) nadal jest odrzucana, dopóki potwierdzenie nie obejmie tej ścieżki.
 
 Kanoniczne ciało: JSON z posortowanymi kluczami, bez spacji, UTF-8, `ensure_ascii=false`. Okno ważności ±120 s
 (`credential_confirmation_window_s`). Potwierdzenie wiąże działanie i treść — nie da się go użyć do innego żądania. Brak, zła
@@ -85,6 +101,9 @@ Kody błędów: `E_CONFIRMATION_REQUIRED` (403), `E_CREDENTIAL_REVOKED` (409 —
 Adapter poczty (`integrations/wiring.py`) bierze hasła skrzynek z sejfu; zapas `mail.env` tylko dla skrzynek, których nigdy nie
 dodano do sejfu. Adapter wykonawczy (`executor.py`, worker) obsługuje zadania kolejki `exec.server`
 (`{"server","command":[…],"sudo":bool}`) i `exec.computer` (`{"computer","command":[…]}`); polecenie to lista argumentów.
+Nazwa serwera musi pasować do `^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$` i mieć aktywny wpis `server_sudo` w sejfie (także bez `sudo`);
+cel `ssh` jest poprzedzony `--`, a `ProxyCommand` i `LocalCommand` są wyłączone. Zadanie założone przez odwołane urządzenie
+nie wykona się (`E_DEVICE_REVOKED`, wpis audytu `exec.run` z wynikiem `denied`).
 
 ## 6. Ekran „Ustawienia → Dostępy”
 

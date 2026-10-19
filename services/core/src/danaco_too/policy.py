@@ -1,8 +1,17 @@
 """Moduł zasad (PC1 §4, §5): poziomy działań, macierz urządzeń, autonomia, treść zewnętrzna = dane.
 
-Reguły egzekwuje kod rdzenia, nie model: model tylko proponuje (PC1 §4.2). W C1 nie ma jeszcze potwierdzenia
-biometrycznego (klienty powstają w fazach C2–C4), więc działania krytyczne są dostępne wyłącznie dla urządzeń
-poziomu `full`, a zmiana autonomii na poziom 3 jest odrzucana.
+Reguły egzekwuje kod rdzenia, nie model: model tylko proponuje (PC1 §4.2).
+
+Działania krytyczne (poziom `critical`) są dostępne wyłącznie dla urządzeń poziomu `full` i wymagają pola `confirmation`
+w ciele żądania: podpisu Ed25519 kluczem urządzenia nad działaniem i skrótem kanonicznego ciała (`wymagaj_potwierdzenia`).
+Dekorator `trasa` (api.py) wymusza to dla każdej trasy o poziomie `critical`; `memory.delete_hard` wybiera handler
+(`?twarde=1`), więc sprawdza potwierdzenie sam, na ciele `{"id": <id>, "twarde": true}`. Biometria jest dziś bramką
+interfejsu klienta, a nie własnością klucza (osobne ustalenie SEC-04). Zmiana autonomii na poziom 3 (`autonomy.level3`)
+jest nadal odrzucana, dopóki potwierdzenie biometryczne nie zostanie wprowadzone do tej ścieżki.
+
+`device.revoke` jest działaniem poziomu `change` (tylko `full`) bez potwierdzenia: natychmiastowe odcięcie skradzionego
+urządzenia nie może czekać na biometrię, tak samo jak `access.revoke`. Odwołanie jest ograniczeniem uprawnień, a nie ich
+rozszerzeniem, więc nadużycie nie daje atakującemu nowych możliwości poza zablokowaniem urządzenia.
 """
 
 from __future__ import annotations
@@ -19,7 +28,7 @@ DZIALANIA: dict[str, tuple[str, bool]] = {
     "device.list": ("read", False),
     "device.pair_start": ("change", True),
     "device.key_rotate": ("change", False),
-    "device.revoke": ("critical", True),
+    "device.revoke": ("change", True),
     "conversation.create": ("change", False),
     "conversation.list": ("read", False),
     "conversation.history": ("read", False),
@@ -63,6 +72,7 @@ DZIALANIA: dict[str, tuple[str, bool]] = {
     "access.check": ("change", True),
     # działania systemowe (wpisy audytu bez trasy HTTP)
     "credential.use": ("change", False),
+    "exec.run": ("critical", True),  # wykonanie polecenia na serwerze albo komputerze (audyt startu i końca, bez trasy HTTP)
     "memory.review": ("read", False),
     "memory.capture": ("change", False),
 }

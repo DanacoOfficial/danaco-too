@@ -63,6 +63,31 @@ class TestTrasyKontraktu(unittest.TestCase):
             if "response" in zdarzenie:
                 self.assertIn(zdarzenie["response"], typy, zdarzenie["type"])
 
+    def test_usuniecie_pamieci_niesie_opcjonalne_potwierdzenie_a_odwolanie_urzadzenia_nie_jest_krytyczne(self) -> None:
+        zdarzenia = {z["type"]: z for z in KONTRAKT["events"]}
+        typy = {t["name"]: t for t in KONTRAKT["types"]}
+        self.assertEqual(zdarzenia["memory.delete"]["payload"], "MemoryDeleteRequest")
+        pola = {p["name"]: p for p in typy["MemoryDeleteRequest"]["fields"]}
+        self.assertEqual(set(pola), {"confirmation"})
+        self.assertEqual(pola["confirmation"]["type"], "type:CredentialConfirmation")
+        self.assertFalse(pola["confirmation"]["required"], "potwierdzenie dotyczy tylko usunięcia twardego (twarde=1)")
+        self.assertIn("twarde", typy["MemoryDeleteRequest"]["description"])
+        # device.revoke to zmiana poziomu `change` bez potwierdzenia (policy.py): kontrakt nie nazywa go krytycznym
+        self.assertEqual(zdarzenia["device.revoke"]["payload"], "Empty")
+        self.assertNotIn("krytyczne", zdarzenia["device.revoke"]["description"])
+        self.assertIn("krytyczne", zdarzenia["access.add"]["description"])
+
+    @unittest.skipIf(BRAK is not None, f"brak zależności: {BRAK}")
+    def test_zdarzenia_z_potwierdzeniem_w_kontrakcie_odpowiadaja_dzialaniom_krytycznym_w_zasadach(self) -> None:
+        from danaco_too import policy
+
+        zdarzenia = {z["type"]: z for z in KONTRAKT["events"]}
+        for typ in ("access.add", "memory.delete"):
+            self.assertIn("confirmation", [p["name"] for t in KONTRAKT["types"] if t["name"] == zdarzenia[typ]["payload"] for p in t["fields"]])
+        self.assertEqual(policy.poziom_dzialania("access.add"), "critical")
+        self.assertEqual(policy.poziom_dzialania("memory.delete_hard"), "critical")
+        self.assertEqual(policy.poziom_dzialania("device.revoke"), "change")
+
     def test_wersja_kontraktu_i_koperta_z_numerem_zdarzenia(self) -> None:
         self.assertEqual(KONTRAKT["contractVersion"], "0.3.0")
         pola = {p["name"]: p for p in KONTRAKT["envelope"]["fields"]}
