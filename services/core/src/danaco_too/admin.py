@@ -2,7 +2,8 @@
 
   pair [--by NAZWA]     tworzy kod rejestracji nowego urządzenia (10 znaków, 10 minut) i wypisuje go raz
   devices               lista urządzeń (bez kluczy)
-  revoke <id>           odwołuje urządzenie (anuluje oczekujące zatwierdzenia i kody, rozłącza strumienie)
+  revoke <id>           odwołuje urządzenie (anuluje oczekujące i zaplanowane zadania oraz kody; strumienie
+                        zamyka powiadomieniem too_revoke)
   audit-verify          sprawdza łańcuch skrótów dziennika audytowego (kod 0 = poprawny)
   init-credentials-key [--file ŚCIEŻKA]
                         tworzy klucz sejfu „Dostępy” (0640 root:danaco-too; uruchom jako root; nie nadpisuje istniejącego)
@@ -30,6 +31,7 @@ from .devices import DeviceService
 from .dostepy import nowy_klucz_b64
 from .errors import ApiError
 from .hub import EventHub
+from .policy import poziom_dzialania
 
 
 async def _wykonaj(argumenty: list[str]) -> int:
@@ -52,7 +54,7 @@ async def _wykonaj(argumenty: list[str]) -> int:
                 print(f"{w['id']}  {w['type']:8} {w['level']:8} {stan:9} {w['name']}")
         elif polecenie == "revoke" and len(argumenty) == 2:
             await urzadzenia.revoke(argumenty[1], kto)
-            await audyt.record(kto, "device.revoke", "critical", "ok", plane="system", params={"deviceId": argumenty[1]})
+            await audyt.record(kto, "device.revoke", poziom_dzialania("device.revoke"), "ok", plane="system", params={"deviceId": argumenty[1]})
             print(f"Odwołano urządzenie {argumenty[1]}")
         elif polecenie == "audit-verify":
             zly = await audyt.verify()

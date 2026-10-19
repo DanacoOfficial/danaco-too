@@ -17,6 +17,7 @@ from .hub import EventHub
 from .modele import Device
 
 ODSWIEZANIE_LAST_SEEN_S = 60
+KANAL_ODWOLAN = "too_revoke"  # pg_notify przy odwołaniu urządzenia: nasłuch w odwolania.py zamyka strumienie we wszystkich procesach
 
 
 def _urzadzenie(w: asyncpg.Record) -> Device:
@@ -40,6 +41,10 @@ class DeviceService:
         self.konfiguracja = konfiguracja
         self.hub = hub
         self.limiter_kodow = auth.RateLimiter(konfiguracja.pairing_failures_per_10min, 600)
+        # ograniczanie wpisów audytu błędów anonimowych (api.py): najwyżej jeden na sekundę + licznik pominiętych
+        self.ostatni_blad_rejestracji = 0.0
+        self.pominiete_bledy_rejestracji = 0
+        self.pominiete_bledy_uwierzytelnienia = 0
 
     # --- kody rejestracji -------------------------------------------------------------------------------------
 
@@ -197,11 +202,18 @@ class DeviceService:
             if wiersz is None:
                 raise ApiError("E_NOT_FOUND")
             actor = f"device:{device_id}"
-            await polaczenie.execute(
+            # zadania urządzenia i zatwierdzone przez nie (także już zaplanowane z opóźnieniem) nie wykonają się
+            anulowane = await polaczenie.fetch(
                 "UPDATE jobs SET state = 'rejected', decided_by = $2, decided_at = now(), finished_at = now()"
-                " WHERE state = 'pending_approval' AND created_by = $1",
+                " WHERE state IN ('pending_approval', 'queued') AND (created_by = $1 OR decided_by = $1) RETURNING id",
                 actor, by,
             )  # fmt: skip
+            if anulowane:
+                await polaczenie.execute(
+                    "UPDATE mail_drafts SET state = 'cancelled'"
+                    " WHERE state IN ('pending_approval', 'scheduled') AND job_id = ANY($1::bigint[])",
+                    [int(w["id"]) for w in anulowane],
+                )  # fmt: skip
             await polaczenie.execute(
                 "UPDATE pairing_codes SET expires_at = least(expires_at, now())"
                 " WHERE used_at IS NULL AND created_by = $1",
@@ -210,6 +222,8 @@ class DeviceService:
             await polaczenie.execute(
                 "UPDATE outbox SET state = 'cancelled' WHERE state = 'pending' AND device_id = $1", identyfikator
             )
+            # po zatwierdzeniu transakcji powiadamia wszystkie procesy rdzenia (CLI administracyjne, drugi proces API)
+            await polaczenie.execute("SELECT pg_notify($1, $2)", KANAL_ODWOLAN, device_id)
         self.hub.disconnect_device(device_id)
         return wiersz
 

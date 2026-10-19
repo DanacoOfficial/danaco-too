@@ -1,11 +1,11 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.3.0, hash 2bf128668dd8fcb4.
+// Źródło: contracts/contract.json, contractVersion 0.3.0, hash 95def09fcb648aef.
 #![allow(dead_code)]
 
 use serde::{Deserialize, Serialize};
 
 pub const CONTRACT_VERSION: &str = "0.3.0";
-pub const CONTRACT_HASH: &str = "2bf128668dd8fcb4";
+pub const CONTRACT_HASH: &str = "95def09fcb648aef";
 
 /// Stan koperty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1429,6 +1429,15 @@ pub struct CredentialConfirmation {
     /// Podpis Ed25519 (Base64, 64 bajty) kluczem urządzenia.
     #[serde(rename = "signature")]
     pub signature: String,
+}
+
+/// Ciało żądania DELETE /api/pamiec/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr twarde=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {"id": <id wpisu>, "twarde": true} (działanie podpisu: memory.delete_hard).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MemoryDeleteRequest {
+    /// Wymagane przy twarde=1; podpis nad {id, twarde:true}.
+    #[serde(rename = "confirmation")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confirmation: Option<CredentialConfirmation>,
 }
 
 /// Żądanie dodania dostępu do sejfu. secret zależy od rodzaju: mail_app_password {password, user?}; computer_tunnel {host, user, port?, privateKey albo password}; server_sudo {server, password, sshTarget?}; session_password {password}.

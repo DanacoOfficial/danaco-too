@@ -1,6 +1,6 @@
 """WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
 
-Źródło: contracts/contract.json, contractVersion 0.3.0, hash 2bf128668dd8fcb4.
+Źródło: contracts/contract.json, contractVersion 0.3.0, hash 95def09fcb648aef.
 Atrybuty mają nazwy pól JSON (camelCase), dzięki czemu to_dict/from_dict nie tłumaczą nazw.
 """
 
@@ -11,7 +11,7 @@ from enum import Enum, IntEnum
 from typing import Any
 
 CONTRACT_VERSION = "0.3.0"
-CONTRACT_HASH = "2bf128668dd8fcb4"
+CONTRACT_HASH = "95def09fcb648aef"
 
 class ContractValidationError(ValueError):
     """Dane nie spełniają kontraktu (bez treści wiadomości w komunikacie)."""
@@ -2187,6 +2187,26 @@ class CredentialConfirmation:
 
 
 @dataclass
+class MemoryDeleteRequest:
+    """Ciało żądania DELETE /api/pamiec/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr twarde=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {"id": <id wpisu>, "twarde": true} (działanie podpisu: memory.delete_hard)."""
+
+    confirmation: CredentialConfirmation | None = None  # Wymagane przy twarde=1; podpis nad {id, twarde:true}.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> MemoryDeleteRequest:
+        _wymagane(dane, (), "MemoryDeleteRequest")
+        return cls(
+            confirmation=(CredentialConfirmation.from_dict(dane["confirmation"]) if dane.get("confirmation") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        if self.confirmation is not None:
+            wynik["confirmation"] = self.confirmation.to_dict()
+        return wynik
+
+
+@dataclass
 class CredentialCreate:
     """Żądanie dodania dostępu do sejfu. secret zależy od rodzaju: mail_app_password {password, user?}; computer_tunnel {host, user, port?, privateKey albo password}; server_sudo {server, password, sshTarget?}; session_password {password}."""
 
@@ -2324,7 +2344,7 @@ EVENT_PAYLOADS: dict[str, type] = {
     "memory.write": MemoryWrite,
     "memory.update": MemoryUpdate,
     "memory.search": Empty,
-    "memory.delete": Empty,
+    "memory.delete": MemoryDeleteRequest,
     "queue.list": Empty,
     "queue.enqueue": JobCreate,
     "queue.approve": Empty,

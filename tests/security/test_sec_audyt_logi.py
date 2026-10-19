@@ -8,6 +8,7 @@ import time
 import unittest
 import uuid
 from pathlib import Path
+from unittest import mock
 
 from pomocnik import KORZEN, Srodowisko, wymagaj_bazy
 from znane_bledy import znany_blad
@@ -240,8 +241,6 @@ class TestWyciekSekretowWLogach(unittest.TestCase):
             bledy = [w for w in serwer.dziennik().splitlines() if '"level": "ERROR"' in w]
         self.assertEqual(bledy, [], f"{len(bledy)} wpisów ERROR po normalnych rozłączeniach")
 
-    @znany_blad("BLAD-C6-07", "Dziennik techniczny (uvicorn.access przy log_config=None, poziom INFO) zawiera pełny cel żądania z zapytaniem: "
-                              "fraza wyszukiwania pamięci z GET /api/pamiec/szukaj?q=… (treść użytkownika) trafia do logu.")  # fmt: skip
     def test_fraza_wyszukiwania_z_adresu_zadania_nie_trafia_do_dziennika(self) -> None:
         import sys
 
@@ -250,10 +249,28 @@ class TestWyciekSekretowWLogach(unittest.TestCase):
 
         with SerwerProba(model_scenariusz=None, poziom_logu="INFO") as serwer:
             klient = serwer.klient("android")
-            self.assertEqual(klient.get("/api/pamiec/szukaj?q=SZUKANAFRAZA987").status_code, 200)
+            self.assertEqual(klient.get("/api/pamiec/szukaj?q=PESEL123").status_code, 200)
             dziennik = serwer.dziennik()
         self.assertGreater(len(dziennik), 50)
-        self.assertNotIn("SZUKANAFRAZA987", dziennik, "fraza wyszukiwania w dzienniku technicznym")
+        self.assertNotIn("PESEL123", dziennik, "fraza wyszukiwania w dzienniku technicznym")
+
+
+class TestSec14DziennikDostepuUvicorn(unittest.TestCase):
+    """SEC-14: uvicorn.access zapisywałby cel żądania z zapytaniem (GET /api/pamiec/szukaj?q=PESEL123), więc jest wyłączony."""
+
+    def test_rdzen_startuje_uvicorn_bez_dziennika_dostepu(self) -> None:
+        import uvicorn
+        from danaco_too import __main__ as glowny
+
+        wywolania: list[dict] = []
+        with (
+            mock.patch.object(uvicorn, "run", lambda aplikacja, **kw: wywolania.append(kw)),
+            mock.patch.object(glowny, "skonfiguruj_dziennik", lambda poziom: None),
+        ):
+            glowny.main()
+        self.assertEqual(len(wywolania), 1)
+        self.assertIs(wywolania[0]["access_log"], False, "uvicorn.run bez access_log=False zapisuje query string w dzienniku")
+        self.assertIsNone(wywolania[0]["log_config"])
 
 
 if __name__ == "__main__":

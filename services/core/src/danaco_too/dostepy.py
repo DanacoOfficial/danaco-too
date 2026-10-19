@@ -272,8 +272,7 @@ class Sejf:
             return opis_dostepu(await self._wiersz(id_dostepu)), False
         return opis_dostepu(zmieniony), True
 
-    async def odczytaj_aktywny(self, rodzaj: str, nazwa: str) -> OdczytDostepu:
-        """Odszyfrowany aktywny dostęp (tylko broker). Brak = E_NOT_FOUND; wyłącznie odwołane = E_CREDENTIAL_REVOKED."""
+    async def _wiersz_aktywny(self, rodzaj: str, nazwa: str) -> asyncpg.Record:
         wiersz = await self.pula.fetchrow(
             "SELECT * FROM credentials WHERE kind = $1 AND name = $2 AND revoked_at IS NULL", rodzaj, nazwa
         )
@@ -284,7 +283,16 @@ class Sejf:
             if odwolany:
                 raise ApiError("E_CREDENTIAL_REVOKED")
             raise ApiError("E_NOT_FOUND", "Brak aktywnego dostępu o tej nazwie w sejfie.")
-        return self._odszyfruj(wiersz)
+        return wiersz
+
+    async def odczytaj_aktywny(self, rodzaj: str, nazwa: str) -> OdczytDostepu:
+        """Odszyfrowany aktywny dostęp (tylko broker). Brak = E_NOT_FOUND; wyłącznie odwołane = E_CREDENTIAL_REVOKED."""
+        return self._odszyfruj(await self._wiersz_aktywny(rodzaj, nazwa))
+
+    async def zakres_aktywnego(self, rodzaj: str, nazwa: str) -> dict[str, Any]:
+        """Jawny zakres (`scope`) aktywnego dostępu bez odszyfrowywania wartości; błędy jak w `odczytaj_aktywny`."""
+        opis = opis_dostepu(await self._wiersz_aktywny(rodzaj, nazwa))
+        return dict(opis["scope"])
 
     async def odczytaj_po_id(self, id_dostepu: str) -> OdczytDostepu:
         wiersz = await self._wiersz(id_dostepu)

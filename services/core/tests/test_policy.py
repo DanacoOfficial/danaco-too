@@ -33,6 +33,21 @@ class TestAutoryzacja(unittest.TestCase):
                 policy.autoryzuj(urzadzenie("browser"), akcja)
             self.assertEqual(kontekst.exception.code, "E_FORBIDDEN")
 
+    def test_odwolanie_urzadzenia_to_zmiana_bez_potwierdzenia_a_exec_run_jest_krytyczne(self) -> None:
+        # odwołanie skradzionego urządzenia nie może czekać na biometrię (tak jak access.revoke); wciąż tylko dla `full`
+        self.assertEqual(policy.DZIALANIA["device.revoke"], ("change", True))
+        self.assertEqual(policy.DZIALANIA["access.revoke"], ("change", True))
+        self.assertEqual(policy.wymagaj_potwierdzenia(urzadzenie("full"), "device.revoke", {}), "none")
+        # wykonanie polecenia: klasyfikacja audytu bez trasy HTTP
+        self.assertEqual(policy.DZIALANIA["exec.run"], ("critical", True))
+        self.assertEqual(policy.poziom_dzialania("exec.run"), "critical")
+
+    def test_dzialania_krytyczne_wymagaja_potwierdzenia(self) -> None:
+        for akcja in ("access.add", "memory.delete_hard", "exec.run", "autonomy.level3"):
+            with self.subTest(akcja=akcja), self.assertRaises(ApiError) as kontekst:
+                policy.wymagaj_potwierdzenia(urzadzenie("full"), akcja, {"id": "x"})
+            self.assertEqual(kontekst.exception.code, "E_CONFIRMATION_REQUIRED")
+
     def test_nieznane_dzialanie_jest_odrzucone(self) -> None:
         with self.assertRaises(ApiError):
             policy.autoryzuj(urzadzenie("full"), "system.wszystko")

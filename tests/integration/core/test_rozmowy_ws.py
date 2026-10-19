@@ -1,9 +1,12 @@
 """Rozmowy, strumień odpowiedzi modelu (mock procesu Code CLI), kanał WebSocket ze wznowieniem i zapas SSE."""
 
+import asyncio
 import json
 import unittest
 import uuid
+from unittest import mock
 
+from danaco_too import ws
 from pomocnik import Srodowisko, odbierz_do, wymagaj_bazy
 from starlette.websockets import WebSocketDisconnect
 
@@ -354,6 +357,60 @@ class TestZapasSSE(unittest.TestCase):
         stan = self.u.get("/api/stan").json()
         self.assertEqual(stan["lastSeq"], self.s.uslugi.hub.last_seq)
         self.assertGreaterEqual(stan["conversations"], 1)
+
+
+@wymagaj_bazy
+class TestSprzatanieStrumieni(unittest.TestCase):
+    """CORE-11 i CORE-16: błąd przed startem generatora SSE nie zostawia subskrybenta, a pętle nie zostawiają osieroconych zadań."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.s = Srodowisko(heartbeat_s=0.2).start()
+        cls.u = cls.s.urzadzenie()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.s.stop()
+
+    def _oczekujace_odbiory_kolejki(self) -> int:
+        def zlicz() -> int:
+            return sum(1 for z in asyncio.all_tasks() if not z.done() and "Queue.get" in repr(z.get_coro()))
+
+        return self.s.w_petli(zlicz)
+
+    def test_blad_migawki_sse_nie_zostawia_subskrybenta(self) -> None:
+        async def zepsuta(_uslugi):
+            raise RuntimeError("awaria migawki")
+
+        self.assertEqual(self.s.uslugi.hub.subscribers_count(), 0)
+        with mock.patch.object(ws, "migawka", zepsuta), self.assertRaises(RuntimeError):
+            self.u.get("/api/zdarzenia?last_event_id=1")  # luka wznowienia wymaga migawki, a tryb nie jest odczytem
+        self.assertEqual(self.s.uslugi.hub.subscribers_count(), 0, "subskrybent SSE został po błędzie migawki")
+
+    def test_tryb_odczytu_nie_subskrybuje(self) -> None:
+        przed = self.s.uslugi.hub.subscribers_count()
+        liczby: list[int] = []
+        oryginal = self.s.uslugi.hub.subscribe
+
+        def podgladaj(device_id):
+            liczby.append(1)
+            return oryginal(device_id)
+
+        with mock.patch.object(self.s.uslugi.hub, "subscribe", podgladaj):
+            self.assertEqual(self.u.get("/api/zdarzenia?tryb=odczyt").status_code, 200)
+        self.assertEqual((liczby, self.s.uslugi.hub.subscribers_count()), ([], przed))
+
+    def test_zamkniete_strumienie_nie_zostawiaja_osieroconych_odbiorow_z_kolejki(self) -> None:
+        przed = self._oczekujace_odbiory_kolejki()
+        telefon = self.s.urzadzenie("android")
+        strumien = telefon.sse_w_tle()
+        self.assertTrue(strumien.gotowy.wait(10))
+        with telefon.otworz_ws() as (gniazdo, _):
+            gniazdo.receive_json()  # heartbeat: pętle zapisu i czasu działają
+        self.s.odwolaj_jak_konsola(telefon.id)
+        self.assertTrue(strumien.koniec.wait(10))
+        self.s.czekaj(lambda: self.s.uslugi.hub.subscribers_count() == 0)
+        self.s.czekaj(lambda: self._oczekujace_odbiory_kolejki() == przed)
 
 
 if __name__ == "__main__":
