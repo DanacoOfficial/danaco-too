@@ -2,6 +2,8 @@
 // auth.challenge podpisane kluczem urządzenia, wznowienie lastEventId), SSE GET /api/zdarzenia jako zapas,
 // POST /api/rozmowy i /api/rozmowy/{id}/wiadomosci do wysyłki. Reduktory dymków z apps/web/src/core/rozmowa.ts.
 import type { ChatChunk, ChatEnd, Envelope } from '@danaco-too/contract';
+import { LicznikOdmowPodpisu, bladAutoryzacjiKanalu, reakcjaNaBlad } from '../../../web/src/core/klient.ts';
+import { przesuniecieZegara } from '../../../web/src/core/czas.ts';
 import { losowyId } from '../../../web/src/core/kodowanie.ts';
 import {
   czasKrotki, dodajWiadomoscUzytkownika, opoznieniePonowienMs, oznaczWyslana, pustaRozmowa, zHistorii, zakonczOdpowiedz,
@@ -9,6 +11,7 @@ import {
 } from '../../../web/src/core/rozmowa.ts';
 import { BladKanaluWs, uruchomKanalWs, type FabrykaGniazda } from '../../../web/src/core/ws.ts';
 import { BladRdzenia, type KlientRdzenia, type Tozsamosc } from './sesja.ts';
+import { TEKST } from '../../../web/src/tekst/pl.ts';
 import { adresKanaluWs } from './srodowisko.ts';
 
 export type StanPolaczenia = 'laczenie' | 'ok' | 'offline';
@@ -28,7 +31,7 @@ function czekaj(ms: number, sygnal: AbortSignal): Promise<void> {
 export interface ZdarzeniaSterownika {
   zmiana: () => void;
   blad: (tekst: string) => void;
-  /** Rdzeń nie zna urządzenia albo je odwołał — panel wraca do logowania. */
+  /** Rdzeń odwołał urządzenie (E_DEVICE_REVOKED / WS 4403) — panel wraca do logowania. Odmowa podpisu (401) tego nie wywołuje. */
   wylogowano: (powod: string) => void;
   /** Koniec odpowiedzi asystenta (chat.end) — tekst ostatniego dymka asystenta i powód zakończenia. */
   koniecOdpowiedzi?: (tekst: string, powod: string) => void;
@@ -45,23 +48,30 @@ export class SterownikRozmowy {
   private ostatniSeq: number | null = null;
   private aktywnosc = Date.now();
   private wsOdCzasu = 0;
+  private wCyklu = false;
   private bylaPrzerwa = false;
   private zegar: ReturnType<typeof setInterval> | null = null;
   private skrzynka: { id: string; tekst: string; rozmowaId: string }[] = [];
 
-  constructor(
-    private readonly klient: KlientRdzenia,
-    private readonly tozsamosc: Tozsamosc,
-    private readonly zdarzenia: ZdarzeniaSterownika,
-    private readonly fabrykaWs?: FabrykaGniazda,
-  ) {}
+  private readonly klient: KlientRdzenia;
+  private readonly tozsamosc: Tozsamosc;
+  private readonly zdarzenia: ZdarzeniaSterownika;
+  private readonly fabrykaWs: FabrykaGniazda | undefined;
+
+  constructor(klient: KlientRdzenia, tozsamosc: Tozsamosc, zdarzenia: ZdarzeniaSterownika, fabrykaWs?: FabrykaGniazda) {
+    this.klient = klient;
+    this.tozsamosc = tozsamosc;
+    this.zdarzenia = zdarzenia;
+    this.fabrykaWs = fabrykaWs;
+  }
 
   start(): void {
     this.zatrzymany = false;
     void this.wczytajOstatnia();
     void this.petla();
     this.zegar = setInterval(() => {
-      if (this.polaczenie === 'ok' && Date.now() - this.aktywnosc > OKNO_BEZ_AKTYWNOSCI_MS) this.sterowanie?.abort();
+      // Niezależnie od stanu „ok”: połączenie, które utknęło przed gotowością, też jest zrywane (poza oczekiwaniem na ponowienie).
+      if (this.wCyklu && Date.now() - this.aktywnosc > OKNO_BEZ_AKTYWNOSCI_MS) this.sterowanie?.abort();
     }, 10_000);
   }
 
@@ -95,10 +105,10 @@ export class SterownikRozmowy {
         );
         return;
       } catch (blad) {
-        if (blad instanceof BladKanaluWs && (blad.kod === 4401 || blad.kod === 4403)) {
-          throw new BladRdzenia(blad.kod === 4403 ? 'E_DEVICE_REVOKED' : 'E_UNAUTHORIZED', blad.message, 401);
-        }
-        if (!(blad instanceof BladKanaluWs) || !blad.przedGotowoscia) return;
+        if (!(blad instanceof BladKanaluWs)) return;
+        const autoryzacja = bladAutoryzacjiKanalu(blad);
+        if (autoryzacja) throw autoryzacja; // 4403 → odwołane; 4401 przed gotowością → odmowa podpisu (po gotowości: zwykłe rozłączenie)
+        if (!blad.przedGotowoscia) return;
         this.wsOdCzasu = Date.now() + PRZERWA_NA_WS_MS; // WebSocket niedostępny (np. pośrednik bez /ws) — zapas SSE
       }
     }
@@ -109,20 +119,29 @@ export class SterownikRozmowy {
 
   private async petla(): Promise<void> {
     let proba = 0;
+    const odmowy = new LicznikOdmowPodpisu();
     while (!this.zatrzymany) {
       const sterowanie = new AbortController();
       this.sterowanie = sterowanie;
       this.aktywnosc = Date.now();
+      const przesuniecieNaStarcie = przesuniecieZegara();
+      this.wCyklu = true;
       try {
-        await this.cykl(sterowanie, () => { proba = 0; this.aktywnosc = Date.now(); });
+        await this.cykl(sterowanie, () => { proba = 0; odmowy.reset(); this.aktywnosc = Date.now(); });
       } catch (blad) {
-        if (blad instanceof BladRdzenia && (blad.kod === 'E_DEVICE_REVOKED' || blad.status === 401)) {
+        const reakcja = reakcjaNaBlad(blad);
+        if (reakcja === 'odwolane') {
           this.stop();
-          this.zdarzenia.wylogowano(blad.kod === 'E_DEVICE_REVOKED'
-            ? 'To urządzenie zostało odwołane przez Danaco Official. Zaloguj się ponownie nowym kodem.'
-            : 'Rdzeń nie rozpoznaje tego urządzenia. Zaloguj się ponownie nowym kodem.');
+          this.zdarzenia.wylogowano('To urządzenie zostało odwołane przez Danaco Official. Zaloguj się ponownie nowym kodem.');
           return;
         }
+        if (reakcja === 'odmowa-podpisu') {
+          // 401 / 4401 nie wylogowuje: najczęściej to zegar urządzenia (klient poprawia go z nagłówka Date) albo uśpienie
+          // komputera. Ponawiamy z opóźnieniem; seria odmów przy skorygowanym zegarze kończy się tylko propozycją ponownego parowania.
+          if (odmowy.odmowa(przesuniecieZegara() !== przesuniecieNaStarcie)) this.zdarzenia.blad(TEKST.parowanie.proponujPonowneParowanie);
+        }
+      } finally {
+        this.wCyklu = false;
       }
       if (this.zatrzymany) return;
       this.ustawPolaczenie('offline');
@@ -180,7 +199,8 @@ export class SterownikRozmowy {
   }
 
   async otworz(id: string): Promise<void> {
-    const historia = await this.klient.historia(id);
+    const historia = await this.klient.historiaPelna(id);
+    this.porzucOsierocone();
     const niewyslane = this.rozmowa.rozmowaId === id ? this.rozmowa.dymki.filter((d) => d.rola === 'user' && (d.stan === 'blad' || d.stan === 'wysylanie')) : [];
     const z = zHistorii(id, historia.items);
     this.rozmowa = { ...z, dymki: [...z.dymki, ...niewyslane] };
@@ -189,6 +209,7 @@ export class SterownikRozmowy {
   }
 
   nowa(): void {
+    this.porzucOsierocone();
     this.rozmowa = pustaRozmowa;
     void this.zapamietaj(null);
     this.zdarzenia.zmiana();
@@ -204,6 +225,8 @@ export class SterownikRozmowy {
         const nowa = await this.klient.zalozRozmowe((tytul ?? czysty).slice(0, 60));
         this.rozmowa = { ...this.rozmowa, rozmowaId: nowa.conversationId };
         await this.zapamietaj(nowa.conversationId);
+        // Wcześniejsze, nieudane wpisy tej samej (pustej) rozmowy należą już do założonej rozmowy.
+        for (const w of this.skrzynka) if (!w.rozmowaId) w.rozmowaId = nowa.conversationId;
       } catch (blad) {
         this.rozmowa = oznaczWyslana(dodajWiadomoscUzytkownika(this.rozmowa, id, czysty, czasKrotki(new Date().toISOString())), id, false);
         this.skrzynka.push({ id, tekst: czysty, rozmowaId: '' });
@@ -218,6 +241,7 @@ export class SterownikRozmowy {
   }
 
   private async wyslijJedna(id: string, tekst: string, rozmowaId: string): Promise<boolean> {
+    if (!rozmowaId) return false; // nigdy nie wołamy API z pustym identyfikatorem rozmowy
     try {
       await this.klient.wyslij(rozmowaId, tekst, id);
       this.rozmowa = oznaczWyslana(this.rozmowa, id, true);
@@ -233,16 +257,33 @@ export class SterownikRozmowy {
     }
   }
 
+  /**
+   * Zakłada rozmowę dla wpisu skrzynki bez rozmowy i wiąże go z nią. Jeśli panel jest nadal w pustej rozmowie (do niej należy
+   * dymek wpisu), przejmuje ona założoną rozmowę. Nie używa bieżącej rozmowy — mogła się zmienić od porażki wysyłki.
+   */
+  private async zwiazZRozmowa(w: { id: string; tekst: string; rozmowaId: string }): Promise<string> {
+    const nowa = await this.klient.zalozRozmowe(w.tekst.slice(0, 60));
+    w.rozmowaId = nowa.conversationId;
+    if (!this.rozmowa.rozmowaId) {
+      this.rozmowa = { ...this.rozmowa, rozmowaId: nowa.conversationId };
+      await this.zapamietaj(nowa.conversationId);
+    }
+    return nowa.conversationId;
+  }
+
+  /** Porzuca wpisy skrzynki bez rozmowy (ich dymki żyły w pustej rozmowie, którą opuszczamy) i informuje o tym. */
+  private porzucOsierocone(): void {
+    const przed = this.skrzynka.length;
+    this.skrzynka = this.skrzynka.filter((w) => w.rozmowaId);
+    if (this.skrzynka.length < przed) this.zdarzenia.blad(TEKST.rozmowa.porzuconoNiewyslane);
+  }
+
   async ponowWiadomosc(id: string): Promise<void> {
     const w = this.skrzynka.find((x) => x.id === id);
     if (!w) return;
-    let rozmowaId = w.rozmowaId || this.rozmowa.rozmowaId;
+    let rozmowaId = w.rozmowaId;
     if (!rozmowaId) {
-      try {
-        rozmowaId = (await this.klient.zalozRozmowe(w.tekst.slice(0, 60))).conversationId;
-        this.rozmowa = { ...this.rozmowa, rozmowaId };
-        await this.zapamietaj(rozmowaId);
-      } catch (blad) { this.zglos(blad); return; }
+      try { rozmowaId = await this.zwiazZRozmowa(w); } catch (blad) { this.zglos(blad); return; }
     }
     this.rozmowa = { ...this.rozmowa, dymki: this.rozmowa.dymki.map((d) => (d.id === id ? { ...d, stan: 'wysylanie' } : d)) };
     this.zdarzenia.zmiana();
@@ -251,7 +292,12 @@ export class SterownikRozmowy {
 
   private async wyslijSkrzynke(): Promise<void> {
     for (const w of [...this.skrzynka]) {
-      if (!(await this.wyslijJedna(w.id, w.tekst, w.rozmowaId || this.rozmowa.rozmowaId || ''))) break;
+      if (!this.skrzynka.includes(w)) continue; // porzucony w trakcie wysyłki
+      let rozmowaId = w.rozmowaId;
+      if (!rozmowaId) {
+        try { rozmowaId = await this.zwiazZRozmowa(w); } catch (blad) { this.zglos(blad); continue; }
+      }
+      await this.wyslijJedna(w.id, w.tekst, rozmowaId); // błąd jednej pozycji nie wstrzymuje kolejnych
     }
   }
 
