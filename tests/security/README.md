@@ -9,8 +9,8 @@ Testy bezpieczeństwa SEC01–SEC13 (PC3 §T2.5) oraz uzupełniające (PC1 §C4)
 | `test_sec_urzadzenia.py` | SEC03 (odwołanie, WS ≤ 5 s), SEC05 (działania krytyczne), SEC06 (kod rejestracji, limit prób), SEC07 (integralność, powtórzenia), podszycie urządzenia, odwołany klucz, limit szybkości, fuzzing wejść |
 | `test_sec_audyt_logi.py` | SEC08 (łańcuch skrótów), audyt bez treści, redakcja sekretów, wyciek w dzienniku technicznym (prawdziwy proces) |
 | `test_sec_wytwory.py` | SEC04 (klucze i adresy wewnętrzne), SEC12 (sudo, klucze SSH) w źródłach i w rozpakowanych artefaktach (`DANACO_TOO_ARTEFAKTY`) |
-| `test_sec_manifesty.py` | uprawnienia Androida, CSP rozszerzenia (MV3), CSP i uprawnienia Tauri — włączają się po scaleniu C2–C4 |
-| `skany.sh` | SEC11: osv-scanner, trivy fs, semgrep, gitleaks (bramka: 0 krytycznych bez wyjątku w `sec11-wyjatki.txt`) |
+| `test_sec_manifesty.py` | uprawnienia Androida, CSP i uprawnienia rozszerzenia `apps/extension` (manifesty Chromium i Firefox z `zbudujManifest` przez `node`, ADR-3; przy `LADDER_RELEASE=1` brak `node` jest błędem, poza tym test się pomija), CSP i uprawnienia Tauri; regresja `tools/secret-scan.sh` (nazwy plików z polskimi znakami) |
+| `skany.sh` | SEC11: osv-scanner, trivy fs, semgrep, gitleaks (bramka: 0 krytycznych bez wyjątku w `sec11-wyjatki.txt`; brak pliku wyniku lub błąd odczytu raportu to błąd skanu; `SEC11_WYMAGAJ=1`, ustawiane przez `ladder release`, czyni błędem także brak narzędzia) |
 | `api_staging.sh` | SEC13 i TLS: testssl.sh, nagłówki, ZAP — wymaga adresu staging (T8-Q8) |
 
 SEC09 (klucz w sprzęcie) wymaga klienta (C2/C3): kryterium w `tests/e2e` (część urządzeniowa S01). Znane błędy rdzenia są oznaczone `@znany_blad("BLAD-C6-NN")`

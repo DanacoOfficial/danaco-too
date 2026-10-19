@@ -18,15 +18,16 @@ if [ "${1:-}" = "--tree" ]; then
   exit 0
 fi
 
-PLIKI="$(git diff --cached --name-only --diff-filter=ACMR -- . ':!tools/secret-patterns.txt')"
 STATUS=0
-while IFS= read -r plik; do
+# Lista plików rozdzielona znakiem NUL i bez cytowania ścieżek (core.quotepath=off): nazwy z polskimi znakami i spacjami nie giną.
+# Filtr dodanych wierszy odrzuca tylko nagłówek „+++ ”, a nie każdy wiersz zaczynający się od „++”.
+while IFS= read -r -d '' plik; do
   [ -n "$plik" ] || continue
-  if git diff --cached -U0 -- "$plik" | grep -E '^\+[^+]' | grep -qE -e "$WZORCE"; then
+  if git -c core.quotepath=off diff --cached -U0 -- "$plik" | grep -E '^\+' | grep -vE '^\+\+\+ ' | grep -qE -e "$WZORCE"; then
     echo "KONTROLA SEKRETÓW: wzorzec klucza/tokenu w dodawanych wierszach pliku: $plik" >&2
     STATUS=1
   fi
-done <<< "$PLIKI"
+done < <(git -c core.quotepath=off diff --cached --name-only -z --diff-filter=ACMR -- . ':!tools/secret-patterns.txt')
 
 if [ "$STATUS" -eq 0 ]; then
   echo "kontrola sekretów (indeks): 0 trafień"

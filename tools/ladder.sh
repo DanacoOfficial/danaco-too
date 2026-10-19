@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Drabina jakości Danaco Too (PC3 §T2.2).
-#   tools/ladder.sh fast   składnia, lint dostępnych języków, testy jednostkowe Pythona, świeżość kontraktu i tokenów
+#   tools/ladder.sh fast   składnia (wszystkie *.sh), lint, testy jednostkowe Pythona i TypeScript (node --test: apps/web, apps/extension),
+#                          zgodność tekstów interfejsu, świeżość kontraktu i tokenów
 #   tools/ladder.sh full   fast + testy integracyjne (mocki) + testy rdzenia na tymczasowym klastrze PostgreSQL 18
+#                          + testy klientów, gdy narzędzia działają: tsc/vitest Windows, cargo test, gradle test (brak = jawne pominięcie)
 #   tools/ladder.sh release  full + budżety rozmiaru, bezpieczeństwo (SEC01–SEC13), E2E rdzenia, wydajność rdzenia, zestawy platform
 #                            (emulator Androida, maszyna windows, rozszerzenie — gdy LADDER_ANDROID/LADDER_WINDOWS/LADDER_EXTENSION=1)
+#                            Na release brak narzędzia (node, ruff, cargo, gradle, skanery SEC11, pnpm) to błąd, nie pominięcie
+#                            (zmienne LADDER_RELEASE=1 i SEC11_WYMAGAJ=1 ustawia drabina).
 #                            Tylko na danaco-nexus (klaster próbny, programy skanujące); bramka C6 i C8 (PC3 §T2.2). Wyniki: artifacts/test-runs/release/<sha>-<krok>.log
 # Kod wyjścia: 0 = wszystko zielone, ≠ 0 = pierwszy nieudany krok.
 set -u
@@ -55,14 +59,45 @@ pokaz() { printf '\n== %s\n' "$1"; }
 ok() { printf '   [OK] %s\n' "$1"; KROKI_OK=$((KROKI_OK + 1)); }
 blad() { printf '   [BŁĄD] %s\n' "$1" >&2; printf 'ladder %s: PRZERWANO na kroku: %s\n' "$TRYB" "$1" >&2; exit 1; }
 info() { printf '   [POMINIĘTO] %s\n' "$1"; }
+# Brak narzędzia: na fast/full to jawne pominięcie, na release — błąd (bramka wydania nie może przechodzić bez narzędzia).
+brak_narzedzia() {
+  if [ "$TRYB" = release ]; then
+    blad "brak narzędzia wymaganego na poziomie release: $1"
+  else
+    info "$1"
+  fi
+}
 
 # --- 1. Składnia -------------------------------------------------------------
 pokaz "1. składnia"
-for plik in tools/*.sh .githooks/*; do
-  [ -f "$plik" ] || continue
+# Wszystkie śledzone skrypty *.sh (całe repozytorium, nie tylko tools/) oraz haki .githooks/* (JAK-09).
+SKRYPTY_POWLOKI=()
+while IFS= read -r -d '' plik; do
+  [ -f "$plik" ] && SKRYPTY_POWLOKI+=("$plik")
+done < <(git ls-files -z '*.sh' 2> /dev/null)
+if [ "${#SKRYPTY_POWLOKI[@]}" -eq 0 ]; then
+  # katalog bez metadanych gita (np. rozpakowane archiwum): lista z systemu plików
+  while IFS= read -r -d '' plik; do
+    SKRYPTY_POWLOKI+=("$plik")
+  done < <(find . \( -name node_modules -o -name target -o -name .venv -o -name .git \) -prune -o -name '*.sh' -type f -print0)
+fi
+for plik in .githooks/*; do
+  [ -f "$plik" ] && SKRYPTY_POWLOKI+=("$plik")
+done
+for plik in "${SKRYPTY_POWLOKI[@]}"; do
   bash -n "$plik" || blad "składnia powłoki: $plik"
 done
-ok "powłoka (bash -n)"
+ok "powłoka (bash -n, ${#SKRYPTY_POWLOKI[@]} plików)"
+if command -v shellcheck > /dev/null 2>&1; then
+  # shellcheck jest dodatkiem: ostrzeżenia to informacja, nie błąd (nie zatrzymują drabiny)
+  if shellcheck -x -S warning "${SKRYPTY_POWLOKI[@]}" > "$TMP/danaco-too-shellcheck.log" 2>&1; then
+    ok "powłoka (shellcheck)"
+  else
+    info "shellcheck zgłosił ostrzeżenia (nie blokują): $TMP/danaco-too-shellcheck.log"
+  fi
+else
+  info "shellcheck niedostępny — analiza statyczna skryptów powłoki"
+fi
 
 if command -v node > /dev/null 2>&1; then
   for plik in contracts/generate/*.mjs tools/*.mjs; do
@@ -71,7 +106,7 @@ if command -v node > /dev/null 2>&1; then
   done
   ok "JavaScript (node --check)"
 else
-  info "node niedostępny — składnia JavaScript"
+  brak_narzedzia "node niedostępny — składnia JavaScript"
 fi
 
 if [ -n "$PY" ] && [ -x "$PY" ]; then
@@ -97,11 +132,20 @@ fi
 
 # --- 2. Lint -----------------------------------------------------------------
 pokaz "2. lint"
-if command -v ruff > /dev/null 2>&1; then
-  ruff check --no-cache . || blad "ruff check"
-  ok "Python (ruff check)"
+# ruff: kolejno .venv repozytorium, moduł ruff w interpreterze ($PY -m ruff), na końcu ruff z PATH (JAK-02).
+RUFF=()
+if [ -x "$KORZEN/.venv/bin/ruff" ]; then
+  RUFF=("$KORZEN/.venv/bin/ruff")
+elif [ -n "$PY" ] && "$PY" -c 'import ruff' > /dev/null 2>&1; then
+  RUFF=("$PY" -m ruff)
+elif command -v ruff > /dev/null 2>&1; then
+  RUFF=(ruff)
+fi
+if [ "${#RUFF[@]}" -gt 0 ]; then
+  "${RUFF[@]}" check --no-cache . || blad "ruff check"
+  ok "Python (ruff check: ${RUFF[*]})"
 else
-  info "ruff niedostępny — lint Pythona"
+  brak_narzedzia "ruff niedostępny (.venv/bin/ruff, $PY -m ruff, PATH) — lint Pythona"
 fi
 info "Kotlin (ktlint/detekt), Rust (clippy), ESLint — narzędzia na nexusie, dodawane w fazach C2–C4"
 
@@ -109,6 +153,21 @@ info "Kotlin (ktlint/detekt), Rust (clippy), ESLint — narzędzia na nexusie, d
 pokaz "3. testy jednostkowe Pythona"
 uruchom_testy services/core/tests services/worker/tests tests/contract || blad "testy jednostkowe Pythona (rdzeń + worker + kontrakt)"
 ok "testy: services/core/tests, services/worker/tests, tests/contract"
+
+# --- 3b. Testy TypeScript uruchamiane przez node (bez instalacji zależności; node >= 22.18 usuwa typy sam) -------
+pokaz "3b. testy TypeScript (node --test) i zgodność tekstów"
+if command -v node > /dev/null 2>&1 && node -e 'process.exit(process.features.typescript ? 0 : 1)' > /dev/null 2>&1; then
+  node --test 'apps/web/tests/*.test.ts' > "$TMP/danaco-too-node-web.log" 2>&1 \
+    || { tail -n 40 "$TMP/danaco-too-node-web.log"; blad "testy klienta webowego (node --test apps/web/tests)"; }
+  ok "testy: apps/web/tests ($(grep -E '^# pass ' "$TMP/danaco-too-node-web.log" | tr -dc '0-9') przeszło)"
+  (cd apps/extension && node --test 'tests/unit/*.test.ts') > "$TMP/danaco-too-node-ext.log" 2>&1 \
+    || { tail -n 40 "$TMP/danaco-too-node-ext.log"; blad "testy jednostkowe rozszerzenia (apps/extension: node --test tests/unit)"; }
+  ok "testy: apps/extension/tests/unit ($(grep -E '^# pass ' "$TMP/danaco-too-node-ext.log" | tr -dc '0-9') przeszło)"
+  node apps/web/tools/eksport-tekstow.ts --sprawdz || blad "teksty interfejsu niezgodne z contracts/tekst-pl.json (node apps/web/tools/eksport-tekstow.ts)"
+  ok "teksty interfejsu zgodne z contracts/tekst-pl.json"
+else
+  brak_narzedzia "node (z obsługą TypeScript, >= 22.18) niedostępny — testy apps/web, apps/extension i eksport tekstów"
+fi
 
 # --- 4. Świeżość wytworów generatorów ----------------------------------------
 pokaz "4. świeżość kontraktu i tokenów"
@@ -134,6 +193,30 @@ if [ "$TRYB" = full ] || [ "$TRYB" = release ]; then
   else
     info "brak initdb albo zależności rdzenia (pytest, asyncpg, starlette) — krok wykonuje się na danaco-nexus"
   fi
+
+  # --- 6b. Testy klientów: Windows (TypeScript i Rust), biblioteki Kotlin (KON-06) --------------------------------
+  # Narzędzie „działa”, gdy da się je uruchomić w tym środowisku; na full brak to jawne pominięcie, na release — błąd.
+  pokaz "6b. testy klientów (tsc i vitest Windows, cargo test, gradle test)"
+  if [ -x apps/windows/node_modules/.bin/tsc ] && [ -x apps/windows/node_modules/.bin/vitest ]; then
+    (cd apps/windows && node_modules/.bin/tsc --noEmit && node_modules/.bin/vitest run) || blad "tsc/vitest klienta Windows (apps/windows)"
+    ok "testy: apps/windows (tsc --noEmit, vitest run)"
+  else
+    brak_narzedzia "tsc/vitest klienta Windows — brak apps/windows/node_modules (pnpm install w korzeniu)"
+  fi
+  # Tauri na Linuksie wymaga bibliotek systemowych WebKitGTK (pkg-config); bez nich cargo test nie zbuduje skrzynki
+  if command -v cargo > /dev/null 2>&1 && { [ "$(uname -s)" != Linux ] || pkg-config --exists webkit2gtk-4.1 2> /dev/null; }; then
+    cargo test --manifest-path apps/windows/src-tauri/Cargo.toml || blad "cargo test (apps/windows/src-tauri)"
+    ok "testy: apps/windows/src-tauri (cargo test)"
+  else
+    brak_narzedzia "cargo albo biblioteki systemowe Tauri (webkit2gtk-4.1) niedostępne — cargo test (apps/windows/src-tauri)"
+  fi
+  # Moduły Kotlin zależą od wtyczki Android Library, więc gradle wymaga Android SDK
+  if command -v gradle > /dev/null 2>&1 && { [ -n "${ANDROID_HOME:-}" ] || [ -n "${ANDROID_SDK_ROOT:-}" ]; }; then
+    (cd packages/kotlin && gradle --no-daemon -q test) || blad "gradle test (packages/kotlin)"
+    ok "testy: packages/kotlin (gradle test)"
+  else
+    brak_narzedzia "gradle albo Android SDK (ANDROID_HOME) niedostępne — gradle test (packages/kotlin)"
+  fi
 fi
 
 # --- 7–12. Bramka wydania (tylko release; PC3 §T2.2) ------------------------------
@@ -143,6 +226,8 @@ if [ "$TRYB" = release ]; then
   WYNIK_RELEASE="$KORZEN/artifacts/test-runs/release"
   mkdir -p "$WYNIK_RELEASE"
   # Wymagania wydania: klaster próbny i zależności rdzenia (tylko danaco-nexus) — ich brak to błąd, nie pominięcie.
+  # Bramka wydania nie przepuszcza pominięć: testy manifestów (node) i skany SEC11 traktują brak narzędzia jak błąd.
+  export LADDER_RELEASE=1 SEC11_WYMAGAJ=1
   command -v initdb > /dev/null 2>&1 || blad "release wymaga initdb (klaster próbny) — uruchom na danaco-nexus"
   "$PY" -c 'import pytest, asyncpg, starlette, httpx, websockets' > /dev/null 2>&1 \
     || blad "release wymaga pytest, asyncpg, starlette, httpx, websockets w $PY (tools/setup-venv.sh; uv pip install -r tests/performance/requirements.txt)"
@@ -155,15 +240,16 @@ if [ "$TRYB" = release ]; then
   }
 
   pokaz "7. budżety rozmiaru (APK ≤ 25 MB, NSIS ≤ 15 MB, ZIP ≤ 500 KB)"
-  krok_logowany rozmiary bash tests/performance/budzety_rozmiaru.sh || blad "budżety rozmiaru (tests/performance/budzety_rozmiaru.sh)"
+  krok_logowany rozmiary bash tests/performance/budzety_rozmiaru.sh --wymagaj || blad "budżety rozmiaru (tests/performance/budzety_rozmiaru.sh)"
   ok "budżety rozmiaru"
 
   pokaz "8. bezpieczeństwo: SEC01–SEC13 na klastrze próbnym"
   krok_logowany bezpieczenstwo-testy bash tools/klaster-testowy.sh "$PY" -m pytest -q -p no:cacheprovider \
     --junitxml="$WYNIK_RELEASE/$SHA-bezpieczenstwo.xml" tests/security || blad "testy bezpieczeństwa (tests/security)"
   ok "testy: tests/security (SEC01–SEC08, SEC10, SEC12 + manifesty)"
+  # PIPESTATUS w krok_logowany przekazuje kod skryptu; „ok SEC11” tylko przy kodzie 0 (błąd skanera = błąd kroku)
   krok_logowany bezpieczenstwo-skany bash tests/security/skany.sh "$WYNIK_RELEASE/$SHA-skany" || blad "skany SEC11 (tests/security/skany.sh)"
-  ok "SEC11: skany zależności i kodu, gitleaks"
+  ok "SEC11: skany zależności i kodu, sekrety w historii"
   if [ -n "${DANACO_TOO_STAGING_URL:-}" ]; then
     krok_logowany staging bash tests/security/api_staging.sh "$DANACO_TOO_STAGING_URL" "$WYNIK_RELEASE/$SHA-staging" \
       || blad "SEC13 i TLS na staging (tests/security/api_staging.sh)"
@@ -205,9 +291,26 @@ if [ "$TRYB" = release ]; then
     info "maszyna windows — LADDER_WINDOWS=1 po scaleniu C3 (budowa, WebDriver, start, aktualizacja)"
   fi
   if [ "${LADDER_EXTENSION:-0}" = 1 ]; then
-    krok_logowany rozszerzenie env DANACO_TOO_E2E_EXTENSION=1 bash tools/klaster-testowy.sh "$PY" -m pytest -q -p no:cacheprovider tests/e2e \
-      || blad "zestaw rozszerzenia (tests/e2e z DANACO_TOO_E2E_EXTENSION=1)"
-    ok "rozszerzenie: przepływy E2E"
+    # Zestaw Playwright rozszerzenia (apps/extension/tests/e2e) na atrapie rdzenia; wynik junit — każde pominięcie to błąd (KON-07),
+    # bo pominięty test rozszerzenia oznacza, że przepływ nie został sprawdzony.
+    command -v pnpm > /dev/null 2>&1 || blad "release z LADDER_EXTENSION=1 wymaga pnpm"
+    JUNIT_ROZSZERZENIE="$WYNIK_RELEASE/$SHA-rozszerzenie.xml"
+    rm -f "$JUNIT_ROZSZERZENIE"
+    krok_logowany rozszerzenie bash -c 'pnpm --dir apps/extension install --frozen-lockfile \
+      && pnpm --dir apps/extension run build:e2e \
+      && PLAYWRIGHT_JUNIT_OUTPUT_FILE="$1" pnpm --dir apps/extension run e2e --reporter=list,junit' _ "$JUNIT_ROZSZERZENIE" \
+      || blad "zestaw rozszerzenia (pnpm --dir apps/extension run build:e2e && run e2e)"
+    [ -s "$JUNIT_ROZSZERZENIE" ] || blad "brak wyniku junit zestawu rozszerzenia: $JUNIT_ROZSZERZENIE"
+    POMINIETE="$("$PY" - "$JUNIT_ROZSZERZENIE" << 'KONIEC'
+import sys
+import xml.etree.ElementTree as ET
+
+korzen = ET.parse(sys.argv[1]).getroot()
+print(sum(1 for _ in korzen.iter("skipped")))
+KONIEC
+)" || blad "nie udało się odczytać wyniku junit: $JUNIT_ROZSZERZENIE"
+    [ "$POMINIETE" = 0 ] || blad "zestaw rozszerzenia: pominięte testy ($POMINIETE) w $JUNIT_ROZSZERZENIE"
+    ok "rozszerzenie: przepływy E2E (Playwright, 0 pominiętych)"
   else
     info "rozszerzenie — LADDER_EXTENSION=1 po scaleniu C4 (Playwright, nakładka, CSP)"
   fi
