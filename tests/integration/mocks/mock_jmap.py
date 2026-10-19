@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import itertools
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -27,6 +28,9 @@ class AtrapaJmap:
         self.wyslane: dict[str, list[dict[str, Any]]] = {u: [] for u in konta}
         self.zapytania: list[tuple[str, str]] = []  # (użytkownik, metoda) — do sprawdzeń w testach
         self.niedostepna: set[str] = set()
+        # awarie wysyłki do testów ponowień: ile kolejnych wywołań ma się nie powieść
+        self.utrata_odpowiedzi_wysylki = 0  # serwer przyjął i zgłosił wiadomość, ale odpowiedź nie dotarła (timeout klienta)
+        self.odrzuc_zgloszenie = 0  # Email/set się udał, EmailSubmission/set zwraca notCreated (wiadomość zostaje szkicem)
         self.app = Starlette(routes=[
             Route("/.well-known/jmap", self._sesja, methods=["GET"]),
             Route("/jmap/", self._api, methods=["POST"]),
@@ -38,8 +42,10 @@ class AtrapaJmap:
     # --- dane -------------------------------------------------------------------------------------------------
 
     def dodaj_wiadomosc(self, uzytkownik: str, *, nadawca: str, temat: str, tresc: str, nazwa: str = "", id_: str | None = None,
-                        watek: str | None = None, odebrano: str = "2026-10-14T08:00:00Z", przeczytana: bool = False,
+                        watek: str | None = None, odebrano: str | None = None, przeczytana: bool = False,
                         list_unsubscribe: str = "") -> str:  # fmt: skip
+        if odebrano is None:  # domyślnie świeża wiadomość (retencja treści osób trzecich pomija stare)
+            odebrano = (datetime.now(UTC) - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         identyfikator = id_ or f"m{next(ODPOWIEDZ_ID)}"
         self.poczta[uzytkownik][identyfikator] = {
             "id": identyfikator, "threadId": watek or f"t-{identyfikator}", "messageId": [f"<{identyfikator}@zrodlo.test>"],
@@ -75,10 +81,15 @@ class AtrapaJmap:
         if uzytkownik is None:
             return JSONResponse({"type": "unauthorized"}, status_code=401)
         wynik: list[list[Any]] = []
+        zgloszono = False
         for nazwa, argumenty, id_wywolania in (await request.json())["methodCalls"]:
             self.zapytania.append((uzytkownik, nazwa))
             argumenty = self._rozwin_odwolania(argumenty, wynik)
             wynik.append([nazwa, getattr(self, "_" + nazwa.replace("/", "_"))(uzytkownik, argumenty), id_wywolania])
+            zgloszono = zgloszono or (nazwa == "EmailSubmission/set" and bool(wynik[-1][1].get("created")))
+        if zgloszono and self.utrata_odpowiedzi_wysylki > 0:
+            self.utrata_odpowiedzi_wysylki -= 1
+            raise httpx.ReadTimeout("odpowiedź serwera nie dotarła")  # skutek (wysłana wiadomość) zostaje po stronie serwera
         return JSONResponse({"methodResponses": wynik})
 
     @staticmethod
@@ -101,13 +112,21 @@ class AtrapaJmap:
         return wynik
 
     def _Mailbox_query(self, u: str, a: dict[str, Any]) -> dict[str, Any]:
-        return {"ids": [{"inbox": "mb-inbox", "drafts": "mb-drafts"}[a["filter"]["role"]]]}
+        return {"ids": [{"inbox": "mb-inbox", "drafts": "mb-drafts", "sent": "mb-sent"}[a["filter"]["role"]]]}
 
     def _Email_query(self, u: str, a: dict[str, Any]) -> dict[str, Any]:
         filtr = a.get("filter", {})
-        wiadomosci = [m for m in self.poczta[u].values() if filtr.get("inMailbox") in m["mailboxIds"]]
+        wiadomosci = list(self.poczta[u].values())
+        if filtr.get("inMailbox"):
+            wiadomosci = [m for m in wiadomosci if filtr["inMailbox"] in m["mailboxIds"]]
         if filtr.get("notKeyword"):
             wiadomosci = [m for m in wiadomosci if filtr["notKeyword"] not in m["keywords"]]
+        if filtr.get("header"):  # ["Message-ID", wartość]: dopasowanie po identyfikatorze (bez nawiasów ostrych)
+            nazwa, *wartosc = filtr["header"]
+            if nazwa.lower() != "message-id":
+                raise ValueError(f"atrapa obsługuje tylko filtr nagłówka Message-ID, nie {nazwa}")
+            szukany = (wartosc[0] if wartosc else "").strip("<>")
+            wiadomosci = [m for m in wiadomosci if szukany in [i.strip("<>") for i in m.get("messageId") or []]]
         wiadomosci.sort(key=lambda m: m["receivedAt"], reverse=True)
         return {"ids": [m["id"] for m in wiadomosci[: a.get("limit", 50)]]}
 
@@ -134,11 +153,25 @@ class AtrapaJmap:
         return {"created": utworzono}
 
     def _EmailSubmission_set(self, u: str, a: dict[str, Any]) -> dict[str, Any]:
+        if self.odrzuc_zgloszenie > 0:
+            self.odrzuc_zgloszenie -= 1
+            return {"created": None, "notCreated": {k: {"type": "forbidden"} for k in (a.get("create") or {})}}
         utworzono = {}
         for klucz, dane in (a.get("create") or {}).items():
             identyfikator = dane["emailId"]
             if identyfikator.startswith("#"):
                 identyfikator = self._ostatnio_utworzone[identyfikator[1:]]["id"]
             self.wyslane[u].append(self.poczta[u][identyfikator])
-            utworzono[klucz] = {"id": f"sub-{identyfikator}"}
+            utworzono[klucz] = {"id": f"sub-{identyfikator}", "emailId": identyfikator}
+        # onSuccessUpdateEmail: zmiany wiadomości po zgłoszeniu (np. zdjęcie $draft); serwer przenosi ją też do „Wysłane”
+        for odwolanie, zmiany in (a.get("onSuccessUpdateEmail") or {}).items():
+            if odwolanie.startswith("#") and odwolanie[1:] in utworzono:
+                wiadomosc = self.poczta[u][utworzono[odwolanie[1:]]["emailId"]]
+                for sciezka, wartosc in zmiany.items():
+                    slowo = sciezka.split("/", 1)[1]
+                    if wartosc is None:
+                        wiadomosc["keywords"].pop(slowo, None)
+                    else:
+                        wiadomosc["keywords"][slowo] = wartosc
+                wiadomosc["mailboxIds"] = {"mb-sent": True}
         return {"created": utworzono}

@@ -183,8 +183,26 @@ class JmapClient:
         konto, _ = await self._konto()
         await self.wywolaj([["Email/set", {"accountId": konto, "update": {message_id: {"keywords/$seen": True}}}, "s"]])
 
-    async def send(self, to: list[str], subject: str, body: str, *, in_reply_to: str = "", references: list[str] | None = None) -> str:
-        """Tworzy wiadomość i składa ją do wysłania (EmailSubmission); zwraca identyfikator wiadomości."""
+    async def find_sent(self, message_id_header: str) -> str | None:
+        """Identyfikator wysłanej wiadomości o danym Message-ID (w dowolnej skrzynce, bez słowa `$draft`) albo None.
+
+        Służy do sprawdzenia, czy ponowienie po błędzie transportu nie wyśle odpowiedzi drugi raz: zgłoszona wiadomość
+        traci `$draft` (onSuccessUpdateEmail w `send`), a sam szkic bez zgłoszenia go zachowuje.
+        """
+        konto, _ = await self._konto()
+        wynik = await self.wywolaj([["Email/query", {
+            "accountId": konto, "filter": {"header": ["Message-ID", message_id_header.strip("<>")], "notKeyword": "$draft"},
+            "limit": 1,
+        }, "q"]])  # fmt: skip
+        identyfikatory = wynik["q"].get("ids") or []
+        return str(identyfikatory[0]) if identyfikatory else None
+
+    async def send(self, to: list[str], subject: str, body: str, *, in_reply_to: str = "", references: list[str] | None = None,
+                   message_id: str = "") -> str:  # fmt: skip
+        """Tworzy wiadomość i składa ją do wysłania (EmailSubmission); zwraca identyfikator wiadomości.
+
+        `message_id` (np. `<uuid@domena>`) ustawia nagłówek Message-ID, po którym `find_sent` rozpozna wysłaną wiadomość.
+        """
         konto, _ = await self._konto()
         szkice = await self._skrzynka("drafts")
         tozsamosci = await self.wywolaj([["Identity/get", {"accountId": konto}, "i"]])
@@ -197,6 +215,8 @@ class JmapClient:
             "to": [{"email": a} for a in to], "subject": subject,
             "textBody": [{"partId": "t", "type": "text/plain"}], "bodyValues": {"t": {"value": body}},
         }  # fmt: skip
+        if message_id:
+            wiadomosc["messageId"] = [message_id.strip("<>")]
         if in_reply_to:
             wiadomosc["inReplyTo"] = [in_reply_to]
             wiadomosc["references"] = [*(references or []), in_reply_to]
