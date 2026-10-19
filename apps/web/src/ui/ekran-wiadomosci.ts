@@ -1,6 +1,7 @@
 // Wiadomości (makieta too-06): poczta z poziomem autonomii, podsumowanie, projekt odpowiedzi i zatwierdzenie.
 // API rdzenia: GET /api/poczta, POST /api/poczta/odswiez, GET /api/poczta/szkice, POST /api/poczta/{id}/szkic, POST /api/kolejka/{id}/zatwierdz|odrzuc, GET /api/autonomia.
 import type { AutonomyList, MailDraftInfo, MailMessageInfo } from '@danaco-too/contract';
+import { BladRdzenia } from '../core/klient.ts';
 import { t, TEKST } from '../tekst/pl.ts';
 import { czasWzgledny, esc, ikona, inicjaly, plakietka, stanPusty, stanSzkieletu, type RodzajPlakietki } from './html.ts';
 import { blokSzczegolow, komunikatZBledu, tytulZBledu } from './tekst-html.ts';
@@ -28,6 +29,34 @@ export function poziomKategorii(autonomia: AutonomyList | null, kategoria: strin
   return u ? Math.min(u.level, u.lockedMaxLevel) : autonomia.defaultLevel;
 }
 
+/** Licznik generacji żądań: odpowiedź starsza niż ostatnio rozpoczęte żądanie jest odrzucana po `await`. */
+export function licznikGeneracji(): { nastepna(): number; aktualna(g: number): boolean } {
+  let g = 0;
+  return { nastepna: () => ++g, aktualna: (n) => n === g };
+}
+
+export type WynikZadania = { wynik: 'ok' } | { wynik: 'konflikt' } | { wynik: 'blad'; blad: unknown } | { wynik: 'pominieto' };
+
+/**
+ * Zatwierdzenie lub odrzucenie zadania z kolejki: do końca żądania zadanie jest w `wToku` (przyciski dostają disabled
+ * i aria-busy przy każdym rysowaniu), drugie kliknięcie jest pomijane. E_CONFLICT (ktoś już rozstrzygnął) to nie błąd
+ * dla użytkownika — wynik „konflikt” oznacza odświeżenie listy bez komunikatu o błędzie.
+ */
+export async function wykonajZadanieKolejki(wToku: Set<number>, job: number, zadanie: () => Promise<unknown>, odswiez: () => void): Promise<WynikZadania> {
+  if (wToku.has(job)) return { wynik: 'pominieto' };
+  wToku.add(job);
+  odswiez();
+  try {
+    await zadanie();
+    return { wynik: 'ok' };
+  } catch (blad) {
+    return blad instanceof BladRdzenia && blad.kod === 'E_CONFLICT' ? { wynik: 'konflikt' } : { wynik: 'blad', blad };
+  } finally {
+    wToku.delete(job);
+    odswiez();
+  }
+}
+
 function gradient(nazwa: string): string {
   let h = 0;
   for (const z of nazwa) h = (h * 31 + z.charCodeAt(0)) >>> 0;
@@ -47,6 +76,10 @@ function wierszWiadomosci(m: MailMessageInfo, poziom: number, wybrana: boolean):
     <span class="app-wiad__tresc"><span class="app-wiad__nadawca"><span class="app-ucinaj">${esc(nadawca)}</span><span>${esc(czasWzgledny(m.receivedAt))}</span></span>
       <span class="app-wiad__temat">${esc(m.subject || T.bezTematu)}</span>
       ${dane ? plakietka('blad', T.zablokowana) : plakietkaPoziomu(poziom)}${m.unread ? ' ' + plakietka('decyzja', T.nowa, true) : ''}</span></button>`;
+}
+
+function atrybutyZajetosci(zajety: boolean): string {
+  return zajety ? ' disabled aria-busy="true"' : '';
 }
 
 function opisStanuSzkicu(s: string): { tekst: string; rodzaj: RodzajPlakietki } {
@@ -88,6 +121,8 @@ export function montujWiadomosci(aplikacja: Aplikacja, korzen: HTMLElement): () 
   let nieprzeczytane = false;
   let wybranaId: number | null = null;
   let pracuje = false;
+  const wToku = new Set<number>(); // zadania kolejki z trwającym zatwierdzeniem lub odrzuceniem
+  const generacja = licznikGeneracji();
 
   const pelne = (): boolean => aplikacja.tozsamosc?.poziom === 'full';
 
@@ -119,8 +154,8 @@ export function montujWiadomosci(aplikacja: Aplikacja, korzen: HTMLElement): () 
       const s = opisStanuSzkicu(szkic.state);
       szkicHtml = `<div class="app-rzad app-rzad--rozpiete"><span class="too-nadtytul">${esc(T.szkicNaglowek)}</span>${plakietka(s.rodzaj, s.tekst)}</div>
         <div class="app-projekt" id="projekt">${esc(szkic.body || '')}</div>
-        ${szkic.state === 'pending_approval' && szkic.jobId !== undefined ? `<div class="app-przyciski"><button class="too-btn too-btn--glowny too-btn--maly" type="button" data-akcja="wyslij" data-job="${szkic.jobId}">${ikona('wyslij', true)}${esc(T.wyslij)}</button><button class="too-btn too-btn--cichy too-btn--maly" type="button" data-akcja="odrzuc" data-job="${szkic.jobId}">${esc(T.odrzuc)}</button></div>` : ''}
-        ${szkic.state === 'scheduled' && szkic.jobId !== undefined ? `<div class="app-kolejka" role="status">${ikona('pauza')}<div style="flex:1"><div class="too-lista__tytul">${esc(T.wKolejce)}</div><div class="too-lista__opis">${esc(T.wKolejceOpis)}</div></div><button class="too-btn too-btn--wtorny too-btn--maly" type="button" data-akcja="odrzuc" data-job="${szkic.jobId}">${esc(TEKST.ogolne.cofnij)}</button></div>` : ''}
+        ${szkic.state === 'pending_approval' && szkic.jobId !== undefined ? `<div class="app-przyciski"><button class="too-btn too-btn--glowny too-btn--maly" type="button" data-akcja="wyslij" data-job="${szkic.jobId}"${atrybutyZajetosci(wToku.has(szkic.jobId))}>${ikona('wyslij', true)}${esc(T.wyslij)}</button><button class="too-btn too-btn--cichy too-btn--maly" type="button" data-akcja="odrzuc" data-job="${szkic.jobId}"${atrybutyZajetosci(wToku.has(szkic.jobId))}>${esc(T.odrzuc)}</button></div>` : ''}
+        ${szkic.state === 'scheduled' && szkic.jobId !== undefined ? `<div class="app-kolejka" role="status">${ikona('pauza')}<div style="flex:1"><div class="too-lista__tytul">${esc(T.wKolejce)}</div><div class="too-lista__opis">${esc(T.wKolejceOpis)}</div></div><button class="too-btn too-btn--wtorny too-btn--maly" type="button" data-akcja="odrzuc" data-job="${szkic.jobId}"${atrybutyZajetosci(wToku.has(szkic.jobId))}>${esc(TEKST.ogolne.cofnij)}</button></div>` : ''}
         <p class="app-meta">${esc(T.podpisInfo)}</p>`;
     } else {
       szkicHtml = `<div class="app-rzad app-rzad--rozpiete"><span class="too-nadtytul">${esc(T.szkicNaglowek)}</span></div>
@@ -139,6 +174,7 @@ export function montujWiadomosci(aplikacja: Aplikacja, korzen: HTMLElement): () 
   }
 
   async function wczytaj(): Promise<void> {
+    const g = generacja.nastepna();
     lista.setAttribute('aria-busy', 'true');
     lista.innerHTML = stanSzkieletu();
     try {
@@ -147,14 +183,14 @@ export function montujWiadomosci(aplikacja: Aplikacja, korzen: HTMLElement): () 
         aplikacja.klient.szkicePoczty().catch(() => ({ items: [] as MailDraftInfo[] })),
         autonomia ? Promise.resolve(autonomia) : aplikacja.klient.autonomia().catch(() => null),
       ]);
-      if (!aktywny) return;
+      if (!aktywny || !generacja.aktualna(g)) return; // starsza odpowiedź (np. po zmianie filtra) nie nadpisuje nowszej
       wiadomosci = p.items; szkice = s.items; autonomia = a;
       if (wybranaId !== null && !wiadomosci.some((m) => m.id === wybranaId)) wybranaId = null;
       rysujListe();
       pojawienieListy(lista.querySelector('.app-stos'));
       rysujSzczegol();
     } catch (blad) {
-      if (!aktywny) return;
+      if (!aktywny || !generacja.aktualna(g)) return;
       lista.innerHTML = komunikatZBledu(blad, T.blad, 'ponow');
       lista.setAttribute('aria-busy', 'false');
     }
@@ -199,11 +235,16 @@ export function montujWiadomosci(aplikacja: Aplikacja, korzen: HTMLElement): () 
         break;
       }
       case 'wyslij':
-        void aplikacja.klient.zatwierdzZadanie(job).then(() => { aplikacja.toast(T.zatwierdzono); return wczytaj(); }).catch((e) => blad(e, T.zatwierdzBlad));
+      case 'odrzuc': {
+        const zatwierdz = akcja === 'wyslij';
+        void wykonajZadanieKolejki(wToku, job, () => (zatwierdz ? aplikacja.klient.zatwierdzZadanie(job) : aplikacja.klient.odrzucZadanie(job)), () => { if (aktywny) rysujSzczegol(); }).then((w) => {
+          if (!aktywny || w.wynik === 'pominieto') return;
+          if (w.wynik === 'ok') aplikacja.toast(zatwierdz ? T.zatwierdzono : T.odrzucono);
+          else if (w.wynik === 'blad') { blad(w.blad, zatwierdz ? T.zatwierdzBlad : T.odrzucBlad); return; }
+          return wczytaj(); // także po E_CONFLICT: ktoś już rozstrzygnął — lista się odświeża, bez komunikatu o błędzie
+        });
         break;
-      case 'odrzuc':
-        void aplikacja.klient.odrzucZadanie(job).then(() => { aplikacja.toast(T.odrzucono); return wczytaj(); }).catch((e) => blad(e, T.odrzucBlad));
-        break;
+      }
       default: break;
     }
   });

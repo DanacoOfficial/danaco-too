@@ -88,3 +88,60 @@ test('opisy stanów i sygnał skrótu', () => {
   assert.equal(sygnalAktualny(1_000, 20_000), false);
   assert.equal(sygnalAktualny('x', 1_000), false);
 });
+
+// --- SterownikGlosu: błąd startu nagrywarki zwalnia mikrofon (CLI-06) ---
+
+function atrapaMikrofonu(getUserMedia: () => Promise<unknown>): () => void {
+  const stare = { nav: Object.getOwnPropertyDescriptor(globalThis, 'navigator'), mr: Object.getOwnPropertyDescriptor(globalThis, 'MediaRecorder') };
+  Object.defineProperty(globalThis, 'navigator', { value: { mediaDevices: { getUserMedia }, permissions: { query: async () => ({ state: 'granted' }) } }, configurable: true, writable: true });
+  class MR {
+    static isTypeSupported(): boolean { return true; }
+    constructor() { throw new DOMException('Nieobsługiwane', 'NotSupportedError'); }
+  }
+  Object.defineProperty(globalThis, 'MediaRecorder', { value: MR, configurable: true, writable: true });
+  return () => {
+    if (stare.nav) Object.defineProperty(globalThis, 'navigator', stare.nav); else delete (globalThis as Record<string, unknown>)['navigator'];
+    if (stare.mr) Object.defineProperty(globalThis, 'MediaRecorder', stare.mr); else delete (globalThis as Record<string, unknown>)['MediaRecorder'];
+  };
+}
+
+test('SterownikGlosu.start: błąd po otwarciu strumienia wywołuje anuluj nagrywarki i zwalnia mikrofon', async () => {
+  const { SterownikGlosu } = await import('../../src/lib/glos.ts');
+  const sciezka = { zatrzymana: false, stop() { this.zatrzymana = true; } };
+  const przywroc = atrapaMikrofonu(async () => ({ getTracks: () => [sciezka] }));
+  try {
+    const bledy: unknown[] = [];
+    const stany: string[] = [];
+    const g = new SterownikGlosu({} as never, {} as never, {
+      stan: (s) => stany.push(s), blad: (k) => bledy.push(k), wyslij: async () => true, otworzKarteZgody: () => undefined,
+    });
+    await g.start();
+    assert.equal(sciezka.zatrzymana, true, 'ścieżki strumienia zatrzymane');
+    assert.equal(g.stan, 'bezczynny');
+    assert.equal(bledy.length, 1, 'użytkownik dostaje komunikat o błędzie');
+  } finally {
+    przywroc();
+  }
+});
+
+test('SterownikGlosu: anulowanie w trakcie prośby o zgodę nie zgłasza błędu i zwalnia mikrofon', async () => {
+  const { SterownikGlosu } = await import('../../src/lib/glos.ts');
+  const sciezka = { zatrzymana: false, stop() { this.zatrzymana = true; } };
+  let dostarcz!: () => void;
+  const przywroc = atrapaMikrofonu(() => new Promise((ok) => { dostarcz = () => ok({ getTracks: () => [sciezka] }); }));
+  try {
+    const bledy: unknown[] = [];
+    const g = new SterownikGlosu({} as never, {} as never, {
+      stan: () => undefined, blad: (k) => bledy.push(k), wyslij: async () => true, otworzKarteZgody: () => undefined,
+    });
+    const start = g.start();
+    g.anuluj();
+    dostarcz();
+    await start;
+    assert.equal(sciezka.zatrzymana, true);
+    assert.equal(bledy.length, 0, 'anulowanie przez użytkownika to nie błąd mikrofonu');
+    assert.equal(g.stan, 'bezczynny');
+  } finally {
+    przywroc();
+  }
+});

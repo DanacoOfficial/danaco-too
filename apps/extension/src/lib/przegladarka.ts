@@ -34,13 +34,17 @@ export function otworzPanel(oknoId?: number): Promise<void> {
   return Promise.resolve();
 }
 
-/** Aktywna karta okna (w kompilacji E2E — karta wskazana przez test, bo panel jest wtedy zwykłą kartą). */
-export async function aktywnaKarta(): Promise<chrome.tabs.Tab | undefined> {
+/**
+ * Aktywna karta okna przeglądarki. `oknoId` jest wymagane w oknie odłączonym: tam „ostatnio aktywne okno” to samo okno
+ * panelu, więc bez identyfikatora zapytanie trafiłoby w kartę rozszerzenia, a nie w stronę użytkownika.
+ * W kompilacji E2E karta wskazana przez test (panel jest wtedy zwykłą kartą) — haczyk wyłącznie dla testów.
+ */
+export async function aktywnaKarta(oknoId?: number): Promise<chrome.tabs.Tab | undefined> {
   if (E2E) {
     const cel = (await chrome.storage.session.get('e2eKartaDocelowa'))['e2eKartaDocelowa'];
     if (typeof cel === 'number') return chrome.tabs.get(cel);
   }
-  const [karta] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  const [karta] = await chrome.tabs.query(oknoId === undefined ? { active: true, lastFocusedWindow: true } : { active: true, windowId: oknoId });
   return karta;
 }
 
