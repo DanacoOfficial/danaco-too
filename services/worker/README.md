@@ -10,10 +10,29 @@ składa demona: obsługi domyślne (`retention.run`) + obsługi integracji (`dan
 |---|---|
 | `ExecStart` | `<venv>/bin/python -m danaco_too_worker` (to samo co `danaco-too-worker`) |
 | `EnvironmentFile` | `environment.env` (`DANACO_TOO_PG_*`, `DANACO_TOO_*`) oraz `mail.env` (hasła aplikacji skrzynek JMAP) — wartości sekretów tylko tam |
-| Zatrzymanie | `SIGTERM`/`SIGINT` → pętle są anulowane, pula zamykana, kod wyjścia `0`; zadanie w toku trafia po `reclaim_stale` z powrotem do kolejki |
-| Kody wyjścia | `0` zatrzymanie łagodne · `1` brak konfiguracji bazy · inne = awaria (`Restart=on-failure`) |
+| Zatrzymanie | `SIGTERM`/`SIGINT` → worker nie pobiera nowych zadań i czeka na bieżące najwyżej 30 s; niedokończone zadanie jest przerywane i zwalniane przez `fail` (ponowienie, `last_error='przerwane'`), planista jest anulowany od razu, pula zamykana, kod wyjścia `0` |
+| `TimeoutStopSec` | ≥ 40 s (30 s czekania na zadanie + zamknięcie puli); jednostki są w `danaco-config`, poza tym repozytorium |
+| Kody wyjścia | `0` zatrzymanie łagodne · `1` brak konfiguracji bazy albo awaria zadania roboczego (worker/planista zakończył się sam, np. po utracie połączenia z bazą) · inne = awaria (`Restart=on-failure`) |
 | Dziennik | JSON na stdout (`danaco_too.dziennik`), bez treści wiadomości i bez sekretów |
 | `Restart` | `on-failure`, `RestartSec=5` |
+
+## Jeden proces workera
+
+Produkcyjnie działa dokładnie jeden proces `danaco_too_worker` (obsługi domyślne + integracje + planista). `python -m danaco_too.worker`
+rejestruje tylko `retention.run` i `memory.review` i służy do diagnostyki. Uruchomienie go równolegle z demonem powoduje, że oba procesy
+pobierają te same rodzaje zadań (rodzaje się nakładają), a obsługi integracji istnieją tylko w demonie — nie łączyć ich na jednym serwerze.
+
+## Awarie i dzierżawa zadań
+
+- Jeśli worker albo planista zakończy się przed sygnałem zatrzymania (np. `PostgresConnectionError` w `claim`), demon zatrzymuje drugie zadanie,
+  loguje klasę błędu (bez treści) i kończy proces kodem `1`; systemd (`Restart=on-failure`) uruchamia go ponownie.
+- Zadanie `running` ma dzierżawę (`locked_by`, `locked_at`). Worker odświeża `locked_at` co 60 s; `reclaim_stale` odbiera zadania bez odświeżenia
+  przez 600 s. `complete` i `fail` sprawdzają własność dzierżawy i numer próby, więc spóźniony worker nie nadpisze zadania przejętego przez inny.
+- `mail.send` jest odporne na ponowienie: szkic dostaje `sending_started_at` i własny `Message-ID`; po błędzie (np. timeout) ponowienie najpierw
+  szuka w JMAP wiadomości o tym `Message-ID` i oznacza szkic `sent` bez ponownej wysyłki. Błąd w ostatniej próbie oznacza szkic `failed`.
+- `mail.sync` pomija wiadomości starsze niż `retention_third_party_content_days`, a `integrations.cleanup` nie kasuje wiadomości z otwartym szkicem
+  (`pending_approval`, `scheduled`).
+- Planista przy starcie i raz na dobę wywołuje `zaplanuj_przeglad`, więc urwany łańcuch `memory.review` odtwarza się sam.
 
 ## Rodzaje zadań
 

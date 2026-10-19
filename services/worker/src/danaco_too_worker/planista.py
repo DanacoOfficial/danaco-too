@@ -8,10 +8,12 @@ import logging
 
 from danaco_too.errors import ApiError
 from danaco_too.integrations.settings import IntegrationsConfig
+from danaco_too.memory_review import zaplanuj_przeglad
 from danaco_too.queue import JobQueue
 
 dziennik = logging.getLogger("danaco_too_worker.planista")
 DOBA_S = 86400
+KROK_MIN_S = 1.0  # najkrótszy odstęp między obiegami pętli planisty
 
 
 async def zaplanuj_raz(kolejka: JobQueue, ustawienia: IntegrationsConfig, *, z_kalendarzem: bool, sprzatanie: bool) -> list[str]:
@@ -34,7 +36,8 @@ async def zaplanuj_raz(kolejka: JobQueue, ustawienia: IntegrationsConfig, *, z_k
 async def petla(kolejka: JobQueue, ustawienia: IntegrationsConfig) -> None:
     z_kalendarzem = bool(ustawienia.caldav_url)
     od_sprzatania = DOBA_S  # pierwsze sprzątanie przy starcie
-    krok = max(1.0, ustawienia.sync_interval_s)
+    od_przegladu = DOBA_S  # samoleczenie łańcucha memory.review: przy starcie i raz na dobę
+    krok = max(KROK_MIN_S, ustawienia.sync_interval_s)
     while True:
         try:
             dodane = await zaplanuj_raz(kolejka, ustawienia, z_kalendarzem=z_kalendarzem, sprzatanie=od_sprzatania >= DOBA_S)
@@ -45,6 +48,17 @@ async def petla(kolejka: JobQueue, ustawienia: IntegrationsConfig) -> None:
             raise
         except Exception:  # noqa: BLE001 - planista nie może przerwać workera
             dziennik.exception("błąd planisty")
+        if od_przegladu >= DOBA_S:
+            try:
+                # samoplanujący się łańcuch przeglądu pamięci mógł się urwać (błąd planowania, usunięte zadanie)
+                if await zaplanuj_przeglad(kolejka):
+                    dziennik.info("zaplanowano przegląd pamięci")
+                od_przegladu = 0
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001 - kolejny obieg ponowi próbę
+                dziennik.exception("błąd planowania przeglądu pamięci")
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(asyncio.Event().wait(), timeout=krok)
         od_sprzatania += krok
+        od_przegladu += krok
