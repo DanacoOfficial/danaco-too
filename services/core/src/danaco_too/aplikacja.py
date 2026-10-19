@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 
 from starlette.applications import Starlette
 from starlette.exceptions import HTTPException
+from starlette.middleware import Middleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
@@ -17,6 +18,8 @@ from .config import Config, wczytaj_konfiguracje
 from .errors import ApiError
 from .integrations import api as integracje_api  # C5a: poczta, kalendarz, kontekst, telefon
 from .integrations import runtime as integracje_runtime
+from .limit_ciala import LIMIT_CIALA_B, LimitCiala
+from .odwolania import NasluchOdwolan
 from .services import Services, zbuduj_uslugi
 from .wersja import WERSJA, skrot_git
 
@@ -61,9 +64,17 @@ def utworz_aplikacje(konfiguracja: Config | None = None, fabryka_uslug: FabrykaU
             uslugi.uruchom_obserwatora()
         aplikacja.state.services = uslugi
         zadanie_integracji = integracje_runtime.uruchom(aplikacja, uslugi)  # C5a
+        nasluch_odwolan: NasluchOdwolan | None = None
+        if uslugi is not None and konfiguracja.baza_skonfigurowana:
+            # odwołanie urządzenia w innym procesie (konsola admin, drugi proces API) zamyka strumienie także tutaj
+            nasluch_odwolan = NasluchOdwolan(konfiguracja, uslugi.hub)
+            nasluch_odwolan.start()
+        aplikacja.state.nasluch_odwolan = nasluch_odwolan
         try:
             yield
         finally:
+            if nasluch_odwolan is not None:
+                await nasluch_odwolan.zatrzymaj()
             await integracje_runtime.zatrzymaj(zadanie_integracji)  # C5a
             if uslugi is not None:
                 await uslugi.zamknij()
@@ -77,6 +88,10 @@ def utworz_aplikacje(konfiguracja: Config | None = None, fabryka_uslug: FabrykaU
             *ws.trasy(),
         ],
         lifespan=cykl_zycia,
+        middleware=[
+            # limit ciała przed uwierzytelnieniem: ogólny 2 MB, dla nagrań mowy wyższy z konfiguracji
+            Middleware(LimitCiala, limit_b=LIMIT_CIALA_B, limity_sciezek={"/api/glos/rozpoznaj": konfiguracja.speech_max_audio_bytes}),
+        ],
         exception_handlers={
             ApiError: obsluz_blad_api,
             HTTPException: obsluz_http,

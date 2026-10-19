@@ -76,8 +76,112 @@ class TestSec03OdwolanieUrzadzenia(unittest.TestCase):
         drugie = panel.post(f"/api/urzadzenia/{telefon.id}/odwolaj")
         self.assertEqual((pierwsze.status_code, drugie.status_code), (200, 200))
         self.assertEqual(pierwsze.json()["revokedAt"], drugie.json()["revokedAt"], "ponowne odwołanie zmienia znacznik czasu")
-        wpisy = self.s.baza.sql("SELECT count(*) FROM audit_log WHERE action = 'device.revoke' AND level = 'critical'", wartosc=True)
+        wpisy = self.s.baza.sql("SELECT count(*) FROM audit_log WHERE action = 'device.revoke' AND level = 'change'", wartosc=True)
         self.assertGreaterEqual(wpisy, 2)
+        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM audit_log WHERE action = 'device.revoke' AND level = 'critical'", wartosc=True), 0)
+
+    def test_odwolanie_anuluje_zadania_queued_i_zatwierdzone_przez_odwolane_urzadzenie(self) -> None:
+        panel, telefon = self.s.urzadzenie("windows"), self.s.urzadzenie("android")
+        zaplanowane = telefon.post("/api/kolejka", {"kind": "test.zadanie", "delaySeconds": 3600}).json()
+        self.assertEqual(zaplanowane["state"], "queued")
+        oczekujace = telefon.post("/api/kolejka", {"kind": "test.zadanie", "requiresApproval": True}).json()["id"]
+        cudze = panel.post("/api/kolejka", {"kind": "test.zadanie", "requiresApproval": True, "delaySeconds": 3600}).json()["id"]
+        zatwierdzone_przez_telefon = telefon.post(f"/api/kolejka/{cudze}/zatwierdz")
+        self.assertEqual(zatwierdzone_przez_telefon.json()["state"], "queued")
+        wlasne_panelu = panel.post("/api/kolejka", {"kind": "test.zadanie", "delaySeconds": 3600}).json()["id"]
+        self.assertEqual(panel.post(f"/api/urzadzenia/{telefon.id}/odwolaj").status_code, 200)
+        stany = {w["id"]: w["state"] for w in self.s.baza.sql("SELECT id, state FROM jobs")}
+        for numer in (zaplanowane["id"], oczekujace, cudze):
+            self.assertEqual(stany[numer], "rejected", numer)
+        self.assertEqual(stany[wlasne_panelu], "queued", "zadanie innego urządzenia nie może zostać anulowane")
+        anulowane = self.s.baza.sql("SELECT decided_by, finished_at FROM jobs WHERE id = $1", zaplanowane["id"], jeden=True)
+        self.assertIsNotNone(anulowane["finished_at"])
+        self.assertTrue(anulowane["decided_by"].startswith("device:"))
+
+    def test_odwolanie_anuluje_otwarte_szkice_poczty_powiazane_z_zadaniami(self) -> None:
+        panel, telefon = self.s.urzadzenie("windows"), self.s.urzadzenie("android")
+        wiadomosc = self.s.baza.sql(
+            "INSERT INTO mail_messages (account, jmap_id, received_at, label, category, confidence)"
+            " VALUES ('test', 'jmap-1', now(), 'info', 'info', 0.9) RETURNING id", jeden=True,
+        )["id"]  # fmt: skip
+        zadanie = self.s.baza.sql(
+            "INSERT INTO jobs (kind, state, created_by, run_at) VALUES ('mail.send', 'queued', $1, now() + interval '1 hour') RETURNING id",
+            f"device:{telefon.id}", jeden=True,
+        )["id"]  # fmt: skip
+        szkic = self.s.baza.sql(
+            "INSERT INTO mail_drafts (message_id, account, to_addr, subject, body, category, level, state, job_id)"
+            " VALUES ($1, 'test', 'a@example.org', 'Re: x', 'treść', 'info', 2, 'scheduled', $2) RETURNING id",
+            wiadomosc, zadanie, jeden=True,
+        )["id"]  # fmt: skip
+        self.assertEqual(panel.post(f"/api/urzadzenia/{telefon.id}/odwolaj").status_code, 200)
+        self.assertEqual(self.s.baza.sql("SELECT state FROM jobs WHERE id = $1", zadanie, jeden=True)["state"], "rejected")
+        self.assertEqual(self.s.baza.sql("SELECT state FROM mail_drafts WHERE id = $1", szkic, jeden=True)["state"], "cancelled")
+
+
+@wymagaj_bazy
+class TestSec01ZadaniaSystemoweNieZPoziomuApi(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.s = Srodowisko().start()
+        cls.u = cls.s.urzadzenie("windows")
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.s.stop()
+
+    def test_rodzaje_systemowe_sa_odrzucone_z_audytem_a_odswiezenia_dozwolone(self) -> None:
+        przed = self.s.baza.sql("SELECT count(*) FROM jobs", wartosc=True)
+        zastrzezone = ("exec.server", "exec.computer", "mail.send", "calendar.propose", "sms.send", "phone.dial",
+                       "integrations.cleanup", "memory.review", "retention.run", "agents.start", "credential.check",
+                       " EXEC.server")  # fmt: skip
+        for rodzaj in zastrzezone:
+            with self.subTest(rodzaj=rodzaj):
+                odpowiedz = self.u.post("/api/kolejka", {"kind": rodzaj, "payload": {"server": "x", "command": ["id"]}})
+                self.assertEqual((odpowiedz.status_code, odpowiedz.json()["code"]), (403, "E_FORBIDDEN"), odpowiedz.text)
+        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM jobs", wartosc=True), przed, "odrzucone zadanie trafiło do kolejki")
+        wpis = self.s.baza.sql(
+            "SELECT result, params_redacted FROM audit_log WHERE action = 'queue.enqueue' AND result = 'error:E_FORBIDDEN' ORDER BY id DESC LIMIT 1",
+            jeden=True,
+        )  # fmt: skip
+        self.assertEqual(wpis["params_redacted"], {"kind": " EXEC.server"})
+        self.assertNotIn("command", json.dumps(wpis["params_redacted"]))
+        for rodzaj in ("mail.sync", "calendar.sync"):
+            with self.subTest(rodzaj=rodzaj):
+                self.assertEqual(self.u.post("/api/kolejka", {"kind": rodzaj}).status_code, 201)
+
+    def test_inne_rodzaje_bez_obslugi_nadal_przechodza(self) -> None:
+        for rodzaj in ("wysylka", "x", "powiadom", "test.zadanie"):
+            with self.subTest(rodzaj=rodzaj):
+                self.assertEqual(self.u.post("/api/kolejka", {"kind": rodzaj}).status_code, 201)
+
+
+@wymagaj_bazy
+class TestSec03UsunieciaTwardeWymagajaPotwierdzenia(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.s = Srodowisko().start()
+        cls.u = cls.s.urzadzenie("windows")
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.s.stop()
+
+    def test_twarde_usuniecie_bez_potwierdzenia_jest_odrzucone_a_z_poprawnym_przechodzi(self) -> None:
+        wpis = self.u.post("/api/pamiec", {"kind": "long_term", "text": "wpis do usunięcia"}).json()["id"]
+        bez = self.u.delete(f"/api/pamiec/{wpis}?twarde=1")
+        self.assertEqual((bez.status_code, bez.json()["code"]), (403, "E_CONFIRMATION_REQUIRED"), bez.text)
+        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(wpis), wartosc=True), 1)
+        z_potwierdzeniem = self.u.usun_twardo(wpis)
+        self.assertEqual(z_potwierdzeniem.status_code, 200, z_potwierdzeniem.text)
+        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(wpis), wartosc=True), 0)
+
+    def test_potwierdzenie_nie_przenosi_sie_na_inny_wpis_ani_zwykle_usuniecie(self) -> None:
+        a = self.u.post("/api/pamiec", {"kind": "long_term", "text": "wpis a"}).json()["id"]
+        b = self.u.post("/api/pamiec", {"kind": "long_term", "text": "wpis b"}).json()["id"]
+        cudze = {"confirmation": self.u.potwierdzenie("memory.delete_hard", {"id": a, "twarde": True})}
+        odpowiedz = self.u.delete(f"/api/pamiec/{b}?twarde=1", dane=cudze)
+        self.assertEqual((odpowiedz.status_code, odpowiedz.json()["code"]), (403, "E_CONFIRMATION_REQUIRED"))
+        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(b), wartosc=True), 1)
 
 
 @wymagaj_bazy
@@ -155,6 +259,18 @@ class TestSec06KodRejestracji(unittest.TestCase):
         self.assertEqual(wyniki[:10], ["E_PAIRING_CODE_INVALID"] * 10)
         self.assertEqual(set(wyniki[10:]), {"E_RATE_LIMITED"}, wyniki)
         self.assertEqual(self.s.baza.sql("SELECT count(*) FROM devices", wartosc=True), 0)
+
+    def test_zablokowany_limit_nie_zuzywa_nonce_i_nie_zalewa_audytu(self) -> None:
+        for i in range(10):
+            self.assertEqual(self._nowy(f"z{i}").zarejestruj(f"ZLY{i:07d}").json()["code"], "E_PAIRING_CODE_INVALID")
+        nonce_przed = self.s.baza.sql("SELECT count(*) FROM request_nonces", wartosc=True)
+        audyt_przed = self.s.baza.sql("SELECT count(*) FROM audit_log WHERE action = 'device.register'", wartosc=True)
+        for i in range(30):
+            odpowiedz = self._nowy(f"b{i}").zarejestruj(f"ZLY{i:07d}")
+            self.assertEqual((odpowiedz.status_code, odpowiedz.json()["code"]), (429, "E_RATE_LIMITED"), odpowiedz.text)
+        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM request_nonces", wartosc=True), nonce_przed, "zablokowana rejestracja zużywa nonce")
+        przyrost = self.s.baza.sql("SELECT count(*) FROM audit_log WHERE action = 'device.register'", wartosc=True) - audyt_przed
+        self.assertLessEqual(przyrost, 3, f"{przyrost} wpisów audytu za 30 zablokowanych prób (limit: jeden na sekundę)")
 
     @znany_blad("BLAD-C6-01", "Limit nieudanych kodów jest globalny: 10 złych prób anonimowego klienta blokuje na 10 min rejestrację "
                               "także z poprawnym kodem (DoS rejestracji).")  # fmt: skip

@@ -187,7 +187,7 @@ class TestDostepyApi(unittest.TestCase):
         self.assertEqual(odpowiedz.status_code, 200, odpowiedz.text)
         self.assertEqual((odpowiedz.json()["ok"], odpowiedz.json()["mode"]), (True, "sudo_password"))
         pierwsze, drugie = self.atrapa.wywolania
-        self.assertEqual(pierwsze["argv"][-2:], ["--", "sudo -n true"])
+        self.assertEqual(pierwsze["argv"][-3:], ["--", "danaco-nexus", "sudo -n true"])  # `--` przed celem
         self.assertEqual(pierwsze["argv"][0], "ssh")
         self.assertIsNone(pierwsze["stdin"])
         self.assertEqual(drugie["stdin"], (HASLO_SUDO + "\n").encode())
@@ -294,8 +294,33 @@ class TestDostepyApi(unittest.TestCase):
         wynik = self.s.w_petli(praca)
         self.assertEqual(wynik.kod, 0)
         wywolanie = self.atrapa.wywolania[0]
-        self.assertEqual(wywolanie["argv"][-3:], ["danaco-nexus", "--", "sudo -S -p '' systemctl is-active danaco-too"])
+        self.assertEqual(wywolanie["argv"][-3:], ["--", "danaco-nexus", "sudo -S -p '' systemctl is-active danaco-too"])
         self.assertEqual(wywolanie["stdin"], (HASLO_SUDO + "\n").encode())
+
+    def test_wykonawca_bez_sudo_wymaga_wpisu_w_sejfie_i_poprawnej_nazwy_serwera(self) -> None:
+        wykonawca = Wykonawca(self.s.uslugi.broker, self.s.uslugi.config)
+
+        def kod_bledu(serwer: str, sudo: bool) -> str:
+            async def praca() -> str:
+                try:
+                    await wykonawca.na_serwerze(serwer, ["true"], sudo=sudo)
+                except Exception as blad:  # noqa: BLE001
+                    return getattr(blad, "code", type(blad).__name__)
+                return "brak błędu"
+
+            return self.s.w_petli(praca)
+
+        self.assertEqual(kod_bledu("danaco-nexus", False), "E_NOT_FOUND")  # brak wpisu server_sudo także bez sudo
+        self.assertEqual(kod_bledu("-oProxyCommand=x", False), "E_BAD_REQUEST")
+        self.assertEqual(kod_bledu("-oProxyCommand=x", True), "E_BAD_REQUEST")
+        self.assertEqual(self.atrapa.wywolania, [])
+        opis = self.dodaj_sudo()
+        self.assertEqual(kod_bledu("danaco-nexus", False), "brak błędu")
+        self.assertEqual(self.atrapa.wywolania[0]["argv"][-3:], ["--", "danaco-nexus", "true"])
+        self.assertIsNone(self.atrapa.wywolania[0]["stdin"])
+        self.assertEqual(self.s.w_petli(lambda: self.s.uslugi.sejf.zakres_aktywnego("server_sudo", "danaco-nexus")), {"server": "danaco-nexus"})
+        self.u.delete(f"/api/dostepy/{opis['id']}")
+        self.assertEqual(kod_bledu("danaco-nexus", False), "E_CREDENTIAL_REVOKED")
 
     def test_wykonawca_bez_dostepu_i_na_komputerze(self) -> None:
         wykonawca = Wykonawca(self.s.uslugi.broker, self.s.uslugi.config)

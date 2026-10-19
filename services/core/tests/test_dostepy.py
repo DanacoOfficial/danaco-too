@@ -324,8 +324,18 @@ class TestBroker(unittest.TestCase):
 
     def test_argv_ssh_serwera_nie_interpretuje_polecenia_przez_opcje(self) -> None:
         argv = argv_ssh_serwera("ssh", "danaco-nexus", ["sudo", "-n", "true"])
-        self.assertEqual(argv[-3:], ["danaco-nexus", "--", "sudo -n true"])
+        self.assertEqual(argv[-3:], ["--", "danaco-nexus", "sudo -n true"])  # `--` przed celem: cel nie bywa opcją ssh
         self.assertIn("BatchMode=yes", argv)
+        self.assertEqual(argv.count("--"), 1)
+
+    def test_argv_ssh_komputera_ma_myslnik_myslnik_przed_celem_i_wylaczone_proxy(self) -> None:
+        for uwierzytelnienie in ("key", "password"):
+            with self.subTest(auth=uwierzytelnienie):
+                scope = {"host": "h.example", "user": "admin", "port": 2222, "auth": uwierzytelnienie}
+                argv, _ = argv_ssh_komputera("ssh", scope, ["uptime", "-p"])
+                self.assertEqual(argv[argv.index("-p") + 1 :], ["2222", "--", "admin@h.example", "uptime -p"])
+                self.assertIn("ProxyCommand=none", argv)
+                self.assertIn("PermitLocalCommand=no", argv)
 
 
 if __name__ == "__main__":

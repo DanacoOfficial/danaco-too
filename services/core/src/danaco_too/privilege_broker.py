@@ -138,6 +138,10 @@ class PrivilegeBroker:
         self.audyt = audyt
         self.uruchamiacz: Uruchamiacz = uruchamiacz or uruchom_proces
 
+    async def zakres_dostepu(self, rodzaj: str, nazwa: str) -> dict[str, Any]:
+        """Jawny zakres aktywnego dostępu (bez wartości sekretnych): potwierdza, że dostęp istnieje i nie jest odwołany."""
+        return await self.sejf.zakres_aktywnego(rodzaj, nazwa)
+
     async def wydaj(self, rodzaj: str, nazwa: str, *, cel: str, actor: str) -> Poswiadczenie:
         """Poświadczenie dla procesu wykonującego zadanie (np. adapter poczty, sprawdzenie dostępu)."""
         parametry = {"kind": rodzaj, "name": nazwa, "purpose": cel}
