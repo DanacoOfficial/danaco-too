@@ -15,7 +15,7 @@ import {
 import { KLUCZ_OCZEKUJACYCH, odbierzOczekujace, zapiszOczekujace, type Oczekujace } from './lib/oczekujace.ts';
 import { jestOknemOdlaczonym, KLUCZ_OKNA, odlaczPanel, sledzPolozenie } from './lib/okno.ts';
 import { aktywnaKarta, jestFirefox, otworzPanel, przelaczMotyw, wczytajMotyw, zastosujMotyw } from './lib/przegladarka.ts';
-import { BladOdczytu, odczytajKarte } from './lib/przechwyt.ts';
+import { BladOdczytu, odczytajKarte, PODPOWIEDZ_GESTU } from './lib/przechwyt.ts';
 import { SterownikRozmowy } from './lib/rozmowa.ts';
 import {
   BladRdzenia, proponowanaNazwa, ustawTozsamosc, utworzKlienta, wczytajTozsamosc, wyloguj, zaloguj, type Tozsamosc,
@@ -165,23 +165,61 @@ function dymek(d: Dymek): HTMLElement {
     h('div', { class: 'wiad__dymek' }, h('span', { class: `wiad__tekst${trwa ? ' kursor' : ''}` }, d.tekst || (d.stan === 'failed' ? '' : '…')), meta));
 }
 
+/** Węzły dymków w wątku po identyfikatorze (strukturę dymka opisuje `klucz` — zmiana struktury podmienia węzeł). */
+const wezlyDymkow = new Map<string, { wezel: HTMLElement; klucz: string; tekst: string }>();
+let kolejnoscDymkow: string[] = [];
+let watekPusty = false;
+
+/**
+ * Nie przebudowuje całego regionu role=log: zmieniony dymek dostaje nowy `textContent` (odpowiedź w toku) albo jest
+ * podmieniany pojedynczo, nowe dopisuje przez append. Zaznaczenie tekstu i przewinięcie pozostałych dymków zostają,
+ * a czytnik ekranu nie odczytuje wątku od początku. Trwająca odpowiedź ma aria-busy=true.
+ */
 function rysujWatek(): void {
   const wat = document.getElementById('watek');
   if (!wat || !sterownik) return;
   const przyKoncu = wat.scrollHeight - wat.scrollTop - wat.clientHeight < 80;
   const dymki = sterownik.rozmowa.dymki;
+  const ostatni = dymki[dymki.length - 1];
+  wat.setAttribute('aria-busy', String(ostatni?.rola === 'assistant' && ostatni.stan === 'strumien'));
   if (dymki.length === 0) {
-    wyczysc(wat, h('div', { class: 'pusty' },
-      h('span', { class: 'pusty__ikona' }, ikona('rozmowa')),
-      h('h2', {}, 'Zacznij rozmowę'),
-      h('p', {}, 'Napisz wiadomość poniżej albo zapytaj o bieżącą stronę.'),
-      h('div', { class: 'skroty' },
-        h('div', {}, h('kbd', {}, 'Alt'), '+', h('kbd', {}, 'Shift'), '+', h('kbd', {}, 'Y'), h('span', {}, 'zapytaj o tę stronę')),
-        h('div', {}, h('kbd', {}, 'Alt'), '+', h('kbd', {}, 'Shift'), '+', h('kbd', {}, 'M'), h('span', {}, G.skrotOpis)),
-        h('div', {}, h('kbd', {}, 'Alt'), '+', h('kbd', {}, 'Shift'), '+', h('kbd', {}, 'O'), h('span', {}, 'otwórz ten panel')),
-        h('div', {}, h('kbd', {}, 'Alt'), '+', h('kbd', {}, 'Shift'), '+', h('kbd', {}, 'D'), h('span', {}, 'dzisiejszy dzień')))));
+    if (!watekPusty) {
+      wyczysc(wat, h('div', { class: 'pusty' },
+        h('span', { class: 'pusty__ikona' }, ikona('rozmowa')),
+        h('h2', {}, 'Zacznij rozmowę'),
+        h('p', {}, 'Napisz wiadomość poniżej albo zapytaj o bieżącą stronę.'),
+        h('div', { class: 'skroty' },
+          h('div', {}, h('kbd', {}, 'Alt'), '+', h('kbd', {}, 'Shift'), '+', h('kbd', {}, 'Y'), h('span', {}, 'zapytaj o tę stronę')),
+          h('div', {}, h('kbd', {}, 'Alt'), '+', h('kbd', {}, 'Shift'), '+', h('kbd', {}, 'M'), h('span', {}, G.skrotOpis)),
+          h('div', {}, h('kbd', {}, 'Alt'), '+', h('kbd', {}, 'Shift'), '+', h('kbd', {}, 'O'), h('span', {}, 'otwórz ten panel')),
+          h('div', {}, h('kbd', {}, 'Alt'), '+', h('kbd', {}, 'Shift'), '+', h('kbd', {}, 'D'), h('span', {}, 'dzisiejszy dzień')))));
+    }
+    wezlyDymkow.clear();
+    kolejnoscDymkow = [];
+    watekPusty = true;
   } else {
-    wyczysc(wat, ...dymki.map(dymek));
+    const ids = dymki.map((d) => d.id);
+    const przedrostek = !watekPusty && kolejnoscDymkow.length <= ids.length && kolejnoscDymkow.every((id, i) => id === ids[i]);
+    if (!przedrostek) { wyczysc(wat); wezlyDymkow.clear(); }
+    watekPusty = false;
+    for (const d of dymki) {
+      const klucz = `${d.rola}|${d.stan}|${d.czas}|${d.rola === 'assistant' ? '' : d.tekst}`;
+      const wpis = wezlyDymkow.get(d.id);
+      if (!wpis) {
+        const wezel = dymek(d);
+        wat.append(wezel);
+        wezlyDymkow.set(d.id, { wezel, klucz, tekst: d.tekst });
+      } else if (wpis.klucz !== klucz) {
+        const wezel = dymek(d);
+        wpis.wezel.replaceWith(wezel);
+        wezlyDymkow.set(d.id, { wezel, klucz, tekst: d.tekst });
+      } else if (wpis.tekst !== d.tekst) {
+        const miejsce = wpis.wezel.querySelector('.wiad__tekst');
+        if (miejsce) miejsce.textContent = d.tekst || '…';
+        wpis.tekst = d.tekst;
+      }
+    }
+    kolejnoscDymkow = ids;
   }
   if (przyKoncu || dymki.length <= 1) wat.scrollTop = wat.scrollHeight;
 }
@@ -233,14 +271,23 @@ function pokazPropozycje(z: Oczekujace): void {
   rysujZgode();
 }
 
+/**
+ * Kliknięcie przycisku w panelu NIE daje rozszerzeniu `activeTab` (przeglądarka przyznaje go ikonie okienka, menu
+ * kontekstowemu i skrótom), a manifest nie deklaruje uprawnień opcjonalnych — odczyt udaje się tylko na karcie, dla
+ * której dostęp już przyznano. W pozostałych przypadkach panel podpowiada drogę z gestem zamiast zgłaszać błąd.
+ */
+const UZYJ_SKROTU = 'Użyj skrótu Alt+Shift+Y lub menu kontekstowego, aby zapytać o tę stronę.';
+
 async function zapytajOStrone(): Promise<void> {
   bladPropozycji = null;
   try {
-    const karta = await aktywnaKarta();
+    const karta = await aktywnaKarta(oknoPrzegladarki);
     const kontekst = await odczytajKarte(karta);
     pokazPropozycje({ id: crypto.randomUUID(), zrodlo: 'panel', kontekst, utworzono: Date.now() });
   } catch (e) {
-    pokazPropozycje({ id: crypto.randomUUID(), zrodlo: 'panel', kontekst: null, blad: e instanceof BladOdczytu ? e.message : 'Nie udało się odczytać strony.', utworzono: Date.now() });
+    const bezGestu = e instanceof BladOdczytu && e.message.includes(PODPOWIEDZ_GESTU);
+    const blad = bezGestu ? UZYJ_SKROTU : e instanceof BladOdczytu ? e.message : 'Nie udało się odczytać strony.';
+    pokazPropozycje({ id: crypto.randomUUID(), zrodlo: 'panel', kontekst: null, blad, utworzono: Date.now() });
   }
 }
 
@@ -284,6 +331,9 @@ function ekranRozmowy(t: Tozsamosc): void {
         formularz,
         h('p', { class: 'dol__stopka' }, `Zalogowano jako „${t.nazwa ?? 'przeglądarka'}” · poziom ${t.poziom ?? 'browser'}`))));
 
+  wezlyDymkow.clear(); // nowy region role=log: stan węzłów z poprzedniego ekranu jest nieaktualny
+  kolejnoscDymkow = [];
+  watekPusty = false;
   pole.addEventListener('input', () => dopasujWysokosc(pole));
   pole.addEventListener('keydown', (z) => {
     if (z.key === 'Enter' && !z.shiftKey && !z.isComposing) { z.preventDefault(); formularz.requestSubmit(); }
