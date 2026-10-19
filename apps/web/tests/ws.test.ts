@@ -5,6 +5,7 @@ import type { Envelope } from '@danaco-too/contract';
 import { generujPare, tekstWyzwania } from '../src/core/podpis.ts';
 import { zBase64 } from '../src/core/kodowanie.ts';
 import { adresWs, BladKanaluWs, uruchomKanalWs, type GniazdoWs } from '../src/core/ws.ts';
+import { bladAutoryzacjiKanalu } from '../src/core/klient.ts';
 
 class AtrapaGniazda implements GniazdoWs {
   onopen: ((z: unknown) => void) | null = null;
@@ -81,4 +82,71 @@ test('błąd fabryki gniazda (brak WebSocket) jest błędem przed gotowością',
   const para = await generujPare();
   const praca = uruchomKanalWs({ adres: 'ws://x/ws', deviceId: 'd', prywatny: para.prywatny, ostatnieId: null, fabryka: () => { throw new Error('brak'); } }, () => undefined, new AbortController().signal);
   await assert.rejects(praca, (e: unknown) => e instanceof BladKanaluWs && e.przedGotowoscia);
+});
+
+// --- CLI-11: limit na stream.ready i watchdog ciszy (fałszywe zegary) ---
+
+test('brak stream.ready w 15 s: gniazdo zamknięte, BladKanaluWs przed gotowością (ponowienie lub zapas SSE)', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const para = await generujPare();
+  const gniazdo = new AtrapaGniazda();
+  const praca = uruchomKanalWs({ adres: 'ws://x/ws', deviceId: 'd', prywatny: para.prywatny, ostatnieId: null, fabryka: () => gniazdo }, () => undefined, new AbortController().signal);
+  const sprawdzenie = assert.rejects(praca, (e: unknown) => e instanceof BladKanaluWs && e.przedGotowoscia === true && e.kod === 0);
+  gniazdo.odbierz('auth.challenge', { nonce: 'N', expiresInSeconds: 15 }); // wyzwanie bez dalszego ciągu
+  t.mock.timers.tick(14_999);
+  assert.equal(gniazdo.zamkniete, null);
+  t.mock.timers.tick(1);
+  await sprawdzenie;
+  assert.equal(gniazdo.zamkniete, 4000);
+});
+
+test('stream.ready kasuje limit gotowości; cisza 35 s po gotowości zrywa kanał (przedGotowoscia = false)', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const para = await generujPare();
+  const gniazdo = new AtrapaGniazda();
+  const praca = uruchomKanalWs({ adres: 'ws://x/ws', deviceId: 'd', prywatny: para.prywatny, ostatnieId: null, fabryka: () => gniazdo }, () => undefined, new AbortController().signal);
+  const sprawdzenie = assert.rejects(praca, (e: unknown) => e instanceof BladKanaluWs && e.przedGotowoscia === false && e.kod === 0);
+  t.mock.timers.tick(5_000);
+  gniazdo.odbierz('stream.ready', { deviceId: 'd', resumed: false });
+  t.mock.timers.tick(34_999);
+  assert.equal(gniazdo.zamkniete, null, 'limit gotowości 15 s nie działa po stream.ready');
+  t.mock.timers.tick(1);
+  await sprawdzenie;
+  assert.equal(gniazdo.zamkniete, 4000);
+});
+
+test('każda ramka, także system.heartbeat, odnawia odliczanie ciszy', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const para = await generujPare();
+  const gniazdo = new AtrapaGniazda();
+  const sterowanie = new AbortController();
+  const praca = uruchomKanalWs({ adres: 'ws://x/ws', deviceId: 'd', prywatny: para.prywatny, ostatnieId: null, fabryka: () => gniazdo }, () => undefined, sterowanie.signal);
+  gniazdo.odbierz('stream.ready', { deviceId: 'd', resumed: false });
+  for (let i = 0; i < 6; i += 1) {
+    t.mock.timers.tick(30_000);
+    gniazdo.odbierz('system.heartbeat', { time: 'x' });
+  }
+  assert.equal(gniazdo.zamkniete, null);
+  sterowanie.abort();
+  await praca;
+  assert.equal(gniazdo.zamkniete, 1000);
+});
+
+test('4401 po stream.ready to zwykłe rozłączenie (bez wylogowania), 4401 przed gotowością to odmowa podpisu, 4403 odwołanie', async () => {
+  const para = await generujPare();
+  const otworz = async (kod: number, gotowe: boolean): Promise<BladKanaluWs> => {
+    const gniazdo = new AtrapaGniazda();
+    const praca = uruchomKanalWs({ adres: 'ws://x/ws', deviceId: 'd', prywatny: para.prywatny, ostatnieId: null, fabryka: () => gniazdo }, () => undefined, new AbortController().signal);
+    if (gotowe) gniazdo.odbierz('stream.ready', { deviceId: 'd', resumed: false });
+    gniazdo.onclose?.({ code: kod });
+    return praca.then(() => { throw new Error('oczekiwano błędu'); }, (e: unknown) => e as BladKanaluWs);
+  };
+  const poGotowosci = await otworz(4401, true);
+  assert.equal(poGotowosci.przedGotowoscia, false);
+  assert.equal(bladAutoryzacjiKanalu(poGotowosci), null);
+  const przedGotowoscia = await otworz(4401, false);
+  assert.equal(przedGotowoscia.przedGotowoscia, true);
+  assert.equal(bladAutoryzacjiKanalu(przedGotowoscia)?.status, 401);
+  const odwolane = await otworz(4403, true);
+  assert.equal(bladAutoryzacjiKanalu(odwolane)?.kod, 'E_DEVICE_REVOKED');
 });

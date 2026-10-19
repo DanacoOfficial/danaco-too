@@ -1,6 +1,7 @@
 // Powłoka aplikacji: stan, kanał zdarzeń (WebSocket główny, SSE zapas), nawigacja i układ okna (wg makiet too-02, too-05, too-07).
 import type { ChatChunk, ChatEnd, ConversationInfo, Envelope, SystemSnapshot } from '@danaco-too/contract';
-import { BladRdzenia, KlientRdzenia } from '../core/klient.ts';
+import { BladRdzenia, KlientRdzenia, LicznikOdmowPodpisu, bladAutoryzacjiKanalu, reakcjaNaBlad } from '../core/klient.ts';
+import { przesuniecieZegara } from '../core/czas.ts';
 import { MagazynIndexedDb, type Magazyn, type Tozsamosc } from '../core/magazyn.ts';
 import { generujPare, kluczPublicznyBase64, obslugujeEd25519 } from '../core/podpis.ts';
 import { losowyId } from '../core/kodowanie.ts';
@@ -92,7 +93,9 @@ export class AplikacjaToo implements Aplikacja {
   private sterowanie: AbortController | null = null;
   private ostatniSeq: number | null = null;
   private aktywnosc = Date.now();
+  /** Niewysłane wiadomości; `rozmowaId` pusty = rozmowa jeszcze nie założona (zakłada ją wyslijSkrzynke, nie bieżąca rozmowa). */
   private skrzynka: { id: string; tekst: string; rozmowaId: string }[] = [];
+  private wCyklu = false;
   private wysylkaSkrzynki = false;
   private zegary: number[] = [];
   private pobieranieStanu = false;
@@ -134,7 +137,8 @@ export class AplikacjaToo implements Aplikacja {
     void this.odswiezStan();
     this.zegary.push(window.setInterval(() => void this.odswiezStan(), 30_000));
     this.zegary.push(window.setInterval(() => {
-      if (this.polaczenie === 'ok' && Date.now() - this.aktywnosc > OKNO_BEZ_AKTYWNOSCI_MS) this.sterowanie?.abort();
+      // Niezależnie od stanu „ok”: połączenie, które utknęło przed gotowością, też jest zrywane (poza oczekiwaniem na ponowienie).
+      if (this.wCyklu && Date.now() - this.aktywnosc > OKNO_BEZ_AKTYWNOSCI_MS) this.sterowanie?.abort();
     }, 10_000));
     void this.klient.zdrowie().then((z) => { this.wersjaRdzenia = z.version; this.powiadomOZmianie(); }).catch(() => undefined);
   }
@@ -173,15 +177,44 @@ export class AplikacjaToo implements Aplikacja {
     await this.zalogujZ(tozsamosc);
   }
 
+  /**
+   * Odłącza urządzenie (Ustawienia). Błąd usunięcia tożsamości — np. odmowa Windows Hello — nie jest połykany: urządzenie
+   * zostaje sparowane, a użytkownik widzi komunikat i zostaje w Ustawieniach.
+   */
   async zapomnijUrzadzenie(): Promise<void> {
-    await this.magazyn.usun().catch(() => undefined);
+    try {
+      await this.magazyn.usun();
+    } catch (blad) {
+      const odmowa = String(blad instanceof Error ? blad.message : blad).includes(TEKST.funkcjeUrzadzen.hello.odmowa);
+      this.toast(odmowa ? TEKST.parowanie.nieOdlaczonoBrakZgody : TEKST.parowanie.nieOdlaczonoBlad, 'blad');
+      return;
+    }
+    this.wyczyscStanLokalny();
+    this.pokazParowanie(TEKST.parowanie.odlaczono);
+  }
+
+  private wyczyscStanLokalny(): void {
     this.tozsamosc = null;
     this.klient.ustawTozsamosc(null);
     this.rozmowa = pustaRozmowa;
     this.skrzynka = [];
     this.ostatnieRozmowy = [];
     try { localStorage.removeItem(KLUCZ_ROZMOWY); } catch { /* brak magazynu */ }
-    this.pokazParowanie(TEKST.parowanie.odlaczono);
+  }
+
+  /**
+   * Rdzeń odwołał urządzenie (E_DEVICE_REVOKED / WS 4403) — jedyny przypadek, w którym tożsamość znika sama. Klucz jest już
+   * bezwartościowy, więc usuwamy go bez zgody użytkownika (w Windows: osobna ścieżka bez Windows Hello, `uniewaznij`).
+   */
+  private async usunOdwolanaTozsamosc(): Promise<void> {
+    this.zatrzymajPolaczenie();
+    this.tozsamosc = null;
+    const magazyn = this.magazyn as Magazyn & { uniewaznij?: () => Promise<void> };
+    try {
+      await (magazyn.uniewaznij ? magazyn.uniewaznij() : magazyn.usun());
+    } catch { /* nie udało się usunąć — użytkownik odłączy urządzenie ręcznie */ }
+    this.wyczyscStanLokalny();
+    this.pokazParowanie(TEKST.parowanie.odwolano);
   }
 
   // --- powłoka ---
@@ -362,7 +395,10 @@ export class AplikacjaToo implements Aplikacja {
         );
         return;
       } catch (blad) {
-        if (!(blad instanceof BladKanaluWs) || !blad.przedGotowoscia) return;
+        if (!(blad instanceof BladKanaluWs)) return;
+        const autoryzacja = bladAutoryzacjiKanalu(blad);
+        if (autoryzacja) throw autoryzacja; // 4403 → odwołane; 4401 przed gotowością → odmowa podpisu (po gotowości: zwykłe rozłączenie)
+        if (!blad.przedGotowoscia) return;
         this.wsOdCzasu = Date.now() + PRZERWA_NA_WS_MS; // WebSocket niedostępny (np. proxy bez /ws) — zapas SSE
       }
     }
@@ -373,19 +409,29 @@ export class AplikacjaToo implements Aplikacja {
 
   private async petlaStrumienia(): Promise<void> {
     let proba = 0;
+    const odmowy = new LicznikOdmowPodpisu();
     while (this.tozsamosc && !this.zatrzymany) {
       const sterowanie = new AbortController();
       this.sterowanie = sterowanie;
       this.aktywnosc = Date.now();
+      const przesuniecieNaStarcie = przesuniecieZegara();
+      this.wCyklu = true;
       try {
-        await this.cyklPolaczenia(sterowanie, () => { proba = 0; this.aktywnosc = Date.now(); });
+        await this.cyklPolaczenia(sterowanie, () => { proba = 0; odmowy.reset(); this.aktywnosc = Date.now(); });
       } catch (blad) {
-        if (blad instanceof BladRdzenia && (blad.kod === 'E_DEVICE_REVOKED' || blad.status === 401)) {
-          this.pokazParowanie(blad.kod === 'E_DEVICE_REVOKED' ? TEKST.parowanie.odwolano : TEKST.parowanie.nierozpoznano);
-          void this.magazyn.usun().catch(() => undefined);
-          this.tozsamosc = null;
+        const reakcja = reakcjaNaBlad(blad);
+        if (reakcja === 'odwolane') {
+          await this.usunOdwolanaTozsamosc();
           return;
         }
+        if (reakcja === 'odmowa-podpisu') {
+          // 401 / 4401 nie kasuje tożsamości: najczęściej to zegar urządzenia (klient poprawia go z nagłówka Date) albo
+          // uśpienie komputera. Ponawiamy z narastającym opóźnieniem; dopiero seria odmów przy skorygowanym zegarze
+          // kończy się propozycją ponownego parowania (bez automatycznego kasowania).
+          if (odmowy.odmowa(przesuniecieZegara() !== przesuniecieNaStarcie)) this.toast(TEKST.parowanie.proponujPonowneParowanie, 'blad');
+        }
+      } finally {
+        this.wCyklu = false;
       }
       if (this.zatrzymany) return;
       this.ustawPolaczenie('offline');
@@ -487,7 +533,8 @@ export class AplikacjaToo implements Aplikacja {
   }
 
   async otworzRozmowe(id: string): Promise<void> {
-    const historia = await this.klient.historia(id);
+    const historia = await this.klient.historiaPelna(id);
+    this.porzucOsierocone();
     const niewyslane = this.rozmowa.rozmowaId === id ? this.rozmowa.dymki.filter((d) => d.rola === 'user' && (d.stan === 'blad' || d.stan === 'wysylanie')) : [];
     this.rozmowa = zHistorii(id, historia.items);
     this.rozmowa = { ...this.rozmowa, dymki: [...this.rozmowa.dymki, ...niewyslane] };
@@ -497,6 +544,7 @@ export class AplikacjaToo implements Aplikacja {
   }
 
   nowaRozmowa(): void {
+    this.porzucOsierocone();
     this.rozmowa = pustaRozmowa;
     this.zapamietajRozmowe(null);
     this.powiadomUi();
@@ -511,6 +559,8 @@ export class AplikacjaToo implements Aplikacja {
         const nowa = await this.klient.zalozRozmowe(czysty.slice(0, 60));
         this.rozmowa = { ...this.rozmowa, rozmowaId: nowa.conversationId };
         this.zapamietajRozmowe(nowa.conversationId);
+        // Wcześniejsze, nieudane wpisy tej samej (pustej) rozmowy należą już do założonej rozmowy.
+        for (const w of this.skrzynka) if (!w.rozmowaId) w.rozmowaId = nowa.conversationId;
       } catch (blad) {
         this.rozmowa = dodajWiadomoscUzytkownika(this.rozmowa, id, czysty, czasKrotki(new Date().toISOString()));
         this.rozmowa = oznaczWyslana(this.rozmowa, id, false);
@@ -526,6 +576,7 @@ export class AplikacjaToo implements Aplikacja {
   }
 
   private async wyslijJedna(id: string, tekst: string, rozmowaId: string): Promise<boolean> {
+    if (!rozmowaId) return false; // nigdy nie wołamy API z pustym identyfikatorem rozmowy
     try {
       await this.klient.wyslij(rozmowaId, tekst, id);
       this.rozmowa = oznaczWyslana(this.rozmowa, id, true);
@@ -550,17 +601,33 @@ export class AplikacjaToo implements Aplikacja {
     }
   }
 
+  /**
+   * Zakłada rozmowę dla wpisu skrzynki bez rozmowy i wiąże go z nią. Jeśli ekran jest nadal w pustej rozmowie (do niej należy
+   * dymek wpisu), przejmuje ona założoną rozmowę. Nie używa bieżącej rozmowy — mogła się zmienić od porażki wysyłki.
+   */
+  private async zwiazZRozmowa(w: { id: string; tekst: string; rozmowaId: string }): Promise<string> {
+    const nowa = await this.klient.zalozRozmowe(w.tekst.slice(0, 60));
+    w.rozmowaId = nowa.conversationId;
+    if (!this.rozmowa.rozmowaId) {
+      this.rozmowa = { ...this.rozmowa, rozmowaId: nowa.conversationId };
+      this.zapamietajRozmowe(nowa.conversationId);
+    }
+    return nowa.conversationId;
+  }
+
+  /** Porzuca wpisy skrzynki bez rozmowy (ich dymki żyły w pustej rozmowie, którą opuszczamy) i informuje o tym. */
+  private porzucOsierocone(): void {
+    const przed = this.skrzynka.length;
+    this.skrzynka = this.skrzynka.filter((w) => w.rozmowaId);
+    if (this.skrzynka.length < przed) this.toast(TEKST.rozmowa.porzuconoNiewyslane, 'blad');
+  }
+
   async ponowWiadomosc(id: string): Promise<void> {
     const w = this.skrzynka.find((x) => x.id === id);
     if (!w) return;
-    let rozmowaId = w.rozmowaId || this.rozmowa.rozmowaId;
+    let rozmowaId = w.rozmowaId;
     if (!rozmowaId) {
-      try {
-        const nowa = await this.klient.zalozRozmowe(w.tekst.slice(0, 60));
-        rozmowaId = nowa.conversationId;
-        this.rozmowa = { ...this.rozmowa, rozmowaId };
-        this.zapamietajRozmowe(rozmowaId);
-      } catch (blad) { this.zglosBlad(blad); return; }
+      try { rozmowaId = await this.zwiazZRozmowa(w); } catch (blad) { this.zglosBlad(blad); return; }
     }
     this.rozmowa = { ...this.rozmowa, dymki: this.rozmowa.dymki.map((d) => (d.id === id ? { ...d, stan: 'wysylanie' } : d)) };
     this.powiadomUi();
@@ -572,7 +639,12 @@ export class AplikacjaToo implements Aplikacja {
     this.wysylkaSkrzynki = true;
     try {
       for (const w of [...this.skrzynka]) {
-        if (!(await this.wyslijJedna(w.id, w.tekst, w.rozmowaId || this.rozmowa.rozmowaId || ''))) break;
+        if (!this.skrzynka.includes(w)) continue; // porzucony w trakcie wysyłki
+        let rozmowaId = w.rozmowaId;
+        if (!rozmowaId) {
+          try { rozmowaId = await this.zwiazZRozmowa(w); } catch (blad) { this.zglosBlad(blad); continue; }
+        }
+        await this.wyslijJedna(w.id, w.tekst, rozmowaId); // błąd jednej pozycji nie wstrzymuje kolejnych
       }
     } finally {
       this.wysylkaSkrzynki = false;

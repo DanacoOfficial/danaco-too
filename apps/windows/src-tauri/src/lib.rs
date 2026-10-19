@@ -145,8 +145,8 @@ fn przechwyc_zaznaczenie(app: &AppHandle) -> String {
     tekst.chars().take(8000).collect()
 }
 
-/// Mikrofon w oknach aplikacji: WebView2 pyta o zgodę osobnym oknem; dla stron aplikacji (tauri.localhost) zgoda jest
-/// udzielana od razu — nagrywanie startuje wyłącznie na wyraźne działanie (przycisk albo skrót), a ustawienia prywatności
+/// Mikrofon w oknach aplikacji: WebView2 pyta o zgodę osobnym oknem; dla stron aplikacji (dokładnie https/http://tauri.localhost,
+/// `ustawienia::origin_aplikacji`) zgoda jest udzielana od razu — nagrywanie startuje wyłącznie na wyraźne działanie (przycisk albo skrót), a ustawienia prywatności
 /// Windows („Zezwalaj aplikacjom klasycznym na dostęp do mikrofonu”) nadal obowiązują.
 #[cfg(windows)]
 fn zezwol_na_mikrofon(app: &AppHandle, okno: &tauri::WebviewWindow) {
@@ -168,7 +168,7 @@ fn zezwol_na_mikrofon(app: &AppHandle, okno: &tauri::WebviewWindow) {
                         let mut adres = windows::core::PWSTR::null();
                         a.Uri(&mut adres)?;
                         let adres = webview2_com::take_pwstr(adres);
-                        if rodzaj == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE && adres.contains("tauri.localhost") {
+                        if rodzaj == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE && ustawienia::origin_aplikacji(&adres) {
                             a.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW)?;
                         }
                     }
@@ -513,15 +513,30 @@ fn stan_urzadzenia(stan: Wspolny<'_>) -> StanUrzadzenia {
     }
 }
 
+/// Zmiana adresu rdzenia. Gdy urządzenie jest już sparowane, wymaga zgody użytkownika (Windows Hello): podmieniony adres
+/// kierowałby podpisane żądania i rozmowy do obcego serwera.
 #[tauri::command]
-fn ustaw_adres_rdzenia(stan: Wspolny<'_>, adres: String) -> Result<String, String> {
+async fn ustaw_adres_rdzenia(app: AppHandle, stan: Wspolny<'_>, adres: String) -> Result<String, String> {
     let adres = ustawienia::normalizuj_adres(&adres)?;
-    let mut u = stan.ustawienia.lock().unwrap();
-    if u.core_url != adres {
-        u.core_url = adres.clone();
-        ustawienia::zapisz(&stan.sciezka_ustawien, &u)?;
-    }
-    Ok(adres)
+    let stan = Arc::clone(&stan);
+    tauri::async_runtime::spawn_blocking(move || {
+        let zmiana = stan.ustawienia.lock().unwrap().core_url != adres;
+        if zmiana && stan.sklad.device_id().is_some() {
+            let zgoda = stan.zgoda.potwierdz(&teksty::tekst(&["funkcjeUrzadzen", "hello", "zmianaRdzenia"]));
+            dziennik(&app, &format!("zgoda ({}): zmiana adresu rdzenia {}", stan.zgoda.nazwa(), if zgoda { "potwierdzona" } else { "odrzucona" }));
+            if !zgoda {
+                return Err(teksty::tekst(&["funkcjeUrzadzen", "hello", "odmowa"]));
+            }
+        }
+        let mut u = stan.ustawienia.lock().unwrap();
+        if u.core_url != adres {
+            u.core_url = adres.clone();
+            ustawienia::zapisz(&stan.sciezka_ustawien, &u)?;
+        }
+        Ok(adres)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Tożsamość urządzenia z Menedżera poświadczeń (klucz publiczny, deviceId, nazwa, poziom) — bez klucza prywatnego.
@@ -576,14 +591,64 @@ async fn tozsamosc_usun(app: AppHandle, stan: Wspolny<'_>) -> Result<(), String>
     .map_err(|e| e.to_string())?
 }
 
-/// Podpis Ed25519 kluczem urządzenia. Dozwolone wyłącznie teksty protokołu rdzenia (ADR-12): żądanie HTTP,
-/// wyzwanie WebSocket i potwierdzenie działania krytycznego — nic innego nie da się podpisać tym kluczem.
+/// Usuwa klucz i tożsamość urządzenia odwołanego przez rdzeń — bez zgody Windows Hello (klucz jest już bezwartościowy,
+/// a odmowa Hello nie może zostawić na komputerze tożsamości, której rdzeń nie przyjmuje). Warunek sprawdza Rust sam:
+/// podpisane żądanie do rdzenia musi zwrócić 403 E_DEVICE_REVOKED, inaczej polecenie niczego nie usuwa — interfejs
+/// nie ma więc drogi na kasowanie klucza z pominięciem Hello.
+#[tauri::command]
+async fn tozsamosc_uniewaznij(app: AppHandle, stan: Wspolny<'_>) -> Result<(), String> {
+    let stan = Arc::clone(&stan);
+    tauri::async_runtime::spawn_blocking(move || {
+        let adres = stan.ustawienia.lock().unwrap().core_url.clone();
+        let id = stan.sklad.device_id().ok_or("Urządzenie nie jest sparowane z rdzeniem")?;
+        let czas = podpis::czas_unix().saturating_add_signed(stan.przesuniecie_zegara.load(Ordering::Relaxed));
+        let o = rdzen::zadanie(&adres, "GET", "/api/stan", None, &stan.sklad, &id, czas)?;
+        if !podpis::odpowiedz_oznacza_odwolanie(o.status, &o.body) {
+            return Err("Rdzeń nie potwierdza odwołania tego urządzenia".into());
+        }
+        dziennik(&app, "tożsamość: usunięta po odwołaniu urządzenia przez rdzeń");
+        stan.sklad.usun()
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Podpis Ed25519 kluczem urządzenia. Dozwolone wyłącznie teksty protokołu rdzenia (ADR-12): żądanie HTTP
+/// i wyzwanie WebSocket. Potwierdzenia działań krytycznych podpisuje wyłącznie `podpisz_potwierdzenie` (po zgodzie Hello).
 #[tauri::command]
 fn podpisz_tekst(stan: Wspolny<'_>, tekst: String) -> Result<String, String> {
     if !podpis::dozwolony_tekst(&tekst) {
         return Err("Ten tekst nie jest komunikatem protokołu Danaco Too".into());
     }
     stan.sklad.podpisz(tekst.as_bytes())
+}
+
+/// Potwierdzenie działania krytycznego (docs/design/dostepy.md §3): Rust sam liczy skrót kanonicznego ciała bez pola
+/// `confirmation`, żąda zgody użytkownika (Windows Hello), wyznacza metodę (`biometric` przy Hello), buduje tekst
+/// `DANACO-TOO-CONFIRM-V1` i dopiero wtedy podpisuje kluczem urządzenia. Interfejs dostaje gotowe pole `confirmation`,
+/// ale nie może podpisać potwierdzenia bez weryfikacji ani wskazać innej metody czy innego deviceId.
+#[tauri::command]
+async fn podpisz_potwierdzenie(app: AppHandle, stan: Wspolny<'_>, akcja: String, cialo: serde_json::Value) -> Result<podpis::Potwierdzenie, String> {
+    if !podpis::akcja_poprawna(&akcja) {
+        return Err("Nieprawidłowa nazwa działania do potwierdzenia".into());
+    }
+    let skrot = podpis::skrot_ciala_potwierdzenia(&cialo)?;
+    let id = stan.sklad.device_id().ok_or("Urządzenie nie jest sparowane z rdzeniem")?;
+    let stan = Arc::clone(&stan);
+    tauri::async_runtime::spawn_blocking(move || {
+        let powod = teksty::tekst(&["funkcjeUrzadzen", "hello", if akcja == "access.add" { "potwierdzenieDostepu" } else { "potwierdzenie" }]);
+        let zgoda = stan.zgoda.potwierdz(&powod);
+        dziennik(&app, &format!("zgoda ({}): potwierdzenie działania {akcja} {}", stan.zgoda.nazwa(), if zgoda { "potwierdzone" } else { "odrzucone" }));
+        if !zgoda {
+            return Err(teksty::tekst(&["funkcjeUrzadzen", "hello", "odmowa"]));
+        }
+        let metoda = podpis::metoda_potwierdzenia(stan.zgoda.nazwa());
+        let czas = podpis::czas_unix().saturating_add_signed(stan.przesuniecie_zegara.load(Ordering::Relaxed));
+        let signature = stan.sklad.podpisz(&podpis::tekst_potwierdzenia(&id, &akcja, &skrot, czas))?;
+        Ok(podpis::Potwierdzenie { method: metoda, signed_at: czas, signature })
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[derive(Serialize)]
@@ -948,7 +1013,9 @@ pub fn run() {
             klucz_utworz,
             tozsamosc_zapisz,
             tozsamosc_usun,
+            tozsamosc_uniewaznij,
             podpisz_tekst,
+            podpisz_potwierdzenie,
             rdzen_zadanie,
             rdzen_podpisz_wyzwanie,
             ustaw_przesuniecie_zegara,

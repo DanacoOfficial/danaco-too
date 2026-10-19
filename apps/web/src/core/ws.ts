@@ -24,7 +24,16 @@ export interface OpcjeKanaluWs {
   fabryka?: FabrykaGniazda;
   /** Wywoływane przy każdej kopercie (także heartbeat, auth.challenge) — do watchdogu aktywności. */
   naAktywnosc?: () => void;
+  /** Limit czasu od otwarcia gniazda do stream.ready (domyślnie 15 s). */
+  limitGotowosciMs?: number;
+  /** Limit ciszy w kanale: każda ramka, także system.heartbeat, odnawia odliczanie (domyślnie 35 s). */
+  limitCiszyMs?: number;
 }
+
+/** Czas na dojście do gotowości kanału (stream.ready w WebSocket, nagłówki w SSE): wyzwanie, podpis, odpowiedź, gotowość. */
+export const LIMIT_GOTOWOSCI_MS = 15_000;
+/** Rdzeń wysyła heartbeat co kilkanaście sekund; dłuższa cisza w kanale (WebSocket, SSE) oznacza zerwane połączenie (np. po uśpieniu). */
+export const LIMIT_CISZY_MS = 35_000;
 
 export class BladKanaluWs extends Error {
   /** Prawda, gdy gniazdo nie dotarło do stream.ready (kanał niedostępny → zapas SSE). */
@@ -66,12 +75,28 @@ export function uruchomKanalWs(opcje: OpcjeKanaluWs, naZdarzenie: (k: Envelope) 
     let gotowe = false;
     let pierwszeWyzwanie = true;
     let zakonczone = false;
+    let zegarGotowosci: ReturnType<typeof setTimeout> | undefined;
+    let zegarCiszy: ReturnType<typeof setTimeout> | undefined;
     const zakoncz = (blad?: BladKanaluWs): void => {
       if (zakonczone) return;
       zakonczone = true;
+      clearTimeout(zegarGotowosci);
+      clearTimeout(zegarCiszy);
       sygnal.removeEventListener('abort', przerwanie);
       if (blad) odrzuc(blad); else rozwiaz();
     };
+    // Gniazdo, które nie dojdzie do gotowości albo zamilknie, zamykamy sami — samo `onclose` może nigdy nie nadejść.
+    const zerwij = (komunikat: string): void => {
+      if (zakonczone) return;
+      zakoncz(new BladKanaluWs(komunikat, !gotowe, 0));
+      try { gniazdo.close(4000); } catch { /* już zamknięte */ }
+    };
+    const odnowCisze = (): void => {
+      clearTimeout(zegarCiszy);
+      zegarCiszy = setTimeout(() => zerwij('Brak ramek w kanale WebSocket (watchdog ciszy).'), opcje.limitCiszyMs ?? LIMIT_CISZY_MS);
+    };
+    zegarGotowosci = setTimeout(() => { if (!gotowe) zerwij('Kanał WebSocket nie osiągnął gotowości w wyznaczonym czasie.'); }, opcje.limitGotowosciMs ?? LIMIT_GOTOWOSCI_MS);
+    odnowCisze();
     const przerwanie = (): void => { try { gniazdo.close(1000); } catch { /* już zamknięte */ } zakoncz(); };
     sygnal.addEventListener('abort', przerwanie, { once: true });
 
@@ -83,6 +108,7 @@ export function uruchomKanalWs(opcje: OpcjeKanaluWs, naZdarzenie: (k: Envelope) 
       zakoncz(new BladKanaluWs('Kanał WebSocket zamknięty.', false, z.code));
     };
     gniazdo.onmessage = (z) => {
+      odnowCisze();
       opcje.naAktywnosc?.();
       let koperta: Envelope;
       try {
@@ -100,7 +126,7 @@ export function uruchomKanalWs(opcje: OpcjeKanaluWs, naZdarzenie: (k: Envelope) 
         return;
       }
       if (koperta.type === 'system.heartbeat') return;
-      if (koperta.type === 'stream.ready' && !gotowe) { gotowe = true; naGotowe?.(); }
+      if (koperta.type === 'stream.ready' && !gotowe) { gotowe = true; clearTimeout(zegarGotowosci); naGotowe?.(); }
       naZdarzenie(koperta);
     };
   });

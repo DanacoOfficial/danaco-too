@@ -6,8 +6,10 @@ import type {
   DecisionInfo,
   DecisionList,
   MessageAccepted,
+  MessageInfo,
   MessageList,
 } from '@danaco-too/contract';
+import { zbierzHistorie } from '../../../web/src/core/rozmowa.ts';
 import { wywolaj } from './most';
 
 export interface WynikHttp {
@@ -59,8 +61,14 @@ export class RdzenApi {
   zalozRozmowe(title?: string): Promise<ConversationInfo> {
     return this.wolaj('POST', '/api/rozmowy', title ? { title } : {});
   }
+  /** Jedna strona historii (po = seq ostatniej wiadomości poprzedniej strony); zgodne wstecz z dotychczasowym użyciem. */
   historia(id: string, po = 0): Promise<MessageList> {
     return this.wolaj('GET', `/api/rozmowy/${encodeURIComponent(id)}/wiadomosci?po=${po}&limit=100`);
+  }
+  /** Cała rozmowa: kolejne strony, dopóki hasMore; w wyniku koniec rozmowy (do 2000 ostatnich wiadomości). */
+  async historiaPelna(id: string): Promise<MessageList> {
+    const wynik = await zbierzHistorie<MessageInfo>((po) => this.historia(id, po));
+    return { conversationId: id, items: wynik.items, hasMore: wynik.hasMore };
   }
   wyslij(id: string, text: string, clientId: string): Promise<MessageAccepted> {
     return this.wolaj('POST', `/api/rozmowy/${encodeURIComponent(id)}/wiadomosci`, { text, clientId });

@@ -26,17 +26,59 @@ impl Default for Ustawienia {
     }
 }
 
-/// Przyjmuje `http(s)://host[:port]` bez ścieżki; usuwa końcowy ukośnik.
+/// Hosty, dla których dozwolony jest nieszyfrowany `http` (rdzeń uruchomiony na tym samym komputerze).
+const HOSTY_LOKALNE: [&str; 3] = ["127.0.0.1", "localhost", "[::1]"];
+
+/// Rozdziela `host[:port]`; host IPv6 w nawiasach kwadratowych. Port, jeśli jest, to 1–65535.
+fn host_i_port(reszta: &str) -> Option<(&str, Option<&str>)> {
+    let (host, port) = if let Some(po_nawiasie) = reszta.strip_prefix('[') {
+        let koniec = po_nawiasie.find(']')?;
+        let host = &reszta[..koniec + 2];
+        match &po_nawiasie[koniec + 1..] {
+            "" => (host, None),
+            reszta_portu => (host, Some(reszta_portu.strip_prefix(':')?)),
+        }
+    } else {
+        match reszta.split_once(':') {
+            Some((host, port)) => (host, Some(port)),
+            None => (reszta, None),
+        }
+    };
+    if host.is_empty() || host == "[]" || port.is_some_and(|p| p.parse::<u16>().map_or(true, |n| n == 0)) {
+        return None;
+    }
+    Some((host, port))
+}
+
+/// Przyjmuje `https://host[:port]` bez ścieżki; `http://` tylko dla `127.0.0.1`, `localhost` i `[::1]` (rdzeń lokalny).
+/// Usuwa końcowy ukośnik. Inne hosty przez `http` przesyłałyby podpisane żądania i odpowiedzi jawnym tekstem.
 pub fn normalizuj_adres(wejscie: &str) -> Result<String, String> {
     let t = wejscie.trim().trim_end_matches('/');
-    let reszta = t
-        .strip_prefix("https://")
-        .or_else(|| t.strip_prefix("http://"))
-        .ok_or("Adres rdzenia musi zaczynać się od http:// lub https://")?;
+    let (https, reszta) = match (t.strip_prefix("https://"), t.strip_prefix("http://")) {
+        (Some(r), _) => (true, r),
+        (None, Some(r)) => (false, r),
+        _ => return Err("Adres rdzenia musi zaczynać się od https:// (http:// tylko dla 127.0.0.1, localhost i [::1])".into()),
+    };
     if reszta.is_empty() || reszta.contains('/') || reszta.contains(char::is_whitespace) || reszta.contains('@') {
-        return Err("Adres rdzenia ma mieć postać http(s)://host[:port] bez ścieżki".into());
+        return Err("Adres rdzenia ma mieć postać https://host[:port] bez ścieżki".into());
+    }
+    let (host, _) = host_i_port(reszta).ok_or("Adres rdzenia ma nieprawidłowy host albo port")?;
+    if !https && !HOSTY_LOKALNE.iter().any(|h| h.eq_ignore_ascii_case(host)) {
+        return Err("Adres rdzenia musi używać https:// (http:// tylko dla 127.0.0.1, localhost i [::1])".into());
     }
     Ok(t.to_string())
+}
+
+/// Czy URI z żądania uprawnienia WebView2 pochodzi ze strony aplikacji: schemat `https` albo `http` i host dokładnie
+/// `tauri.localhost` (bez portu i danych logowania). Samo `contains("tauri.localhost")` przepuszczałoby też adresy
+/// w rodzaju `https://tauri.localhost.obcy.pl/` albo `https://obcy.pl/?x=tauri.localhost`.
+pub fn origin_aplikacji(uri: &str) -> bool {
+    let Some((schemat, reszta)) = uri.split_once("://") else { return false };
+    if !(schemat.eq_ignore_ascii_case("https") || schemat.eq_ignore_ascii_case("http")) {
+        return false;
+    }
+    let urzad = reszta.split(['/', '?', '#']).next().unwrap_or("");
+    urzad.eq_ignore_ascii_case("tauri.localhost")
 }
 
 pub fn wczytaj(sciezka: &Path) -> Ustawienia {
@@ -66,6 +108,56 @@ mod testy {
         assert!(normalizuj_adres("https://x/api").is_err());
         assert!(normalizuj_adres("https://u@x").is_err());
         assert!(normalizuj_adres("https://").is_err());
+    }
+
+    #[test]
+    fn http_tylko_dla_hosta_lokalnego() {
+        for lokalny in ["http://127.0.0.1", "http://localhost:18481", "http://LOCALHOST", "http://[::1]:8080", "https://localhost"] {
+            assert_eq!(normalizuj_adres(lokalny).unwrap(), lokalny, "{lokalny}");
+        }
+        for obcy in [
+            "http://too.example.pl",
+            "http://192.168.1.5:18481",
+            "http://127.0.0.1.obcy.pl",
+            "http://localhost.obcy.pl",
+            "http://[2001:db8::1]",
+        ] {
+            assert!(normalizuj_adres(obcy).is_err(), "{obcy}");
+        }
+        assert_eq!(normalizuj_adres("https://too.example.pl:8443/").unwrap(), "https://too.example.pl:8443");
+        assert_eq!(normalizuj_adres("https://[2001:db8::1]:8443").unwrap(), "https://[2001:db8::1]:8443");
+    }
+
+    #[test]
+    fn port_i_host_musza_byc_poprawne() {
+        for zly in ["https://x:0", "https://x:70000", "https://x:abc", "https://x:", "http://[::1]x", "http://[::1", "https://:443"] {
+            assert!(normalizuj_adres(zly).is_err(), "{zly}");
+        }
+    }
+
+    #[test]
+    fn mikrofon_tylko_dla_strony_aplikacji() {
+        assert!(origin_aplikacji("https://tauri.localhost/"));
+        assert!(origin_aplikacji("http://tauri.localhost/index.html?a=1#b"));
+        assert!(origin_aplikacji("https://tauri.localhost"));
+        assert!(origin_aplikacji("HTTPS://Tauri.Localhost/"));
+        for obce in [
+            "https://tauri.localhost.obcy.pl/",
+            "https://obcy.pl/tauri.localhost",
+            "https://obcy.pl/?x=tauri.localhost",
+            "https://obcy.pl/#tauri.localhost",
+            "https://tauri.localhost@obcy.pl/",
+            "https://tauri.localhost:8443/",
+            "https://xtauri.localhost/",
+            "https://tauri.localhost./",
+            "ftp://tauri.localhost/",
+            "tauri://localhost",
+            "about:blank",
+            "tauri.localhost",
+            "",
+        ] {
+            assert!(!origin_aplikacji(obce), "{obce}");
+        }
     }
 
     #[test]
