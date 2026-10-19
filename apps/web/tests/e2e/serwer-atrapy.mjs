@@ -459,7 +459,21 @@ const serwer = http.createServer((zad, odp) => {
     if (akcja === 'ws-wylacz') { stan.wsWlaczony = false; for (const g of stan.otwarteGniazda) g.destroy(); }
     if (akcja === 'ws-wlacz') stan.wsWlaczony = true;
     if (akcja === 'zrzuc') { for (const g of stan.otwarteGniazda) g.destroy(); for (const o of stan.subskrybenci) o.end(); }
-    return wyslijJson(odp, 200, { ok: true, ws: stan.wsWlaczony, polaczenWs: stan.liczbaPolaczenWs ?? 0, polaczenSse: stan.liczbaPolaczenSse ?? 0 });
+    // Dostępy zapisane „z aplikacji Windows/Android” (z natywnym potwierdzeniem): czysta przeglądarka nie składa `confirmation`
+    // (CLI-08), więc test listy, sprawdzania i odwołania dostaje wpisy sejfu zasiane tutaj.
+    if (akcja === 'dostepy-zasiej') {
+      const teraz = new Date().toISOString();
+      for (const d of [
+        { kind: 'mail_app_password', name: 'dnaharnowicz', scope: { mailbox: 'dnaharnowicz' } },
+        { kind: 'server_sudo', name: 'danaco-nexus', scope: { server: 'danaco-nexus' } },
+      ]) {
+        if (stan.dostepy.some((x) => x.state === 'active' && x.kind === d.kind && x.name === d.name)) continue;
+        const wpis = { id: crypto.randomUUID(), ...d, state: 'active', createdAt: teraz };
+        stan.dostepy.push(wpis);
+        rozglos(koperta('access.changed', opisDostepu(wpis)));
+      }
+    }
+    return wyslijJson(odp, 200, { ok: true, ws: stan.wsWlaczony, polaczenWs: stan.liczbaPolaczenWs ?? 0, polaczenSse: stan.liczbaPolaczenSse ?? 0, dostepow: stan.dostepy.length });
   }
   if (zad.url.startsWith('/api/')) obsluzApi(zad, odp).catch((e) => { console.error(e); if (!odp.headersSent) blad(odp, 'E_INTERNAL', 500, 'Wewnętrzny błąd atrapy.'); });
   else statyczny(zad, odp);
