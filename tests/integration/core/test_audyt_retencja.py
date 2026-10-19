@@ -142,6 +142,20 @@ class TestRetencja(unittest.TestCase):
         sql("INSERT INTO pairing_codes (code_hash, expires_at) VALUES ('\\x01', now() - interval '3 days')")
         sql("INSERT INTO pairing_codes (code_hash, expires_at) VALUES ('\\x02', now() + interval '3 minutes')")
         sql("INSERT INTO jobs (kind, state, finished_at) VALUES ('stare', 'done', now() - interval '60 days'), ('nowe', 'done', now() - interval '1 day'), ('wisi', 'queued', NULL)")
+        # odłożone przez reclaim_stale sprzed poprawki: bez finished_at, retencja liczy od run_at (CORE-03)
+        sql("INSERT INTO jobs (kind, state, run_at, created_at) VALUES ('odlozone-stare', 'deferred', now() - interval '60 days', now() - interval '61 days'),"
+            " ('odlozone-swieze', 'deferred', now() - interval '1 day', now() - interval '2 days')")  # fmt: skip
+        # outbox: zakończone wpisy starsze niż 7 dni są usuwane, oczekujące i świeże zostają (CORE-15)
+        sql("INSERT INTO outbox (channel, payload, send_at, expires_at, state) VALUES"
+            " ('notify', '{}', now() - interval '10 days', now() - interval '10 days', 'sent'),"
+            " ('notify', '{}', now() - interval '10 days', now() - interval '10 days', 'expired'),"
+            " ('notify', '{}', now() - interval '10 days', now() - interval '10 days', 'cancelled'),"
+            " ('notify', '{}', now() - interval '1 day', now() + interval '1 hour', 'sent'),"
+            " ('notify', '{}', now() - interval '10 days', now() + interval '1 hour', 'pending')")  # fmt: skip
+        # rozmowy: pusta i stara jest usuwana; stara z kosztem w model_usage (CASCADE skasowałby historię), świeża pusta i z wiadomością zostają
+        sql("INSERT INTO conversations (device_id, title, updated_at) VALUES ($1, 'pusta-stara', now() - interval '120 days'),"
+            " ($1, 'pusta-swieza', now() - interval '1 day'), ($1, 'z-kosztem', now() - interval '120 days')", uuid.UUID(self.u.id))  # fmt: skip
+        sql("INSERT INTO model_usage (conversation_id, model_label) SELECT id, 'm' FROM conversations WHERE title = 'z-kosztem'")
         return pamiec
 
     def test_modul_retention_usuwa_po_okresach_i_zostawia_swieze_dane(self) -> None:
@@ -159,10 +173,10 @@ class TestRetencja(unittest.TestCase):
         liczby = json.loads(wynik.stdout)
         self.assertEqual({k: liczby[k] for k in ("messages_assistant_conversation", "messages_third_party_content", "messages_transcript",
                                                  "memory_deleted", "memory_short_term", "request_nonces", "pairing_codes_expired",
-                                                 "jobs_finished", "memory_long_term_review_due")},
+                                                 "jobs_finished", "memory_long_term_review_due", "outbox_finished", "conversations_empty")},
                          {"messages_assistant_conversation": 1, "messages_third_party_content": 1, "messages_transcript": 1,
                           "memory_deleted": 1, "memory_short_term": 1, "request_nonces": 1, "pairing_codes_expired": 1,
-                          "jobs_finished": 1, "memory_long_term_review_due": 1})
+                          "jobs_finished": 2, "memory_long_term_review_due": 1, "outbox_finished": 3, "conversations_empty": 1})
         pozostale = self.s.baza.sql("SELECT retention_class, count(*) AS n FROM messages WHERE content = 'x' GROUP BY 1 ORDER BY 1")
         self.assertEqual({w["retention_class"]: w["n"] for w in pozostale}, {"assistant_conversation": 1, "third_party_content": 1})
         zyje = {w["id"] for w in self.s.baza.sql("SELECT id FROM memory_items")}
@@ -172,7 +186,12 @@ class TestRetencja(unittest.TestCase):
             self.assertIn(pamiec[nazwa], zyje, nazwa)  # pamięć długoterminowa tylko do przeglądu, nie kasowana
         self.assertEqual(self.s.baza.sql("SELECT nonce FROM request_nonces WHERE nonce LIKE '%-nonce-%'")[0]["nonce"], "zywy-nonce-01234567890")
         zadania = {w["kind"] for w in self.s.baza.sql("SELECT kind FROM jobs")}
-        self.assertEqual(zadania, {"nowe", "wisi"})
+        self.assertEqual(zadania, {"nowe", "wisi", "odlozone-swieze"})
+        outbox = {(w["state"], w["wiek"]) for w in self.s.baza.sql("SELECT state, extract(day FROM now() - send_at)::int AS wiek FROM outbox")}
+        self.assertEqual(outbox, {("sent", 1), ("pending", 10)})
+        rozmowy = {w["title"] for w in self.s.baza.sql("SELECT title FROM conversations WHERE title IS NOT NULL")}
+        self.assertEqual(rozmowy, {"pusta-swieza", "z-kosztem"})
+        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM model_usage WHERE model_label = 'm'", wartosc=True), 1, "historia kosztów zostaje")
 
     def test_retencja_zapisuje_wpis_audytu_z_liczbami_i_skrot_dobowy(self) -> None:
         with tempfile.TemporaryDirectory() as katalog:

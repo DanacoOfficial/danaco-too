@@ -30,6 +30,8 @@ from .policy import sprawdz_zdarzenie_modelu
 # Flagi trybu strumienia dopisywane do wiersza polecenia miejsca (wariant B).
 FLAGI_STRUMIENIA = ["--print", "--output-format", "stream-json", "--include-partial-messages", "--verbose"]
 SRODOWISKO_DOZWOLONE = ("PATH", "HOME", "USER", "LANG", "LC_ALL")
+# Limit jednego wiersza strumienia JSON: domyślne 64 KiB asyncio kończyłoby długą turę (duży wiersz `assistant`/`result`).
+LIMIT_WIERSZA_B = 16 * 1024 * 1024
 
 
 class ModelPolicyError(Exception):
@@ -98,7 +100,7 @@ class CodeCliModelGate:
         try:
             proces = await asyncio.create_subprocess_exec(
                 *polecenie, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.DEVNULL, env=srodowisko,
+                stderr=asyncio.subprocess.DEVNULL, env=srodowisko, limit=LIMIT_WIERSZA_B,
             )  # fmt: skip
         except OSError as blad:
             raise ModelUnavailable("proces modelu nie wystartował") from blad
@@ -115,7 +117,10 @@ class CodeCliModelGate:
             widziano_wynik = False
             async with asyncio.timeout(self.konfiguracja.model_timeout_s):
                 while True:
-                    linia = await proces.stdout.readline()
+                    try:
+                        linia = await proces.stdout.readline()
+                    except (ValueError, asyncio.LimitOverrunError) as blad:  # wiersz dłuższy niż LIMIT_WIERSZA_B
+                        raise ModelUnavailable("wiersz strumienia modelu przekracza dozwolony rozmiar") from blad
                     if not linia:
                         break
                     zdarzenie = _parsuj_linie(linia)

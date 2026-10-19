@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import asyncpg
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field
 
 from .db import iso
 from .hub import EventHub
@@ -27,6 +27,7 @@ dziennik = logging.getLogger("danaco_too.decisions")
 LIMIT_PLIKU_B = 1_000_000
 LIMIT_STRESZCZENIA = 300
 LIMIT_TYTULU = 200
+MAKS_NUMER_PUNKTU = 2**31 - 1
 WZORZEC_KLUCZA = re.compile(r"^[A-Za-z0-9_.\-]{1,100}$")
 
 
@@ -47,7 +48,7 @@ class SesjaEksportu(_Elastyczny):
 class DecyzjaOczekujaca(_Elastyczny):
     id: str = Field(min_length=1, max_length=100)
     kind: str = "unknown"
-    point_nr: int | None = None
+    point_nr: int | None = Field(default=None, ge=0, le=MAKS_NUMER_PUNKTU)  # kolumna point_nr to int4
     title: str | None = None
     summary: str | None = None
     irreversible: bool = False
@@ -98,13 +99,27 @@ def wczytaj_eksporty(katalog: str | Path) -> tuple[list[tuple[str, EksportDecyzj
             eksport = EksportDecyzji.model_validate(json.loads(plik.read_text(encoding="utf-8")))
             if eksport.version != 1:
                 raise ValueError(f"nieobsługiwana wersja eksportu: {eksport.version}")
-        except (OSError, ValueError, ValidationError) as blad:
+        except Exception as blad:  # noqa: BLE001 - dowolny błąd jednego pliku (np. zbyt głęboki JSON) = plik niepoprawny
             # w dzienniku tylko nazwa pliku i klasa błędu — nie treść eksportu
             dziennik.warning("odrzucono plik eksportu decyzji", extra={"file": plik.name, "error": type(blad).__name__})
             odrzucone += 1
             continue
         wynik.append((klucz, eksport))
     return wynik, odrzucone
+
+
+def nazwy_eksportow(katalog: str | Path) -> set[str] | None:
+    """Klucze (nazwy bez rozszerzenia) wszystkich plików *.json w katalogu, niezależnie od poprawności treści.
+
+    None = katalog nie istnieje albo nie da się go odczytać: wtedy nic nie wiadomo o plikach i niczego się nie wycofuje.
+    """
+    sciezka = Path(katalog)
+    try:
+        if not sciezka.is_dir():
+            return None
+        return {plik.stem for plik in sciezka.glob("*.json")}
+    except OSError:
+        return None
 
 
 def opis_decyzji(w: asyncpg.Record | dict[str, Any]) -> dict[str, Any]:
@@ -140,19 +155,35 @@ async def synchronizuj(pula: asyncpg.Pool, katalog: str | Path, hub: EventHub | 
     """Wczytuje eksporty i uzgadnia lustro w bazie; nowe oczekujące decyzje trafiają na kanał zdarzeń."""
     eksporty, odrzucone = wczytaj_eksporty(katalog)
     wynik = WynikSynchronizacji(plikow=len(eksporty), nieprawidlowych=odrzucone)
-    klucze_plikow = {klucz for klucz, _ in eksporty}
     powiadomienia: list[dict[str, Any]] = []
     for klucz, eksport in eksporty:
-        async with pula.acquire() as polaczenie, polaczenie.transaction():
-            await _uzgodnij_plik(polaczenie, klucz, eksport, wynik, powiadomienia)
-    # pliki, które zniknęły: oczekujące decyzje wycofane
-    async with pula.acquire() as polaczenie:
-        wycofane = await polaczenie.execute(
-            "UPDATE decisions SET state = 'withdrawn', resolved_at = now()"
-            " WHERE state = 'pending' AND NOT (export_key = ANY($1::text[]))",
-            list(klucze_plikow),
-        )
-        wynik.wycofanych += int(wycofane.rsplit(" ", 1)[-1])
+        czesciowy, nowe_powiadomienia = WynikSynchronizacji(), []
+        try:
+            async with pula.acquire() as polaczenie, polaczenie.transaction():
+                await _uzgodnij_plik(polaczenie, klucz, eksport, czesciowy, nowe_powiadomienia)
+        except asyncpg.PostgresConnectionError:
+            raise  # awaria bazy, nie błąd pliku
+        except asyncpg.PostgresError as blad:
+            # transakcja pliku jest cofnięta; jeden zły plik nie blokuje pozostałych (liczony jako niepoprawny)
+            dziennik.warning("nie zapisano eksportu decyzji", extra={"file": f"{klucz}.json", "error": type(blad).__name__})
+            wynik.plikow -= 1
+            wynik.nieprawidlowych += 1
+            continue
+        wynik.nowych += czesciowy.nowych
+        wynik.rozstrzygnietych += czesciowy.rozstrzygnietych
+        wynik.wycofanych += czesciowy.wycofanych
+        powiadomienia.extend(nowe_powiadomienia)
+    # Pliki, które zniknęły: oczekujące decyzje wycofane. Liczy się obecność pliku, nie poprawność jego treści —
+    # ucięty (zapis w toku) albo błędny plik nie zmienia stanu swoich decyzji, a brak katalogu nie wycofuje niczego.
+    obecne = nazwy_eksportow(katalog)
+    if obecne is not None:
+        async with pula.acquire() as polaczenie:
+            wycofane = await polaczenie.execute(
+                "UPDATE decisions SET state = 'withdrawn', resolved_at = now()"
+                " WHERE state = 'pending' AND NOT (export_key = ANY($1::text[]))",
+                list(obecne),
+            )
+            wynik.wycofanych += int(wycofane.rsplit(" ", 1)[-1])
     if hub is not None:
         for opis in powiadomienia:
             hub.publish("decisions.pending", "system", opis)
