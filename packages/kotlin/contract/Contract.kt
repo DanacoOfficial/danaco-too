@@ -1,5 +1,5 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.4.0, hash 6db6787c0e2abea5.
+// Źródło: contracts/contract.json, contractVersion 0.5.0, hash 39ff3c572d093f47.
 package pl.danaco.too.contract
 
 import kotlinx.serialization.KSerializer
@@ -12,8 +12,8 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonElement
 
-const val CONTRACT_VERSION: String = "0.4.0"
-const val CONTRACT_HASH: String = "6db6787c0e2abea5"
+const val CONTRACT_VERSION: String = "0.5.0"
+const val CONTRACT_HASH: String = "39ff3c572d093f47"
 
 /** Stan koperty. */
 @Serializable
@@ -1159,6 +1159,7 @@ object ContractEvents {
     const val DEVICE_LIST: String = "device.list"
     const val DEVICE_KEY_ROTATE: String = "device.key_rotate"
     const val DEVICE_REVOKE: String = "device.revoke"
+    const val DEVICE_RESULT: String = "device.result"
     const val CONVERSATION_CREATE: String = "conversation.create"
     const val CONVERSATION_LIST: String = "conversation.list"
     const val CONVERSATION_HISTORY: String = "conversation.history"

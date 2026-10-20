@@ -1,5 +1,5 @@
 {
-  "contractVersion": "0.4.0",
+  "contractVersion": "0.5.0",
   "title": "Danaco Too — kontrakt komunikacji klientów z rdzeniem (wersja 0.2)",
   "description": "Jedyne źródło prawdy dla koperty, zdarzeń, tras HTTP, błędów i wyliczeń (ADR-5). Pliki w packages/{typescript,kotlin,python} oraz apps/windows/src-tauri/src/contract.rs są wytworami generatora contracts/generate/generate.mjs — nie edytuje się ich ręcznie. Zdarzenia z polem route opisują także trasę HTTP rdzenia (metoda i ścieżka; payload = ciało żądania, response = ciało odpowiedzi). Podpisano: Danaco Official.",
   "envelope": {
@@ -899,6 +899,7 @@
     { "type": "device.list", "direction": "client_to_core", "payload": "Empty", "response": "DeviceList", "route": "GET /api/urzadzenia", "description": "Lista urządzeń." },
     { "type": "device.key_rotate", "direction": "client_to_core", "payload": "KeyRotation", "response": "DeviceRegistered", "route": "POST /api/urzadzenia/klucz", "description": "Odświeżenie klucza urządzenia." },
     { "type": "device.revoke", "direction": "client_to_core", "payload": "Empty", "response": "DeviceInfo", "route": "POST /api/urzadzenia/{id}/odwolaj", "description": "Odwołanie urządzenia przez inne urządzenie full albo konsolę administracyjną; bez potwierdzenia biometrycznego, bo odcięcie skradzionego urządzenia nie może czekać. Anuluje jego oczekujące i zaplanowane zadania." },
+    { "type": "device.result", "direction": "client_to_core", "payload": "DeviceActionResult", "response": "Empty", "route": "POST /api/urzadzenia/wynik-dzialania", "description": "Odesłanie wyniku narzędzia urządzenia (ADR-15). Trasa HTTP dla klientów na kanale SSE (rozszerzenie); klienci WebSocket (telefon, komputer) odsyłają ten sam wynik kopertą device.action.result." },
     { "type": "conversation.create", "direction": "client_to_core", "payload": "ConversationCreate", "response": "ConversationInfo", "route": "POST /api/rozmowy", "description": "Założenie rozmowy." },
     { "type": "conversation.list", "direction": "client_to_core", "payload": "Empty", "response": "ConversationList", "route": "GET /api/rozmowy", "description": "Lista rozmów." },
     { "type": "conversation.history", "direction": "client_to_core", "payload": "Empty", "response": "MessageList", "route": "GET /api/rozmowy/{id}/wiadomosci", "description": "Historia rozmowy (parametry po, limit)." },

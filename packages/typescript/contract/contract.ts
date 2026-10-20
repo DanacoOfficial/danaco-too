@@ -1,8 +1,8 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.4.0, hash 6db6787c0e2abea5.
+// Źródło: contracts/contract.json, contractVersion 0.5.0, hash 39ff3c572d093f47.
 
-export const CONTRACT_VERSION = '0.4.0';
-export const CONTRACT_HASH = '6db6787c0e2abea5';
+export const CONTRACT_VERSION = '0.5.0';
+export const CONTRACT_HASH = '39ff3c572d093f47';
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [klucz: string]: JsonValue };
 
@@ -1064,6 +1064,7 @@ export interface EventPayloads {
   'device.list': Empty;
   'device.key_rotate': KeyRotation;
   'device.revoke': Empty;
+  'device.result': DeviceActionResult;
   'conversation.create': ConversationCreate;
   'conversation.list': Empty;
   'conversation.history': Empty;
@@ -1136,6 +1137,7 @@ export const EVENT_DIRECTIONS: Record<EventType, 'client_to_core' | 'core_to_cli
   'device.list': 'client_to_core',
   'device.key_rotate': 'client_to_core',
   'device.revoke': 'client_to_core',
+  'device.result': 'client_to_core',
   'conversation.create': 'client_to_core',
   'conversation.list': 'client_to_core',
   'conversation.history': 'client_to_core',

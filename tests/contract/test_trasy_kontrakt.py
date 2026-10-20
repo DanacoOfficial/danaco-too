@@ -89,7 +89,7 @@ class TestTrasyKontraktu(unittest.TestCase):
         self.assertEqual(policy.poziom_dzialania("device.revoke"), "change")
 
     def test_wersja_kontraktu_i_koperta_z_numerem_zdarzenia(self) -> None:
-        self.assertEqual(KONTRAKT["contractVersion"], "0.4.0")
+        self.assertEqual(KONTRAKT["contractVersion"], "0.5.0")
         pola = {p["name"]: p for p in KONTRAKT["envelope"]["fields"]}
         self.assertFalse(pola["seq"]["required"])
         self.assertFalse(pola["correlationId"]["required"])

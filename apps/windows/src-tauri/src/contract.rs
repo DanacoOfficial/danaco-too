@@ -1,11 +1,11 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.4.0, hash 6db6787c0e2abea5.
+// Źródło: contracts/contract.json, contractVersion 0.5.0, hash 39ff3c572d093f47.
 #![allow(dead_code)]
 
 use serde::{Deserialize, Serialize};
 
-pub const CONTRACT_VERSION: &str = "0.4.0";
-pub const CONTRACT_HASH: &str = "6db6787c0e2abea5";
+pub const CONTRACT_VERSION: &str = "0.5.0";
+pub const CONTRACT_HASH: &str = "39ff3c572d093f47";
 
 /// Stan koperty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1579,6 +1579,7 @@ pub mod events {
     pub const DEVICE_LIST: &str = "device.list";
     pub const DEVICE_KEY_ROTATE: &str = "device.key_rotate";
     pub const DEVICE_REVOKE: &str = "device.revoke";
+    pub const DEVICE_RESULT: &str = "device.result";
     pub const CONVERSATION_CREATE: &str = "conversation.create";
     pub const CONVERSATION_LIST: &str = "conversation.list";
     pub const CONVERSATION_HISTORY: &str = "conversation.history";

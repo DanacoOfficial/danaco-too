@@ -33,6 +33,7 @@ DZIALANIA: dict[str, tuple[str, bool]] = {
     "device.pair_start": ("change", True),
     "device.key_rotate": ("change", False),
     "device.revoke": ("change", True),
+    "device.result": ("change", False),
     "conversation.create": ("change", False),
     "conversation.list": ("read", False),
     "conversation.history": ("read", False),

@@ -1,6 +1,6 @@
 """WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
 
-Źródło: contracts/contract.json, contractVersion 0.4.0, hash 6db6787c0e2abea5.
+Źródło: contracts/contract.json, contractVersion 0.5.0, hash 39ff3c572d093f47.
 Atrybuty mają nazwy pól JSON (camelCase), dzięki czemu to_dict/from_dict nie tłumaczą nazw.
 """
 
@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from enum import Enum, IntEnum
 from typing import Any
 
-CONTRACT_VERSION = "0.4.0"
-CONTRACT_HASH = "6db6787c0e2abea5"
+CONTRACT_VERSION = "0.5.0"
+CONTRACT_HASH = "39ff3c572d093f47"
 
 class ContractValidationError(ValueError):
     """Dane nie spełniają kontraktu (bez treści wiadomości w komunikacie)."""
@@ -2405,6 +2405,7 @@ EVENT_PAYLOADS: dict[str, type] = {
     "device.list": Empty,
     "device.key_rotate": KeyRotation,
     "device.revoke": Empty,
+    "device.result": DeviceActionResult,
     "conversation.create": ConversationCreate,
     "conversation.list": Empty,
     "conversation.history": Empty,
@@ -2476,6 +2477,7 @@ EVENT_DIRECTIONS: dict[str, str] = {
     "device.list": "client_to_core",
     "device.key_rotate": "client_to_core",
     "device.revoke": "client_to_core",
+    "device.result": "client_to_core",
     "conversation.create": "client_to_core",
     "conversation.list": "client_to_core",
     "conversation.history": "client_to_core",
