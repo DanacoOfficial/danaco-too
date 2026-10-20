@@ -2,12 +2,12 @@ package pl.danaco.too.device
 
 import android.app.Notification
 import android.app.PendingIntent
+import android.app.RemoteInput
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import androidx.core.app.RemoteInput
 
 /**
  * Nasłuch powiadomień innych aplikacji (ADR-15): udostępnia narzędziu `notification.reply` akcję „odpowiedz”
