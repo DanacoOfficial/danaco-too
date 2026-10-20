@@ -1,12 +1,15 @@
 """Rozmowy: zapis wiadomości, tury z procesem modelu, strumień odpowiedzi (chat.chunk / chat.end).
 
-Jedna tura naraz na rozmowę (blokada na rozmowę). Wiadomość użytkownika jest kanałem polecenia (plane=command);
-wyjście modelu nie wykonuje żadnych działań — rdzeń publikuje tylko tekst i zapisuje koszt.
+Jedna tura naraz na rozmowę (blokada na rozmowę). Wiadomość użytkownika jest poleceniem właściciela (tura
+owner_initiated): model ma narzędzia i je wywołuje, a rdzeń wykonuje je w pętli (model → rdzeń wykonuje → wynik →
+model). Narzędzia działają WYŁĄCZNIE w turach rozpoczętych poleceniem właściciela (ADR-15 pkt 5); automatyczne
+przetwarzanie treści osób trzecich odbywa się bez narzędzi w innych ścieżkach (klasyfikator, szkice).
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
@@ -20,10 +23,12 @@ from .db import iso
 from .errors import ApiError
 from .hub import EventHub
 from .modelgate import ModelGate, ModelPolicyError, ModelUnavailable, wymagaj_bramy
+from .narzedzia import WykonawcaNarzedzi
 
 dziennik = logging.getLogger("danaco_too.conversation")
 
 LIMIT_WIADOMOSCI = 20_000  # prompt = tekst użytkownika; instrukcje systemowe zawiera miejsce modelu
+MAKS_WYWOLAN_NARZEDZI = 8  # limit iteracji pętli wywołań narzędzi w jednej turze właściciela
 
 
 def opis_rozmowy(w: asyncpg.Record) -> dict[str, Any]:
@@ -42,13 +47,16 @@ def opis_wiadomosci(w: asyncpg.Record) -> dict[str, Any]:
 
 class ConversationService:
     def __init__(
-        self, pula: asyncpg.Pool, konfiguracja: Config, hub: EventHub, audyt: AuditLog, brama: ModelGate | None
-    ) -> None:
+        self, pula: asyncpg.Pool, konfiguracja: Config, hub: EventHub, audyt: AuditLog, brama: ModelGate | None,
+        narzedzia: WykonawcaNarzedzi | None = None,
+    ) -> None:  # fmt: skip
         self.pula = pula
         self.konfiguracja = konfiguracja
         self.hub = hub
         self.audyt = audyt
         self.brama = brama
+        # wykonawca narzędzi modelu (ADR-15); używany WYŁĄCZNIE w turach właściciela (chat.message z urządzenia)
+        self.narzedzia = narzedzia
         self._blokady: dict[str, asyncio.Lock] = {}
         self._zadania: set[asyncio.Task[None]] = set()
         # rozmowa → tura, która zdobyła blokadę (trwa proces modelu) i tury czekające na blokadę; obie grupy da się przerwać
@@ -205,35 +213,67 @@ class ConversationService:
         powod = "complete"
         wynik: dict[str, Any] = {}
         narzedzia_audyt: list[str] | None = None
+        narzedzia_uzyte: list[str] = []
         odrzucono: str | None = None
         kod_bledu: str | None = None
+        # tura właściciela: model ma narzędzia (owner_initiated=True); pętla wywołań: model → rdzeń wykonuje → wynik → model
+        sesja_modelu = rozmowa["model_session_id"]
+        biezacy_prompt = prompt
         try:
-            async for zdarzenie in brama.run(
-                conversation_id=conversation_id, prompt=prompt, resume_session=rozmowa["model_session_id"]
-            ):
-                if zdarzenie.kind == "init":
-                    narzedzia_audyt = list(zdarzenie.data.get("tools", []))
-                elif zdarzenie.kind == "delta":
-                    fragmenty.append(zdarzenie.text)
-                    self.hub.publish(
-                        "chat.chunk", conversation_id,
-                        {"conversationId": conversation_id, "index": indeks, "text": zdarzenie.text},
-                        correlation_id=client_id,
-                    )  # fmt: skip
-                    indeks += 1
-                elif zdarzenie.kind == "final" and not fragmenty:
-                    # odpowiedź bez strumienia fragmentów: jeden fragment z tekstem końcowym
-                    fragmenty.append(zdarzenie.text)
-                    self.hub.publish(
-                        "chat.chunk", conversation_id,
-                        {"conversationId": conversation_id, "index": indeks, "text": zdarzenie.text},
-                        correlation_id=client_id,
-                    )  # fmt: skip
-                    indeks += 1
-                elif zdarzenie.kind == "rejected":
-                    odrzucono = str(zdarzenie.data.get("reason"))
-                elif zdarzenie.kind == "result":
-                    wynik = zdarzenie.data
+            iteracja = 0
+            while True:
+                wywolania: list[dict[str, Any]] = []
+                delty_w_przebiegu = False
+                async for zdarzenie in brama.run(
+                    conversation_id=conversation_id, prompt=biezacy_prompt,
+                    resume_session=sesja_modelu, owner_initiated=True,
+                ):  # fmt: skip
+                    if zdarzenie.kind == "init":
+                        narzedzia_audyt = list(zdarzenie.data.get("tools", []))
+                    elif zdarzenie.kind == "delta":
+                        delty_w_przebiegu = True
+                        fragmenty.append(zdarzenie.text)
+                        self.hub.publish(
+                            "chat.chunk", conversation_id,
+                            {"conversationId": conversation_id, "index": indeks, "text": zdarzenie.text},
+                            correlation_id=client_id,
+                        )  # fmt: skip
+                        indeks += 1
+                    elif zdarzenie.kind == "final" and not delty_w_przebiegu and zdarzenie.text:
+                        # odpowiedź bez strumienia fragmentów: jeden fragment z tekstem końcowym
+                        fragmenty.append(zdarzenie.text)
+                        self.hub.publish(
+                            "chat.chunk", conversation_id,
+                            {"conversationId": conversation_id, "index": indeks, "text": zdarzenie.text},
+                            correlation_id=client_id,
+                        )  # fmt: skip
+                        indeks += 1
+                    elif zdarzenie.kind == "tool_use":
+                        wywolania.append(zdarzenie.data)
+                    elif zdarzenie.kind == "rejected":
+                        odrzucono = str(zdarzenie.data.get("reason"))
+                    elif zdarzenie.kind == "result":
+                        wynik = zdarzenie.data
+                        if wynik.get("session_id"):
+                            sesja_modelu = str(wynik["session_id"])
+                if not wywolania or self.narzedzia is None:
+                    break
+                iteracja += 1
+                if iteracja > MAKS_WYWOLAN_NARZEDZI:
+                    dziennik.warning("przekroczono limit wywołań narzędzi w turze", extra={"conversation": conversation_id})
+                    break
+                wyniki_narzedzi: list[dict[str, Any]] = []
+                for w in wywolania:
+                    narzedzia_uzyte.append(str(w.get("name")))
+                    try:
+                        rezultat = await self.narzedzia.wykonaj(
+                            str(w.get("name")), w.get("input") or {},
+                            actor=f"device:{device_id}", conversation_id=conversation_id, device_id=device_id,
+                        )  # fmt: skip
+                        wyniki_narzedzi.append({"toolUseId": w.get("id"), "name": w.get("name"), "ok": True, "result": rezultat})
+                    except ApiError as blad:
+                        wyniki_narzedzi.append({"toolUseId": w.get("id"), "name": w.get("name"), "ok": False, "error": blad.code})
+                biezacy_prompt = json.dumps({"tool_results": wyniki_narzedzi}, ensure_ascii=False)
         except asyncio.CancelledError:
             task = asyncio.current_task()
             if task is None or task not in self._przerwane:
@@ -280,7 +320,7 @@ class ConversationService:
             "interrupted" if powod == "interrupted" else ("ok" if kod_bledu is None else f"error:{kod_bledu}"),
             params={
                 "place": self.konfiguracja.model_place, "label": self.konfiguracja.model_label,
-                "tools": narzedzia_audyt, "chunks": indeks, "rejected": odrzucono,
+                "tools": narzedzia_audyt, "tool_calls": narzedzia_uzyte, "chunks": indeks, "rejected": odrzucono,
             },
             conversation_id=conversation_id,
         )  # fmt: skip

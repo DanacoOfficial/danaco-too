@@ -118,7 +118,7 @@ class PrzelaczanaBrama:
         self.scenariusz = scenariusz
         self.prompty: list[str] = []
 
-    def run(self, *, conversation_id: str, prompt: str, resume_session: str | None) -> AsyncIterator[ModelEvent]:
+    def run(self, *, conversation_id: str, prompt: str, resume_session: str | None, owner_initiated: bool = False) -> AsyncIterator[ModelEvent]:
         self.prompty.append(prompt)
         wiersz = [sys.executable, str(MOCK_MODELU), "--name", self.scenariusz]
         return CodeCliModelGate(self.config, command=wiersz).run(

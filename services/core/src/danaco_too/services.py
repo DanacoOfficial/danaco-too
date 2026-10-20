@@ -28,6 +28,7 @@ from .konta_modelu import KolejkaKont, RotujacaBrama
 from .memory import MemoryService
 from .memory_review import NasluchPowiadomien
 from .modelgate import ModelGate, utworz_brame
+from .narzedzia import MostZdarzenUrzadzenia, WykonawcaNarzedzi, zbuduj_handlery_serwerowe
 from .orders import ObserwatorZlecen
 from .privilege_broker import PrivilegeBroker, Uruchamiacz
 from .queue import JobQueue
@@ -157,4 +158,8 @@ async def zbuduj_uslugi(
         konta_modelu=kolejka_kont,
     )
     uslugi.conversations.po_turze = uslugi.zapisz_ture_w_pamieci
+    # Wykonawca narzędzi modelu (ADR-15): narzędzia serwerowe z usług rdzenia, narzędzia urządzeń przez most
+    # device.action. Używany WYŁĄCZNIE w turach właściciela (conversation.py przekazuje owner_initiated=True).
+    most = MostZdarzenUrzadzenia(lambda device_id, ladunek: hub.publish("device.action", device_id, ladunek))
+    uslugi.conversations.narzedzia = WykonawcaNarzedzi(zbuduj_handlery_serwerowe(uslugi), most)
     return uslugi

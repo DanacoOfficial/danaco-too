@@ -235,7 +235,7 @@ class RotujacaBrama:
         self.maks_prob = max(1, maks_prob)
 
     async def run(
-        self, *, conversation_id: str, prompt: str, resume_session: str | None
+        self, *, conversation_id: str, prompt: str, resume_session: str | None, owner_initiated: bool = False
     ) -> AsyncIterator[ModelEvent]:
         if not self.kolejka.czy_mozna_wywolac():
             self.kolejka.zapisz_zdarzenie("brak_kont", "brak", 0)
@@ -245,7 +245,8 @@ class RotujacaBrama:
             wyslano_tekst = False
             ponow: str | None = None
             bufor: list[ModelEvent] = []
-            strumien = self.wewnetrzna.run(conversation_id=conversation_id, prompt=prompt, resume_session=resume_session)
+            strumien = self.wewnetrzna.run(conversation_id=conversation_id, prompt=prompt,
+                                           resume_session=resume_session, owner_initiated=owner_initiated)  # fmt: skip
             try:
                 async for zdarzenie in strumien:
                     if zdarzenie.kind in {"delta", "final"} and zdarzenie.text:
