@@ -272,6 +272,19 @@ describe('SesjaWs: narzędzia urządzenia (device.action, ADR-15)', () => {
     expect(odp.payload).toMatchObject({ actionId: 'a3', ok: false });
   });
 
+  it('device.action.result niesie actionId w payload (rdzeń ws._wynik_dzialania czyta payload.actionId), niezależnie od id koperty', async () => {
+    const u = ukladZWykonawca(async () => ({ ok: true, result: { done: true } }));
+    u.sesja.start();
+    gotowe(u.gniazda[0]!);
+    // id koperty (koperta-5) celowo różni się od actionId (wlasciwy-id): rdzeń dopasowuje po payload.actionId, nie po id/correlationId.
+    u.gniazda[0]!.odbierz({ type: 'device.action', id: 'koperta-5', sessionId: 's1', payload: { actionId: 'wlasciwy-id', tool: 'app.launch', args: {} } });
+    await poczekaj();
+    const odp = JSON.parse(u.gniazda[0]!.wyslane.at(-1)!);
+    expect(odp.type).toBe('device.action.result');
+    expect(odp.payload.actionId).toBe('wlasciwy-id');
+    expect(odp.correlationId).toBe('koperta-5');
+  });
+
   it('niekompletna koperta (brak tool) kończy się błędem bez wywołania wykonawcy', async () => {
     let wywolano = 0;
     const u = ukladZWykonawca(async () => { wywolano++; return { ok: true }; });

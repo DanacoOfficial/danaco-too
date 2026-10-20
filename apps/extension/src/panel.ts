@@ -358,12 +358,14 @@ function ekranRozmowy(t: Tozsamosc): void {
   });
 
   // Wykonawca narzędzi modelu target=browser (ADR-15 pkt 6): działania w aktywnej karcie okna przeglądarki (to samo okno
-  // co odczyt „zapytaj o stronę”). Odesłanie device.action.result do rdzenia biegnie zwrotnie kanałem /ws; warstwa kanału
-  // (apps/web/src/core/ws.ts) nie wystawia jeszcze wysyłki klient→rdzeń, więc tu domykamy obliczenie wyniku, a transmisję
-  // obejmuje osobna zmiana rdzenia/kanału (poza obszarem apps/extension).
+  // co odczyt „zapytaj o stronę”). Rozszerzenie działa na kanale SSE (bez WebSocketu klient→rdzeń), więc wynik odsyłamy
+  // trasą HTTP POST /api/urzadzenia/wynik-dzialania — tym samym podpisanym klientem co POST /api/rozmowy.
   const wykonawca: WykonawcaDzialan = {
     adapter: adapterAktywnejKarty(oknoPrzegladarki),
-    wyslij: async (wynik) => { if (E2E) (globalThis as Record<string, unknown>)['__tooWynikDzialania'] = wynik; },
+    wyslij: async (wynik) => {
+      if (E2E) (globalThis as Record<string, unknown>)['__tooWynikDzialania'] = wynik;
+      await klient.wyslijWynikDzialania(wynik);
+    },
   };
   sterownik = new SterownikRozmowy(klient, t, {
     zmiana: () => { rysujStan(); rysujWatek(); },
