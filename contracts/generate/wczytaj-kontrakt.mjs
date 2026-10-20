@@ -64,6 +64,18 @@ export function zweryfikujKontrakt(kontrakt) {
     if (kody.has(blad.code)) problemy.push(`powtórzony kod błędu ${blad.code}`);
     kody.add(blad.code);
   }
+  // Rejestr narzędzi (ADR-15): cel musi być wartością enumu ToolTarget, nazwy są unikalne, schemat argumentów to obiekt.
+  const celeNarzedzi = new Set((kontrakt.enums.find((e) => e.name === 'ToolTarget')?.values ?? []).map((v) => v.value));
+  const nazwyNarzedzi = new Set();
+  for (const narzedzie of kontrakt.tools ?? []) {
+    if (!narzedzie.name) problemy.push('narzędzie bez nazwy');
+    else if (nazwyNarzedzi.has(narzedzie.name)) problemy.push(`powtórzona nazwa narzędzia ${narzedzie.name}`);
+    nazwyNarzedzi.add(narzedzie.name);
+    if (!celeNarzedzi.has(narzedzie.target)) problemy.push(`narzędzie ${narzedzie.name}: nieznany cel ${narzedzie.target}`);
+    if (typeof narzedzie.argsSchema !== 'object' || narzedzie.argsSchema === null) {
+      problemy.push(`narzędzie ${narzedzie.name}: argsSchema musi być obiektem JSON Schema`);
+    }
+  }
   if (problemy.length > 0) throw new Error(`Kontrakt niespójny:\n - ${problemy.join('\n - ')}`);
 }
 

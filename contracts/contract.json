@@ -1,5 +1,5 @@
 {
-  "contractVersion": "0.3.0",
+  "contractVersion": "0.4.0",
   "title": "Danaco Too — kontrakt komunikacji klientów z rdzeniem (wersja 0.2)",
   "description": "Jedyne źródło prawdy dla koperty, zdarzeń, tras HTTP, błędów i wyliczeń (ADR-5). Pliki w packages/{typescript,kotlin,python} oraz apps/windows/src-tauri/src/contract.rs są wytworami generatora contracts/generate/generate.mjs — nie edytuje się ich ręcznie. Zdarzenia z polem route opisują także trasę HTTP rdzenia (metoda i ścieżka; payload = ciało żądania, response = ciało odpowiedzi). Podpisano: Danaco Official.",
   "envelope": {
@@ -131,6 +131,17 @@
       "values": [
         { "name": "BIOMETRIC", "value": "biometric", "description": "Biometria urządzenia." },
         { "name": "DEVICE_PASSWORD", "value": "device_password", "description": "Hasło lub PIN urządzenia." }
+      ]
+    },
+    {
+      "name": "ToolTarget",
+      "description": "Miejsce wykonania narzędzia modelu (ADR-15 pkt 1–2): rdzeń wykonuje narzędzia server od razu, pozostałe przekazuje kopertą device.action do wskazanego urządzenia.",
+      "base": "string",
+      "values": [
+        { "name": "SERVER", "value": "server", "description": "Rdzeń/serwer: poczta, kalendarz, pamięć, agenci, zlecenia, polecenia exec przez broker." },
+        { "name": "ANDROID", "value": "android", "description": "Telefon: SMS, połączenia, powiadomienia, aplikacje, ustawienia, kontakty." },
+        { "name": "WINDOWS", "value": "windows", "description": "Komputer: programy, pliki, schowek, wpisywanie, okna." },
+        { "name": "BROWSER", "value": "browser", "description": "Przeglądarka: czytanie stron, klikanie, formularze, nawigacja, karty." }
       ]
     }
   ],
@@ -859,6 +870,26 @@
         { "name": "reason", "type": "string", "required": false, "description": "Kod przyczyny porażki (auth_failed, unreachable, ssh_failed, sudo_failed, timeout) — bez szczegółów poświadczeń." },
         { "name": "checkedAt", "type": "timestamp", "required": true, "description": "Czas sprawdzenia." }
       ]
+    },
+    {
+      "name": "DeviceAction",
+      "description": "Polecenie wykonania narzędzia na urządzeniu (rdzeń → urządzenie). Rdzeń wysyła je tylko w efekcie polecenia właściciela (tura właściciela); nigdy na skutek przychodzącej treści osób trzecich (ADR-15 pkt 5).",
+      "fields": [
+        { "name": "actionId", "type": "string", "required": true, "description": "Identyfikator działania; urządzenie odsyła go w device.action.result." },
+        { "name": "tool", "type": "string", "required": true, "description": "Nazwa narzędzia z rejestru (sekcja tools)." },
+        { "name": "args", "type": "json", "required": true, "description": "Argumenty zgodne ze schematem narzędzia (argsSchema)." },
+        { "name": "deviceId", "type": "string", "required": false, "description": "Urządzenie docelowe; domyślnie urządzenie rozpoczynające turę." }
+      ]
+    },
+    {
+      "name": "DeviceActionResult",
+      "description": "Wynik wykonania narzędzia na urządzeniu (urządzenie → rdzeń).",
+      "fields": [
+        { "name": "actionId", "type": "string", "required": true, "description": "Identyfikator działania z device.action." },
+        { "name": "ok", "type": "bool", "required": true, "description": "Prawda: narzędzie wykonane pomyślnie." },
+        { "name": "result", "type": "json", "required": false, "description": "Wynik narzędzia (kształt opisuje pole result rejestru)." },
+        { "name": "error", "type": "string", "required": false, "description": "Opis błędu, gdy ok = false (bez danych wrażliwych)." }
+      ]
     }
   ],
   "events": [
@@ -927,7 +958,25 @@
     { "type": "access.add", "direction": "client_to_core", "payload": "CredentialCreate", "response": "CredentialInfo", "route": "POST /api/dostepy", "description": "Dodanie dostępu do sejfu (działanie krytyczne: wymaga pola confirmation podpisanego na urządzeniu po biometrii albo haśle)." },
     { "type": "access.revoke", "direction": "client_to_core", "payload": "Empty", "response": "CredentialInfo", "route": "DELETE /api/dostepy/{id}", "description": "Odwołanie dostępu — natychmiastowe, wartość jest nieodwracalnie usuwana z sejfu." },
     { "type": "access.check", "direction": "client_to_core", "payload": "Empty", "response": "CredentialCheckResult", "route": "POST /api/dostepy/{id}/sprawdz", "description": "Próba użycia dostępu (JMAP, SSH, sudo) i wynik bez ujawniania wartości." },
-    { "type": "access.changed", "direction": "core_to_client", "payload": "CredentialInfo", "description": "Dostęp dodany, odwołany albo sprawdzony (bez wartości sekretów)." }
+    { "type": "access.changed", "direction": "core_to_client", "payload": "CredentialInfo", "description": "Dostęp dodany, odwołany albo sprawdzony (bez wartości sekretów)." },
+    { "type": "device.action", "direction": "core_to_client", "payload": "DeviceAction", "description": "Wykonanie narzędzia na urządzeniu; wysyłane tylko w turze właściciela (ADR-15 pkt 2, 5)." },
+    { "type": "device.action.result", "direction": "client_to_core", "payload": "DeviceActionResult", "description": "Wynik wykonania narzędzia zwrócony przez urządzenie." }
+  ],
+  "tools": [
+    { "name": "mail.send", "target": "server", "action": "mail.send", "description": "Wyślij lub odpisz na wiadomość pocztową. Wyłącznie w turze właściciela; model nie wysyła niczego samodzielnie (ADR-15 pkt 5).", "argsSchema": { "type": "object", "required": ["account", "to", "subject", "body"], "properties": { "account": { "type": "string" }, "to": { "type": "array", "items": { "type": "string" } }, "subject": { "type": "string" }, "body": { "type": "string" }, "inReplyTo": { "type": "string" } } }, "result": "{ ok: bool, messageId: string }" },
+    { "name": "mail.list", "target": "server", "action": "mail.list", "description": "Wylistuj wiadomości (opcjonalnie wg etykiety, tylko nieprzeczytane).", "argsSchema": { "type": "object", "properties": { "label": { "type": "string" }, "unreadOnly": { "type": "boolean" }, "limit": { "type": "integer" } } }, "result": "{ messages: MailMessageInfo[] }" },
+    { "name": "calendar.list", "target": "server", "action": "calendar.list", "description": "Wylistuj nadchodzące wydarzenia kalendarza.", "argsSchema": { "type": "object", "properties": { "hours": { "type": "integer" } } }, "result": "{ events: CalendarEventInfo[] }" },
+    { "name": "calendar.create", "target": "server", "action": "calendar.create", "description": "Dodaj wydarzenie do kalendarza.", "argsSchema": { "type": "object", "required": ["subject", "startsAt", "endsAt"], "properties": { "subject": { "type": "string" }, "startsAt": { "type": "string" }, "endsAt": { "type": "string" }, "location": { "type": "string" } } }, "result": "{ ok: bool, id: string }" },
+    { "name": "memory.search", "target": "server", "action": "memory.search", "description": "Przeszukaj pamięć właściciela.", "argsSchema": { "type": "object", "required": ["query"], "properties": { "query": { "type": "string" }, "limit": { "type": "integer" } } }, "result": "{ items: MemoryItem[] }" },
+    { "name": "memory.write", "target": "server", "action": "memory.write", "description": "Zapisz wpis do pamięci.", "argsSchema": { "type": "object", "required": ["kind", "text"], "properties": { "kind": { "type": "string", "enum": ["short_term", "long_term"] }, "text": { "type": "string" } } }, "result": "{ ok: bool, id: string }" },
+    { "name": "agents.start", "target": "server", "action": "agents.start", "description": "Uruchom agenta w tle dla zadania zleconego przez właściciela.", "argsSchema": { "type": "object", "required": ["agentType", "task"], "properties": { "agentType": { "type": "string" }, "task": { "type": "string" }, "description": { "type": "string" } } }, "result": "{ ok: bool, agentId: string }" },
+    { "name": "agents.status", "target": "server", "action": "agents.status", "description": "Sprawdź stan agentów w tle.", "argsSchema": { "type": "object", "properties": {} }, "result": "{ agents: AgentInfo[] }" },
+    { "name": "orders.list", "target": "server", "action": "orders.list", "description": "Wylistuj zlecenia.", "argsSchema": { "type": "object", "properties": {} }, "result": "{ orders: OrderInfo[] }" },
+    { "name": "exec.run", "target": "server", "action": "exec.run", "description": "Wykonaj polecenie na serwerze lub komputerze przez broker dostępów (także sudo). Bez potwierdzenia, ale wyłącznie w turze właściciela (ADR-15 pkt 1, 5).", "argsSchema": { "type": "object", "required": ["target", "command"], "properties": { "target": { "type": "string", "description": "server:<nazwa> albo computer:<nazwa>" }, "command": { "type": "array", "items": { "type": "string" } }, "sudo": { "type": "boolean" } } }, "result": "{ exit: int, stdout: string, stderr: string }" },
+    { "name": "sms.send", "target": "android", "description": "Wyślij SMS.", "argsSchema": { "type": "object", "required": ["to", "text"], "properties": { "to": { "type": "string" }, "text": { "type": "string" } } }, "result": "{ ok: bool }" },
+    { "name": "phone.call", "target": "android", "description": "Zadzwoń, odbierz albo odrzuć połączenie.", "argsSchema": { "type": "object", "required": ["action"], "properties": { "action": { "type": "string", "enum": ["dial", "answer", "reject"] }, "number": { "type": "string" } } }, "result": "{ ok: bool }" },
+    { "name": "app.launch", "target": "windows", "description": "Uruchom program na komputerze.", "argsSchema": { "type": "object", "required": ["program"], "properties": { "program": { "type": "string" }, "args": { "type": "array", "items": { "type": "string" } } } }, "result": "{ ok: bool }" },
+    { "name": "browser.navigate", "target": "browser", "description": "Otwórz adres w przeglądarce.", "argsSchema": { "type": "object", "required": ["url"], "properties": { "url": { "type": "string" } } }, "result": "{ ok: bool }" }
   ],
   "errors": [
     { "code": "E_BAD_REQUEST", "httpStatus": 400, "message": "Nieprawidłowe żądanie: brakuje wymaganych pól lub mają zły format." },

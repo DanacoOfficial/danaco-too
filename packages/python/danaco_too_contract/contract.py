@@ -1,6 +1,6 @@
 """WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
 
-Źródło: contracts/contract.json, contractVersion 0.3.0, hash 95def09fcb648aef.
+Źródło: contracts/contract.json, contractVersion 0.4.0, hash 6db6787c0e2abea5.
 Atrybuty mają nazwy pól JSON (camelCase), dzięki czemu to_dict/from_dict nie tłumaczą nazw.
 """
 
@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from enum import Enum, IntEnum
 from typing import Any
 
-CONTRACT_VERSION = "0.3.0"
-CONTRACT_HASH = "95def09fcb648aef"
+CONTRACT_VERSION = "0.4.0"
+CONTRACT_HASH = "6db6787c0e2abea5"
 
 class ContractValidationError(ValueError):
     """Dane nie spełniają kontraktu (bez treści wiadomości w komunikacie)."""
@@ -174,6 +174,18 @@ class ConfirmationMethod(str, Enum):
 
     BIOMETRIC = "biometric"  # Biometria urządzenia.
     DEVICE_PASSWORD = "device_password"  # Hasło lub PIN urządzenia.
+
+    def __str__(self) -> str:
+        return self.value
+
+
+class ToolTarget(str, Enum):
+    """Miejsce wykonania narzędzia modelu (ADR-15 pkt 1–2): rdzeń wykonuje narzędzia server od razu, pozostałe przekazuje kopertą device.action do wskazanego urządzenia."""
+
+    SERVER = "server"  # Rdzeń/serwer: poczta, kalendarz, pamięć, agenci, zlecenia, polecenia exec przez broker.
+    ANDROID = "android"  # Telefon: SMS, połączenia, powiadomienia, aplikacje, ustawienia, kontakty.
+    WINDOWS = "windows"  # Komputer: programy, pliki, schowek, wpisywanie, okna.
+    BROWSER = "browser"  # Przeglądarka: czytanie stron, klikanie, formularze, nawigacja, karty.
 
     def __str__(self) -> str:
         return self.value
@@ -2327,6 +2339,65 @@ class CredentialCheckResult:
         return wynik
 
 
+@dataclass
+class DeviceAction:
+    """Polecenie wykonania narzędzia na urządzeniu (rdzeń → urządzenie). Rdzeń wysyła je tylko w efekcie polecenia właściciela (tura właściciela); nigdy na skutek przychodzącej treści osób trzecich (ADR-15 pkt 5)."""
+
+    actionId: str  # Identyfikator działania; urządzenie odsyła go w device.action.result.
+    tool: str  # Nazwa narzędzia z rejestru (sekcja tools).
+    args: Any  # Argumenty zgodne ze schematem narzędzia (argsSchema).
+    deviceId: str | None = None  # Urządzenie docelowe; domyślnie urządzenie rozpoczynające turę.
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> DeviceAction:
+        _wymagane(dane, ("actionId", "tool", "args"), "DeviceAction")
+        return cls(
+            actionId=_jako_str(dane["actionId"]),
+            tool=_jako_str(dane["tool"]),
+            args=dane["args"],
+            deviceId=(_jako_str(dane["deviceId"]) if dane.get("deviceId") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["actionId"] = self.actionId
+        wynik["tool"] = self.tool
+        wynik["args"] = self.args
+        if self.deviceId is not None:
+            wynik["deviceId"] = self.deviceId
+        return wynik
+
+
+@dataclass
+class DeviceActionResult:
+    """Wynik wykonania narzędzia na urządzeniu (urządzenie → rdzeń)."""
+
+    actionId: str  # Identyfikator działania z device.action.
+    ok: bool  # Prawda: narzędzie wykonane pomyślnie.
+    result: Any | None = None  # Wynik narzędzia (kształt opisuje pole result rejestru).
+    error: str | None = None  # Opis błędu, gdy ok = false (bez danych wrażliwych).
+
+    @classmethod
+    def from_dict(cls, dane: Any) -> DeviceActionResult:
+        _wymagane(dane, ("actionId", "ok"), "DeviceActionResult")
+        return cls(
+            actionId=_jako_str(dane["actionId"]),
+            ok=_jako_bool(dane["ok"]),
+            result=(dane["result"] if dane.get("result") is not None else None),
+            error=(_jako_str(dane["error"]) if dane.get("error") is not None else None),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        wynik: dict[str, Any] = {}
+        wynik["actionId"] = self.actionId
+        wynik["ok"] = self.ok
+        if self.result is not None:
+            wynik["result"] = self.result
+        if self.error is not None:
+            wynik["error"] = self.error
+        return wynik
+
+
 EVENT_PAYLOADS: dict[str, type] = {
     "device.register": DeviceRegistration,
     "device.registered": DeviceRegistered,
@@ -2394,6 +2465,8 @@ EVENT_PAYLOADS: dict[str, type] = {
     "access.revoke": Empty,
     "access.check": Empty,
     "access.changed": CredentialInfo,
+    "device.action": DeviceAction,
+    "device.action.result": DeviceActionResult,
 }
 
 EVENT_DIRECTIONS: dict[str, str] = {
@@ -2463,6 +2536,8 @@ EVENT_DIRECTIONS: dict[str, str] = {
     "access.revoke": "client_to_core",
     "access.check": "client_to_core",
     "access.changed": "core_to_client",
+    "device.action": "core_to_client",
+    "device.action.result": "client_to_core",
 }
 
 ERRORS: dict[str, dict[str, Any]] = {
@@ -2489,4 +2564,23 @@ ERRORS: dict[str, dict[str, Any]] = {
     "E_CREDENTIAL_KEY_UNAVAILABLE": {"httpStatus": 503, "message": "Sejf dostępów jest niedostępny: brak lub nieprawidłowy klucz szyfrujący na serwerze."},
     "E_INTERNAL": {"httpStatus": 500, "message": "Wewnętrzny błąd rdzenia; szczegóły w dzienniku technicznym."},
 }
+
+TOOLS: list[dict[str, Any]] = [
+    {"name":"mail.send","target":"server","action":"mail.send","description":"Wyślij lub odpisz na wiadomość pocztową. Wyłącznie w turze właściciela; model nie wysyła niczego samodzielnie (ADR-15 pkt 5).","argsSchema":{"type":"object","required":["account","to","subject","body"],"properties":{"account":{"type":"string"},"to":{"type":"array","items":{"type":"string"}},"subject":{"type":"string"},"body":{"type":"string"},"inReplyTo":{"type":"string"}}},"result":"{ ok: bool, messageId: string }"},
+    {"name":"mail.list","target":"server","action":"mail.list","description":"Wylistuj wiadomości (opcjonalnie wg etykiety, tylko nieprzeczytane).","argsSchema":{"type":"object","properties":{"label":{"type":"string"},"unreadOnly":{"type":"boolean"},"limit":{"type":"integer"}}},"result":"{ messages: MailMessageInfo[] }"},
+    {"name":"calendar.list","target":"server","action":"calendar.list","description":"Wylistuj nadchodzące wydarzenia kalendarza.","argsSchema":{"type":"object","properties":{"hours":{"type":"integer"}}},"result":"{ events: CalendarEventInfo[] }"},
+    {"name":"calendar.create","target":"server","action":"calendar.create","description":"Dodaj wydarzenie do kalendarza.","argsSchema":{"type":"object","required":["subject","startsAt","endsAt"],"properties":{"subject":{"type":"string"},"startsAt":{"type":"string"},"endsAt":{"type":"string"},"location":{"type":"string"}}},"result":"{ ok: bool, id: string }"},
+    {"name":"memory.search","target":"server","action":"memory.search","description":"Przeszukaj pamięć właściciela.","argsSchema":{"type":"object","required":["query"],"properties":{"query":{"type":"string"},"limit":{"type":"integer"}}},"result":"{ items: MemoryItem[] }"},
+    {"name":"memory.write","target":"server","action":"memory.write","description":"Zapisz wpis do pamięci.","argsSchema":{"type":"object","required":["kind","text"],"properties":{"kind":{"type":"string","enum":["short_term","long_term"]},"text":{"type":"string"}}},"result":"{ ok: bool, id: string }"},
+    {"name":"agents.start","target":"server","action":"agents.start","description":"Uruchom agenta w tle dla zadania zleconego przez właściciela.","argsSchema":{"type":"object","required":["agentType","task"],"properties":{"agentType":{"type":"string"},"task":{"type":"string"},"description":{"type":"string"}}},"result":"{ ok: bool, agentId: string }"},
+    {"name":"agents.status","target":"server","action":"agents.status","description":"Sprawdź stan agentów w tle.","argsSchema":{"type":"object","properties":{}},"result":"{ agents: AgentInfo[] }"},
+    {"name":"orders.list","target":"server","action":"orders.list","description":"Wylistuj zlecenia.","argsSchema":{"type":"object","properties":{}},"result":"{ orders: OrderInfo[] }"},
+    {"name":"exec.run","target":"server","action":"exec.run","description":"Wykonaj polecenie na serwerze lub komputerze przez broker dostępów (także sudo). Bez potwierdzenia, ale wyłącznie w turze właściciela (ADR-15 pkt 1, 5).","argsSchema":{"type":"object","required":["target","command"],"properties":{"target":{"type":"string","description":"server:<nazwa> albo computer:<nazwa>"},"command":{"type":"array","items":{"type":"string"}},"sudo":{"type":"boolean"}}},"result":"{ exit: int, stdout: string, stderr: string }"},
+    {"name":"sms.send","target":"android","description":"Wyślij SMS.","argsSchema":{"type":"object","required":["to","text"],"properties":{"to":{"type":"string"},"text":{"type":"string"}}},"result":"{ ok: bool }"},
+    {"name":"phone.call","target":"android","description":"Zadzwoń, odbierz albo odrzuć połączenie.","argsSchema":{"type":"object","required":["action"],"properties":{"action":{"type":"string","enum":["dial","answer","reject"]},"number":{"type":"string"}}},"result":"{ ok: bool }"},
+    {"name":"app.launch","target":"windows","description":"Uruchom program na komputerze.","argsSchema":{"type":"object","required":["program"],"properties":{"program":{"type":"string"},"args":{"type":"array","items":{"type":"string"}}}},"result":"{ ok: bool }"},
+    {"name":"browser.navigate","target":"browser","description":"Otwórz adres w przeglądarce.","argsSchema":{"type":"object","required":["url"],"properties":{"url":{"type":"string"}}},"result":"{ ok: bool }"},
+]
+
+TOOLS_BY_NAME: dict[str, dict[str, Any]] = {t["name"]: t for t in TOOLS}
 

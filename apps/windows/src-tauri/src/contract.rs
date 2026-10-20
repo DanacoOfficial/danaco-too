@@ -1,11 +1,11 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.3.0, hash 95def09fcb648aef.
+// Źródło: contracts/contract.json, contractVersion 0.4.0, hash 6db6787c0e2abea5.
 #![allow(dead_code)]
 
 use serde::{Deserialize, Serialize};
 
-pub const CONTRACT_VERSION: &str = "0.3.0";
-pub const CONTRACT_HASH: &str = "95def09fcb648aef";
+pub const CONTRACT_VERSION: &str = "0.4.0";
+pub const CONTRACT_HASH: &str = "6db6787c0e2abea5";
 
 /// Stan koperty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -192,6 +192,23 @@ pub enum ConfirmationMethod {
     /// Hasło lub PIN urządzenia.
     #[serde(rename = "device_password")]
     DevicePassword,
+}
+
+/// Miejsce wykonania narzędzia modelu (ADR-15 pkt 1–2): rdzeń wykonuje narzędzia server od razu, pozostałe przekazuje kopertą device.action do wskazanego urządzenia.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ToolTarget {
+    /// Rdzeń/serwer: poczta, kalendarz, pamięć, agenci, zlecenia, polecenia exec przez broker.
+    #[serde(rename = "server")]
+    Server,
+    /// Telefon: SMS, połączenia, powiadomienia, aplikacje, ustawienia, kontakty.
+    #[serde(rename = "android")]
+    Android,
+    /// Komputer: programy, pliki, schowek, wpisywanie, okna.
+    #[serde(rename = "windows")]
+    Windows,
+    /// Przeglądarka: czytanie stron, klikanie, formularze, nawigacja, karty.
+    #[serde(rename = "browser")]
+    Browser,
 }
 
 /// Koperta każdego komunikatu sterowania (WebSocket i HTTP/SSE).
@@ -1517,6 +1534,43 @@ pub struct CredentialCheckResult {
     pub checked_at: String,
 }
 
+/// Polecenie wykonania narzędzia na urządzeniu (rdzeń → urządzenie). Rdzeń wysyła je tylko w efekcie polecenia właściciela (tura właściciela); nigdy na skutek przychodzącej treści osób trzecich (ADR-15 pkt 5).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DeviceAction {
+    /// Identyfikator działania; urządzenie odsyła go w device.action.result.
+    #[serde(rename = "actionId")]
+    pub action_id: String,
+    /// Nazwa narzędzia z rejestru (sekcja tools).
+    #[serde(rename = "tool")]
+    pub tool: String,
+    /// Argumenty zgodne ze schematem narzędzia (argsSchema).
+    #[serde(rename = "args")]
+    pub args: serde_json::Value,
+    /// Urządzenie docelowe; domyślnie urządzenie rozpoczynające turę.
+    #[serde(rename = "deviceId")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device_id: Option<String>,
+}
+
+/// Wynik wykonania narzędzia na urządzeniu (urządzenie → rdzeń).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DeviceActionResult {
+    /// Identyfikator działania z device.action.
+    #[serde(rename = "actionId")]
+    pub action_id: String,
+    /// Prawda: narzędzie wykonane pomyślnie.
+    #[serde(rename = "ok")]
+    pub ok: bool,
+    /// Wynik narzędzia (kształt opisuje pole result rejestru).
+    #[serde(rename = "result")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub result: Option<serde_json::Value>,
+    /// Opis błędu, gdy ok = false (bez danych wrażliwych).
+    #[serde(rename = "error")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
 /// Zdarzenia kontraktu (typ zdarzenia).
 pub mod events {
     pub const DEVICE_REGISTER: &str = "device.register";
@@ -1585,6 +1639,8 @@ pub mod events {
     pub const ACCESS_REVOKE: &str = "access.revoke";
     pub const ACCESS_CHECK: &str = "access.check";
     pub const ACCESS_CHANGED: &str = "access.changed";
+    pub const DEVICE_ACTION: &str = "device.action";
+    pub const DEVICE_ACTION_RESULT: &str = "device.action.result";
 }
 
 /// Błędy kontraktu: (kod, status HTTP, opis po polsku).

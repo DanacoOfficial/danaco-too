@@ -167,6 +167,13 @@ export function emitujPython(kontrakt, hash) {
   }
   w.push('}');
   w.push('');
+  // Rejestr narzędzi modelu (ADR-15): dane kontraktu dostępne dla rdzenia (nazwa, cel, działanie zasad, schemat, wynik).
+  w.push('TOOLS: list[dict[str, Any]] = [');
+  for (const n of kontrakt.tools ?? []) w.push(`    ${JSON.stringify(n)},`);
+  w.push(']');
+  w.push('');
+  w.push('TOOLS_BY_NAME: dict[str, dict[str, Any]] = {t["name"]: t for t in TOOLS}');
+  w.push('');
 
   const init = [
     '"""WYTWÓR GENERATORA — nie edytuj ręcznie. Typy kontraktu Danaco Too."""',
