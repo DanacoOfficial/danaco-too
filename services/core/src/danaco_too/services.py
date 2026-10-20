@@ -8,6 +8,7 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from typing import Any
 
 import asyncpg
 import httpx
@@ -57,6 +58,7 @@ class Services:
     sprawdzacz: Sprawdzacz | None = None
     konta_modelu: KolejkaKont | None = None  # kolejka kont modelu i historia rotacji (stan dla /api/stan i panelu)
     most: MostZdarzenUrzadzenia | None = None  # most device.action/device.action.result (ADR-15 pkt 2)
+    integrations: Any = None  # integracje (poczta, kalendarz) — ustawiane po starcie; narzędzia modelu czytają je leniwie
     ostatni_blad_uwierzytelnienia: float = 0.0  # ogranicza wpisy auth.failed do jednego na sekundę
     _zadania: list[asyncio.Task[None]] = field(default_factory=list)
     _ostatni_log_kroku: dict[str, float] = field(default_factory=dict)
@@ -163,5 +165,7 @@ async def zbuduj_uslugi(
     # device.action. Używany WYŁĄCZNIE w turach właściciela (conversation.py przekazuje owner_initiated=True).
     most = MostZdarzenUrzadzenia(lambda device_id, ladunek: hub.publish("device.action", device_id, ladunek))
     uslugi.most = most
-    uslugi.conversations.narzedzia = WykonawcaNarzedzi(zbuduj_handlery_serwerowe(uslugi), most)
+    uslugi.conversations.narzedzia = WykonawcaNarzedzi(
+        zbuduj_handlery_serwerowe(uslugi, dostawca_integracji=lambda: uslugi.integrations), most
+    )  # fmt: skip
     return uslugi

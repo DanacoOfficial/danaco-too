@@ -300,7 +300,8 @@ def _wynik_dzialania(polaczenie: _Polaczenie, surowa: dict[str, Any]) -> None:
     ladunek = surowa.get("payload")
     if not isinstance(ladunek, dict) or not ladunek.get("actionId"):
         raise ApiError("E_BAD_REQUEST", "device.action.result wymaga payload z actionId.")
-    polaczenie.s.most.rozwiaz(ladunek)
+    # wynik przyjmujemy tylko od urządzenia, do którego działanie wysłano (brak podrobienia cudzego actionId)
+    polaczenie.s.most.rozwiaz(ladunek, device_id=device.id)
 
 
 async def _petla_czasu(polaczenie: _Polaczenie) -> str:

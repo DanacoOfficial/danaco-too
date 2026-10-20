@@ -40,8 +40,6 @@ class IntegrationsConfig:
     caldav_user: str = ""
     caldav_password: str = field(default="", repr=False)
     assistant_label: str = ETYKIETA_ASYSTENTA
-    delay_level2_s: int = 300  # okno „cofnij” przed wysyłką na poziomie 2
-    delay_level3_s: int = 60
     min_confidence: float = 0.7
     own_domains: tuple[str, ...] = ("danaco-group.pl", "danaco.pl")
     known_senders: tuple[str, ...] = ()
@@ -96,8 +94,6 @@ def wczytaj_ustawienia(env: Mapping[str, str] | None = None) -> IntegrationsConf
         caldav_url=zrodlo.get("DANACO_TOO_CALDAV_URL", ""),
         caldav_user=zrodlo.get("DANACO_TOO_CALDAV_USER", ""),
         caldav_password=zrodlo.get("DANACO_TOO_CALDAV_PASSWORD", ""),
-        delay_level2_s=int(zrodlo.get("DANACO_TOO_REPLY_DELAY_LEVEL2_S", "300")),
-        delay_level3_s=int(zrodlo.get("DANACO_TOO_REPLY_DELAY_LEVEL3_S", "60")),
         min_confidence=float(zrodlo.get("DANACO_TOO_MIN_CONFIDENCE", "0.7")),
         own_domains=tuple(d.lower() for d in lista("DANACO_TOO_OWN_DOMAINS", ("danaco-group.pl", "danaco.pl"))),
         known_senders=tuple(s.lower() for s in lista("DANACO_TOO_KNOWN_SENDERS", ())),

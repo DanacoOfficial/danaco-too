@@ -94,13 +94,14 @@ class MostZdarzenUrzadzenia:
         # publikuj(device_id, payload): wysyła zdarzenie device.action do sesji urządzenia (np. EventHub.publish)
         self._publikuj = publikuj
         self._timeout_s = timeout_s
-        self._oczekujace: dict[str, asyncio.Future[dict[str, Any]]] = {}
+        # actionId → (przyszły wynik, urządzenie docelowe): docelowe służy do kontroli, kto może oddać wynik
+        self._oczekujace: dict[str, tuple[asyncio.Future[dict[str, Any]], str]] = {}
 
     async def wyslij(self, *, tool: str, args: dict[str, Any], device_id: str, actor: str) -> dict[str, Any]:
         action_id = str(uuid.uuid4())
         petla = asyncio.get_running_loop()
         przyszly: asyncio.Future[dict[str, Any]] = petla.create_future()
-        self._oczekujace[action_id] = przyszly
+        self._oczekujace[action_id] = (przyszly, device_id)
         ladunek = {"actionId": action_id, "tool": tool, "args": args, "deviceId": device_id}
         try:
             self._publikuj(device_id, ladunek)
@@ -113,18 +114,30 @@ class MostZdarzenUrzadzenia:
             raise ApiError("E_INTERNAL", str(wynik.get("error") or f"Narzędzie {tool} nie powiodło się."))
         return wynik.get("result") or {}
 
-    def rozwiaz(self, ladunek: dict[str, Any]) -> bool:
-        """Dopasowuje device.action.result do oczekującego działania; zwraca False dla nieznanego actionId."""
-        przyszly = self._oczekujace.get(str(ladunek.get("actionId")))
-        if przyszly is None or przyszly.done():
+    def rozwiaz(self, ladunek: dict[str, Any], *, device_id: str | None = None) -> bool:
+        """Dopasowuje device.action.result do oczekującego działania; zwraca False dla nieznanego actionId.
+
+        Koperta device.action jest rozsyłana do wszystkich sesji właściciela (EventHub nie routuje po urządzeniu),
+        więc actionId nie jest sekretem. `device_id` to urządzenie, które oddaje wynik (z uwierzytelnionego
+        połączenia): wynik przyjmujemy TYLKO od urządzenia, do którego działanie zostało wysłane — inne urządzenie
+        nie podrobi cudzego actionId (ADR-15 pkt 3)."""
+        wpis = self._oczekujace.get(str(ladunek.get("actionId")))
+        if wpis is None:
+            return False
+        przyszly, cel = wpis
+        if przyszly.done() or (device_id is not None and device_id != cel):
             return False
         przyszly.set_result(ladunek)
         return True
 
 
-def zbuduj_handlery_serwerowe(uslugi: Any, *, integracje: Any | None = None) -> dict[str, Handler]:
+def zbuduj_handlery_serwerowe(uslugi: Any, *, dostawca_integracji: Callable[[], Any] | None = None) -> dict[str, Handler]:
     """Buduje handlery narzędzi serwerowych z kontenera usług. Rejestruje tylko narzędzia, których zależności są
-    dostępne — brakujące pozostają niepodłączone (WykonawcaNarzedzi zgłosi E_NOT_FOUND)."""
+    dostępne — brakujące pozostają niepodłączone (WykonawcaNarzedzi zgłosi E_NOT_FOUND).
+
+    Integracje (poczta, kalendarz) są budowane po starcie usług (`integrations.runtime`/HTTP), więc handlery
+    `mail.list`/`calendar.list` rozwiązują je LENIWIE przez `dostawca_integracji()` w chwili wywołania — inaczej
+    pozostałyby na stałe niepodłączone, bo przy budowie wykonawcy integracji jeszcze nie ma (ADR-15 pkt 1)."""
     from .memory import opis_wpisu
     from .orders import wczytaj_zlecenia
 
@@ -179,18 +192,23 @@ def zbuduj_handlery_serwerowe(uslugi: Any, *, integracje: Any | None = None) -> 
 
         handlery["exec.run"] = exec_run
 
-    if integracje is not None and getattr(integracje, "mail", None) is not None:
+    if dostawca_integracji is not None:
+        def usluga_integracji(nazwa: str) -> Any:
+            integracje = dostawca_integracji()
+            obiekt = getattr(integracje, nazwa, None) if integracje is not None else None
+            if obiekt is None:
+                raise ApiError("E_INTEGRATION_UNAVAILABLE", f"Integracja {nazwa} nie jest dostępna w tym rdzeniu.")
+            return obiekt
+
         async def mail_list(a: dict[str, Any], actor: str, cid: str | None) -> dict[str, Any]:
-            return {"messages": await integracje.mail.list(
+            return {"messages": await usluga_integracji("mail").list(
                 label=a.get("label"), unread_only=bool(a.get("unreadOnly", False)), limit=int(a.get("limit", 50)),
             )}  # fmt: skip
 
-        handlery["mail.list"] = mail_list
-
-    if integracje is not None and getattr(integracje, "calendar", None) is not None:
         async def calendar_list(a: dict[str, Any], actor: str, cid: str | None) -> dict[str, Any]:
-            return {"events": await integracje.calendar.list()}
+            return {"events": await usluga_integracji("calendar").list()}
 
+        handlery["mail.list"] = mail_list
         handlery["calendar.list"] = calendar_list
 
     return handlery

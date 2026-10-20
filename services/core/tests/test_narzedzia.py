@@ -94,8 +94,8 @@ class TestOdbiorWynikuWS(unittest.IsolatedAsyncioTestCase):
     """Strona odbioru device.action.result w warstwie WS (ws._wynik_dzialania) — bez bazy."""
 
     class _AtrapaPolaczenia:
-        def __init__(self, most: MostZdarzenUrzadzenia | None) -> None:
-            self.device = object()  # device != None wystarczy dla asercji
+        def __init__(self, most: MostZdarzenUrzadzenia | None, device_id: str = "telefon") -> None:
+            self.device = type("D", (), {"id": device_id})()  # urządzenie oddające wynik (kontrola pochodzenia)
             self.s = type("U", (), {"most": most})()
 
     async def test_ws_rozwiazuje_oczekujace_dzialanie(self) -> None:
@@ -109,10 +109,31 @@ class TestOdbiorWynikuWS(unittest.IsolatedAsyncioTestCase):
         )
         await asyncio.sleep(0.05)
         action_id = wyslane[0][1]["actionId"]
-        polaczenie = self._AtrapaPolaczenia(most)
+        polaczenie = self._AtrapaPolaczenia(most, "telefon")
         # klient odsyła wynik kopertą device.action.result (payload: actionId, ok, result)
         ws._wynik_dzialania(polaczenie, {"type": "device.action.result",
                                          "payload": {"actionId": action_id, "ok": True, "result": {"sent": True}}})  # fmt: skip
+        self.assertEqual(await zadanie, {"sent": True})
+
+    async def test_ws_odrzuca_wynik_z_obcego_urzadzenia(self) -> None:
+        """Obce urządzenie zna actionId (koperta device.action jest rozsyłana), ale nie może oddać cudzego wyniku."""
+        from danaco_too import ws
+
+        wyslane: list[tuple[str, dict]] = []
+        most = MostZdarzenUrzadzenia(lambda dev, ladunek: wyslane.append((dev, ladunek)), timeout_s=2.0)
+        w = WykonawcaNarzedzi({}, most)
+        zadanie = asyncio.create_task(
+            w.wykonaj("sms.send", {"to": "1", "text": "cześć"}, actor="device:1", conversation_id=None, device_id="telefon")
+        )
+        await asyncio.sleep(0.05)
+        action_id = wyslane[0][1]["actionId"]
+        # komputer podszywa się pod wynik działania wysłanego do telefonu — odrzucone (działanie nadal czeka)
+        ws._wynik_dzialania(self._AtrapaPolaczenia(most, "komputer"),
+                            {"type": "device.action.result", "payload": {"actionId": action_id, "ok": True, "result": {"x": 1}}})  # fmt: skip
+        self.assertFalse(zadanie.done())
+        # właściwe urządzenie oddaje wynik poprawnie
+        ws._wynik_dzialania(self._AtrapaPolaczenia(most, "telefon"),
+                            {"type": "device.action.result", "payload": {"actionId": action_id, "ok": True, "result": {"sent": True}}})  # fmt: skip
         self.assertEqual(await zadanie, {"sent": True})
 
     async def test_ws_odrzuca_payload_bez_actionid(self) -> None:

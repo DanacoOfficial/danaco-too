@@ -238,14 +238,14 @@ async def odwolaj_urzadzenie(request: Request, s: Services, device: Device) -> W
 @trasa("device.result")
 async def wynik_dzialania(request: Request, s: Services, device: Device) -> Wynik:
     # Odesłanie wyniku narzędzia urządzenia przez kanał SSE (ADR-15): klienci bez WebSocketu (rozszerzenie)
-    # oddają wynik tą trasą. most.rozwiaz dopasowuje po actionId i ignoruje nieznane, więc podpisane żądanie
-    # obcego urządzenia nie podrobi cudzego działania.
+    # oddają wynik tą trasą. most.rozwiaz przyjmuje wynik tylko od urządzenia, do którego działanie wysłano
+    # (device_id z uwierzytelnionego żądania), więc obce urządzenie nie podrobi cudzego actionId.
     if s.most is None:
         raise ApiError("E_INTEGRATION_UNAVAILABLE", "Most działań urządzeń nie jest podłączony.")
     ladunek = await cialo_json(request)
     if not isinstance(ladunek, dict) or not ladunek.get("actionId"):
         raise ApiError("E_BAD_REQUEST", "device.result wymaga payload z actionId.")
-    s.most.rozwiaz(ladunek)
+    s.most.rozwiaz(ladunek, device_id=device.id)
     return Wynik({})
 
 

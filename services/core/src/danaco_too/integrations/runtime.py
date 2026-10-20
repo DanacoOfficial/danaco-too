@@ -22,6 +22,7 @@ async def _petla(aplikacja: Starlette, uslugi: Services) -> None:
             if integracje is None:
                 integracje = zbuduj_integracje(uslugi.pool, uslugi.queue, uslugi.audit, uslugi.config, uslugi.hub, broker=uslugi.broker)
                 aplikacja.state.integrations = integracje
+            uslugi.integrations = integracje  # narzędzia modelu (mail.list/calendar.list) czytają integracje z usług
             if integracje.relay is not None:
                 await integracje.relay.oproznij()
         except asyncio.CancelledError:
