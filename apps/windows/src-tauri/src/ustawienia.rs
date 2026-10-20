@@ -59,7 +59,9 @@ pub fn normalizuj_adres(wejscie: &str) -> Result<String, String> {
         (None, Some(r)) => (false, r),
         _ => return Err("Adres rdzenia musi zaczynać się od https:// (http:// tylko dla 127.0.0.1, localhost i [::1])".into()),
     };
-    if reszta.is_empty() || reszta.contains('/') || reszta.contains(char::is_whitespace) || reszta.contains('@') {
+    // Odrzucamy też `?`, `#` i `\\`: zapytanie, fragment i ukośnik wsteczny nie mają sensu w samym adresie host[:port],
+    // a przepuszczone mogłyby zmienić cel podpisanych żądań (np. `host\\@obcy` albo `host#/api`).
+    if reszta.is_empty() || reszta.contains(['/', '?', '#', '\\', '@']) || reszta.contains(char::is_whitespace) {
         return Err("Adres rdzenia ma mieć postać https://host[:port] bez ścieżki".into());
     }
     let (host, _) = host_i_port(reszta).ok_or("Adres rdzenia ma nieprawidłowy host albo port")?;
@@ -93,7 +95,14 @@ pub fn zapisz(sciezka: &Path, u: &Ustawienia) -> Result<(), String> {
         std::fs::create_dir_all(k).map_err(|e| format!("katalog ustawień: {e}"))?;
     }
     let tekst = serde_json::to_string_pretty(u).map_err(|e| e.to_string())?;
-    std::fs::write(sciezka, tekst).map_err(|e| format!("zapis ustawień: {e}"))
+    // Zapis atomowy: najpierw plik tymczasowy, potem rename na docelowy. Przerwanie w trakcie (zanik zasilania, wyjątek)
+    // nie zostawia wtedy obciętego `ustawienia.json`, który `wczytaj` odrzuciłby i wrócił do adresu domyślnego.
+    let tymczasowy = sciezka.with_extension("json.tmp");
+    std::fs::write(&tymczasowy, tekst).map_err(|e| format!("zapis ustawień: {e}"))?;
+    std::fs::rename(&tymczasowy, sciezka).map_err(|e| {
+        let _ = std::fs::remove_file(&tymczasowy);
+        format!("zapis ustawień: {e}")
+    })
 }
 
 #[cfg(test)]
@@ -108,6 +117,9 @@ mod testy {
         assert!(normalizuj_adres("https://x/api").is_err());
         assert!(normalizuj_adres("https://u@x").is_err());
         assert!(normalizuj_adres("https://").is_err());
+        assert!(normalizuj_adres("https://x?a=1").is_err());
+        assert!(normalizuj_adres("https://x#frag").is_err());
+        assert!(normalizuj_adres("https://x\\y").is_err());
     }
 
     #[test]

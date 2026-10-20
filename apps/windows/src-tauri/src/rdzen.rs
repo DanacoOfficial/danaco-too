@@ -19,6 +19,16 @@ fn cel_zadania(cel: &str) -> Result<&str, String> {
     }
 }
 
+/// Biała lista metod HTTP dozwolonych w żądaniach do rdzenia (interfejs podaje metodę, więc musi być ograniczona —
+/// bez TRACE/CONNECT ani dowolnych nagłówków metod). Zwraca metodę wielkimi literami.
+fn metoda_dozwolona(metoda: &str) -> Result<String, String> {
+    let m = metoda.trim().to_ascii_uppercase();
+    match m.as_str() {
+        "GET" | "POST" | "PUT" | "PATCH" | "DELETE" => Ok(m),
+        _ => Err("Niedozwolona metoda HTTP (dozwolone: GET, POST, PUT, PATCH, DELETE)".into()),
+    }
+}
+
 pub fn zadanie(
     adres: &str,
     metoda: &str,
@@ -53,14 +63,15 @@ pub fn zadanie_bajtowe(
     czas: u64,
 ) -> Result<Odpowiedz, String> {
     let cel = cel_zadania(cel)?;
+    let metoda = metoda_dozwolona(metoda)?;
     let bajty = cialo.unwrap_or(&[]);
     let nonce = podpis::nowy_nonce();
-    let tekst = podpis::tekst_zadania(metoda, cel, bajty, czas, &nonce, device_id);
+    let tekst = podpis::tekst_zadania(&metoda, cel, bajty, czas, &nonce, device_id);
     let sygnatura = sklad.podpisz(&tekst)?;
     let limit = if typ.starts_with("audio/") { 45 } else { 20 }; // rozpoznanie mowy trwa dłużej niż zwykłe żądanie
     let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(limit)).build();
     let zadanie = agent
-        .request(&metoda.to_uppercase(), &format!("{adres}{cel}"))
+        .request(&metoda, &format!("{adres}{cel}"))
         .set("X-Too-Device", device_id)
         .set("X-Too-Timestamp", &czas.to_string())
         .set("X-Too-Nonce", &nonce)
@@ -101,6 +112,16 @@ mod testy {
         assert!(cel_zadania("/ws").is_err());
         assert!(cel_zadania("/api/../x").is_err());
         assert!(cel_zadania("http://obcy/api/x").is_err());
+    }
+
+    #[test]
+    fn metody_http_tylko_z_bialej_listy() {
+        assert_eq!(metoda_dozwolona("get").unwrap(), "GET");
+        assert_eq!(metoda_dozwolona(" Post ").unwrap(), "POST");
+        assert_eq!(metoda_dozwolona("DELETE").unwrap(), "DELETE");
+        for zla in ["TRACE", "CONNECT", "OPTIONS", "HEAD", "", "GET\r\nX: 1", "PROPFIND"] {
+            assert!(metoda_dozwolona(zla).is_err(), "{zla}");
+        }
     }
 
     #[test]

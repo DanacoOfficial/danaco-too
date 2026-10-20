@@ -3,6 +3,7 @@ import type { Envelope } from '@danaco-too/contract';
 import { wywolaj } from './most';
 import { RdzenApi } from './rdzen';
 import { adresWs, SesjaWs, type StanPolaczenia } from './ws';
+import { wykonajNarzedzie } from './wykonawca';
 
 export interface StanUrzadzenia {
   sparowane: boolean;
@@ -27,6 +28,7 @@ export function uruchomSesje(
     },
     naZdarzenie,
     naStan,
+    wykonajDzialanie: wykonajNarzedzie,
   });
   sesja.start();
   return sesja;
