@@ -30,7 +30,7 @@ def _atrapa_klienta(dane: object):
         async def __aexit__(self, *a):
             return False
 
-        async def post(self, url, json):  # noqa: A002
+        async def post(self, url, json):
             return _AtrapaOdpowiedzi(dane)
 
     return mock.patch("httpx.AsyncClient", lambda *a, **k: _Klient())
