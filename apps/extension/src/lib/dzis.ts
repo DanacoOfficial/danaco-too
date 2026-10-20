@@ -21,8 +21,10 @@ export function dataSlownie(teraz: Date = new Date()): string {
 }
 
 export function zakresDoby(teraz: Date = new Date()): { od: string; do: string } {
+  // Północ lokalna dziś i następna północ lokalna — nie +24 h: w dobie zmiany czasu (DST) doba ma 23 albo 25 godzin,
+  // a stałe 86 400 000 ms wypadłoby wtedy przed albo po północy, obcinając lub nachodząc na sąsiedni dzień.
   const od = new Date(teraz.getFullYear(), teraz.getMonth(), teraz.getDate());
-  const koniec = new Date(od.getTime() + 86_400_000);
+  const koniec = new Date(teraz.getFullYear(), teraz.getMonth(), teraz.getDate() + 1);
   return { od: od.toISOString(), do: koniec.toISOString() };
 }
 

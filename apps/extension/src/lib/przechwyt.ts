@@ -3,7 +3,7 @@
  * otwarcie panelu skrótem). Rozszerzenie nie ma stałego dostępu do stron ani skryptów treści; wstrzykiwana funkcja
  * tylko czyta tekst, nic nie wysyła. Wysyłka do rdzenia następuje dopiero po zgodzie w panelu.
  */
-import { oczyscKontekst, type KontekstStrony } from './kontekst.ts';
+import { LIMITY, oczyscKontekst, oczyscTekst, type KontekstStrony } from './kontekst.ts';
 
 /** Wykonywana w karcie: tytuł, adres, zaznaczenie i widoczny tekst. */
 function odczytajStrone(): Partial<KontekstStrony> {
@@ -30,6 +30,9 @@ export async function odczytajKarte(karta: chrome.tabs.Tab | undefined, zapas?: 
   try {
     const [wynik] = await chrome.scripting.executeScript({ target: { tabId: karta.id }, func: odczytajStrone });
     const kontekst = oczyscKontekst((wynik?.result ?? null) as Partial<KontekstStrony> | null);
+    // Zaznaczenie w iframe albo w polu formularza (input/textarea) nie trafia do getSelection() dokumentu głównego, więc
+    // odczyt wraca bez zaznaczenia. Menu kontekstowe zna jednak zaznaczony tekst (zapas.zaznaczenie) — użyj go wtedy.
+    if (!kontekst.zaznaczenie && zapas?.zaznaczenie) kontekst.zaznaczenie = oczyscTekst(zapas.zaznaczenie, LIMITY.zaznaczenie);
     if (!kontekst.adres && !kontekst.tresc && !kontekst.zaznaczenie) throw new BladOdczytu('Strona nie zwróciła treści.');
     return kontekst;
   } catch (blad) {

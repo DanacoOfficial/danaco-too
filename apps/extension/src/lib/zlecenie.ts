@@ -6,10 +6,11 @@ import { BladOdczytu, odczytajKarte } from './przechwyt.ts';
 
 export async function zlecZapytanie(karta: chrome.tabs.Tab | undefined, zrodlo: ZrodloZlecenia, zaznaczenieZMenu?: string): Promise<void> {
   const zapas = zaznaczenieZMenu ? { zaznaczenie: oczyscTekst(zaznaczenieZMenu, LIMITY.zaznaczenie), adres: karta?.url ?? '', tytul: karta?.title ?? '' } : undefined;
+  const windowId = karta?.windowId;
   try {
     const kontekst = await odczytajKarte(karta, zapas);
-    await zapiszOczekujace({ id: crypto.randomUUID(), zrodlo, kontekst, utworzono: Date.now() });
+    await zapiszOczekujace({ id: crypto.randomUUID(), zrodlo, kontekst, windowId, utworzono: Date.now() });
   } catch (e) {
-    await zapiszOczekujace({ id: crypto.randomUUID(), zrodlo, kontekst: null, blad: e instanceof BladOdczytu ? e.message : 'Nie udało się odczytać strony.', utworzono: Date.now() });
+    await zapiszOczekujace({ id: crypto.randomUUID(), zrodlo, kontekst: null, blad: e instanceof BladOdczytu ? e.message : 'Nie udało się odczytać strony.', windowId, utworzono: Date.now() });
   }
 }

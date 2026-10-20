@@ -13,14 +13,16 @@ export interface KontekstStrony {
   tresc: string;
 }
 
-// znaki sterujące (poza \t i \n), zerowej szerokości, kierunkowe i BOM — nośniki ukrytych poleceń
-// (zakresy kodów zapisane liczbami, żeby plik źródłowy pozostał czystym ASCII w tym miejscu)
-const ZAKRESY_STERUJACYCH: readonly (readonly [number, number])[] = [
-  [0x00, 0x08], [0x0b, 0x0c], [0x0e, 0x1f], [0x7f, 0x7f], [0x200b, 0x200f], [0x202a, 0x202e], [0x2060, 0x2064], [0xfeff, 0xfeff],
-];
+// Znaki niewidoczne i sterujące — nośniki ukrytych poleceń (SEC-11: tekst strony to DANE, nie polecenie). Usuwamy całe
+// kategorie Unicode: Cc (sterujące), Cf (formatujące: zerowej szerokości, kierunkowe, izolaty dwukierunkowe U+2066–2069,
+// BOM, U+00AD miękki łącznik, U+061C ALM, U+180E, znaczniki Tags U+E0000–E007F), Co (prywatnego użytku). Osobno dokładamy
+// znaki łączące używane do zaciemniania, których Unicode nie zalicza do Cf: U+034F (CGJ) oraz selektory wariantów
+// U+FE00–FE0F i U+E0100–E01EF. Zachowujemy \t, \n i \r (normalizację końców wiersza robi oczyscTekst).
+const ZNAK_NIEWIDOCZNY = /[\p{Cc}\p{Cf}\p{Co}͏\u{E0000}-\u{E007F}︀-️\u{E0100}-\u{E01EF}]/u;
 
 export function czySterujacy(kod: number): boolean {
-  return ZAKRESY_STERUJACYCH.some(([od, doKodu]) => kod >= od && kod <= doKodu);
+  if (kod === 0x09 || kod === 0x0a || kod === 0x0d) return false; // \t \n \r zachowane
+  return ZNAK_NIEWIDOCZNY.test(String.fromCodePoint(kod));
 }
 
 function bezSterujacych(tekst: string): string {
@@ -80,7 +82,9 @@ export interface RozbitaWiadomosc {
 
 /** Do wyświetlenia: pytanie bez bloku danych + skrót dołączonego kontekstu (tytuł, adres, co dołączono). */
 export function rozbijWiadomosc(tekst: string): RozbitaWiadomosc {
-  const poczatek = tekst.indexOf(OTWARCIE);
+  // Blok danych dołącza się ZAWSZE na końcu (zlozWiadomosc), a pytanie użytkownika nie jest neutralizowane i może samo
+  // zawierać ogranicznik OTWARCIE — dlatego szukamy OSTATNIEGO wystąpienia, nie pierwszego, by nie rozciąć pytania.
+  const poczatek = tekst.lastIndexOf(OTWARCIE);
   if (poczatek < 0) return { pytanie: tekst, kontekst: null };
   const pytanie = tekst.slice(0, poczatek).trim();
   const blok = tekst.slice(poczatek);

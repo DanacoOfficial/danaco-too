@@ -1,6 +1,8 @@
 // Manifest V3 dla dwóch celów z jednego źródła: Chromium (Chrome, Edge) i Firefox.
-// Uprawnienia minimalne: bez stałych skryptów treści, bez „tabs”, bez <all_urls>; odczyt karty wyłącznie na gest użytkownika
-// (activeTab: ikona okienka, menu kontekstowe, skróty klawiszowe); stały dostęp wyłącznie do adresu rdzenia.
+// Poziom `full` i uprawnienia maksymalne (ADR-15 pkt 6): <all_urls>, stały skrypt treści, tabs, scripting, sidePanel,
+// contextMenus, storage, notifications. Rozszerzenie wykonuje narzędzia modelu target=browser (nawigacja, klikanie,
+// wypełnianie formularzy, odczyt strony, nowe karty) WYŁĄCZNIE na kopercie device.action przysłanej przez rdzeń w turze
+// właściciela (sparowanie i podpis Ed25519) — nigdy samoczynnie (ADR-15 pkt 3, 5). Treść strony pozostaje DANYMI.
 // Mikrofon nie wymaga uprawnienia w manifeście: zgodę daje przeglądarka (karta zgody.html), odczyt odpowiedzi — media-src blob:.
 
 export const RDZEN_PRODUKCYJNY = 'https://too.danaco-group.pl';
@@ -16,6 +18,8 @@ export function zbudujManifest(cel, { wersja, rdzen = RDZEN_PRODUKCYJNY, e2e = f
   const ws = rdzen.replace(/^http/, 'ws');
   const polaczenia = e2e ? `'self' ${rdzen} ${ws} http://127.0.0.1:* ws://127.0.0.1:*` : `'self' ${rdzen} ${ws}`;
   const firefox = cel === 'firefox';
+  // Dopasowania stałego skryptu treści i host_permissions: w produkcji wszystkie strony (<all_urls>), w kompilacji E2E tylko atrapa.
+  const dopasowania = e2e ? ['http://127.0.0.1/*'] : ['<all_urls>'];
   const komendy = {
     _execute_action: { suggested_key: { default: 'Alt+Shift+D' }, description: 'Pokaż dzisiejszy dzień (Danaco Too)' },
     [firefox ? '_execute_sidebar_action' : 'otworz-panel']: { suggested_key: { default: 'Alt+Shift+O' }, description: 'Otwórz panel rozmowy Danaco Too' },
@@ -30,8 +34,9 @@ export function zbudujManifest(cel, { wersja, rdzen = RDZEN_PRODUKCYJNY, e2e = f
     description: 'Asystent Danaco Too w panelu bocznym: rozmowa, pytania o bieżącą stronę za Twoją zgodą, dzisiejszy dzień.',
     icons: IKONY,
     action: { default_title: 'Danaco Too — dziś', default_popup: 'okienko.html', default_icon: IKONY },
-    permissions: ['storage', 'activeTab', 'scripting', 'contextMenus', ...(firefox ? [] : ['sidePanel'])],
-    host_permissions: e2e ? ['http://127.0.0.1/*'] : [`${rdzen}/*`],
+    permissions: ['storage', 'tabs', 'scripting', 'contextMenus', 'notifications', ...(firefox ? [] : ['sidePanel'])],
+    host_permissions: dopasowania,
+    content_scripts: [{ matches: dopasowania, js: ['tresc.js'], run_at: 'document_idle', all_frames: false }],
     commands: komendy,
     content_security_policy: {
       extension_pages:

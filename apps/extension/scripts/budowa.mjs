@@ -31,7 +31,7 @@ for (const cel of ['chromium', 'firefox']) {
   const wyjscie = join(baza, cel);
   mkdirSync(wyjscie, { recursive: true });
   await build({
-    entryPoints: { tlo: join(root, 'src/tlo.ts'), panel: join(root, 'src/panel.ts'), okienko: join(root, 'src/okienko.ts'), zgoda: join(root, 'src/zgoda.ts') },
+    entryPoints: { tlo: join(root, 'src/tlo.ts'), panel: join(root, 'src/panel.ts'), okienko: join(root, 'src/okienko.ts'), zgoda: join(root, 'src/zgoda.ts'), tresc: join(root, 'src/tresc.ts') },
     outdir: wyjscie,
     bundle: true,
     format: 'iife',

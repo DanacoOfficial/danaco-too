@@ -2,16 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { zbudujManifest, RDZEN_PRODUKCYJNY, ID_GECKO } from '../../scripts/manifest.mjs';
+import { zbudujManifest, ID_GECKO } from '../../scripts/manifest.mjs';
 
 const root = join(import.meta.dirname, '..', '..');
 
-test('Chromium: uprawnienia minimalne, panel boczny, skróty', () => {
+test('Chromium: poziom full — uprawnienia maksymalne, stały skrypt treści, panel boczny, skróty (ADR-15 pkt 6)', () => {
   const m = zbudujManifest('chromium', { wersja: '0.1.0' });
   assert.equal(m.manifest_version, 3);
-  assert.deepEqual([...m.permissions].sort(), ['activeTab', 'contextMenus', 'scripting', 'sidePanel', 'storage']);
-  assert.deepEqual(m.host_permissions, [`${RDZEN_PRODUKCYJNY}/*`]);
-  assert.equal(m.content_scripts, undefined);
+  assert.deepEqual([...m.permissions].sort(), ['contextMenus', 'notifications', 'scripting', 'sidePanel', 'storage', 'tabs']);
+  assert.ok(!m.permissions.includes('activeTab'), 'tabs + <all_urls> zastępują activeTab');
+  assert.deepEqual(m.host_permissions, ['<all_urls>']);
+  assert.deepEqual(m.content_scripts, [{ matches: ['<all_urls>'], js: ['tresc.js'], run_at: 'document_idle', all_frames: false }]);
   assert.equal(m.optional_host_permissions, undefined);
   assert.equal(m.side_panel.default_path, 'panel.html');
   assert.equal(m.action.default_popup, 'okienko.html');
@@ -19,28 +20,36 @@ test('Chromium: uprawnienia minimalne, panel boczny, skróty', () => {
   assert.equal(m.commands['rozmowa-glosowa'].suggested_key.default, 'Alt+Shift+M');
   assert.ok(Object.values(m.commands).filter((k) => (k as { suggested_key?: unknown }).suggested_key).length <= 4, 'Chromium przyjmuje najwyżej 4 sugerowane skróty');
   assert.match(m.content_security_policy.extension_pages, /media-src blob:;/);
-  assert.ok(!JSON.stringify(m).includes('<all_urls>'));
   assert.match(m.content_security_policy.extension_pages, /script-src 'self';/);
   assert.match(m.content_security_policy.extension_pages, /connect-src 'self' https:\/\/too\.danaco-group\.pl wss:\/\/too\.danaco-group\.pl;/);
   assert.ok(!m.content_security_policy.extension_pages.includes('127.0.0.1'));
 });
 
-test('Firefox: gecko.id, skrypt tła, sidebar_action, deklaracja zbierania danych', () => {
+test('Firefox: gecko.id, skrypt tła, sidebar_action, deklaracja zbierania danych, poziom full', () => {
   const m = zbudujManifest('firefox', { wersja: '0.1.0' });
   assert.equal(m.browser_specific_settings.gecko.id, ID_GECKO);
   assert.deepEqual(m.browser_specific_settings.gecko.data_collection_permissions, { required: ['none'] });
   assert.deepEqual(m.background, { scripts: ['tlo.js'] });
   assert.equal(m.sidebar_action.default_panel, 'panel.html');
   assert.ok(!m.permissions.includes('sidePanel'));
+  assert.deepEqual(m.host_permissions, ['<all_urls>']);
+  assert.deepEqual(m.content_scripts, [{ matches: ['<all_urls>'], js: ['tresc.js'], run_at: 'document_idle', all_frames: false }]);
   assert.ok('_execute_sidebar_action' in m.commands);
   assert.ok('rozmowa-glosowa' in m.commands);
+});
+
+test('E2E: host_permissions i skrypt treści ograniczone do atrapy (bez <all_urls> w teście)', () => {
+  const m = zbudujManifest('chromium', { wersja: '0.1.0', rdzen: 'http://127.0.0.1:8080', e2e: true });
+  assert.deepEqual(m.host_permissions, ['http://127.0.0.1/*']);
+  assert.deepEqual(m.content_scripts[0].matches, ['http://127.0.0.1/*']);
+  assert.ok(!JSON.stringify(m).includes('<all_urls>'));
 });
 
 for (const cel of ['chromium', 'firefox']) {
   test(`paczka produkcyjna ${cel}: bez haczyków testowych i adresów atrapy`, { skip: !existsSync(join(root, 'dist', cel)) }, () => {
     const katalog = join(root, 'dist', cel);
     const manifest = JSON.parse(readFileSync(join(katalog, 'manifest.json'), 'utf8'));
-    assert.deepEqual(manifest.host_permissions, [`${RDZEN_PRODUKCYJNY}/*`]);
+    assert.deepEqual(manifest.host_permissions, ['<all_urls>']);
     for (const plik of readdirSync(katalog).filter((p) => p.endsWith('.js'))) {
       const kod = readFileSync(join(katalog, plik), 'utf8');
       assert.ok(!kod.includes('__tooE2E') && !kod.includes('__tooPanelE2E'), `${plik}: haczyk E2E w paczce`);
