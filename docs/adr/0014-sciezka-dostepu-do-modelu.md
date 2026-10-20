@@ -2,6 +2,11 @@
 
 Status: przyjęta (rekomendacja planu, PC1 §C2). Data: 2026-10-14. Podpisano: Danaco Official.
 
+> Aktualizacja (ADR-15, 2026-10-20): część „pusta lista narzędzi” nie obowiązuje w turach właściciela. W turze
+> rozpoczętej poleceniem właściciela model ma narzędzia i je wywołuje, a rdzeń je wykonuje (pętla w `conversation.py`).
+> Pusta lista narzędzi i odrzucanie `tool_use` pozostają w mocy wyłącznie dla tur bez polecenia właściciela
+> (automatyczne przetwarzanie treści osób trzecich: klasyfikator, szkice). Rozróżnienie jest po POCHODZENIU tury.
+
 ## Kontekst
 
 Opcje: A — bezpośrednie wywołania API przez bramę `127.0.0.1:18480` (najniższe opóźnienie, ale dopuszczalność tokenu konta poza Code CLI niezbadana); B — procesy Code CLI bez narzędzi w trybie wsadowym lub strumieniowym (zgodne z obsługiwanym klientem); C — hybryda.
