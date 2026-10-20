@@ -39,8 +39,8 @@ class AndroidDeviceToolkit(
             "dial" -> {
                 val num = number?.trim().orEmpty()
                 if (num.isBlank()) return@withContext ToolResult.fail("Brak numeru do wybrania.")
-                // CALL_PHONE jest zakazane w polityce uprawnień (T4.2): gdy go brak, otwieramy dialer z numerem
-                // (ACTION_DIAL); jeśli użytkownik kiedyś przyzna CALL_PHONE — dzwonimy wprost (ACTION_CALL).
+                // ADR-15: z CALL_PHONE dzwonimy wprost (ACTION_CALL); zanim użytkownik przyzna uprawnienie w
+                // runtime, degradacja do dialera z numerem (ACTION_DIAL).
                 val akcja = if (has(Manifest.permission.CALL_PHONE)) Intent.ACTION_CALL else Intent.ACTION_DIAL
                 runCatching {
                     context.startActivity(Intent(akcja, Uri.parse("tel:$num")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -166,8 +166,15 @@ class AndroidDeviceToolkit(
         service.perform(action, args)
     }
 
-    override suspend fun notificationReply(key: String, text: String): ToolResult =
-        ToolResult.fail("Odpowiadanie na powiadomienia wymaga usługi dostępu do powiadomień (do włączenia w kolejnym wydaniu).")
+    override suspend fun notificationReply(key: String, text: String): ToolResult = withContext(Dispatchers.Main) {
+        val usluga = TooNotificationListenerService.biezaca()
+            ?: return@withContext if (TooNotificationListenerService.maDostep(context)) {
+                ToolResult.fail("Usługa powiadomień jeszcze nie połączona — spróbuj ponownie za chwilę.")
+            } else {
+                ToolResult.fail("Brak dostępu do powiadomień — włącz go w ustawieniach systemu.")
+            }
+        if (usluga.odpowiedz(key, text)) ok() else ToolResult.fail("Powiadomienie bez pola odpowiedzi albo już zniknęło.")
+    }
 
     override suspend fun contact(action: String, args: ToolArgs): ToolResult = withContext(Dispatchers.Main) {
         when (action) {

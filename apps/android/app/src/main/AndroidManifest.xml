@@ -18,7 +18,10 @@
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <!-- READ_CONTACTS usunięte: nazwa rozmówcy pochodzi z CallLog.CACHED_NAME, a dodawanie kontaktu idzie
          przez ACTION_INSERT (wybór użytkownika) — żadna ścieżka nie czyta bazy kontaktów. -->
-    <!-- Dzwonienie w trybie ACTION_DIAL (bez CALL_PHONE — zakazane w T4.2); odbieranie/odrzucanie przez usługę dostępności. -->
+    <!-- Połączenia (ADR-15, decyzja właściciela — pełna autonomia na jego polecenie): dzwonienie wprost
+         (CALL_PHONE, ACTION_CALL) oraz odbieranie i odrzucanie (ANSWER_PHONE_CALLS, TelecomManager). -->
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
     <!-- Usługa pierwszoplanowa (API 34+: typ obowiązkowy). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
@@ -167,6 +170,19 @@
         <receiver
             android:name=".notify.NotificationActionReceiver"
             android:exported="false" />
+
+        <!-- Nasłuch powiadomień (ADR-15): odczyt powiadomień innych aplikacji i odpowiadanie na nie
+             (narzędzie notification.reply). Chroniony uprawnieniem systemowym BIND_NOTIFICATION_LISTENER_SERVICE;
+             użytkownik włącza dostęp w ustawieniach systemu. -->
+        <service
+            android:name=".device.TooNotificationListenerService"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
         <!-- Widżet ekranu głównego: stan Too, ostatnia odpowiedź, „Napisz do Too”. -->
         <receiver

@@ -41,10 +41,13 @@ class TestAndroidUprawnienia(unittest.TestCase):
                  # ADR-15 pkt 8 (głos trybem głównym): panel asystenta włącza ekran przy przytrzymaniu przycisku —
                  # wymaga TURN_SCREEN_ON. CoreConnectionService ma typ remoteMessaging (SMS/połączenia do rdzenia w tle),
                  # co na API 34+ wymaga FOREGROUND_SERVICE_REMOTE_MESSAGING. Oba ograniczone do tych zastosowań.
-                 "TURN_SCREEN_ON", "FOREGROUND_SERVICE_REMOTE_MESSAGING"}  # fmt: skip
+                 "TURN_SCREEN_ON", "FOREGROUND_SERVICE_REMOTE_MESSAGING",
+                 # ADR-15 (decyzja właściciela — pełna autonomia na jego polecenie): model dzwoni wprost (CALL_PHONE)
+                 # oraz odbiera i odrzuca połączenia (ANSWER_PHONE_CALLS), wyłącznie na polecenie właściciela.
+                 "CALL_PHONE", "ANSWER_PHONE_CALLS"}  # fmt: skip
     ZAKAZANE: ClassVar[set[str]] = {"ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "CAMERA", "READ_EXTERNAL_STORAGE",
                 "WRITE_EXTERNAL_STORAGE", "MANAGE_EXTERNAL_STORAGE", "REQUEST_INSTALL_PACKAGES", "QUERY_ALL_PACKAGES", "READ_MEDIA_IMAGES",
-                "READ_MEDIA_VIDEO", "READ_MEDIA_AUDIO", "WRITE_SETTINGS", "CALL_PHONE", "PROCESS_OUTGOING_CALLS", "READ_CALENDAR",
+                "READ_MEDIA_VIDEO", "READ_MEDIA_AUDIO", "WRITE_SETTINGS", "PROCESS_OUTGOING_CALLS", "READ_CALENDAR",
                 "WRITE_CALENDAR", "GET_ACCOUNTS", "BODY_SENSORS"}  # fmt: skip
 
     def _glowny(self) -> ET.Element:
