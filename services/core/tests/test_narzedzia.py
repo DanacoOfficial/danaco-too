@@ -90,5 +90,47 @@ class TestWykonawca(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(most.rozwiaz({"actionId": "nie-ma"}))
 
 
+class TestOdbiorWynikuWS(unittest.IsolatedAsyncioTestCase):
+    """Strona odbioru device.action.result w warstwie WS (ws._wynik_dzialania) — bez bazy."""
+
+    class _AtrapaPolaczenia:
+        def __init__(self, most: MostZdarzenUrzadzenia | None) -> None:
+            self.device = object()  # device != None wystarczy dla asercji
+            self.s = type("U", (), {"most": most})()
+
+    async def test_ws_rozwiazuje_oczekujace_dzialanie(self) -> None:
+        from danaco_too import ws
+
+        wyslane: list[tuple[str, dict]] = []
+        most = MostZdarzenUrzadzenia(lambda dev, ladunek: wyslane.append((dev, ladunek)), timeout_s=2.0)
+        w = WykonawcaNarzedzi({}, most)
+        zadanie = asyncio.create_task(
+            w.wykonaj("sms.send", {"to": "1", "text": "cześć"}, actor="device:1", conversation_id=None, device_id="telefon")
+        )
+        await asyncio.sleep(0.05)
+        action_id = wyslane[0][1]["actionId"]
+        polaczenie = self._AtrapaPolaczenia(most)
+        # klient odsyła wynik kopertą device.action.result (payload: actionId, ok, result)
+        ws._wynik_dzialania(polaczenie, {"type": "device.action.result",
+                                         "payload": {"actionId": action_id, "ok": True, "result": {"sent": True}}})  # fmt: skip
+        self.assertEqual(await zadanie, {"sent": True})
+
+    async def test_ws_odrzuca_payload_bez_actionid(self) -> None:
+        from danaco_too import ws
+
+        most = MostZdarzenUrzadzenia(lambda dev, ladunek: None)
+        with self.assertRaises(ApiError) as k:
+            ws._wynik_dzialania(self._AtrapaPolaczenia(most), {"type": "device.action.result", "payload": {"ok": True}})
+        self.assertEqual(k.exception.code, "E_BAD_REQUEST")
+
+    async def test_ws_bez_mostu_zglasza_niedostepnosc(self) -> None:
+        from danaco_too import ws
+
+        with self.assertRaises(ApiError) as k:
+            ws._wynik_dzialania(self._AtrapaPolaczenia(None),
+                                {"type": "device.action.result", "payload": {"actionId": "x", "ok": True}})  # fmt: skip
+        self.assertEqual(k.exception.code, "E_INTEGRATION_UNAVAILABLE")
+
+
 if __name__ == "__main__":
     unittest.main()

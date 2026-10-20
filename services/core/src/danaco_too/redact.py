@@ -18,6 +18,11 @@ KLUCZE_SEKRETOW = frozenset(
     {"password", "haslo", "token", "secret", "sekret", "signature", "private_key", "authorization", "publickey",
      "public_key", "code", "pairingcode", "privatekey", "passphrase", "confirmation"}
 )  # fmt: skip
+# Fragmenty nazwy klucza: wystarczy, że znormalizowana nazwa je zawiera (np. api_token, access_token, aws_secret_key,
+# db_password, x_auth_token, oauth_key) — redakcja woli zamaskować za dużo niż przepuścić sekret.
+FRAGMENTY_SEKRETOW = (
+    "token", "secret", "sekret", "key", "klucz", "pass", "haslo", "auth", "signature", "podpis", "credential",
+)
 WZORCE_SEKRETOW = (
     re.compile(r"sk-ant[-][A-Za-z0-9_\-]{8,}"),
     re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"),
@@ -52,7 +57,7 @@ def zredaguj(wartosc: Any, glebokosc: int = 0) -> Any:
             if norm in KLUCZE_TRESCI:
                 dlugosc = len(element) if isinstance(element, str | list | dict) else 0
                 wynik[nazwa] = f"[treść: {dlugosc}]" if dlugosc else MASKA
-            elif norm in KLUCZE_SEKRETOW:
+            elif norm in KLUCZE_SEKRETOW or any(fragment in norm for fragment in FRAGMENTY_SEKRETOW):
                 wynik[nazwa] = MASKA
             else:
                 wynik[nazwa] = zredaguj(element, glebokosc + 1)

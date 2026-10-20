@@ -54,7 +54,9 @@ def wczytaj_zlecenia(katalog: str | Path) -> list[dict[str, Any]]:
             eksport = EksportZlecen.model_validate(json.loads(plik.read_text(encoding="utf-8")))
             if eksport.version != 1:
                 raise ValueError("nieobsługiwana wersja eksportu")
-        except (OSError, ValueError, ValidationError) as blad:
+        except (OSError, ValueError, ValidationError, RecursionError) as blad:
+            # RecursionError: zbyt głęboko zagnieżdżony JSON wywraca rekurencyjny dekoder — jeden zły plik nie może
+            # wysypać całego odczytu zleceń (reszta plików ma być nadal wczytana)
             dziennik.warning("odrzucono plik eksportu zleceń", extra={"file": plik.name, "error": type(blad).__name__})
             continue
         for zlecenie in eksport.orders:

@@ -20,6 +20,7 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+import math
 import os
 import re
 import tempfile
@@ -88,9 +89,20 @@ def klasyfikuj_blad(dane: dict[str, Any] | None, tekst: str = "") -> str | None:
 
 def _liczba(wartosc: Any) -> float | None:
     try:
-        return float(wartosc) if wartosc is not None else None
+        liczba = float(wartosc) if wartosc is not None else None
     except (TypeError, ValueError):
         return None
+    # json Pythona domyślnie wczytuje NaN/Infinity; odfiltruj je, by nie zatruwały porównań i int()
+    return liczba if liczba is None or math.isfinite(liczba) else None
+
+
+def _calkowita(wartosc: Any) -> int | None:
+    """int() z pliku stanu tylko dla skończonej liczby — NaN/Infinity (dozwolone przez json) nie wywracają odczytu."""
+    if not isinstance(wartosc, (int, float)) or isinstance(wartosc, bool):
+        return None
+    if not math.isfinite(wartosc):
+        return None
+    return int(wartosc)
 
 
 class KolejkaKont:
@@ -135,11 +147,12 @@ class KolejkaKont:
             konta.append(KontoModelu(
                 nazwa=str(nazwa), stan=stan, wykorzystanie_5h=_liczba(wpis.get("util_5h")),
                 wykorzystanie_7d=_liczba(wpis.get("util_7d")),
-                odnowienie=int(odnowienie) if isinstance(odnowienie, (int, float)) else None,
+                odnowienie=_calkowita(odnowienie),
             ))  # fmt: skip
         konta.sort(key=lambda k: (not k.dostepne(self.prog), k.wykorzystanie, k.nazwa))
         zmierzono = dane.get("updated_at")
-        return konta, float(zmierzono) if isinstance(zmierzono, (int, float)) else None
+        zmierzono = _liczba(zmierzono) if isinstance(zmierzono, (int, float)) else None
+        return konta, zmierzono
 
     def stan_aktualny(self, zmierzono: float | None) -> bool:
         return zmierzono is not None and self.teraz() - zmierzono <= self.maks_wiek_s

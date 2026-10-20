@@ -37,17 +37,21 @@ async def petla(kolejka: JobQueue, ustawienia: IntegrationsConfig) -> None:
     z_kalendarzem = bool(ustawienia.caldav_url)
     od_sprzatania = DOBA_S  # pierwsze sprzątanie przy starcie
     od_przegladu = DOBA_S  # samoleczenie łańcucha memory.review: przy starcie i raz na dobę
-    krok = max(KROK_MIN_S, ustawienia.sync_interval_s)
+    # sync_interval_s <= 0 wyłącza cykliczny sync integracji (mail/kalendarz/sprzątanie) — bez tego krok spadłby do
+    # KROK_MIN_S i planista zakładałby mail.sync co 1 s. Samoleczenie przeglądu pamięci (raz na dobę) działa dalej.
+    planuj_integracje = ustawienia.sync_interval_s > 0
+    krok = max(KROK_MIN_S, ustawienia.sync_interval_s) if planuj_integracje else float(DOBA_S)
     while True:
-        try:
-            dodane = await zaplanuj_raz(kolejka, ustawienia, z_kalendarzem=z_kalendarzem, sprzatanie=od_sprzatania >= DOBA_S)
-            if "integrations.cleanup" in dodane:
-                od_sprzatania = 0
-            dziennik.info("zaplanowano zadania", extra={"kinds": dodane})
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - planista nie może przerwać workera
-            dziennik.exception("błąd planisty")
+        if planuj_integracje:
+            try:
+                dodane = await zaplanuj_raz(kolejka, ustawienia, z_kalendarzem=z_kalendarzem, sprzatanie=od_sprzatania >= DOBA_S)
+                if "integrations.cleanup" in dodane:
+                    od_sprzatania = 0
+                dziennik.info("zaplanowano zadania", extra={"kinds": dodane})
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001 - planista nie może przerwać workera
+                dziennik.exception("błąd planisty")
         if od_przegladu >= DOBA_S:
             try:
                 # samoplanujący się łańcuch przeglądu pamięci mógł się urwać (błąd planowania, usunięte zadanie)

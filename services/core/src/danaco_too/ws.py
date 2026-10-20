@@ -123,6 +123,9 @@ async def _odbierz_kopert(gniazdo: WebSocket, limit_s: float | None = None) -> d
             tekst = await asyncio.wait_for(gniazdo.receive_text(), timeout=limit_s)
     except (WebSocketDisconnect, TimeoutError, RuntimeError):
         return None
+    except KeyError:
+        # ramka binarna: receive_text nie znajduje pola "text" — to błędna koperta, nie rozłączenie
+        return {}
     try:
         koperta = json.loads(tekst)
     except ValueError:
@@ -142,6 +145,9 @@ async def ws_endpoint(gniazdo: WebSocket) -> None:
         await polaczenie.wyslij_wyzwanie()
         pierwsza = await _odbierz_kopert(gniazdo, s.config.reauth_timeout_s)
         try:
+            if pierwsza == {}:
+                # ramka binarna albo payload nie będący obiektem JSON (przed uwierzytelnieniem): błąd żądania, nie traceback
+                raise ApiError("E_BAD_REQUEST", "Pierwsza ramka musi być kopertą JSON (auth.response).")
             if not pierwsza or pierwsza.get("type") != "auth.response":
                 raise ApiError("E_UNAUTHORIZED", "Oczekiwano odpowiedzi na wyzwanie (auth.response).")
             ladunek = pierwsza.get("payload") or {}
@@ -249,6 +255,8 @@ async def _petla_odczytu(polaczenie: _Polaczenie) -> str:
                     raise ApiError("E_UNAUTHORIZED", "Odpowiedź na wyzwanie pochodzi z innego urządzenia.")
             elif typ == "chat.message":
                 await _polecenie_chat(polaczenie, koperta)
+            elif typ == "device.action.result":
+                _wynik_dzialania(polaczenie, koperta)
             else:
                 raise ApiError("E_BAD_REQUEST", "Nieobsługiwany typ polecenia.")
         except ApiError as blad:
@@ -281,6 +289,18 @@ async def _polecenie_chat(polaczenie: _Polaczenie, surowa: dict[str, Any]) -> No
     odpowiedz = s.hub.koperta_prywatna("chat.message", ladunek.conversationId, wynik.dane, status="pending")
     odpowiedz["correlationId"] = koperta.id
     await polaczenie.wyslij(odpowiedz)
+
+
+def _wynik_dzialania(polaczenie: _Polaczenie, surowa: dict[str, Any]) -> None:
+    """Odbiera device.action.result i rozwiązuje oczekujące działanie w moście (ADR-15 pkt 2)."""
+    device = polaczenie.device
+    assert device is not None
+    if polaczenie.s.most is None:
+        raise ApiError("E_INTEGRATION_UNAVAILABLE", "Most działań urządzeń nie jest podłączony.")
+    ladunek = surowa.get("payload")
+    if not isinstance(ladunek, dict) or not ladunek.get("actionId"):
+        raise ApiError("E_BAD_REQUEST", "device.action.result wymaga payload z actionId.")
+    polaczenie.s.most.rozwiaz(ladunek)
 
 
 async def _petla_czasu(polaczenie: _Polaczenie) -> str:
@@ -381,13 +401,15 @@ async def zdarzenia_sse(request: Request) -> Response:
                         koperta = None if brak_zdarzenia else odbior.result()
                     finally:
                         odbior.cancel()  # w tym także przy zamknięciu klienta (GeneratorExit/anulowanie)
+                    # Sprawdzenie odwołania niezależnie od bezczynności: przy ciągłym strumieniu zdarzeń gałąź
+                    # heartbeat nigdy by się nie wykonała, a odwołane urządzenie dostawałoby dane dalej.
+                    if time.monotonic() >= nastepne_sprawdzenie_odwolania:
+                        nastepne_sprawdzenie_odwolania = time.monotonic() + OKRES_SPRAWDZANIA_ODWOLAN_S
+                        if await _urzadzenie_odwolane(s, device.id):
+                            blad = ApiError("E_DEVICE_REVOKED")
+                            yield _ramka_sse(s.hub.koperta_prywatna("error", "system", blad.as_payload(), "error"))
+                            return
                     if brak_zdarzenia:
-                        if time.monotonic() >= nastepne_sprawdzenie_odwolania:
-                            nastepne_sprawdzenie_odwolania = time.monotonic() + OKRES_SPRAWDZANIA_ODWOLAN_S
-                            if await _urzadzenie_odwolane(s, device.id):
-                                blad = ApiError("E_DEVICE_REVOKED")
-                                yield _ramka_sse(s.hub.koperta_prywatna("error", "system", blad.as_payload(), "error"))
-                                return
                         yield b": heartbeat\n\n"
                         continue
                     seq = koperta.get("seq")

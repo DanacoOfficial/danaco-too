@@ -2,9 +2,38 @@
 
 import math
 import unittest
+from unittest import mock
 
 from danaco_too.config import wczytaj_konfiguracje
 from danaco_too.embeddings import HashEmbedder, HttpEmbedder, utworz_embedder, wektor_tekst
+from danaco_too.errors import ApiError
+
+
+class _AtrapaOdpowiedzi:
+    def __init__(self, dane: object) -> None:
+        self._dane = dane
+
+    def raise_for_status(self) -> None:
+        return None
+
+    def json(self) -> object:
+        return self._dane
+
+
+def _atrapa_klienta(dane: object):
+    """Podstawia httpx.AsyncClient zwracający ustaloną odpowiedź JSON (bez sieci)."""
+
+    class _Klient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def post(self, url, json):  # noqa: A002
+            return _AtrapaOdpowiedzi(dane)
+
+    return mock.patch("httpx.AsyncClient", lambda *a, **k: _Klient())
 
 
 def kosinus(a: list[float], b: list[float]) -> float:
@@ -47,6 +76,24 @@ class TestHashEmbedder(unittest.IsolatedAsyncioTestCase):
         h = utworz_embedder(wczytaj_konfiguracje({"DANACO_TOO_EMBEDDER": "http", "DANACO_TOO_EMBEDDING_URL": "http://127.0.0.1:1/x"}))
         self.assertIsInstance(h, HttpEmbedder)
         self.assertEqual(h.label, "bge-m3")
+
+
+class TestHttpEmbedder(unittest.IsolatedAsyncioTestCase):
+    async def test_sortuje_wektory_po_index(self) -> None:
+        # usługa zwraca elementy nie po kolei — klient porządkuje po polu index
+        dane = {"data": [
+            {"index": 1, "embedding": [0.0, 1.0]},
+            {"index": 0, "embedding": [1.0, 0.0]},
+        ]}  # fmt: skip
+        with _atrapa_klienta(dane):
+            wektory = await HttpEmbedder("http://x/v1/embeddings", 2, "bge-m3").embed(["a", "b"])
+        self.assertEqual(wektory, [[1.0, 0.0], [0.0, 1.0]])
+
+    async def test_nietypowy_ksztalt_to_niedostepnosc(self) -> None:
+        for dane in ({"wrong": 1}, {"data": "nie-lista"}, {"data": [{"index": 0}]}, {"data": [123]}):
+            with self.subTest(dane=dane), _atrapa_klienta(dane), self.assertRaises(ApiError) as k:
+                await HttpEmbedder("http://x/v1/embeddings", 2, "bge-m3").embed(["a"])
+            self.assertEqual(k.exception.code, "E_MODEL_UNAVAILABLE")
 
 
 if __name__ == "__main__":

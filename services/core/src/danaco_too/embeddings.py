@@ -73,7 +73,13 @@ class HttpEmbedder:
                 dane = odpowiedz.json()
         except (httpx.HTTPError, ValueError) as blad:
             raise ApiError("E_MODEL_UNAVAILABLE", "Usługa osadzeń jest niedostępna.") from blad
-        wektory = [list(map(float, element["embedding"])) for element in dane["data"]]
+        # Odpowiedź OpenAI potrafi przyjść nie po kolei — sortuj po polu index; nietypowy kształt to problem usługi
+        # (brak data/embedding, element nie-obiekt), więc E_MODEL_UNAVAILABLE, a nie E_INTERNAL rdzenia.
+        try:
+            elementy = sorted(dane["data"], key=lambda e: e.get("index", 0))
+            wektory = [list(map(float, element["embedding"])) for element in elementy]
+        except (KeyError, TypeError, ValueError, AttributeError) as blad:
+            raise ApiError("E_MODEL_UNAVAILABLE", "Usługa osadzeń zwróciła odpowiedź w nieoczekiwanym kształcie.") from blad
         if len(wektory) != len(teksty) or any(len(w) != self.dim for w in wektory):
             raise ApiError("E_INTERNAL", "Usługa osadzeń zwróciła wektory o innym wymiarze niż skonfigurowany.")
         return wektory

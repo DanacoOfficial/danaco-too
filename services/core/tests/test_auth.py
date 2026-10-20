@@ -63,6 +63,19 @@ class TestPodpisy(unittest.TestCase):
             self.assertEqual(kontekst.exception.code, "E_BAD_REQUEST")
         auth.dekoduj_klucz_publiczny(self.klucz.publiczny_b64)
 
+    def test_klucz_publiczny_musi_byc_kanoniczny(self) -> None:
+        # niekanoniczny zapis (niezerowe bity końcowe) dekoduje się do tych samych 32 bajtów, ale musi być odrzucony,
+        # żeby jedno urządzenie nie dało się zapisać pod wieloma tożsamościami
+        raw = bytes(range(32))
+        kanon = base64.b64encode(raw).decode()
+        niekanon = kanon[:-2] + chr(ord(kanon[-2]) + 1) + kanon[-1]
+        self.assertEqual(base64.b64decode(niekanon, validate=True), raw)  # te same bajty
+        self.assertNotEqual(niekanon, kanon)
+        auth.dekoduj_klucz_publiczny(kanon)  # kanoniczny przechodzi
+        with self.assertRaises(ApiError) as kontekst:
+            auth.dekoduj_klucz_publiczny(niekanon)
+        self.assertEqual(kontekst.exception.code, "E_BAD_REQUEST")
+
     def test_teksty_wyzwania_i_rotacji_maja_osobne_przedrostki(self) -> None:
         self.assertNotEqual(auth.tekst_wyzwania("n" * 20, self.id), auth.tekst_rotacji(self.id, "n" * 20))
         podpis = self.klucz.podpisz(auth.tekst_wyzwania("n" * 20, self.id))

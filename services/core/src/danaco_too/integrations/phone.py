@@ -39,7 +39,13 @@ class PhoneEventService:
         """Przyjmuje paczkę zdarzeń; powtórzone `externalId` są pomijane (idempotencja ponowień telefonu)."""
         przyjete: list[dict[str, Any]] = []
         pominiete = 0
+        widziane: set[str] = set()  # externalId już przetworzone w tej paczce: dedupe PRZED klasyfikacją
         for z in zdarzenia:
+            external_id = str(z["externalId"])[:120]
+            if external_id in widziane:
+                pominiete += 1  # powtórka w tej samej paczce — nie klasyfikujemy jej drugi raz
+                continue
+            widziane.add(external_id)
             rodzaj, peer = str(z["kind"]), str(z["peer"])[:120]
             tekst = str(z.get("text") or "")
             ocena = await klasyfikuj(
@@ -48,14 +54,19 @@ class PhoneEventService:
             )  # fmt: skip
             kody = ocena.category == "one_time_codes"
             czas = z.get("occurredAt")
-            wystapilo = datetime.fromisoformat(str(czas)) if czas else datetime.now(UTC)
+            try:
+                wystapilo = datetime.fromisoformat(str(czas)) if czas else datetime.now(UTC)
+            except ValueError:
+                wystapilo = datetime.now(UTC)
+            if wystapilo.tzinfo is None:  # czas bez strefy: traktujemy jako UTC, by kolumna timestamptz nie przyjęła czasu lokalnego serwera
+                wystapilo = wystapilo.replace(tzinfo=UTC)
             # zdarzenie i powiadomienie w jednej transakcji: awaria między zapisami nie gubi powiadomienia
             # (ponowienie telefonu uznałoby zdarzenie za duplikat i nikt nie zostałby powiadomiony)
             async with self.pula.acquire() as polaczenie, polaczenie.transaction():
                 wiersz = await polaczenie.fetchrow(
                     "INSERT INTO phone_events (device_id, external_id, kind, peer, snippet, occurred_at, label, category, confidence, reasons)"
                     " VALUES ($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (device_id, external_id) DO NOTHING RETURNING *",
-                    device_id, str(z["externalId"])[:120], rodzaj, z.get("peerName") or peer,
+                    device_id, external_id, rodzaj, z.get("peerName") or peer,
                     None if kody or rodzaj != "sms" else tekst[:LIMIT_FRAGMENTU], wystapilo, ocena.label, ocena.category,
                     ocena.confidence, ocena.reasons,
                 )  # fmt: skip

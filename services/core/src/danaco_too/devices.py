@@ -193,6 +193,9 @@ class DeviceService:
             identyfikator = uuid.UUID(device_id)
         except ValueError as blad:
             raise ApiError("E_NOT_FOUND") from blad
+        # Kanoniczna postać identyfikatora: actor w jobs, payload pg_notify i klucz subskrypcji w hub muszą pasować do
+        # zapisanego device:<uuid>, niezależnie od formatu wejścia (wielkie litery, nawiasy, urn:).
+        device_id = str(identyfikator)
         async with self.pula.acquire() as polaczenie, polaczenie.transaction():
             wiersz = await polaczenie.fetchrow(
                 "UPDATE devices SET revoked_at = coalesce(revoked_at, now()), revoked_by = coalesce(revoked_by, $2),"

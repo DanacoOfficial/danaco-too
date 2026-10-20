@@ -62,6 +62,36 @@ class TestZaplanujPrzeglad(unittest.IsolatedAsyncioTestCase):
                 await zaplanuj_przeglad(KolejkaPrzegladu(blad))  # zadanie memory.review przejdzie ponowienie
 
 
+class TestInterwalSync(unittest.IsolatedAsyncioTestCase):
+    """sync_interval_s <= 0 wyłącza cykliczny sync integracji (żadnego mail.sync co 1 s)."""
+
+    async def _uruchom_petle(self, ustawienia, sekundy: float) -> KolejkaAtrapa:
+        kolejka = KolejkaAtrapa()
+        oryginaly = (planista.zaplanuj_przeglad, planista.KROK_MIN_S, planista.DOBA_S)
+
+        async def _bez_przegladu(*_):
+            return False
+
+        planista.zaplanuj_przeglad, planista.KROK_MIN_S, planista.DOBA_S = _bez_przegladu, 0.01, 0.05
+        self.addCleanup(lambda: setattr(planista, "zaplanuj_przeglad", oryginaly[0]))
+        self.addCleanup(lambda: setattr(planista, "KROK_MIN_S", oryginaly[1]))
+        self.addCleanup(lambda: setattr(planista, "DOBA_S", oryginaly[2]))
+        zadanie = asyncio.create_task(planista.petla(kolejka, ustawienia))
+        await asyncio.sleep(sekundy)
+        zadanie.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await zadanie
+        return kolejka
+
+    async def test_interwal_zero_nie_planuje_mail_sync(self) -> None:
+        kolejka = await self._uruchom_petle(IntegrationsConfig(sync_interval_s=0.0), 0.2)
+        self.assertEqual(kolejka.czekajace, {})
+
+    async def test_interwal_dodatni_planuje_mail_sync(self) -> None:
+        kolejka = await self._uruchom_petle(IntegrationsConfig(sync_interval_s=0.02), 0.1)
+        self.assertIn("mail.sync", kolejka.czekajace)
+
+
 class TestSamoleczeniePrzegladu(unittest.IsolatedAsyncioTestCase):
     """CORE-12: planista cyklicznie (przy starcie i raz na dobę) woła zaplanuj_przeglad."""
 

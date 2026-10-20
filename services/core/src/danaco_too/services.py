@@ -56,6 +56,7 @@ class Services:
     broker: PrivilegeBroker | None = None
     sprawdzacz: Sprawdzacz | None = None
     konta_modelu: KolejkaKont | None = None  # kolejka kont modelu i historia rotacji (stan dla /api/stan i panelu)
+    most: MostZdarzenUrzadzenia | None = None  # most device.action/device.action.result (ADR-15 pkt 2)
     ostatni_blad_uwierzytelnienia: float = 0.0  # ogranicza wpisy auth.failed do jednego na sekundę
     _zadania: list[asyncio.Task[None]] = field(default_factory=list)
     _ostatni_log_kroku: dict[str, float] = field(default_factory=dict)
@@ -161,5 +162,6 @@ async def zbuduj_uslugi(
     # Wykonawca narzędzi modelu (ADR-15): narzędzia serwerowe z usług rdzenia, narzędzia urządzeń przez most
     # device.action. Używany WYŁĄCZNIE w turach właściciela (conversation.py przekazuje owner_initiated=True).
     most = MostZdarzenUrzadzenia(lambda device_id, ladunek: hub.publish("device.action", device_id, ladunek))
+    uslugi.most = most
     uslugi.conversations.narzedzia = WykonawcaNarzedzi(zbuduj_handlery_serwerowe(uslugi), most)
     return uslugi
