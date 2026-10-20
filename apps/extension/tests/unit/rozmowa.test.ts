@@ -190,6 +190,25 @@ test('błąd jednej pozycji skrzynki nie wstrzymuje kolejnych (continue, nie bre
   assert.deepEqual(wyslane.map((w) => [w.argumenty[0], w.argumenty[1]]), [['r2', 'druga']]);
 });
 
+test('dwa szybkie stream.ready nie zakładają dwóch rozmów dla jednego osieroconego wpisu (reentrancja wyslijSkrzynke)', async () => {
+  // Kolejka ma dwa identyfikatory: gdyby skrzynka ruszyła dwa razy równolegle, drugi przebieg założyłby „r-druga”.
+  const u = await zbuduj([new BladRdzenia('E_OFFLINE', undefined, 0), 'r-nowa', 'r-druga']);
+  assert.equal(await u.sterownik.wyslij('Treść'), false);
+  assert.equal(u.sterownik.rozmowa.rozmowaId, null);
+  // Dwa stream.ready zanim pierwsza wysyłka skrzynki zdąży założyć rozmowę (zalozRozmowe atrapy jest asynchroniczne).
+  obsluz(u, koperta('stream.ready', { resumed: true }));
+  obsluz(u, koperta('stream.ready', { resumed: true }));
+  await poczekajNa(() => u.wywolania.some((w) => w.metoda === 'wyslij'), 'wysyłka skrzynki');
+  await natychmiast();
+  await natychmiast();
+  // zalozRozmowe: raz nieudanie przy pierwszym „wyślij” (E_OFFLINE), raz przy opróżnianiu skrzynki. Bez reentrancji drugi
+  // stream.ready wywołałby trzecie zalozRozmowe i założył drugą rozmowę („r-druga”) dla tego samego osieroconego wpisu.
+  assert.equal(u.wywolania.filter((w) => w.metoda === 'zalozRozmowe').length, 2, 'skrzynka założyła dokładnie jedną rozmowę mimo dwóch stream.ready');
+  assert.equal(u.sterownik.rozmowa.rozmowaId, 'r-nowa');
+  const wyslane = u.wywolania.filter((w) => w.metoda === 'wyslij');
+  assert.deepEqual(wyslane.map((w) => w.argumenty[0]), ['r-nowa'], 'wysłano do jednej rozmowy, bez dubla');
+});
+
 // --- ADR-15: wykonawca narzędzi target=browser ---
 
 function atrapaWykonawcy(nadpisz: Partial<AdapterPrzegladarki> = {}): { wykonawca: WykonawcaDzialan; wyslane: unknown[]; nawigacje: string[] } {

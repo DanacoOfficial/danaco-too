@@ -67,6 +67,8 @@ export class SterownikRozmowy {
   private tokenRozmowy = 0;
   /** Trwające zakładanie rozmowy — dwa szybkie „wyślij” przy pustej rozmowie dzielą jedno zalozRozmowe (bez dubla). */
   private zakladanie: Promise<string> | null = null;
+  /** Trwa opróżnianie skrzynki — drugie stream.ready w trakcie nie zaczyna równoległego przebiegu (inaczej osierocony wpis zakłada dwie rozmowy). */
+  private wysylkaSkrzynki = false;
 
   private readonly klient: KlientRdzenia;
   private readonly tozsamosc: Tozsamosc;
@@ -357,13 +359,19 @@ export class SterownikRozmowy {
   }
 
   private async wyslijSkrzynke(): Promise<void> {
-    for (const w of [...this.skrzynka]) {
-      if (!this.skrzynka.includes(w)) continue; // porzucony w trakcie wysyłki
-      let rozmowaId = w.rozmowaId;
-      if (!rozmowaId) {
-        try { rozmowaId = await this.zwiazZRozmowa(w); } catch (blad) { this.zglos(blad); continue; }
+    if (this.wysylkaSkrzynki) return; // bez reentrancji: osierocony wpis (bez rozmowaId) nie może założyć dwóch rozmów równolegle
+    this.wysylkaSkrzynki = true;
+    try {
+      for (const w of [...this.skrzynka]) {
+        if (!this.skrzynka.includes(w)) continue; // porzucony w trakcie wysyłki
+        let rozmowaId = w.rozmowaId;
+        if (!rozmowaId) {
+          try { rozmowaId = await this.zwiazZRozmowa(w); } catch (blad) { this.zglos(blad); continue; }
+        }
+        await this.wyslijJedna(w.id, w.tekst, rozmowaId); // błąd jednej pozycji nie wstrzymuje kolejnych
       }
-      await this.wyslijJedna(w.id, w.tekst, rozmowaId); // błąd jednej pozycji nie wstrzymuje kolejnych
+    } finally {
+      this.wysylkaSkrzynki = false;
     }
   }
 
