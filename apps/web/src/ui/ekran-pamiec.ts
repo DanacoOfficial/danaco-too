@@ -5,6 +5,7 @@ import { forma, t, TEKST } from '../tekst/pl.ts';
 import { czasWzgledny, esc, ikona, plakietka, stanPusty, stanSzkieletu, type RodzajPlakietki } from './html.ts';
 import { komunikatZBledu, tytulZBledu } from './tekst-html.ts';
 import { dlugosc, sprawdz, ustawBlad, wymagane } from './walidacja.ts';
+import { licznikGeneracji } from './ekran-wiadomosci.ts';
 import type { Aplikacja } from './typy.ts';
 
 type FiltrRodzaju = 'wszystko' | MemoryKind;
@@ -72,6 +73,9 @@ export function montujPamiec(aplikacja: Aplikacja, korzen: HTMLElement): () => v
   let nowy = false;
   let opoznienie: number | undefined;
   let licznikCofniecia: number | undefined;
+  // Wspólny licznik generacji dla przeglądu i wyszukiwania: starsza odpowiedź (np. przegląd po skasowaniu zapytania,
+  // który wrócił po nowszym wyszukiwaniu) nie nadpisuje nowszego wyniku.
+  const generacja = licznikGeneracji();
 
   function wybrany(): MemoryItem | undefined {
     return wpisy.find((w) => w.id === wybranyId);
@@ -128,17 +132,18 @@ export function montujPamiec(aplikacja: Aplikacja, korzen: HTMLElement): () => v
   }
 
   async function wczytajPrzeglad(): Promise<void> {
+    const g = generacja.nastepna();
     lista.setAttribute('aria-busy', 'true');
     lista.innerHTML = stanSzkieletu();
     try {
       const wynik = await aplikacja.klient.pamiecPrzeglad();
-      if (!aktywny) return;
+      if (!aktywny || !generacja.aktualna(g)) return;
       tryb = 'przeglad';
       const lokalne = wpisy.filter((w) => !wynik.items.some((x) => x.id === w.id));
       wpisy = [...lokalne, ...wynik.items];
       rysujListe();
     } catch (blad) {
-      if (!aktywny) return;
+      if (!aktywny || !generacja.aktualna(g)) return;
       lista.innerHTML = komunikatZBledu(blad, T.bladWczytania, 'ponow');
       lista.setAttribute('aria-busy', 'false');
     }
@@ -147,18 +152,19 @@ export function montujPamiec(aplikacja: Aplikacja, korzen: HTMLElement): () => v
   async function szukaj(): Promise<void> {
     const q = zapytanie.trim();
     if (!q) { wpisy = []; tryb = 'przeglad'; await wczytajPrzeglad(); return; }
+    const g = generacja.nastepna();
     lista.setAttribute('aria-busy', 'true');
     lista.innerHTML = stanSzkieletu();
     try {
       const wynik = await aplikacja.klient.pamiecSzukaj(q);
-      if (!aktywny || zapytanie.trim() !== q) return;
+      if (!aktywny || !generacja.aktualna(g)) return;
       tryb = 'szukaj';
       wpisy = wynik.items;
       if (wybranyId && !wpisy.some((w) => w.id === wybranyId)) wybranyId = null;
       rysujListe();
       rysujSzczegol();
     } catch (blad) {
-      if (!aktywny) return;
+      if (!aktywny || !generacja.aktualna(g)) return;
       lista.innerHTML = komunikatZBledu(blad, T.bladSzukania, 'ponow');
       lista.setAttribute('aria-busy', 'false');
     }

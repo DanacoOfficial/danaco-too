@@ -266,6 +266,9 @@ export class KlientRdzenia {
     const wewnetrzny = new AbortController();
     const przerwij = (): void => wewnetrzny.abort();
     sygnal.addEventListener('abort', przerwij, { once: true });
+    // Okno wyścigu: sygnał mógł zostać przerwany między sprawdzeniem na wejściu a podpięciem słuchacza — zdarzenie „abort”
+    // wtedy już nie nadejdzie, więc sprawdzamy ponownie i kończymy, zanim ruszy żądanie.
+    if (sygnal.aborted) { sygnal.removeEventListener('abort', przerwij); return; }
     let uplynal = false;
     let zegar: ReturnType<typeof setTimeout> | undefined;
     const uzbroj = (ms: number): void => {

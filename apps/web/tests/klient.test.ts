@@ -58,6 +58,18 @@ test('strumień zdarzeń odczytuje koperty z SSE i przekazuje Last-Event-ID', as
   assert.equal(naglowki['Last-Event-ID'], '2');
 });
 
+test('strumień: przerwanie podczas podpisywania (po wejściu, przed podpięciem słuchacza) nie wysyła żądania', async () => {
+  const para = await generujPare();
+  let wywolan = 0;
+  const k = new KlientRdzenia('', async () => { wywolan += 1; return new Response('', { status: 200 }); });
+  k.ustawTozsamosc({ deviceId: 'dev-1', prywatny: para.prywatny });
+  const ster = new AbortController();
+  const p = k.strumien(null, () => {}, ster.signal);
+  ster.abort(); // sygnał przerwany w oknie wyścigu: w trakcie await podpisane, zanim podpięto słuchacz „abort”
+  await p;
+  assert.equal(wywolan, 0, 'żądanie strumienia nie zostało wysłane po przerwaniu');
+});
+
 test('lista wydań: filtruje wpisy bez poprawnej nazwy pliku', () => {
   const l = poprawnaListaWydan({ pliki: [
     { nazwa: 'A', wersja: '1', plik: 'a.apk' },

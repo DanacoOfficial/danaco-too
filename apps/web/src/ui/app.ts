@@ -99,6 +99,13 @@ export class AplikacjaToo implements Aplikacja {
   private wysylkaSkrzynki = false;
   private zegary: number[] = [];
   private pobieranieStanu = false;
+  private ponowStan = false;
+  /** Współdzielone zakładanie rozmowy: druga szybka wiadomość nowej rozmowy czeka na to samo żądanie, nie zakłada drugiej. */
+  private zakladanieRozmowy: Promise<string> | null = null;
+  /** Licznik otwarć rozmowy: starsze otworzRozmowe nie nadpisuje nowszego; fragmenty z kopert w trakcie pobierania buforujemy. */
+  private generacjaOtwarcia = 0;
+  /** Bufor kopert strumienia (chat.chunk / chat.end), które dotarły w trakcie pobierania historii otwieranej rozmowy. */
+  private buforOtwarcia: { id: string; zdarzenia: ({ typ: 'chunk'; c: ChatChunk; czas: string } | { typ: 'end'; k: ChatEnd; czas: string })[] } | null = null;
   private bylaPrzerwa = false;
   private wsOdCzasu = 0;
 
@@ -453,12 +460,16 @@ export class AplikacjaToo implements Aplikacja {
         break;
       case 'chat.chunk': {
         const c = ladunek as unknown as ChatChunk;
-        this.rozmowa = zastosujFragment(this.rozmowa, c.conversationId, c.index, c.text, czasKrotki(koperta.timestamp));
+        const czas = czasKrotki(koperta.timestamp);
+        if (this.buforOtwarcia && c.conversationId === this.buforOtwarcia.id) this.buforOtwarcia.zdarzenia.push({ typ: 'chunk', c, czas });
+        this.rozmowa = zastosujFragment(this.rozmowa, c.conversationId, c.index, c.text, czas);
         break;
       }
       case 'chat.end': {
         const k = ladunek as unknown as ChatEnd;
-        this.rozmowa = zakonczOdpowiedz(this.rozmowa, k.conversationId, k.reason, czasKrotki(koperta.timestamp));
+        const czas = czasKrotki(koperta.timestamp);
+        if (this.buforOtwarcia && k.conversationId === this.buforOtwarcia.id) this.buforOtwarcia.zdarzenia.push({ typ: 'end', k, czas });
+        this.rozmowa = zakonczOdpowiedz(this.rozmowa, k.conversationId, k.reason, czas);
         void this.odswiezRozmowy();
         break;
       }
@@ -481,7 +492,9 @@ export class AplikacjaToo implements Aplikacja {
   }
 
   async odswiezStan(): Promise<void> {
-    if (!this.tozsamosc || this.pobieranieStanu) return;
+    if (!this.tozsamosc) return;
+    // Żądanie w trakcie: zamiast gubić odświeżenie, zaznaczamy „ponów” i powtarzamy po zakończeniu bieżącego (w finally).
+    if (this.pobieranieStanu) { this.ponowStan = true; return; }
     this.pobieranieStanu = true;
     try {
       this.migawka = await this.klient.stan();
@@ -499,6 +512,7 @@ export class AplikacjaToo implements Aplikacja {
       if (blad instanceof BladRdzenia && blad.offline) this.ustawPolaczenie('offline');
     } finally {
       this.pobieranieStanu = false;
+      if (this.ponowStan) { this.ponowStan = false; void this.odswiezStan(); }
     }
   }
 
@@ -533,10 +547,28 @@ export class AplikacjaToo implements Aplikacja {
   }
 
   async otworzRozmowe(id: string): Promise<void> {
-    const historia = await this.klient.historiaPelna(id);
+    const gen = ++this.generacjaOtwarcia;
+    // Bufor na fragmenty strumienia, które dojdą w trakcie pobierania historii — historia z rdzenia może ich jeszcze nie zawierać.
+    const bufor: NonNullable<AplikacjaToo['buforOtwarcia']> = { id, zdarzenia: [] };
+    this.buforOtwarcia = bufor;
+    let historia: Awaited<ReturnType<KlientRdzenia['historiaPelna']>>;
+    try {
+      historia = await this.klient.historiaPelna(id);
+    } catch (blad) {
+      if (this.buforOtwarcia === bufor) this.buforOtwarcia = null;
+      throw blad;
+    }
+    // Nowsze otwarcie (wyścig dwóch otworzRozmowe) przejęło bufor i stan — porzucamy nieaktualny wynik.
+    if (gen !== this.generacjaOtwarcia) return;
+    this.buforOtwarcia = null;
     this.porzucOsierocone();
     const niewyslane = this.rozmowa.rozmowaId === id ? this.rozmowa.dymki.filter((d) => d.rola === 'user' && (d.stan === 'blad' || d.stan === 'wysylanie')) : [];
     this.rozmowa = zHistorii(id, historia.items);
+    // Nakładamy zbuforowane fragmenty na odbudowaną historię (pominie te, które historia już zawiera — kontrola numeru fragmentu).
+    for (const z of bufor.zdarzenia) {
+      if (z.typ === 'chunk') this.rozmowa = zastosujFragment(this.rozmowa, z.c.conversationId, z.c.index, z.c.text, z.czas);
+      else this.rozmowa = zakonczOdpowiedz(this.rozmowa, z.k.conversationId, z.k.reason, z.czas);
+    }
     this.rozmowa = { ...this.rozmowa, dymki: [...this.rozmowa.dymki, ...niewyslane] };
     this.zapamietajRozmowe(id);
     this.powiadomOZmianie();
@@ -550,29 +582,44 @@ export class AplikacjaToo implements Aplikacja {
     this.powiadomUi();
   }
 
-  async wyslijWiadomosc(tekst: string): Promise<void> {
-    const czysty = tekst.trim();
-    if (!czysty) return;
-    const id = losowyId();
-    if (!this.rozmowa.rozmowaId) {
-      try {
-        const nowa = await this.klient.zalozRozmowe(czysty.slice(0, 60));
+  /**
+   * Zapewnia identyfikator rozmowy: zwraca bieżący albo zakłada nowy. Współdzieli jedno żądanie zalozRozmowe między
+   * równoległe wywołania (dwie szybkie wiadomości nowej rozmowy nie zakładają dwóch rozmów). Po zakończeniu żądania
+   * (sukces lub błąd) uchwyt jest zerowany, więc po porażce można spróbować ponownie, a po nowej rozmowie — założyć kolejną.
+   */
+  private zapewnijRozmowe(tytul: string): Promise<string> {
+    if (this.rozmowa.rozmowaId) return Promise.resolve(this.rozmowa.rozmowaId);
+    if (!this.zakladanieRozmowy) {
+      this.zakladanieRozmowy = this.klient.zalozRozmowe(tytul).then((nowa) => {
         this.rozmowa = { ...this.rozmowa, rozmowaId: nowa.conversationId };
         this.zapamietajRozmowe(nowa.conversationId);
         // Wcześniejsze, nieudane wpisy tej samej (pustej) rozmowy należą już do założonej rozmowy.
         for (const w of this.skrzynka) if (!w.rozmowaId) w.rozmowaId = nowa.conversationId;
-      } catch (blad) {
-        this.rozmowa = dodajWiadomoscUzytkownika(this.rozmowa, id, czysty, czasKrotki(new Date().toISOString()));
-        this.rozmowa = oznaczWyslana(this.rozmowa, id, false);
-        this.skrzynka.push({ id, tekst: czysty, rozmowaId: '' });
-        this.powiadomUi();
-        this.zglosBlad(blad);
-        return;
-      }
+        return nowa.conversationId;
+      });
+      void this.zakladanieRozmowy.catch(() => undefined).finally(() => { this.zakladanieRozmowy = null; });
+    }
+    return this.zakladanieRozmowy;
+  }
+
+  async wyslijWiadomosc(tekst: string): Promise<void> {
+    const czysty = tekst.trim();
+    if (!czysty) return;
+    const id = losowyId();
+    let rozmowaId: string;
+    try {
+      rozmowaId = await this.zapewnijRozmowe(czysty.slice(0, 60));
+    } catch (blad) {
+      this.rozmowa = dodajWiadomoscUzytkownika(this.rozmowa, id, czysty, czasKrotki(new Date().toISOString()));
+      this.rozmowa = oznaczWyslana(this.rozmowa, id, false);
+      this.skrzynka.push({ id, tekst: czysty, rozmowaId: '' });
+      this.powiadomUi();
+      this.zglosBlad(blad);
+      return;
     }
     this.rozmowa = dodajWiadomoscUzytkownika(this.rozmowa, id, czysty, czasKrotki(new Date().toISOString()));
     this.powiadomUi();
-    await this.wyslijJedna(id, czysty, this.rozmowa.rozmowaId!);
+    await this.wyslijJedna(id, czysty, rozmowaId);
   }
 
   private async wyslijJedna(id: string, tekst: string, rozmowaId: string): Promise<boolean> {

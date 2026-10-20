@@ -63,6 +63,7 @@ export function montujDecyzje(aplikacja: Aplikacja, korzen: HTMLElement): () => 
   let zlecenia: OrderInfo[] = [];
   const pokazane = new Map<string, DecisionShown>();
   let aktywny = true;
+  let pierwszeLadowanie = true;
   const generacja = licznikGeneracji();
 
   function rysuj(): void {
@@ -83,12 +84,15 @@ export function montujDecyzje(aplikacja: Aplikacja, korzen: HTMLElement): () => 
   async function wczytaj(odswiez = false): Promise<void> {
     const g = generacja.nastepna();
     panel.setAttribute('aria-busy', 'true');
-    panel.innerHTML = stanSzkieletu();
+    // Szkielet tylko przy pierwszym ładowaniu — odświeżenie wywołane zdarzeniem (decisions.pending/agents.state) nie zastępuje
+    // widocznej listy pustym szkieletem, tylko podmienia ją po cichu, gdy dojdą nowe dane.
+    if (pierwszeLadowanie) panel.innerHTML = stanSzkieletu();
     try {
       const [d, z] = await Promise.all([odswiez ? aplikacja.klient.odswiezDecyzje() : aplikacja.klient.decyzje(), aplikacja.klient.zlecenia()]);
       if (!aktywny || !generacja.aktualna(g)) return; // starsza odpowiedź nie nadpisuje nowszej
       decyzje = d.items;
       zlecenia = z.items;
+      pierwszeLadowanie = false;
       rysuj();
       pojawienieListy(panel);
     } catch (blad) {
