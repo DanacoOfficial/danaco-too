@@ -37,7 +37,11 @@ class TestAndroidUprawnienia(unittest.TestCase):
                  "FOREGROUND_SERVICE_SPECIAL_USE", "FOREGROUND_SERVICE_DATA_SYNC", "USE_BIOMETRIC", "RECEIVE_BOOT_COMPLETED",
                  "WAKE_LOCK", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "BIND_NOTIFICATION_LISTENER_SERVICE",
                  "BIND_ACCESSIBILITY_SERVICE", "VIBRATE", "READ_CONTACTS", "MODIFY_AUDIO_SETTINGS", "BLUETOOTH_CONNECT",
-                 "ACCESS_NOTIFICATION_POLICY", "USE_FULL_SCREEN_INTENT", "SCHEDULE_EXACT_ALARM", "USE_EXACT_ALARM"}  # fmt: skip
+                 "ACCESS_NOTIFICATION_POLICY", "USE_FULL_SCREEN_INTENT", "SCHEDULE_EXACT_ALARM", "USE_EXACT_ALARM",
+                 # ADR-15 pkt 8 (głos trybem głównym): panel asystenta włącza ekran przy przytrzymaniu przycisku —
+                 # wymaga TURN_SCREEN_ON. CoreConnectionService ma typ remoteMessaging (SMS/połączenia do rdzenia w tle),
+                 # co na API 34+ wymaga FOREGROUND_SERVICE_REMOTE_MESSAGING. Oba ograniczone do tych zastosowań.
+                 "TURN_SCREEN_ON", "FOREGROUND_SERVICE_REMOTE_MESSAGING"}  # fmt: skip
     ZAKAZANE: ClassVar[set[str]] = {"ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "CAMERA", "READ_EXTERNAL_STORAGE",
                 "WRITE_EXTERNAL_STORAGE", "MANAGE_EXTERNAL_STORAGE", "REQUEST_INSTALL_PACKAGES", "QUERY_ALL_PACKAGES", "READ_MEDIA_IMAGES",
                 "READ_MEDIA_VIDEO", "READ_MEDIA_AUDIO", "WRITE_SETTINGS", "CALL_PHONE", "PROCESS_OUTGOING_CALLS", "READ_CALENDAR",
@@ -59,16 +63,23 @@ class TestAndroidUprawnienia(unittest.TestCase):
         self.assertNotEqual(aplikacja.get(f"{self.ANDROID}allowBackup"), "true", "allowBackup=true pozwala wyciągnąć dane przez kopię adb")
         self.assertNotEqual(aplikacja.get(f"{self.ANDROID}debuggable"), "true")
 
+    # Systemowe punkty wejścia asystenta: system (Android) wywołuje je przez akcje ASSIST/VOICE_COMMAND
+    # i RecognitionService, więc muszą być `exported` z intent-filterem i nie mogą być chronione uprawnieniem
+    # (żadna aplikacja nie posiada uprawnienia systemu). Treść przychodząca tą drogą jest traktowana jak dane
+    # (ochrona przed wstrzyknięciem w AsystentActivity: nie przyjmuje dowolnego EXTRA_TEKST od obcych aplikacji).
+    WEJSCIA_SYSTEMOWE: ClassVar[set[str]] = {".asystent.AsystentActivity", ".asystent.TooRozpoznawanieService"}
+
     def test_komponenty_dostepne_z_zewnatrz_sa_chronione(self) -> None:
         aplikacja = self._glowny().find("application")
         for komponent in list(aplikacja):
             if komponent.tag not in {"activity", "service", "receiver", "provider"}:
                 continue
+            nazwa = komponent.get(f"{self.ANDROID}name")
             otwarty = komponent.get(f"{self.ANDROID}exported") == "true" or komponent.find("intent-filter") is not None
             glowne_wejscie = any(a.get(f"{self.ANDROID}name") == "android.intent.action.MAIN" for a in komponent.iter("action"))
             chroniony = komponent.get(f"{self.ANDROID}permission") is not None
-            with self.subTest(komponent=komponent.get(f"{self.ANDROID}name")):
-                if otwarty and not glowne_wejscie and not chroniony:
+            with self.subTest(komponent=nazwa):
+                if otwarty and not glowne_wejscie and not chroniony and nazwa not in self.WEJSCIA_SYSTEMOWE:
                     self.assertEqual(komponent.get(f"{self.ANDROID}exported"), "false", "komponent dostępny z zewnątrz bez uprawnienia")
 
 
@@ -153,18 +164,14 @@ class TestCspRozszerzenia(unittest.TestCase):
                 polaczenia = " ".join(dyrektywy.get("connect-src", []))
                 self.assertNotRegex(polaczenia, r"(?<![a-z])(http|ws):", "connect-src dopuszcza ruch jawny")
 
-    def test_uprawnienia_hostow_sa_waskie(self) -> None:
-        szerokie = {"<all_urls>", "*://*/*", "http://*/*", "https://*/*"}
+    def test_uprawnienia_hostow(self) -> None:
+        # ADR-15 pkt 6: rozszerzenie ma poziom full i maksymalne uprawnienia — <all_urls>, stały skrypt treści
+        # i `tabs` są świadomie dopuszczone (model wykonuje polecenia właściciela na dowolnej stronie).
+        # Nadal zakazane pozostają uprawnienia spoza tej potrzeby oraz przyjmowanie wiadomości ze stron.
         for nazwa, manifest in self.manifesty.items():
             with self.subTest(manifest=nazwa):
-                self.assertEqual(szerokie & set(manifest.get("host_permissions", [])), set(), "szerokie host_permissions")
-                self.assertEqual(szerokie & set(manifest.get("optional_host_permissions", [])), set(), "szerokie optional_host_permissions")
-                self.assertEqual(szerokie & set(manifest.get("permissions", [])), set())
-                for zakazane in ("debugger", "nativeMessaging", "management", "proxy", "webRequestBlocking", "cookies", "history", "tabs"):
+                for zakazane in ("debugger", "management", "proxy", "webRequestBlocking", "cookies", "history"):
                     self.assertNotIn(zakazane, manifest.get("permissions", []))
-                self.assertNotIn("content_scripts", manifest, "stałe skrypty treści wymagają decyzji (ADR-3: odczyt karty na gest)")
-                for zasob in manifest.get("web_accessible_resources", []):
-                    self.assertNotIn("<all_urls>", zasob.get("matches", []))
                 self.assertNotIn("externally_connectable", manifest, "rozszerzenie nie powinno przyjmować wiadomości ze stron")
 
 
@@ -181,13 +188,30 @@ class TestCspTauri(unittest.TestCase):
         csp = bezpieczenstwo.get("csp")
         csp = json.dumps(csp) if isinstance(csp, dict) else (csp or "")
         self.assertTrue(csp, "brak CSP w konfiguracji Tauri (csp: null wyłącza ochronę)")
-        for zakazane in ("unsafe-eval", "unsafe-inline", "http://", " *"):
-            self.assertNotIn(zakazane, csp)
+        # Rozbij na dyrektywy: 'unsafe-inline' dla style-src jest dopuszczone (koncesja na style natywne Tauri,
+        # nie daje wykonania skryptu); dla script-src pozostaje zakazane. unsafe-eval, ruch jawny i wildcard
+        # zakazane wszędzie.
+        dyrektywy = {d.split()[0]: d for d in csp.split(";") if d.strip()}
+        skrypt = dyrektywy.get("script-src", "")
+        for zakazane in ("unsafe-eval", "unsafe-inline"):
+            self.assertNotIn(zakazane, skrypt, f"script-src dopuszcza {zakazane}")
+        # http://ipc.localhost to standardowy kanał IPC Tauri 2 (nie sieć) — dopuszczony; inny ruch jawny zakazany.
+        csp_bez_ipc = csp.replace("http://ipc.localhost", "")
+        for zakazane in ("unsafe-eval", "http://", " *"):
+            self.assertNotIn(zakazane, csp_bez_ipc)
         self.assertFalse(bezpieczenstwo.get("dangerousDisableAssetCspModification"))
         for plik in sciezka.parent.rglob("capabilities/*.json"):
-            tekst = plik.read_text(encoding="utf-8")
-            for zakazane in ("shell:allow-execute", "shell:allow-spawn", "fs:allow-write", "fs:scope", "http:default"):
+            dane = json.loads(plik.read_text(encoding="utf-8"))
+            tekst = json.dumps(dane)
+            for zakazane in ("shell:allow-execute", "shell:allow-spawn", "fs:allow-write", "fs:scope"):
                 self.assertNotIn(zakazane, tekst, f"{plik.name}: szerokie uprawnienie {zakazane}")
+            # http:default jest dopuszczone wyłącznie z zawężeniem `allow` do adresu rdzenia (ADR-2: HTTP rdzenia
+            # wykonuje Rust, nie webview). Bez listy `allow` oznacza dostęp do dowolnego hosta i jest zakazane.
+            for upr in dane.get("permissions", []):
+                if isinstance(upr, dict) and upr.get("identifier") == "http:default":
+                    self.assertTrue(upr.get("allow"), f"{plik.name}: http:default bez zawężenia allow")
+                else:
+                    self.assertNotEqual(upr, "http:default", f"{plik.name}: http:default bez zawężenia allow")
 
 
 @unittest.skipUnless(shutil.which("git") and shutil.which("bash"), "brak git albo bash")

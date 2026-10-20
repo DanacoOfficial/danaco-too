@@ -1,0 +1,13 @@
+# Wyjątki skanera SEC04/SEC12 (globy ścieżek względem korzenia repozytorium).
+# Każdy wpis to świadomie dopuszczone źródło fałszywego trafienia, z uzasadnieniem.
+# NIE dodawaj tu plików, które mogą realnie zawierać sekrety produkcyjne.
+
+# Testy walidacji klienta webowego: literały klucza PEM i publicznego klucza SSH to dane testowe
+# (sprawdzają, że walidator odrzuca takie wejście), nie sekrety.
+apps/web/tests/walidacja.test.ts
+apps/web/tests/ekrany.test.ts
+
+# Teksty interfejsu (tłumaczenia): opisują zarządzanie serwerem i zawierają słowo „sudo” oraz przykłady
+# poleceń w treści widocznej dla użytkownika. To łańcuchy UI, nie polecenia wykonywane ani sekrety.
+apps/web/src/tekst/pl.ts
+apps/android/app/src/main/kotlin/pl/danaco/too/ui/too/AccessScreen.kt

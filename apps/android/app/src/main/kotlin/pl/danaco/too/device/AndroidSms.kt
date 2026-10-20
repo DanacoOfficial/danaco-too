@@ -1,17 +1,24 @@
 package pl.danaco.too.device
 
 import android.Manifest
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Telephony
 import android.telephony.SmsManager
 import androidx.core.content.ContextCompat
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import pl.danaco.too.TooApplication
 
 /** Wysyłka SMS przez [SmsManager] (`SEND_SMS`). Odbiór idzie przez [SmsReceiver], dlatego [incoming] jest pusty. */
@@ -28,13 +35,74 @@ class AndroidSmsGateway(private val context: Context) : SmsGateway {
         runCatching {
             val manager = context.getSystemService(SmsManager::class.java)
             val parts = manager.divideMessage(body)
-            if (parts.size > 1) {
-                manager.sendMultipartTextMessage(to, null, parts, null, null)
-            } else {
-                manager.sendTextMessage(to, null, body, null, null)
+            // sentIntent: czekamy na faktyczny wynik z systemu (RESULT_OK vs błąd), zamiast „wysłane” na ślepo —
+            // dzięki temu OutgoingSmsQueue dostaje prawdziwy stan, a nie fałszywe „sent”.
+            awaitSend(to) { action ->
+                val intents = parts.indices.map { i -> sentPendingIntent("$action-$i") }
+                if (parts.size > 1) {
+                    manager.sendMultipartTextMessage(to, null, parts, java.util.ArrayList(intents), null)
+                } else {
+                    manager.sendTextMessage(to, null, body, intents.first(), null)
+                }
+                intents.size
             }
-            SmsSendResult.Sent
         }.getOrElse { SmsSendResult.Failed(it.message ?: it.javaClass.simpleName) }
+    }
+
+    private fun sentPendingIntent(action: String): PendingIntent {
+        val flags = PendingIntent.FLAG_ONE_SHOT or
+            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+        return PendingIntent.getBroadcast(context, counter.incrementAndGet(), Intent(action).setPackage(context.packageName), flags)
+    }
+
+    /**
+     * Rejestruje jednorazowy odbiornik na unikalnej akcji, wysyła SMS (callback zwraca liczbę części) i czeka na
+     * wynik wszystkich części. Brak wyniku w [TIMEOUT_MS] → błąd (nie blokujemy kolejki w nieskończoność).
+     */
+    private suspend fun awaitSend(to: String, send: (String) -> Int): SmsSendResult {
+        val action = "pl.danaco.too.SMS_SENT." + UUID.randomUUID()
+        val wyniki = ArrayList<Int>()
+        var oczekiwane = 0
+        val result = withTimeoutOrNull(TIMEOUT_MS) {
+            suspendCancellableCoroutine<SmsSendResult> { cont ->
+                val receiver = object : BroadcastReceiver() {
+                    override fun onReceive(c: Context, i: Intent) {
+                        if (!i.action.orEmpty().startsWith(action)) return
+                        synchronized(wyniki) {
+                            wyniki += resultCode
+                            if (oczekiwane > 0 && wyniki.size >= oczekiwane && cont.isActive) {
+                                val ok = wyniki.all { it == android.app.Activity.RESULT_OK }
+                                runCatching { context.unregisterReceiver(this) }
+                                cont.resume(if (ok) SmsSendResult.Sent else SmsSendResult.Failed("Kod błędu wysyłki: ${wyniki.firstOrNull { it != android.app.Activity.RESULT_OK }}"), null)
+                            }
+                        }
+                    }
+                }
+                val filter = IntentFilter().apply { (0..64).forEach { addAction("$action-$it") } }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                } else {
+                    @Suppress("UnspecifiedRegisterReceiverFlag")
+                    context.registerReceiver(receiver, filter)
+                }
+                cont.invokeOnCancellation { runCatching { context.unregisterReceiver(receiver) } }
+                synchronized(wyniki) {
+                    oczekiwane = send(action)
+                    // Gdyby wyniki zdążyły wpłynąć przed ustawieniem liczby części — rozstrzygnij teraz.
+                    if (wyniki.size >= oczekiwane && cont.isActive) {
+                        val ok = wyniki.all { it == android.app.Activity.RESULT_OK }
+                        runCatching { context.unregisterReceiver(receiver) }
+                        cont.resume(if (ok) SmsSendResult.Sent else SmsSendResult.Failed("Kod błędu wysyłki."), null)
+                    }
+                }
+            }
+        }
+        return result ?: SmsSendResult.Failed("Brak potwierdzenia wysyłki SMS w czasie.")
+    }
+
+    private companion object {
+        val counter = AtomicInteger(9000)
+        const val TIMEOUT_MS = 30_000L
     }
 }
 

@@ -59,9 +59,12 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
-        val session = (application as TooApplication).container.session
-        session.inForeground = true
-        session.reconnectNow()
+        val container = (application as TooApplication).container
+        container.session.inForeground = true
+        container.session.reconnectNow()
+        // Nasłuch połączeń uruchamiamy po powrocie na ekran — gdy użytkownik przyznał READ_PHONE_STATE
+        // dopiero po starcie usługi, start() jest idempotentny i wtedy wreszcie zaczyna działać.
+        container.callMonitor.start()
     }
 
     override fun onStop() {

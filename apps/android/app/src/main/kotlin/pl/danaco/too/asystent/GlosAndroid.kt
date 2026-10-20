@@ -31,8 +31,16 @@ class MikrofonAndroid(private val capture: AudioRecordCapture) : Mikrofon {
 
     override suspend fun czekajNaMowe() {
         val detektor = DetektorPrzerwania()
+        var wykrytoMowe = false
         // Źródło „rozmowa” włącza tłumienie echa, więc odczytywana odpowiedź nie przerywa sama siebie.
-        capture.record(MediaRecorder.AudioSource.VOICE_COMMUNICATION) { ramka, _ -> detektor.ramka(ramka) }
+        val ok = capture.record(MediaRecorder.AudioSource.VOICE_COMMUNICATION) { ramka, _ ->
+            val mowa = detektor.ramka(ramka)
+            if (mowa) wykrytoMowe = true
+            mowa
+        }
+        // Błąd mikrofonu (nie ruszył / odczyt się urwał) to NIE jest przerwanie mową: nie kończymy odczytu
+        // odpowiedzi, tylko czekamy na jego naturalny koniec (anulowanie korutyny). Powrót = realnie wykryta mowa.
+        if (!ok || !wykrytoMowe) kotlinx.coroutines.awaitCancellation()
     }
 }
 

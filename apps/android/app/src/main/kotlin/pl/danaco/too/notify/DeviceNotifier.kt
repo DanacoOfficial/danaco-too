@@ -99,6 +99,8 @@ class AndroidDeviceNotifier(private val context: Context) : DeviceNotifier {
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setSilent(delivery == Delivery.SILENT)
+            // Na ekranie blokady treść (numer, fragment SMS, rozmówca) ukryta — pokazuje tylko tytuł/kanał.
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
     }
 

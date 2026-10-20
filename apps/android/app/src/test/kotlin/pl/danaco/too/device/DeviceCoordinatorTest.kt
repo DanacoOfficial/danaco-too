@@ -39,6 +39,7 @@ class DeviceCoordinatorTest {
         val notifier = FakeDeviceNotifier()
         val speaker = FakeLocalSpeaker()
         val log = ActionLog(InMemoryActionLogStore(), { now })
+        val phoneEvents = mutableListOf<pl.danaco.too.contract.PhoneEventIn>()
         val coordinator = DeviceCoordinator(
             repository = repo,
             sessionId = "s",
@@ -54,6 +55,7 @@ class DeviceCoordinatorTest {
             notifier = notifier,
             speaker = speaker,
             settings = { settings },
+            phoneEvents = { events -> phoneEvents += events; true },
             clock = { now },
             localTime = { time },
         ).also { it.start() }
@@ -74,9 +76,8 @@ class DeviceCoordinatorTest {
         val h = Harness(this)
         h.coordinator.onSmsReceived("Bank", "Twój kod weryfikacyjny to 482913", 5_000)
         advanceTimeBy(10)
-        val envelope = h.repo.sentEnvelopes.single { it.type == DeviceEvents.SMS_RECEIVED }
-        assertEquals("", envelope.payload.jsonObject["body"]!!.jsonPrimitive.content)
-        assertEquals("true", envelope.payload.jsonObject["filtered"]!!.jsonPrimitive.content)
+        val event = h.phoneEvents.single { it.kind == "sms" }
+        assertEquals(null, event.text)
         assertTrue(h.log.entries.value.none { it.detail?.contains("482913") == true || it.title.contains("482913") })
     }
 
@@ -85,8 +86,8 @@ class DeviceCoordinatorTest {
         val h = Harness(this)
         h.coordinator.onSmsReceived("+48500100200", "Spotkanie jutro o 10", 5_000)
         advanceTimeBy(10)
-        val envelope = h.repo.sentEnvelopes.single { it.type == DeviceEvents.SMS_RECEIVED }
-        assertEquals("Spotkanie jutro o 10", envelope.payload.jsonObject["body"]!!.jsonPrimitive.content)
+        val event = h.phoneEvents.single { it.kind == "sms" }
+        assertEquals("Spotkanie jutro o 10", event.text)
         assertTrue(h.log.entries.value.none { it.detail?.contains("Spotkanie") == true })
     }
 
@@ -146,7 +147,7 @@ class DeviceCoordinatorTest {
         val h = Harness(this)
         h.coordinator.onMissedCall(MissedCallRecord("+48221234567", "Kancelaria Orzeł", h.now))
         advanceTimeBy(10)
-        assertTrue(DeviceEvents.CALL_MISSED in h.types())
+        assertTrue(h.phoneEvents.any { it.kind == "missed_call" })
         assertTrue(h.notifier.events.any { it.startsWith("missed:") && it.endsWith("SOUND_AND_VOICE") })
         assertEquals(emptyList(), h.speaker.spoken)
         advanceTimeBy(15 * 60_000L + 1)

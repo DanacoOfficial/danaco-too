@@ -25,7 +25,7 @@ data class ConversationState(
     val conversationId: String? = null,
     val bubbles: List<Bubble> = emptyList(),
 ) {
-    val streaming: Boolean get() = bubbles.lastOrNull()?.let { it.role == Role.Assistant && it.state == BubbleState.Streaming } == true
+    val streaming: Boolean get() = bubbles.any { it.role == Role.Assistant && it.state == BubbleState.Streaming }
 }
 
 /**
@@ -48,15 +48,23 @@ object ConversationReducer {
     fun markSending(state: ConversationState, id: String): ConversationState =
         state.copy(bubbles = state.bubbles.map { if (it.id == id) it.copy(state = BubbleState.Sending) else it })
 
-    private fun streamingBubble(state: ConversationState): Bubble? =
-        state.bubbles.lastOrNull()?.takeIf { it.role == Role.Assistant && it.state == BubbleState.Streaming }
+    /**
+     * CLI-05: dymek odpowiedzi w toku szukany w CAŁEJ liście (indeks), nie tylko na końcu — nowy dymek użytkownika
+     * może stać za trwającą odpowiedzią, więc `lastOrNull` gubił strumień i fragmenty lądowały w nowym dymku.
+     */
+    private fun streamingIndex(state: ConversationState): Int =
+        state.bubbles.indexOfLast { it.role == Role.Assistant && it.state == BubbleState.Streaming }
+
+    private fun List<Bubble>.replaceAt(index: Int, bubble: Bubble): List<Bubble> =
+        mapIndexed { i, b -> if (i == index) bubble else b }
 
     fun applyChunk(state: ConversationState, conversationId: String, index: Long, text: String, time: String): ConversationState {
         if (state.conversationId != conversationId) return state
-        val current = streamingBubble(state)
-        if (current != null) {
+        val at = streamingIndex(state)
+        if (at >= 0) {
+            val current = state.bubbles[at]
             if (index < current.nextChunk) return state
-            return state.copy(bubbles = state.bubbles.dropLast(1) + current.copy(text = current.text + text, nextChunk = index + 1))
+            return state.copy(bubbles = state.bubbles.replaceAt(at, current.copy(text = current.text + text, nextChunk = index + 1)))
         }
         val bubble = Bubble("odp-${state.bubbles.size}-$index", Role.Assistant, text, BubbleState.Streaming, time, index + 1)
         return state.copy(bubbles = state.bubbles + bubble)
@@ -69,15 +77,15 @@ object ConversationReducer {
             "failed" -> BubbleState.AnswerFailed
             else -> BubbleState.Complete
         }
-        val current = streamingBubble(state)
-        if (current == null) {
+        val at = streamingIndex(state)
+        if (at < 0) {
             return if (target == BubbleState.AnswerFailed) {
                 state.copy(bubbles = state.bubbles + Bubble("odp-${state.bubbles.size}-blad", Role.Assistant, "", BubbleState.AnswerFailed, time))
             } else {
                 state
             }
         }
-        return state.copy(bubbles = state.bubbles.dropLast(1) + current.copy(state = target))
+        return state.copy(bubbles = state.bubbles.replaceAt(at, state.bubbles[at].copy(state = target)))
     }
 
     fun fromHistory(conversationId: String, items: List<MessageInfo>): ConversationState = ConversationState(

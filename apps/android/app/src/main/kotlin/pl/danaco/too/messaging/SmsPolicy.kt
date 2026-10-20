@@ -78,12 +78,26 @@ object SmsPolicy {
     }
 }
 
-/** Filtr na urządzeniu: kody jednorazowe i hasła nie opuszczają telefonu (C5 5.2 pkt 1). */
+/**
+ * Filtr na urządzeniu: kody jednorazowe (OTP) i hasła nie opuszczają telefonu (C5 5.2 pkt 1).
+ * Dopasowanie obejmuje słowo-klucz i kod w DOWOLNEJ kolejności, także gdy kod jest w nowej linii
+ * („Twój kod to:\n482913”) oraz zwroty angielskie („Use 482913 to log in”, „verification code”).
+ * Filtr świadomie woli nadmiarowo zatrzymać treść na telefonie niż wypuścić kod.
+ */
 object SensitiveSmsFilter {
+    // Słowa-klucze po polsku i angielsku. `[\s\S]` zamiast `.` — przechodzi przez nowe linie.
+    private const val KW =
+        "kod|code|haslo|hasło|pin|otp|passcode|token|autoryzac|potwierdz|weryfik|uwierzytelni|zaloguj|logowani|" +
+            "login|log\\s?in|sign\\s?in|verif|ver?yf|one[-\\s]?time|jednorazow|security\\s?code|access\\s?code|2fa"
+
     private val patterns = listOf(
-        Regex("\\b\\d{4,8}\\b.{0,40}(kod|code|haslo|hasło|pin|autoryzac|potwierdz|weryfik)", RegexOption.IGNORE_CASE),
-        Regex("(kod|code|haslo|hasło|pin|autoryzac|potwierdz|weryfik)[^\\n]{0,60}\\b\\d{4,8}\\b", RegexOption.IGNORE_CASE),
-        Regex("(one[- ]time|jednorazow)", RegexOption.IGNORE_CASE),
+        // kod (4–8 cyfr) blisko słowa-klucza, w obie strony, przez nowe linie:
+        Regex("\\b\\d{4,8}\\b[\\s\\S]{0,40}($KW)", RegexOption.IGNORE_CASE),
+        Regex("($KW)[\\s\\S]{0,40}\\b\\d{4,8}\\b", RegexOption.IGNORE_CASE),
+        // token alfanumeryczny po słowie-kluczu (np. „token: aB3xZ9”, „code = 7Kf2P”):
+        Regex("($KW)[\\s:=]{0,8}[A-Za-z0-9]{4,12}\\b", RegexOption.IGNORE_CASE),
+        // same zwroty „hasło jednorazowe / one-time password” bez cyfr:
+        Regex("(one[-\\s]?time\\s+(password|code|pin)|hasł?o\\s+jednorazow|kod\\s+jednorazow)", RegexOption.IGNORE_CASE),
     )
 
     fun isSensitive(body: String): Boolean = patterns.any { it.containsMatchIn(body) }

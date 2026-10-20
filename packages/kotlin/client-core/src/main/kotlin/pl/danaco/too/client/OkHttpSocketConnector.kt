@@ -26,9 +26,10 @@ class OkHttpSocketConnector(
                     webSocket.close(code, reason)
                 }
 
-                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = listener.onClosed(null)
+                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = listener.onClosed(code, null)
 
-                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = listener.onClosed(t)
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) =
+                    listener.onClosed(response?.code ?: 0, t)
             },
         )
         return object : SocketSession {

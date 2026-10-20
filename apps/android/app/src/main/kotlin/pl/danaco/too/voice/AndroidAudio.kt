@@ -32,6 +32,7 @@ class AudioRecordCapture(private val context: Context, private val clock: () -> 
         onFrame: (ByteArray, Long) -> Boolean,
     ): Boolean = withContext(Dispatchers.IO) {
         if (!hasPermission()) return@withContext false
+        if (!isValidSampleRate(VoiceController.SAMPLE_RATE)) return@withContext false
         val frame = VoiceController.SAMPLE_RATE / 10 * 2
         val minBuffer = AudioRecord.getMinBufferSize(
             VoiceController.SAMPLE_RATE,
@@ -39,17 +40,20 @@ class AudioRecordCapture(private val context: Context, private val clock: () -> 
             AudioFormat.ENCODING_PCM_16BIT,
         )
         if (minBuffer <= 0) return@withContext false
-        val recorder = AudioRecord.Builder()
-            .setAudioSource(source)
-            .setAudioFormat(
-                AudioFormat.Builder()
-                    .setSampleRate(VoiceController.SAMPLE_RATE)
-                    .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .build(),
-            )
-            .setBufferSizeInBytes(maxOf(minBuffer, frame * 4))
-            .build()
+        // Budowa AudioRecord może rzucić (UnsupportedOperationException/IllegalArgumentException zależnie od sprzętu).
+        val recorder = runCatching {
+            AudioRecord.Builder()
+                .setAudioSource(source)
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setSampleRate(VoiceController.SAMPLE_RATE)
+                        .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .build(),
+                )
+                .setBufferSizeInBytes(maxOf(minBuffer, frame * 4))
+                .build()
+        }.getOrNull() ?: return@withContext false
         if (recorder.state != AudioRecord.STATE_INITIALIZED) {
             recorder.release()
             return@withContext false
@@ -67,11 +71,18 @@ class AudioRecordCapture(private val context: Context, private val clock: () -> 
                 if (onFrame(buffer.copyOf(), clock())) break
             }
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Błąd mikrofonu (np. zajęty przez inną aplikację) — nie wywracaj rozmowy, zgłoś porażkę startu.
+            false
         } finally {
             runCatching { recorder.stop() }
-            recorder.release()
+            runCatching { recorder.release() }
         }
     }
+
+    private fun isValidSampleRate(rate: Int): Boolean = rate in 4_000..192_000
 }
 
 /** Odtwarzanie strumienia TTS (AudioTrack); zapis w osobnym wątku, `stop` opróżnia bufor natychmiast. */
@@ -103,19 +114,29 @@ class AudioTrackSink : PcmSink {
 
     private fun run() {
         while (true) {
-            val item = queue.take()
-            val gen = generation
-            val t = synchronized(lock) { ensureTrack(item.sampleRate) }
-            var offset = 0
-            while (offset < item.pcm.size && gen == generation) {
-                val n = t.write(item.pcm, offset, minOf(4096, item.pcm.size - offset))
-                if (n <= 0) break
-                offset += n
+            // Błąd jednego fragmentu (nieprawidłowy sampleRate, zajęte wyjście) nie może zabić wątku odtwarzania.
+            try {
+                val item = queue.take()
+                val gen = generation
+                if (!isValidSampleRate(item.sampleRate)) continue
+                val t = synchronized(lock) { ensureTrack(item.sampleRate) } ?: continue
+                var offset = 0
+                while (offset < item.pcm.size && gen == generation) {
+                    val n = t.write(item.pcm, offset, minOf(4096, item.pcm.size - offset))
+                    if (n <= 0) break
+                    offset += n
+                }
+            } catch (e: InterruptedException) {
+                return
+            } catch (e: Exception) {
+                // pomiń wadliwy fragment, czekaj na kolejny
             }
         }
     }
 
-    private fun ensureTrack(sampleRate: Int): AudioTrack {
+    private fun isValidSampleRate(rate: Int): Boolean = rate in 4_000..192_000
+
+    private fun ensureTrack(sampleRate: Int): AudioTrack? {
         val current = track
         if (current != null && trackRate == sampleRate) {
             if (current.playState != AudioTrack.PLAYSTATE_PLAYING) current.play()

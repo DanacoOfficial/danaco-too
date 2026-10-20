@@ -130,4 +130,22 @@ class OutgoingSmsQueueTest {
         assertEquals(OutState.EXPIRED, restored.items.value.single().state)
         assertNull(restored.nextDueAt())
     }
+
+    @Test
+    fun `sending interrupted by restart is not resent`() = runTest {
+        // Wpis zapisany w stanie SENDING (wysyłka przerwana restartem) nie może być ponowiony.
+        val store = InMemoryOutgoingSmsStore(
+            listOf(
+                OutgoingSms(
+                    commandId = "c9", to = "+48500100200", body = "x", category = "osobiste",
+                    level = 2, state = OutState.SENDING, createdAt = now, sendAt = now,
+                ),
+            ),
+        )
+        val q = queue(store = store)
+        assertEquals(OutState.FAILED, q.items.value.single().state)
+        q.processDue()
+        assertEquals(emptyList(), gateway.sent)
+        assertEquals(OutState.FAILED, q.items.value.single().state)
+    }
 }

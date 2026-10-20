@@ -12,6 +12,8 @@ import pl.danaco.too.device.SmsSendResult as GatewayResult
 enum class OutState(val wire: String) {
     PENDING_APPROVAL("pending_approval"),
     SCHEDULED("scheduled"),
+    /** Wysyłka w toku (SmsManager wywołany, czekamy na sentIntent). Trwały stan: po restarcie NIE ponawiamy. */
+    SENDING("scheduled"),
     SENT("sent"),
     CANCELLED("cancelled"),
     FAILED("failed"),
@@ -70,8 +72,20 @@ class OutgoingSmsQueue(
     private val expiryMs: Long = 24 * 60 * 60 * 1000L,
     private val maxItems: Int = 200,
 ) {
-    private val state = MutableStateFlow(store.load())
+    private val state = MutableStateFlow(reconcile(store.load()))
     val items: StateFlow<List<OutgoingSms>> = state.asStateFlow()
+
+    /**
+     * Po wczytaniu z dysku: wpis w stanie SENDING oznacza wysyłkę przerwaną restartem procesu. Nie wiemy, czy SMS
+     * wyszedł, więc NIE ponawiamy (unikamy duplikatu) — oznaczamy jako nieudany z wyraźnym powodem.
+     */
+    private fun reconcile(loaded: List<OutgoingSms>): List<OutgoingSms> = loaded.map {
+        if (it.state == OutState.SENDING) {
+            it.copy(state = OutState.FAILED, sendAt = null, reason = "Wysyłka przerwana restartem — nie ponawiam, by uniknąć duplikatu.")
+        } else {
+            it
+        }
+    }
 
     /** Przyjmuje polecenie rdzenia; powtórzone `commandId` jest ignorowane (idempotencja). */
     @Synchronized
@@ -123,12 +137,16 @@ class OutgoingSmsQueue(
             state.value.filter { it.state == OutState.SCHEDULED && (it.sendAt ?: Long.MAX_VALUE) <= now }
         }
         for (item in due) {
-            // Ponowne sprawdzenie stanu tuż przed wysyłką: cofnięcie w międzyczasie wygrywa.
-            val fresh = synchronized(this) { find(item.commandId)?.takeIf { it.state == OutState.SCHEDULED } } ?: continue
+            // Ponowne sprawdzenie stanu tuż przed wysyłką: cofnięcie w międzyczasie wygrywa. Przejście na SENDING
+            // jest trwałe (zapisane) PRZED wywołaniem bramki — po restarcie w trakcie wysyłki nie ponowimy (bez duplikatu).
+            val fresh = synchronized(this) {
+                find(item.commandId)?.takeIf { it.state == OutState.SCHEDULED }
+                    ?.let { update(it.copy(state = OutState.SENDING), it.state) }
+            } ?: continue
             attempts++
             val result = if (gateway.canSend) gateway.send(fresh.to, fresh.body) else GatewayResult.Unavailable
             synchronized(this) {
-                val current = find(fresh.commandId) ?: return@synchronized
+                val current = find(fresh.commandId)?.takeIf { it.state == OutState.SENDING } ?: return@synchronized
                 when (result) {
                     GatewayResult.Sent -> update(current.copy(state = OutState.SENT, sendAt = null), current.state)
                     GatewayResult.Unavailable ->

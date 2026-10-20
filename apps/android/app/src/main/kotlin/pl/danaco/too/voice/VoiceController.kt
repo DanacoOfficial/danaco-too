@@ -116,6 +116,9 @@ class VoiceController(
     fun onTtsChunk(chunk: VoiceTtsChunk) {
         // Fragmenty przerwanej wypowiedzi (spóźnione w sieci) są odrzucane.
         if (_phase.value == VoicePhase.IDLE || _phase.value == VoicePhase.LISTENING) return
+        // Fragment z poprzedniej/innej wypowiedzi (po jej przerwaniu) nie może odezwać się w bieżącej — porównaj utteranceId.
+        val biezaca = utteranceId
+        if (biezaca != null && chunk.utteranceId != biezaca) return
         if (chunk.encoding != AudioEncoding.PCM_S16LE) return
         val bytes = runCatching { DeviceCodec.fromBase64(chunk.data) }.getOrNull() ?: return
         speakingUtterance = chunk.utteranceId

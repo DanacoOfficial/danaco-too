@@ -118,11 +118,20 @@ class AsystentActivity : FragmentActivity() {
 
     private fun rozpocznij(intent: Intent?) {
         komunikat = null
-        val tekst = intent?.getStringExtra(EXTRA_TEKST)
+        // Ochrona przed wstrzyknięciem polecenia (prompt injection): aktywność jest eksportowana (ACTION_ASSIST,
+        // VOICE_COMMAND), więc EXTRA_TEKST — który trafia wprost do modelu jako polecenie — honorujemy wyłącznie,
+        // gdy intencja pochodzi z naszej własnej aplikacji. Obca aplikacja nie może podstawić treści polecenia.
+        val tekst = intent?.getStringExtra(EXTRA_TEKST)?.takeIf { zZaufanegoZrodla(intent) }
         when {
             !tekst.isNullOrBlank() -> rozmowa().napisz(tekst)
             intent?.getBooleanExtra(EXTRA_NASLUCH, true) != false && rozmowa().faza.value == Faza.GOTOWY -> mow()
         }
+    }
+
+    /** Prawda, gdy intencję wysłała ta sama aplikacja (referrer = android-app://<nasz pakiet> lub ten sam wołający). */
+    private fun zZaufanegoZrodla(intent: Intent): Boolean {
+        if (referrer?.host == packageName) return true
+        return runCatching { callingActivity?.packageName == packageName }.getOrDefault(false)
     }
 
     private fun mow() {

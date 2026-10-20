@@ -53,6 +53,22 @@ fun interface HandshakeAuth {
     }
 }
 
+/** Podpis Base64 wyzwania `auth.challenge` nad `WS_PREFIX\nnonce\ndeviceId` (ADR-12). */
+data class WsSignature(val deviceId: String, val signatureBase64: String)
+
+/**
+ * Uwierzytelnienie gniazda wyzwaniem `auth.challenge` (ADR-12, jak w EventChannel klienta web): rdzeń wysyła nonce,
+ * klient odsyła `auth.response` z podpisem kluczem urządzenia. Zwraca null, gdy urządzenie nie ma tożsamości.
+ */
+fun interface WsChallengeAuth {
+    suspend fun sign(nonce: String): WsSignature?
+
+    companion object {
+        /** Brak uwierzytelnienia — gniazdo bez wyzwania (tylko do testów). */
+        val None: WsChallengeAuth = WsChallengeAuth { null }
+    }
+}
+
 /** Otwarta sesja gniazda. */
 interface SocketSession {
     fun send(text: String): Boolean
@@ -66,8 +82,11 @@ interface SocketListener {
 
     fun onMessage(text: String)
 
-    /** Zamknięcie lub błąd — po tym zdarzeniu gniazdo jest nieużywalne. */
-    fun onClosed(cause: Throwable?)
+    /**
+     * Zamknięcie lub błąd — po tym zdarzeniu gniazdo jest nieużywalne.
+     * [code] to kod zamknięcia WebSocket (0 przy błędzie sieci bez kodu).
+     */
+    fun onClosed(code: Int, cause: Throwable?)
 }
 
 /** Fabryka gniazd (OkHttp w aplikacji, atrapa w testach). */

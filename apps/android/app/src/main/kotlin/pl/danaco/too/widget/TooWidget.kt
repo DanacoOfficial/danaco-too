@@ -28,7 +28,10 @@ class TooWidget : AppWidgetProvider() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                app.container.session.refreshSnapshot()
+                // Limit czasu: odświeżenie nie może trzymać goAsync w nieskończoność (ANR/zabicie procesu).
+                kotlinx.coroutines.withTimeout(9_000L) { app.container.session.refreshSnapshot() }
+            } catch (_: Exception) {
+                // błąd/limit czasu — i tak kończymy
             } finally {
                 pending.finish()
             }
