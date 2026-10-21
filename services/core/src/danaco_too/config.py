@@ -114,14 +114,15 @@ class Config:
     agents_mode: str = "off"  # off | background
     agents_module_dir: str = "/danaco-server/danaco-config/danaco-mcp-programs-config"
     agents_session: str = "danaco-too"
-    # retencja (dni); wartości liczbowe wynikają z planu głównego (decyzja 12, pytanie 20) — do potwierdzenia
-    retention_assistant_conversation_days: int = 90
+    # retencja (dni); ADR-15 pkt 9: konfigurowalna dla każdej klasy danych, domyślnie 30 dni. Ręczne usuwanie zawsze
+    # dostępne. Nadpisanie zmiennymi DANACO_TOO_RETENTION_*_DAYS. Dziennik audytowy ma osobną, nienaruszalną ścieżkę.
+    retention_assistant_conversation_days: int = 30
     retention_third_party_content_days: int = 30
     retention_transcript_days: int = 30
     retention_short_term_memory_days: int = 30
-    retention_memory_deleted_days: int = 7
+    retention_memory_deleted_days: int = 30
     retention_jobs_days: int = 30
-    retention_long_term_review_days: int = 90
+    retention_long_term_review_days: int = 30
 
     def pg_polaczenie(self) -> dict[str, Any]:
         """Argumenty asyncpg.create_pool; pusta tablica, gdy baza nie jest skonfigurowana."""

@@ -2,6 +2,8 @@ package pl.danaco.too.client
 
 import java.net.URI
 import java.net.URLEncoder
+import java.time.Instant
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -16,13 +18,26 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import pl.danaco.too.contract.ContractEvents
 import pl.danaco.too.contract.Envelope
+import pl.danaco.too.contract.EnvelopeStatus
 
-/** Ścieżka gniazda rdzenia (C1: GET /v1/ws). */
-const val WEBSOCKET_PATH: String = "/v1/ws"
+/**
+ * Ścieżka gniazda rdzenia: `/ws` (ADR-6, jak klient web i EventChannel; NIE `/v1/ws`).
+ */
+const val WEBSOCKET_PATH: String = "/ws"
 
 /** Nazwa parametru wznowienia: identyfikator ostatniej odebranej koperty. */
 const val RESUME_PARAM: String = "lastEventId"
+
+/** Kody zamknięcia gniazda z rdzenia (ADR-12). */
+const val CLOSE_UNAUTHORIZED: Int = 4401
+const val CLOSE_REVOKED: Int = 4403
 
 /** Adres gniazda z adresu rdzenia (http→ws, https→wss) z opcjonalnym wznowieniem. */
 fun webSocketUrl(baseUrl: String, lastEventId: String?): String {
@@ -39,17 +54,28 @@ fun webSocketUrl(baseUrl: String, lastEventId: String?): String {
     return "$scheme://${uri.host}$port$base$WEBSOCKET_PATH$query"
 }
 
+/** Odrzucenie urządzenia przez rdzeń: [revoked] = odwołane (4403), inaczej odmowa podpisu (4401). */
+data class TransportRejection(val revoked: Boolean, val refusals: Int)
+
 /**
  * Klient WebSocket z ponowieniem połączenia, wznowieniem od ostatniego zdarzenia,
  * deduplikacją po `id` koperty i kolejką offline (w pamięci; trwała kolejka — C2 ciąg dalszy).
+ *
+ * Uwierzytelnienie wyzwaniem `auth.challenge` (ADR-12): po odebraniu wyzwania klient odsyła `auth.response`
+ * podpisany kluczem urządzenia ([challengeAuth]). Połączenie jest „gotowe” (drenaż kolejki, stan Connected)
+ * dopiero po `stream.ready` — nie po samym `onOpen`. Pojedyncze 4401 NIE kasuje tożsamości: liczy odmowy i ponawia;
+ * identyczność kasuje dopiero wywołujący po `TransportRejection(revoked=true)` (4403) albo po ≥3 odmowach (CLI-01).
  */
 class ReconnectingCoreClient(
     private val scope: CoroutineScope,
     private val connector: SocketConnector,
     private val baseUrl: () -> String,
     private val auth: HandshakeAuth = HandshakeAuth.None,
+    private val challengeAuth: WsChallengeAuth = WsChallengeAuth.None,
     private val backoff: BackoffPolicy = BackoffPolicy(),
     private val seenCapacity: Int = 512,
+    /** Próg odmów (4401), po którym wywołujący proponuje ponowne parowanie. */
+    private val refusalThreshold: Int = 3,
 ) : CoreTransport {
 
     private val lock = Any()
@@ -62,6 +88,9 @@ class ReconnectingCoreClient(
     @Volatile
     private var lastEventId: String? = null
 
+    /** Kolejne odmowy podpisu (4401) od ostatniego udanego `stream.ready`. */
+    private val refusals = AtomicInteger(0)
+
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
     override val state: StateFlow<ConnectionState> = _state.asStateFlow()
 
@@ -70,6 +99,10 @@ class ReconnectingCoreClient(
 
     private val _events = MutableSharedFlow<Envelope>(extraBufferCapacity = 256, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     override val events: Flow<Envelope> = _events.asSharedFlow()
+
+    /** Odrzucenia urządzenia przez rdzeń (do decyzji o ponownym parowaniu — CLI-01). */
+    private val _rejections = MutableSharedFlow<TransportRejection>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    val rejections: Flow<TransportRejection> = _rejections.asSharedFlow()
 
     /** Liczba ramek, których nie udało się sparsować (do diagnostyki, bez treści). */
     val malformedCount: StateFlow<Int> get() = _malformed.asStateFlow()
@@ -107,6 +140,7 @@ class ReconnectingCoreClient(
 
     private fun drainLocked() {
         val active = session
+        // Dopóki rdzeń nie potwierdził uwierzytelnienia (stream.ready), kolejka czeka.
         if (!connected || active == null) return
         while (queue.isNotEmpty()) {
             if (!active.send(EnvelopeCodec.encode(queue.first()))) return
@@ -126,9 +160,7 @@ class ReconnectingCoreClient(
                 val opened = connector.connect(url, headers, listenerFor(failures, closed))
                 synchronized(lock) {
                     session = opened
-                    // Połączenie mogło zostać otwarte, zanim sesja była znana.
-                    drainLocked()
-                    _pending.value = queue.size
+                    connected = false
                 }
                 closed.await()
             } catch (cancel: kotlinx.coroutines.CancellationException) {
@@ -149,19 +181,32 @@ class ReconnectingCoreClient(
 
     private fun listenerFor(failures: AtomicInteger, closed: CompletableDeferred<Throwable?>) = object : SocketListener {
         override fun onOpen() {
-            failures.set(0)
-            synchronized(lock) {
-                connected = true
-                drainLocked()
-                _pending.value = queue.size
-            }
-            _state.value = ConnectionState.Connected
+            // Otwarte gniazdo nie znaczy jeszcze „gotowe”: czekamy na auth.challenge → auth.response → stream.ready.
+            _state.value = ConnectionState.Connecting
         }
 
         override fun onMessage(text: String) {
             val envelope = EnvelopeCodec.parse(text).getOrElse {
                 _malformed.value += 1
                 return
+            }
+            when (envelope.type) {
+                ContractEvents.AUTH_CHALLENGE -> {
+                    respondToChallenge(envelope)
+                    return
+                }
+                ContractEvents.SYSTEM_HEARTBEAT -> return
+                ContractEvents.STREAM_READY -> {
+                    failures.set(0)
+                    refusals.set(0)
+                    synchronized(lock) {
+                        connected = true
+                        drainLocked()
+                        _pending.value = queue.size
+                    }
+                    _state.value = ConnectionState.Connected
+                    // stream.ready przechodzi dalej (resumed/lastSeq), z deduplikacją niżej.
+                }
             }
             synchronized(lock) {
                 if (!seen.add(envelope.id)) return
@@ -171,8 +216,37 @@ class ReconnectingCoreClient(
             _events.tryEmit(envelope)
         }
 
-        override fun onClosed(cause: Throwable?) {
+        override fun onClosed(code: Int, cause: Throwable?) {
+            when (code) {
+                CLOSE_REVOKED -> _rejections.tryEmit(TransportRejection(revoked = true, refusals = refusals.get()))
+                CLOSE_UNAUTHORIZED -> {
+                    val count = refusals.incrementAndGet()
+                    _rejections.tryEmit(TransportRejection(revoked = false, refusals = count))
+                }
+            }
             closed.complete(cause)
+        }
+    }
+
+    private fun respondToChallenge(challenge: Envelope) {
+        val nonce = runCatching { challenge.payload.jsonObject["nonce"]?.jsonPrimitive?.contentOrNull }.getOrNull().orEmpty()
+        scope.launch {
+            val signed = runCatching { challengeAuth.sign(nonce) }.getOrNull() ?: return@launch
+            val resume = lastEventId
+            val payload = buildJsonObject {
+                put("deviceId", signed.deviceId)
+                put("signature", signed.signatureBase64)
+                if (resume != null) put("lastEventId", resume)
+            }
+            val response = EnvelopeCodec.envelope(
+                type = ContractEvents.AUTH_RESPONSE,
+                sessionId = "system",
+                payload = payload,
+                id = UUID.randomUUID().toString(),
+                status = EnvelopeStatus.OK,
+                now = Instant.now(),
+            )
+            synchronized(lock) { session }?.send(EnvelopeCodec.encode(response))
         }
     }
 }

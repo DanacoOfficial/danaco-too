@@ -1,8 +1,8 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.3.0, hash 95def09fcb648aef.
+// Źródło: contracts/contract.json, contractVersion 0.5.0, hash 39ff3c572d093f47.
 
-export const CONTRACT_VERSION = '0.3.0';
-export const CONTRACT_HASH = '95def09fcb648aef';
+export const CONTRACT_VERSION = '0.5.0';
+export const CONTRACT_HASH = '39ff3c572d093f47';
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [klucz: string]: JsonValue };
 
@@ -138,6 +138,19 @@ export const ConfirmationMethod = {
   DEVICE_PASSWORD: 'device_password',
 } as const;
 export type ConfirmationMethod = (typeof ConfirmationMethod)[keyof typeof ConfirmationMethod];
+
+/** Miejsce wykonania narzędzia modelu (ADR-15 pkt 1–2): rdzeń wykonuje narzędzia server od razu, pozostałe przekazuje kopertą device.action do wskazanego urządzenia. */
+export const ToolTarget = {
+  /** Rdzeń/serwer: poczta, kalendarz, pamięć, agenci, zlecenia, polecenia exec przez broker. */
+  SERVER: 'server',
+  /** Telefon: SMS, połączenia, powiadomienia, aplikacje, ustawienia, kontakty. */
+  ANDROID: 'android',
+  /** Komputer: programy, pliki, schowek, wpisywanie, okna. */
+  WINDOWS: 'windows',
+  /** Przeglądarka: czytanie stron, klikanie, formularze, nawigacja, karty. */
+  BROWSER: 'browser',
+} as const;
+export type ToolTarget = (typeof ToolTarget)[keyof typeof ToolTarget];
 
 /** Koperta każdego komunikatu sterowania (WebSocket i HTTP/SSE). */
 export interface Envelope {
@@ -1019,6 +1032,30 @@ export interface CredentialCheckResult {
   checkedAt: string;
 }
 
+/** Polecenie wykonania narzędzia na urządzeniu (rdzeń → urządzenie). Rdzeń wysyła je tylko w efekcie polecenia właściciela (tura właściciela); nigdy na skutek przychodzącej treści osób trzecich (ADR-15 pkt 5). */
+export interface DeviceAction {
+  /** Identyfikator działania; urządzenie odsyła go w device.action.result. */
+  actionId: string;
+  /** Nazwa narzędzia z rejestru (sekcja tools). */
+  tool: string;
+  /** Argumenty zgodne ze schematem narzędzia (argsSchema). */
+  args: JsonValue;
+  /** Urządzenie docelowe; domyślnie urządzenie rozpoczynające turę. */
+  deviceId?: string;
+}
+
+/** Wynik wykonania narzędzia na urządzeniu (urządzenie → rdzeń). */
+export interface DeviceActionResult {
+  /** Identyfikator działania z device.action. */
+  actionId: string;
+  /** Prawda: narzędzie wykonane pomyślnie. */
+  ok: boolean;
+  /** Wynik narzędzia (kształt opisuje pole result rejestru). */
+  result?: JsonValue;
+  /** Opis błędu, gdy ok = false (bez danych wrażliwych). */
+  error?: string;
+}
+
 /** Zdarzenia: typ → ładunek. */
 export interface EventPayloads {
   'device.register': DeviceRegistration;
@@ -1027,6 +1064,7 @@ export interface EventPayloads {
   'device.list': Empty;
   'device.key_rotate': KeyRotation;
   'device.revoke': Empty;
+  'device.result': DeviceActionResult;
   'conversation.create': ConversationCreate;
   'conversation.list': Empty;
   'conversation.history': Empty;
@@ -1087,6 +1125,8 @@ export interface EventPayloads {
   'access.revoke': Empty;
   'access.check': Empty;
   'access.changed': CredentialInfo;
+  'device.action': DeviceAction;
+  'device.action.result': DeviceActionResult;
 }
 export type EventType = keyof EventPayloads;
 
@@ -1097,6 +1137,7 @@ export const EVENT_DIRECTIONS: Record<EventType, 'client_to_core' | 'core_to_cli
   'device.list': 'client_to_core',
   'device.key_rotate': 'client_to_core',
   'device.revoke': 'client_to_core',
+  'device.result': 'client_to_core',
   'conversation.create': 'client_to_core',
   'conversation.list': 'client_to_core',
   'conversation.history': 'client_to_core',
@@ -1157,6 +1198,8 @@ export const EVENT_DIRECTIONS: Record<EventType, 'client_to_core' | 'core_to_cli
   'access.revoke': 'client_to_core',
   'access.check': 'client_to_core',
   'access.changed': 'core_to_client',
+  'device.action': 'core_to_client',
+  'device.action.result': 'client_to_core',
 };
 
 export const ERRORS = {

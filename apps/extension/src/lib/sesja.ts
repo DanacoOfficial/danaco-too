@@ -2,6 +2,8 @@
 import { KlientRdzenia } from '../../../web/src/core/klient.ts';
 import { MagazynIndexedDb, type Magazyn, type Tozsamosc } from '../../../web/src/core/magazyn.ts';
 import { generujPare, kluczPublicznyBase64, obslugujeEd25519 } from '../../../web/src/core/podpis.ts';
+import { KLUCZ_OCZEKUJACYCH } from './oczekujace.ts';
+import { KLUCZ_STARTU_GLOSU, KLUCZ_ZGODY_GLOSU } from './sygnaly.ts';
 import { RDZEN } from './srodowisko.ts';
 
 export { BladRdzenia, KlientRdzenia } from '../../../web/src/core/klient.ts';
@@ -45,6 +47,8 @@ export async function zaloguj(klient: KlientRdzenia, kod: string, nazwa: string)
 export async function wyloguj(): Promise<void> {
   await magazyn.usun().catch(() => undefined);
   await chrome.storage.local.remove('too-rozmowa').catch(() => undefined);
+  // storage.session: osierocone zlecenie „zapytaj o stronę” i sygnały głosu nie mogą przejść do następnej sesji/logowania.
+  await chrome.storage.session.remove([KLUCZ_OCZEKUJACYCH, KLUCZ_STARTU_GLOSU, KLUCZ_ZGODY_GLOSU]).catch(() => undefined);
 }
 
 export function proponowanaNazwa(): string {

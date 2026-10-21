@@ -35,8 +35,12 @@ import pl.danaco.too.contract.MemoryItem
 import pl.danaco.too.contract.MemoryKind
 import pl.danaco.too.contract.MemoryList
 import pl.danaco.too.contract.MessageAccepted
+import pl.danaco.too.contract.MessageInfo
 import pl.danaco.too.contract.MessageList
 import pl.danaco.too.contract.OrderList
+import pl.danaco.too.contract.PhoneEventIn
+import pl.danaco.too.contract.PhoneEventsRequest
+import pl.danaco.too.contract.PhoneEventsResult
 import pl.danaco.too.contract.SystemSnapshot
 import pl.danaco.too.contract.UsageSummary
 
@@ -44,8 +48,17 @@ import pl.danaco.too.contract.UsageSummary
 class CoreApiException(val code: String, message: String, val status: Int) : Exception(message) {
     val offline: Boolean get() = code == E_OFFLINE
 
+    /** Odwołanie urządzenia: identyczność należy skasować (4403/403 + E_DEVICE_REVOKED) — CLI-01. */
+    val revoked: Boolean get() = code == "E_DEVICE_REVOKED"
+
+    /** Odmowa podpisu (zły/nierozpoznany podpis) — pojedynczy przypadek NIE kasuje identyczności (CLI-01). */
+    val unauthorized: Boolean get() = code == "E_UNAUTHORIZED" || status == 401
+
     companion object {
         const val E_OFFLINE = "E_OFFLINE"
+
+        /** Odpowiedź rdzenia nie dała się sparsować (zły kształt JSON) — bez wywracania aplikacji. */
+        const val E_BAD_RESPONSE = "E_BAD_RESPONSE"
     }
 }
 
@@ -84,11 +97,31 @@ class CoreApi(
 
     private fun url(pathWithQuery: String): HttpUrl = (baseUrl().trimEnd('/') + pathWithQuery).toHttpUrl()
 
+    /**
+     * Różnica zegara (ms) wyliczona z nagłówka `Date` odpowiedzi rdzenia: czas serwera − czas lokalny.
+     * Dodawana do znacznika podpisu, aby odchylony zegar telefonu nie powodował odrzucenia podpisu (CLI-01).
+     */
+    @Volatile
+    var clockOffsetMs: Long = 0L
+        private set
+
+    /** Prawda, gdy zegar został skorygowany z nagłówka Date (po choć jednej odpowiedzi rdzenia). */
+    @Volatile
+    var clockCorrected: Boolean = false
+        private set
+
     /** Cel żądania dokładnie jak w linii żądania HTTP (ścieżka i zapytanie w postaci zakodowanej). */
     internal fun targetOf(url: HttpUrl): String = url.encodedPath + (url.encodedQuery?.let { "?$it" } ?: "")
 
+    /** Korekta zegara z nagłówka `Date` odpowiedzi (CLI-01): duże odchylenie telefonu psuje podpis. */
+    private fun updateClock(response: Response) {
+        val serverMs = response.headers.getDate("Date")?.time ?: return
+        clockOffsetMs = serverMs - System.currentTimeMillis()
+        clockCorrected = true
+    }
+
     fun signedHeaders(method: String, url: HttpUrl, body: ByteArray, signer: Signer): Map<String, String> {
-        val timestamp = System.currentTimeMillis() / 1000
+        val timestamp = (System.currentTimeMillis() + clockOffsetMs) / 1000
         val nonce = Signing.nonce()
         val text = Signing.requestText(method, targetOf(url), body, timestamp, nonce, signer.deviceId)
         val headers = linkedMapOf(
@@ -114,11 +147,21 @@ class CoreApi(
                 throw CoreApiException(CoreApiException.E_OFFLINE, LOCAL_MESSAGES.getValue(CoreApiException.E_OFFLINE), 0)
             }
             response.use { r ->
+                updateClock(r)
                 val text = r.body?.string().orEmpty()
                 if (!r.isSuccessful) throw errorOf(r.code, text)
                 text
             }
         }
+
+    /** Bezpieczne parsowanie odpowiedzi: zły kształt JSON → [CoreApiException] E_BAD_RESPONSE zamiast wywrócenia aplikacji. */
+    private fun <T> decode(serializer: KSerializer<T>, text: String): T = try {
+        json.decodeFromString(serializer, text)
+    } catch (e: kotlinx.serialization.SerializationException) {
+        throw CoreApiException(CoreApiException.E_BAD_RESPONSE, "Rdzeń zwrócił odpowiedź w nieoczekiwanym formacie.", 0)
+    } catch (e: IllegalArgumentException) {
+        throw CoreApiException(CoreApiException.E_BAD_RESPONSE, "Rdzeń zwrócił odpowiedź w nieoczekiwanym formacie.", 0)
+    }
 
     internal fun errorOf(status: Int, text: String): CoreApiException {
         var code = "HTTP_$status"
@@ -142,12 +185,12 @@ class CoreApi(
 
     suspend fun <T> call(method: String, path: String, serializer: KSerializer<T>, body: JsonElement? = null): T {
         val text = execute(method, path, body?.let { json.encodeToString(JsonElement.serializer(), it) }, requireSigner())
-        return json.decodeFromString(serializer, text)
+        return decode(serializer, text)
     }
 
     // --- trasy bez podpisu i rejestracja ---
 
-    suspend fun health(): HealthStatus = json.decodeFromString(HealthStatus.serializer(), execute("GET", "/api/zdrowie", null, null))
+    suspend fun health(): HealthStatus = decode(HealthStatus.serializer(), execute("GET", "/api/zdrowie", null, null))
 
     /** Rejestracja kodem jednorazowym; żądanie podpisane rejestrowanym kluczem (deviceId = „register”). */
     suspend fun register(code: String, name: String, key: Ed25519Key): DeviceRegistered {
@@ -158,8 +201,16 @@ class CoreApi(
             put("publicKey", key.publicKeyBase64)
         }
         val text = execute("POST", "/api/urzadzenia/rejestracja", json.encodeToString(JsonElement.serializer(), body), Signer(Signing.REGISTER_ID, key))
-        return json.decodeFromString(DeviceRegistered.serializer(), text)
+        return decode(DeviceRegistered.serializer(), text)
     }
+
+    /**
+     * Zdarzenia telefonu (odebrany SMS, nieodebrane połączenie) do rdzenia — `POST /api/telefon/zdarzenia`
+     * (phone.event w kontrakcie). ADR-11/ADR-15: urządzenie zgłasza zdarzenie, model reaguje tylko na polecenie
+     * właściciela. Zastępuje nieistniejące koperty sms.received/call.missed.
+     */
+    suspend fun phoneEvents(events: List<PhoneEventIn>): PhoneEventsResult =
+        call("POST", "/api/telefon/zdarzenia", PhoneEventsResult.serializer(), json.encodeToJsonElement(PhoneEventsRequest.serializer(), PhoneEventsRequest(events)))
 
     // --- stan, rozmowy ---
 
@@ -172,6 +223,25 @@ class CoreApi(
 
     suspend fun history(id: String, after: Long = 0, limit: Int = 200): MessageList =
         call("GET", "/api/rozmowy/${enc(id)}/wiadomosci?po=$after&limit=$limit", MessageList.serializer())
+
+    /**
+     * Pełna historia rozmowy: pętla po [MessageList.hasMore] od kursora [MessageInfo.seq] (CLI-03).
+     * Pojedyncze `history` zwracało tylko pierwszą stronę — długie rozmowy były ucinane.
+     */
+    suspend fun historyAll(id: String, limit: Int = 200, maxPages: Int = 100): MessageList {
+        val all = mutableListOf<MessageInfo>()
+        var after = 0L
+        var hasMore = true
+        var pages = 0
+        while (hasMore && pages < maxPages) {
+            val page = history(id, after, limit)
+            all += page.items
+            hasMore = page.hasMore && page.items.isNotEmpty()
+            after = page.items.lastOrNull()?.seq ?: break
+            pages++
+        }
+        return MessageList(conversationId = id, items = all, hasMore = false)
+    }
 
     suspend fun send(id: String, text: String, clientId: String): MessageAccepted =
         call("POST", "/api/rozmowy/${enc(id)}/wiadomosci", MessageAccepted.serializer(), buildJsonObject {
@@ -240,9 +310,10 @@ class CoreApi(
             throw CoreApiException(CoreApiException.E_OFFLINE, LOCAL_MESSAGES.getValue(CoreApiException.E_OFFLINE), 0)
         }
         response.use { r ->
+            updateClock(r)
             val text = r.body?.string().orEmpty()
             if (!r.isSuccessful) throw errorOf(r.code, text)
-            json.parseToJsonElement(text).jsonObject["text"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            runCatching { json.parseToJsonElement(text).jsonObject["text"]?.jsonPrimitive?.contentOrNull }.getOrNull().orEmpty()
         }
     }
 

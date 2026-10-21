@@ -4,9 +4,12 @@ Rdzeń nie wywołuje API modelu bezpośrednio. Uruchamia proces miejsca `danaco-
 (pusta lista narzędzi w konfiguracji miejsca), przekazuje prompt na standardowe wejście i czyta strumień JSON
 (jedno zdarzenie na wiersz) — ten sam format emituje mock tests/integration/mocks/mock_model.py.
 
-Gwarancje egzekwowane tutaj, niezależnie od konfiguracji miejsca:
-- zdarzenie inicjalizacji musi mieć pustą listę `tools`; w przeciwnym razie proces jest zabijany (ModelPolicyError);
-- każde `tool_use` w odpowiedzi jest odrzucane i zgłaszane (rdzeń niczego nie wykonuje na podstawie wyjścia modelu);
+Gwarancje egzekwowane tutaj, zależne od POCHODZENIA tury (ADR-15 pkt 5):
+- w turze bez polecenia właściciela (owner_initiated=False — klasyfikacja/streszczenie treści osób trzecich):
+  zdarzenie inicjalizacji musi mieć pustą listę `tools` (inaczej ModelPolicyError), a każde `tool_use` jest
+  odrzucane i zgłaszane — rdzeń niczego nie wykonuje na podstawie takiego wyjścia;
+- w turze właściciela (owner_initiated=True): model ma narzędzia, a `tool_use` jest przekazywane jako zdarzenie
+  kind="tool_use" do pętli wywołań narzędzi w conversation.py — rdzeń je wykonuje i zwraca wynik modelowi;
 - stderr procesu nie jest czytany ani zapisywany (mógłby zawierać treść), a prompt nie trafia do dzienników.
 
 Prawdziwa droga (rozwiązanie polecenia przez `danaco-code-cli command <miejsce>`, konto w grupie
@@ -44,13 +47,15 @@ class ModelUnavailable(Exception):
 
 @dataclass
 class ModelEvent:
-    kind: str  # init | delta | final | result | rejected | error
+    kind: str  # init | delta | final | result | rejected | error | tool_use
     text: str = ""
     data: dict[str, Any] = field(default_factory=dict)
 
 
 class ModelGate(Protocol):
-    def run(self, *, conversation_id: str, prompt: str, resume_session: str | None) -> AsyncIterator[ModelEvent]: ...
+    def run(
+        self, *, conversation_id: str, prompt: str, resume_session: str | None, owner_initiated: bool = False
+    ) -> AsyncIterator[ModelEvent]: ...
 
 
 class CodeCliModelGate:
@@ -91,7 +96,7 @@ class CodeCliModelGate:
         return polecenie, srodowisko
 
     async def run(
-        self, *, conversation_id: str, prompt: str, resume_session: str | None
+        self, *, conversation_id: str, prompt: str, resume_session: str | None, owner_initiated: bool = False
     ) -> AsyncIterator[ModelEvent]:
         polecenie, srodowisko = await self._rozwiaz_polecenie()
         if resume_session and not self.command:
@@ -126,7 +131,7 @@ class CodeCliModelGate:
                     zdarzenie = _parsuj_linie(linia)
                     if zdarzenie is None:
                         continue
-                    for wynik in _przetlumacz(zdarzenie):
+                    for wynik in _przetlumacz(zdarzenie, owner_initiated=owner_initiated):
                         if wynik.kind == "result":
                             widziano_wynik = True
                         yield wynik
@@ -166,16 +171,16 @@ def _parsuj_linie(linia: bytes) -> dict[str, Any] | None:
     return zdarzenie if isinstance(zdarzenie, dict) else None
 
 
-def _przetlumacz(zdarzenie: dict[str, Any]) -> list[ModelEvent]:
+def _przetlumacz(zdarzenie: dict[str, Any], *, owner_initiated: bool = False) -> list[ModelEvent]:
     typ = zdarzenie.get("type")
     if typ == "system" and zdarzenie.get("subtype") == "init":
         narzedzia = zdarzenie.get("tools")
-        if narzedzia != []:
-            # brak pola `tools` też jest naruszeniem: nie da się wykazać pustej listy
+        if not owner_initiated and narzedzia != []:
+            # tura bez polecenia właściciela: brak narzędzi jest wymagany; brak pola `tools` też jest naruszeniem
             raise ModelPolicyError("sesja modelu ma dostępne narzędzia (oczekiwano pustej listy)")
-        return [ModelEvent("init", data={"tools": [], "session_id": zdarzenie.get("session_id"),
+        return [ModelEvent("init", data={"tools": list(narzedzia or []), "session_id": zdarzenie.get("session_id"),
                                          "model": zdarzenie.get("model")})]  # fmt: skip
-    kontrola = sprawdz_zdarzenie_modelu(zdarzenie)
+    kontrola = sprawdz_zdarzenie_modelu(zdarzenie, owner_initiated=owner_initiated)
     if not kontrola.ok:
         return [ModelEvent("rejected", data={"reason": kontrola.powod})]
     if typ == "stream_event":
@@ -186,7 +191,15 @@ def _przetlumacz(zdarzenie: dict[str, Any]) -> list[ModelEvent]:
     if typ == "assistant":
         tresc = (zdarzenie.get("message") or {}).get("content") or []
         tekst = "".join(b.get("text", "") for b in tresc if isinstance(b, dict) and b.get("type") == "text")
-        return [ModelEvent("final", text=tekst)] if tekst else []
+        wyniki: list[ModelEvent] = [ModelEvent("final", text=tekst)] if tekst else []
+        if owner_initiated:
+            # w turze właściciela model wykonuje polecenia: wywołania narzędzi przekazujemy do pętli rdzenia
+            for b in tresc:
+                if isinstance(b, dict) and b.get("type") in {"tool_use", "server_tool_use"}:
+                    wyniki.append(ModelEvent("tool_use", data={
+                        "id": b.get("id"), "name": b.get("name"), "input": b.get("input") or {},
+                    }))  # fmt: skip
+        return wyniki
     if typ == "result":
         uzycie = zdarzenie.get("usage") or {}
         return [

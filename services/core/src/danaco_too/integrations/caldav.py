@@ -62,16 +62,45 @@ def _czas_trwania(wartosc: str) -> timedelta:
     return timedelta(weeks=tyg, days=dni, hours=godz, minutes=min_, seconds=sek)
 
 
+def _odkoduj_tekst(wartosc: str) -> str:
+    """Odkodowanie TEXT iCalendar (RFC 5545 §3.3.11): \\\\ → \\, \\; → ;, \\, → , , \\n/\\N → nowy wiersz."""
+    wynik: list[str] = []
+    i = 0
+    while i < len(wartosc):
+        znak = wartosc[i]
+        if znak == "\\" and i + 1 < len(wartosc):
+            nast = wartosc[i + 1]
+            wynik.append("\n" if nast in ("n", "N") else nast)
+            i += 2
+        else:
+            wynik.append(znak)
+            i += 1
+    return "".join(wynik)
+
+
 def parsuj_ical(tekst: str, strefa: str = "Europe/Warsaw") -> list[CalendarEvent]:
-    """Wydarzenia VEVENT z treści iCalendar (powtarzanie rozwija serwer przez `expand`)."""
+    """Wydarzenia VEVENT z treści iCalendar (powtarzanie rozwija serwer przez `expand`).
+
+    Właściwości zbierane są wyłącznie z samego VEVENT — zagnieżdżone komponenty (np. VALARM) są pomijane
+    (śledzenie BEGIN/END). Wydarzenia STATUS:CANCELLED oraz TRANSP:TRANSPARENT (nie zajmują czasu) są odrzucane.
+    """
     domyslna = ZoneInfo(strefa)
     wydarzenia: list[CalendarEvent] = []
     biezace: dict[str, tuple[str, str]] | None = None
+    zagniezdzenie = 0  # komponenty zagnieżdżone w VEVENT (VALARM itp.): ich właściwości nie należą do wydarzenia
     for linia in _rozwin_linie(tekst):
-        if linia == "BEGIN:VEVENT":
-            biezace = {}
-        elif linia == "END:VEVENT" and biezace is not None:
+        if linia == "BEGIN:VEVENT" and biezace is None:
+            biezace, zagniezdzenie = {}, 0
+        elif biezace is None:
+            continue
+        elif linia.startswith("BEGIN:"):
+            zagniezdzenie += 1
+        elif linia == "END:VEVENT" and zagniezdzenie == 0:
             try:
+                status = biezace.get("STATUS", ("", ""))[1].strip().upper()
+                transp = biezace.get("TRANSP", ("", ""))[1].strip().upper()
+                if status == "CANCELLED" or transp == "TRANSPARENT":
+                    continue  # odwołane albo nie zajmujące czasu: pomijamy
                 poczatek, caly_dzien = _czas(biezace["DTSTART"][1], biezace["DTSTART"][0], domyslna)
                 if "DTEND" in biezace:
                     koniec, _ = _czas(biezace["DTEND"][1], biezace["DTEND"][0], domyslna)
@@ -79,12 +108,16 @@ def parsuj_ical(tekst: str, strefa: str = "Europe/Warsaw") -> list[CalendarEvent
                     koniec = poczatek + _czas_trwania(biezace["DURATION"][1])
                 else:
                     koniec = poczatek + (timedelta(days=1) if caly_dzien else timedelta())
-                podsumowanie = biezace.get("SUMMARY", ("", ""))[1].replace("\\,", ",").replace("\\n", " ")
+                podsumowanie = _odkoduj_tekst(biezace.get("SUMMARY", ("", ""))[1])
                 wydarzenia.append(CalendarEvent(biezace.get("UID", ("", ""))[1], poczatek, koniec, podsumowanie, caly_dzien))
             except (KeyError, ValueError):
                 pass  # uszkodzone wydarzenie nie psuje reszty kalendarza
-            biezace = None
-        elif biezace is not None and ":" in linia:
+            finally:
+                biezace = None
+        elif linia.startswith("END:"):
+            if zagniezdzenie > 0:
+                zagniezdzenie -= 1
+        elif zagniezdzenie == 0 and ":" in linia:
             nazwa_i_parametry, _, wartosc = linia.partition(":")
             nazwa, _, parametry = nazwa_i_parametry.partition(";")
             biezace.setdefault(nazwa.upper(), (parametry, wartosc))

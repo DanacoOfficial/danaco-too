@@ -67,6 +67,7 @@ def integracje(request: Request) -> Integrations:
     if gotowe is None:
         gotowe = zbuduj_integracje(s.pool, s.queue, s.audit, s.config, s.hub, broker=s.broker)
         request.app.state.integrations = gotowe
+    s.integrations = gotowe  # współdzielone z narzędziami modelu (mail.list/calendar.list)
     return gotowe
 
 

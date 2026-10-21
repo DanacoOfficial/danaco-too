@@ -13,6 +13,7 @@ pub mod rdzen;
 pub mod systemowe;
 pub mod teksty;
 pub mod ustawienia;
+pub mod wykonawca;
 
 use klucz::{SkladKlucza, TozsamoscPubliczna, Zgoda};
 use przybornik::{Krawedz, Prostokat, Tryb};
@@ -134,13 +135,18 @@ fn przelacz_okno_glowne(app: &AppHandle) {
 }
 
 fn przechwyc_zaznaczenie(app: &AppHandle) -> String {
-    let przed = app.clipboard().read_text().unwrap_or_default();
-    let _ = app.clipboard().write_text(String::new()); // pusty schowek odróżnia brak zaznaczenia
+    // Odróżnienie „brak zaznaczenia” od „zaznaczenie równe schowkowi” wymaga chwilowego wyczyszczenia schowka tekstowego.
+    // Robimy to WYŁĄCZNIE, gdy w schowku jest tekst — pusty `write_text` skasowałby obraz, pliki czy HTML (schowek nietekstowy),
+    // których i tak nie odczytujemy ani nie przywracamy. Gdy w schowku nie ma tekstu, zostawiamy go nietknięty.
+    let przed = app.clipboard().read_text().ok().filter(|s| !s.is_empty());
+    if przed.is_some() {
+        let _ = app.clipboard().write_text(String::new());
+    }
     systemowe::wyslij_kopiuj();
     std::thread::sleep(std::time::Duration::from_millis(180));
     let tekst = app.clipboard().read_text().unwrap_or_default();
-    if !przed.is_empty() {
-        let _ = app.clipboard().write_text(przed); // przywróć schowek użytkownika
+    if let Some(p) = przed {
+        let _ = app.clipboard().write_text(p); // przywróć tekst użytkownika
     }
     tekst.chars().take(8000).collect()
 }
@@ -245,14 +251,25 @@ fn pokaz_pomocnika_z(app: &AppHandle, glos: bool) {
     dziennik(app, "pomocnik: okno pokazane");
 }
 
+/// Górny rozmiar pliku dziennika, po którym następuje rotacja (too.log → too.log.1). Zapis bez limitu rósłby bez końca.
+const LIMIT_DZIENNIKA: u64 = 512 * 1024;
+/// Górna długość pojedynczego wiersza dziennika (ucięcie treści doklejanej z zewnątrz).
+const LIMIT_WIERSZA_DZIENNIKA: usize = 1000;
+
 /// Dziennik techniczny aplikacji (bez treści zaznaczeń, wiadomości i kluczy): `%LOCALAPPDATA%\pl.danaco.too.windows\logs\too.log`.
+/// Plik rotuje po przekroczeniu `LIMIT_DZIENNIKA` (jeden plik zapasowy too.log.1), więc nie rośnie bez ograniczenia.
 fn dziennik(app: &AppHandle, wiersz: &str) {
     use std::io::Write;
-    if let Ok(katalog) = app.path().app_log_dir() {
-        let _ = std::fs::create_dir_all(&katalog);
-        if let Ok(mut p) = std::fs::OpenOptions::new().create(true).append(true).open(katalog.join("too.log")) {
-            let _ = writeln!(p, "{} {wiersz}", podpis::czas_unix());
-        }
+    let Ok(katalog) = app.path().app_log_dir() else { return };
+    let _ = std::fs::create_dir_all(&katalog);
+    let plik = katalog.join("too.log");
+    // Rotacja: gdy bieżący dziennik przekroczył limit, zastępuje poprzedni plik zapasowy (trzymamy jeden).
+    if std::fs::metadata(&plik).map(|m| m.len()).unwrap_or(0) >= LIMIT_DZIENNIKA {
+        let _ = std::fs::rename(&plik, katalog.join("too.log.1"));
+    }
+    let wiersz: String = wiersz.chars().filter(|c| *c != '\n' && *c != '\r').take(LIMIT_WIERSZA_DZIENNIKA).collect();
+    if let Ok(mut p) = std::fs::OpenOptions::new().create(true).append(true).open(&plik) {
+        let _ = writeln!(p, "{} {wiersz}", podpis::czas_unix());
     }
 }
 
@@ -513,31 +530,9 @@ fn stan_urzadzenia(stan: Wspolny<'_>) -> StanUrzadzenia {
     }
 }
 
-/// Zmiana adresu rdzenia. Gdy urządzenie jest już sparowane, wymaga zgody użytkownika (Windows Hello): podmieniony adres
-/// kierowałby podpisane żądania i rozmowy do obcego serwera.
-#[tauri::command]
-async fn ustaw_adres_rdzenia(app: AppHandle, stan: Wspolny<'_>, adres: String) -> Result<String, String> {
-    let adres = ustawienia::normalizuj_adres(&adres)?;
-    let stan = Arc::clone(&stan);
-    tauri::async_runtime::spawn_blocking(move || {
-        let zmiana = stan.ustawienia.lock().unwrap().core_url != adres;
-        if zmiana && stan.sklad.device_id().is_some() {
-            let zgoda = stan.zgoda.potwierdz(&teksty::tekst(&["funkcjeUrzadzen", "hello", "zmianaRdzenia"]));
-            dziennik(&app, &format!("zgoda ({}): zmiana adresu rdzenia {}", stan.zgoda.nazwa(), if zgoda { "potwierdzona" } else { "odrzucona" }));
-            if !zgoda {
-                return Err(teksty::tekst(&["funkcjeUrzadzen", "hello", "odmowa"]));
-            }
-        }
-        let mut u = stan.ustawienia.lock().unwrap();
-        if u.core_url != adres {
-            u.core_url = adres.clone();
-            ustawienia::zapisz(&stan.sciezka_ustawien, &u)?;
-        }
-        Ok(adres)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
+// Uwaga: celowo nie ma polecenia zmiany adresu rdzenia. Adres jest przypięty do produkcyjnego rdzenia (`DOMYSLNY_RDZEN`),
+// a CSP (`connect-src`) i uprawnienie `rdzen-http` dopuszczają tylko ten host — polecenie zmiany adresu byłoby martwe
+// (webview i tak nie połączyłby się z innym hostem) i tylko mnożyłoby ścieżki kodu wokół podpisanych żądań (ADR-15 pkt 7).
 
 /// Tożsamość urządzenia z Menedżera poświadczeń (klucz publiczny, deviceId, nazwa, poziom) — bez klucza prywatnego.
 #[tauri::command]
@@ -563,16 +558,44 @@ async fn klucz_utworz(app: AppHandle, stan: Wspolny<'_>) -> Result<String, Strin
     .map_err(|e| e.to_string())?
 }
 
-/// Zapamiętuje wynik parowania obok klucza.
+/// Zapamiętuje wynik parowania obok klucza. Pierwsze ustawienie deviceId (po sparowaniu) nie wymaga zgody. Podmiana już
+/// ustawionego deviceId na inny albo jego wyczyszczenie to zmiana wrażliwa (przejęcie tożsamości / wylogowanie) i wymaga
+/// zgody użytkownika (Windows Hello). Poziom musi należeć do kontraktowego `DeviceLevel` (`full`, `browser`).
 #[tauri::command]
-fn tozsamosc_zapisz(stan: Wspolny<'_>, device_id: Option<String>, nazwa: Option<String>, poziom: Option<String>) -> Result<(), String> {
+async fn tozsamosc_zapisz(
+    app: AppHandle,
+    stan: Wspolny<'_>,
+    device_id: Option<String>,
+    nazwa: Option<String>,
+    poziom: Option<String>,
+) -> Result<(), String> {
     if let Some(id) = &device_id {
         if id.is_empty() || id.len() > 64 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
             return Err("Nieprawidłowy identyfikator urządzenia".into());
         }
     }
+    if let Some(p) = &poziom {
+        if p != "full" && p != "browser" {
+            return Err("Nieprawidłowy poziom urządzenia (dozwolone: full, browser)".into());
+        }
+    }
     let nazwa = nazwa.map(|n| n.chars().take(80).collect::<String>());
-    stan.sklad.ustaw_urzadzenie(device_id, nazwa, poziom)
+    let stan = Arc::clone(&stan);
+    tauri::async_runtime::spawn_blocking(move || {
+        let obecny = stan.sklad.device_id();
+        // Zmiana wrażliwa: jest już deviceId i nowa wartość jest inna (podmiana) albo None (wyczyszczenie).
+        let zmiana_wrazliwa = matches!(&obecny, Some(o) if Some(o) != device_id.as_ref());
+        if zmiana_wrazliwa {
+            let zgoda = stan.zgoda.potwierdz(&teksty::tekst(&["funkcjeUrzadzen", "hello", "potwierdzenie"]));
+            dziennik(&app, &format!("zgoda ({}): zmiana tożsamości urządzenia {}", stan.zgoda.nazwa(), if zgoda { "potwierdzona" } else { "odrzucona" }));
+            if !zgoda {
+                return Err(teksty::tekst(&["funkcjeUrzadzen", "hello", "odmowa"]));
+            }
+        }
+        stan.sklad.ustaw_urzadzenie(device_id, nazwa, poziom)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Usuwa klucz i tożsamość z Menedżera poświadczeń (wylogowanie lokalne) — po zgodzie Windows Hello.
@@ -634,9 +657,17 @@ async fn podpisz_potwierdzenie(app: AppHandle, stan: Wspolny<'_>, akcja: String,
     }
     let skrot = podpis::skrot_ciala_potwierdzenia(&cialo)?;
     let id = stan.sklad.device_id().ok_or("Urządzenie nie jest sparowane z rdzeniem")?;
+    // Podsumowanie ciała (bez pól wrażliwych) liczymy, nim przejdziemy do wątku blokującego — żeby okno zgody pokazało,
+    // JAKIE działanie i na jakich danych właściciel potwierdza (ADR-15 pkt 4), a nie tylko ogólny komunikat.
+    let podsumowanie = podpis::podsumowanie_ciala(&cialo);
     let stan = Arc::clone(&stan);
     tauri::async_runtime::spawn_blocking(move || {
-        let powod = teksty::tekst(&["funkcjeUrzadzen", "hello", if akcja == "access.add" { "potwierdzenieDostepu" } else { "potwierdzenie" }]);
+        let powod_bazowy = teksty::tekst(&["funkcjeUrzadzen", "hello", if akcja == "access.add" { "potwierdzenieDostepu" } else { "potwierdzenie" }]);
+        let powod = if podsumowanie.is_empty() {
+            format!("{powod_bazowy}\n\n[{akcja}]")
+        } else {
+            format!("{powod_bazowy}\n\n[{akcja}]\n{podsumowanie}")
+        };
         let zgoda = stan.zgoda.potwierdz(&powod);
         dziennik(&app, &format!("zgoda ({}): potwierdzenie działania {akcja} {}", stan.zgoda.nazwa(), if zgoda { "potwierdzone" } else { "odrzucone" }));
         if !zgoda {
@@ -815,6 +846,32 @@ fn powiadom(app: AppHandle, tytul: String, tresc: String) -> Result<(), String> 
     app.notification().builder().title(tytul).body(tresc).show().map_err(|e| e.to_string())?;
     dziennik(&app, "powiadomienie: pokazane");
     Ok(())
+}
+
+/// Wykonawca narzędzia urządzenia target=windows (ADR-15 pkt 1–2). Wołany przez ws.ts dla koperty `device.action`
+/// na uwierzytelnionym (sparowanym) gnieździe — czyli w turze właściciela. Dodatkowa zapora (ADR-15 pkt 5): bez
+/// sparowania (brak deviceId) nie wykonujemy niczego. Zwraca `result` z rejestru; błąd trafia do `error` wyniku.
+#[tauri::command]
+async fn urzadzenie_wykonaj(app: AppHandle, stan: Wspolny<'_>, tool: String, args: serde_json::Value) -> Result<serde_json::Value, String> {
+    if stan.sklad.device_id().is_none() {
+        return Err("Urządzenie nie jest sparowane — narzędzia działają tylko w sesji właściciela".into());
+    }
+    if tool.len() > 64 {
+        return Err("Nieprawidłowa nazwa narzędzia".into());
+    }
+    let app_do_dziennika = app.clone();
+    let wynik = tauri::async_runtime::spawn_blocking(move || {
+        wykonawca::dyspozytor(
+            &tool,
+            &args,
+            || app.clipboard().read_text().map(Some).map_err(|e| e.to_string()),
+            |t| app.clipboard().write_text(t.to_string()).map_err(|e| e.to_string()),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    dziennik(&app_do_dziennika, &format!("narzędzie urządzenia: {}", if wynik.is_ok() { "wykonane" } else { "błąd" }));
+    wynik
 }
 
 #[tauri::command]
@@ -1008,7 +1065,6 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             konfiguracja,
             stan_urzadzenia,
-            ustaw_adres_rdzenia,
             tozsamosc_wczytaj,
             klucz_utworz,
             tozsamosc_zapisz,
@@ -1032,6 +1088,7 @@ pub fn run() {
             autostart_stan,
             autostart_ustaw,
             powiadom,
+            urzadzenie_wykonaj,
             zapisz_w_dzienniku,
         ]);
     skladnik

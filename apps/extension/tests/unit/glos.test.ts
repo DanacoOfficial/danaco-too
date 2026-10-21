@@ -1,9 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TEKST } from '../../../web/src/tekst/pl.ts';
+import { generujPare } from '../../../web/src/core/podpis.ts';
+import { zerujPrzesuniecie } from '../../../web/src/core/czas.ts';
+import { BladRdzenia } from '../../../web/src/core/klient.ts';
 import {
   bladMikrofonu, bladSerwera, DetektorCiszy, kodekRdzenia, opisStanu, rms, sciezkaRozpoznania, tekstDoOdczytu, wybierzFormat,
 } from '../../src/lib/glos-logika.ts';
+import { rozpoznajMowe } from '../../src/lib/glos.ts';
 import { sygnalAktualny } from '../../src/lib/sygnaly.ts';
 
 const G = TEKST.funkcjeUrzadzen.glos;
@@ -143,5 +147,75 @@ test('SterownikGlosu: anulowanie w trakcie prośby o zgodę nie zgłasza błędu
     assert.equal(g.stan, 'bezczynny');
   } finally {
     przywroc();
+  }
+});
+
+// --- rozpoznajMowe: skorygowany zegar (czasRdzenia), ponowienie po 401, anulowanie wysyłki ---
+
+async function tozsamoscTestowa(): Promise<{ klucze: { prywatny: CryptoKey; publiczny: CryptoKey }; kluczPubliczny: string; deviceId: string; utworzono: string }> {
+  const para = await generujPare();
+  return { klucze: para, kluczPubliczny: '', deviceId: 'dev-1', utworzono: 't' };
+}
+
+function odpowiedz(status: number, cialo: unknown, date?: string): Response {
+  const naglowki = new Headers({ 'Content-Type': 'application/json' });
+  if (date) naglowki.set('date', date);
+  return new Response(JSON.stringify(cialo), { status, headers: naglowki });
+}
+
+test('rozpoznajMowe: 401 z nagłówkiem Date koryguje zegar i ponawia raz z nowym znacznikiem', async () => {
+  zerujPrzesuniecie();
+  const t = await tozsamoscTestowa();
+  const znaczniki: number[] = [];
+  const stareFetch = globalThis.fetch;
+  const dataRdzenia = new Date(Date.now() + 3_600_000).toUTCString(); // rdzeń „godzinę do przodu”
+  let wywolan = 0;
+  globalThis.fetch = (async (_url: string, opcje: RequestInit) => {
+    wywolan += 1;
+    znaczniki.push(Number((opcje.headers as Record<string, string>)['X-Too-Timestamp']));
+    return wywolan === 1 ? odpowiedz(401, { code: 'E_UNAUTHORIZED' }, dataRdzenia) : odpowiedz(200, { text: '  cześć  ' }, dataRdzenia);
+  }) as typeof fetch;
+  try {
+    const tekst = await rozpoznajMowe(t, new Blob([new Uint8Array([1, 2, 3])]), 'audio/webm;codecs=opus', 'https://too.danaco-group.pl');
+    assert.equal(tekst, 'cześć');
+    assert.equal(wywolan, 2, 'jedno ponowienie po 401');
+    assert.ok(znaczniki[1]! - znaczniki[0]! >= 3_000, 'drugi znacznik uwzględnia korektę ~1 h z nagłówka Date');
+  } finally {
+    globalThis.fetch = stareFetch;
+    zerujPrzesuniecie();
+  }
+});
+
+test('rozpoznajMowe: 401 bez zmiany korekty nie ponawia (błąd zwracany)', async () => {
+  zerujPrzesuniecie();
+  const t = await tozsamoscTestowa();
+  const stareFetch = globalThis.fetch;
+  let wywolan = 0;
+  globalThis.fetch = (async () => { wywolan += 1; return odpowiedz(401, { code: 'E_UNAUTHORIZED' }); }) as typeof fetch; // bez nagłówka Date → brak korekty
+  try {
+    await assert.rejects(rozpoznajMowe(t, new Blob([new Uint8Array([1])]), 'audio/webm;codecs=opus', 'https://too.danaco-group.pl'),
+      (e: unknown) => e instanceof BladRdzenia && e.status === 401);
+    assert.equal(wywolan, 1, 'bez ponowienia, gdy zegar się nie zmienił');
+  } finally {
+    globalThis.fetch = stareFetch;
+    zerujPrzesuniecie();
+  }
+});
+
+test('rozpoznajMowe: anulowanie sygnałem przerywa wysyłkę (AbortError), nie udaje braku sieci', async () => {
+  const t = await tozsamoscTestowa();
+  const stareFetch = globalThis.fetch;
+  globalThis.fetch = ((_url: string, opcje: RequestInit) => new Promise((_ok, odrzuc) => {
+    const s = opcje.signal!;
+    if (s.aborted) { odrzuc(new DOMException('Aborted', 'AbortError')); return; }
+    s.addEventListener('abort', () => odrzuc(new DOMException('Aborted', 'AbortError')), { once: true });
+  })) as typeof fetch;
+  try {
+    const sterowanie = new AbortController();
+    const obietnica = rozpoznajMowe(t, new Blob([new Uint8Array([1])]), 'audio/webm;codecs=opus', 'https://too.danaco-group.pl', sterowanie.signal);
+    sterowanie.abort();
+    await assert.rejects(obietnica, (e: unknown) => e instanceof DOMException && e.name === 'AbortError');
+  } finally {
+    globalThis.fetch = stareFetch;
   }
 });

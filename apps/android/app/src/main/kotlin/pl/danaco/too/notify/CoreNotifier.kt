@@ -41,6 +41,8 @@ class CoreNotifier(private val context: Context) : SessionObserver {
                 .setStyle(NotificationCompat.BigTextStyle().bigText(short.take(1200)))
                 .setContentIntent(openApp(MainActivity.SCREEN_CHAT))
                 .setAutoCancel(true)
+                // Odpowiedź modelu bywa prywatna — na ekranie blokady ukryta (tylko tytuł kanału).
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                 .addAction(replyAction(conversationId))
                 .addAction(
@@ -89,6 +91,7 @@ class CoreNotifier(private val context: Context) : SessionObserver {
                 .setContentTitle(title)
                 .setContentText(kindLabel(kind))
                 .setContentIntent(openApp(target))
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setAutoCancel(true),
         )
     }

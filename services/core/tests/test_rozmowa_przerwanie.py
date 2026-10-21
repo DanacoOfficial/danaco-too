@@ -43,7 +43,7 @@ class BramaBlokujaca:
         self.wystartowala = asyncio.Event()
         self.uruchomienia = 0
 
-    async def run(self, *, conversation_id: str, prompt: str, resume_session: str | None):
+    async def run(self, *, conversation_id: str, prompt: str, resume_session: str | None, owner_initiated: bool = False):
         self.uruchomienia += 1
         yield ModelEvent("init", data={"tools": []})
         self.wystartowala.set()

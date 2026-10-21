@@ -169,4 +169,130 @@ describe('SesjaWs: limity czasu (CLI-11)', () => {
     expect(u.stany.at(-1)).toBe('offline');
     expect(u.plan).toHaveLength(1);
   });
+
+  it('stop po zaplanowanym ponowieniu anuluje zegar (timer realny)', () => {
+    vi.useFakeTimers();
+    const g: Falszywe[] = [];
+    const s = new SesjaWs({
+      url: 'ws://x/ws', podpisz: async () => ({ deviceId: 'd', signature: 's' }), naZdarzenie: () => {}, naStan: () => {},
+      fabryka: () => { const x = new Falszywe(); g.push(x); return x; },
+    });
+    s.start();
+    g[0]!.onclose?.({ code: 1006 }); // planuje ponowienie przez realny setTimeout
+    s.stop();
+    vi.advanceTimersByTime(60_000);
+    expect(g).toHaveLength(1); // anulowany zegar nie otworzył nowego gniazda
+  });
+
+  it('polacz zamyka stare gniazdo przed otwarciem nowego', () => {
+    vi.useFakeTimers();
+    const u = uklad();
+    u.sesja.start();
+    u.gniazda[0]!.odbierz({ type: 'stream.ready', payload: { deviceId: 'd', resumed: false } });
+    vi.advanceTimersByTime(35_000); // cisza zrywa — zamyka gniazdo 0 i planuje ponowienie
+    expect(u.gniazda[0]!.zamknieto).toBe(1);
+    u.plan.at(-1)!.f(); // ponowne połączenie
+    expect(u.gniazda).toHaveLength(2);
+    vi.useRealTimers();
+  });
+
+  it('fabryka gniazda rzucająca wyjątkiem planuje ponowienie zamiast przerwać sesję', () => {
+    const stany: StanPolaczenia[] = [];
+    const plan: { f: () => void; ms: number }[] = [];
+    let rzucaj = true;
+    const g: Falszywe[] = [];
+    const s = new SesjaWs({
+      url: 'ws://x/ws', podpisz: async () => ({ deviceId: 'd', signature: 's' }), naZdarzenie: () => {},
+      naStan: (st) => stany.push(st),
+      fabryka: () => {
+        if (rzucaj) throw new Error('zły adres');
+        const x = new Falszywe();
+        g.push(x);
+        return x;
+      },
+      planuj: (f, ms) => { plan.push({ f, ms }); },
+    });
+    s.start();
+    expect(stany).toEqual(['laczenie', 'offline']);
+    expect(plan).toHaveLength(1);
+    rzucaj = false;
+    plan[0]!.f();
+    expect(g).toHaveLength(1);
+  });
+});
+
+describe('SesjaWs: narzędzia urządzenia (device.action, ADR-15)', () => {
+  function ukladZWykonawca(wyk: (tool: string, args: unknown) => Promise<{ ok: boolean; result?: unknown; error?: string }>) {
+    const gniazda: Falszywe[] = [];
+    const sesja = new SesjaWs({
+      url: 'ws://x/ws',
+      podpisz: async (n) => ({ deviceId: 'dev-1', signature: `p(${n})` }),
+      naZdarzenie: () => {},
+      naStan: () => {},
+      fabryka: () => { const g = new Falszywe(); gniazda.push(g); return g; },
+      wykonajDzialanie: wyk,
+    });
+    return { sesja, gniazda };
+  }
+  const gotowe = (g: Falszywe) => g.odbierz({ type: 'stream.ready', payload: { deviceId: 'dev-1', resumed: false } });
+
+  it('wykonuje narzędzie po uwierzytelnieniu i odsyła device.action.result (ok)', async () => {
+    const u = ukladZWykonawca(async (tool, args) => ({ ok: true, result: { tool, args } }));
+    u.sesja.start();
+    gotowe(u.gniazda[0]!);
+    u.gniazda[0]!.odbierz({ type: 'device.action', id: 'akt-1', sessionId: 's1', payload: { actionId: 'a1', tool: 'app.launch', args: { program: 'notepad' } } });
+    await poczekaj();
+    const odp = JSON.parse(u.gniazda[0]!.wyslane.at(-1)!);
+    expect(odp.type).toBe('device.action.result');
+    expect(odp.status).toBe('ok');
+    expect(odp.correlationId).toBe('akt-1');
+    expect(odp.payload).toEqual({ actionId: 'a1', ok: true, result: { tool: 'app.launch', args: { program: 'notepad' } } });
+  });
+
+  it('błąd wykonawcy daje ok=false i error w wyniku', async () => {
+    const u = ukladZWykonawca(async () => { throw new Error('brak programu'); });
+    u.sesja.start();
+    gotowe(u.gniazda[0]!);
+    u.gniazda[0]!.odbierz({ type: 'device.action', id: 'akt-2', sessionId: 's1', payload: { actionId: 'a2', tool: 'app.launch', args: {} } });
+    await poczekaj();
+    const odp = JSON.parse(u.gniazda[0]!.wyslane.at(-1)!);
+    expect(odp.status).toBe('error');
+    expect(odp.payload.ok).toBe(false);
+    expect(odp.payload.error).toContain('brak programu');
+  });
+
+  it('device.action przed stream.ready (gniazdo nieuwierzytelnione) odmawia wykonania', async () => {
+    let wywolano = 0;
+    const u = ukladZWykonawca(async () => { wywolano++; return { ok: true }; });
+    u.sesja.start();
+    u.gniazda[0]!.odbierz({ type: 'device.action', id: 'akt-3', sessionId: 's1', payload: { actionId: 'a3', tool: 'app.launch', args: {} } });
+    await poczekaj();
+    expect(wywolano).toBe(0);
+    const odp = JSON.parse(u.gniazda[0]!.wyslane.at(-1)!);
+    expect(odp.payload).toMatchObject({ actionId: 'a3', ok: false });
+  });
+
+  it('device.action.result niesie actionId w payload (rdzeń ws._wynik_dzialania czyta payload.actionId), niezależnie od id koperty', async () => {
+    const u = ukladZWykonawca(async () => ({ ok: true, result: { done: true } }));
+    u.sesja.start();
+    gotowe(u.gniazda[0]!);
+    // id koperty (koperta-5) celowo różni się od actionId (wlasciwy-id): rdzeń dopasowuje po payload.actionId, nie po id/correlationId.
+    u.gniazda[0]!.odbierz({ type: 'device.action', id: 'koperta-5', sessionId: 's1', payload: { actionId: 'wlasciwy-id', tool: 'app.launch', args: {} } });
+    await poczekaj();
+    const odp = JSON.parse(u.gniazda[0]!.wyslane.at(-1)!);
+    expect(odp.type).toBe('device.action.result');
+    expect(odp.payload.actionId).toBe('wlasciwy-id');
+    expect(odp.correlationId).toBe('koperta-5');
+  });
+
+  it('niekompletna koperta (brak tool) kończy się błędem bez wywołania wykonawcy', async () => {
+    let wywolano = 0;
+    const u = ukladZWykonawca(async () => { wywolano++; return { ok: true }; });
+    u.sesja.start();
+    gotowe(u.gniazda[0]!);
+    u.gniazda[0]!.odbierz({ type: 'device.action', id: 'akt-4', sessionId: 's1', payload: { actionId: 'a4' } });
+    await poczekaj();
+    expect(wywolano).toBe(0);
+    expect(JSON.parse(u.gniazda[0]!.wyslane.at(-1)!).payload.ok).toBe(false);
+  });
 });

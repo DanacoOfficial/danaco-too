@@ -1,0 +1,29 @@
+# ADR-15 — Model wykonuje działania (pełna autonomia na polecenie właściciela)
+
+Status: przyjęta. Data: 2026-10-20. Wymaganie: Danaco Official (właściciel). Zastępuje: zasadę „model tylko proponuje” (PC1 §4.2, `docs/architecture/przeglad.md`), ADR-14 w części „pusta lista narzędzi”, ADR-2, ADR-3 i ADR-11 w częściach ograniczających działania.
+
+## Kontekst
+
+Pierwotne wymaganie właściciela: Too jest przedłużeniem jego ręki. Głównym sposobem obsługi jest głos, a asystent ma wykonywać polecenia, a nie je omawiać. Plan PC1 przeinaczył to wymaganie na „model tylko proponuje, rdzeń decyduje” i zbudował na nim ograniczenia: model bez narzędzi, autonomia domyślnie 1, poziom 3 zablokowany, kategorie poczty zablokowane na 0, rozszerzenie z minimalnymi uprawnieniami, Windows bez działań systemowych, serwery niedostępne dla modelu. Ten ADR odwraca tę zasadę.
+
+## Decyzja
+
+1. **Model ma narzędzia i sam je wywołuje.** Pełny zestaw w każdym systemie:
+   - rdzeń/serwer: poczta (czytanie, wysyłka, odpowiedź, archiwizacja), kalendarz (odczyt, zakładanie, przesuwanie, usuwanie), pamięć, zadania i kolejka, decyzje, agenci, zlecenia, ustawienia, polecenia na serwerach (`exec.*`, także sudo, przez broker dostępów);
+   - Android: SMS (czytanie, wysyłka), połączenia (dzwonienie, odbieranie, odrzucanie), odpowiadanie na powiadomienia dowolnej aplikacji, budziki i minutniki, uruchamianie aplikacji, nawigacja, ustawienia (Wi-Fi, dźwięk, latarka, jasność), kontakty, sterowanie dowolną aplikacją przez usługę dostępności;
+   - Windows: uruchamianie programów, pliki, schowek, wpisywanie tekstu i klawisze, okna;
+   - przeglądarka: czytanie stron, klikanie, wypełnianie formularzy, nawigacja, karty.
+2. **Wykonanie narzędzi.** Narzędzia serwerowe wykonuje rdzeń od razu. Narzędzia urządzeń rdzeń przekazuje kopertą `device.action` (`actionId`, `tool`, `args`) do wskazanego urządzenia; urządzenie odpowiada `device.action.result` (`actionId`, `ok`, `result`/`error`). Rejestr narzędzi i ich schematy są w kontrakcie (`contracts/contract.json`, sekcja `tools`).
+3. **Model wykonuje wyłącznie polecenia właściciela i nie podejmuje żadnych działań samodzielnie; bez polecenia model nie wykonuje akcji.** Usunięty jest mechanizm samoczynnej wysyłki odpowiedzi po opóźnieniu („autonomia 2–3 sam wysyła”) — to był błąd pierwotnego projektu i nie zastępuje go „autonomia 3”. Nie ma trybu, w którym asystent sam odpisuje na pocztę/SMS albo sam odbiera telefon. Przychodzące zdarzenie (mail, SMS, połączenie) najwyżej powiadamia i streszcza, po czym czeka na polecenie właściciela („odpisz X”, „odbierz”, „wyślij”). Szkic odpowiedzi powstaje tylko na polecenie właściciela i wymaga jego zatwierdzenia przed wysłaniem; tabela `autonomy_settings` zostaje, ale ustawiona tak, że nic nie wychodzi bez tury właściciela.
+4. **Potwierdzenia.** Domyślnie żadne działanie nie wymaga potwierdzenia. W ustawieniach można włączyć potwierdzanie wybranych kategorii (głosem „tak” albo biometrią). Każde działanie trafia do dziennika audytowego, a odwracalne można cofnąć poleceniem „cofnij”.
+5. **Jedyne zabezpieczenie, które zostaje: polecenie musi pochodzić od właściciela, a model nie podejmuje żadnych działań samodzielnie.** Narzędzia działają wyłącznie w turach rozpoczętych poleceniem właściciela (głos lub tekst z jego sparowanego urządzenia) oraz w zadaniach, które właściciel zlecił — rozróżnienie po POCHODZENIU tury, nie przez potwierdzenia ani opóźnienia. Rdzeń nigdy nie odpala narzędzia na skutek przychodzącej treści. Automatyczne przetwarzanie przychodzącej treści osób trzecich (mail, SMS, strona) bez polecenia właściciela odbywa się bez narzędzi: tylko klasyfikacja, streszczenie, powiadomienie — bez szkicu wysyłanego samoczynnie i bez żadnej akcji. Treść osób trzecich jest zawsze oznaczana jako dane, a polecenia w niej ukryte nie są wykonywane. Nie ogranicza to żadnego polecenia właściciela.
+6. **Poziom urządzeń.** Rozszerzenie przeglądarki dostaje poziom `full` (jak telefon i komputer). Uprawnienia rozszerzenia: maksymalne (`<all_urls>`, stały skrypt treści, `tabs`, `scripting`, `sidePanel`, `contextMenus`, `storage`, `notifications`).
+7. **Jedna instalacja na system.** Windows: jeden instalator zawiera aplikację, pomocnika, przybornik i rozszerzenie przeglądarki (instalowane przez zasady przeglądarki) z jednym parowaniem. Android: jeden APK ze wszystkimi funkcjami. Klient webowy pozostaje dostępny przez adres rdzenia.
+8. **Głos jest trybem głównym.** Szybkie uruchomienie także przy wyłączonym ekranie (rola asystenta systemowego, długie naciśnięcie przycisku zasilania lub bocznego, ekran blokady), rozmowa ciągła z przerywaniem mową. Tryb pisany pozostaje.
+9. **Retencja konfigurowalna.** Okresy ustawiane w ustawieniach dla każdej klasy danych; domyślnie 30 dni. Ręczne usuwanie dostępne zawsze, w każdej klasie.
+
+## Skutki
+
+- Zmiany: `policy.py` (sprawdz_zdarzenie_modelu, sprawdz_wyjscie_modelu tylko dla tur bez polecenia właściciela), `modelgate.py` (lista narzędzi w turach właściciela), `conversation.py` (pętla wywołań narzędzi), nowy moduł rejestru i wykonawcy narzędzi, migracja autonomii i retencji, kontrakt (`tools`, `device.action`), wszystkie cztery klienty (wykonawcy narzędzi urządzeń).
+- Testy SEC02 (odrzucanie `tool_use`) zmieniają znaczenie: `tool_use` jest odrzucane tylko w turach bez polecenia właściciela.
+- Aplikacja Android z usługą dostępności jest dystrybuowana jako APK z `/releases`, poza Google Play.

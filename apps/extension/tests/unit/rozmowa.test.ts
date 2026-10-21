@@ -7,7 +7,8 @@ import { zerujPrzesuniecie } from '../../../web/src/core/czas.ts';
 import { BladRdzenia } from '../../../web/src/core/klient.ts';
 import { TEKST } from '../../../web/src/tekst/pl.ts';
 import type { GniazdoWs } from '../../../web/src/core/ws.ts';
-import { SterownikRozmowy, type ZdarzeniaSterownika } from '../../src/lib/rozmowa.ts';
+import { SterownikRozmowy, type WykonawcaDzialan, type ZdarzeniaSterownika } from '../../src/lib/rozmowa.ts';
+import type { AdapterPrzegladarki } from '../../src/lib/wykonawca.ts';
 
 (globalThis as unknown as { chrome: unknown }).chrome = {
   storage: { local: { get: async () => ({}), set: async () => undefined, remove: async () => undefined } },
@@ -45,7 +46,7 @@ interface Uklad {
 }
 
 /** Sterownik z atrapą klienta; `zalozRozmowe` odpowiada wg kolejki (Error = odrzucenie, napis = identyfikator rozmowy). */
-async function zbuduj(zalozenia: (string | Error)[] = []): Promise<Uklad> {
+async function zbuduj(zalozenia: (string | Error)[] = [], wykonawca?: WykonawcaDzialan): Promise<Uklad> {
   const para = await generujPare();
   const wywolania: Uklad['wywolania'] = [];
   const kolejka = [...zalozenia];
@@ -66,7 +67,7 @@ async function zbuduj(zalozenia: (string | Error)[] = []): Promise<Uklad> {
   const bledy: string[] = [];
   const zdarzenia: ZdarzeniaSterownika = { zmiana: () => undefined, blad: (t) => { bledy.push(t); }, wylogowano: (p) => { wylogowania.push(p); } };
   const tozsamosc = { klucze: { prywatny: para.prywatny, publiczny: para.publiczny }, kluczPubliczny: '', deviceId: 'dev-1', utworzono: 't' };
-  const sterownik = new SterownikRozmowy(klient as never, tozsamosc, zdarzenia, () => { const g = new AtrapaGniazda(); gniazda.push(g); return g; });
+  const sterownik = new SterownikRozmowy(klient as never, tozsamosc, zdarzenia, () => { const g = new AtrapaGniazda(); gniazda.push(g); return g; }, wykonawca);
   return { sterownik, gniazda, wylogowania, bledy, wywolania };
 }
 
@@ -187,4 +188,110 @@ test('błąd jednej pozycji skrzynki nie wstrzymuje kolejnych (continue, nie bre
   await poczekajNa(() => u.wywolania.some((w) => w.metoda === 'wyslij'), 'wysyłka drugiej pozycji');
   const wyslane = u.wywolania.filter((w) => w.metoda === 'wyslij');
   assert.deepEqual(wyslane.map((w) => [w.argumenty[0], w.argumenty[1]]), [['r2', 'druga']]);
+});
+
+test('dwa szybkie stream.ready nie zakładają dwóch rozmów dla jednego osieroconego wpisu (reentrancja wyslijSkrzynke)', async () => {
+  // Kolejka ma dwa identyfikatory: gdyby skrzynka ruszyła dwa razy równolegle, drugi przebieg założyłby „r-druga”.
+  const u = await zbuduj([new BladRdzenia('E_OFFLINE', undefined, 0), 'r-nowa', 'r-druga']);
+  assert.equal(await u.sterownik.wyslij('Treść'), false);
+  assert.equal(u.sterownik.rozmowa.rozmowaId, null);
+  // Dwa stream.ready zanim pierwsza wysyłka skrzynki zdąży założyć rozmowę (zalozRozmowe atrapy jest asynchroniczne).
+  obsluz(u, koperta('stream.ready', { resumed: true }));
+  obsluz(u, koperta('stream.ready', { resumed: true }));
+  await poczekajNa(() => u.wywolania.some((w) => w.metoda === 'wyslij'), 'wysyłka skrzynki');
+  await natychmiast();
+  await natychmiast();
+  // zalozRozmowe: raz nieudanie przy pierwszym „wyślij” (E_OFFLINE), raz przy opróżnianiu skrzynki. Bez reentrancji drugi
+  // stream.ready wywołałby trzecie zalozRozmowe i założył drugą rozmowę („r-druga”) dla tego samego osieroconego wpisu.
+  assert.equal(u.wywolania.filter((w) => w.metoda === 'zalozRozmowe').length, 2, 'skrzynka założyła dokładnie jedną rozmowę mimo dwóch stream.ready');
+  assert.equal(u.sterownik.rozmowa.rozmowaId, 'r-nowa');
+  const wyslane = u.wywolania.filter((w) => w.metoda === 'wyslij');
+  assert.deepEqual(wyslane.map((w) => w.argumenty[0]), ['r-nowa'], 'wysłano do jednej rozmowy, bez dubla');
+});
+
+// --- ADR-15: wykonawca narzędzi target=browser ---
+
+function atrapaWykonawcy(nadpisz: Partial<AdapterPrzegladarki> = {}): { wykonawca: WykonawcaDzialan; wyslane: unknown[]; nawigacje: string[] } {
+  const wyslane: unknown[] = [];
+  const nawigacje: string[] = [];
+  const adapter: AdapterPrzegladarki = {
+    nawiguj: async (u) => { nawigacje.push(u); },
+    nowaKarta: async () => ({ tabId: 1 }),
+    klik: async () => true,
+    wypelnij: async (p) => p.length,
+    czytaj: async () => ({ tytul: 'T', adres: 'https://x.pl/', tresc: 'tekst' }),
+    ...nadpisz,
+  };
+  return { wykonawca: { adapter, wyslij: async (w) => { wyslane.push(w); } }, wyslane, nawigacje };
+}
+
+test('device.action: wykonawca wykonuje narzędzie w karcie i odsyła device.action.result z actionId', async () => {
+  const w = atrapaWykonawcy();
+  const u = await zbuduj([], w.wykonawca);
+  obsluz(u, koperta('device.action', { actionId: 'akt-1', tool: 'browser.navigate', args: { url: 'https://docs.example/' } }));
+  await poczekajNa(() => w.wyslane.length === 1, 'odesłany wynik');
+  assert.deepEqual(w.nawigacje, ['https://docs.example/']);
+  assert.deepEqual(w.wyslane[0], { actionId: 'akt-1', ok: true, result: { ok: true } });
+});
+
+test('device.action: błąd narzędzia odsyłany jako ok=false (nie przerywa kanału)', async () => {
+  const w = atrapaWykonawcy({ nawiguj: async () => { throw new Error('karta zamknięta'); } });
+  const u = await zbuduj([], w.wykonawca);
+  obsluz(u, koperta('device.action', { actionId: 'akt-2', tool: 'browser.navigate', args: { url: 'https://x.pl/' } }));
+  await poczekajNa(() => w.wyslane.length === 1, 'odesłany wynik błędu');
+  assert.deepEqual(w.wyslane[0], { actionId: 'akt-2', ok: false, error: 'karta zamknięta' });
+});
+
+test('device.action: bez wykonawcy panel ignoruje kopertę (nic nie wykonuje)', async () => {
+  const u = await zbuduj();
+  obsluz(u, koperta('device.action', { actionId: 'akt-3', tool: 'browser.navigate', args: { url: 'https://x.pl/' } }));
+  await natychmiast();
+  assert.deepEqual(u.bledy, []);
+});
+
+// --- wyścigi startu rozmowy ---
+
+const storage = (globalThis as unknown as { chrome: { storage: { local: { get: (k?: unknown) => Promise<Record<string, unknown>> } } } }).chrome.storage.local;
+
+test('dwa szybkie „wyślij” przy pustej rozmowie dzielą jedno zalozRozmowe (bez dubla rozmowy)', async () => {
+  const u = await zbuduj(['r-nowa']); // tylko jeden identyfikator w kolejce — drugi zalozRozmowe dałby E_OFFLINE
+  const [a, b] = await Promise.all([u.sterownik.wyslij('jeden'), u.sterownik.wyslij('dwa')]);
+  assert.deepEqual([a, b], [true, true]);
+  assert.equal(u.wywolania.filter((w) => w.metoda === 'zalozRozmowe').length, 1, 'rozmowa założona dokładnie raz');
+  assert.equal(u.sterownik.rozmowa.rozmowaId, 'r-nowa');
+  const wyslane = u.wywolania.filter((w) => w.metoda === 'wyslij');
+  assert.equal(wyslane.length, 2);
+  assert.ok(wyslane.every((w) => w.argumenty[0] === 'r-nowa'), 'obie wiadomości do tej samej rozmowy');
+});
+
+test('wczytanie ostatniej rozmowy nie nadpisuje rozmowy założonej przez użytkownika w międzyczasie', async () => {
+  const stareGet = storage.get;
+  storage.get = async (): Promise<Record<string, unknown>> => { await new Promise((r) => setTimeout(r, 20)); return { 'too-rozmowa': 'stara' }; };
+  try {
+    const u = await zbuduj(['r-nowa']);
+    u.sterownik.start(); // uruchamia wczytajOstatnia (opóźniony odczyt storage) i pętlę
+    await u.sterownik.wyslij('świeża wiadomość'); // zakłada r-nowa, zanim wróci zapis „stara”
+    await new Promise((r) => setTimeout(r, 60)); // daj wczytajOstatnia dokończyć
+    u.sterownik.stop();
+    assert.equal(u.sterownik.rozmowa.rozmowaId, 'r-nowa', 'świeżo założona rozmowa zachowana');
+    assert.ok(u.sterownik.rozmowa.dymki.some((d) => d.tekst.includes('świeża wiadomość')));
+  } finally {
+    storage.get = stareGet;
+  }
+});
+
+test('stream.ready przy rozmowaId=null ponawia wczytanie ostatniej rozmowy (start offline)', async () => {
+  const stareGet = storage.get;
+  let proby = 0;
+  storage.get = async (): Promise<Record<string, unknown>> => { proby += 1; return { 'too-rozmowa': 'ostatnia' }; };
+  try {
+    const u = await zbuduj();
+    // bez start(): wczytajOstatnia nie była wołana; symulujemy gotowość kanału przy pustej rozmowie
+    assert.equal(u.sterownik.rozmowa.rozmowaId, null);
+    obsluz(u, koperta('stream.ready', { resumed: false }));
+    await poczekajNa(() => u.sterownik.rozmowa.rozmowaId === 'ostatnia', 'wczytanie po stream.ready');
+    assert.ok(proby >= 1);
+  } finally {
+    storage.get = stareGet;
+  }
 });

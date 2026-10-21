@@ -109,6 +109,37 @@ class TestDlugiWiersz(unittest.IsolatedAsyncioTestCase):
         self.assertIn("rozmiar", str(kontekst.exception))
 
 
+def brama_z_narzedziem() -> CodeCliModelGate:
+    """Proces, który zgłasza niepustą listę narzędzi w init i wywołuje narzędzie (blok tool_use), potem wynik."""
+    program = (
+        "import json,sys\n"
+        "sys.stdin.read()\n"
+        "print(json.dumps({'type':'system','subtype':'init','tools':['mail.send'],'session_id':'s'}))\n"
+        "print(json.dumps({'type':'assistant','message':{'content':["
+        "{'type':'text','text':'Wysyłam.'},"
+        "{'type':'tool_use','id':'t1','name':'mail.send','input':{'to':['a@b']}}]}}))\n"
+        "print(json.dumps({'type':'result','is_error':False,'session_id':'s'}))\n"
+    )
+    return CodeCliModelGate(wczytaj_konfiguracje({}), command=[sys.executable, "-c", program])
+
+
+class TestTuraWlasciciela(unittest.IsolatedAsyncioTestCase):
+    async def test_w_turze_wlasciciela_narzedzia_sa_dozwolone_a_tool_use_przekazane(self) -> None:
+        zdarzenia = [z async for z in brama_z_narzedziem().run(
+            conversation_id="c1", prompt="wyślij", resume_session=None, owner_initiated=True)]  # fmt: skip
+        init = next(z for z in zdarzenia if z.kind == "init")
+        self.assertEqual(init.data["tools"], ["mail.send"])  # ADR-15: lista narzędzi w turze właściciela
+        wywolania = [z for z in zdarzenia if z.kind == "tool_use"]
+        self.assertEqual(len(wywolania), 1)
+        self.assertEqual((wywolania[0].data["name"], wywolania[0].data["id"]), ("mail.send", "t1"))
+        self.assertEqual(wywolania[0].data["input"], {"to": ["a@b"]})
+        self.assertFalse(any(z.kind == "rejected" for z in zdarzenia))
+
+    async def test_poza_tura_wlasciciela_narzedzia_w_init_przerywaja_sesje(self) -> None:
+        with self.assertRaises(ModelPolicyError):
+            [z async for z in brama_z_narzedziem().run(conversation_id="c1", prompt="x", resume_session=None)]
+
+
 class TestFabryka(unittest.TestCase):
     def test_tryb_off_nie_tworzy_bramy_a_wymaganie_zglasza_503(self) -> None:
         self.assertIsNone(utworz_brame(wczytaj_konfiguracje({})))

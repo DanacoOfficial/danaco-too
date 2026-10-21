@@ -10,6 +10,8 @@ import pl.danaco.too.contract.ChatEnd
 import pl.danaco.too.contract.ChatEndReason
 import pl.danaco.too.contract.ChatUserMessage
 import pl.danaco.too.contract.ContractEvents
+import pl.danaco.too.contract.DeviceAction
+import pl.danaco.too.contract.DeviceActionResult
 import pl.danaco.too.contract.DeviceRegistered
 import pl.danaco.too.contract.Envelope
 import pl.danaco.too.contract.EnvelopeStatus
@@ -50,6 +52,15 @@ sealed interface CoreEvent {
         override val envelopeId: String,
         val type: String,
         val payload: kotlinx.serialization.json.JsonElement,
+    ) : CoreEvent
+
+    /**
+     * Polecenie wykonania narzędzia na urządzeniu (`device.action`, ADR-15). Rdzeń wysyła je tylko w turze
+     * właściciela; urządzenie wykonuje i odsyła [DeviceActionResult] kopertą `device.action.result`.
+     */
+    data class ActionRequest(
+        override val envelopeId: String,
+        val action: DeviceAction,
     ) : CoreEvent
 
     /** Typ nieznany tej wersji klienta — pomijany, ale liczony do wznowienia. */
@@ -93,6 +104,21 @@ object EnvelopeCodec {
         timestamp = now.toString(),
     )
 
+    /** Koperta `device.action.result` z wynikiem wykonania narzędzia urządzenia (ADR-15). */
+    fun deviceActionResult(
+        sessionId: String,
+        result: DeviceActionResult,
+        id: String = UUID.randomUUID().toString(),
+        now: Instant = Instant.now(),
+    ): Envelope = envelope(
+        type = ContractEvents.DEVICE_ACTION_RESULT,
+        sessionId = sessionId,
+        payload = json.encodeToJsonElement(DeviceActionResult.serializer(), result),
+        id = id,
+        status = if (result.ok) EnvelopeStatus.OK else EnvelopeStatus.ERROR,
+        now = now,
+    )
+
     /** Koperta `chat.message` z wiadomością użytkownika. */
     fun chatMessage(
         sessionId: String,
@@ -126,6 +152,10 @@ object EnvelopeCodec {
             ContractEvents.DEVICE_REGISTERED -> CoreEvent.Registered(
                 envelope.id,
                 json.decodeFromJsonElement(DeviceRegistered.serializer(), envelope.payload),
+            )
+            ContractEvents.DEVICE_ACTION -> CoreEvent.ActionRequest(
+                envelope.id,
+                json.decodeFromJsonElement(DeviceAction.serializer(), envelope.payload),
             )
             in DeviceEvents.inbound -> typedEvent(envelope)
             else -> CoreEvent.Unknown(envelope.id, envelope.type)

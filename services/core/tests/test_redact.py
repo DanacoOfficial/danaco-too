@@ -29,6 +29,17 @@ class TestRedakcja(unittest.TestCase):
         self.assertNotIn("ghp" + "_AAAA", serializacja)
         self.assertIn(redact.MASKA, serializacja)
 
+    def test_sekrety_po_fragmencie_nazwy_klucza(self) -> None:
+        # nazwa klucza niosąca fragment (token/secret/key/pass/auth) maskuje wartość, nawet gdy to nie dokładna nazwa
+        wynik = redact.zredaguj({
+            "api_token": "jawny", "access_token": "jawny", "aws_secret_key": "jawny", "db_password": "jawny",
+            "x_auth_token": "jawny", "oauthKey": "jawny", "podpis_zadania": "jawny",
+            "conversationId": "c1", "accountId": "a1",
+        })  # fmt: skip
+        for klucz in ("api_token", "access_token", "aws_secret_key", "db_password", "x_auth_token", "oauthKey", "podpis_zadania"):
+            self.assertEqual(wynik[klucz], redact.MASKA, klucz)
+        self.assertEqual((wynik["conversationId"], wynik["accountId"]), ("c1", "a1"))  # zwykłe pola bez fragmentu zostają
+
     def test_klucz_prywatny_i_bearer_sa_maskowane(self) -> None:
         self.assertEqual(redact.maskuj_sekrety("-----BEGIN OPENSSH" + " PRIVATE KEY-----"), redact.MASKA)
         self.assertEqual(redact.maskuj_sekrety("Bearer abcdefghijklmnopqrstuv"), redact.MASKA)

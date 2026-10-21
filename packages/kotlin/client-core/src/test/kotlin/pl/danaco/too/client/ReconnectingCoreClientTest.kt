@@ -53,6 +53,17 @@ private fun chunk(id: String, index: Int, text: String): String = EnvelopeCodec.
     ),
 )
 
+/** Ramka stream.ready — od niej klient uznaje połączenie za gotowe i drenuje kolejkę. */
+private fun ready(id: String = "ready-${kotlin.random.Random.nextInt()}"): String = EnvelopeCodec.encode(
+    EnvelopeCodec.envelope(type = "stream.ready", sessionId = "system", payload = buildJsonObject { put("lastSeq", 0) }, id = id),
+)
+
+/** Doprowadza listenera do stanu gotowego (onOpen + stream.ready). */
+private fun SocketListener.open(readyId: String = "r-${kotlin.random.Random.nextInt()}") {
+    onOpen()
+    onMessage(ready(readyId))
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReconnectingCoreClientTest {
 
@@ -70,9 +81,9 @@ class ReconnectingCoreClientTest {
 
     @Test
     fun adresGniazdaZamieniaSchematIDodajeWznowienie() {
-        assertEquals("wss://too.example.pl/v1/ws", webSocketUrl("https://too.example.pl", null))
-        assertEquals("ws://10.0.2.2:18481/v1/ws?lastEventId=a%2Fb", webSocketUrl("http://10.0.2.2:18481/", "a/b"))
-        assertEquals("wss://host/baza/v1/ws", webSocketUrl("https://host/baza/", null))
+        assertEquals("wss://too.example.pl/ws", webSocketUrl("https://too.example.pl", null))
+        assertEquals("ws://10.0.2.2:18481/ws?lastEventId=a%2Fb", webSocketUrl("http://10.0.2.2:18481/", "a/b"))
+        assertEquals("wss://host/baza/ws", webSocketUrl("https://host/baza/", null))
     }
 
     @Test
@@ -91,7 +102,7 @@ class ReconnectingCoreClientTest {
         assertEquals(ConnectionState.Connecting, client.state.value)
 
         // Pierwsze zerwanie bez otwarcia: czekamy 1000 ms.
-        connector.listeners[0].onClosed(IOException("brak sieci"))
+        connector.listeners[0].onClosed(0, IOException("brak sieci"))
         runCurrent()
         assertEquals(ConnectionState.Reconnecting(1, 1_000), client.state.value)
         advanceTimeBy(999)
@@ -102,17 +113,17 @@ class ReconnectingCoreClientTest {
         assertEquals(2, connector.urls.size)
 
         // Drugie zerwanie: 2000 ms.
-        connector.listeners[1].onClosed(IOException("brak sieci"))
+        connector.listeners[1].onClosed(0, IOException("brak sieci"))
         runCurrent()
         assertEquals(ConnectionState.Reconnecting(2, 2_000), client.state.value)
         advanceTimeBy(2_000)
         runCurrent()
         assertEquals(3, connector.urls.size)
 
-        // Otwarcie zeruje licznik prób.
-        connector.listeners[2].onOpen()
+        // stream.ready zeruje licznik prób.
+        connector.listeners[2].open()
         assertEquals(ConnectionState.Connected, client.state.value)
-        connector.listeners[2].onClosed(null)
+        connector.listeners[2].onClosed(1000, null)
         runCurrent()
         assertEquals(ConnectionState.Reconnecting(1, 1_000), client.state.value)
         client.stop()
@@ -134,16 +145,16 @@ class ReconnectingCoreClientTest {
         val client = TestScopeClient(backgroundScope, connector)
         client.start()
         runCurrent()
-        assertTrue(connector.urls[0].endsWith("/v1/ws"))
-        connector.listeners[0].onOpen()
+        assertTrue(connector.urls[0].endsWith("/ws"))
+        connector.listeners[0].open()
         connector.listeners[0].onMessage(chunk("e1", 0, "Dzień "))
         connector.listeners[0].onMessage(chunk("e2", 1, "dobry"))
         assertEquals("e2", client.resumePoint)
-        connector.listeners[0].onClosed(IOException("zerwane"))
+        connector.listeners[0].onClosed(0, IOException("zerwane"))
         runCurrent()
         advanceTimeBy(1_000)
         runCurrent()
-        assertEquals("wss://too.example.pl/v1/ws?lastEventId=e2", connector.urls[1])
+        assertEquals("wss://too.example.pl/ws?lastEventId=e2", connector.urls[1])
     }
 
     @Test
@@ -155,17 +166,18 @@ class ReconnectingCoreClientTest {
         client.start()
         runCurrent()
         val listener = connector.listeners[0]
-        listener.onOpen()
+        listener.open("ready-1")
         listener.onMessage(chunk("e1", 0, "a"))
         listener.onMessage(chunk("e1", 0, "a"))
         listener.onMessage("{nie json")
         listener.onMessage(chunk("e2", 1, "b"))
-        assertEquals(listOf("e1", "e2"), got.map { it.id })
+        // stream.ready też trafia do strumienia (pierwszy element).
+        assertEquals(listOf("ready-1", "e1", "e2"), got.map { it.id })
         assertEquals(1, client.malformedCount.value)
     }
 
     @Test
-    fun kolejkujeWiadomosciOfflineIWysylaPoOtwarciuWKolejnosci() = runTest(StandardTestDispatcher()) {
+    fun kolejkujeWiadomosciOfflineIWysylaPoGotowosciWKolejnosci() = runTest(StandardTestDispatcher()) {
         val connector = FakeConnector()
         val client = TestScopeClient(backgroundScope, connector)
         val first = EnvelopeCodec.chatMessage("s1", "r1", "pierwsza", id = "m1")
@@ -177,7 +189,11 @@ class ReconnectingCoreClientTest {
         client.start()
         runCurrent()
         assertTrue(connector.sent.isEmpty())
+        // Samo onOpen nie drenuje — dopiero stream.ready.
         connector.listeners[0].onOpen()
+        assertTrue(connector.sent.isEmpty())
+        assertEquals(2, client.pendingCount.value)
+        connector.listeners[0].onMessage(ready())
         assertEquals(0, client.pendingCount.value)
         assertEquals(2, connector.sent.size)
         assertTrue(connector.sent[0].contains("\"id\":\"m1\""))
@@ -194,14 +210,14 @@ class ReconnectingCoreClientTest {
         val client = TestScopeClient(backgroundScope, connector)
         client.start()
         runCurrent()
-        connector.listeners[0].onOpen()
-        connector.listeners[0].onClosed(null)
+        connector.listeners[0].open()
+        connector.listeners[0].onClosed(1000, null)
         runCurrent()
         assertEquals(SendOutcome.QUEUED, client.send(EnvelopeCodec.chatMessage("s1", "r1", "x", id = "m9")))
         assertEquals(1, client.pendingCount.value)
         advanceTimeBy(1_000)
         runCurrent()
-        connector.listeners[1].onOpen()
+        connector.listeners[1].open()
         assertEquals(0, client.pendingCount.value)
         assertTrue(connector.sent.single().contains("\"id\":\"m9\""))
     }
@@ -214,8 +230,70 @@ class ReconnectingCoreClientTest {
         })
         client.start()
         runCurrent()
-        assertEquals("GET /v1/ws", connector.headers[0]["X-Test"])
+        assertEquals("GET /ws", connector.headers[0]["X-Test"])
         assertNull(connector.headers[0]["X-Inny"])
+    }
+
+    @Test
+    fun odpowiadaNaWyzwaniePodpisemIGotowoscDrenujeKolejke() = runTest(StandardTestDispatcher()) {
+        val connector = FakeConnector()
+        val client = ReconnectingCoreClient(
+            scope = backgroundScope,
+            connector = connector,
+            baseUrl = { "https://too.example.pl" },
+            challengeAuth = { nonce -> WsSignature("dev-1", "podpis:$nonce") },
+            backoff = BackoffPolicy(baseMs = 1_000, maxMs = 8_000, jitter = 0.0, random = { 0.5 }),
+        )
+        client.send(EnvelopeCodec.chatMessage("s1", "r1", "czekam", id = "m1"))
+        client.start()
+        runCurrent()
+        connector.listeners[0].onOpen()
+        // Wyzwanie: klient odsyła auth.response, ale kolejka wciąż czeka (brak stream.ready).
+        val challenge = EnvelopeCodec.encode(
+            EnvelopeCodec.envelope(type = "auth.challenge", sessionId = "system", payload = buildJsonObject { put("nonce", "N1") }, id = "c1"),
+        )
+        connector.listeners[0].onMessage(challenge)
+        runCurrent()
+        assertTrue(connector.sent.any { it.contains("auth.response") && it.contains("podpis:N1") && it.contains("dev-1") })
+        assertEquals(1, client.pendingCount.value)
+        connector.listeners[0].onMessage(ready())
+        runCurrent()
+        assertEquals(0, client.pendingCount.value)
+        assertTrue(connector.sent.any { it.contains("\"id\":\"m1\"") })
+    }
+
+    @Test
+    fun odwolanieUrzadzeniaZglaszaOdrzucenie() = runTest(StandardTestDispatcher()) {
+        val connector = FakeConnector()
+        val client = TestScopeClient(backgroundScope, connector)
+        val got = mutableListOf<TransportRejection>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { client.rejections.toList(got) }
+        client.start()
+        runCurrent()
+        connector.listeners[0].onOpen()
+        connector.listeners[0].onClosed(CLOSE_REVOKED, null)
+        runCurrent()
+        assertEquals(1, got.size)
+        assertTrue(got[0].revoked)
+    }
+
+    @Test
+    fun odmowyPodpisuSaLiczoneBezKasowaniaTozsamosci() = runTest(StandardTestDispatcher()) {
+        val connector = FakeConnector()
+        val client = TestScopeClient(backgroundScope, connector)
+        val got = mutableListOf<TransportRejection>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { client.rejections.toList(got) }
+        client.start()
+        runCurrent()
+        repeat(3) { i ->
+            connector.listeners[i].onOpen()
+            connector.listeners[i].onClosed(CLOSE_UNAUTHORIZED, null)
+            runCurrent()
+            advanceTimeBy(10_000)
+            runCurrent()
+        }
+        assertTrue(got.all { !it.revoked })
+        assertEquals(3, got.last().refusals)
     }
 
     @Test

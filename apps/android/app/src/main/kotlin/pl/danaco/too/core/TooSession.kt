@@ -65,7 +65,16 @@ class TooSession(
         signer = { _device.value?.let { Signer(it.deviceId, identity.key()) } },
     )
 
-    private val channel = EventChannel(core, scope) { rejected -> scope.launch { onRejected(rejected) } }
+    private val channel = EventChannel(
+        core,
+        scope,
+        onRejected = { rejected -> scope.launch { onRejected(rejected) } },
+        onRefused = { count, clockCorrected -> onRefused(count, clockCorrected) },
+    )
+
+    /** Czy użytkownikowi zaproponowano już ponowne parowanie w tej serii odmów (jedna propozycja na serię). */
+    @Volatile
+    private var pairingProposed = false
     val link: StateFlow<LinkState> = channel.state
     val events: SharedFlow<CoreEvent> = channel.events
 
@@ -147,6 +156,9 @@ class TooSession(
     fun forget(notice: String? = null) {
         stopAll()
         identity.forget()
+        // CLI-04: kolejka wysyłki należy do poprzedniej tożsamości — nie może przejść do nowego parowania.
+        scope.launch { outboxLock.withLock { outbox.clear() } }
+        pairingProposed = false
         prefs.edit().remove(KEY_CONVERSATION).apply()
         _device.value = null
         _conversation.value = ConversationState()
@@ -157,10 +169,23 @@ class TooSession(
     }
 
     private fun onRejected(e: DeviceRejectedException) {
-        forget(
-            if (e.revoked) "To urządzenie zostało odwołane przez Danaco Official. Sparuj je ponownie nowym kodem."
-            else "Rdzeń nie rozpoznaje tego urządzenia. Sparuj je ponownie nowym kodem.",
-        )
+        // Kasujemy identyczność WYŁĄCZNIE przy odwołaniu (4403/E_DEVICE_REVOKED); nierozpoznanie z 4401 nie trafia tu (CLI-01).
+        forget("To urządzenie zostało odwołane przez Danaco Official. Sparuj je ponownie nowym kodem.")
+    }
+
+    /**
+     * Odmowa podpisu (4401/401) — CLI-01. Pojedyncza odmowa niczego nie kasuje; po skorygowaniu zegara z nagłówka
+     * Date ponawiamy. Dopiero po [REFUSAL_THRESHOLD] odmowach ze skorygowanym zegarem proponujemy ponowne parowanie
+     * (bez automatycznego kasowania tożsamości — decyduje użytkownik).
+     */
+    private fun onRefused(count: Int, clockCorrected: Boolean) {
+        if (count >= REFUSAL_THRESHOLD && clockCorrected && !pairingProposed) {
+            pairingProposed = true
+            val proposal = "Rdzeń kilkukrotnie odrzucił podpis tego urządzenia mimo zsynchronizowanego zegara. " +
+                "Jeśli to się powtarza, sparuj urządzenie ponownie nowym kodem."
+            _pairingNotice.value = proposal
+            _messages.tryEmit(proposal)
+        }
     }
 
     fun reconnectNow() = channel.reconnectNow()
@@ -171,6 +196,7 @@ class TooSession(
         val time = ConversationReducer.shortTime(event.timestamp).ifEmpty { ConversationReducer.nowTime() }
         when (event.type) {
             "stream.ready" -> {
+                pairingProposed = false
                 val resumed = event.payload["resumed"]?.toString() == "true"
                 if (hadOutage && !resumed) scope.launch { reloadConversation() }
                 hadOutage = false
@@ -253,7 +279,8 @@ class TooSession(
     }
 
     suspend fun open(id: String) {
-        val history = core.history(id)
+        // CLI-03: pełna historia przez pętlę po hasMore — długie rozmowy nie są ucinane do pierwszej strony.
+        val history = core.historyAll(id)
         val unsent = if (_conversation.value.conversationId == id) {
             _conversation.value.bubbles.filter { it.role == Role.User && (it.state == BubbleState.Failed || it.state == BubbleState.Sending) }
         } else {
@@ -272,6 +299,19 @@ class TooSession(
     fun newConversation() {
         _conversation.value = ConversationState()
         rememberConversation(null)
+    }
+
+    /**
+     * Wysyłka z UI: uruchamiana w scope SESJI, nie w scope Composable (CLI-04). Dzięki temu odejście z ekranu
+     * w trakcie wysyłki nie anuluje jej w połowie (bubble „Sending” bez wpisu w kolejce).
+     */
+    fun submit(text: String) {
+        scope.launch { send(text) }
+    }
+
+    /** Ponowienie z UI w scope sesji (jak [submit]). */
+    fun submitRetry(id: String) {
+        scope.launch { retry(id) }
     }
 
     suspend fun send(text: String) {
@@ -295,20 +335,42 @@ class TooSession(
         sendOne(Outgoing(id, clean, _conversation.value.conversationId))
     }
 
-    private suspend fun sendOne(item: Outgoing): Boolean {
-        val target = item.conversationId ?: _conversation.value.conversationId ?: return false
+    /** Wynik próby wysyłki wpisu kolejki (CLI-04). */
+    private enum class SendStatus { SENT, RETRY, DROP }
+
+    private suspend fun sendOne(item: Outgoing): SendStatus {
+        // CLI-04: wpis bez rozmowy NIE jest wysyłany do bieżącej (być może innej) rozmowy; czeka na jawne
+        // ponowienie, które utworzy dla niego rozmowę. Nie podstawiamy _conversation.conversationId.
+        val target = item.conversationId
+        if (target == null) {
+            outboxLock.withLock { if (outbox.none { it.id == item.id }) outbox += item }
+            return SendStatus.RETRY
+        }
+        // Wpis do kolejki PRZED core.send (CLI-04): gdy wysyłka zostanie przerwana (anulowanie scope, zerwanie),
+        // wiadomość zostaje w kolejce i wyjdzie przy najbliższym flushOutbox, zamiast zniknąć.
+        outboxLock.withLock { if (outbox.none { it.id == item.id }) outbox += item }
         return try {
             core.send(target, item.text, item.id)
             _conversation.update { ConversationReducer.markSent(it, item.id, true) }
             outboxLock.withLock { outbox.removeAll { it.id == item.id } }
-            true
+            SendStatus.SENT
         } catch (e: CoreApiException) {
             _conversation.update { ConversationReducer.markSent(it, item.id, false) }
-            outboxLock.withLock { if (outbox.none { it.id == item.id }) outbox += item }
             report(e)
-            false
+            if (isTransient(e)) {
+                outboxLock.withLock { if (outbox.none { it.id == item.id }) outbox += item }
+                SendStatus.RETRY
+            } else {
+                // Błąd trwały (np. E_BAD_REQUEST): nie blokuj kolejki w nieskończoność — porzuć wpis,
+                // dymek zostaje jako „nieudany” (użytkownik może ponowić ręcznie).
+                outboxLock.withLock { outbox.removeAll { it.id == item.id } }
+                SendStatus.DROP
+            }
         }
     }
+
+    /** Błąd przejściowy — wpis zostaje w kolejce i blokuje dalsze wysyłki do powrotu łączności. */
+    private fun isTransient(e: CoreApiException): Boolean = e.offline || e.code == "E_RATE_LIMITED"
 
     /**
      * Wysyła wiadomość i czeka na zakończoną odpowiedź asystenta (asystent systemowy, odpowiedź z powiadomienia).
@@ -354,7 +416,14 @@ class TooSession(
 
     private suspend fun flushOutbox() {
         val pending = outboxLock.withLock { outbox.toList() }
-        for (item in pending) if (!sendOne(item)) break
+        for (item in pending) {
+            when (sendOne(item)) {
+                // Błąd przejściowy: przerwij, spróbujemy całą kolejkę ponownie po powrocie łączności.
+                SendStatus.RETRY -> break
+                // Wysłano albo trwale porzucono — kontynuuj, nie blokuj reszty kolejki (CLI-04).
+                SendStatus.SENT, SendStatus.DROP -> {}
+            }
+        }
     }
 
     private fun report(e: CoreApiException) {
@@ -368,5 +437,8 @@ class TooSession(
 
     companion object {
         private const val KEY_CONVERSATION = "ostatniaRozmowa"
+
+        /** Liczba kolejnych odmów podpisu (ze skorygowanym zegarem), po której proponujemy parowanie (CLI-01). */
+        private const val REFUSAL_THRESHOLD = 3
     }
 }

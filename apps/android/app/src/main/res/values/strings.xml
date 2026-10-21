@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Danaco Too</string>
+    <string name="dostepnosc_opis">Pozwala Too wykonywać Twoje polecenia w dowolnej aplikacji: klikać, wpisywać tekst i używać przycisków wstecz, ekran główny, ostatnie oraz powiadomienia. Too działa tylko na Twoje polecenie — nic nie robi samo.</string>
     <string name="widget_opis">Stan Too: decyzje, agenci, ostatnia odpowiedź i szybkie pisanie.</string>
 
     <!-- Nawigacja -->

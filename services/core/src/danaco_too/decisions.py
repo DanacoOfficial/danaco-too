@@ -196,6 +196,10 @@ async def _uzgodnij_plik(
     powiadomienia: list[dict[str, Any]],
 ) -> None:  # fmt: skip
     sesja = eksport.session
+    # Blokada doradcza per plik: dwie równoległe synchronizacje (pętla obserwatora + ręczne decisions.refresh) nie
+    # mogą się przeplatać na tych samych decyzjach — inaczej obie odczytują poprzedni != 'pending' i obie publikują
+    # to samo powiadomienie. Blokada transakcyjna zwalnia się z COMMIT/ROLLBACK (działa też między procesami).
+    await polaczenie.execute("SELECT pg_advisory_xact_lock(hashtext($1)::bigint)", klucz)
     identyfikatory_oczekujacych: set[str] = set()
     for p in eksport.pending:
         id_pelne = f"{klucz}:{p.id}"

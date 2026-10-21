@@ -235,6 +235,20 @@ async def odwolaj_urzadzenie(request: Request, s: Services, device: Device) -> W
     return Wynik(opis_urzadzenia(wiersz), params={"deviceId": cel})
 
 
+@trasa("device.result")
+async def wynik_dzialania(request: Request, s: Services, device: Device) -> Wynik:
+    # Odesłanie wyniku narzędzia urządzenia przez kanał SSE (ADR-15): klienci bez WebSocketu (rozszerzenie)
+    # oddają wynik tą trasą. most.rozwiaz przyjmuje wynik tylko od urządzenia, do którego działanie wysłano
+    # (device_id z uwierzytelnionego żądania), więc obce urządzenie nie podrobi cudzego actionId.
+    if s.most is None:
+        raise ApiError("E_INTEGRATION_UNAVAILABLE", "Most działań urządzeń nie jest podłączony.")
+    ladunek = await cialo_json(request)
+    if not isinstance(ladunek, dict) or not ladunek.get("actionId"):
+        raise ApiError("E_BAD_REQUEST", "device.result wymaga payload z actionId.")
+    s.most.rozwiaz(ladunek, device_id=device.id)
+    return Wynik({})
+
+
 # --- rozmowy ----------------------------------------------------------------------------------------------------
 
 
@@ -595,6 +609,7 @@ def trasy() -> list[Route]:
         Route("/api/urzadzenia/parowanie", parowanie, methods=["POST"]),
         Route("/api/urzadzenia/klucz", odswiez_klucz, methods=["POST"]),
         Route("/api/urzadzenia/{id}/odwolaj", odwolaj_urzadzenie, methods=["POST"]),
+        Route("/api/urzadzenia/wynik-dzialania", wynik_dzialania, methods=["POST"]),
         Route("/api/urzadzenia", lista_urzadzen, methods=["GET"]),
         Route("/api/rozmowy", zaloz_rozmowe, methods=["POST"]),
         Route("/api/rozmowy", lista_rozmow, methods=["GET"]),

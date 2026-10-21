@@ -1,7 +1,8 @@
 // Sterownik rozmowy panelu: ten sam kanał i te same trasy co klient webowy — WebSocket /ws jako główny (wyzwanie
 // auth.challenge podpisane kluczem urządzenia, wznowienie lastEventId), SSE GET /api/zdarzenia jako zapas,
 // POST /api/rozmowy i /api/rozmowy/{id}/wiadomosci do wysyłki. Reduktory dymków z apps/web/src/core/rozmowa.ts.
-import type { ChatChunk, ChatEnd, Envelope } from '@danaco-too/contract';
+import type { ChatChunk, ChatEnd, DeviceAction, DeviceActionResult, Envelope } from '@danaco-too/contract';
+import { wykonajDzialanie, type AdapterPrzegladarki } from './wykonawca.ts';
 import { LicznikOdmowPodpisu, bladAutoryzacjiKanalu, reakcjaNaBlad } from '../../../web/src/core/klient.ts';
 import { przesuniecieZegara } from '../../../web/src/core/czas.ts';
 import { losowyId } from '../../../web/src/core/kodowanie.ts';
@@ -37,6 +38,15 @@ export interface ZdarzeniaSterownika {
   koniecOdpowiedzi?: (tekst: string, powod: string) => void;
 }
 
+/**
+ * Wykonawca narzędzi urządzeń target=browser (ADR-15): adapter wykonuje działanie w aktywnej karcie, `wyslij` odsyła
+ * device.action.result do rdzenia. Przekazywany opcjonalnie — bez niego sterownik ignoruje koperty device.action.
+ */
+export interface WykonawcaDzialan {
+  adapter: AdapterPrzegladarki;
+  wyslij: (wynik: DeviceActionResult) => Promise<void>;
+}
+
 export class SterownikRozmowy {
   rozmowa: StanRozmowy = pustaRozmowa;
   polaczenie: StanPolaczenia = 'laczenie';
@@ -52,17 +62,26 @@ export class SterownikRozmowy {
   private bylaPrzerwa = false;
   private zegar: ReturnType<typeof setInterval> | null = null;
   private skrzynka: { id: string; tekst: string; rozmowaId: string }[] = [];
+  /** Rośnie przy każdej zmianie tożsamości rozmowy z inicjatywy użytkownika (założenie, nowa, otwarcie). Wczytanie ostatniej
+   *  rozmowy ze startu stosuje wynik tylko, gdy token się nie zmienił — inaczej nadpisałoby świeżo założoną/otwartą rozmowę. */
+  private tokenRozmowy = 0;
+  /** Trwające zakładanie rozmowy — dwa szybkie „wyślij” przy pustej rozmowie dzielą jedno zalozRozmowe (bez dubla). */
+  private zakladanie: Promise<string> | null = null;
+  /** Trwa opróżnianie skrzynki — drugie stream.ready w trakcie nie zaczyna równoległego przebiegu (inaczej osierocony wpis zakłada dwie rozmowy). */
+  private wysylkaSkrzynki = false;
 
   private readonly klient: KlientRdzenia;
   private readonly tozsamosc: Tozsamosc;
   private readonly zdarzenia: ZdarzeniaSterownika;
   private readonly fabrykaWs: FabrykaGniazda | undefined;
+  private readonly wykonawca: WykonawcaDzialan | undefined;
 
-  constructor(klient: KlientRdzenia, tozsamosc: Tozsamosc, zdarzenia: ZdarzeniaSterownika, fabrykaWs?: FabrykaGniazda) {
+  constructor(klient: KlientRdzenia, tozsamosc: Tozsamosc, zdarzenia: ZdarzeniaSterownika, fabrykaWs?: FabrykaGniazda, wykonawca?: WykonawcaDzialan) {
     this.klient = klient;
     this.tozsamosc = tozsamosc;
     this.zdarzenia = zdarzenia;
     this.fabrykaWs = fabrykaWs;
+    this.wykonawca = wykonawca;
   }
 
   start(): void {
@@ -156,7 +175,11 @@ export class SterownikRozmowy {
     switch (koperta.type) {
       case 'stream.ready':
         this.ustawPolaczenie('ok');
-        if (this.bylaPrzerwa && ladunek['resumed'] !== true) void this.przeladuj();
+        if (this.rozmowa.rozmowaId) {
+          if (this.bylaPrzerwa && ladunek['resumed'] !== true) void this.przeladuj();
+        } else {
+          void this.wczytajOstatnia(); // start offline nie zdążył wczytać ostatniej rozmowy — ponów po gotowości kanału
+        }
         this.bylaPrzerwa = false;
         void this.wyslijSkrzynke();
         break;
@@ -174,6 +197,11 @@ export class SterownikRozmowy {
         }
         break;
       }
+      case 'device.action':
+        // Narzędzie modelu target=browser: koperta dociera wyłącznie kanałem uwierzytelnionym podpisem urządzenia, a rdzeń
+        // wysyła ją tylko w turze właściciela (ADR-15 pkt 2, 5). Wykonujemy i odsyłamy wynik; stan rozmowy się nie zmienia.
+        void this.wykonajDzialanie(ladunek as unknown as DeviceAction);
+        return;
       case 'error':
         if (ladunek['code'] === 'E_RESUME_GAP') { this.ostatniSeq = null; void this.przeladuj(); }
         break;
@@ -183,6 +211,18 @@ export class SterownikRozmowy {
     this.zdarzenia.zmiana();
   }
 
+  /** Wykonuje kopertę device.action wykonawcą przeglądarki i odsyła device.action.result. Błędy narzędzia mieszczą się w wyniku (ok=false). */
+  private async wykonajDzialanie(akcja: DeviceAction): Promise<void> {
+    const wyk = this.wykonawca;
+    if (!wyk || !akcja?.actionId) return; // bez wykonawcy ignorujemy (np. panel bez uprawnień); brak actionId = koperta nie do nas
+    const wynik = await wykonajDzialanie(akcja, wyk.adapter);
+    try {
+      await wyk.wyslij(wynik);
+    } catch (blad) {
+      this.zglos(blad);
+    }
+  }
+
   // --- rozmowa ---
   private async zapamietaj(id: string | null): Promise<void> {
     if (id) await chrome.storage.local.set({ [KLUCZ_ROZMOWY]: id }).catch(() => undefined);
@@ -190,12 +230,24 @@ export class SterownikRozmowy {
   }
 
   private async wczytajOstatnia(): Promise<void> {
+    const token = this.tokenRozmowy;
     const id = (await chrome.storage.local.get(KLUCZ_ROZMOWY).catch(() => ({} as Record<string, unknown>)))[KLUCZ_ROZMOWY];
-    if (typeof id === 'string' && id) await this.otworz(id).catch(() => undefined);
+    if (typeof id !== 'string' || !id) return;
+    let historia: Awaited<ReturnType<KlientRdzenia['historiaPelna']>>;
+    try {
+      historia = await this.klient.historiaPelna(id);
+    } catch {
+      return; // brak sieci na starcie — ponowimy po stream.ready, dopóki rozmowaId jest null
+    }
+    // Nie nadpisuj, jeśli w międzyczasie użytkownik założył/otworzył rozmowę (token) albo rozmowa już ma identyfikator.
+    if (this.tokenRozmowy !== token || this.rozmowa.rozmowaId) return;
+    this.rozmowa = zHistorii(id, historia.items);
+    this.zdarzenia.zmiana();
   }
 
   private async przeladuj(): Promise<void> {
     if (this.rozmowa.rozmowaId) await this.otworz(this.rozmowa.rozmowaId).catch(() => undefined);
+    else await this.wczytajOstatnia();
   }
 
   async otworz(id: string): Promise<void> {
@@ -204,6 +256,7 @@ export class SterownikRozmowy {
     const niewyslane = this.rozmowa.rozmowaId === id ? this.rozmowa.dymki.filter((d) => d.rola === 'user' && (d.stan === 'blad' || d.stan === 'wysylanie')) : [];
     const z = zHistorii(id, historia.items);
     this.rozmowa = { ...z, dymki: [...z.dymki, ...niewyslane] };
+    this.tokenRozmowy += 1; // otwarcie z inicjatywy użytkownika — startowe wczytanie nie może tego nadpisać
     await this.zapamietaj(id);
     this.zdarzenia.zmiana();
   }
@@ -211,8 +264,27 @@ export class SterownikRozmowy {
   nowa(): void {
     this.porzucOsierocone();
     this.rozmowa = pustaRozmowa;
+    this.tokenRozmowy += 1;
     void this.zapamietaj(null);
     this.zdarzenia.zmiana();
+  }
+
+  /** Zakłada rozmowę dla pustego panelu; współbieżne „wyślij” dzielą jedno zalozRozmowe (bez dubla). Zwraca jej identyfikator. */
+  private zapewnijRozmowe(tytul: string): Promise<string> {
+    if (this.rozmowa.rozmowaId) return Promise.resolve(this.rozmowa.rozmowaId);
+    if (!this.zakladanie) {
+      this.zakladanie = (async () => {
+        const nowa = await this.klient.zalozRozmowe(tytul.slice(0, 60));
+        this.rozmowa = { ...this.rozmowa, rozmowaId: nowa.conversationId };
+        this.tokenRozmowy += 1;
+        await this.zapamietaj(nowa.conversationId);
+        // Wcześniejsze, nieudane wpisy tej samej (pustej) rozmowy należą już do założonej rozmowy.
+        for (const w of this.skrzynka) if (!w.rozmowaId) w.rozmowaId = nowa.conversationId;
+        return nowa.conversationId;
+      })();
+      void this.zakladanie.catch(() => undefined).finally(() => { this.zakladanie = null; });
+    }
+    return this.zakladanie;
   }
 
   /** Wysyła wiadomość; `tytul` — tytuł nowej rozmowy (bez bloku danych strony). */
@@ -222,11 +294,7 @@ export class SterownikRozmowy {
     const id = losowyId();
     if (!this.rozmowa.rozmowaId) {
       try {
-        const nowa = await this.klient.zalozRozmowe((tytul ?? czysty).slice(0, 60));
-        this.rozmowa = { ...this.rozmowa, rozmowaId: nowa.conversationId };
-        await this.zapamietaj(nowa.conversationId);
-        // Wcześniejsze, nieudane wpisy tej samej (pustej) rozmowy należą już do założonej rozmowy.
-        for (const w of this.skrzynka) if (!w.rozmowaId) w.rozmowaId = nowa.conversationId;
+        await this.zapewnijRozmowe(tytul ?? czysty);
       } catch (blad) {
         this.rozmowa = oznaczWyslana(dodajWiadomoscUzytkownika(this.rozmowa, id, czysty, czasKrotki(new Date().toISOString())), id, false);
         this.skrzynka.push({ id, tekst: czysty, rozmowaId: '' });
@@ -291,13 +359,19 @@ export class SterownikRozmowy {
   }
 
   private async wyslijSkrzynke(): Promise<void> {
-    for (const w of [...this.skrzynka]) {
-      if (!this.skrzynka.includes(w)) continue; // porzucony w trakcie wysyłki
-      let rozmowaId = w.rozmowaId;
-      if (!rozmowaId) {
-        try { rozmowaId = await this.zwiazZRozmowa(w); } catch (blad) { this.zglos(blad); continue; }
+    if (this.wysylkaSkrzynki) return; // bez reentrancji: osierocony wpis (bez rozmowaId) nie może założyć dwóch rozmów równolegle
+    this.wysylkaSkrzynki = true;
+    try {
+      for (const w of [...this.skrzynka]) {
+        if (!this.skrzynka.includes(w)) continue; // porzucony w trakcie wysyłki
+        let rozmowaId = w.rozmowaId;
+        if (!rozmowaId) {
+          try { rozmowaId = await this.zwiazZRozmowa(w); } catch (blad) { this.zglos(blad); continue; }
+        }
+        await this.wyslijJedna(w.id, w.tekst, rozmowaId); // błąd jednej pozycji nie wstrzymuje kolejnych
       }
-      await this.wyslijJedna(w.id, w.tekst, rozmowaId); // błąd jednej pozycji nie wstrzymuje kolejnych
+    } finally {
+      this.wysylkaSkrzynki = false;
     }
   }
 

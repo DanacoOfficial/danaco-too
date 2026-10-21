@@ -87,12 +87,15 @@ class MemoryService:
             raise ApiError("E_BAD_REQUEST", "Pewność musi mieścić się w zakresie 0–1.")
         nowa_tresc = self._sprawdz_tresc(text) if text is not None else obecny["content"]
         wektor, etykieta = (await self._osadz(nowa_tresc)) if text is not None else (None, None)
+        # Zmiana rodzaju pociąga zmianę klasy retencji — inaczej wpis utknąłby w okresie przechowywania starego rodzaju.
+        nowa_klasa = KLASY_RETENCJI[kind] if kind is not None else None
         return await self.pula.fetchrow(
             "UPDATE memory_items SET content = $2, confidence = coalesce($3, confidence), kind = coalesce($4, kind),"
+            " retention_class = coalesce($7, retention_class),"
             " embedding = CASE WHEN $5::text IS NULL THEN embedding ELSE $5::text::vector END,"
             " embedding_model = CASE WHEN $5::text IS NULL THEN embedding_model ELSE $6 END,"
             f" updated_at = now() WHERE id = $1 AND deleted_at IS NULL RETURNING {KOLUMNY}",
-            _uuid(item_id), nowa_tresc, confidence, kind, wektor, etykieta,
+            _uuid(item_id), nowa_tresc, confidence, kind, wektor, etykieta, nowa_klasa,
         )  # fmt: skip
 
     async def delete(self, item_id: str, hard: bool = False) -> asyncpg.Record:
@@ -129,9 +132,12 @@ class MemoryService:
             raise ApiError("E_BAD_REQUEST", "Zapytanie nie może być puste.")
         limit = max(1, min(limit, 50))
         if self.embedder is None:
+            # %, _ i \ w zapytaniu to literały, nie wieloznaczniki ILIKE — escape (operand ILIKE), a tsquery/similarity
+            # dostają surowe zapytanie (tam znaki nie są wieloznacznikami)
             wiersze = await self.pula.fetch(
                 f"SELECT {KOLUMNY}, NULL::float8 AS distance FROM memory_items"
-                " WHERE deleted_at IS NULL AND (content ILIKE '%' || $1 || '%'"
+                " WHERE deleted_at IS NULL AND (content ILIKE '%' ||"
+                "     replace(replace(replace($1, '\\', '\\\\'), '%', '\\%'), '_', '\\_') || '%' ESCAPE '\\'"
                 "   OR to_tsvector('simple', content) @@ plainto_tsquery('simple', $1))"
                 " ORDER BY similarity(content, $1) DESC, created_at DESC LIMIT $2",
                 zapytanie, limit,

@@ -1,7 +1,7 @@
 // Klient HTTP rdzenia: podpisane żądania (ADR-12), błędy typowane, strumień zdarzeń SSE przez fetch.
 import type {
   AutonomyList, AutonomySetting, AuditList, CalendarEventList, ContextSnapshot, ConversationInfo, ConversationList,
-  CredentialCheckResult, CredentialCreate, CredentialInfo, CredentialList, DecisionList, DecisionShown, DeviceList,
+  CredentialCheckResult, CredentialCreate, CredentialInfo, CredentialList, DecisionList, DecisionShown, DeviceActionResult, DeviceList,
   DeviceRegistered, Envelope, HealthStatus, JobInfo, MailDraftInfo, MailDraftList, MailList, MemoryDeleted, MemoryItem,
   MemoryList, MemoryUpdate, MemoryWrite, MessageAccepted, MessageInfo, MessageList, OrderList, SystemSnapshot, UsageSummary,
 } from '@danaco-too/contract';
@@ -214,6 +214,9 @@ export class KlientRdzenia {
   audyt = (limit = 50) => this.zadanie<AuditList>('GET', `/api/audyt?limit=${limit}`);
   cofnij = (idAudytu: number) => this.zadanie<Record<string, unknown>>('POST', `/api/audyt/${idAudytu}/cofnij`, {});
   urzadzenia = () => this.zadanie<DeviceList>('GET', '/api/urzadzenia');
+  /** Odesłanie wyniku narzędzia urządzenia (ADR-15) trasą HTTP — dla klientów na kanale SSE (rozszerzenie). Podpisane jak każde żądanie. */
+  wyslijWynikDzialania = (wynik: DeviceActionResult) =>
+    this.zadanie<Record<string, never>>('POST', '/api/urzadzenia/wynik-dzialania', wynik);
 
   // pamięć
   pamiecSzukaj = (q: string, limit = 30) => this.zadanie<MemoryList>('GET', `/api/pamiec/szukaj?q=${encodeURIComponent(q)}&limit=${limit}`);
@@ -266,6 +269,9 @@ export class KlientRdzenia {
     const wewnetrzny = new AbortController();
     const przerwij = (): void => wewnetrzny.abort();
     sygnal.addEventListener('abort', przerwij, { once: true });
+    // Okno wyścigu: sygnał mógł zostać przerwany między sprawdzeniem na wejściu a podpięciem słuchacza — zdarzenie „abort”
+    // wtedy już nie nadejdzie, więc sprawdzamy ponownie i kończymy, zanim ruszy żądanie.
+    if (sygnal.aborted) { sygnal.removeEventListener('abort', przerwij); return; }
     let uplynal = false;
     let zegar: ReturnType<typeof setTimeout> | undefined;
     const uzbroj = (ms: number): void => {

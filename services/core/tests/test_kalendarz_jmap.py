@@ -42,6 +42,13 @@ class TestUstawienia(unittest.TestCase):
         self.assertEqual(u.jmap_url, "http://127.0.0.1:2580")
         self.assertEqual(u.assistant_label, ETYKIETA_ASYSTENTA)
 
+    def test_walidacja_godzin_pracy_i_male_litery_domen(self) -> None:
+        self.assertEqual(wczytaj_ustawienia({"DANACO_TOO_WORKING_HOURS": "[8, 16]"}).working_hours, (8, 16))
+        for zle in ("[17, 9]", "[9]", "[-1, 10]", "[9, 25]", '["a", "b"]', "[9, 9]"):
+            self.assertEqual(wczytaj_ustawienia({"DANACO_TOO_WORKING_HOURS": zle}).working_hours, (9, 17), zle)
+        u = wczytaj_ustawienia({"DANACO_TOO_OWN_DOMAINS": '["Danaco-Group.PL", "FIRMA.pl"]'})
+        self.assertEqual(u.own_domains, ("danaco-group.pl", "firma.pl"))
+
     def test_plik_mail_env(self) -> None:
         import tempfile
 
@@ -136,6 +143,30 @@ class TestICalendar(unittest.TestCase):
         self.assertEqual(w[1].start.astimezone(UTC).hour, 8)  # 10:00 CEST = 08:00 UTC
         self.assertEqual(w[1].summary, "Długitytuł")
         self.assertTrue(w[2].all_day)
+
+    def test_pomija_odwolane_i_przezroczyste_oraz_zagniezdzone_komponenty(self) -> None:
+        tekst = (
+            "BEGIN:VCALENDAR\r\n"
+            # odwołane: pomijane
+            "BEGIN:VEVENT\r\nUID:odw\r\nDTSTART:20261014T080000Z\r\nDTEND:20261014T090000Z\r\nSTATUS:CANCELLED\r\nSUMMARY:X\r\nEND:VEVENT\r\n"
+            # przezroczyste (nie zajmuje czasu): pomijane
+            "BEGIN:VEVENT\r\nUID:prz\r\nDTSTART:20261014T080000Z\r\nDTEND:20261014T090000Z\r\nTRANSP:TRANSPARENT\r\nSUMMARY:Y\r\nEND:VEVENT\r\n"
+            # z alarmem: właściwości VALARM (własny TRANSP/SUMMARY) nie mogą nadpisać wydarzenia
+            "BEGIN:VEVENT\r\nUID:ok\r\nDTSTART:20261014T080000Z\r\nDTEND:20261014T090000Z\r\nSUMMARY:Spotkanie\r\n"
+            "BEGIN:VALARM\r\nTRIGGER:-PT15M\r\nTRANSP:TRANSPARENT\r\nSUMMARY:alarm\r\nEND:VALARM\r\nEND:VEVENT\r\n"
+            "END:VCALENDAR\r\n"
+        )
+        w = parsuj_ical(tekst, WAW)
+        self.assertEqual([x.uid for x in w], ["ok"])
+        self.assertEqual(w[0].summary, "Spotkanie")
+
+    def test_odkodowanie_tekstu_ical(self) -> None:
+        tekst = (
+            "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:e\r\nDTSTART:20261014T080000Z\r\nDTEND:20261014T090000Z\r\n"
+            "SUMMARY:a\\; b\\, c\\\\d\\Ne\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        )
+        w = parsuj_ical(tekst, WAW)
+        self.assertEqual(w[0].summary, "a; b, c\\d\ne")
 
 
 class TestWolneTerminy(unittest.TestCase):

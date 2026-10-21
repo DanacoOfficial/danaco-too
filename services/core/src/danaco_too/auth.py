@@ -49,9 +49,13 @@ def dekoduj_klucz_publiczny(klucz_b64: str) -> Ed25519PublicKey:
         surowy = base64.b64decode(klucz_b64, validate=True)
         if len(surowy) != 32:
             raise ValueError("długość")
+        # Kanoniczny Base64: ten sam klucz nie może mieć wielu zapisów (niezerowe bity końcowe, inne dopełnienie) —
+        # inaczej jedno urządzenie dałoby się zapisać pod różnymi tożsamościami i identyfikatorami nonce rejestracji.
+        if base64.b64encode(surowy).decode("ascii") != klucz_b64:
+            raise ValueError("niekanoniczny Base64")
         return Ed25519PublicKey.from_public_bytes(surowy)
     except (binascii.Error, ValueError, TypeError) as blad:
-        raise ApiError("E_BAD_REQUEST", "Klucz publiczny musi być kluczem Ed25519 (32 bajty, Base64).") from blad
+        raise ApiError("E_BAD_REQUEST", "Klucz publiczny musi być kluczem Ed25519 (32 bajty, kanoniczny Base64).") from blad
 
 
 def sprawdz_podpis(klucz_b64: str, wiadomosc: bytes, podpis_b64: str) -> bool:

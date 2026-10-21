@@ -40,8 +40,6 @@ class IntegrationsConfig:
     caldav_user: str = ""
     caldav_password: str = field(default="", repr=False)
     assistant_label: str = ETYKIETA_ASYSTENTA
-    delay_level2_s: int = 300  # okno „cofnij” przed wysyłką na poziomie 2
-    delay_level3_s: int = 60
     min_confidence: float = 0.7
     own_domains: tuple[str, ...] = ("danaco-group.pl", "danaco.pl")
     known_senders: tuple[str, ...] = ()
@@ -78,7 +76,17 @@ def wczytaj_ustawienia(env: Mapping[str, str] | None = None) -> IntegrationsConf
     def lista(nazwa: str, domyslnie: tuple[str, ...]) -> tuple[str, ...]:
         return tuple(json.loads(zrodlo[nazwa])) if nazwa in zrodlo else domyslnie
 
-    godziny = lista("DANACO_TOO_WORKING_HOURS", (9, 17))
+    def godziny_pracy() -> tuple[int, int]:
+        """working_hours = [początek, koniec]; 0 ≤ początek < koniec ≤ 24. Niepoprawne → domyślne (9, 17)."""
+        surowe = lista("DANACO_TOO_WORKING_HOURS", (9, 17))
+        try:
+            poczatek, koniec = int(surowe[0]), int(surowe[1])
+        except (IndexError, TypeError, ValueError):
+            return (9, 17)
+        if not (0 <= poczatek < koniec <= 24):
+            return (9, 17)
+        return (poczatek, koniec)
+
     return IntegrationsConfig(
         jmap_url=zrodlo.get("DANACO_TOO_JMAP_URL", "http://127.0.0.1:2580").rstrip("/"),
         mailboxes=skrzynki,
@@ -86,12 +94,10 @@ def wczytaj_ustawienia(env: Mapping[str, str] | None = None) -> IntegrationsConf
         caldav_url=zrodlo.get("DANACO_TOO_CALDAV_URL", ""),
         caldav_user=zrodlo.get("DANACO_TOO_CALDAV_USER", ""),
         caldav_password=zrodlo.get("DANACO_TOO_CALDAV_PASSWORD", ""),
-        delay_level2_s=int(zrodlo.get("DANACO_TOO_REPLY_DELAY_LEVEL2_S", "300")),
-        delay_level3_s=int(zrodlo.get("DANACO_TOO_REPLY_DELAY_LEVEL3_S", "60")),
         min_confidence=float(zrodlo.get("DANACO_TOO_MIN_CONFIDENCE", "0.7")),
-        own_domains=lista("DANACO_TOO_OWN_DOMAINS", ("danaco-group.pl", "danaco.pl")),
+        own_domains=tuple(d.lower() for d in lista("DANACO_TOO_OWN_DOMAINS", ("danaco-group.pl", "danaco.pl"))),
         known_senders=tuple(s.lower() for s in lista("DANACO_TOO_KNOWN_SENDERS", ())),
         sync_interval_s=float(zrodlo.get("DANACO_TOO_INTEGRATIONS_SYNC_INTERVAL_S", "300")),
-        working_hours=(int(godziny[0]), int(godziny[1])),
+        working_hours=godziny_pracy(),
         default_autonomy=int(zrodlo.get("DANACO_TOO_DEFAULT_AUTONOMY", "1")),
     )

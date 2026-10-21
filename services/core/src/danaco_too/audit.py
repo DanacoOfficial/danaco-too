@@ -70,7 +70,8 @@ class AuditLog:
             "    SELECT 1 FROM audit_log u WHERE u.action = 'audit.undo'"
             "    AND u.params_redacted->>'auditId' = a.id::text)) AS undoable"
             " FROM audit_log a"
-            " WHERE ($1::bigint IS NULL OR a.id < $1) AND ($2::text IS NULL OR a.action LIKE $2::text || '%')"
+            " WHERE ($1::bigint IS NULL OR a.id < $1) AND ($2::text IS NULL OR a.action LIKE"
+            "   replace(replace(replace($2::text, '\\', '\\\\'), '%', '\\%'), '_', '\\_') || '%' ESCAPE '\\')"
             " ORDER BY a.id DESC LIMIT $3",
             before_id, action_prefix, limit, OKNO_COFNIECIA,
         )  # fmt: skip

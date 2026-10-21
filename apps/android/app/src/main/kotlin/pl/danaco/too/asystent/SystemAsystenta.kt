@@ -109,16 +109,25 @@ class OdpowiedzZPowiadomieniaReceiver : BroadcastReceiver() {
         val wynik = goAsync()
         val container = (context.applicationContext as TooApplication).container
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
-            val ok = try {
-                container.session.start()
-                if (rozmowa.isNotEmpty()) container.session.ensureConversation(rozmowa)
-                container.session.send(tekst)
-                container.session.conversation.value.bubbles.lastOrNull { it.role == Role.User }?.state != BubbleState.Failed
-            } catch (_: CoreApiException) {
-                false
+            try {
+                val ok = try {
+                    // Limit czasu: odbiornik nie może trzymać goAsync w nieskończoność (ryzyko ANR/zabicia procesu).
+                    kotlinx.coroutines.withTimeout(OGRANICZENIE_MS) {
+                        container.session.start()
+                        if (rozmowa.isNotEmpty()) container.session.ensureConversation(rozmowa)
+                        container.session.send(tekst)
+                        container.session.conversation.value.bubbles.lastOrNull { it.role == Role.User }?.state != BubbleState.Failed
+                    }
+                } catch (_: CoreApiException) {
+                    false
+                } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
+                    false
+                }
+                runCatching { potwierdz(context, tekst, ok) }
+            } finally {
+                // finish() zawsze — także po błędzie, limicie czasu czy anulowaniu.
+                wynik.finish()
             }
-            potwierdz(context, tekst, ok)
-            wynik.finish()
         }
     }
 
@@ -138,5 +147,6 @@ class OdpowiedzZPowiadomieniaReceiver : BroadcastReceiver() {
         const val ACTION_ODPOWIEDZ = "pl.danaco.too.action.ODPOWIEDZ"
         const val KLUCZ_ODPOWIEDZI = "odpowiedz"
         const val EXTRA_ROZMOWA = "rozmowa"
+        private const val OGRANICZENIE_MS = 9_000L
     }
 }

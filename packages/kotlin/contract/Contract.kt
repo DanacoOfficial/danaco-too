@@ -1,5 +1,5 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.3.0, hash 95def09fcb648aef.
+// Źródło: contracts/contract.json, contractVersion 0.5.0, hash 39ff3c572d093f47.
 package pl.danaco.too.contract
 
 import kotlinx.serialization.KSerializer
@@ -12,8 +12,8 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonElement
 
-const val CONTRACT_VERSION: String = "0.3.0"
-const val CONTRACT_HASH: String = "95def09fcb648aef"
+const val CONTRACT_VERSION: String = "0.5.0"
+const val CONTRACT_HASH: String = "39ff3c572d093f47"
 
 /** Stan koperty. */
 @Serializable
@@ -156,6 +156,19 @@ enum class ConfirmationMethod(val value: String) {
     @SerialName("biometric") BIOMETRIC("biometric"),
     /** Hasło lub PIN urządzenia. */
     @SerialName("device_password") DEVICE_PASSWORD("device_password");
+}
+
+/** Miejsce wykonania narzędzia modelu (ADR-15 pkt 1–2): rdzeń wykonuje narzędzia server od razu, pozostałe przekazuje kopertą device.action do wskazanego urządzenia. */
+@Serializable
+enum class ToolTarget(val value: String) {
+    /** Rdzeń/serwer: poczta, kalendarz, pamięć, agenci, zlecenia, polecenia exec przez broker. */
+    @SerialName("server") SERVER("server"),
+    /** Telefon: SMS, połączenia, powiadomienia, aplikacje, ustawienia, kontakty. */
+    @SerialName("android") ANDROID("android"),
+    /** Komputer: programy, pliki, schowek, wpisywanie, okna. */
+    @SerialName("windows") WINDOWS("windows"),
+    /** Przeglądarka: czytanie stron, klikanie, formularze, nawigacja, karty. */
+    @SerialName("browser") BROWSER("browser");
 }
 
 /** Koperta każdego komunikatu sterowania (WebSocket i HTTP/SSE). */
@@ -1112,6 +1125,32 @@ data class CredentialCheckResult(
     val checkedAt: String
 )
 
+/** Polecenie wykonania narzędzia na urządzeniu (rdzeń → urządzenie). Rdzeń wysyła je tylko w efekcie polecenia właściciela (tura właściciela); nigdy na skutek przychodzącej treści osób trzecich (ADR-15 pkt 5). */
+@Serializable
+data class DeviceAction(
+    /** Identyfikator działania; urządzenie odsyła go w device.action.result. */
+    val actionId: String,
+    /** Nazwa narzędzia z rejestru (sekcja tools). */
+    val tool: String,
+    /** Argumenty zgodne ze schematem narzędzia (argsSchema). */
+    val args: JsonElement,
+    /** Urządzenie docelowe; domyślnie urządzenie rozpoczynające turę. */
+    val deviceId: String? = null
+)
+
+/** Wynik wykonania narzędzia na urządzeniu (urządzenie → rdzeń). */
+@Serializable
+data class DeviceActionResult(
+    /** Identyfikator działania z device.action. */
+    val actionId: String,
+    /** Prawda: narzędzie wykonane pomyślnie. */
+    val ok: Boolean,
+    /** Wynik narzędzia (kształt opisuje pole result rejestru). */
+    val result: JsonElement? = null,
+    /** Opis błędu, gdy ok = false (bez danych wrażliwych). */
+    val error: String? = null
+)
+
 /** Zdarzenia kontraktu: typ → (kierunek, nazwa typu ładunku). */
 object ContractEvents {
     const val DEVICE_REGISTER: String = "device.register"
@@ -1120,6 +1159,7 @@ object ContractEvents {
     const val DEVICE_LIST: String = "device.list"
     const val DEVICE_KEY_ROTATE: String = "device.key_rotate"
     const val DEVICE_REVOKE: String = "device.revoke"
+    const val DEVICE_RESULT: String = "device.result"
     const val CONVERSATION_CREATE: String = "conversation.create"
     const val CONVERSATION_LIST: String = "conversation.list"
     const val CONVERSATION_HISTORY: String = "conversation.history"
@@ -1180,6 +1220,8 @@ object ContractEvents {
     const val ACCESS_REVOKE: String = "access.revoke"
     const val ACCESS_CHECK: String = "access.check"
     const val ACCESS_CHANGED: String = "access.changed"
+    const val DEVICE_ACTION: String = "device.action"
+    const val DEVICE_ACTION_RESULT: String = "device.action.result"
 }
 
 /** Opis błędu kontraktu. */

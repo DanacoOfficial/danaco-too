@@ -72,6 +72,36 @@ pub fn skrot_ciala_potwierdzenia(cialo: &Value) -> Result<String, String> {
     Ok(hex(&Sha256::digest(kanoniczny_json(&Value::Object(bez)).as_bytes())))
 }
 
+/// Klucze pól, których wartości są wrażliwe i nie trafiają do podsumowania pokazywanego w oknie zgody (Windows Hello).
+const POLA_WRAZLIWE: [&str; 6] = ["secret", "confirmation", "privatekey", "password", "token", "haslo"];
+
+/// Krótkie, czytelne podsumowanie ciała działania do okna zgody — żeby właściciel widział, CO potwierdza (ADR-15 pkt 4).
+/// Pokazuje tylko płytkie pola skalarne (napis/liczba/bool) spoza listy wrażliwej; zagnieżdżone obiekty i tablice pomija
+/// (ich wartości, np. `secret`, nie mogą wyciec na ekran). Każda wartość przycięta, całość ograniczona długością.
+pub fn podsumowanie_ciala(cialo: &Value) -> String {
+    let Value::Object(pola) = cialo else { return String::new() };
+    let mut klucze: Vec<&String> = pola.keys().collect();
+    klucze.sort();
+    let mut wiersze = Vec::new();
+    for k in klucze {
+        if POLA_WRAZLIWE.contains(&k.to_ascii_lowercase().as_str()) {
+            continue;
+        }
+        let v = &pola[k.as_str()];
+        let wartosc = match v {
+            Value::String(s) => s.chars().take(60).collect::<String>(),
+            Value::Number(n) => n.to_string(),
+            Value::Bool(b) => b.to_string(),
+            _ => continue, // obiekty/tablice/null pomijamy (mogą kryć dane wrażliwe)
+        };
+        wiersze.push(format!("{k}: {wartosc}"));
+        if wiersze.len() >= 6 {
+            break;
+        }
+    }
+    wiersze.join("\n").chars().take(400).collect()
+}
+
 /// Tekst potwierdzenia działania krytycznego: prefiks, urządzenie, działanie, skrót ciała, czas (wiersze rozdzielone `\n`).
 pub fn tekst_potwierdzenia(device_id: &str, akcja: &str, skrot_ciala: &str, czas: u64) -> Vec<u8> {
     [PREFIKS_POTWIERDZENIA, device_id, akcja, skrot_ciala, &czas.to_string()].join("\n").into_bytes()
@@ -202,6 +232,22 @@ mod testy {
         z["name"] = Value::String("Inny komputer".into());
         assert_ne!(skrot_ciala_potwierdzenia(&z).unwrap(), SKROT, "inna treść daje inny skrót");
         assert!(skrot_ciala_potwierdzenia(&serde_json::json!([1, 2])).is_err(), "ciało musi być obiektem");
+    }
+
+    #[test]
+    fn podsumowanie_pomija_pola_wrazliwe_i_zagniezdzone() {
+        let p = podsumowanie_ciala(&cialo_wzorcowe());
+        assert!(p.contains("kind: computer_tunnel"));
+        assert!(p.contains("name: Komputer biurowy"));
+        assert!(!p.contains("secret"), "wartość secret nie może trafić na ekran");
+        assert!(!p.contains("192.168.1.5"));
+        assert!(!p.contains("privateKey"));
+        // potwierdzenie i pola wrażliwe są pomijane po nazwie (bez względu na wielkość liter)
+        let z = serde_json::json!({ "akcja": "x", "Password": "tajne", "token": "t", "flaga": true, "ile": 3 });
+        let s = podsumowanie_ciala(&z);
+        assert!(s.contains("akcja: x") && s.contains("flaga: true") && s.contains("ile: 3"));
+        assert!(!s.contains("tajne") && !s.contains("token"));
+        assert_eq!(podsumowanie_ciala(&serde_json::json!([1, 2])), "");
     }
 
     #[test]

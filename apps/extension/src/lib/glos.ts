@@ -3,6 +3,7 @@
 // POST /api/glos/rozpoznaj (voice.stt, ciało = nagranie Opus, podpis Ed25519 nad bajtami) i POST /api/glos/mow (voice.tts).
 // Rozpoznany tekst idzie zwykłą drogą wiadomości (SterownikRozmowy.wyslij), a odpowiedź asystenta jest odczytywana na głos.
 import { losowyNonce, sha256Hex, zBase64 } from '../../../web/src/core/kodowanie.ts';
+import { czasRdzenia, przesuniecieZegara, ustawZNaglowkaDate } from '../../../web/src/core/czas.ts';
 import { podpisz, tekstZadania } from '../../../web/src/core/podpis.ts';
 import { TEKST } from '../../../web/src/tekst/pl.ts';
 import { bladMikrofonu, bladSerwera, sciezkaRozpoznania, tekstDoOdczytu, type Komunikat, type StanGlosu } from './glos-logika.ts';
@@ -14,6 +15,9 @@ interface WynikRozpoznania { text: string; language?: string; segments?: number;
 interface WynikSyntezy { audio: string; mimeType: string; bytes: number }
 
 const OCZEKIWANIE_NA_ODPOWIEDZ_MS = 120_000;
+const WYSYLKA_NAGRANIA_MS = 45_000;
+/** Pomiar czasu odpowiedzi dłuższy niż to nie nadaje się do korekty zegara z nagłówka Date (jak w kliencie rdzenia). */
+const MAKS_RTT_KOREKTY_MS = 5_000;
 const TEKST_CISZY: Komunikat = TEKST.funkcjeUrzadzen.glos.cisza;
 
 async function bladZOdpowiedzi(odp: Response): Promise<BladRdzenia> {
@@ -28,24 +32,44 @@ async function bladZOdpowiedzi(odp: Response): Promise<BladRdzenia> {
   return new BladRdzenia(kod, komunikat, odp.status);
 }
 
-/** voice.stt: nagranie jako ciało binarne, podpis urządzenia nad skrótem SHA-256 bajtów (ADR-12). */
-export async function rozpoznajMowe(t: Tozsamosc, nagranie: Blob, mime: string, rdzen: string = RDZEN): Promise<string> {
+/**
+ * voice.stt: nagranie jako ciało binarne, podpis urządzenia nad skrótem SHA-256 bajtów (ADR-12). Znacznik czasu bierze
+ * ze skorygowanego zegara rdzenia (czasRdzenia) — nie Date.now() — bo zegar urządzenia bywa przesunięty poza okno ±120 s.
+ * Gdy mimo to rdzeń odrzuci podpis (401), a z nagłówka Date wynika nowa korekta, ponawia raz z poprawionym znacznikiem.
+ * `sygnal` (opcjonalny) pozwala przerwać wysyłkę nagrania (anulowanie przez użytkownika).
+ */
+export async function rozpoznajMowe(t: Tozsamosc, nagranie: Blob, mime: string, rdzen: string = RDZEN, sygnal?: AbortSignal): Promise<string> {
   const bajty = new Uint8Array(await nagranie.arrayBuffer());
   const cel = sciezkaRozpoznania(mime);
-  const czas = Math.floor(Date.now() / 1000);
-  const nonce = losowyNonce();
-  const podpis = await podpisz(t.klucze.prywatny, tekstZadania('POST', cel, await sha256Hex(bajty), czas, nonce, t.deviceId!));
-  let odp: Response;
-  try {
-    odp = await fetch(rdzen + cel, {
+  const skrot = await sha256Hex(bajty);
+  const wykonaj = async (): Promise<Response> => {
+    const czas = czasRdzenia();
+    const nonce = losowyNonce();
+    const podpis = await podpisz(t.klucze.prywatny, tekstZadania('POST', cel, skrot, czas, nonce, t.deviceId!));
+    const timeout = AbortSignal.timeout(WYSYLKA_NAGRANIA_MS);
+    const wyslano = Date.now();
+    const odp = await fetch(rdzen + cel, {
       method: 'POST',
       headers: {
         'Content-Type': mime.split(';')[0]!, 'X-Too-Device': t.deviceId!, 'X-Too-Timestamp': String(czas), 'X-Too-Nonce': nonce, 'X-Too-Signature': podpis,
       },
       body: bajty,
-      signal: AbortSignal.timeout(45_000),
+      signal: sygnal ? AbortSignal.any([timeout, sygnal]) : timeout,
     });
-  } catch {
+    const odebrano = Date.now();
+    // Korekta zegara z nagłówka Date (także przy 401): kolejny podpis dostaje poprawiony znacznik czasu.
+    if (odebrano - wyslano < MAKS_RTT_KOREKTY_MS) {
+      try { ustawZNaglowkaDate(odp.headers?.get('date') ?? null, wyslano, odebrano); } catch { /* atrapy bez nagłówków */ }
+    }
+    return odp;
+  };
+  let odp: Response;
+  try {
+    const przed = przesuniecieZegara();
+    odp = await wykonaj();
+    if (odp.status === 401 && przesuniecieZegara() !== przed) odp = await wykonaj();
+  } catch (e) {
+    if (sygnal?.aborted) throw e; // anulowano przez użytkownika — nie mylić z brakiem sieci
     throw new BladRdzenia('E_OFFLINE', undefined, 0);
   }
   if (!odp.ok) throw await bladZOdpowiedzi(odp);
@@ -75,6 +99,7 @@ export class SterownikGlosu {
   private odtwarzacz: HTMLAudioElement | null = null;
   private adresDzwieku: string | null = null;
   private zegarOczekiwania: ReturnType<typeof setTimeout> | null = null;
+  private sterowanieRozpoznania: AbortController | null = null;
   private konczenie = false;
 
   private readonly klient: KlientRdzenia;
@@ -145,11 +170,13 @@ export class SterownikGlosu {
     const nagranie = await n.zatrzymaj();
     this.nagrywarka = null;
     if (!nagranie) { this.ustaw('bezczynny'); this.zdarzenia.blad(TEKST_CISZY); return; }
+    const sterowanie = new AbortController();
+    this.sterowanieRozpoznania = sterowanie;
     let tekst: string;
     try {
-      tekst = await rozpoznajMowe(this.tozsamosc, nagranie, n.mime);
+      tekst = await rozpoznajMowe(this.tozsamosc, nagranie, n.mime, RDZEN, sterowanie.signal);
     } catch (e) {
-      if (this.obecny() !== 'rozpoznawanie') return; // anulowano
+      if (this.obecny() !== 'rozpoznawanie' || sterowanie.signal.aborted) return; // anulowano
       this.ustaw('bezczynny');
       this.zdarzenia.blad(e instanceof BladRdzenia ? bladSerwera(e.kod, e.offline, false) : bladSerwera('', false, false));
       return;
@@ -201,6 +228,8 @@ export class SterownikGlosu {
     if (this.zegarOczekiwania) clearTimeout(this.zegarOczekiwania);
     this.nagrywarka?.anuluj();
     this.nagrywarka = null;
+    this.sterowanieRozpoznania?.abort(); // przerwij trwającą wysyłkę nagrania (voice.stt)
+    this.sterowanieRozpoznania = null;
     this.przerwijOdczyt();
     if (this.stan !== 'bezczynny') this.ustaw('bezczynny');
   }

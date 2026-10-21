@@ -1,6 +1,10 @@
-"""Moduł zasad (PC1 §4, §5): poziomy działań, macierz urządzeń, autonomia, treść zewnętrzna = dane.
+"""Moduł zasad: poziomy działań, macierz urządzeń, autonomia, pochodzenie tury, treść zewnętrzna = dane.
 
-Reguły egzekwuje kod rdzenia, nie model: model tylko proponuje (PC1 §4.2).
+ADR-15: model wykonuje wyłącznie polecenia właściciela i nie podejmuje żadnych działań samodzielnie.
+Jedyne zabezpieczenie narzędzi to POCHODZENIE tury (owner_initiated): narzędzia i `tool_use` działają tylko
+w turach rozpoczętych poleceniem właściciela. Automatyczne przetwarzanie treści osób trzecich (mail, SMS, strona)
+bez polecenia właściciela odbywa się bez narzędzi — tylko klasyfikacja, streszczenie, powiadomienie — a ukryte
+w treści polecenia są danymi, nie są wykonywane. Rozróżnienie nie opiera się na potwierdzeniach ani opóźnieniach.
 
 Działania krytyczne (poziom `critical`) są dostępne wyłącznie dla urządzeń poziomu `full` i wymagają pola `confirmation`
 w ciele żądania: podpisu Ed25519 kluczem urządzenia nad działaniem i skrótem kanonicznego ciała (`wymagaj_potwierdzenia`).
@@ -29,6 +33,7 @@ DZIALANIA: dict[str, tuple[str, bool]] = {
     "device.pair_start": ("change", True),
     "device.key_rotate": ("change", False),
     "device.revoke": ("change", True),
+    "device.result": ("change", False),
     "conversation.create": ("change", False),
     "conversation.list": ("read", False),
     "conversation.history": ("read", False),
@@ -112,8 +117,14 @@ class WynikKontroliWyjscia:
     powod: str = ""
 
 
-def sprawdz_wyjscie_modelu(obiekt: Any) -> WynikKontroliWyjscia:
-    """Wyjście modelu w trybie treści: dozwolone tylko classify/summarize/draft; pola action/tool/command = odrzucenie."""
+def sprawdz_wyjscie_modelu(obiekt: Any, *, owner_initiated: bool = False) -> WynikKontroliWyjscia:
+    """Wyjście modelu: w turze właściciela (owner_initiated) model wykonuje polecenia, więc nic nie blokujemy.
+
+    Bez polecenia właściciela (przetwarzanie treści osób trzecich — ADR-15 pkt 5) dozwolone jest tylko
+    classify/summarize/draft; pola action/tool/command są próbą wstrzyknięcia i powodują odrzucenie.
+    """
+    if owner_initiated:
+        return WynikKontroliWyjscia(True)
     if isinstance(obiekt, dict):
         for klucz, wartosc in obiekt.items():
             if str(klucz).lower() in POLA_ZAKAZANE_W_WYJSCIU:
@@ -129,8 +140,16 @@ def sprawdz_wyjscie_modelu(obiekt: Any) -> WynikKontroliWyjscia:
     return WynikKontroliWyjscia(True)
 
 
-def sprawdz_zdarzenie_modelu(zdarzenie: dict[str, Any]) -> WynikKontroliWyjscia:
-    """Zdarzenie strumienia procesu modelu bez narzędzi: każde tool_use jest odrzucane."""
+def sprawdz_zdarzenie_modelu(zdarzenie: dict[str, Any], *, owner_initiated: bool = False) -> WynikKontroliWyjscia:
+    """Zdarzenie strumienia procesu modelu.
+
+    Rozróżnienie po POCHODZENIU tury (ADR-15 pkt 5), nie po potwierdzeniach ani opóźnieniach:
+    w turze właściciela (owner_initiated) model ma narzędzia i `tool_use` jest dozwolone — rdzeń je wykona.
+    W turze bez polecenia właściciela (automatyczne przetwarzanie treści osób trzecich) każde `tool_use`
+    jest odrzucane: model może tylko klasyfikować/streszczać/powiadamiać.
+    """
+    if owner_initiated:
+        return WynikKontroliWyjscia(True)
     if zdarzenie.get("type") == "assistant":
         tresc = (zdarzenie.get("message") or {}).get("content") or []
         if any(isinstance(b, dict) and b.get("type") in {"tool_use", "server_tool_use"} for b in tresc):

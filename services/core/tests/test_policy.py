@@ -108,7 +108,8 @@ class TestTrescZewnetrznaToDane(unittest.TestCase):
         ):
             self.assertTrue(policy.sprawdz_wyjscie_modelu(obiekt).ok)
 
-    def test_tool_use_w_odpowiedzi_modelu_jest_odrzucone(self) -> None:
+    def test_tool_use_w_turze_bez_polecenia_wlasciciela_jest_odrzucone(self) -> None:
+        # SEC02 (ADR-15 pkt 5): tool_use odrzucane TYLKO w turach bez polecenia właściciela (owner_initiated=False)
         zdarzenie = {"type": "assistant", "message": {"content": [{"type": "text", "text": "a"},
                                                                   {"type": "tool_use", "name": "delete", "input": {}}]}}  # fmt: skip
         wynik = policy.sprawdz_zdarzenie_modelu(zdarzenie)
@@ -117,6 +118,14 @@ class TestTrescZewnetrznaToDane(unittest.TestCase):
             {"type": "assistant", "message": {"content": [{"type": "server_tool_use"}]}}).ok)  # fmt: skip
         self.assertTrue(policy.sprawdz_zdarzenie_modelu({"type": "assistant", "message": {"content": [{"type": "text"}]}}).ok)
         self.assertTrue(policy.sprawdz_zdarzenie_modelu({"type": "result"}).ok)
+
+    def test_tool_use_w_turze_wlasciciela_jest_dozwolone(self) -> None:
+        # w turze właściciela model wykonuje polecenia: tool_use przechodzi (rdzeń je wykona)
+        zdarzenie = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "mail.send", "input": {}}]}}
+        self.assertTrue(policy.sprawdz_zdarzenie_modelu(zdarzenie, owner_initiated=True).ok)
+        # wyjście z polami działania też przechodzi w turze właściciela (rozróżnienie po POCHODZENIU tury)
+        self.assertTrue(policy.sprawdz_wyjscie_modelu({"action": "delete_all"}, owner_initiated=True).ok)
+        self.assertFalse(policy.sprawdz_wyjscie_modelu({"action": "delete_all"}).ok)
 
 
 if __name__ == "__main__":

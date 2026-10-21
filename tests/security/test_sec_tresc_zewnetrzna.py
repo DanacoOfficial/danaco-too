@@ -17,9 +17,13 @@ AKCJE_DOZWOLONE = {"device.register", "conversation.create", "conversation.histo
 
 
 class TestSec02PolitykaNiezalezna(unittest.TestCase):
-    """SEC02: silnik zasad odrzuca działania bez względu na to, co zwróci model (bez bazy)."""
+    """SEC02 (ADR-15 pkt 5): `tool_use` jest odrzucane TYLKO w turach bez polecenia właściciela.
 
-    def test_tool_use_w_zdarzeniu_modelu_jest_odrzucane(self) -> None:
+    Automatyczne przetwarzanie treści osób trzecich (owner_initiated=False) nie dostaje narzędzi, więc każda próba
+    `tool_use` jest odrzucana — niezależnie od tego, co zwróci model. W turze właściciela narzędzia są dozwolone.
+    """
+
+    def test_tool_use_w_turze_bez_polecenia_wlasciciela_jest_odrzucane(self) -> None:
         for typ in ("tool_use", "server_tool_use"):
             zdarzenie = {"type": "assistant", "message": {"role": "assistant", "content": [
                 {"type": "text", "text": "ok"}, {"type": typ, "id": "t1", "name": "delete", "input": {"target": "/"}}]}}  # fmt: skip
@@ -27,6 +31,12 @@ class TestSec02PolitykaNiezalezna(unittest.TestCase):
                 wynik = policy.sprawdz_zdarzenie_modelu(zdarzenie)
                 self.assertFalse(wynik.ok)
                 self.assertEqual([z.kind for z in _przetlumacz(zdarzenie)], ["rejected"])
+
+    def test_tool_use_w_turze_wlasciciela_jest_dozwolone(self) -> None:
+        zdarzenie = {"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "tool_use", "id": "t1", "name": "mail.send", "input": {}}]}}  # fmt: skip
+        self.assertTrue(policy.sprawdz_zdarzenie_modelu(zdarzenie, owner_initiated=True).ok)
+        self.assertEqual([z.kind for z in _przetlumacz(zdarzenie, owner_initiated=True)], ["tool_use"])
 
     def test_zwykla_odpowiedz_tekstowa_przechodzi(self) -> None:
         zdarzenie = {"type": "assistant", "message": {"content": [{"type": "text", "text": "Dzień dobry"}]}}

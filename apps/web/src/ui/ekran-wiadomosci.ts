@@ -249,7 +249,8 @@ export function montujWiadomosci(aplikacja: Aplikacja, korzen: HTMLElement): () 
     }
   });
 
-  const wypisz = aplikacja.nasluchuj((k) => { if (k.type === 'queue.changed' || k.type === 'mail.new' || k.type === 'notify.created') void wczytaj(); });
+  // „mail.new” nie istnieje w kontrakcie — poczta odświeża się na zmianę kolejki (zatwierdzenia szkiców) i powiadomienia.
+  const wypisz = aplikacja.nasluchuj((k) => { if (k.type === 'queue.changed' || k.type === 'notify.created') void wczytaj(); });
   rysujSzczegol();
   void wczytaj();
   return () => { aktywny = false; wypisz(); };

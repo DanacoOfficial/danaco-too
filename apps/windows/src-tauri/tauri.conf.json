@@ -37,13 +37,15 @@
     "category": "Productivity",
     "shortDescription": "Danaco Too — asystent Danaco Official na Windows",
     "longDescription": "Danaco Too na Windows: rozmowa z asystentem, pamięć, kontekst, wiadomości i decyzje; zasobnik, skróty globalne, powiadomienia i autostart. Klucz urządzenia w Menedżerze poświadczeń Windows.",
+    "resources": ["installer/hooks.nsh", "installer/host-natywny.json", "installer/rozszerzenie/**"],
     "windows": {
       "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
       "nsis": {
         "installMode": "currentUser",
         "languages": ["Polish"],
         "displayLanguageSelector": false,
-        "startMenuFolder": "Danaco"
+        "startMenuFolder": "Danaco",
+        "installerHooks": "installer/hooks.nsh"
       },
       "wix": {
         "language": "pl-PL"

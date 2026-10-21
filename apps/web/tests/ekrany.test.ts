@@ -75,6 +75,17 @@ test('dziennik: filtry „Do cofnięcia” i „Błędy”, nazwy czynności i e
   assert.equal(csv[2], '"2","2026-10-14T09:12:00Z","device:a","chat.message","change","error:E_FORBIDDEN"');
 });
 
+test('dziennik: eksport CSV chroni przed wstrzyknięciem formuł (prefiks apostrofu dla = + - @)', () => {
+  const wpis = (action: string, actor: string): AuditEntry => ({ id: 9, ts: '2026-10-14T09:00:00Z', actor, plane: 'command', action, level: 'change', result: 'ok', undoable: false });
+  const wiersz = (w: AuditEntry): string => csvDziennika([w]).split('\n')[1]!;
+  assert.equal(wiersz(wpis('=HYPERLINK("http://zly")', 'a')), '"9","2026-10-14T09:00:00Z","a","\'=HYPERLINK(""http://zly"")","change","ok"');
+  assert.equal(wiersz(wpis('+1', 'a')), '"9","2026-10-14T09:00:00Z","a","\'+1","change","ok"');
+  assert.equal(wiersz(wpis('-2', 'a')), '"9","2026-10-14T09:00:00Z","a","\'-2","change","ok"');
+  assert.equal(wiersz(wpis('@cmd', 'a')), '"9","2026-10-14T09:00:00Z","a","\'@cmd","change","ok"');
+  // Zwykła wartość bez znaku formuły pozostaje nietknięta.
+  assert.equal(wiersz(wpis('chat.message', 'device:a')), '"9","2026-10-14T09:00:00Z","device:a","chat.message","change","ok"');
+});
+
 test('pamięć: filtr rodzaju, nazwy rodzajów, skrócony tytuł wpisu', () => {
   const w = (kind: MemoryItem['kind'], text: string): MemoryItem => ({ id: text, kind, text, source: 's', confidence: 1, createdAt: 't' });
   const lista = [w('short_term', 'a'), w('long_term', 'b'), w('process', 'c')];

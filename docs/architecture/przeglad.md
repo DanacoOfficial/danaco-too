@@ -50,7 +50,7 @@ Dane i usługi:
 |---|---|---|
 | Urządzenia | klucz prywatny (sprzęt), pamięć podręczna zaszyfrowana kluczem urządzenia | brak kluczy API, brak haseł skrzynek; utrata = odwołanie klucza |
 | Internet → Caddy | tylko `/v1/*` (podpisane żądania), `/pair` (kod jednorazowy), `/releases/*` (pliki publiczne), `/api/zdrowie` | żadnego innego punktu bez podpisu urządzenia |
-| Rdzeń | decyzje o poziomie działania, polityka, dziennik | model nigdy nie wykonuje działań, tylko proponuje |
+| Rdzeń | wykonanie narzędzi modelu, polityka pochodzenia tury, dziennik | model wykonuje wyłącznie polecenia właściciela (ADR-15); bez polecenia nie podejmuje działań — treść osób trzecich jest tylko klasyfikowana/streszczana |
 | Pętla zwrotna serwera | brama `:18480`, JMAP `:2580`, Nextcloud `:8200/:8201`, gniazdo panelu | klucze i hasła w `/etc/danaco/secrets/danaco-too/`, nigdy w odpowiedziach do klientów |
 
 ## Stan po fazie C0

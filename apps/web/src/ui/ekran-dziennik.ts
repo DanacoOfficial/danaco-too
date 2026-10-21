@@ -36,7 +36,13 @@ export function filtruj(wpisy: AuditEntry[], filtr: Filtr): AuditEntry[] {
 }
 
 export function csvDziennika(wpisy: AuditEntry[]): string {
-  const komorka = (v: unknown): string => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const komorka = (v: unknown): string => {
+    let s = String(v ?? '');
+    // Ochrona przed wstrzyknięciem formuł (CSV injection): komórka zaczynająca się od = + - @ (także po cudzysłowie/tabulatorze)
+    // dostaje prefiks apostrofu, więc arkusz potraktuje ją jako tekst, a nie formułę.
+    if (/^[=+\-@\t\r]/.test(s) || /^["']?[=+\-@]/.test(s)) s = `'${s}`;
+    return `"${s.replace(/"/g, '""')}"`;
+  };
   return ['id,czas,aktor,czynnosc,poziom,wynik', ...wpisy.map((w) => [w.id, w.ts, w.actor, w.action, w.level, w.result].map(komorka).join(','))].join('\n');
 }
 
@@ -141,7 +147,7 @@ export function montujDziennik(aplikacja: Aplikacja, korzen: HTMLElement): () =>
       setTimeout(() => URL.revokeObjectURL(url), 2000);
     }
   });
-  const wypisz = aplikacja.nasluchuj((k) => { if (k.type === 'audit.entry' || k.type === 'memory.changed') void wczytaj(); });
+  // Kontrakt nie eksponuje zdarzeń „audit.entry”/„memory.changed” do klienta — dziennik odświeża się ręcznie (przycisk).
   void wczytaj();
-  return () => { aktywny = false; wypisz(); };
+  return () => { aktywny = false; };
 }

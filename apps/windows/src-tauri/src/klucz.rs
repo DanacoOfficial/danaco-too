@@ -72,10 +72,19 @@ impl Magazyn for MenedzerPoswiadczen {
         }
         let wynik = unsafe {
             let c = &*wsk;
-            let bajty = std::slice::from_raw_parts(c.CredentialBlob, c.CredentialBlobSize as usize).to_vec();
+            // Puste albo bez wskaźnika poświadczenie: `from_raw_parts` z null/len=0 jest UB, więc traktujemy je jak brak.
+            let bajty = if c.CredentialBlob.is_null() || c.CredentialBlobSize == 0 {
+                Vec::new()
+            } else {
+                std::slice::from_raw_parts(c.CredentialBlob, c.CredentialBlobSize as usize).to_vec()
+            };
             CredFree(wsk as _);
             bajty
         };
+        if wynik.is_empty() {
+            // Poświadczenie istnieje, ale jest puste — tak samo bezużyteczne jak jego brak (parowanie od nowa).
+            return Ok(None);
+        }
         String::from_utf8(wynik).map(Some).map_err(|_| "Menedżer poświadczeń: uszkodzone poświadczenie".to_string())
     }
 
@@ -163,14 +172,20 @@ impl Zgoda for ZgodaAtrapa {
 #[cfg(windows)]
 pub struct ZgodaWindows {
     okno: std::sync::atomic::AtomicIsize,
-    /// 0 = nie sprawdzono, 1 = Hello dostępne, 2 = niedostępne.
+    /// 0 = nie sprawdzono, 1 = Hello dostępne, 2 = trwale niedostępne (tylko wynik `CheckAvailabilityAsync`).
     dostepnosc: std::sync::atomic::AtomicU8,
+    /// Serializuje wywołania zgody: WinRT i `MessageBoxW` nie mogą biec równolegle z dwóch wątków (np. dwa polecenia naraz).
+    brama: Mutex<()>,
 }
 
 #[cfg(windows)]
 impl Default for ZgodaWindows {
     fn default() -> Self {
-        Self { okno: std::sync::atomic::AtomicIsize::new(0), dostepnosc: std::sync::atomic::AtomicU8::new(0) }
+        Self {
+            okno: std::sync::atomic::AtomicIsize::new(0),
+            dostepnosc: std::sync::atomic::AtomicU8::new(0),
+            brama: Mutex::new(()),
+        }
     }
 }
 
@@ -232,12 +247,15 @@ impl Zgoda for ZgodaWindows {
         }
     }
     fn potwierdz(&self, powod: &str) -> bool {
+        // Jedna operacja zgody naraz (WinRT UserConsentVerifier i MessageBoxW nie są reentrantne).
+        let _bramka = self.brama.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if self.hello_dostepne() {
             match self.hello(powod) {
                 Ok(wynik) => return wynik,
                 Err(_) => {
-                    // Hello zgłosiło dostępność, ale wywołanie się nie powiodło (np. urządzenie zajęte) — jawne okno.
-                    self.dostepnosc.store(2, std::sync::atomic::Ordering::Relaxed);
+                    // Hello zgłosiło dostępność, ale to konkretne wywołanie się nie powiodło (np. czujnik chwilowo zajęty).
+                    // NIE zapamiętujemy niedostępności na stałe — to degradowałoby wszystkie kolejne potwierdzenia do okna
+                    // Tak/Nie (poziom device_password zamiast biometric). Awaryjne okno dotyczy tylko tego jednego wywołania.
                 }
             }
         }
@@ -365,19 +383,30 @@ impl SkladKlucza {
         }))
     }
 
-    /// Wczytuje klucz albo tworzy nowy (pierwsze parowanie) i zapisuje go w magazynie.
+    /// Wczytuje klucz albo tworzy nowy (pierwsze parowanie) i zapisuje go w magazynie. Cały cykl „sprawdź → wygeneruj →
+    /// zapisz” biegnie pod jednym zamkiem `pamiec`, więc dwa równoległe wywołania nie wygenerują dwóch różnych kluczy
+    /// (drugie zobaczyłoby klucz zapisany przez pierwsze dopiero po zwolnieniu zamka).
     pub fn pobierz_lub_utworz(&self) -> Result<SigningKey, String> {
-        if let Some(z) = self.zapis()? {
-            return klucz_z(&z);
+        let mut pamiec = self.pamiec.lock().unwrap();
+        if pamiec.is_none() {
+            if let Some(tekst) = self.magazyn.wczytaj()? {
+                *pamiec = Some(serde_json::from_str(&tekst).map_err(|_| "uszkodzone poświadczenie urządzenia".to_string())?);
+            }
+        }
+        if let Some(z) = pamiec.as_ref() {
+            return klucz_z(z);
         }
         let klucz = SigningKey::generate(&mut OsRng);
-        self.utrwal(Zapis {
+        let zapis = Zapis {
             klucz: podpis::base64(&klucz.to_bytes()),
             device_id: None,
             nazwa: None,
             poziom: None,
             utworzono: teraz_iso(),
-        })?;
+        };
+        let tekst = serde_json::to_string(&zapis).map_err(|e| e.to_string())?;
+        self.magazyn.zapisz(&tekst)?;
+        *pamiec = Some(zapis);
         Ok(klucz)
     }
 
@@ -459,6 +488,21 @@ mod testy {
         b.usun().unwrap();
         assert!(!b.istnieje());
         assert_eq!(magazyn.wczytaj().unwrap(), None);
+    }
+
+    #[test]
+    fn pobierz_lub_utworz_jest_atomowe_przy_rownoleglych_wywolaniach() {
+        // Dwa wątki na tym samym składzie wołają pobierz_lub_utworz naraz — mają dostać ten sam klucz (jedno utworzenie),
+        // nie dwa różne. Powtarzamy, bo wyścig jest probabilistyczny.
+        use std::sync::Arc;
+        for _ in 0..50 {
+            let sklad = Arc::new(SkladKlucza::nowy(Box::new(MagazynPamieciowy::default())));
+            let a = Arc::clone(&sklad);
+            let b = Arc::clone(&sklad);
+            let ha = std::thread::spawn(move || a.publiczny_b64().unwrap());
+            let hb = std::thread::spawn(move || b.publiczny_b64().unwrap());
+            assert_eq!(ha.join().unwrap(), hb.join().unwrap(), "oba wątki muszą widzieć ten sam klucz");
+        }
     }
 
     #[test]

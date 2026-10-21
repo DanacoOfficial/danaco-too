@@ -19,10 +19,10 @@ import pl.danaco.too.client.CallMissed
 import pl.danaco.too.client.CoreEvent
 import pl.danaco.too.client.DeviceCodec
 import pl.danaco.too.client.DeviceCommand
-import pl.danaco.too.client.SmsReceived
 import pl.danaco.too.client.SmsSend
 import pl.danaco.too.client.SmsSendResult as CoreSmsResult
 import pl.danaco.too.contract.Envelope
+import pl.danaco.too.contract.PhoneEventIn
 import pl.danaco.too.domain.AppSettings
 import pl.danaco.too.domain.CoreRepository
 import pl.danaco.too.messaging.OutState
@@ -40,6 +40,15 @@ import pl.danaco.too.voice.VoiceController
 import pl.danaco.too.calls.MissedCallTracker.Companion.reminderText
 
 /**
+ * Wysyłka zdarzeń telefonu do rdzenia przez `POST /api/telefon/zdarzenia` (phone.event w kontrakcie).
+ * Zastępuje nieistniejące koperty sms.received/call.missed. Implementacja w AppContainer korzysta z
+ * uwierzytelnionego [pl.danaco.too.core.CoreApi].
+ */
+fun interface PhoneEventSink {
+    suspend fun post(events: List<PhoneEventIn>): Boolean
+}
+
+/**
  * Spina zdarzenia urządzenia z rdzeniem: głos (STT/TTS po stronie rdzenia), SMS (kolejka z opóźnieniem według
  * poziomu autonomii), nieodebrane połączenia i dziennik działań. Czysta logika JVM — zależności platformowe
  * wchodzą przez interfejsy.
@@ -55,13 +64,16 @@ class DeviceCoordinator(
     private val notifier: DeviceNotifier,
     private val speaker: LocalSpeaker,
     private val settings: () -> AppSettings,
+    /** Zgłaszanie zdarzeń telefonu do rdzenia przez HTTP (phone.event). Domyślnie no-op (np. tryb atrapy). */
+    private val phoneEvents: PhoneEventSink = PhoneEventSink { true },
     private val clock: () -> Long = System::currentTimeMillis,
     private val localTime: () -> LocalTime = { LocalTime.now() },
 ) {
     private val outbound = Channel<Envelope>(Channel.UNLIMITED)
     private val kick = Channel<Unit>(Channel.CONFLATED)
     private val tracker = MissedCallTracker()
-    private val reminders = HashMap<String, Job>()
+    // Dostęp z wielu korutyn (snooze, zaplanowanie, pumpLoop) — mapa współbieżna zamiast HashMap.
+    private val reminders = java.util.concurrent.ConcurrentHashMap<String, Job>()
     private var started = false
 
     val voice: VoiceController = VoiceController(sessionId, { outbound.trySend(it) }, sink)
@@ -166,16 +178,14 @@ class DeviceCoordinator(
     fun onSmsReceived(from: String, body: String, receivedAtMs: Long) {
         val sensitive = SensitiveSmsFilter.isSensitive(body)
         val id = UUID.randomUUID().toString()
-        send(
-            DeviceCodec.smsReceived(
-                sessionId,
-                SmsReceived(
-                    id = id,
-                    from = from,
-                    body = if (sensitive) "" else body,
-                    receivedAt = Instant.ofEpochMilli(receivedAtMs).toString(),
-                    filtered = sensitive,
-                ),
+        // phone.event: kody jednorazowe i hasła nie opuszczają telefonu (treść pusta, gdy filtr je wykrył).
+        postPhoneEvent(
+            PhoneEventIn(
+                externalId = id,
+                kind = "sms",
+                peer = from,
+                text = if (sensitive) null else body,
+                occurredAt = Instant.ofEpochMilli(receivedAtMs).toString(),
             ),
         )
         log.record(
@@ -190,7 +200,15 @@ class DeviceCoordinator(
     fun onMissedCall(record: MissedCallRecord) {
         val call = tracker.record(record) { Instant.ofEpochMilli(it).toString() }
         val s = settings()
-        send(DeviceCodec.callMissed(sessionId, call))
+        postPhoneEvent(
+            PhoneEventIn(
+                externalId = call.id,
+                kind = "missed_call",
+                peer = call.number,
+                peerName = call.contactName,
+                occurredAt = call.at,
+            ),
+        )
         log.record(ActionKind.CALL, "Nieodebrane połączenie: ${call.contactName ?: call.number}", "Próby: ${call.attempts}")
         notifier.missedCall(call, s.missedCallReminderMinutes, delivery(NotificationClass.URGENT))
         scheduleReminder(call, s.missedCallReminderMinutes)
@@ -235,6 +253,14 @@ class DeviceCoordinator(
 
     private fun send(envelope: Envelope) {
         outbound.trySend(envelope)
+    }
+
+    /** Wysyła zdarzenie telefonu do rdzenia (phone.event) w tle; błąd trafia do dziennika, bez wywracania. */
+    private fun postPhoneEvent(event: PhoneEventIn) {
+        scope.launch {
+            val ok = runCatching { phoneEvents.post(listOf(event)) }.getOrDefault(false)
+            if (!ok) log.record(ActionKind.SYSTEM, "Nie zgłoszono zdarzenia telefonu (${event.kind})", result = ActionResult.FAILED)
+        }
     }
 
     /** Jedna iteracja pętli kolejki (testy wywołują bez czekania). */

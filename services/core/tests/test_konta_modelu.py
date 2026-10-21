@@ -27,7 +27,7 @@ class BramaTestowa:
         self.wywolania = 0
         self.zamkniete = 0
 
-    def run(self, *, conversation_id: str, prompt: str, resume_session: str | None):
+    def run(self, *, conversation_id: str, prompt: str, resume_session: str | None, owner_initiated: bool = False):
         self.wywolania += 1
         scenariusz = self.proby.pop(0)
         test = self

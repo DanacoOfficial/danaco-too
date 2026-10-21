@@ -53,7 +53,7 @@ private val groups = listOf(
     PermissionGroup("mikrofon", R.string.perm_microphone, R.string.perm_microphone_why, listOf(Manifest.permission.RECORD_AUDIO)),
     PermissionGroup("sms", R.string.perm_sms, R.string.perm_sms_why, listOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.SEND_SMS)),
     PermissionGroup("polaczenia", R.string.perm_calls, R.string.perm_calls_why, listOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG)),
-    PermissionGroup("kontakty", R.string.perm_contacts, R.string.perm_contacts_why, listOf(Manifest.permission.READ_CONTACTS)),
+    // Grupa „kontakty” usunięta razem z uprawnieniem READ_CONTACTS (nazwa rozmówcy pochodzi z CallLog.CACHED_NAME).
 )
 
 /** Uprawnienia z wyjaśnieniem przed prośbą oraz klucz urządzenia (Keystore/StrongBox) i próba potwierdzenia biometrią. */

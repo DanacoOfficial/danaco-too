@@ -36,7 +36,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,7 +72,6 @@ fun ConversationScreen(session: TooSession, focusInput: Boolean, onHistory: () -
     val recent by session.recent.collectAsStateWithLifecycle()
     val link by session.link.collectAsStateWithLifecycle()
     var input by rememberSaveable { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
     val focus = remember { FocusRequester() }
     val title = recent.firstOrNull { it.conversationId == state.conversationId }?.title
@@ -87,7 +85,7 @@ fun ConversationScreen(session: TooSession, focusInput: Boolean, onHistory: () -
     fun send(text: String) {
         if (text.isBlank()) return
         input = ""
-        scope.launch { session.send(text) }
+        session.submit(text)
     }
 
     Column(Modifier.fillMaxSize().background(c.tlo)) {
@@ -135,7 +133,7 @@ fun ConversationScreen(session: TooSession, focusInput: Boolean, onHistory: () -
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(state.bubbles, key = { it.id }) { bubble ->
-                    BubbleView(bubble) { scope.launch { session.retry(bubble.id) } }
+                    BubbleView(bubble) { session.submitRetry(bubble.id) }
                 }
             }
         }

@@ -73,7 +73,15 @@ class EventChannel(
     private val api: CoreApi,
     private val scope: CoroutineScope,
     private val onRejected: (DeviceRejectedException) -> Unit,
+    /**
+     * Odmowa podpisu (4401/401) — NIE kasuje identyczności (CLI-01). Dostaje narastający licznik odmów od
+     * ostatniego `stream.ready` i informację, czy zegar został już skorygowany z nagłówka Date. Wywołujący decyduje
+     * (dopiero po ≥3 odmowach ze skorygowanym zegarem), czy zaproponować ponowne parowanie.
+     */
+    private val onRefused: (count: Int, clockCorrected: Boolean) -> Unit = { _, _ -> },
 ) {
+    /** Kolejne odmowy podpisu od ostatniego udanego uwierzytelnienia. */
+    private val refusals = java.util.concurrent.atomic.AtomicInteger(0)
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; explicitNulls = false }
     private val streamHttp: OkHttpClient = api.http.newBuilder()
         .readTimeout(INACTIVITY_MS, TimeUnit.MILLISECONDS)
@@ -188,6 +196,7 @@ class EventChannel(
                     "system.heartbeat" -> return
                     "stream.ready" -> if (!ready) {
                         ready = true
+                        refusals.set(0)
                         _state.value = LinkState.Online(Transport.WebSocket)
                         onReady()
                     }
@@ -205,11 +214,10 @@ class EventChannel(
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = finish(0)
 
             private fun finish(code: Int) {
-                val rejected = when (code) {
-                    CLOSE_REVOKED -> DeviceRejectedException(true)
-                    CLOSE_UNAUTHORIZED -> if (!ready) DeviceRejectedException(false) else null
-                    else -> null
-                }
+                // Tylko odwołanie (4403) kasuje identyczność. 4401 (zła/odrzucona odpowiedź na wyzwanie) to odmowa:
+                // liczymy ją i ponawiamy — pojedyncze 4401 NIE kasuje tożsamości (CLI-01).
+                val rejected = if (code == CLOSE_REVOKED) DeviceRejectedException(true) else null
+                if (code == CLOSE_UNAUTHORIZED && !ready) onRefused(refusals.incrementAndGet(), api.clockCorrected)
                 done.complete(WsResult(ready, rejected))
             }
         })
@@ -242,8 +250,10 @@ class EventChannel(
         call.execute().use { response ->
             if (!response.isSuccessful) {
                 val error = api.errorOf(response.code, response.body?.string().orEmpty())
+                // Odwołanie (403 + E_DEVICE_REVOKED) kasuje identyczność; 401 to tylko odmowa podpisu (CLI-01) —
+                // liczymy ją i ponawiamy przez backoff, bez kasowania tożsamości.
                 if (error.code == "E_DEVICE_REVOKED") throw DeviceRejectedException(true)
-                if (response.code == 401) throw DeviceRejectedException(false)
+                if (response.code == 401) onRefused(refusals.incrementAndGet(), api.clockCorrected)
                 throw error
             }
             val source = response.body?.source() ?: return@use

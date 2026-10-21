@@ -49,7 +49,7 @@ class BramaAtrapa:
         self.zdarzenia = zdarzenia
         self.prompty: list[str] = []
 
-    async def run(self, *, conversation_id: str, prompt: str, resume_session: str | None):
+    async def run(self, *, conversation_id: str, prompt: str, resume_session: str | None, owner_initiated: bool = False):
         self.prompty.append(prompt)
         for z in self.zdarzenia:
             yield z

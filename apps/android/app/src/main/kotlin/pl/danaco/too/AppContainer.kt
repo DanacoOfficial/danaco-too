@@ -8,6 +8,7 @@ import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import pl.danaco.too.asystent.GlosnikAndroid
 import pl.danaco.too.asystent.MagazynAsystenta
 import pl.danaco.too.asystent.MikrofonAndroid
@@ -29,7 +30,9 @@ import pl.danaco.too.data.SharedPrefsSettingsStore
 import pl.danaco.too.data.SwitchableCoreRepository
 import pl.danaco.too.data.TransportCoreRepository
 import pl.danaco.too.device.AndroidDeviceKeyStore
+import pl.danaco.too.device.AndroidDeviceToolkit
 import pl.danaco.too.device.AndroidSmsGateway
+import pl.danaco.too.device.DeviceActionExecutor
 import pl.danaco.too.device.DeviceCoordinator
 import pl.danaco.too.device.DeviceKeyStore
 import pl.danaco.too.device.FileActionLogStore
@@ -56,11 +59,31 @@ class AppContainer(context: Context) {
      * Sesja wobec prawdziwego rdzenia (parowanie Ed25519, `/api/…`, WebSocket `/ws` z zapasem SSE) — rozmowa, Dzień,
      * Pamięć, Dostępy, powiadomienia i widżet.
      */
+    /** Współdzielona tożsamość urządzenia (klucz Ed25519 + rejestracja) — używana przez sesję i transport urządzeń. */
+    private val identity = IdentityStore(appContext.getSharedPreferences("tozsamosc", Context.MODE_PRIVATE), KeystoreSeedWrapper())
+
     val session: TooSession = TooSession(
-        identity = IdentityStore(appContext.getSharedPreferences("tozsamosc", Context.MODE_PRIVATE), KeystoreSeedWrapper()),
+        identity = identity,
         prefs = appContext.getSharedPreferences("sesja", Context.MODE_PRIVATE),
         scope = scope,
     ).also { it.observer = CoreNotifier(appContext) }
+
+    /**
+     * Uwierzytelnienie gniazda urządzeń wyzwaniem `auth.challenge` (ADR-12) — ten sam podpis co EventChannel/CoreApi
+     * (NIE HandshakeAuth.None). Zwraca null, gdy urządzenie nie jest sparowane.
+     */
+    private val challengeAuth = pl.danaco.too.client.WsChallengeAuth { nonce ->
+        val device = session.device.value ?: return@WsChallengeAuth null
+        pl.danaco.too.client.WsSignature(
+            deviceId = device.deviceId,
+            signatureBase64 = identity.key().signBase64(pl.danaco.too.core.Signing.challengeText(nonce, device.deviceId)),
+        )
+    }
+
+    /** Zgłaszanie zdarzeń telefonu do rdzenia (phone.event) przez uwierzytelniony CoreApi sesji. */
+    private val phoneEventSink = pl.danaco.too.device.PhoneEventSink { events ->
+        runCatching { session.core.phoneEvents(events) }.isSuccess
+    }
 
     /**
      * Funkcje telefonu (głos w trybie samochodowym, SMS, połączenia) używają osobnego protokołu zdarzeń urządzenia,
@@ -68,7 +91,8 @@ class AppContainer(context: Context) {
      */
     val settings: SettingsStore = SharedPrefsSettingsStore(
         prefs = appContext.getSharedPreferences("ustawienia", Context.MODE_PRIVATE),
-        defaultUseMockCore = true,
+        // ADR-15/zad.1: domyślnie prawdziwy rdzeń (atrapa tylko po jawnym włączeniu w ustawieniach).
+        defaultUseMockCore = false,
     )
 
     /** Identyfikator sesji połączenia — nowy przy każdym uruchomieniu procesu. */
@@ -82,7 +106,16 @@ class AppContainer(context: Context) {
                 scope = scope,
                 connector = OkHttpSocketConnector(),
                 baseUrl = { current.coreUrl },
+                challengeAuth = challengeAuth,
             )
+            // Odwołanie urządzenia wykryte na gnieździe urządzeń → skasuj tożsamość (jak w sesji).
+            scope.launch {
+                transport.rejections.collect { rejection ->
+                    if (rejection.revoked) {
+                        session.forget("To urządzenie zostało odwołane przez Danaco Official. Sparuj je ponownie nowym kodem.")
+                    }
+                }
+            }
             TransportCoreRepository(
                 transport = transport,
                 sessionId = sessionId,
@@ -110,7 +143,22 @@ class AppContainer(context: Context) {
         notifier = AndroidDeviceNotifier(appContext),
         speaker = AndroidLocalSpeaker(appContext),
         settings = { settings.settings.value },
+        phoneEvents = phoneEventSink,
     )
+
+    /**
+     * Wykonawca narzędzi urządzeń target=android (ADR-15 pkt 2): odbiera device.action z rdzenia (sms.send,
+     * phone.call, ustawienia, aplikacje, usługa dostępności) i odsyła device.action.result. Działa tylko w turach
+     * właściciela (rdzeń tak gwarantuje) i gdy urządzenie jest sparowane.
+     */
+    val deviceActions: DeviceActionExecutor = DeviceActionExecutor(
+        repository = repository,
+        sessionId = sessionId,
+        scope = scope,
+        toolkit = AndroidDeviceToolkit(appContext, smsGateway),
+        log = actionLog,
+        paired = { session.device.value != null },
+    ).also { it.start() }
 
     val capture = AudioRecordCapture(appContext)
     val voiceInput = CoreVoiceInput(coordinator.voice, capture)

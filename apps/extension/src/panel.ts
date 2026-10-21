@@ -16,7 +16,8 @@ import { KLUCZ_OCZEKUJACYCH, odbierzOczekujace, zapiszOczekujace, type Oczekujac
 import { jestOknemOdlaczonym, KLUCZ_OKNA, odlaczPanel, sledzPolozenie } from './lib/okno.ts';
 import { aktywnaKarta, jestFirefox, otworzPanel, przelaczMotyw, wczytajMotyw, zastosujMotyw } from './lib/przegladarka.ts';
 import { BladOdczytu, odczytajKarte, PODPOWIEDZ_GESTU } from './lib/przechwyt.ts';
-import { SterownikRozmowy } from './lib/rozmowa.ts';
+import { SterownikRozmowy, type WykonawcaDzialan } from './lib/rozmowa.ts';
+import { adapterAktywnejKarty } from './lib/adapter-przegladarki.ts';
 import {
   BladRdzenia, proponowanaNazwa, ustawTozsamosc, utworzKlienta, wczytajTozsamosc, wyloguj, zaloguj, type Tozsamosc,
 } from './lib/sesja.ts';
@@ -40,6 +41,9 @@ const OKNO = TEKST.funkcjeUrzadzen.oknoOdlaczone;
 const trybOkna = jestOknemOdlaczonym();
 /** Okno przeglądarki, do którego wraca panel boczny z okna odłączonego (sidePanel.open wymaga identyfikatora w geście). */
 let oknoPrzegladarki: number | undefined;
+/** Okno obsługiwane przez ten panel (do dopasowania zleceń „zapytaj o stronę”): własne okno panelu bocznego albo — w oknie
+ *  odłączonym — okno przeglądarki, które panel obsługuje. Zlecenie z innego okna zostaje dla panelu tamtego okna. */
+let oknoObslugi: number | undefined;
 let propozycja: Propozycja | null = null;
 let bladPropozycji: string | null = null;
 let zalacznik: Propozycja | null = null;
@@ -353,12 +357,22 @@ function ekranRozmowy(t: Tozsamosc): void {
     pole.focus();
   });
 
+  // Wykonawca narzędzi modelu target=browser (ADR-15 pkt 6): działania w aktywnej karcie okna przeglądarki (to samo okno
+  // co odczyt „zapytaj o stronę”). Rozszerzenie działa na kanale SSE (bez WebSocketu klient→rdzeń), więc wynik odsyłamy
+  // trasą HTTP POST /api/urzadzenia/wynik-dzialania — tym samym podpisanym klientem co POST /api/rozmowy.
+  const wykonawca: WykonawcaDzialan = {
+    adapter: adapterAktywnejKarty(oknoPrzegladarki),
+    wyslij: async (wynik) => {
+      if (E2E) (globalThis as Record<string, unknown>)['__tooWynikDzialania'] = wynik;
+      await klient.wyslijWynikDzialania(wynik);
+    },
+  };
   sterownik = new SterownikRozmowy(klient, t, {
     zmiana: () => { rysujStan(); rysujWatek(); },
     blad: toast,
     wylogowano: (powod) => { void wyloguj().then(() => ekranLogowania(powod)); },
     koniecOdpowiedzi: (tekst, powod) => { void glos?.naOdpowiedz(tekst, powod === 'complete'); },
-  });
+  }, undefined, wykonawca);
   glos?.anuluj();
   glos = new SterownikGlosu(klient, t, {
     stan: rysujGlos,
@@ -369,7 +383,7 @@ function ekranRozmowy(t: Tozsamosc): void {
   rysujStan();
   rysujWatek();
   sterownik.start();
-  void odbierzOczekujace().then((z) => { if (z) pokazPropozycje(z); });
+  void odbierzOczekujace(oknoObslugi).then((z) => { if (z) pokazPropozycje(z); });
   void odbierzStartGlosu();
   pole.focus();
 }
@@ -441,7 +455,7 @@ korzen.addEventListener('change', (z) => {
 
 chrome.storage.onChanged.addListener((zmiany, obszar) => {
   if (obszar === 'session' && zmiany[KLUCZ_OCZEKUJACYCH]?.newValue && sterownik) {
-    void odbierzOczekujace().then((z) => { if (z) pokazPropozycje(z); });
+    void odbierzOczekujace(oknoObslugi).then((z) => { if (z) pokazPropozycje(z); });
   }
   if (obszar === 'local' && zmiany['too-motyw']) void wczytajMotyw().then(zastosujMotyw);
   if (obszar === 'session' && zmiany[KLUCZ_STARTU_GLOSU]?.newValue && glos) {
@@ -470,8 +484,12 @@ async function start(): Promise<void> {
     document.title = OKNO.tytulOkna;
     document.documentElement.dataset['tryb'] = 'okno';
     sledzPolozenie();
-    void chrome.windows.getAll({ windowTypes: ['normal'] }).then((w) => { oknoPrzegladarki = (w.find((x) => x.focused) ?? w[0])?.id; }).catch(() => undefined);
+    // Okno odłączone obsługuje zlecenia okna przeglądarki, które mu towarzyszy (nie własnego okna popup).
+    void chrome.windows.getAll({ windowTypes: ['normal'] }).then((w) => { oknoPrzegladarki = (w.find((x) => x.focused) ?? w[0])?.id; oknoObslugi = oknoPrzegladarki; }).catch(() => undefined);
     void chrome.windows.getCurrent().then((w) => { if (w.id !== undefined) return chrome.storage.session.set({ [KLUCZ_OKNA]: w.id }); return undefined; }).catch(() => undefined);
+  } else {
+    // Panel boczny żyje w jednym oknie przeglądarki — obsługuje zlecenia tylko tego okna.
+    void chrome.windows.getCurrent().then((w) => { oknoObslugi = w.id; }).catch(() => undefined);
   }
   document.documentElement.dataset['przegladarka'] = jestFirefox ? 'firefox' : 'chromium';
   const t = await wczytajTozsamosc();

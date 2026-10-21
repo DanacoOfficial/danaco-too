@@ -12,6 +12,12 @@ export interface GniazdoLike {
   onerror: (() => void) | null;
 }
 
+export interface WynikDzialania {
+  ok: boolean;
+  result?: unknown;
+  error?: string;
+}
+
 export interface OpcjeWs {
   url: string;
   podpisz(nonce: string): Promise<{ deviceId: string; signature: string }>;
@@ -21,6 +27,12 @@ export interface OpcjeWs {
   planuj?(f: () => void, ms: number): unknown;
   opoznienie?(proba: number): number;
   naLuke?(): void;
+  /**
+   * Wykonawca narzędzi urządzenia (ADR-15 pkt 1–2). Wywoływany wyłącznie dla kopert `device.action`
+   * na uwierzytelnionym (sparowanym) gnieździe — czyli w turze właściciela, którą rozpoznaje rdzeń.
+   * Zwraca wynik, który sesja odsyła rdzeniowi kopertą `device.action.result`.
+   */
+  wykonajDzialanie?(tool: string, args: unknown): Promise<WynikDzialania>;
   /** Limit czasu od otwarcia gniazda do stream.ready — obejmuje wyzwanie, podpis i odpowiedź (domyślnie 15 s). */
   limitGotowosciMs?: number;
   /** Limit ciszy w kanale; każda ramka, także system.heartbeat, odnawia odliczanie (domyślnie 35 s). */
@@ -42,8 +54,11 @@ export class SesjaWs {
   private ostatnieSeq: number | undefined;
   private proba = 0;
   private zatrzymana = false;
+  /** Gniazdo doszło do stream.ready — dopiero wtedy wolno wykonywać narzędzia urządzenia (sesja właściciela). */
+  private uwierzytelnione = false;
   private zegarGotowosci: ReturnType<typeof setTimeout> | undefined;
   private zegarCiszy: ReturnType<typeof setTimeout> | undefined;
+  private zegarPonowienia: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly o: OpcjeWs) {}
 
@@ -55,8 +70,25 @@ export class SesjaWs {
   stop(): void {
     this.zatrzymana = true;
     this.rozbrojZegary();
-    this.gniazdo?.close();
+    clearTimeout(this.zegarPonowienia);
+    this.zegarPonowienia = undefined;
+    this.zamknijGniazdo();
+  }
+
+  /** Odpina obsługę i zamyka bieżące gniazdo (np. przed ponownym połączeniem albo przy stop). */
+  private zamknijGniazdo(): void {
+    const g = this.gniazdo;
+    if (!g) return;
     this.gniazdo = null;
+    this.uwierzytelnione = false;
+    g.onmessage = null;
+    g.onclose = null;
+    g.onerror = null;
+    try {
+      g.close();
+    } catch {
+      /* już zamknięte */
+    }
   }
 
   get lastEventId(): number | undefined {
@@ -86,7 +118,10 @@ export class SesjaWs {
   private planujPonowienie(): void {
     this.o.naStan('offline');
     const ms = (this.o.opoznienie ?? opoznienieDomyslne)(this.proba++);
-    (this.o.planuj ?? ((f, t) => setTimeout(f, t)))(() => !this.zatrzymana && this.polacz(), ms);
+    this.zegarPonowienia = (this.o.planuj ?? ((f, t) => setTimeout(f, t)))(() => {
+      this.zegarPonowienia = undefined;
+      if (!this.zatrzymana) this.polacz();
+    }, ms) as ReturnType<typeof setTimeout> | undefined;
   }
 
   /**
@@ -97,6 +132,7 @@ export class SesjaWs {
     if (this.gniazdo !== g) return;
     this.rozbrojZegary();
     this.gniazdo = null;
+    this.uwierzytelnione = false;
     g.onmessage = null;
     g.onclose = null;
     try { g.close(); } catch { /* już zamknięte */ }
@@ -105,10 +141,21 @@ export class SesjaWs {
   }
 
   private polacz(): void {
+    // Stare gniazdo (np. po zerwaniu przez pośrednika, które nie zgłosiło onclose) zamykamy, nim otworzymy nowe —
+    // inaczej zostawałoby otwarte, a jego spóźnione ramki mieszałyby się z nowym połączeniem.
+    this.zamknijGniazdo();
     this.o.naStan('laczenie');
     const fabryka = this.o.fabryka ?? ((u: string) => new WebSocket(u) as unknown as GniazdoLike);
-    const g = fabryka(this.o.url);
+    let g: GniazdoLike;
+    try {
+      g = fabryka(this.o.url);
+    } catch {
+      // Fabryka gniazda rzuciła (np. zły adres) — nie przerywamy sesji, planujemy ponowienie.
+      this.planujPonowienie();
+      return;
+    }
     this.gniazdo = g;
+    this.uwierzytelnione = false;
     this.rozbrojZegary();
     this.zegarGotowosci = setTimeout(() => this.zerwij(g), this.o.limitGotowosciMs ?? LIMIT_GOTOWOSCI_MS);
     this.odnowCisze(g);
@@ -117,6 +164,7 @@ export class SesjaWs {
       if (this.gniazdo !== g) return;
       this.rozbrojZegary();
       this.gniazdo = null;
+      this.uwierzytelnione = false;
       if (this.zatrzymana) return;
       if (e.code === KOD_ODWOLANE) {
         this.o.naStan('odwolane');
@@ -159,9 +207,15 @@ export class SesjaWs {
         clearTimeout(this.zegarGotowosci);
         this.zegarGotowosci = undefined;
         this.proba = 0;
+        this.uwierzytelnione = true;
         this.o.naStan('polaczono');
         return;
       case 'system.heartbeat':
+        return;
+      case 'device.action':
+        // ADR-15 pkt 2, 5: narzędzie urządzenia wykonujemy wyłącznie na uwierzytelnionym (sparowanym) gnieździe —
+        // rdzeń wysyła device.action tylko w turze właściciela; wynik odsyłamy kopertą device.action.result.
+        void this.wykonajDzialanieUrzadzenia(g, k);
         return;
       case 'error':
         if ((k.payload as { code?: string }).code === 'E_RESUME_GAP') this.o.naLuke?.();
@@ -170,5 +224,40 @@ export class SesjaWs {
       default:
         this.o.naZdarzenie(k);
     }
+  }
+
+  /**
+   * Wykonuje narzędzie urządzenia z koperty device.action i odsyła rdzeniowi device.action.result.
+   * Bez wykonawcy albo na nieuwierzytelnionym gnieździe odmawia (ADR-15 pkt 5) — nie wykonuje niczego samodzielnie.
+   */
+  private async wykonajDzialanieUrzadzenia(g: GniazdoLike, k: Envelope): Promise<void> {
+    const p = (k.payload ?? {}) as { actionId?: unknown; tool?: unknown; args?: unknown };
+    const actionId = typeof p.actionId === 'string' ? p.actionId : '';
+    const tool = typeof p.tool === 'string' ? p.tool : '';
+    let wynik: WynikDzialania;
+    if (!this.uwierzytelnione || !this.o.wykonajDzialanie) {
+      wynik = { ok: false, error: 'Urządzenie nie wykonuje działań poza sesją właściciela' };
+    } else if (!actionId || !tool) {
+      wynik = { ok: false, error: 'Niekompletna koperta device.action' };
+    } else {
+      try {
+        wynik = await this.o.wykonajDzialanie(tool, p.args);
+      } catch (blad) {
+        wynik = { ok: false, error: String(blad).slice(0, 300) };
+      }
+    }
+    if (this.gniazdo !== g) return; // gniazdo zerwane w trakcie wykonywania — wynik byłby już nieaktualny
+    const odp: Envelope = {
+      type: 'device.action.result',
+      id: crypto.randomUUID(),
+      sessionId: k.sessionId,
+      status: wynik.ok ? 'ok' : 'error',
+      timestamp: new Date().toISOString(),
+      correlationId: k.id,
+      payload: (wynik.ok
+        ? { actionId, ok: true, result: wynik.result ?? null }
+        : { actionId, ok: false, error: wynik.error ?? 'Nieznany błąd' }) as Envelope['payload'],
+    };
+    g.send(JSON.stringify(odp));
   }
 }

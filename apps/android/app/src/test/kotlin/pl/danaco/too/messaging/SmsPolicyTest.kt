@@ -78,6 +78,14 @@ class SmsPolicyTest {
         assertTrue(SensitiveSmsFilter.isSensitive("482913 jest Twoim kodem do logowania"))
         assertTrue(SensitiveSmsFilter.isSensitive("Your one-time password"))
         assertTrue(SensitiveSmsFilter.isSensitive("PIN do karty: 4821"))
+        // Kod w nowej linii (częsty układ OTP).
+        assertTrue(SensitiveSmsFilter.isSensitive("Twój kod to:\n482913"))
+        // Zwroty angielskie.
+        assertTrue(SensitiveSmsFilter.isSensitive("Use 482913 to log in"))
+        assertTrue(SensitiveSmsFilter.isSensitive("G-739201 is your verification code"))
+        assertTrue(SensitiveSmsFilter.isSensitive("Your login code: 553201"))
+        assertTrue(SensitiveSmsFilter.isSensitive("Your 2FA token is 90aF3b"))
         assertFalse(SensitiveSmsFilter.isSensitive("Spotkanie we wtorek o 10:00, pokój 12."))
+        assertFalse(SensitiveSmsFilter.isSensitive("Do zobaczenia jutro o 18, pozdrawiam!"))
     }
 }

@@ -1,10 +1,13 @@
-"""Poczta: synchronizacja skrzynek JMAP, klasyfikacja, szkice odpowiedzi i wysyłka z kolejką zatwierdzeń (PC1 §C5).
+"""Poczta: synchronizacja skrzynek JMAP, klasyfikacja i szkice odpowiedzi z kolejką zatwierdzeń właściciela.
 
-Autonomia (poziom efektywny kategorii z `autonomy_settings`):
-  0 — tylko podsumowanie, bez szkicu;  1 — szkic czeka na zatwierdzenie (zadanie `pending_approval`);
-  2–3 — wysyłka po opóźnieniu (okno „cofnij” = odrzucenie zadania w kolejce), odpowiedź oznaczona etykietą asystenta.
-Kategorie wyłączone (klienci i sprawy prawne, finanse, zobowiązania, kody i hasła, spam, nadawca nieznany, niepewne)
-nigdy nie dostają szkicu ani wysyłki — kontrola w kodzie, niezależna od ustawień w bazie i od wyniku modelu.
+ADR-15: model wykonuje wyłącznie polecenia właściciela i nie podejmuje żadnych działań samodzielnie; bez polecenia
+model nie wykonuje akcji. Przychodząca poczta bez polecenia właściciela jest tylko klasyfikowana i zgłaszana
+powiadomieniem („masz maila od X”) — żadnego szkicu wysyłanego samoczynnie, żadnej akcji.
+
+Nie ma mechanizmu automatycznej wysyłki po opóźnieniu ani „autonomii”, w której asystent sam odpisuje. Szkic powstaje
+tylko na polecenie właściciela (`mail.draft` z urządzenia albo narzędzie modelu w turze właściciela), a wysyłka wymaga
+zatwierdzenia właściciela (`queue.approve`): bez zatwierdzenia nic nie wychodzi. Wysyłka na polecenie właściciela odbywa
+się też bezpośrednio narzędziem `mail.send` w turze właściciela.
 """
 
 from __future__ import annotations
@@ -23,16 +26,15 @@ from ..audit import AuditLog
 from ..db import iso
 from ..errors import ApiError
 from ..modelgate import ModelGate, ModelPolicyError, ModelUnavailable
-from ..policy import poziom_efektywny, sprawdz_wyjscie_modelu
+from ..policy import sprawdz_wyjscie_modelu
 from ..queue import JobQueue
-from .classifier import KATEGORIE_SCISLE, ContentModel, Incoming, klasyfikuj
+from .classifier import ContentModel, Incoming, klasyfikuj
 from .jmap import JmapClient, JmapError, MailMessage
 from .notify import zapisz_powiadomienie
 from .settings import IntegrationsConfig
 
 dziennik = logging.getLogger("danaco_too.integrations.mail")
 
-KATEGORIE_BEZ_ODPOWIEDZI = KATEGORIE_SCISLE | {"unknown_sender", "uncertain"}
 LIMIT_FRAGMENTU = 300
 FabrykaJmap = Callable[[str], JmapClient | Awaitable[JmapClient]]
 
@@ -179,32 +181,16 @@ class MailService:
 
     # --- autonomia i szkice ------------------------------------------------------------------------------------
 
-    async def poziom_kategorii(self, kategoria: str) -> int:
-        """Poziom efektywny; kategorie wyłączone zawsze 0 (kod), pozostałe z autonomy_settings."""
-        if kategoria in KATEGORIE_BEZ_ODPOWIEDZI:
-            return 0
-        wiersze = await self.pula.fetch("SELECT * FROM autonomy_settings WHERE category = ANY($1)", [kategoria, "*"])
-        mapa = {w["category"]: dict(w) for w in wiersze}
-        domyslny = int(mapa["*"]["level"]) if "*" in mapa else self.ustawienia.default_autonomy
-        return poziom_efektywny(mapa.get(kategoria), domyslny)
-
     async def prepare_draft(self, message_id: int, instruction: str = "", actor: str = "system") -> dict[str, Any]:
+        """Przygotowuje szkic odpowiedzi NA POLECENIE właściciela. Szkic zawsze czeka na zatwierdzenie właściciela
+        (`pending_approval`); nie ma automatycznej wysyłki ani opóźnienia — bez zatwierdzenia nic nie wychodzi (ADR-15)."""
         wiadomosc = await self.pula.fetchrow("SELECT * FROM mail_messages WHERE id = $1", message_id)
         if wiadomosc is None:
             raise ApiError("E_NOT_FOUND")
         kategoria = wiadomosc["category"]
-        poziom = await self.poziom_kategorii(kategoria)
-        if poziom == 0:
-            await self.audyt.record(actor, "mail.draft", "change", "summary_only", params={"messageId": message_id, "category": kategoria})
-            return {"messageId": message_id, "state": "summary_only", "category": kategoria, "level": 0,
-                    "reason": "Dla tej kategorii asystent tylko podsumowuje wiadomość."}  # fmt: skip
         if wiadomosc["from_addr"] == "":
             raise ApiError("E_BAD_REQUEST", "Wiadomość nie ma adresu nadawcy.")
         tresc = await self._tresc_szkicu(wiadomosc, instruction)
-        z_etykieta = poziom >= 2
-        if z_etykieta:
-            tresc = f"{tresc}\n\n--\n{self.ustawienia.assistant_label}"
-        opoznienie = {1: 0, 2: self.ustawienia.delay_level2_s, 3: self.ustawienia.delay_level3_s}[poziom]
         async with self.pula.acquire() as polaczenie, polaczenie.transaction():
             await polaczenie.execute(  # szkice z odrzuconym lub nieudanym zadaniem nie blokują nowego szkicu
                 "UPDATE mail_drafts SET state = 'cancelled' WHERE message_id = $1 AND state IN ('pending_approval', 'scheduled')"
@@ -216,20 +202,18 @@ class MailService:
                     "INSERT INTO mail_drafts (message_id, account, to_addr, subject, body, category, level, labeled, state)"
                     " VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *",
                     message_id, wiadomosc["account"], wiadomosc["from_addr"], odpowiedz_na_temat(wiadomosc["subject"]), tresc,
-                    kategoria, poziom, z_etykieta, "scheduled" if z_etykieta else "pending_approval",
+                    kategoria, 1, False, "pending_approval",
                 )  # fmt: skip
             except asyncpg.UniqueViolationError as blad:
                 raise ApiError("E_CONFLICT", "Do tej wiadomości istnieje już otwarty szkic.") from blad
             zadanie = await polaczenie.fetchrow(
                 "INSERT INTO jobs (kind, title, payload, run_at, max_attempts, state, created_by, delay_s)"
-                " VALUES ('mail.send', $1, $2, now() + $3::interval, 3, $4, $5, $6) RETURNING id",
-                f"Wysyłka odpowiedzi (kategoria {kategoria})", {"draftId": int(szkic["id"])},
-                timedelta(seconds=opoznienie), "queued" if z_etykieta else "pending_approval", actor, opoznienie,
+                " VALUES ('mail.send', $1, $2, now(), 3, 'pending_approval', $3, 0) RETURNING id",
+                f"Wysyłka odpowiedzi (kategoria {kategoria})", {"draftId": int(szkic["id"])}, actor,
             )  # fmt: skip
             szkic = await polaczenie.fetchrow("UPDATE mail_drafts SET job_id = $2 WHERE id = $1 RETURNING *", szkic["id"], zadanie["id"])
-        if not z_etykieta:
-            await zapisz_powiadomienie(self.pula, "job", f"Szkic odpowiedzi czeka na zatwierdzenie ({kategoria})", str(zadanie["id"]))
-        await self.audyt.record(actor, "mail.draft", "change", "ok", params={"messageId": message_id, "level": poziom, "category": kategoria})
+        await zapisz_powiadomienie(self.pula, "job", f"Szkic odpowiedzi czeka na zatwierdzenie ({kategoria})", str(zadanie["id"]))
+        await self.audyt.record(actor, "mail.draft", "change", "ok", params={"messageId": message_id, "category": kategoria})
         return opis_szkicu({**dict(szkic), "job_state": None})  # type: ignore[arg-type]
 
     async def _tresc_szkicu(self, wiadomosc: asyncpg.Record, instruction: str) -> str:
@@ -268,13 +252,13 @@ class MailService:
         return f"<{uuid.uuid4()}@{domena}>"
 
     async def send_job(self, zadanie: asyncpg.Record) -> None:
-        """Obsługa zadania `mail.send`: ponowna kontrola zasad w chwili wysyłki, potem JMAP.
+        """Obsługa zadania `mail.send`: wysyłka WYŁĄCZNIE po zatwierdzeniu właściciela, potem JMAP.
 
-        Wysyłka jest odporna na ponowienie: przed wysłaniem szkic dostaje (atomowo) `sending_started_at` i własny
-        Message-ID. Jeśli zadanie wraca po błędzie (np. przekroczony czas odpowiedzi serwera), a szkic ma już
-        `sending_started_at`, najpierw sprawdzamy w JMAP, czy wiadomość o tym Message-ID została wysłana, i wtedy
-        tylko oznaczamy szkic jako `sent`. Ponownie wysyłamy dopiero przy braku wiadomości. Błąd w ostatniej próbie
-        oznacza szkic jako `failed`.
+        Model i rdzeń nie wysyłają poczty samodzielnie (ADR-15): zadanie bez `decided_by` (brak zatwierdzenia
+        właściciela) blokuje szkic zamiast wysyłać. Wysyłka jest odporna na ponowienie: przed wysłaniem szkic
+        dostaje (atomowo) `sending_started_at` i własny Message-ID. Jeśli zadanie wraca po błędzie, a szkic ma już
+        `sending_started_at`, sprawdzamy w JMAP, czy wiadomość o tym Message-ID została wysłana, i wtedy tylko
+        oznaczamy szkic jako `sent`. Błąd w ostatniej próbie oznacza szkic jako `failed`.
         """
         identyfikator = int(zadanie["payload"]["draftId"])
         async with self.pula.acquire() as polaczenie:
@@ -282,8 +266,8 @@ class MailService:
             if szkic is None or szkic["state"] in {"sent", "cancelled", "blocked", "failed"}:
                 return
             zatwierdzone = zadanie["decided_by"] is not None
-            poziom = await self.poziom_kategorii(szkic["category"])
-            if poziom == 0 or (poziom == 1 and not zatwierdzone) or (szkic["level"] == 1 and not zatwierdzone):
+            if not zatwierdzone:
+                # bez zatwierdzenia właściciela nic nie wychodzi — żadnej samoczynnej wysyłki (ADR-15)
                 await polaczenie.execute("UPDATE mail_drafts SET state = 'blocked' WHERE id = $1", identyfikator)
                 await self.audyt.record("system:worker", "mail.send", "change", "blocked:policy", params={"draftId": identyfikator})
                 return

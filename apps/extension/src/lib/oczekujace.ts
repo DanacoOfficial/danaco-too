@@ -13,6 +13,8 @@ export interface Oczekujace {
   kontekst: KontekstStrony | null;
   /** Komunikat, gdy karty nie dało się odczytać (np. strona wewnętrzna przeglądarki). */
   blad?: string;
+  /** Okno przeglądarki, w którym padł gest — zlecenie odbiera tylko panel tego okna (inaczej trafiłoby do panelu w innym oknie). */
+  windowId?: number;
   utworzono: number;
 }
 
@@ -20,11 +22,15 @@ export async function zapiszOczekujace(z: Oczekujace): Promise<void> {
   await chrome.storage.session.set({ [KLUCZ_OCZEKUJACYCH]: z });
 }
 
-/** Odbiera i usuwa zlecenie (jednorazowe); starsze niż 5 minut są pomijane. */
-export async function odbierzOczekujace(): Promise<Oczekujace | null> {
+/**
+ * Odbiera i usuwa zlecenie (jednorazowe); starsze niż 5 minut są pomijane. `oknoId` to okno panelu odbierającego — zlecenie
+ * z innego okna zostaje nietknięte (zabierze je panel właściwego okna). Zlecenia bez windowId (zgodność wstecz) pasują zawsze.
+ */
+export async function odbierzOczekujace(oknoId?: number): Promise<Oczekujace | null> {
   const dane = await chrome.storage.session.get(KLUCZ_OCZEKUJACYCH);
   const z = dane[KLUCZ_OCZEKUJACYCH] as Oczekujace | undefined;
   if (!z) return null;
+  if (z.windowId !== undefined && oknoId !== undefined && z.windowId !== oknoId) return null;
   await chrome.storage.session.remove(KLUCZ_OCZEKUJACYCH);
   return Date.now() - z.utworzono < 5 * 60_000 ? z : null;
 }

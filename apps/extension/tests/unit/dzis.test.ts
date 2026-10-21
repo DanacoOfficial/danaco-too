@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { dataSlownie, kiedy, odmiana, powitanie, terminyDnia, zakresDoby } from '../../src/lib/dzis.ts';
 
 const teraz = new Date(2026, 9, 14, 10, 0, 0); // środa, 14 października 2026, 10:00 czasu lokalnego
@@ -11,10 +12,27 @@ test('data słownie i powitanie po polsku', () => {
   assert.equal(powitanie(new Date(2026, 9, 14, 20)), 'Dobry wieczór');
 });
 
-test('zakres doby obejmuje 24 h od północy', () => {
+test('zakres doby: od północy lokalnej do następnej północy lokalnej (dzień kalendarzowy, nie +24 h)', () => {
   const z = zakresDoby(teraz);
-  assert.equal(new Date(z.do).getTime() - new Date(z.od).getTime(), 86_400_000);
   assert.equal(new Date(z.od).getHours(), 0);
+  assert.equal(new Date(z.do).getHours(), 0, 'koniec też o północy lokalnej');
+  assert.equal(new Date(z.do).getDate(), new Date(z.od).getDate() + 1, 'koniec to następny dzień kalendarzowy');
+});
+
+test('zakres doby w dobie zmiany czasu (DST) trzyma się północy lokalnej, nie stałych 24 h', () => {
+  // W strefie Europe/Warsaw doba 2026-03-29 (wiosenna zmiana czasu) ma 23 h: stałe +86 400 000 ms wypadłyby o 01:00,
+  // nie o północy. Uruchamiamy w podprocesie z ustawioną strefą, bo TZ jest czytane przy starcie procesu.
+  const skrypt = `import { zakresDoby } from '${new URL('../../src/lib/dzis.ts', import.meta.url).pathname}';
+    const z = zakresDoby(new Date(2026, 2, 29, 12));
+    const span = new Date(z.do).getTime() - new Date(z.od).getTime();
+    process.stdout.write(JSON.stringify({ span, odH: new Date(z.od).getHours(), doH: new Date(z.do).getHours(), doD: new Date(z.do).getDate() }));`;
+  const wynik = execFileSync(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e', skrypt],
+    { env: { ...process.env, TZ: 'Europe/Warsaw' }, encoding: 'utf8' });
+  const r = JSON.parse(wynik) as { span: number; odH: number; doH: number; doD: number };
+  assert.equal(r.span, 23 * 3_600_000, 'doba DST ma 23 godziny');
+  assert.equal(r.odH, 0);
+  assert.equal(r.doH, 0, 'koniec o północy lokalnej mimo DST');
+  assert.equal(r.doD, 30);
 });
 
 test('terminy dnia: tylko dzisiejsze i trwające, bez powtórzeń, całodniowe na górze', () => {

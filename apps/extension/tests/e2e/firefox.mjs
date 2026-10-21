@@ -9,7 +9,9 @@ import { zipDirectory } from '../../scripts/zip.mjs';
 import { ID_GECKO } from '../../scripts/manifest.mjs';
 import { katalogAplikacji, katalogZrzutow, KOD, PORT_STRON, sterujAtrapa, uruchomAtrapy, ZAZNACZENIE, zbudujE2E } from './srodowisko.mjs';
 
-const FIREFOX = process.env.FIREFOX_BIN ?? '/danaco-nexus/danaco-programs/web/playwright/firefox-1543/firefox/firefox';
+// Ścieżka do Firefoksa wyłącznie z FIREFOX_BIN — bez twardego fallbacku do ścieżki jednej maszyny (nieprzenośnej).
+const FIREFOX = process.env.FIREFOX_BIN;
+if (!FIREFOX) throw new Error('Ustaw FIREFOX_BIN na ścieżkę binarki Firefoksa (np. z pakietu Playwright: npx playwright install firefox).');
 const PORT_GD = Number(process.env.TOO_PORT_GECKO ?? 18614);
 const UUID = randomUUID();
 const BAZA = `moz-extension://${UUID}`;
