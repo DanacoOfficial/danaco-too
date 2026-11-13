@@ -52,7 +52,7 @@ node tests/e2e/e2e.cjs 4599 .    # E2E Playwright (atrapa rdzenia: serwer-atrapy
 tools/publish.sh [-n]            # publikacja dist/ do data/www (rsync --delete bez makiet/, prawa i właściciel)
 ```
 
-`tools/publish.sh` nie dotyka `makiety/` (podgląd systemu projektowego) ani `public-releases/` (osobny katalog wydań), ustawia `admin:danaco-too`, pliki 0644, katalogi 0755, kopiuje `index.html` na końcu i na koniec sprawdza `/`, `/app/`, `/pobierz/index.html`, `/polityka-prywatnosci/index.html`, `/sitemap.xml`, `/makiety/too-00-system.html` i `/releases/latest.json` (kod 200).
+`tools/publish.sh` nie dotyka `makiety/` (podgląd systemu projektowego) ani `public-releases/` (osobny katalog wydań), ustawia właściciela `danaco-official:danaco-too-embedding-api` (grupa z katalogu `www/`), pliki 0644, katalogi 0755, kopiuje `index.html` na końcu i na koniec sprawdza `/`, `/app/`, `/pobierz/index.html`, `/polityka-prywatnosci/index.html`, `/sitemap.xml`, `/makiety/too-00-system.html` i `/releases/latest.json` (kod 200).
 
 ## Wdrożenie WebSocket
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Wspólne funkcje skryptów wydań Danaco Too (PC3 §T5, faza C8). Wczytywane przez `source`, nie uruchamiane.
+# Wspólne funkcje skryptów wydań Danaco Too. Wczytywane przez `source`, nie uruchamiane.
 # Budowa i podpis wyłącznie na danaco-nexus: klucze są w /etc/danaco/secrets/danaco-too/ (decyzja „klucze podpisu tylko na danaco-nexus”) i nigdy
-# nie trafiają do repozytorium ani na danaco-server. Wartości sekretów nie są wypisywane.
+# nie trafiają do repozytorium ani na inne serwery. Wartości sekretów nie są wypisywane.
 
 # Zmienne poniżej używają skrypty wczytujące ten plik (source).
 # shellcheck disable=SC2034
@@ -22,7 +22,7 @@ elif [ -x "$RSIGN_DOMYSLNY" ]; then RSIGN="$RSIGN_DOMYSLNY"
 else RSIGN="$(command -v rsign 2>/dev/null || printf '%s' "$RSIGN_DOMYSLNY")"; fi
 ALIAS_KEYSTORE="danaco-too"
 
-# Budżet rozmiaru ZIP rozszerzenia (500 KB, PC3 §T3.1, metryka „Rozmiar rozszerzenia (ZIP)”) — wspólny dla build-extension.sh i tests/performance/budzety_rozmiaru.sh.
+# Budżet rozmiaru ZIP rozszerzenia (500 KB, metryka „Rozmiar rozszerzenia (ZIP)”) — wspólny dla build-extension.sh i tests/performance/budzety_rozmiaru.sh.
 BUDZET_ZIP_ROZSZERZENIA=512000
 export BUDZET_ZIP_ROZSZERZENIA
 
@@ -47,7 +47,7 @@ sha256_pliku() { sha256sum "$1" | cut -d' ' -f1; }
 rozmiar_pliku() { stat -c %s "$1"; }
 
 wymagaj_odczytu() { # plik — czy konto budowy może odczytać plik z sekretami (bez wypisywania treści)
-  [ -r "$1" ] || blad "brak odczytu $1 (ACL konta budowy: setfacl -m u:admin:r; opis w docs/runbooks/wydanie.md)"
+  [ -r "$1" ] || blad "brak odczytu $1 (ACL konta budowy: setfacl -m u:danaco-official:r; opis w docs/runbooks/wydanie.md)"
 }
 
 # Podpis minisign: hasło klucza z pliku podaje pomocnik przez pseudoterminal (rsign pyta tylko na terminalu).

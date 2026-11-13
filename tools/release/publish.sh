@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Publikacja wydania Danaco Too: podpis minisign wytworów i latest.json, kopia na danaco-server, kontrola przez HTTPS.
+# Publikacja wydania Danaco Too: podpis minisign wytworów i latest.json, kopia do katalogu public-releases na danaco-nexus
+# (serwowanego przez Caddy pod https://too.danaco-group.pl/releases/), kontrola przez HTTPS.
 #   tools/release/publish.sh [--sucho] [--dolacz]
-#   --sucho   tylko weryfikacja i generacja latest.json w katalogu wytworów, bez wysyłki
+#   --sucho   tylko weryfikacja i generacja latest.json w katalogu wytworów, bez kopiowania do katalogu publikacji
 #   --dolacz  wydanie częściowe: do latest.json trafiają też bez zmian wpisy z opublikowanego latest.json dla składników,
 #             których nie ma w tym wydaniu (np. tylko APK; Windows i rozszerzenie zostają przy swojej wersji)
 # Wejście: <WYNIK>/<wersja>/*.manifest.json (zapisują je build-android.sh, build-windows.sh, build-extension.sh).
-# Wysyłka: scp jako admin do katalogu public-releases na danaco-server (plik tymczasowy, potem mv; latest.json na końcu).
+# Zmienne: DANACO_TOO_KATALOG_WYDAN (katalog publikacji), DANACO_TOO_ADRES_WYDAN (adres kontrolny HTTPS).
+# Publikacja: kopia lokalna do katalogu public-releases (plik tymczasowy, kontrola SHA-256, potem mv; latest.json na końcu).
 # Przed nadpisaniem poprzedni latest.json zostaje jako latest.json.poprzedni (powrót: docs/runbooks/wydanie.md).
 set -euo pipefail
 # shellcheck source=tools/release/lib.sh
@@ -21,14 +23,10 @@ for arg in "$@"; do
   esac
 done
 
-SERWER="${DANACO_TOO_SERWER_WYDAN:-danaco-server}"
-CEL_KATALOG="${DANACO_TOO_KATALOG_WYDAN:-/danaco-server/danaco-projects/danaco-too/environments/production/data/public-releases}"
+CEL_KATALOG="${DANACO_TOO_KATALOG_WYDAN:-/danaco-nexus/danaco-projects/danaco-too/environments/production/data/public-releases}"
 ADRES="${DANACO_TOO_ADRES_WYDAN:-https://too.danaco-group.pl/releases}"
-SSH=(ssh -o BatchMode=yes -o ConnectTimeout=10)
-SCP=(scp -q -o BatchMode=yes -o ConnectTimeout=10)
 
 potrzebne jq sha256sum python3 curl
-[ "$SUCHO" -eq 1 ] || potrzebne ssh scp
 bash "$KORZEN/tools/release/wersja.sh" sprawdz > /dev/null
 
 WER="$(wersja)"
@@ -81,41 +79,37 @@ sprawdz_minisign "$LATEST"
 info "latest.json podpisany minisign (klucz publiczny: $(sed -n 2p "$KLUCZ_PUBLICZNY" | cut -c1-12)…)"
 
 if [ "$SUCHO" -eq 1 ]; then
-  info "--sucho: bez wysyłki; wytwory w $KATALOG"
+  info "--sucho: bez kopiowania do katalogu publikacji; wytwory w $KATALOG"
   exit 0
 fi
 
-info "wysyłka na $SERWER:$CEL_KATALOG"
-"${SSH[@]}" "$SERWER" "test -d '$CEL_KATALOG' && test -w '$CEL_KATALOG'" || blad "katalog docelowy niedostępny do zapisu na $SERWER"
-# Jawna lista „skrót:nazwa” plików tego wydania (bez latest.json): zdalny skrypt przenosi wyłącznie je (JAK-14), a nie wszystko, co pasuje do .*.nowy.
-# Nazwy trafiają do powłoki zdalnej, więc dopuszczamy tylko bezpieczny zestaw znaków.
-WYSYLKA=()
+info "publikacja w $CEL_KATALOG"
+[ -d "$CEL_KATALOG" ] && [ -w "$CEL_KATALOG" ] || blad "katalog publikacji niedostępny do zapisu: $CEL_KATALOG"
+# Jawna lista „skrót:nazwa” plików tego wydania (bez latest.json): przenoszone są wyłącznie one, a nie wszystko, co pasuje do .*.nowy.
+KOPIE=()
 for p in "${PLIKI_DO_WYSLANIA[@]}"; do
   nazwa="$(basename "$p")"
-  [[ "$nazwa" =~ ^[A-Za-z0-9._-]+$ ]] || blad "niedozwolona nazwa pliku do wysyłki: $nazwa"
-  WYSYLKA+=("$(sha256_pliku "$p"):$nazwa")
+  [[ "$nazwa" =~ ^[A-Za-z0-9._-]+$ ]] || blad "niedozwolona nazwa pliku do publikacji: $nazwa"
+  KOPIE+=("$(sha256_pliku "$p"):$nazwa")
 done
-# Pozostałości po przerwanej wysyłce (.*.nowy) usuwamy przed wysyłką, żeby nie wpłynęły na to wydanie.
-"${SSH[@]}" "$SERWER" "cd '$CEL_KATALOG' && rm -f .*.nowy" || blad "nie udało się wyczyścić plików tymczasowych (.*.nowy) na $SERWER"
+# Pozostałości po przerwanej publikacji (.*.nowy) usuwamy przed kopiowaniem, żeby nie wpłynęły na to wydanie.
+for stary in "$CEL_KATALOG"/.*.nowy; do
+  rm -f "$stary" || blad "nie udało się usunąć pliku tymczasowego $stary"
+done
 for p in "${PLIKI_DO_WYSLANIA[@]}" "$LATEST" "$LATEST.minisig"; do
-  "${SCP[@]}" "$p" "$SERWER:$CEL_KATALOG/.$(basename "$p").nowy"
+  cp "$p" "$CEL_KATALOG/.$(basename "$p").nowy" || blad "kopiowanie nieudane: $p"
 done
-# 1. wytwory pod docelowymi nazwami (latest.json jeszcze stary): najpierw sha256sum na serwerze dla każdego pliku z listy, potem mv
-"${SSH[@]}" "$SERWER" bash -s -- "$CEL_KATALOG" "${WYSYLKA[@]}" << 'ZDALNIE' || blad "kontrola lub przeniesienie wytworów na $SERWER nieudane (latest.json NIE został przełączony)"
-set -euo pipefail
-cd "$1"
-shift
-for wpis in "$@"; do
+# 1. wytwory pod docelowymi nazwami (latest.json jeszcze stary): najpierw kontrola SHA-256 każdego pliku z listy, potem mv
+for wpis in "${KOPIE[@]}"; do
   skrot="${wpis%%:*}"
   nazwa="${wpis#*:}"
-  [ -f ".$nazwa.nowy" ] || { echo "brak przesłanego pliku .$nazwa.nowy" >&2; exit 1; }
-  printf '%s  %s\n' "$skrot" ".$nazwa.nowy" | sha256sum -c --quiet - || { echo "skrót SHA-256 ≠ po wysyłce: $nazwa" >&2; exit 1; }
+  [ -f "$CEL_KATALOG/.$nazwa.nowy" ] || blad "brak skopiowanego pliku .$nazwa.nowy (latest.json NIE został przełączony)"
+  [ "$(sha256_pliku "$CEL_KATALOG/.$nazwa.nowy")" = "$skrot" ] || blad "skrót SHA-256 ≠ po kopiowaniu: $nazwa (latest.json NIE został przełączony)"
 done
-for wpis in "$@"; do
+for wpis in "${KOPIE[@]}"; do
   nazwa="${wpis#*:}"
-  mv -f ".$nazwa.nowy" "$nazwa"
+  mv -f "$CEL_KATALOG/.$nazwa.nowy" "$CEL_KATALOG/$nazwa"
 done
-ZDALNIE
 
 info "kontrola wytworów przez HTTPS przed przełączeniem latest.json"
 POBRANE="$(mktemp -d)"
@@ -128,13 +122,11 @@ while IFS=$'\t' read -r plik sha; do
 done < <(jq -r '.pliki[] | [.plik, .sha256] | @tsv' "$LATEST")
 
 # 2. przełączenie latest.json (poprzedni zostaje jako *.poprzedni)
-"${SSH[@]}" "$SERWER" bash -s -- "$CEL_KATALOG" << 'ZDALNIE'
-set -euo pipefail
-cd "$1"
-for f in latest.json latest.json.minisig; do [ ! -f "$f" ] || cp -p "$f" "$f.poprzedni"; done
-mv -f .latest.json.minisig.nowy latest.json.minisig
-mv -f .latest.json.nowy latest.json
-ZDALNIE
+for f in latest.json latest.json.minisig; do
+  [ ! -f "$CEL_KATALOG/$f" ] || cp -p "$CEL_KATALOG/$f" "$CEL_KATALOG/$f.poprzedni"
+done
+mv -f "$CEL_KATALOG/.latest.json.minisig.nowy" "$CEL_KATALOG/latest.json.minisig"
+mv -f "$CEL_KATALOG/.latest.json.nowy" "$CEL_KATALOG/latest.json"
 
 info "kontrola latest.json po publikacji (HTTPS, podpis)"
 for a in latest.json latest.json.minisig; do

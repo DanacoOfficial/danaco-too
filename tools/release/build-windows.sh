@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Budowa wydania Windows: instalator NSIS (Tauri 2) krzyżowo na danaco-nexus (cargo-xwin, host Linux).
 #   tools/release/build-windows.sh
-# Podpis Windows (Authenticode) jest pominięty do fazy C7 (decyzja 11): manifest wytworu ma `signed:false`.
+# Podpis Windows (Authenticode) nie jest wykonywany: manifest wytworu ma `signed:false`.
 # Wynik: <WYNIK>/<wersja>/Danaco-Too_<wersja>_x64-setup.exe + .manifest.json (+ .sha256).
 set -euo pipefail
 # shellcheck source=tools/release/lib.sh
@@ -27,6 +27,6 @@ WYTWOR="$(find "$KORZEN/target/x86_64-pc-windows-msvc/release/bundle/nsis" -name
 cp -f "$WYTWOR" "$CEL"
 
 file -b "$CEL" | grep -q 'PE32' || blad "wytwór nie jest plikiem PE: $CEL"
-zapisz_manifest "$CEL" "Windows (instalator NSIS)" false "brak (Authenticode do fazy C7)"
+zapisz_manifest "$CEL" "Windows (instalator NSIS)" false "brak (bez Authenticode)"
 zapisz_sha256 "$CEL"
 info "gotowe: $CEL ($(rozmiar_pliku "$CEL") B), signed:false"

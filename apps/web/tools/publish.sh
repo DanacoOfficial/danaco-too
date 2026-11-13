@@ -3,7 +3,8 @@
 # budowa: `npm run build` = vite build + tools/zbuduj-witryne.mjs) do katalogu serwowanego przez Caddy (data/www) z rsync --delete.
 #  - makiety/ (podgląd systemu projektowego) zostają nietknięte: nie są nadpisywane ani usuwane,
 #  - public-releases/ (wydania do pobrania) to osobny katalog obok www/ — skrypt go nie dotyka,
-#  - właściciel admin:danaco-too, pliki 0644, katalogi 0755 (katalog główny www/ zostaje 2775/775 jak jest),
+#  - właściciel danaco-official:danaco-too-embedding-api (grupa dziedziczona z katalogu www/ przez setgid), pliki 0644, katalogi 0755
+#    (katalog główny www/ zostaje bez zmian; prawa grupy i Caddy dają ACL, więc kontrola praw dotyczy tylko praw innych użytkowników),
 #  - index.html trafia na końcu (nowe zasoby z odciskiem są już na miejscu), potem usuwane są stare pliki.
 # Użycie: tools/publish.sh [-n|--sucho] [--bez-sprawdzenia]      (zmienne: DIST, CEL, ADRES, WLASCICIEL, GRUPA)
 set -euo pipefail
@@ -12,8 +13,8 @@ KAT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST="${DIST:-$KAT/dist}"
 CEL="${CEL:-/danaco-nexus/danaco-projects/danaco-too/environments/production/data/www}"
 ADRES="${ADRES:-https://too.danaco-group.pl}"
-WLASCICIEL="${WLASCICIEL:-admin}"
-GRUPA="${GRUPA:-danaco-too}"
+WLASCICIEL="${WLASCICIEL:-danaco-official}"
+GRUPA="${GRUPA:-danaco-too-embedding-api}"
 SUCHO=0
 SPRAWDZ=1
 for a in "$@"; do
@@ -51,9 +52,9 @@ if [ -n "$niezgodne" ]; then
   find "$CEL" -path "$CEL/makiety" -prune -o ! -group "$GRUPA" -exec chgrp -h "$GRUPA" {} + 2>/dev/null \
     || find "$CEL" -path "$CEL/makiety" -prune -o ! -group "$GRUPA" -exec sudo -n chgrp -h "$GRUPA" {} +
 fi
-zle="$(find "$CEL" -mindepth 1 -path "$CEL/makiety" -prune -o \( ! -user "$WLASCICIEL" -o ! -group "$GRUPA" -o \( -type f ! -perm 644 \) -o \( -type d ! -perm 755 \) \) -print | head -5 || true)"
+zle="$(find "$CEL" -mindepth 1 -path "$CEL/makiety" -prune -o \( ! -user "$WLASCICIEL" -o ! -group "$GRUPA" -o -perm /o+w \) -print | head -5 || true)"
 if [ -n "$zle" ]; then echo "Niezgodne właściciele lub prawa:"; echo "$zle"; exit 1; fi
-echo "Właściciel $WLASCICIEL:$GRUPA, pliki 0644, katalogi 0755 — zgodnie."
+echo "Właściciel $WLASCICIEL:$GRUPA, brak zapisu dla innych użytkowników — zgodnie."
 
 if [ "$SPRAWDZ" = 1 ]; then
   wynik=0
