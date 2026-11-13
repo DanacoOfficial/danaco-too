@@ -109,7 +109,7 @@ class TestTrescZewnetrznaToDane(unittest.TestCase):
             self.assertTrue(policy.sprawdz_wyjscie_modelu(obiekt).ok)
 
     def test_tool_use_w_turze_bez_polecenia_wlasciciela_jest_odrzucone(self) -> None:
-        # SEC02 (ADR-15 pkt 5): tool_use odrzucane TYLKO w turach bez polecenia właściciela (owner_initiated=False)
+        # kontrola odrzucania tool_use (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”): tool_use odrzucane TYLKO w turach bez polecenia właściciela (owner_initiated=False)
         zdarzenie = {"type": "assistant", "message": {"content": [{"type": "text", "text": "a"},
                                                                   {"type": "tool_use", "name": "delete", "input": {}}]}}  # fmt: skip
         wynik = policy.sprawdz_zdarzenie_modelu(zdarzenie)

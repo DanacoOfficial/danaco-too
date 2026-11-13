@@ -1,4 +1,4 @@
-"""Kanał zdarzeń: WebSocket /ws i zapas SSE GET /api/zdarzenia (ADR-6, ADR-12).
+"""Kanał zdarzeń: WebSocket /ws i zapas SSE GET /api/zdarzenia (decyzje „Kanał: WebSocket + SSE/HTTP” i „Uwierzytelnienie urządzeń”).
 
 WebSocket: po otwarciu rdzeń wysyła `auth.challenge`; klient odpowiada `auth.response` (podpis Ed25519 nad nonce
 i deviceId, opcjonalnie lastEventId). Wyzwanie ponawiane jest co `reauth_interval_s` (15 minut); brak odpowiedzi
@@ -292,7 +292,7 @@ async def _polecenie_chat(polaczenie: _Polaczenie, surowa: dict[str, Any]) -> No
 
 
 def _wynik_dzialania(polaczenie: _Polaczenie, surowa: dict[str, Any]) -> None:
-    """Odbiera device.action.result i rozwiązuje oczekujące działanie w moście (ADR-15 pkt 2)."""
+    """Odbiera device.action.result i rozwiązuje oczekujące działanie w moście (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Wykonanie narzędzi”)."""
     device = polaczenie.device
     assert device is not None
     if polaczenie.s.most is None:

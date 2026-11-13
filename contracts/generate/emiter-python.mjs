@@ -167,7 +167,7 @@ export function emitujPython(kontrakt, hash) {
   }
   w.push('}');
   w.push('');
-  // Rejestr narzędzi modelu (ADR-15): dane kontraktu dostępne dla rdzenia (nazwa, cel, działanie zasad, schemat, wynik).
+  // Rejestr narzędzi modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): dane kontraktu dostępne dla rdzenia (nazwa, cel, działanie zasad, schemat, wynik).
   w.push('TOOLS: list[dict[str, Any]] = [');
   for (const n of kontrakt.tools ?? []) w.push(`    ${JSON.stringify(n)},`);
   w.push(']');

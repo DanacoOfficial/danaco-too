@@ -55,7 +55,7 @@ sealed interface CoreEvent {
     ) : CoreEvent
 
     /**
-     * Polecenie wykonania narzędzia na urządzeniu (`device.action`, ADR-15). Rdzeń wysyła je tylko w turze
+     * Polecenie wykonania narzędzia na urządzeniu (`device.action`, decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”). Rdzeń wysyła je tylko w turze
      * właściciela; urządzenie wykonuje i odsyła [DeviceActionResult] kopertą `device.action.result`.
      */
     data class ActionRequest(
@@ -104,7 +104,7 @@ object EnvelopeCodec {
         timestamp = now.toString(),
     )
 
-    /** Koperta `device.action.result` z wynikiem wykonania narzędzia urządzenia (ADR-15). */
+    /** Koperta `device.action.result` z wynikiem wykonania narzędzia urządzenia (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”). */
     fun deviceActionResult(
         sessionId: String,
         result: DeviceActionResult,

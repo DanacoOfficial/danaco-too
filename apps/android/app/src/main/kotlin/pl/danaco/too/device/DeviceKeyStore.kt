@@ -19,7 +19,7 @@ enum class KeySecurityLevel { STRONGBOX, TEE, SOFTWARE, UNKNOWN }
 
 /**
  * Algorytm podpisu klucza urządzenia. [ED25519] jest próbowany jako pierwszy; gdy Keystore urządzenia go nie
- * obsługuje, używany jest [ES256] (ECDSA P-256 / SHA-256, ADR-12) — algorytm jest deklarowany w rejestracji
+ * obsługuje, używany jest [ES256] (ECDSA P-256 / SHA-256, decyzja „Uwierzytelnienie urządzeń”) — algorytm jest deklarowany w rejestracji
  * urządzenia (zgłoszenie zmiany kontraktu: pole `keyAlgorithm`).
  */
 enum class KeyAlgorithm(val wire: String, val signatureName: String) {
@@ -27,7 +27,7 @@ enum class KeyAlgorithm(val wire: String, val signatureName: String) {
     ES256("ES256", "SHA256withECDSA"),
 }
 
-/** Klucz publiczny (X.509 DER) i łańcuch atestacji (certyfikaty DER) do rejestracji urządzenia (ADR-12). */
+/** Klucz publiczny (X.509 DER) i łańcuch atestacji (certyfikaty DER) do rejestracji urządzenia (decyzja „Uwierzytelnienie urządzeń”). */
 class DeviceKeyInfo(
     val publicKey: ByteArray,
     val attestation: List<ByteArray>,
@@ -36,7 +36,7 @@ class DeviceKeyInfo(
 )
 
 /**
- * Klucz urządzenia do podpisywania żądań (ADR-12, nieeksportowalny).
+ * Klucz urządzenia do podpisywania żądań (decyzja „Uwierzytelnienie urządzeń”, nieeksportowalny).
  * Podpis: Ed25519 (64 B) albo ECDSA w formacie DER — format do potwierdzenia w kontrakcie.
  */
 interface DeviceKeyStore {

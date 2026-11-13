@@ -1,6 +1,6 @@
 # Regeneracja kontraktu i tokenów
 
-Wytwory generatorów nigdy nie są edytowane ręcznie (ADR-5). Podpisano: Danaco Official.
+Wytwory generatorów nigdy nie są edytowane ręcznie (decyzja „Kontrakt: jedno źródło”). Podpisano: Danaco Official.
 
 ## Kontrakt
 

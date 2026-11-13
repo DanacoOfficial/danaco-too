@@ -16,7 +16,7 @@ WYMAGANE_TABELE = [
 
 class TestMigracjeSql(unittest.TestCase):
     def test_numeracja_rosnaca_bez_powtorzen(self) -> None:
-        # luki są dozwolone: numery 0007–0009 zarezerwowane dla równoległej gałęzi (core-c5b), 0010–0011 to C5a
+        # luki są dozwolone: numery 0007–0009 zarezerwowane dla równoległej gałęzi (core-c5b), 0010–0011 to faza „integracje rdzenia: poczta, kalendarz i telefon”
         numery = [int(p.name[:4]) for p in PLIKI]
         self.assertEqual(numery, sorted(set(numery)))
         self.assertEqual(numery[:6], [1, 2, 3, 4, 5, 6])

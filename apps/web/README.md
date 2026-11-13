@@ -32,7 +32,7 @@ System projektowy Too (gałąź `design-too`, dawniej `design-nexus`): tokeny `-
 - Kontekst (`/api/kontekst`, `/api/koszt`, `/api/zlecenia`): zdanie podsumowania, kafle, najbliższe terminy, agenci.
 - Wiadomości (poczta, `/api/poczta*`): poziom autonomii kategorii, wiadomość z poleceniem jako dane, szkic odpowiedzi, zatwierdzenie/cofnięcie w kolejce. SMS nie ma trasy listy w rdzeniu — nie jest pokazywany.
 - Decyzje i agenci, Dziennik (oś czasu / tabela, filtry, cofnięcie, eksport CSV), Ustawienia: Wygląd, Autonomia, **Dostępy**, Urządzenia.
-- Ustawienia → Dostępy (`docs/design/dostepy.md`, `/api/dostepy*`): lista wg rodzaju, formularz wg rodzaju (poczta, komputer, serwer sudo, sesja), „Sprawdź”, „Odwołaj”, potwierdzenie krytyczne (`confirmation` podpisane kluczem urządzenia: `DANACO-TOO-CONFIRM-V1`, deviceId, `access.add`, SHA-256 kanonicznego ciała, czas). Sejf obsługują wyłącznie urządzenia poziomu `full`; urządzenie `browser` dostaje objaśnienie zamiast listy. Wartości sekretów nie są pokazywane, a pola formularza są zerowane po zapisie.
+- Ustawienia → Dostępy (`docs/design/credentials.md`, `/api/dostepy*`): lista wg rodzaju, formularz wg rodzaju (poczta, komputer, serwer sudo, sesja), „Sprawdź”, „Odwołaj”, potwierdzenie krytyczne (`confirmation` podpisane kluczem urządzenia: `DANACO-TOO-CONFIRM-V1`, deviceId, `access.add`, SHA-256 kanonicznego ciała, czas). Sejf obsługują wyłącznie urządzenia poziomu `full`; urządzenie `browser` dostaje objaśnienie zamiast listy. Wartości sekretów nie są pokazywane, a pola formularza są zerowane po zapisie.
 - Aplikacje: lista wersji testowych z `/releases/latest.json`.
 - Układ mobilny (nawigacja dolna, lista/szczegół), motyw, rozmiar tekstu do 200 %, ograniczenie ruchu, klawiatura i fokus.
 

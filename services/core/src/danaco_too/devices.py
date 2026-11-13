@@ -1,4 +1,4 @@
-"""Rejestr urządzeń: kody rejestracji, rejestracja, odświeżenie klucza, odwołanie, weryfikacja żądań (ADR-12)."""
+"""Rejestr urządzeń: kody rejestracji, rejestracja, odświeżenie klucza, odwołanie, weryfikacja żądań (decyzja „Uwierzytelnienie urządzeń”)."""
 
 from __future__ import annotations
 

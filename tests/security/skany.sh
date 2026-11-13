@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SEC11: skany zależności i kodu (osv-scanner, trivy fs, semgrep) + gitleaks na repozytorium (PC3 §T2.5, T5.7 pkt 4).
+# Skany zależności i kodu (osv-scanner, trivy fs, semgrep) + gitleaks na repozytorium (PC3 §T2.5, T5.7 pkt 4).
 #   tests/security/skany.sh [wyniki_dir]
 # Bramka: 0 krytycznych (CVSS ≥ 9,0 / CRITICAL) bez uzasadnienia w tests/security/sec11-wyjatki.txt (jeden identyfikator w wierszu,
 # komentarz po „#” z uzasadnieniem i terminem). Programy z katalogu danaco-programs na nexusie; brakujący program = krok POMINIĘTY.
@@ -170,5 +170,5 @@ else
   pomin "gitleaks niedostępny"
 fi
 
-[ "$STATUS" -eq 0 ] && printf 'skany SEC11: OK\n' || printf 'skany SEC11: BŁĄD (krytyczne bez wyjątku, sekrety, awaria skanera albo brak wymaganego narzędzia)\n'
+[ "$STATUS" -eq 0 ] && printf 'skany zależności i kodu: OK\n' || printf 'skany zależności i kodu: BŁĄD (krytyczne bez wyjątku, sekrety, awaria skanera albo brak wymaganego narzędzia)\n'
 exit "$STATUS"

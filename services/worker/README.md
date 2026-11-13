@@ -1,6 +1,6 @@
 # services/worker
 
-Worker (`danaco-too-worker`, moduł `danaco_too_worker`): kolejka w PostgreSQL (`SKIP LOCKED`, ADR-8), planista integracji,
+Worker (`danaco-too-worker`, moduł `danaco_too_worker`): kolejka w PostgreSQL (`SKIP LOCKED`, decyzja „Kolejka zadań: PostgreSQL `SKIP LOCKED`”), planista integracji,
 retencja treści osób trzecich. Kolejka i klasa `Worker` są w rdzeniu (`danaco_too.queue`, `danaco_too.worker`); ten pakiet
 składa demona: obsługi domyślne (`retention.run`) + obsługi integracji (`danaco_too.integrations.handlers`) + planista.
 

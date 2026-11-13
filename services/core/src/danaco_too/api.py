@@ -1,6 +1,6 @@
 """Trasy HTTP rdzenia `/api/...` (nazwy po polsku, ładunki wg contracts/contract.json).
 
-Każda trasa (poza /api/zdrowie i rejestracją) wymaga podpisu urządzenia (ADR-12), przechodzi kontrolę zasad
+Każda trasa (poza /api/zdrowie i rejestracją) wymaga podpisu urządzenia (decyzja „Uwierzytelnienie urządzeń”), przechodzi kontrolę zasad
 (policy) i zostawia wpis w dzienniku audytowym (kto, co, kiedy, skutek — bez treści).
 """
 
@@ -237,7 +237,7 @@ async def odwolaj_urzadzenie(request: Request, s: Services, device: Device) -> W
 
 @trasa("device.result")
 async def wynik_dzialania(request: Request, s: Services, device: Device) -> Wynik:
-    # Odesłanie wyniku narzędzia urządzenia przez kanał SSE (ADR-15): klienci bez WebSocketu (rozszerzenie)
+    # Odesłanie wyniku narzędzia urządzenia przez kanał SSE (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): klienci bez WebSocketu (rozszerzenie)
     # oddają wynik tą trasą. most.rozwiaz przyjmuje wynik tylko od urządzenia, do którego działanie wysłano
     # (device_id z uwierzytelnionego żądania), więc obce urządzenie nie podrobi cudzego actionId.
     if s.most is None:

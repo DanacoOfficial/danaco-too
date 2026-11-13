@@ -1,4 +1,4 @@
-"""Adapter wykonawczy (SEC-01, SEC-02, SEC-06): walidacja celu SSH, sejf także bez sudo, audyt exec.run bez treści polecenia,
+"""Adapter wykonawczy (ustalenia „POST /api/kolejka przyjmuje exec.* bez zatwierdzenia i potwierdzenia”, „Wstrzyknięcie opcji ssh przez pole `server`”, „Odwołanie urządzenia nie anuluje zadań `queued`”): walidacja celu SSH, sejf także bez sudo, audyt exec.run bez treści polecenia,
 odwołany zleceniodawca nie wykonuje (atrapy sejfu, audytu, puli i uruchamiacza — bez bazy i bez sieci)."""
 
 import asyncio

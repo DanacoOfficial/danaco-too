@@ -1,6 +1,6 @@
-"""Głos (ADR-9): rozpoznawanie mowy (STT, pl-PL) i synteza mowy (TTS, Opus) przez REST API Google z kluczem API.
+"""Głos (decyzja „Głos: STT/TTS Google Cloud przez rdzeń”): rozpoznawanie mowy (STT, pl-PL) i synteza mowy (TTS, Opus) przez REST API Google z kluczem API.
 
-Klucz (decyzja 9: istniejący klucz Google `api/google-api.key`) rdzeń czyta z pliku
+Klucz (decyzja o kluczu: istniejący klucz Google `api/google-api.key`) rdzeń czyta z pliku
 `/etc/danaco/secrets/danaco-too/google-speech.json` (konfiguracja `google_speech_key_file`; plik 0600, właściciel
 konto rdzenia). Dopuszczalne kształty: obiekt JSON z polem `apiKey` (też `api_key`, `key`) albo sam klucz w pliku
 tekstowym. Klucz idzie wyłącznie w nagłówku `X-Goog-Api-Key` (nie w adresie), nie trafia do dzienników, błędów ani audytu;

@@ -44,7 +44,7 @@ interface CoreTransport {
     fun send(envelope: Envelope): SendOutcome
 }
 
-/** Nagłówki uwierzytelnienia dla uzgodnienia połączenia (ADR-12: podpis kluczem urządzenia). */
+/** Nagłówki uwierzytelnienia dla uzgodnienia połączenia (decyzja „Uwierzytelnienie urządzeń”: podpis kluczem urządzenia). */
 fun interface HandshakeAuth {
     suspend fun headers(method: String, path: String): Map<String, String>
 
@@ -53,11 +53,11 @@ fun interface HandshakeAuth {
     }
 }
 
-/** Podpis Base64 wyzwania `auth.challenge` nad `WS_PREFIX\nnonce\ndeviceId` (ADR-12). */
+/** Podpis Base64 wyzwania `auth.challenge` nad `WS_PREFIX\nnonce\ndeviceId` (decyzja „Uwierzytelnienie urządzeń”). */
 data class WsSignature(val deviceId: String, val signatureBase64: String)
 
 /**
- * Uwierzytelnienie gniazda wyzwaniem `auth.challenge` (ADR-12, jak w EventChannel klienta web): rdzeń wysyła nonce,
+ * Uwierzytelnienie gniazda wyzwaniem `auth.challenge` (decyzja „Uwierzytelnienie urządzeń”, jak w EventChannel klienta web): rdzeń wysyła nonce,
  * klient odsyła `auth.response` z podpisem kluczem urządzenia. Zwraca null, gdy urządzenie nie ma tożsamości.
  */
 fun interface WsChallengeAuth {

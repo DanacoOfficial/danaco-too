@@ -64,7 +64,7 @@ export function zweryfikujKontrakt(kontrakt) {
     if (kody.has(blad.code)) problemy.push(`powtórzony kod błędu ${blad.code}`);
     kody.add(blad.code);
   }
-  // Rejestr narzędzi (ADR-15): cel musi być wartością enumu ToolTarget, nazwy są unikalne, schemat argumentów to obiekt.
+  // Rejestr narzędzi (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): cel musi być wartością enumu ToolTarget, nazwy są unikalne, schemat argumentów to obiekt.
   const celeNarzedzi = new Set((kontrakt.enums.find((e) => e.name === 'ToolTarget')?.values ?? []).map((v) => v.value));
   const nazwyNarzedzi = new Set();
   for (const narzedzie of kontrakt.tools ?? []) {

@@ -2,7 +2,7 @@
 
 Jedna tura naraz na rozmowę (blokada na rozmowę). Wiadomość użytkownika jest poleceniem właściciela (tura
 owner_initiated): model ma narzędzia i je wywołuje, a rdzeń wykonuje je w pętli (model → rdzeń wykonuje → wynik →
-model). Narzędzia działają WYŁĄCZNIE w turach rozpoczętych poleceniem właściciela (ADR-15 pkt 5); automatyczne
+model). Narzędzia działają WYŁĄCZNIE w turach rozpoczętych poleceniem właściciela (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”); automatyczne
 przetwarzanie treści osób trzecich odbywa się bez narzędzi w innych ścieżkach (klasyfikator, szkice).
 """
 
@@ -55,7 +55,7 @@ class ConversationService:
         self.hub = hub
         self.audyt = audyt
         self.brama = brama
-        # wykonawca narzędzi modelu (ADR-15); używany WYŁĄCZNIE w turach właściciela (chat.message z urządzenia)
+        # wykonawca narzędzi modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”); używany WYŁĄCZNIE w turach właściciela (chat.message z urządzenia)
         self.narzedzia = narzedzia
         self._blokady: dict[str, asyncio.Lock] = {}
         self._zadania: set[asyncio.Task[None]] = set()

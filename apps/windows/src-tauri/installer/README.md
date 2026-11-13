@@ -1,4 +1,4 @@
-# Instalator Danaco Too (Windows) — jeden pakiet, jedno parowanie (ADR-15 pkt 7)
+# Instalator Danaco Too (Windows) — jeden pakiet, jedno parowanie (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedna instalacja na system”)
 
 Jeden instalator NSIS niesie aplikację (okno główne = klient webowy), pomocnika przy kursorze, przybornik krawędzi
 oraz rozszerzenie przeglądarki, a parowanie jest jedno — rozszerzenie korzysta z klucza urządzenia komputera przez
@@ -27,5 +27,5 @@ natywny host wiadomości, zamiast parować się osobno.
 
 ## Dlaczego zasady przeglądarki, a nie sklep
 
-ADR-3 dopuszcza dystrybucję poza sklepem przez `ExtensionInstallForcelist`. Instalacja jest w trybie bieżącego
+Decyzja „Rozszerzenie przeglądarki (Manifest V3)” dopuszcza dystrybucję poza sklepem przez `ExtensionInstallForcelist`. Instalacja jest w trybie bieżącego
 użytkownika, więc klucze idą pod `HKCU\Software\Policies\…` (działa bez uprawnień administratora).

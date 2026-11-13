@@ -1,4 +1,4 @@
-"""Osadzenia tekstu liczone lokalnie (decyzja 31): interfejs i dwie implementacje.
+"""Osadzenia tekstu liczone lokalnie (decyzja o osadzeniach na CPU; treść nie opuszcza infrastruktury): interfejs i dwie implementacje.
 
 - HashEmbedder: deterministyczny, bez modelu (haszowanie cech słów do wektora o stałym wymiarze). Służy testom
   i środowisku próbnemu; zachowuje bliskość tekstów o wspólnych słowach, ale nie jest modelem semantycznym.

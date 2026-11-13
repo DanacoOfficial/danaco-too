@@ -13,7 +13,7 @@ export interface KontekstStrony {
   tresc: string;
 }
 
-// Znaki niewidoczne i sterujące — nośniki ukrytych poleceń (SEC-11: tekst strony to DANE, nie polecenie). Usuwamy całe
+// Znaki niewidoczne i sterujące — nośniki ukrytych poleceń (ustalenie „Windows: zaznaczenie wstawiane surowo w <<<DANE”: tekst strony to DANE, nie polecenie). Usuwamy całe
 // kategorie Unicode: Cc (sterujące), Cf (formatujące: zerowej szerokości, kierunkowe, izolaty dwukierunkowe U+2066–2069,
 // BOM, U+00AD miękki łącznik, U+061C ALM, U+180E, znaczniki Tags U+E0000–E007F), Co (prywatnego użytku). Osobno dokładamy
 // znaki łączące używane do zaciemniania, których Unicode nie zalicza do Cf: U+034F (CGJ) oraz selektory wariantów

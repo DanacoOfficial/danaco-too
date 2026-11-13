@@ -10,7 +10,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
 /**
- * Nasłuch powiadomień innych aplikacji (ADR-15): udostępnia narzędziu `notification.reply` akcję „odpowiedz”
+ * Nasłuch powiadomień innych aplikacji (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): udostępnia narzędziu `notification.reply` akcję „odpowiedz”
  * z pola RemoteInput powiadomienia (np. WhatsApp, Messenger). Odpowiedź wysyłana jest wyłącznie na polecenie
  * właściciela przez [AndroidDeviceToolkit.notificationReply]; usługa sama z siebie niczego nie wysyła.
  *

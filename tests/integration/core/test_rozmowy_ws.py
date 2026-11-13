@@ -156,7 +156,7 @@ class TestZasadyModelu(unittest.TestCase):
     def test_audyt_wywolania_modelu_zawiera_pusta_liste_narzedzi_i_nie_zawiera_tresci(self) -> None:
         self.wyslij("powitanie", "SEKRETNA-TRESC-PYTANIA")
         wiersz = self.s.baza.sql("SELECT params_redacted, conversation_id FROM audit_log WHERE action = 'model.call' ORDER BY id DESC LIMIT 1", jeden=True)
-        self.assertEqual(wiersz["params_redacted"]["tools"], [])  # dowód z ADR-14: zdarzenie inicjalizacji miało tools == []
+        self.assertEqual(wiersz["params_redacted"]["tools"], [])  # dowód z decyzji „Ścieżka dostępu do modelu”: zdarzenie inicjalizacji miało tools == []
         self.assertEqual(wiersz["params_redacted"]["place"], "danaco-too/voice")
         self.assertEqual(str(wiersz["conversation_id"]), self.rozmowa)
         for tabela_audytu in self.s.baza.sql("SELECT params_redacted::text AS p, result FROM audit_log"):
@@ -361,7 +361,7 @@ class TestZapasSSE(unittest.TestCase):
 
 @wymagaj_bazy
 class TestSprzatanieStrumieni(unittest.TestCase):
-    """CORE-11 i CORE-16: błąd przed startem generatora SSE nie zostawia subskrybenta, a pętle nie zostawiają osieroconych zadań."""
+    """Ustalenia „Wyciek subskrybenta SSE przed startem generatora” oraz „Osierocone queue.get() i nieanulowane pętle WS”: błąd przed startem generatora SSE nie zostawia subskrybenta, a pętle nie zostawiają osieroconych zadań."""
 
     @classmethod
     def setUpClass(cls) -> None:

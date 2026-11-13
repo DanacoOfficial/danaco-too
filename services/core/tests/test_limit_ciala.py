@@ -1,4 +1,4 @@
-"""Limit ciała żądania (SEC-09): odrzucenie przed uwierzytelnieniem po nagłówku Content-Length i w strumieniu bez nagłówka."""
+"""Limit ciała żądania (ustalenie „Ciało żądania buforowane przed limitem”): odrzucenie przed uwierzytelnieniem po nagłówku Content-Length i w strumieniu bez nagłówka."""
 
 import asyncio
 import json

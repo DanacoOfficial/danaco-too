@@ -10,7 +10,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * Teksty podpisywane kluczem urządzenia (ADR-12) — te same co w kliencie web (`apps/web/src/core/podpis.ts`)
+ * Teksty podpisywane kluczem urządzenia (decyzja „Uwierzytelnienie urządzeń”) — te same co w kliencie web (`apps/web/src/core/podpis.ts`)
  * i w rdzeniu (`services/core/src/danaco_too/auth.py`). Funkcje czyste, testowane jednostkowo.
  */
 object Signing {

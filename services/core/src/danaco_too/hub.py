@@ -1,4 +1,4 @@
-"""Centrum zdarzeń: numerowanie (seq), bufor wznowienia i rozgłaszanie do subskrybentów WS/SSE (ADR-6).
+"""Centrum zdarzeń: numerowanie (seq), bufor wznowienia i rozgłaszanie do subskrybentów WS/SSE (decyzja „Kanał: WebSocket + SSE/HTTP”).
 
 Jeden licznik `seq` dla całego rdzenia (jedno urządzenie osobiste, jeden proces). Licznik startuje od czasu
 uruchomienia w milisekundach, dzięki czemu po restarcie numery nigdy się nie cofają, a klient ze starym

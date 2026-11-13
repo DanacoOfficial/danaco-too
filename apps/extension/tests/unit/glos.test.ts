@@ -93,7 +93,7 @@ test('opisy stanów i sygnał skrótu', () => {
   assert.equal(sygnalAktualny('x', 1_000), false);
 });
 
-// --- SterownikGlosu: błąd startu nagrywarki zwalnia mikrofon (CLI-06) ---
+// --- SterownikGlosu: błąd startu nagrywarki zwalnia mikrofon (wymaganie „zwolnienie mikrofonu po anulowaniu i po błędzie startu nagrywania”) ---
 
 function atrapaMikrofonu(getUserMedia: () => Promise<unknown>): () => void {
   const stare = { nav: Object.getOwnPropertyDescriptor(globalThis, 'navigator'), mr: Object.getOwnPropertyDescriptor(globalThis, 'MediaRecorder') };

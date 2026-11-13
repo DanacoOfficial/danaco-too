@@ -142,10 +142,10 @@ class TestRetencja(unittest.TestCase):
         sql("INSERT INTO pairing_codes (code_hash, expires_at) VALUES ('\\x01', now() - interval '3 days')")
         sql("INSERT INTO pairing_codes (code_hash, expires_at) VALUES ('\\x02', now() + interval '3 minutes')")
         sql("INSERT INTO jobs (kind, state, finished_at) VALUES ('stare', 'done', now() - interval '60 days'), ('nowe', 'done', now() - interval '1 day'), ('wisi', 'queued', NULL)")
-        # odłożone przez reclaim_stale sprzed poprawki: bez finished_at, retencja liczy od run_at (CORE-03)
+        # odłożone przez reclaim_stale sprzed poprawki: bez finished_at, retencja liczy od run_at (ustalenie „reclaim_stale → deferred bez finished_at”)
         sql("INSERT INTO jobs (kind, state, run_at, created_at) VALUES ('odlozone-stare', 'deferred', now() - interval '60 days', now() - interval '61 days'),"
             " ('odlozone-swieze', 'deferred', now() - interval '1 day', now() - interval '2 days')")  # fmt: skip
-        # outbox: zakończone wpisy starsze niż 7 dni są usuwane, oczekujące i świeże zostają (CORE-15)
+        # outbox: zakończone wpisy starsze niż 7 dni są usuwane, oczekujące i świeże zostają (ustalenie „outbox i conversations bez retencji”)
         sql("INSERT INTO outbox (channel, payload, send_at, expires_at, state) VALUES"
             " ('notify', '{}', now() - interval '10 days', now() - interval '10 days', 'sent'),"
             " ('notify', '{}', now() - interval '10 days', now() - interval '10 days', 'expired'),"

@@ -1,4 +1,4 @@
-// Podpisy żądań i wyzwań wg ADR-12 (Ed25519, WebCrypto). Klucz prywatny jest niewyeksportowywalny.
+// Podpisy żądań i wyzwań wg decyzji „Uwierzytelnienie urządzeń” (Ed25519, WebCrypto). Klucz prywatny jest niewyeksportowywalny.
 import { czasRdzenia } from './czas.ts';
 import { doBase64, losowyNonce, sha256Hex, naHex } from './kodowanie.ts';
 
@@ -82,7 +82,7 @@ export async function naglowkiPodpisu(
 
 export { naHex };
 
-// --- Potwierdzenie działania krytycznego (docs/design/dostepy.md §3) ---
+// --- Potwierdzenie działania krytycznego (docs/design/credentials.md, rozdział „Potwierdzenie krytyczne (dodanie)”) ---
 
 export const PREFIKS_POTWIERDZENIA = 'DANACO-TOO-CONFIRM-V1';
 export type MetodaPotwierdzenia = 'biometric' | 'device_password';

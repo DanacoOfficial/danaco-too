@@ -29,7 +29,7 @@ class TestKopertaZgodnaZKontraktem(unittest.TestCase):
             POLA_KOPERTY,
             ["type", "id", "sessionId", "payload", "status", "timestamp", "seq", "correlationId"],
         )
-        # pola wymagane (v0) + opcjonalne seq i correlationId (kontrakt 0.2, ADR-6)
+        # pola wymagane (v0) + opcjonalne seq i correlationId (kontrakt 0.2, decyzja „Kanał: WebSocket + SSE/HTTP”)
         self.assertEqual(POLA_WYMAGANE, ["type", "id", "sessionId", "payload", "status", "timestamp"])
         self.assertEqual({pole.name for pole in fields(Envelope)}, set(POLA_KOPERTY))
 

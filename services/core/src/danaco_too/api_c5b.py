@@ -1,4 +1,4 @@
-"""Trasy fazy C5b: przerwanie odpowiedzi modelu, koszt, przegląd pamięci, lista agentów, głos (STT/TTS).
+"""Trasy fazy „moduły rdzenia: model, głos, pamięć i agenci”: przerwanie odpowiedzi modelu, koszt, przegląd pamięci, lista agentów, głos (STT/TTS).
 
 Osobny moduł (rozdzielone od `api.py`), żeby równoległe prace nad rozmowami i kalendarzem nie zmieniały tych samych
 plików; trasy dołącza `api.trasy()`. Każda trasa przechodzi ten sam dekorator `trasa` (podpis, zasady, audyt).

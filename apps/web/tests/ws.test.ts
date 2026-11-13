@@ -84,7 +84,7 @@ test('błąd fabryki gniazda (brak WebSocket) jest błędem przed gotowością',
   await assert.rejects(praca, (e: unknown) => e instanceof BladKanaluWs && e.przedGotowoscia);
 });
 
-// --- CLI-11: limit na stream.ready i watchdog ciszy (fałszywe zegary) ---
+// --- Ustalenie „Brak watchdogu i limitu gotowości połączenia”: limit na stream.ready i watchdog ciszy (fałszywe zegary) ---
 
 test('brak stream.ready w 15 s: gniazdo zamknięte, BladKanaluWs przed gotowością (ponowienie lub zapas SSE)', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });

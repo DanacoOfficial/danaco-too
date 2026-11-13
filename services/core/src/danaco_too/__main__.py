@@ -24,7 +24,7 @@ def main() -> None:
         port=konfiguracja.port,
         log_config=None,
         access_log=False,  # dziennik dostępu uvicorn zapisywałby query string (np. treść zapytania do pamięci)
-        ws_ping_interval=10,  # heartbeat protokołu WebSocket (ADR-6: ping co 10 s, zamknięcie po dwóch nieodebranych)
+        ws_ping_interval=10,  # heartbeat protokołu WebSocket (decyzja „Kanał: WebSocket + SSE/HTTP”: ping co 10 s, zamknięcie po dwóch nieodebranych)
         ws_ping_timeout=20,
     )
 

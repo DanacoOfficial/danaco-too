@@ -1,8 +1,8 @@
 // Manifest V3 dla dwóch celów z jednego źródła: Chromium (Chrome, Edge) i Firefox.
-// Poziom `full` i uprawnienia maksymalne (ADR-15 pkt 6): <all_urls>, stały skrypt treści, tabs, scripting, sidePanel,
+// Poziom `full` i uprawnienia maksymalne (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Poziom urządzeń”): <all_urls>, stały skrypt treści, tabs, scripting, sidePanel,
 // contextMenus, storage, notifications. Rozszerzenie wykonuje narzędzia modelu target=browser (nawigacja, klikanie,
 // wypełnianie formularzy, odczyt strony, nowe karty) WYŁĄCZNIE na kopercie device.action przysłanej przez rdzeń w turze
-// właściciela (sparowanie i podpis Ed25519) — nigdy samoczynnie (ADR-15 pkt 3, 5). Treść strony pozostaje DANYMI.
+// właściciela (sparowanie i podpis Ed25519) — nigdy samoczynnie (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Model wykonuje wyłącznie polecenia właściciela…” i „Jedyne zabezpieczenie, które zostaje”). Treść strony pozostaje DANYMI.
 // Mikrofon nie wymaga uprawnienia w manifeście: zgodę daje przeglądarka (karta zgody.html), odczyt odpowiedzi — media-src blob:.
 
 export const RDZEN_PRODUKCYJNY = 'https://too.danaco-group.pl';

@@ -1,4 +1,4 @@
-"""Faza C5b: rozmowa end-to-end z zapisem w pamięci, przerwanie i koszt, przegląd pamięci (worker), głos, lista agentów."""
+"""Faza „moduły rdzenia: model, głos, pamięć i agenci”: rozmowa end-to-end z zapisem w pamięci, przerwanie i koszt, przegląd pamięci (worker), głos, lista agentów."""
 
 import asyncio
 import base64

@@ -69,7 +69,7 @@ class AppContainer(context: Context) {
     ).also { it.observer = CoreNotifier(appContext) }
 
     /**
-     * Uwierzytelnienie gniazda urządzeń wyzwaniem `auth.challenge` (ADR-12) — ten sam podpis co EventChannel/CoreApi
+     * Uwierzytelnienie gniazda urządzeń wyzwaniem `auth.challenge` (decyzja „Uwierzytelnienie urządzeń”) — ten sam podpis co EventChannel/CoreApi
      * (NIE HandshakeAuth.None). Zwraca null, gdy urządzenie nie jest sparowane.
      */
     private val challengeAuth = pl.danaco.too.client.WsChallengeAuth { nonce ->
@@ -91,7 +91,7 @@ class AppContainer(context: Context) {
      */
     val settings: SettingsStore = SharedPrefsSettingsStore(
         prefs = appContext.getSharedPreferences("ustawienia", Context.MODE_PRIVATE),
-        // ADR-15/zad.1: domyślnie prawdziwy rdzeń (atrapa tylko po jawnym włączeniu w ustawieniach).
+        // decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”/zad.1: domyślnie prawdziwy rdzeń (atrapa tylko po jawnym włączeniu w ustawieniach).
         defaultUseMockCore = false,
     )
 
@@ -147,7 +147,7 @@ class AppContainer(context: Context) {
     )
 
     /**
-     * Wykonawca narzędzi urządzeń target=android (ADR-15 pkt 2): odbiera device.action z rdzenia (sms.send,
+     * Wykonawca narzędzi urządzeń target=android (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Wykonanie narzędzi”): odbiera device.action z rdzenia (sms.send,
      * phone.call, ustawienia, aplikacje, usługa dostępności) i odsyła device.action.result. Działa tylko w turach
      * właściciela (rdzeń tak gwarantuje) i gdy urządzenie jest sparowane.
      */

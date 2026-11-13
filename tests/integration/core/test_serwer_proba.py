@@ -45,7 +45,7 @@ class TestInstancjaProbna(unittest.TestCase):
             "DANACO_TOO_MODEL_MODE": "cli",
             "DANACO_TOO_MODEL_COMMAND": json.dumps([sys.executable, str(MOCK_MODELU), "--name", "strumien_dlugi"]),
         }  # fmt: skip
-        # Wyjście serwera trafia do pliku tymczasowego, a nie do rury: nieczytana rura zapełniłaby bufor i zablokowała serwer (JAK-06).
+        # Wyjście serwera trafia do pliku tymczasowego, a nie do rury: nieczytana rura zapełniłaby bufor i zablokowała serwer (ustalenie „Nieczytany stdout=PIPE serwera”).
         cls.dziennik = tempfile.TemporaryFile(mode="w+", encoding="utf-8")  # noqa: SIM115 - zamykany w tearDownClass
         cls.proces = subprocess.Popen(
             [sys.executable, "-m", "danaco_too"], env=cls.srodowisko, stdout=cls.dziennik, stderr=subprocess.STDOUT

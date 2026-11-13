@@ -3,7 +3,7 @@
 Rdzeń (Python ≥ 3.13, Starlette + uvicorn, `asyncpg`, `pydantic`): rejestr i uwierzytelnienie urządzeń, rozmowy ze strumieniem
 odpowiedzi modelu, kanał zdarzeń WebSocket i SSE, pamięć (PostgreSQL 18 + pgvector), kolejka zadań (`SKIP LOCKED`),
 integracja eksportów decyzji i zleceń, adapter agentów w tle, moduł zasad, dziennik audytowy. Pakiet: `danaco_too` (`src/danaco_too/`).
-Faza C1 planu; stan i dowody: raport C1.
+Faza „rdzeń” planu; stan i dowody: raport fazy „rdzeń”.
 
 ## Uruchomienie
 
@@ -40,10 +40,10 @@ Kolejność: wartości domyślne ← plik JSON (`DANACO_TOO_CONFIG`) ← plik `e
 | `MODEL_MODE`, `MODEL_COMMAND`, `MODEL_PLACE`, `MODEL_TIMEOUT_S` | wariant B: `cli` uruchamia proces miejsca `danaco-too/voice`; `MODEL_COMMAND` (JSON) nadpisuje polecenie (mock-model) | `off`, —, `danaco-too/voice`, `120` |
 | `AGENTS_MODE`, `AGENTS_MODULE_DIR`, `AGENTS_SESSION` | `background` łączy `agenci_w_tle` | `off` |
 | `SIGNATURE_WINDOW_S`, `NONCE_TTL_S`, `PAIRING_TTL_S` | okno czasu podpisu, ważność nonce (≥ 2× okno), ważność kodu | `120`, `300`, `600` |
-| `HEARTBEAT_S`, `REAUTH_INTERVAL_S`, `REAUTH_TIMEOUT_S`, `SUBSCRIBER_QUEUE_LIMIT`, `EVENT_BUFFER` | kanał zdarzeń (ADR-6) | `10`, `900`, `30`, `256`, `2000` |
+| `HEARTBEAT_S`, `REAUTH_INTERVAL_S`, `REAUTH_TIMEOUT_S`, `SUBSCRIBER_QUEUE_LIMIT`, `EVENT_BUFFER` | kanał zdarzeń (decyzja „Kanał: WebSocket + SSE/HTTP”) | `10`, `900`, `30`, `256`, `2000` |
 | `RETENTION_*_DAYS`, `AUDIT_DIGEST_DIR` | okresy retencji i katalog skrótów dobowych audytu | patrz `config.py` |
 
-## Uwierzytelnienie urządzeń (ADR-12)
+## Uwierzytelnienie urządzeń (decyzja „Uwierzytelnienie urządzeń”)
 
 Klucz Ed25519 (32 bajty, Base64). Każde żądanie niesie nagłówki `X-Too-Device`, `X-Too-Timestamp` (sekundy Unix, okno ±120 s),
 `X-Too-Nonce` (16–64 znaków `[A-Za-z0-9_-]`, jednorazowy), `X-Too-Signature` (Base64) — podpis nad tekstem (wiersze rozdzielone `\n`):
@@ -107,9 +107,9 @@ tools/ladder.sh full                       # wszystko razem
 
 ## Odstępstwa od ADR i otwarte pozycje
 
-- Sterownik bazy: `asyncpg` (zlecenie C1) zamiast `psycopg 3` z ADR-4. Walidacja żądań: `pydantic` v2 (ADR-5); pakiet kontraktu pozostaje stdlib.
+- Sterownik bazy: `asyncpg` (zlecenie fazy „rdzeń”) zamiast `psycopg 3` z decyzji „Rdzeń: język i stos”. Walidacja żądań: `pydantic` v2 (decyzja „Kontrakt: jedno źródło”); pakiet kontraktu pozostaje stdlib.
 - Wyszukiwanie semantyczne działa z osadzeniami lokalnymi przez interfejs `Embedder`; prawdziwy model (bge-m3) i brama modelu
-  (proces Code CLI przez `danaco-code-cli-brama`) wymagają dowodu na serwerze z kontem — patrz raport C1.
-- Dziennik audytowy nie ma retencji (nienaruszalny); partycjonowanie i archiwizacja — C1, ciąg dalszy.
+  (proces Code CLI przez `danaco-code-cli-brama`) wymagają dowodu na serwerze z kontem — patrz raport fazy „rdzeń”.
+- Dziennik audytowy nie ma retencji (nienaruszalny); partycjonowanie i archiwizacja — faza „rdzeń”, ciąg dalszy.
 
-Model (brama), głos, pamięć i osadzenia, agenci w tle, przegląd pamięci: [docs/runbooks/rdzen-model-glos-pamiec-agenci.md](../../docs/runbooks/rdzen-model-glos-pamiec-agenci.md).
+Model (brama), głos, pamięć i osadzenia, agenci w tle, przegląd pamięci: [docs/runbooks/core-model-voice-memory-agents.md](../../docs/runbooks/core-model-voice-memory-agents.md).

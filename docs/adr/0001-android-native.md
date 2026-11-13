@@ -1,4 +1,4 @@
-# ADR-1 — Android: natywnie (Kotlin + Jetpack Compose)
+# Android: natywnie (Kotlin + Jetpack Compose)
 
 Status: przyjęta (rekomendacja planu, PC1 §C2). Data: 2026-10-14. Podpisano: Danaco Official.
 
@@ -12,7 +12,7 @@ Natywnie (A): cała logika systemowa i interfejs w jednym zestawie narzędzi; We
 
 ## Skutki
 
-- Brak współdzielenia komponentów interfejsu z Windows i rozszerzeniem; współdzielone są kontrakt (ADR-5), tokeny wyglądu i klient protokołu (pakiet Kotlin).
+- Brak współdzielenia komponentów interfejsu z Windows i rozszerzeniem; współdzielone są kontrakt (decyzja „Kontrakt: jedno źródło”), tokeny wyglądu i klient protokołu (pakiet Kotlin).
 - Compose w nakładce wymaga własnych właścicieli cyklu życia (`ComposeView` w `WindowManager`).
 - Dwa języki interfejsu (Compose, TypeScript).
 - Wymagania systemowe (powiadomienia, SMS, połączenia, nakładka, mikrofon w tle, Keystore/StrongBox) mają opisane mechanizmy i uprawnienia w PC1 §C2; wybór biblioteki słowa aktywującego rozstrzyga pomiar na telefonie.

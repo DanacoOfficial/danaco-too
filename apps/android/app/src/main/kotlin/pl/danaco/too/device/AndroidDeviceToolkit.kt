@@ -17,7 +17,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
- * Platformowa implementacja [DeviceToolkit] (ADR-15). Wykonuje narzędzia na polecenie modelu w turze właściciela.
+ * Platformowa implementacja [DeviceToolkit] (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”). Wykonuje narzędzia na polecenie modelu w turze właściciela.
  * Uruchamianie aktywności z tła wymaga flagi NEW_TASK; część działań (odbieranie/odrzucanie połączeń, usługa
  * dostępności) wymaga uprawnień przyznanych przez użytkownika — bez nich metoda zwraca czytelny błąd, nie wyjątek.
  */
@@ -39,7 +39,7 @@ class AndroidDeviceToolkit(
             "dial" -> {
                 val num = number?.trim().orEmpty()
                 if (num.isBlank()) return@withContext ToolResult.fail("Brak numeru do wybrania.")
-                // ADR-15: z CALL_PHONE dzwonimy wprost (ACTION_CALL); zanim użytkownik przyzna uprawnienie w
+                // Decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”: z CALL_PHONE dzwonimy wprost (ACTION_CALL); zanim użytkownik przyzna uprawnienie w
                 // runtime, degradacja do dialera z numerem (ACTION_DIAL).
                 val akcja = if (has(Manifest.permission.CALL_PHONE)) Intent.ACTION_CALL else Intent.ACTION_DIAL
                 runCatching {

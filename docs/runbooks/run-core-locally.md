@@ -1,6 +1,6 @@
 # Uruchomienie rdzenia lokalnie
 
-Rdzeń (faza C1) udostępnia API `/api/...`, kanał `WS /ws` i zapas SSE na `127.0.0.1:18481`. Szczegóły tras, konfiguracji i
+Rdzeń (faza „rdzeń”) udostępnia API `/api/...`, kanał `WS /ws` i zapas SSE na `127.0.0.1:18481`. Szczegóły tras, konfiguracji i
 uwierzytelnienia: [services/core/README.md](../../services/core/README.md). Podpisano: Danaco Official.
 
 ## Wymagania

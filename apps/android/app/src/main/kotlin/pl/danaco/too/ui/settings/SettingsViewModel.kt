@@ -16,7 +16,7 @@ data class SettingsUiState(
     val saved: AppSettings,
     val urlInput: String,
     val urlInvalid: Boolean = false,
-    /** Wybrano poziom 3 — działanie krytyczne wymagające potwierdzenia poza telefonem (ADR-12). */
+    /** Wybrano poziom 3 — działanie krytyczne wymagające potwierdzenia poza telefonem (decyzja „Uwierzytelnienie urządzeń”). */
     val criticalConfirmationNeeded: Boolean = false,
 ) {
     val urlDirty: Boolean get() = urlInput.trim() != saved.coreUrl

@@ -58,7 +58,7 @@ class Config:
     pg_database: str = "too"
     pg_password: str = field(default="", repr=False)
     pg_pool_max: int = 10
-    # pamięć i osadzenia (decyzja 31: osadzenia liczone lokalnie)
+    # pamięć i osadzenia (decyzja o osadzeniach: osadzenia liczone lokalnie)
     vector_dim: int = 1024
     embedder: str = "none"  # none | hash | http
     embedding_url: str = ""
@@ -73,18 +73,18 @@ class Config:
     orders_dir: str = f"{CACHE_SYSTEM}/work-orders"
     audit_digest_dir: str = ""
     sync_interval_s: float = 5.0
-    # uwierzytelnienie urządzeń (ADR-12)
+    # uwierzytelnienie urządzeń (decyzja „Uwierzytelnienie urządzeń”)
     signature_window_s: int = 120
     nonce_ttl_s: int = 300
     pairing_ttl_s: int = 600
     pairing_failures_per_10min: int = 10
-    # kanał zdarzeń (ADR-6)
+    # kanał zdarzeń (decyzja „Kanał: WebSocket + SSE/HTTP”)
     heartbeat_s: float = 10.0
     reauth_interval_s: float = 900.0
     reauth_timeout_s: float = 30.0
     subscriber_queue_limit: int = 256
     event_buffer: int = 2000
-    # brama modelu, wariant B (ADR-14)
+    # brama modelu, wariant B (decyzja „Ścieżka dostępu do modelu”)
     model_mode: str = "off"  # off | cli
     model_command: list[str] = field(default_factory=list)  # gdy puste: danaco-code-cli command <miejsce>
     model_place: str = "danaco-too/voice"
@@ -98,7 +98,7 @@ class Config:
     model_accounts_rules_file: str = "/etc/danaco/model-accounts/rules.json"
     model_accounts_threshold: float = 0.9
     memory_capture_turns: bool = True  # po zakończonej turze rozmowy zapis krótkotrwałego wpisu pamięci (z osadzeniem)
-    # głos (ADR-9): usługa mowy Google przez REST z kluczem API; klucz tylko z pliku, nigdy w dzienniku
+    # głos (decyzja „Głos: STT/TTS Google Cloud przez rdzeń”): usługa mowy Google przez REST z kluczem API; klucz tylko z pliku, nigdy w dzienniku
     speech_mode: str = "off"  # off | google
     google_speech_key_file: str = "/etc/danaco/secrets/danaco-too/google-speech.json"
     stt_language: str = "pl-PL"
@@ -114,7 +114,7 @@ class Config:
     agents_mode: str = "off"  # off | background
     agents_module_dir: str = "/danaco-server/danaco-config/danaco-mcp-programs-config"
     agents_session: str = "danaco-too"
-    # retencja (dni); ADR-15 pkt 9: konfigurowalna dla każdej klasy danych, domyślnie 30 dni. Ręczne usuwanie zawsze
+    # retencja (dni); decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Retencja konfigurowalna”: konfigurowalna dla każdej klasy danych, domyślnie 30 dni. Ręczne usuwanie zawsze
     # dostępne. Nadpisanie zmiennymi DANACO_TOO_RETENTION_*_DAYS. Dziennik audytowy ma osobną, nienaruszalną ścieżkę.
     retention_assistant_conversation_days: int = 30
     retention_third_party_content_days: int = 30

@@ -1,4 +1,4 @@
-"""Pamięć długoterminowa (ADR-7): zapis, zmiana, usunięcie z cofnięciem, wyszukiwanie semantyczne (pgvector)."""
+"""Pamięć długoterminowa (decyzja „Pamięć: PostgreSQL 18 + pgvector”): zapis, zmiana, usunięcie z cofnięciem, wyszukiwanie semantyczne (pgvector)."""
 
 from __future__ import annotations
 

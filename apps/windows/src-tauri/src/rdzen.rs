@@ -50,7 +50,7 @@ pub fn typ_nagrania(mime: &str) -> Result<&'static str, String> {
     }
 }
 
-/// Żądanie z ciałem dowolnych bajtów (podpis Ed25519 nad skrótem SHA-256 bajtów — ADR-12).
+/// Żądanie z ciałem dowolnych bajtów (podpis Ed25519 nad skrótem SHA-256 bajtów — decyzja „Uwierzytelnienie urządzeń”).
 #[allow(clippy::too_many_arguments)]
 pub fn zadanie_bajtowe(
     adres: &str,

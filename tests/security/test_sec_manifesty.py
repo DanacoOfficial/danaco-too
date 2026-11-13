@@ -27,7 +27,7 @@ def _manifesty_android() -> list[Path]:
     return sorted(p for p in APPS.rglob("AndroidManifest.xml") if not (POMIJANE & set(p.parts)))
 
 
-@unittest.skipUnless(_manifesty_android(), "brak AndroidManifest.xml (faza C2 nie jest scalona)")
+@unittest.skipUnless(_manifesty_android(), "brak AndroidManifest.xml (faza „klient Android” nie jest scalona)")
 class TestAndroidUprawnienia(unittest.TestCase):
     """Uprawnienia Androida: tylko z listy odbioru (PC3 §T4.2); ruch jawny, kopie zapasowe i debugowanie wyłączone."""
 
@@ -38,11 +38,11 @@ class TestAndroidUprawnienia(unittest.TestCase):
                  "WAKE_LOCK", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "BIND_NOTIFICATION_LISTENER_SERVICE",
                  "BIND_ACCESSIBILITY_SERVICE", "VIBRATE", "READ_CONTACTS", "MODIFY_AUDIO_SETTINGS", "BLUETOOTH_CONNECT",
                  "ACCESS_NOTIFICATION_POLICY", "USE_FULL_SCREEN_INTENT", "SCHEDULE_EXACT_ALARM", "USE_EXACT_ALARM",
-                 # ADR-15 pkt 8 (głos trybem głównym): panel asystenta włącza ekran przy przytrzymaniu przycisku —
+                 # decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Głos jest trybem głównym”: panel asystenta włącza ekran przy przytrzymaniu przycisku —
                  # wymaga TURN_SCREEN_ON. CoreConnectionService ma typ remoteMessaging (SMS/połączenia do rdzenia w tle),
                  # co na API 34+ wymaga FOREGROUND_SERVICE_REMOTE_MESSAGING. Oba ograniczone do tych zastosowań.
                  "TURN_SCREEN_ON", "FOREGROUND_SERVICE_REMOTE_MESSAGING",
-                 # ADR-15 (decyzja właściciela — pełna autonomia na jego polecenie): model dzwoni wprost (CALL_PHONE)
+                 # decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”: model dzwoni wprost (CALL_PHONE)
                  # oraz odbiera i odrzuca połączenia (ANSWER_PHONE_CALLS), wyłącznie na polecenie właściciela.
                  "CALL_PHONE", "ANSWER_PHONE_CALLS"}  # fmt: skip
     ZAKAZANE: ClassVar[set[str]] = {"ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "CAMERA", "READ_EXTERNAL_STORAGE",
@@ -127,7 +127,7 @@ def _dyrektywy(csp: str) -> dict[str, list[str]]:
 
 
 class TestCspRozszerzenia(unittest.TestCase):
-    """CSP i uprawnienia rozszerzenia (ADR-3): manifesty Chromium i Firefox z apps/extension.
+    """CSP i uprawnienia rozszerzenia (decyzja „Rozszerzenie przeglądarki (Manifest V3)”): manifesty Chromium i Firefox z apps/extension.
 
     Bez `node` testy pomijają się; przy `LADDER_RELEASE=1` (bramka wydania) brak `node` jest błędem.
     """
@@ -157,7 +157,7 @@ class TestCspRozszerzenia(unittest.TestCase):
                     self.assertNotIn(zakazane, dyrektywy.get("script-src", []), f"script-src zawiera {zakazane}")
                 self.assertEqual(dyrektywy.get("script-src"), ["'self'"])
                 self.assertEqual(dyrektywy.get("object-src"), ["'none'"])
-                self.assertIn("data:", dyrektywy.get("img-src", []), "ADR-3: obrazy data: są dopuszczone w img-src")
+                self.assertIn("data:", dyrektywy.get("img-src", []), "decyzja „Rozszerzenie przeglądarki (Manifest V3)”: obrazy data: są dopuszczone w img-src")
                 for dyrektywa, zrodla in dyrektywy.items():
                     if dyrektywa != "img-src":
                         self.assertNotIn("data:", zrodla, f"data: poza img-src ({dyrektywa})")
@@ -168,7 +168,7 @@ class TestCspRozszerzenia(unittest.TestCase):
                 self.assertNotRegex(polaczenia, r"(?<![a-z])(http|ws):", "connect-src dopuszcza ruch jawny")
 
     def test_uprawnienia_hostow(self) -> None:
-        # ADR-15 pkt 6: rozszerzenie ma poziom full i maksymalne uprawnienia — <all_urls>, stały skrypt treści
+        # decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Poziom urządzeń”: rozszerzenie ma poziom full i maksymalne uprawnienia — <all_urls>, stały skrypt treści
         # i `tabs` są świadomie dopuszczone (model wykonuje polecenia właściciela na dowolnej stronie).
         # Nadal zakazane pozostają uprawnienia spoza tej potrzeby oraz przyjmowanie wiadomości ze stron.
         for nazwa, manifest in self.manifesty.items():
@@ -182,7 +182,7 @@ def _konfiguracje_tauri() -> list[Path]:
     return sorted(p for p in (APPS / "windows").rglob("tauri.conf.json") if not (POMIJANE & set(p.parts)))
 
 
-@unittest.skipUnless(_konfiguracje_tauri(), "brak tauri.conf.json (faza C3 nie jest scalona)")
+@unittest.skipUnless(_konfiguracje_tauri(), "brak tauri.conf.json (faza „klient Windows” nie jest scalona)")
 class TestCspTauri(unittest.TestCase):
     def test_csp_i_uprawnienia_okna(self) -> None:
         sciezka = _konfiguracje_tauri()[0]
@@ -208,7 +208,7 @@ class TestCspTauri(unittest.TestCase):
             tekst = json.dumps(dane)
             for zakazane in ("shell:allow-execute", "shell:allow-spawn", "fs:allow-write", "fs:scope"):
                 self.assertNotIn(zakazane, tekst, f"{plik.name}: szerokie uprawnienie {zakazane}")
-            # http:default jest dopuszczone wyłącznie z zawężeniem `allow` do adresu rdzenia (ADR-2: HTTP rdzenia
+            # http:default jest dopuszczone wyłącznie z zawężeniem `allow` do adresu rdzenia (decyzja „Windows: Tauri 2, aktualizacje, pomocnik przy kursorze”: HTTP rdzenia
             # wykonuje Rust, nie webview). Bez listy `allow` oznacza dostęp do dowolnego hosta i jest zakazane.
             for upr in dane.get("permissions", []):
                 if isinstance(upr, dict) and upr.get("identifier") == "http:default":
@@ -219,7 +219,7 @@ class TestCspTauri(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("git") and shutil.which("bash"), "brak git albo bash")
 class TestSkanSekretowNazwyPlikow(unittest.TestCase):
-    """Regresja JAK-10: `tools/secret-scan.sh` widzi pliki o nazwach z polskimi znakami (bez cytowania ścieżek przez git)."""
+    """Regresja ustalenia „Skan sekretów pomija nazwy spoza ASCII”: `tools/secret-scan.sh` widzi pliki o nazwach z polskimi znakami (bez cytowania ścieżek przez git)."""
 
     def _repozytorium(self, katalog: Path) -> None:
         (katalog / "tools").mkdir()

@@ -49,7 +49,7 @@ object ConversationReducer {
         state.copy(bubbles = state.bubbles.map { if (it.id == id) it.copy(state = BubbleState.Sending) else it })
 
     /**
-     * CLI-05: dymek odpowiedzi w toku szukany w CAŁEJ liście (indeks), nie tylko na końcu — nowy dymek użytkownika
+     * Wymaganie „wiadomość wysłana w trakcie strumienia nie rozbija odpowiedzi”: dymek odpowiedzi w toku szukany w CAŁEJ liście (indeks), nie tylko na końcu — nowy dymek użytkownika
      * może stać za trwającą odpowiedzią, więc `lastOrNull` gubił strumień i fragmenty lądowały w nowym dymku.
      */
     private fun streamingIndex(state: ConversationState): Int =

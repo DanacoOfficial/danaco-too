@@ -1,4 +1,4 @@
-// Round-trip narzędzi urządzeń (ADR-15): wynik device.action rozszerzenie odsyła trasą HTTP POST /api/urzadzenia/wynik-dzialania
+// Round-trip narzędzi urządzeń (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): wynik device.action rozszerzenie odsyła trasą HTTP POST /api/urzadzenia/wynik-dzialania
 // (kanał SSE, bez WebSocketu klient→rdzeń). Sprawdzamy, że wynik trafia na właściwą trasę z poprawnym actionId i podpisem,
 // oraz że błąd wykonania narzędzia jedzie jako {ok:false,error} — przez prawdziwy sterownik → wykonawca → klient HTTP.
 import test from 'node:test';

@@ -26,7 +26,7 @@ test('parser SSE łączy wiele wierszy data i zwraca kilka zdarzeń naraz', () =
   assert.equal(z[0]!.zdarzenie, 'message');
 });
 
-// --- CLI-11: limit na nagłówki i watchdog ciszy strumienia SSE (fałszywe zegary) ---
+// --- Ustalenie „Brak watchdogu i limitu gotowości połączenia”: limit na nagłówki i watchdog ciszy strumienia SSE (fałszywe zegary) ---
 
 function oczekiwanyOffline(e: unknown): boolean {
   return e instanceof BladRdzenia && e.offline;

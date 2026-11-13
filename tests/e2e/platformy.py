@@ -1,8 +1,8 @@
-"""Platformy scenariuszy odbioru S01–S15 (PC3 §T4.4): rdzeń w procesie (zawsze), emulator Androida, maszyna `windows`, rozszerzenie.
+"""Platformy scenariuszy odbioru (15 scenariuszy z tests/e2e/scenariusze; PC3 §T4.4): rdzeń w procesie (zawsze), emulator Androida, maszyna `windows`, rozszerzenie.
 
 Część „rdzeniowa” każdego scenariusza działa zawsze na aplikacji rdzenia z mock-model i mock-agentami (to, co rdzeń gwarantuje
 niezależnie od klienta). Część „urządzeniowa” to szkielet z atrapą: `PlatformaUrzadzenia.wymagaj()` pomija test z powodem, dopóki
-odpowiedni klient (C2–C4) nie jest scalony i dostępny; włącza się zmienną `DANACO_TOO_E2E_<PLATFORMA>=1` (ANDROID, WINDOWS, EXTENSION)
+odpowiedni klient (fazy „klient Android”, „klient Windows”, „rozszerzenie przeglądarki”) nie jest scalony i dostępny; włącza się zmienną `DANACO_TOO_E2E_<PLATFORMA>=1` (ANDROID, WINDOWS, EXTENSION)
 oraz podmianą implementacji `ADAPTERY[...]` przez fazę, która dostarcza klienta. Gdy zmienna jest ustawiona na 1, a adaptera nie ma,
 `wymagaj()` kończy test porażką (AssertionError), a nie pominięciem — bramka wydania (`tools/ladder.sh release`, `LADDER_<PLATFORMA>=1`)
 dodatkowo liczy pominięte testy w junit i traktuje je jako błąd (tests/e2e/README.md).
@@ -16,7 +16,7 @@ from typing import Any, Protocol
 
 
 class AdapterUrzadzenia(Protocol):
-    """Co scenariusze urządzeniowe oczekują od klienta (implementują fazy C2–C4)."""
+    """Co scenariusze urządzeniowe oczekują od klienta (implementują fazy „klient Android”, „klient Windows” i „rozszerzenie przeglądarki”)."""
 
     nazwa: str
 
@@ -44,11 +44,11 @@ class PlatformaUrzadzenia:
             raise unittest.SkipTest(f"{scenariusz} ({krok}): wymaga platformy {self.nazwa} — włącza się po scaleniu {self.faza}, "
                                     f"{self.zmienna}=1, narzędzie: {self.narzedzie}")  # fmt: skip
         if self.adapter is None:
-            # Jawne włączenie platformy bez adaptera to porażka, nie pominięcie: inaczej zestaw „przechodzi” bez uruchomienia klienta (KON-07).
+            # Jawne włączenie platformy bez adaptera to porażka, nie pominięcie: inaczej zestaw „przechodzi” bez uruchomienia klienta (ustalenie „E2E platform przechodzą pozornie (brak adaptera)”).
             raise AssertionError(f"{scenariusz}: {self.zmienna}=1, ale adapter platformy {self.nazwa} nie jest zarejestrowany ({self.faza})")
         return self.adapter
 
 
-ANDROID = PlatformaUrzadzenia("Android (emulator `android` API 35 / telefon)", "DANACO_TOO_E2E_ANDROID", "C2", "android-emulator, maestro")
-WINDOWS = PlatformaUrzadzenia("Windows (maszyna `windows`)", "DANACO_TOO_E2E_WINDOWS", "C3", "maszyna-windows, tauri-driver")
-EXTENSION = PlatformaUrzadzenia("rozszerzenie przeglądarki (Playwright --load-extension)", "DANACO_TOO_E2E_EXTENSION", "C4", "playwright")
+ANDROID = PlatformaUrzadzenia("Android (emulator `android` API 35 / telefon)", "DANACO_TOO_E2E_ANDROID", "fazy „klient Android”", "android-emulator, maestro")
+WINDOWS = PlatformaUrzadzenia("Windows (maszyna `windows`)", "DANACO_TOO_E2E_WINDOWS", "fazy „klient Windows”", "maszyna-windows, tauri-driver")
+EXTENSION = PlatformaUrzadzenia("rozszerzenie przeglądarki (Playwright --load-extension)", "DANACO_TOO_E2E_EXTENSION", "fazy „rozszerzenie przeglądarki”", "playwright")

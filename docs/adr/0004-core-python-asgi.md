@@ -1,4 +1,4 @@
-# ADR-4 — Rdzeń: język i stos
+# Rdzeń: język i stos
 
 Status: przyjęta (rekomendacja planu, PC1 §C2); odstępstwo wykonawcze opisane niżej. Data: 2026-10-14. Podpisano: Danaco Official.
 
@@ -14,4 +14,4 @@ Python, ASGI: Starlette + uvicorn (WebSocket i SSE), `psycopg` 3 (pula asynchron
 
 - Nie ma drugiej implementacji agentów; dodanie konta `danaco-too` do `agenci.json` jest warunkiem integracji.
 - Ryzyko: zależności natywne (gRPC Google) i wersja interpretera serwera.
-- Odstępstwo wykonawcze fazy C0: plan zakładał Pythona 3.13, a na danaco-server jest 3.14.4; rdzeń deklaruje `requires-python >= 3.13` i jest budowany oraz testowany na dostępnych interpreterach.
+- Odstępstwo wykonawcze fazy „szkielet repozytorium”: plan zakładał Pythona 3.13, a na danaco-server jest 3.14.4; rdzeń deklaruje `requires-python >= 3.13` i jest budowany oraz testowany na dostępnych interpreterach.

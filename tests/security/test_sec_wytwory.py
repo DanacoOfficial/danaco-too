@@ -1,4 +1,4 @@
-"""SEC04 i SEC12: statyczna analiza wytworów klienta pod kątem kluczy, adresów wewnętrznych, sudo i kluczy SSH.
+"""Statyczna analiza wytworów klienta pod kątem kluczy, adresów wewnętrznych, sudo i kluczy SSH.
 
 Zakres: źródła klientów w repozytorium (`apps/`, `packages/`) oraz rozpakowane artefakty z `DANACO_TOO_ARTEFAKTY`
 (katalogi rozdzielone dwukropkiem; APK po `jadx`/`apktool`, instalator NSIS po `7z x`, ZIP rozszerzenia).
@@ -86,11 +86,11 @@ ZRODLA_KLIENTOW = [APPS, KORZEN / "packages" / "typescript", KORZEN / "packages"
 
 class TestSec04KluczeNieOpuszczajaSerwera(unittest.TestCase):
     def test_zrodla_klientow_bez_kluczy_i_adresow_wewnetrznych(self) -> None:
-        self.assertEqual(skanuj(WZORCE_SEC04, ZRODLA_KLIENTOW), [], "trafienia SEC04 w źródłach klientów")
+        self.assertEqual(skanuj(WZORCE_SEC04, ZRODLA_KLIENTOW), [], "trafienia (sekrety i adresy wewnętrzne) w źródłach klientów")
 
     @unittest.skipUnless(ARTEFAKTY, "brak DANACO_TOO_ARTEFAKTY (rozpakowane APK/NSIS/ZIP) — krok `ladder release`")
     def test_rozpakowane_artefakty_bez_kluczy_i_adresow_wewnetrznych(self) -> None:
-        self.assertEqual(skanuj(WZORCE_SEC04, ARTEFAKTY), [], "trafienia SEC04 w artefaktach")
+        self.assertEqual(skanuj(WZORCE_SEC04, ARTEFAKTY), [], "trafienia (sekrety i adresy wewnętrzne) w artefaktach")
 
     def test_wzorce_wykrywaja_probki(self) -> None:
         """Test testu: wzorce trafiają w sztuczne próbki (inaczej 0 trafień nic nie znaczy)."""
@@ -109,7 +109,7 @@ class TestSec04KluczeNieOpuszczajaSerwera(unittest.TestCase):
 
 class TestSec12KlientBezPodwyzszaniaUprawnienIKluczySsh(unittest.TestCase):
     def test_zrodla_klientow_czyste(self) -> None:
-        self.assertEqual(skanuj(WZORCE_SEC12, [APPS]), [], "trafienia SEC12 w źródłach klientów")
+        self.assertEqual(skanuj(WZORCE_SEC12, [APPS]), [], "trafienia (klucze SSH i polecenia z podwyższeniem uprawnień) w źródłach klientów")
 
     @unittest.skipUnless(ARTEFAKTY, "brak DANACO_TOO_ARTEFAKTY — krok `ladder release`")
     def test_rozpakowane_artefakty_czyste(self) -> None:

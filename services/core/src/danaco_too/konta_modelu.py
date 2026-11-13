@@ -1,4 +1,4 @@
-"""Rotacja kont modelu w rdzeniu (uzupełnienie bramy Code CLI, ADR-14).
+"""Rotacja kont modelu w rdzeniu (uzupełnienie bramy Code CLI, decyzja „Ścieżka dostępu do modelu”).
 
 Rdzeń nie dotyka tokenów: konto wybiera brama Code CLI (`danaco-model-accounts pick`, przypięcie do sesji silnika,
 wykluczenie konta na 300 s po 401/403/429 i jedno ponowienie). Rdzeń dokłada warstwę, której brama nie ma:

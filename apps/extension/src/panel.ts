@@ -357,7 +357,7 @@ function ekranRozmowy(t: Tozsamosc): void {
     pole.focus();
   });
 
-  // Wykonawca narzędzi modelu target=browser (ADR-15 pkt 6): działania w aktywnej karcie okna przeglądarki (to samo okno
+  // Wykonawca narzędzi modelu target=browser (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Poziom urządzeń”): działania w aktywnej karcie okna przeglądarki (to samo okno
   // co odczyt „zapytaj o stronę”). Rozszerzenie działa na kanale SSE (bez WebSocketu klient→rdzeń), więc wynik odsyłamy
   // trasą HTTP POST /api/urzadzenia/wynik-dzialania — tym samym podpisanym klientem co POST /api/rozmowy.
   const wykonawca: WykonawcaDzialan = {

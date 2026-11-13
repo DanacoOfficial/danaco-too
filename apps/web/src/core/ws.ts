@@ -1,4 +1,4 @@
-// Kanał główny zdarzeń: WebSocket /ws (ADR-6, ADR-12). Po otwarciu rdzeń wysyła `auth.challenge`; klient odpowiada `auth.response`
+// Kanał główny zdarzeń: WebSocket /ws (decyzje „Kanał: WebSocket + SSE/HTTP” i „Uwierzytelnienie urządzeń”). Po otwarciu rdzeń wysyła `auth.challenge`; klient odpowiada `auth.response`
 // (podpis Ed25519 nad nonce i deviceId, opcjonalnie lastEventId). Wyzwanie wraca co 15 minut — odpowiadamy na każde.
 import type { Envelope } from '@danaco-too/contract';
 import { losowyId } from './kodowanie.ts';

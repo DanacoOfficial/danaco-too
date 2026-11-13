@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Konfiguracja usługi dostępności Too (ADR-15): pozwala sterować dowolną aplikacją na polecenie właściciela.
+  Konfiguracja usługi dostępności Too (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): pozwala sterować dowolną aplikacją na polecenie właściciela.
   Nie nasłuchuje zdarzeń w celu samoczynnego działania — flagi służą tylko wykonywaniu poleceń (klik, wpisywanie,
   akcje globalne). Opis wyjaśnia użytkownikowi zakres dostępu.
 -->

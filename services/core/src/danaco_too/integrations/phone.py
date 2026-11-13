@@ -1,4 +1,4 @@
-"""Zdarzenia telefonu z Androida (SMS, nieodebrane połączenia) → klasyfikacja → powiadomienie (ADR-11).
+"""Zdarzenia telefonu z Androida (SMS, nieodebrane połączenia) → klasyfikacja → powiadomienie (decyzja „SMS: telefon jako jedyna bramka”).
 
 Treść SMS jest danymi: zapisujemy co najwyżej krótki fragment, a dla kodów jednorazowych nic. Powiadomienie nie zawiera treści.
 """

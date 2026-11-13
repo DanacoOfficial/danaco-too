@@ -1,4 +1,4 @@
-// Sesja WebSocket z rdzeniem (ADR-6, ADR-12): wyzwanie → podpis → strumień, wznowienie od lastEventId, ponawianie.
+// Sesja WebSocket z rdzeniem (decyzje „Kanał: WebSocket + SSE/HTTP” i „Uwierzytelnienie urządzeń”): wyzwanie → podpis → strumień, wznowienie od lastEventId, ponawianie.
 import type { Envelope } from '@danaco-too/contract';
 
 export type StanPolaczenia = 'niesparowane' | 'laczenie' | 'uwierzytelnianie' | 'polaczono' | 'offline' | 'odwolane';
@@ -28,7 +28,7 @@ export interface OpcjeWs {
   opoznienie?(proba: number): number;
   naLuke?(): void;
   /**
-   * Wykonawca narzędzi urządzenia (ADR-15 pkt 1–2). Wywoływany wyłącznie dla kopert `device.action`
+   * Wykonawca narzędzi urządzenia (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Model ma narzędzia i sam je wywołuje” i „Wykonanie narzędzi”). Wywoływany wyłącznie dla kopert `device.action`
    * na uwierzytelnionym (sparowanym) gnieździe — czyli w turze właściciela, którą rozpoznaje rdzeń.
    * Zwraca wynik, który sesja odsyła rdzeniowi kopertą `device.action.result`.
    */
@@ -213,7 +213,7 @@ export class SesjaWs {
       case 'system.heartbeat':
         return;
       case 'device.action':
-        // ADR-15 pkt 2, 5: narzędzie urządzenia wykonujemy wyłącznie na uwierzytelnionym (sparowanym) gnieździe —
+        // decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Wykonanie narzędzi” i „Jedyne zabezpieczenie, które zostaje”: narzędzie urządzenia wykonujemy wyłącznie na uwierzytelnionym (sparowanym) gnieździe —
         // rdzeń wysyła device.action tylko w turze właściciela; wynik odsyłamy kopertą device.action.result.
         void this.wykonajDzialanieUrzadzenia(g, k);
         return;
@@ -228,7 +228,7 @@ export class SesjaWs {
 
   /**
    * Wykonuje narzędzie urządzenia z koperty device.action i odsyła rdzeniowi device.action.result.
-   * Bez wykonawcy albo na nieuwierzytelnionym gnieździe odmawia (ADR-15 pkt 5) — nie wykonuje niczego samodzielnie.
+   * Bez wykonawcy albo na nieuwierzytelnionym gnieździe odmawia (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”) — nie wykonuje niczego samodzielnie.
    */
   private async wykonajDzialanieUrzadzenia(g: GniazdoLike, k: Envelope): Promise<void> {
     const p = (k.payload ?? {}) as { actionId?: unknown; tool?: unknown; args?: unknown };

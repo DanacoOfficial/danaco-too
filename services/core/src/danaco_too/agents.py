@@ -4,7 +4,7 @@ Interfejs `AgentAdapter` pozwala podmienić implementację (mock w testach). `Ba
 moduł `agenci_w_tle.py` ze wskazanego katalogu dopiero przy pierwszym wywołaniu i sprawdza wersję interfejsu
 (obecność funkcji). Wywołanie wymaga konta rdzenia dopisanego do `agenci.json` — prawdziwa droga jest „do dowodu”.
 
-Jedna lista parametrów uruchomienia wg części A §A4.13: role, effort, max_turns, budget_usd, write_scope, worktree.
+Jedna lista parametrów uruchomienia wg specyfikacji administracji, część A (zespół ról agentów w tle): role, effort, max_turns, budget_usd, write_scope, worktree.
 Parametry, których funkcja `uruchom` jeszcze nie przyjmuje, są pomijane i zgłaszane w `ignoredParams`.
 """
 

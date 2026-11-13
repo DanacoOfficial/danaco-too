@@ -23,7 +23,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // Wydanie: R8 zmniejsza APK (budżet P10: ≤ 25 MB); podpis robi tools/release/build-android.sh (apksigner), nie Gradle.
+    // Wydanie: R8 zmniejsza APK (budżet rozmiaru APK: ≤ 25 MB); podpis robi tools/release/build-android.sh (apksigner), nie Gradle.
     buildTypes {
         release {
             isMinifyEnabled = true

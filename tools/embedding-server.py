@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lokalna usługa osadzeń dla rdzenia Danaco Too (decyzja 31: osadzenia liczone na CPU, treść nie opuszcza infrastruktury).
+"""Lokalna usługa osadzeń dla rdzenia Danaco Too (decyzja o osadzeniach liczonych lokalnie: osadzenia liczone na CPU, treść nie opuszcza infrastruktury).
 
 Protokół zgodny z OpenAI (`HttpEmbedder` w rdzeniu): POST /v1/embeddings {"model": "...", "input": ["...", ...]}
 → {"data": [{"index": 0, "embedding": [...]}, ...], "model": "..."}; GET /zdrowie → {"status": "ok", ...}.

@@ -28,14 +28,14 @@ import pl.danaco.too.contract.Envelope
 import pl.danaco.too.contract.EnvelopeStatus
 
 /**
- * Ścieżka gniazda rdzenia: `/ws` (ADR-6, jak klient web i EventChannel; NIE `/v1/ws`).
+ * Ścieżka gniazda rdzenia: `/ws` (decyzja „Kanał: WebSocket + SSE/HTTP”, jak klient web i EventChannel; NIE `/v1/ws`).
  */
 const val WEBSOCKET_PATH: String = "/ws"
 
 /** Nazwa parametru wznowienia: identyfikator ostatniej odebranej koperty. */
 const val RESUME_PARAM: String = "lastEventId"
 
-/** Kody zamknięcia gniazda z rdzenia (ADR-12). */
+/** Kody zamknięcia gniazda z rdzenia (decyzja „Uwierzytelnienie urządzeń”). */
 const val CLOSE_UNAUTHORIZED: Int = 4401
 const val CLOSE_REVOKED: Int = 4403
 
@@ -59,12 +59,12 @@ data class TransportRejection(val revoked: Boolean, val refusals: Int)
 
 /**
  * Klient WebSocket z ponowieniem połączenia, wznowieniem od ostatniego zdarzenia,
- * deduplikacją po `id` koperty i kolejką offline (w pamięci; trwała kolejka — C2 ciąg dalszy).
+ * deduplikacją po `id` koperty i kolejką offline (w pamięci; trwała kolejka — ciąg dalszy fazy „klient Android”).
  *
- * Uwierzytelnienie wyzwaniem `auth.challenge` (ADR-12): po odebraniu wyzwania klient odsyła `auth.response`
+ * Uwierzytelnienie wyzwaniem `auth.challenge` (decyzja „Uwierzytelnienie urządzeń”): po odebraniu wyzwania klient odsyła `auth.response`
  * podpisany kluczem urządzenia ([challengeAuth]). Połączenie jest „gotowe” (drenaż kolejki, stan Connected)
  * dopiero po `stream.ready` — nie po samym `onOpen`. Pojedyncze 4401 NIE kasuje tożsamości: liczy odmowy i ponawia;
- * identyczność kasuje dopiero wywołujący po `TransportRejection(revoked=true)` (4403) albo po ≥3 odmowach (CLI-01).
+ * identyczność kasuje dopiero wywołujący po `TransportRejection(revoked=true)` (4403) albo po ≥3 odmowach (wymaganie „kasowanie tożsamości tylko po odwołaniu urządzenia”).
  */
 class ReconnectingCoreClient(
     private val scope: CoroutineScope,
@@ -100,7 +100,7 @@ class ReconnectingCoreClient(
     private val _events = MutableSharedFlow<Envelope>(extraBufferCapacity = 256, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     override val events: Flow<Envelope> = _events.asSharedFlow()
 
-    /** Odrzucenia urządzenia przez rdzeń (do decyzji o ponownym parowaniu — CLI-01). */
+    /** Odrzucenia urządzenia przez rdzeń (do decyzji o ponownym parowaniu — wymaganie „kasowanie tożsamości tylko po odwołaniu urządzenia”). */
     private val _rejections = MutableSharedFlow<TransportRejection>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val rejections: Flow<TransportRejection> = _rejections.asSharedFlow()
 

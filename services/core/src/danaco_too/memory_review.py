@@ -1,4 +1,4 @@
-"""Przegląd pamięci długoterminowej co 90 dni (ADR-7) — zadanie workera, bez usuwania danych.
+"""Przegląd pamięci długoterminowej co 90 dni (decyzja „Pamięć: PostgreSQL 18 + pgvector”) — zadanie workera, bez usuwania danych.
 
 Wpis `long_term` bez zmiany od `retention_long_term_review_days` (domyślnie 90) trafia do przeglądu: użytkownik go
 potwierdza (`POST /api/pamiec/{id}/potwierdz`, odnawia termin), zmienia albo usuwa (zwykłe trasy pamięci). Zadanie

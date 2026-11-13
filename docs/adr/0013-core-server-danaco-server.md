@@ -1,4 +1,4 @@
-# ADR-13 — Serwer rdzenia
+# Serwer rdzenia
 
 Status: przyjęta (rekomendacja planu, PC1 §C2). Data: 2026-10-14. Podpisano: Danaco Official.
 
@@ -13,4 +13,4 @@ Rdzeń działa na danaco-server. Powód decydujący: poczta i kalendarz Danaco O
 ## Skutki
 
 - Baza Too wymaga własnego zadania kopii (kopie serwera jako całość bywają zawodne).
-- Zależności instalowane na nexusie; na danaco-server nie ma `pip`, `pytest` ani `ensurepip` (wniosek z C0: produkcyjne uruchomienie rdzenia wymaga `python3-venv`/`pip` albo kół zależności w katalogu projektu).
+- Zależności instalowane na nexusie; na danaco-server nie ma `pip`, `pytest` ani `ensurepip` (wniosek z fazy „szkielet repozytorium”: produkcyjne uruchomienie rdzenia wymaga `python3-venv`/`pip` albo kół zależności w katalogu projektu).

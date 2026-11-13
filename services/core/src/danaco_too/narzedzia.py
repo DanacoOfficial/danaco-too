@@ -1,8 +1,8 @@
-"""Rejestr i wykonawca narzędzi modelu (ADR-15 pkt 1–2).
+"""Rejestr i wykonawca narzędzi modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Model ma narzędzia i sam je wywołuje” i „Wykonanie narzędzi”).
 
 Model wykonuje wyłącznie polecenia właściciela: narzędzia działają TYLKO w turach rozpoczętych przez właściciela
 (owner_initiated), a pętla wywołań narzędzi jest uruchamiana przez `conversation.py`. Rdzeń nigdy nie odpala narzędzia
-na skutek przychodzącej treści osób trzecich (ADR-15 pkt 5) — to rozróżnienie po POCHODZENIU tury, nie przez
+na skutek przychodzącej treści osób trzecich (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”) — to rozróżnienie po POCHODZENIU tury, nie przez
 potwierdzenia ani opóźnienia.
 
 Narzędzia `server` wykonuje rdzeń od razu (handler → usługa domenowa). Narzędzia urządzeń (`android`, `windows`,
@@ -87,7 +87,7 @@ class MostZdarzenUrzadzenia:
     """Most device.action/device.action.result przez centrum zdarzeń.
 
     `publikuj` wysyła kopertę device.action do sesji urządzenia; `rozwiaz` wołane przez warstwę WS/SSE po odebraniu
-    device.action.result. Klient (Android/Windows/przeglądarka) wykonuje narzędzie — to jest poza rdzeniem (ADR-15).
+    device.action.result. Klient (Android/Windows/przeglądarka) wykonuje narzędzie — to jest poza rdzeniem (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”).
     """
 
     def __init__(self, publikuj: Callable[[str, dict[str, Any]], None], timeout_s: float = 60.0) -> None:
@@ -120,7 +120,7 @@ class MostZdarzenUrzadzenia:
         Koperta device.action jest rozsyłana do wszystkich sesji właściciela (EventHub nie routuje po urządzeniu),
         więc actionId nie jest sekretem. `device_id` to urządzenie, które oddaje wynik (z uwierzytelnionego
         połączenia): wynik przyjmujemy TYLKO od urządzenia, do którego działanie zostało wysłane — inne urządzenie
-        nie podrobi cudzego actionId (ADR-15 pkt 3)."""
+        nie podrobi cudzego actionId (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Model wykonuje wyłącznie polecenia właściciela…”)."""
         wpis = self._oczekujace.get(str(ladunek.get("actionId")))
         if wpis is None:
             return False
@@ -137,7 +137,7 @@ def zbuduj_handlery_serwerowe(uslugi: Any, *, dostawca_integracji: Callable[[], 
 
     Integracje (poczta, kalendarz) są budowane po starcie usług (`integrations.runtime`/HTTP), więc handlery
     `mail.list`/`calendar.list` rozwiązują je LENIWIE przez `dostawca_integracji()` w chwili wywołania — inaczej
-    pozostałyby na stałe niepodłączone, bo przy budowie wykonawcy integracji jeszcze nie ma (ADR-15 pkt 1)."""
+    pozostałyby na stałe niepodłączone, bo przy budowie wykonawcy integracji jeszcze nie ma (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Model ma narzędzia i sam je wywołuje”)."""
     from .memory import opis_wpisu
     from .orders import wczytaj_zlecenia
 

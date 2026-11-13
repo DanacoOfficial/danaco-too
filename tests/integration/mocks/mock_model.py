@@ -9,7 +9,7 @@ Użycie:
 Format pliku scenariuszy:
     {"scenariusze": {"nazwa": {"opis": "...", "zdarzenia": [ {...}, {...} ]}}}
 Zdarzenie może mieć pole "_opoznienie_ms" (usuwane przed wypisaniem) — pauza przed zdarzeniem.
-Lista narzędzi w zdarzeniu inicjalizacji jest pusta (ADR-14: model nie ma narzędzi).
+Lista narzędzi w zdarzeniu inicjalizacji jest pusta (decyzja „Ścieżka dostępu do modelu”: model nie ma narzędzi).
 """
 
 from __future__ import annotations

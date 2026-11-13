@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pomiar wydajności rdzenia (PC3 §T3.1: P09, P13, P14): prawdziwy proces uvicorn na tymczasowej bazie PostgreSQL.
+"""Pomiar wydajności rdzenia (PC3 §T3.1; metryki kolejki offline, pamięci rdzenia i opóźnień API): prawdziwy proces uvicorn na tymczasowej bazie PostgreSQL.
 
     tools/klaster-testowy.sh python tests/performance/pomiar_rdzenia.py [--obciazenie-s 120] [--klienci 20] [--cel-zdarzen 1000]
                                                                          [--wyniki katalog] [--tylko-raport]
@@ -306,7 +306,7 @@ def pomiar_k6_bez_podpisu(serwer: SerwerProba) -> dict[str, Any]:
 
 
 async def kolejka_offline(serwer: SerwerProba) -> dict[str, Any]:
-    """P09 (część rdzenia): 5 wiadomości z kluczami idempotencji, powtórzone po „zabiciu procesu” klienta; wynik w historii."""
+    """Kolejka offline (część rdzenia): 5 wiadomości z kluczami idempotencji, powtórzone po „zabiciu procesu” klienta; wynik w historii."""
     klient = await nowy_klient(serwer)
     rozmowa = klient.post("/api/rozmowy", {"title": "offline"}).json()["conversationId"]
     klucze = [f"offline-{i}-{uuid.uuid4().hex[:8]}" for i in range(5)]

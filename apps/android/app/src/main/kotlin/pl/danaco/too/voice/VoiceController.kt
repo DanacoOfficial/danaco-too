@@ -33,7 +33,7 @@ fun interface EnvelopeUplink {
 }
 
 /**
- * Logika rozmowy głosowej (ADR-9: STT i TTS po stronie rdzenia). Nagrany dźwięk PCM 16 kHz jest wysyłany jako
+ * Logika rozmowy głosowej (decyzja „Głos: STT/TTS Google Cloud przez rdzeń”: STT i TTS po stronie rdzenia). Nagrany dźwięk PCM 16 kHz jest wysyłany jako
  * `voice.audio`, rdzeń odsyła `voice.transcript` i strumień `voice.tts.chunk`. Przerwanie mowy wysyła
  * `voice.interrupt` i natychmiast zatrzymuje odtwarzanie (także przy zabraniu głosu w trakcie odpowiedzi).
  */

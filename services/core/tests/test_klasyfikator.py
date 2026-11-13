@@ -78,7 +78,7 @@ class ModelRzucajacy:
 
 class TestModel(unittest.IsolatedAsyncioTestCase):
     async def test_naruszenie_zasad_przez_model_daje_wynik_z_regul(self) -> None:
-        """CORE-14: ModelPolicyError (np. dostępne narzędzia) nie przerywa synchronizacji — klasyfikacja z reguł."""
+        """Ustalenie „ModelPolicyError zatrzymuje synchronizację i paczkę SMS”: ModelPolicyError (np. dostępne narzędzia) nie przerywa synchronizacji — klasyfikacja z reguł."""
         item = mail("szef@firma.test", "Projekt Danaco", "Wdrożenie")
         bez_modelu = await klasyfikuj(item, USTAWIENIA, None)
         with self.assertLogs("danaco_too.integrations.classifier", level="WARNING") as dziennik:

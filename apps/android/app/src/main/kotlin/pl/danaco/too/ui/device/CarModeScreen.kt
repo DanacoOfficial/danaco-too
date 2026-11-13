@@ -47,7 +47,7 @@ import pl.danaco.too.voice.VoicePhase
 
 /**
  * Tryb samochodowy (makieta too-03): trzy duże przyciski — mów, przerwij, zamknij; stan podany tekstem.
- * Głos idzie przez rdzeń (ADR-9): wypowiedź → `voice.*`, odpowiedź mową jako strumień TTS.
+ * Głos idzie przez rdzeń (decyzja „Głos: STT/TTS Google Cloud przez rdzeń”): wypowiedź → `voice.*`, odpowiedź mową jako strumień TTS.
  */
 @Composable
 fun CarModeScreen(container: AppContainer, onClose: () -> Unit) {

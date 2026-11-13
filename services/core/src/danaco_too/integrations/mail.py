@@ -1,6 +1,6 @@
 """Poczta: synchronizacja skrzynek JMAP, klasyfikacja i szkice odpowiedzi z kolejką zatwierdzeń właściciela.
 
-ADR-15: model wykonuje wyłącznie polecenia właściciela i nie podejmuje żadnych działań samodzielnie; bez polecenia
+Decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”: model wykonuje wyłącznie polecenia właściciela i nie podejmuje żadnych działań samodzielnie; bez polecenia
 model nie wykonuje akcji. Przychodząca poczta bez polecenia właściciela jest tylko klasyfikowana i zgłaszana
 powiadomieniem („masz maila od X”) — żadnego szkicu wysyłanego samoczynnie, żadnej akcji.
 
@@ -183,7 +183,7 @@ class MailService:
 
     async def prepare_draft(self, message_id: int, instruction: str = "", actor: str = "system") -> dict[str, Any]:
         """Przygotowuje szkic odpowiedzi NA POLECENIE właściciela. Szkic zawsze czeka na zatwierdzenie właściciela
-        (`pending_approval`); nie ma automatycznej wysyłki ani opóźnienia — bez zatwierdzenia nic nie wychodzi (ADR-15)."""
+        (`pending_approval`); nie ma automatycznej wysyłki ani opóźnienia — bez zatwierdzenia nic nie wychodzi (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”)."""
         wiadomosc = await self.pula.fetchrow("SELECT * FROM mail_messages WHERE id = $1", message_id)
         if wiadomosc is None:
             raise ApiError("E_NOT_FOUND")
@@ -254,7 +254,7 @@ class MailService:
     async def send_job(self, zadanie: asyncpg.Record) -> None:
         """Obsługa zadania `mail.send`: wysyłka WYŁĄCZNIE po zatwierdzeniu właściciela, potem JMAP.
 
-        Model i rdzeń nie wysyłają poczty samodzielnie (ADR-15): zadanie bez `decided_by` (brak zatwierdzenia
+        Model i rdzeń nie wysyłają poczty samodzielnie (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): zadanie bez `decided_by` (brak zatwierdzenia
         właściciela) blokuje szkic zamiast wysyłać. Wysyłka jest odporna na ponowienie: przed wysłaniem szkic
         dostaje (atomowo) `sending_started_at` i własny Message-ID. Jeśli zadanie wraca po błędzie, a szkic ma już
         `sending_started_at`, sprawdzamy w JMAP, czy wiadomość o tym Message-ID została wysłana, i wtedy tylko
@@ -267,7 +267,7 @@ class MailService:
                 return
             zatwierdzone = zadanie["decided_by"] is not None
             if not zatwierdzone:
-                # bez zatwierdzenia właściciela nic nie wychodzi — żadnej samoczynnej wysyłki (ADR-15)
+                # bez zatwierdzenia właściciela nic nie wychodzi — żadnej samoczynnej wysyłki (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”)
                 await polaczenie.execute("UPDATE mail_drafts SET state = 'blocked' WHERE id = $1", identyfikator)
                 await self.audyt.record("system:worker", "mail.send", "change", "blocked:policy", params={"draftId": identyfikator})
                 return

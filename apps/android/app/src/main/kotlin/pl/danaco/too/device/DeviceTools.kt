@@ -30,9 +30,9 @@ class ToolArgs(private val obj: JsonObject) {
 }
 
 /**
- * Narzędzia urządzenia Android wykonywane na polecenie modelu (ADR-15 pkt 1–2). Każda metoda zawieszana,
+ * Narzędzia urządzenia Android wykonywane na polecenie modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Model ma narzędzia i sam je wywołuje” i „Wykonanie narzędzi”). Każda metoda zawieszana,
  * zwraca [ToolResult]. Implementacja platformowa ([AndroidDeviceToolkit]) używa API Androida; w testach — atrapa.
- * Nazwy narzędzi odpowiadają rejestrowi w kontrakcie (sms.send, phone.call); pozostałe są wyprzedzeniem ADR-15
+ * Nazwy narzędzi odpowiadają rejestrowi w kontrakcie (sms.send, phone.call); pozostałe są wyprzedzeniem decyzji „Model wykonuje działania (pełna autonomia na polecenie właściciela)”
  * i wejdą do rejestru przy kolejnej wersji kontraktu.
  */
 interface DeviceToolkit {

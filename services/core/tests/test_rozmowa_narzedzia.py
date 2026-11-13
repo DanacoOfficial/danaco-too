@@ -1,4 +1,4 @@
-"""Pętla wywołań narzędzi w turze właściciela (ADR-15): model → rdzeń wykonuje → wynik → model (bez bazy)."""
+"""Pętla wywołań narzędzi w turze właściciela (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): model → rdzeń wykonuje → wynik → model (bez bazy)."""
 
 import unittest
 import uuid

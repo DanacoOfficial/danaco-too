@@ -6,7 +6,7 @@
 #             których nie ma w tym wydaniu (np. tylko APK; Windows i rozszerzenie zostają przy swojej wersji)
 # Wejście: <WYNIK>/<wersja>/*.manifest.json (zapisują je build-android.sh, build-windows.sh, build-extension.sh).
 # Wysyłka: scp jako admin do katalogu public-releases na danaco-server (plik tymczasowy, potem mv; latest.json na końcu).
-# Przed nadpisaniem poprzedni latest.json zostaje jako latest.json.poprzedni (powrót: docs/runbooks/wydanie.md).
+# Przed nadpisaniem poprzedni latest.json zostaje jako latest.json.poprzedni (powrót: docs/runbooks/release.md).
 set -euo pipefail
 # shellcheck source=tools/release/lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -87,7 +87,7 @@ fi
 
 info "wysyłka na $SERWER:$CEL_KATALOG"
 "${SSH[@]}" "$SERWER" "test -d '$CEL_KATALOG' && test -w '$CEL_KATALOG'" || blad "katalog docelowy niedostępny do zapisu na $SERWER"
-# Jawna lista „skrót:nazwa” plików tego wydania (bez latest.json): zdalny skrypt przenosi wyłącznie je (JAK-14), a nie wszystko, co pasuje do .*.nowy.
+# Jawna lista „skrót:nazwa” plików tego wydania (bez latest.json): zdalny skrypt przenosi wyłącznie je (ustalenie „Zdalny krok przenosi wszystkie .*.nowy”), a nie wszystko, co pasuje do .*.nowy.
 # Nazwy trafiają do powłoki zdalnej, więc dopuszczamy tylko bezpieczny zestaw znaków.
 WYSYLKA=()
 for p in "${PLIKI_DO_WYSLANIA[@]}"; do

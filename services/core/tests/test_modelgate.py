@@ -32,7 +32,7 @@ class TestBramaModelu(unittest.IsolatedAsyncioTestCase):
         zdarzenia = await zbierz(brama("powitanie"))
         rodzaje = [z.kind for z in zdarzenia]
         self.assertEqual(rodzaje[0], "init")
-        self.assertEqual(zdarzenia[0].data["tools"], [])  # dowód z ADR-14: pusta lista narzędzi
+        self.assertEqual(zdarzenia[0].data["tools"], [])  # dowód z decyzji „Ścieżka dostępu do modelu”: pusta lista narzędzi
         self.assertEqual(rodzaje.count("delta"), 3)
         self.assertEqual("".join(z.text for z in zdarzenia if z.kind == "delta"), "Dzień dobry, Danaco Official.")
         self.assertEqual(rodzaje[-1], "result")
@@ -96,7 +96,7 @@ def brama_z_wierszem(dlugosc: int) -> CodeCliModelGate:
 
 class TestDlugiWiersz(unittest.IsolatedAsyncioTestCase):
     async def test_wiersz_powyzej_64_kib_nie_konczy_tury_bledem(self) -> None:
-        """CORE-10: domyślny limit readline() (64 KiB) przerywał długą odpowiedź jednym wierszem."""
+        """Ustalenie „readline() 64 KiB kończy długą turę E_INTERNAL”: domyślny limit readline() (64 KiB) przerywał długą odpowiedź jednym wierszem."""
         zdarzenia = await zbierz(brama_z_wierszem(300_000))
         finalne = [z for z in zdarzenia if z.kind == "final"]
         self.assertEqual(len(finalne), 1)
@@ -128,7 +128,7 @@ class TestTuraWlasciciela(unittest.IsolatedAsyncioTestCase):
         zdarzenia = [z async for z in brama_z_narzedziem().run(
             conversation_id="c1", prompt="wyślij", resume_session=None, owner_initiated=True)]  # fmt: skip
         init = next(z for z in zdarzenia if z.kind == "init")
-        self.assertEqual(init.data["tools"], ["mail.send"])  # ADR-15: lista narzędzi w turze właściciela
+        self.assertEqual(init.data["tools"], ["mail.send"])  # decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”: lista narzędzi w turze właściciela
         wywolania = [z for z in zdarzenia if z.kind == "tool_use"]
         self.assertEqual(len(wywolania), 1)
         self.assertEqual((wywolania[0].data["name"], wywolania[0].data["id"]), ("mail.send", "t1"))

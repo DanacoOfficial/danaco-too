@@ -1,4 +1,4 @@
-// Klient HTTP rdzenia: podpisane żądania (ADR-12), błędy typowane, strumień zdarzeń SSE przez fetch.
+// Klient HTTP rdzenia: podpisane żądania (decyzja „Uwierzytelnienie urządzeń”), błędy typowane, strumień zdarzeń SSE przez fetch.
 import type {
   AutonomyList, AutonomySetting, AuditList, CalendarEventList, ContextSnapshot, ConversationInfo, ConversationList,
   CredentialCheckResult, CredentialCreate, CredentialInfo, CredentialList, DecisionList, DecisionShown, DeviceActionResult, DeviceList,
@@ -214,7 +214,7 @@ export class KlientRdzenia {
   audyt = (limit = 50) => this.zadanie<AuditList>('GET', `/api/audyt?limit=${limit}`);
   cofnij = (idAudytu: number) => this.zadanie<Record<string, unknown>>('POST', `/api/audyt/${idAudytu}/cofnij`, {});
   urzadzenia = () => this.zadanie<DeviceList>('GET', '/api/urzadzenia');
-  /** Odesłanie wyniku narzędzia urządzenia (ADR-15) trasą HTTP — dla klientów na kanale SSE (rozszerzenie). Podpisane jak każde żądanie. */
+  /** Odesłanie wyniku narzędzia urządzenia (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”) trasą HTTP — dla klientów na kanale SSE (rozszerzenie). Podpisane jak każde żądanie. */
   wyslijWynikDzialania = (wynik: DeviceActionResult) =>
     this.zadanie<Record<string, never>>('POST', '/api/urzadzenia/wynik-dzialania', wynik);
 

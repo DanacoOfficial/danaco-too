@@ -1,4 +1,4 @@
-"""SEC03, SEC05, SEC06, SEC07 oraz podszycie urządzenia, odwołany klucz i limit szybkości (PC3 §T2.5, PC1 §C4)."""
+"""Odwołanie urządzenia, działania krytyczne, kod rejestracji i limit prób, integralność i powtórzenia oraz podszycie urządzenia, odwołany klucz i limit szybkości (PC3 §T2.5, PC1 §C4)."""
 
 import base64
 import json

@@ -39,7 +39,7 @@ export interface ZdarzeniaSterownika {
 }
 
 /**
- * Wykonawca narzędzi urządzeń target=browser (ADR-15): adapter wykonuje działanie w aktywnej karcie, `wyslij` odsyła
+ * Wykonawca narzędzi urządzeń target=browser (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): adapter wykonuje działanie w aktywnej karcie, `wyslij` odsyła
  * device.action.result do rdzenia. Przekazywany opcjonalnie — bez niego sterownik ignoruje koperty device.action.
  */
 export interface WykonawcaDzialan {
@@ -199,7 +199,7 @@ export class SterownikRozmowy {
       }
       case 'device.action':
         // Narzędzie modelu target=browser: koperta dociera wyłącznie kanałem uwierzytelnionym podpisem urządzenia, a rdzeń
-        // wysyła ją tylko w turze właściciela (ADR-15 pkt 2, 5). Wykonujemy i odsyłamy wynik; stan rozmowy się nie zmienia.
+        // wysyła ją tylko w turze właściciela (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Wykonanie narzędzi” i „Jedyne zabezpieczenie, które zostaje”). Wykonujemy i odsyłamy wynik; stan rozmowy się nie zmienia.
         void this.wykonajDzialanie(ladunek as unknown as DeviceAction);
         return;
       case 'error':

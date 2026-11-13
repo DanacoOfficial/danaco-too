@@ -1,4 +1,4 @@
-"""Limit rozmiaru ciała żądania jako czyste middleware ASGI (SEC-09).
+"""Limit rozmiaru ciała żądania jako czyste middleware ASGI (ustalenie „Ciało żądania buforowane przed limitem”).
 
 Uwierzytelnienie podpisem (devices.authenticate) czyta całe ciało, żeby policzyć jego skrót, więc limit sprawdzany dopiero
 w `cialo_json` działał za późno. Middleware stoi przed routingiem i uwierzytelnieniem:

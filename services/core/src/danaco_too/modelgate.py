@@ -1,10 +1,10 @@
-"""Brama modelu, wariant B (ADR-14): proces Code CLI bez narzędzi w trybie strumienia JSON.
+"""Brama modelu, wariant B (decyzja „Ścieżka dostępu do modelu”): proces Code CLI bez narzędzi w trybie strumienia JSON.
 
 Rdzeń nie wywołuje API modelu bezpośrednio. Uruchamia proces miejsca `danaco-too/{voice,classifier,drafter}`
 (pusta lista narzędzi w konfiguracji miejsca), przekazuje prompt na standardowe wejście i czyta strumień JSON
 (jedno zdarzenie na wiersz) — ten sam format emituje mock tests/integration/mocks/mock_model.py.
 
-Gwarancje egzekwowane tutaj, zależne od POCHODZENIA tury (ADR-15 pkt 5):
+Gwarancje egzekwowane tutaj, zależne od POCHODZENIA tury (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”):
 - w turze bez polecenia właściciela (owner_initiated=False — klasyfikacja/streszczenie treści osób trzecich):
   zdarzenie inicjalizacji musi mieć pustą listę `tools` (inaczej ModelPolicyError), a każde `tool_use` jest
   odrzucane i zgłaszane — rdzeń niczego nie wykonuje na podstawie takiego wyjścia;

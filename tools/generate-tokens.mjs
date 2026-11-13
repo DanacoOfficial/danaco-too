@@ -196,7 +196,7 @@ mkdirSync(dirname(plikCss), { recursive: true });
 mkdirSync(dirname(plikKotlin), { recursive: true });
 const css = wygenerujCss();
 writeFileSync(plikCss, css, 'utf8');
-// Kopie CSS klientów (KON-11): identyczne z dist/too.css, więc test świeżości obejmuje je pełnym diffem.
+// Kopie CSS klientów (ustalenie „Kopie tokenów nieświeże i niesprawdzane”): identyczne z dist/too.css, więc test świeżości obejmuje je pełnym diffem.
 const kopieCss = [join('apps', 'web', 'src', 'styles', 'too.css'), join('apps', 'windows', 'src', 'wyglad', 'tokeny.css')];
 for (const kopia of kopieCss) {
   const plik = join(wyjscie, kopia);

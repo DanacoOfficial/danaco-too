@@ -532,7 +532,7 @@ fn stan_urzadzenia(stan: Wspolny<'_>) -> StanUrzadzenia {
 
 // Uwaga: celowo nie ma polecenia zmiany adresu rdzenia. Adres jest przypięty do produkcyjnego rdzenia (`DOMYSLNY_RDZEN`),
 // a CSP (`connect-src`) i uprawnienie `rdzen-http` dopuszczają tylko ten host — polecenie zmiany adresu byłoby martwe
-// (webview i tak nie połączyłby się z innym hostem) i tylko mnożyłoby ścieżki kodu wokół podpisanych żądań (ADR-15 pkt 7).
+// (webview i tak nie połączyłby się z innym hostem) i tylko mnożyłoby ścieżki kodu wokół podpisanych żądań (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedna instalacja na system”).
 
 /// Tożsamość urządzenia z Menedżera poświadczeń (klucz publiczny, deviceId, nazwa, poziom) — bez klucza prywatnego.
 #[tauri::command]
@@ -636,7 +636,7 @@ async fn tozsamosc_uniewaznij(app: AppHandle, stan: Wspolny<'_>) -> Result<(), S
     .map_err(|e| e.to_string())?
 }
 
-/// Podpis Ed25519 kluczem urządzenia. Dozwolone wyłącznie teksty protokołu rdzenia (ADR-12): żądanie HTTP
+/// Podpis Ed25519 kluczem urządzenia. Dozwolone wyłącznie teksty protokołu rdzenia (decyzja „Uwierzytelnienie urządzeń”): żądanie HTTP
 /// i wyzwanie WebSocket. Potwierdzenia działań krytycznych podpisuje wyłącznie `podpisz_potwierdzenie` (po zgodzie Hello).
 #[tauri::command]
 fn podpisz_tekst(stan: Wspolny<'_>, tekst: String) -> Result<String, String> {
@@ -646,7 +646,7 @@ fn podpisz_tekst(stan: Wspolny<'_>, tekst: String) -> Result<String, String> {
     stan.sklad.podpisz(tekst.as_bytes())
 }
 
-/// Potwierdzenie działania krytycznego (docs/design/dostepy.md §3): Rust sam liczy skrót kanonicznego ciała bez pola
+/// Potwierdzenie działania krytycznego (docs/design/credentials.md, rozdział „Potwierdzenie krytyczne (dodanie)”): Rust sam liczy skrót kanonicznego ciała bez pola
 /// `confirmation`, żąda zgody użytkownika (Windows Hello), wyznacza metodę (`biometric` przy Hello), buduje tekst
 /// `DANACO-TOO-CONFIRM-V1` i dopiero wtedy podpisuje kluczem urządzenia. Interfejs dostaje gotowe pole `confirmation`,
 /// ale nie może podpisać potwierdzenia bez weryfikacji ani wskazać innej metody czy innego deviceId.
@@ -658,7 +658,7 @@ async fn podpisz_potwierdzenie(app: AppHandle, stan: Wspolny<'_>, akcja: String,
     let skrot = podpis::skrot_ciala_potwierdzenia(&cialo)?;
     let id = stan.sklad.device_id().ok_or("Urządzenie nie jest sparowane z rdzeniem")?;
     // Podsumowanie ciała (bez pól wrażliwych) liczymy, nim przejdziemy do wątku blokującego — żeby okno zgody pokazało,
-    // JAKIE działanie i na jakich danych właściciel potwierdza (ADR-15 pkt 4), a nie tylko ogólny komunikat.
+    // JAKIE działanie i na jakich danych właściciel potwierdza (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Potwierdzenia”), a nie tylko ogólny komunikat.
     let podsumowanie = podpis::podsumowanie_ciala(&cialo);
     let stan = Arc::clone(&stan);
     tauri::async_runtime::spawn_blocking(move || {
@@ -704,7 +704,7 @@ async fn rdzen_zadanie(stan: Wspolny<'_>, metoda: String, cel: String, cialo: Op
 }
 
 /// Rozpoznanie mowy przez rdzeń (voice.stt, `POST /api/glos/rozpoznaj`): nagranie Opus w Base64 z pomocnika, podpis
-/// urządzenia nad bajtami nagrania (ADR-12). Kodek wynika z formatu nagrania (WebM/Opus z WebView2), 48 kHz.
+/// urządzenia nad bajtami nagrania (decyzja „Uwierzytelnienie urządzeń”). Kodek wynika z formatu nagrania (WebM/Opus z WebView2), 48 kHz.
 #[tauri::command]
 async fn rdzen_glos_rozpoznaj(stan: Wspolny<'_>, mime: String, audio: String) -> Result<WynikHttp, String> {
     use base64::{engine::general_purpose::STANDARD, Engine};
@@ -848,8 +848,8 @@ fn powiadom(app: AppHandle, tytul: String, tresc: String) -> Result<(), String> 
     Ok(())
 }
 
-/// Wykonawca narzędzia urządzenia target=windows (ADR-15 pkt 1–2). Wołany przez ws.ts dla koperty `device.action`
-/// na uwierzytelnionym (sparowanym) gnieździe — czyli w turze właściciela. Dodatkowa zapora (ADR-15 pkt 5): bez
+/// Wykonawca narzędzia urządzenia target=windows (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Model ma narzędzia i sam je wywołuje” i „Wykonanie narzędzi”). Wołany przez ws.ts dla koperty `device.action`
+/// na uwierzytelnionym (sparowanym) gnieździe — czyli w turze właściciela. Dodatkowa zapora (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”): bez
 /// sparowania (brak deviceId) nie wykonujemy niczego. Zwraca `result` z rejestru; błąd trafia do `error` wyniku.
 #[tauri::command]
 async fn urzadzenie_wykonaj(app: AppHandle, stan: Wspolny<'_>, tool: String, args: serde_json::Value) -> Result<serde_json::Value, String> {

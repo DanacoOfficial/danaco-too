@@ -14,7 +14,7 @@ sealed interface VoiceResult {
 
 /**
  * Wejście głosowe (moduł 2). Pełna implementacja (AudioRecord, VAD, usługa mikrofonu)
- * to „C2 ciąg dalszy”; w tej wersji dostępna jest tylko atrapa i wersja niedostępna.
+ * to ciąg dalszy fazy „klient Android”; w tej wersji dostępna jest tylko atrapa i wersja niedostępna.
  */
 interface VoiceInput {
     val isAvailable: Boolean
@@ -53,7 +53,7 @@ sealed interface SmsSendResult {
 }
 
 /**
- * Brama SMS (moduł 5). Odbiór (BroadcastReceiver) i wysyłka (SmsManager) to „C2 ciąg dalszy”;
+ * Brama SMS (moduł 5). Odbiór (BroadcastReceiver) i wysyłka (SmsManager) to ciąg dalszy fazy „klient Android”;
  * wysyłka SMS wymaga zatwierdzenia przez Danaco Official według poziomu autonomii.
  */
 interface SmsGateway {

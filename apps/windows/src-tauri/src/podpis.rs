@@ -1,4 +1,4 @@
-//! Podpisy żądań i wyzwań WebSocket zgodne z rdzeniem (`danaco_too.auth`, ADR-12).
+//! Podpisy żądań i wyzwań WebSocket zgodne z rdzeniem (`danaco_too.auth`, decyzja „Uwierzytelnienie urządzeń”).
 
 use base64::{engine::general_purpose::STANDARD, engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use serde::Serialize;
@@ -75,7 +75,7 @@ pub fn skrot_ciala_potwierdzenia(cialo: &Value) -> Result<String, String> {
 /// Klucze pól, których wartości są wrażliwe i nie trafiają do podsumowania pokazywanego w oknie zgody (Windows Hello).
 const POLA_WRAZLIWE: [&str; 6] = ["secret", "confirmation", "privatekey", "password", "token", "haslo"];
 
-/// Krótkie, czytelne podsumowanie ciała działania do okna zgody — żeby właściciel widział, CO potwierdza (ADR-15 pkt 4).
+/// Krótkie, czytelne podsumowanie ciała działania do okna zgody — żeby właściciel widział, CO potwierdza (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Potwierdzenia”).
 /// Pokazuje tylko płytkie pola skalarne (napis/liczba/bool) spoza listy wrażliwej; zagnieżdżone obiekty i tablice pomija
 /// (ich wartości, np. `secret`, nie mogą wyciec na ekran). Każda wartość przycięta, całość ograniczona długością.
 pub fn podsumowanie_ciala(cialo: &Value) -> String {

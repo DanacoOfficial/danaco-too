@@ -1,6 +1,6 @@
-# ADR-11 — SMS: telefon jako jedyna bramka
+# SMS: telefon jako jedyna bramka
 
-Status: przyjęta (rekomendacja planu, PC1 §C2). Data: 2026-10-14. Podpisano: Danaco Official.
+Status: przyjęta (rekomendacja planu architektury `PC1-architektura.md` §C2). Data: 2026-10-14. Podpisano: Danaco Official.
 
 ## Kontekst
 

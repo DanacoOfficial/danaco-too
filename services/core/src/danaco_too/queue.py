@@ -1,4 +1,4 @@
-"""Kolejka zadań w PostgreSQL (ADR-8): FOR UPDATE SKIP LOCKED, opóźnienie, ponowienia z narastającym odstępem.
+"""Kolejka zadań w PostgreSQL (decyzja „Kolejka zadań: PostgreSQL `SKIP LOCKED`”): FOR UPDATE SKIP LOCKED, opóźnienie, ponowienia z narastającym odstępem.
 
 Stany: pending_approval → (zatwierdź) queued → running → done | failed | deferred (wyczerpane próby);
 pending_approval → (odrzuć) rejected. Zadanie queued trafia do workera dopiero po upływie run_at, więc

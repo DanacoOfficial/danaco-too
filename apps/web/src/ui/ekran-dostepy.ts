@@ -1,4 +1,4 @@
-// Ustawienia → Dostępy (docs/design/dostepy.md §6): lista wg rodzaju, formularz dodania wg rodzaju, „Sprawdź”, „Odwołaj”, potwierdzenie krytyczne. Teksty: TEKST.ustawienia.dostepy.
+// Ustawienia → Dostępy (docs/design/credentials.md, rozdział „Ekran Ustawienia → Dostępy”): lista wg rodzaju, formularz dodania wg rodzaju, „Sprawdź”, „Odwołaj”, potwierdzenie krytyczne. Teksty: TEKST.ustawienia.dostepy.
 // Wartości sekretów nigdy nie są pokazywane ani odczytywalne po zapisie; pola formularza są zerowane po wysłaniu.
 import type { CredentialCheckResult, CredentialInfo, CredentialKind } from '@danaco-too/contract';
 import { BladRdzenia } from '../core/klient.ts';
@@ -26,7 +26,7 @@ export const RODZAJE: OpisRodzaju[] = [
 const TRYBY: Record<string, string> = T.sprawdzenieOk;
 const POWODY: Record<string, string> = T.sprawdzenieBlad;
 
-/** Komunikat po sprawdzeniu dostępu (tabela z docs/design/dostepy.md). */
+/** Komunikat po sprawdzeniu dostępu (tabela z docs/design/credentials.md). */
 export function komunikatSprawdzenia(w: CredentialCheckResult): { ok: boolean; tekst: string } {
   if (w.ok) return { ok: true, tekst: TRYBY[w.mode] ?? T.sprawdzenieOkDomyslne };
   return { ok: false, tekst: POWODY[w.reason ?? ''] ?? T.sprawdzenieBladDomyslny };

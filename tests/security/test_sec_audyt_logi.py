@@ -1,4 +1,4 @@
-"""SEC08 (łańcuch skrótów audytu), audyt bez treści, wyciek sekretów w dziennikach (PC3 §T2.5, PC1 §C4)."""
+"""Łańcuch skrótów audytu, audyt bez treści, wyciek sekretów w dziennikach (testy bezpieczeństwa PC3 §T2.5, rozdział bezpieczeństwa planu architektury `PC1-architektura.md` §C4)."""
 
 import asyncio
 import json
@@ -218,7 +218,7 @@ class TestWyciekSekretowWLogach(unittest.TestCase):
         self.assertEqual(uuid.UUID(klient.id).version, 4)
 
     @znany_blad("BLAD-C6-11", "ws.py:191-192: zwykłe zamknięcie gniazda przez klienta (WebSocketDisconnect) trafia do dziennika jako ERROR "
-                              "(„błąd gniazda WebSocket”) — szum alarmowy: 70 wpisów ERROR na ~70 normalnych rozłączeń w pomiarze C6.")  # fmt: skip
+                              "(„błąd gniazda WebSocket”) — szum alarmowy: 70 wpisów ERROR na ~70 normalnych rozłączeń w pomiarze fazy „testy bezpieczeństwa, wydajności i E2E”.")  # fmt: skip
     def test_normalne_rozlaczenie_gniazda_nie_jest_bledem_w_dzienniku(self) -> None:
         import sys
 
@@ -256,7 +256,7 @@ class TestWyciekSekretowWLogach(unittest.TestCase):
 
 
 class TestSec14DziennikDostepuUvicorn(unittest.TestCase):
-    """SEC-14: uvicorn.access zapisywałby cel żądania z zapytaniem (GET /api/pamiec/szukaj?q=PESEL123), więc jest wyłączony."""
+    """Ustalenie „uvicorn.access zapisuje query string”: uvicorn.access zapisywałby cel żądania z zapytaniem (GET /api/pamiec/szukaj?q=PESEL123), więc jest wyłączony."""
 
     def test_rdzen_startuje_uvicorn_bez_dziennika_dostepu(self) -> None:
         import uvicorn

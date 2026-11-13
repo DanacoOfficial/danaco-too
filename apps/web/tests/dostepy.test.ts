@@ -1,4 +1,4 @@
-// Dodawanie dostępu (CLI-08): czysta przeglądarka nie składa potwierdzenia `device_password` po samym kliknięciu.
+// Dodawanie dostępu (wymaganie „potwierdzenie krytyczne wymaga weryfikacji użytkownika”): czysta przeglądarka nie składa potwierdzenia `device_password` po samym kliknięciu.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { POTWIERDZENIE_NATYWNE, type MetodaPotwierdzenia, type Potwierdzenie } from '../src/core/podpis.ts';

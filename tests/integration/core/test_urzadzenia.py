@@ -1,4 +1,4 @@
-"""Uwierzytelnienie urządzeń (ADR-12): rejestracja kodem, podpisane żądania, nonce, okno czasu, rotacja klucza, odwołanie."""
+"""Uwierzytelnienie urządzeń (decyzja „Uwierzytelnienie urządzeń”): rejestracja kodem, podpisane żądania, nonce, okno czasu, rotacja klucza, odwołanie."""
 
 import json
 import time
@@ -252,7 +252,7 @@ class TestKluczeIOdwolanie(unittest.TestCase):
 
 @wymagaj_bazy
 class TestOdwolanieZamykaStrumienie(unittest.TestCase):
-    """CORE-06: odwołanie w innym procesie (konsola admin) zamyka strumienie dzięki pg_notify, a okresowe sprawdzenie jest zapasem."""
+    """Ustalenie „Odwołanie z CLI nie zamyka WS/SSE; SSE nie sprawdza odwołania”: odwołanie w innym procesie (konsola admin) zamyka strumienie dzięki pg_notify, a okresowe sprawdzenie jest zapasem."""
 
     LIMIT_S = 10.0
 

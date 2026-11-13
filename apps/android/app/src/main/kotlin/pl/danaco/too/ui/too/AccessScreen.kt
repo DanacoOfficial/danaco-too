@@ -174,7 +174,7 @@ private sealed interface CardState {
     data class Result(val ok: Boolean, val text: String) : CardState
 }
 
-/** Ustawienia → Dostępy (docs/design/dostepy.md §6): lista wg rodzaju, dodanie z potwierdzeniem, „Sprawdź”, „Odwołaj”. */
+/** Ustawienia → Dostępy (docs/design/credentials.md, rozdział „Ekran Ustawienia → Dostępy”): lista wg rodzaju, dodanie z potwierdzeniem, „Sprawdź”, „Odwołaj”. */
 @Composable
 fun AccessScreen(session: TooSession, guard: CriticalActionGuard, onBack: () -> Unit) {
     val c = LocalTooColors.current

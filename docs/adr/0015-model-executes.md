@@ -1,6 +1,6 @@
-# ADR-15 — Model wykonuje działania (pełna autonomia na polecenie właściciela)
+# Model wykonuje działania (pełna autonomia na polecenie właściciela)
 
-Status: przyjęta. Data: 2026-10-20. Wymaganie: Danaco Official (właściciel). Zastępuje: zasadę „model tylko proponuje” (PC1 §4.2, `docs/architecture/przeglad.md`), ADR-14 w części „pusta lista narzędzi”, ADR-2, ADR-3 i ADR-11 w częściach ograniczających działania.
+Status: przyjęta. Data: 2026-10-20. Wymaganie: Danaco Official (właściciel). Zastępuje: zasadę „model tylko proponuje” (PC1 §4.2, `docs/architecture/overview.md`), decyzję „Ścieżka dostępu do modelu” w części „pusta lista narzędzi” oraz decyzje „Windows: Tauri 2, aktualizacje, pomocnik przy kursorze”, „Rozszerzenie przeglądarki (Manifest V3)” i „SMS: telefon jako jedyna bramka” w częściach ograniczających działania.
 
 ## Kontekst
 
@@ -25,5 +25,5 @@ Pierwotne wymaganie właściciela: Too jest przedłużeniem jego ręki. Główny
 ## Skutki
 
 - Zmiany: `policy.py` (sprawdz_zdarzenie_modelu, sprawdz_wyjscie_modelu tylko dla tur bez polecenia właściciela), `modelgate.py` (lista narzędzi w turach właściciela), `conversation.py` (pętla wywołań narzędzi), nowy moduł rejestru i wykonawcy narzędzi, migracja autonomii i retencji, kontrakt (`tools`, `device.action`), wszystkie cztery klienty (wykonawcy narzędzi urządzeń).
-- Testy SEC02 (odrzucanie `tool_use`) zmieniają znaczenie: `tool_use` jest odrzucane tylko w turach bez polecenia właściciela.
+- Testy zasad niezależnych od modelu (odrzucanie `tool_use`) zmieniają znaczenie: `tool_use` jest odrzucane tylko w turach bez polecenia właściciela.
 - Aplikacja Android z usługą dostępności jest dystrybuowana jako APK z `/releases`, poza Google Play.

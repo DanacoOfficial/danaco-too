@@ -89,14 +89,14 @@ data class SmsReceived(
     val filtered: Boolean = false,
 )
 
-/** Polecenie wysyłki SMS od rdzenia (ADR-11); urządzenie z rolą `sms_gateway` wykonuje je po zatwierdzeniu. */
+/** Polecenie wysyłki SMS od rdzenia (decyzja „SMS: telefon jako jedyna bramka”); urządzenie z rolą `sms_gateway` wykonuje je po zatwierdzeniu. */
 @Serializable
 data class SmsSend(
     val commandId: String,
     val draftId: String? = null,
     val to: String,
     val body: String,
-    /** Identyfikator kategorii z C5 (np. `osobiste`, `finanse`). */
+    /** Identyfikator kategorii z fazy „integracje i moduły rdzenia” (np. `osobiste`, `finanse`). */
     val category: String,
     /** Poziom autonomii wyliczony przez rdzeń dla tej wiadomości (0–3). */
     val level: Int,

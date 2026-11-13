@@ -177,7 +177,7 @@ class AtrapaPuli:
 
 @unittest.skipIf(BRAK is not None, f"brak zależności: {BRAK}")
 class TestSynchronizacjaWycofywanie(unittest.TestCase):
-    """CORE-08 i CORE-18: wycofanie zależy od obecności pliku, nie od poprawności jego treści."""
+    """Ustalenia „Brak katalogu / zły plik wycofuje decyzje i dubluje powiadomienia” oraz „Błąd decyzji blokuje orders.odpytaj i reclaim_stale”: wycofanie zależy od obecności pliku, nie od poprawności jego treści."""
 
     def setUp(self) -> None:
         self._k = tempfile.TemporaryDirectory()
@@ -231,7 +231,7 @@ class TestSynchronizacjaWycofywanie(unittest.TestCase):
 
 @unittest.skipIf(BRAK is not None, f"brak zależności: {BRAK}")
 class TestPetlaObserwatora(unittest.IsolatedAsyncioTestCase):
-    """CORE-18: każdy krok pętli obserwatora ma własny try/except; powtarzalny błąd jest logowany rzadko."""
+    """Ustalenie „Błąd decyzji blokuje orders.odpytaj i reclaim_stale”: każdy krok pętli obserwatora ma własny try/except; powtarzalny błąd jest logowany rzadko."""
 
     def setUp(self) -> None:
         from danaco_too import services

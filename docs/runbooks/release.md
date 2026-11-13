@@ -1,9 +1,9 @@
-# Wydanie Danaco Too — budowa, podpis i publikacja (faza C8)
+# Wydanie Danaco Too — budowa, podpis i publikacja (faza „wydania”)
 
 Skrypty w `tools/release/`, uruchamiane wyłącznie na **danaco-nexus** (konto `admin`). Wytwory trafiają na danaco-server do
 `/danaco-server/danaco-projects/danaco-too/environments/production/data/public-releases/` i są publicznie pod `https://too.danaco-group.pl/releases/`.
 
-## Model kluczy (decyzja 11)
+## Model kluczy (decyzja „klucze podpisu tylko na danaco-nexus”)
 
 Wszystkie klucze podpisu leżą tylko na danaco-nexus, w `/etc/danaco/secrets/danaco-too/` (root, katalog 0710, ACL `u:admin:--x`):
 
@@ -58,15 +58,15 @@ Windows jest niepodpisany do fazy C7 (`signed:false`; Smart App Control może bl
 |---|---|---|
 | 1 | A i B wydane i zweryfikowane | raporty |
 | 2 | `ladder release` zielony na RC | `artifacts/test-runs/release/<sha>-*.log` |
-| 3 | S01–S15 `PASS` lub odstępstwo | `docs/acceptance/wyniki-*.md` |
-| 4 | `gitleaks` i SEC04 bez trafień | wyniki (`tools/secret-scan.sh`) |
+| 3 | Wszystkie scenariusze odbioru (`tests/e2e/scenariusze`) `PASS` lub odstępstwo | `docs/acceptance/wyniki-*.md` |
+| 4 | `gitleaks` i kontrola kluczy oraz adresów wewnętrznych w wytworach klienta bez trafień | wyniki (`tools/secret-scan.sh`) |
 | 5 | Budżety rozmiaru spełnione lub odstępstwo (APK ≤ 25 MB, NSIS ≤ 15 MB, ZIP ≤ 500 KB) | `tests/performance/budzety_rozmiaru.sh` |
 | 6 | Klucze podpisu istnieją, odciski zapisane | `apksigner verify --print-certs`, odcisk SHA-256 certyfikatu, klucz publiczny minisign |
 | 7 | Test aktualizacji N-1 → N zaliczony | T5.5 |
 | 8 | Runbook cofnięcia sprawdzony (przywrócenie `latest.json`) | próba |
 | 9 | Zgoda Danaco Official na publikację i push | wpis w rejestrze decyzji |
 
-Wydanie testowe 0.1.0 (C8) jest kompilacją weryfikacyjną: pozycje 2, 3, 7–9 zamyka się przy wydaniu produkcyjnym (po C7).
+Wydanie testowe 0.1.0 (faza „wydania”) jest kompilacją weryfikacyjną: pozycje o `ladder release`, scenariuszach odbioru, teście aktualizacji, runbooku cofnięcia i zgodzie Danaco Official zamyka się przy wydaniu produkcyjnym (po C7).
 
 ## Cofnięcie
 

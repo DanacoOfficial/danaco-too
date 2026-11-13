@@ -86,7 +86,7 @@ async function doGotowosci(u: Uklad, nr: number): Promise<AtrapaGniazda> {
   return g;
 }
 
-// --- CLI-01: tożsamość znika tylko po odwołaniu ---
+// --- Wymaganie „kasowanie tożsamości tylko po odwołaniu urządzenia”: odmowa podpisu 401/4401 nie kasuje tożsamości ---
 
 test('4401 po stream.ready (timeout okresowego wyzwania) to zwykłe rozłączenie: bez wylogowania, z ponownym łączeniem', async (t: TestContext) => {
   const u = await zbuduj();
@@ -130,7 +130,7 @@ test('4401 przed gotowością nie wylogowuje; po trzech odmowach przy poprawnym 
   assert.deepEqual(u.wylogowania, [], 'tożsamość zostaje; brak automatycznego kasowania');
 });
 
-// --- CLI-03: historia stronami ---
+// --- Wymaganie „pełna historia rozmowy ładowana stronami”: historia stronami ---
 
 test('otwarcie rozmowy pobiera całą historię (historiaPelna), nie jedną stronę', async () => {
   const u = await zbuduj();
@@ -139,7 +139,7 @@ test('otwarcie rozmowy pobiera całą historię (historiaPelna), nie jedną stro
   assert.equal(u.sterownik.rozmowa.rozmowaId, 'r1');
 });
 
-// --- CLI-04: skrzynka nadawcza ---
+// --- Wymaganie „wpis skrzynki nadawczej trafia tylko do swojej rozmowy”: skrzynka nadawcza ---
 
 test('wpis skrzynki bez rozmowy trafia do rozmowy założonej przy wysyłce skrzynki, nigdy pod pustym identyfikatorem', async () => {
   const u = await zbuduj([new BladRdzenia('E_OFFLINE', undefined, 0), 'r-nowa']);
@@ -209,7 +209,7 @@ test('dwa szybkie stream.ready nie zakładają dwóch rozmów dla jednego osiero
   assert.deepEqual(wyslane.map((w) => w.argumenty[0]), ['r-nowa'], 'wysłano do jednej rozmowy, bez dubla');
 });
 
-// --- ADR-15: wykonawca narzędzi target=browser ---
+// --- decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”: wykonawca narzędzi target=browser ---
 
 function atrapaWykonawcy(nadpisz: Partial<AdapterPrzegladarki> = {}): { wykonawca: WykonawcaDzialan; wyslane: unknown[]; nawigacje: string[] } {
   const wyslane: unknown[] = [];

@@ -1,8 +1,8 @@
 # contracts/fixtures
 
-Wspólne przykłady JSON kontraktu (koperty, zdarzenia), odczytywane i zapisywane przez Kotlin, Rust, TypeScript i rdzeń; zgodność języków porównywana po kanonizacji (`ladder full`, faza C1). Pliki powstają razem z pierwszymi klientami.
+Wspólne przykłady JSON kontraktu (koperty, zdarzenia), odczytywane i zapisywane przez Kotlin, Rust, TypeScript i rdzeń; zgodność języków porównywana po kanonizacji (`ladder full`, faza „rdzeń”). Pliki powstają razem z pierwszymi klientami.
 
-## podpisy.json — wspólne wektory podpisów (ADR-12)
+## podpisy.json — wspólne wektory podpisów (decyzja „Uwierzytelnienie urządzeń”)
 
 Jedno źródło oczekiwanych wartości dla wszystkich implementacji podpisów. Liczono je funkcjami rdzenia (`services/core/src/danaco_too/auth.py`); kontrolują je:
 
@@ -30,4 +30,4 @@ Skrót ciała to SHA-256 (hex) kanonicznego JSON-u ciała żądania **bez pola `
 4. Pola o wartości niezdefiniowanej (TypeScript: `undefined`) są pomijane; `null` zostaje jako `null`.
 5. **Zakaz liczb niecałkowitych i zapisanych wykładniczo w polu `secret`** (i w ogóle w ciele potwierdzanym): `1.0`, `0.5`, `1e3` serializują się różnie w Pythonie, JavaScripcie, Rust i Kotlinie, więc skrót by się rozjechał. Wartości takie przekazuje się jako napis albo liczba całkowita (np. `"0.5"`, `500`).
 
-Zmiana reguły albo prefiksu wymaga nowej wersji tekstu (`…-V2`), decyzji w ADR-12 i regeneracji wektorów funkcjami rdzenia.
+Zmiana reguły albo prefiksu wymaga nowej wersji tekstu (`…-V2`), decyzji „Uwierzytelnienie urządzeń” i regeneracji wektorów funkcjami rdzenia.

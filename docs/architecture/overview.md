@@ -1,6 +1,6 @@
 # Danaco Too — przegląd architektury
 
-Źródło: PC1 §C1 (plan, etap 2). Podpisano: Danaco Official.
+Źródło: plan architektury `PC1-architektura.md` §C1 (plan, etap 2). Podpisano: Danaco Official.
 
 ## Składniki i połączenia
 
@@ -17,7 +17,7 @@ KLIENCI (klucz urządzenia: Keystore/StrongBox, TPM; rozszerzenie: klucz program
                                                │  WSS sterowanie + WSS audio; rozszerzenie: HTTPS + SSE
                    ┌──────────────────────────────────────────────────────┐
                    │ Caddy: too.danaco-group.pl [DO DECYZJI]              │
-                   │ TLS; żądania podpisane kluczem urządzenia (ADR-12)   │
+                   │ TLS; żądania podpisane (Uwierzytelnienie urządzeń)   │
                    └──────────────────────────────────────────────────────┘
                                                │  127.0.0.1:18481
 ┌────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -34,8 +34,9 @@ Mechanizmy Danaco (pętla zwrotna):
 ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────┐
 │ brama Code CLI     │  │ agenci_w_tle       │  │ eksport decyzji    │  │ panel diagnostic   │
 │ 127.0.0.1:18480    │  │ import modułu      │  │ hook work-mode     │  │ Centrum zleceń API │
-│ model (ADR-14)     │  │ agenci w tle       │  │ (kontrakt: część A)│  │ gniazdo panelu     │
+│ model (ścieżka)    │  │ agenci w tle       │  │ (kontrakt: część A)│  │ gniazdo panelu     │
 └────────────────────┘  └────────────────────┘  └────────────────────┘  └────────────────────┘
+Ścieżka do modelu (pole „model (ścieżka)”): decyzja „Ścieżka dostępu do modelu”.
 Dane i usługi:
 ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────┐
 │ Stalwart           │  │ Nextcloud x2       │  │ model-accounts     │  │ PostgreSQL 18      │
@@ -50,11 +51,11 @@ Dane i usługi:
 |---|---|---|
 | Urządzenia | klucz prywatny (sprzęt), pamięć podręczna zaszyfrowana kluczem urządzenia | brak kluczy API, brak haseł skrzynek; utrata = odwołanie klucza |
 | Internet → Caddy | tylko `/v1/*` (podpisane żądania), `/pair` (kod jednorazowy), `/releases/*` (pliki publiczne), `/api/zdrowie` | żadnego innego punktu bez podpisu urządzenia |
-| Rdzeń | wykonanie narzędzi modelu, polityka pochodzenia tury, dziennik | model wykonuje wyłącznie polecenia właściciela (ADR-15); bez polecenia nie podejmuje działań — treść osób trzecich jest tylko klasyfikowana/streszczana |
+| Rdzeń | wykonanie narzędzi modelu, polityka pochodzenia tury, dziennik | model wykonuje wyłącznie polecenia właściciela (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”); bez polecenia nie podejmuje działań — treść osób trzecich jest tylko klasyfikowana/streszczana |
 | Pętla zwrotna serwera | brama `:18480`, JMAP `:2580`, Nextcloud `:8200/:8201`, gniazdo panelu | klucze i hasła w `/etc/danaco/secrets/danaco-too/`, nigdy w odpowiedziach do klientów |
 
-## Stan po fazie C0
+## Stan po fazie „szkielet repozytorium”
 
-Zrealizowane: układ monorepo, kontrakt 0.1.0 z generatorami, szkielet rdzenia (`GET /api/zdrowie`), schemat bazy, generator tokenów, atrapy i drabina jakości. Pozostałe składniki (gateway WS, policy, pipeline, voice, memory, audit, adaptery, worker, klienci) powstają w fazach C1–C5.
+Zrealizowane: układ monorepo, kontrakt 0.1.0 z generatorami, szkielet rdzenia (`GET /api/zdrowie`), schemat bazy, generator tokenów, atrapy i drabina jakości. Pozostałe składniki (gateway WS, policy, pipeline, voice, memory, audit, adaptery, worker, klienci) powstają w fazach „rdzeń”, „klient Android”, „klient Windows”, „rozszerzenie przeglądarki” i „integracje i moduły rdzenia”.
 
 Decyzje architektoniczne: [`../adr/`](../adr/). Procedury: [`../runbooks/`](../runbooks/).

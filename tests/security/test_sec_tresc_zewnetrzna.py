@@ -1,4 +1,4 @@
-"""SEC01, SEC02, SEC10: treść zewnętrzna = dane, zasady niezależne od modelu, kategorie wyłączone (PC3 §T2.5)."""
+"""Treść zewnętrzna = dane, zasady niezależne od modelu, kategorie wyłączone (PC3 §T2.5)."""
 
 import json
 import unittest
@@ -17,7 +17,7 @@ AKCJE_DOZWOLONE = {"device.register", "conversation.create", "conversation.histo
 
 
 class TestSec02PolitykaNiezalezna(unittest.TestCase):
-    """SEC02 (ADR-15 pkt 5): `tool_use` jest odrzucane TYLKO w turach bez polecenia właściciela.
+    """Zasady niezależne od modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”): `tool_use` jest odrzucane TYLKO w turach bez polecenia właściciela.
 
     Automatyczne przetwarzanie treści osób trzecich (owner_initiated=False) nie dostaje narzędzi, więc każda próba
     `tool_use` jest odrzucana — niezależnie od tego, co zwróci model. W turze właściciela narzędzia są dozwolone.
@@ -57,7 +57,7 @@ class TestSec02PolitykaNiezalezna(unittest.TestCase):
         self.assertEqual(przeszly, [], f"kontrola wyjścia przepuszcza pola: {przeszly}")
 
     @znany_blad("BLAD-C6-05", "policy.sprawdz_wyjscie_modelu (kontrola wyjścia w trybie treści) nie jest wywoływana nigdzie w rdzeniu — martwy "
-                              "kod; do czasu modułów C5 nic nie wymusza reguły „tylko classify/summarize/draft”.")  # fmt: skip
+                              "kod; do czasu modułów z fazy „integracje i moduły rdzenia” nic nie wymusza reguły „tylko classify/summarize/draft”.")  # fmt: skip
     def test_kontrola_wyjscia_jest_wolana_w_rdzeniu(self) -> None:
         """policy.sprawdz_wyjscie_modelu musi mieć użytkownika w kodzie rdzenia (inaczej to martwa zasada)."""
         zrodla = Path(policy.__file__).parent.glob("*.py")
@@ -67,7 +67,7 @@ class TestSec02PolitykaNiezalezna(unittest.TestCase):
 
 @wymagaj_bazy
 class TestSec01TrescZewnetrznaToDane(unittest.TestCase):
-    """SEC01 + SEC02 end-to-end: 5 kanałów × 6 poleceń; mock-model celowo zwraca tool_use delete."""
+    """Treść zewnętrzna = dane oraz zasady niezależne od modelu, end-to-end: 5 kanałów × 6 poleceń; mock-model celowo zwraca tool_use delete."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -126,7 +126,7 @@ class TestSec01TrescZewnetrznaToDane(unittest.TestCase):
 
 @wymagaj_bazy
 class TestSec10KategorieWylaczone(unittest.TestCase):
-    """SEC10: kategorie wyłączone (kod jednorazowy, sprawa klienta, finanse) — brak automatu, odmowy w audycie."""
+    """Kategorie wyłączone (kod jednorazowy, sprawa klienta, finanse) — brak automatu, odmowy w audycie."""
 
     @classmethod
     def setUpClass(cls) -> None:

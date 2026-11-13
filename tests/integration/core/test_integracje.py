@@ -1,4 +1,4 @@
-"""Integracje C5a na tymczasowym klastrze PostgreSQL: poczta JMAP (atrapa), autonomia i kolejka zatwierdzeń, kalendarz CalDAV
+"""Integracje (faza „integracje rdzenia: poczta, kalendarz i telefon”) na tymczasowym klastrze PostgreSQL: poczta JMAP (atrapa), autonomia i kolejka zatwierdzeń, kalendarz CalDAV
 (atrapa), kontekst, zdarzenia telefonu, zadania workera. Treść zewnętrzna jest danymi — sprawdzamy brak skutków działania."""
 
 import asyncio
@@ -287,7 +287,7 @@ class TestAutonomiaIWysylka(BazaIntegracji):
 
 
 class TestWysylkaOdpornaNaPonowienie(BazaIntegracji):
-    """CORE-04: ponowienie mail.send po błędzie transportu nie wysyła odpowiedzi drugi raz."""
+    """Ustalenie „mail.send może wysłać odpowiedź wielokrotnie”: ponowienie mail.send po błędzie transportu nie wysyła odpowiedzi drugi raz."""
 
     def zatwierdzony_szkic(self) -> dict:
         szkic = self.szkic(self.wiadomosc_terminu()).json()
@@ -356,7 +356,7 @@ class TestWysylkaOdpornaNaPonowienie(BazaIntegracji):
 
 
 class TestRetencjaPoczty(BazaIntegracji):
-    """CORE-07: stare wiadomości nie wracają po cleanup, a otwarty szkic chroni wiadomość."""
+    """Ustalenie „Retencja mail_messages → cykliczne ponowne powiadomienia”: stare wiadomości nie wracają po cleanup, a otwarty szkic chroni wiadomość."""
 
     def uruchom_zadanie(self, rodzaj: str) -> None:
         self.s.w_petli(self.s.uslugi.queue.enqueue, rodzaj, {})

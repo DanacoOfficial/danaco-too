@@ -110,7 +110,7 @@ fun hasPermission(context: Context, permission: String): Boolean =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
 /**
- * Odbiór SMS (`SMS_RECEIVED`, uprawnienie `RECEIVE_SMS`). Nie wymaga roli domyślnej aplikacji SMS (ADR-11);
+ * Odbiór SMS (`SMS_RECEIVED`, uprawnienie `RECEIVE_SMS`). Nie wymaga roli domyślnej aplikacji SMS (decyzja „SMS: telefon jako jedyna bramka”);
  * w trybie „ograniczonych ustawień” sideloadu uprawnienie trzeba odblokować w ustawieniach aplikacji.
  */
 class SmsReceiver : BroadcastReceiver() {

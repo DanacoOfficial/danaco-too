@@ -4,11 +4,11 @@
 #                          zgodność tekstów interfejsu, świeżość kontraktu i tokenów
 #   tools/ladder.sh full   fast + testy integracyjne (mocki) + testy rdzenia na tymczasowym klastrze PostgreSQL 18
 #                          + testy klientów, gdy narzędzia działają: tsc/vitest Windows, cargo test, gradle test (brak = jawne pominięcie)
-#   tools/ladder.sh release  full + budżety rozmiaru, bezpieczeństwo (SEC01–SEC13), E2E rdzenia, wydajność rdzenia, zestawy platform
+#   tools/ladder.sh release  full + budżety rozmiaru, bezpieczeństwo (13 kontroli z tests/security), E2E rdzenia, wydajność rdzenia, zestawy platform
 #                            (emulator Androida, maszyna windows, rozszerzenie — gdy LADDER_ANDROID/LADDER_WINDOWS/LADDER_EXTENSION=1)
-#                            Na release brak narzędzia (node, ruff, cargo, gradle, skanery SEC11, pnpm) to błąd, nie pominięcie
+#                            Na release brak narzędzia (node, ruff, cargo, gradle, skanery zależności i kodu, pnpm) to błąd, nie pominięcie
 #                            (zmienne LADDER_RELEASE=1 i SEC11_WYMAGAJ=1 ustawia drabina).
-#                            Tylko na danaco-nexus (klaster próbny, programy skanujące); bramka C6 i C8 (PC3 §T2.2). Wyniki: artifacts/test-runs/release/<sha>-<krok>.log
+#                            Tylko na danaco-nexus (klaster próbny, programy skanujące); bramka faz „testy bezpieczeństwa, wydajności i E2E” oraz „wydania” (PC3 §T2.2). Wyniki: artifacts/test-runs/release/<sha>-<krok>.log
 # Kod wyjścia: 0 = wszystko zielone, ≠ 0 = pierwszy nieudany krok.
 set -u
 set -o pipefail
@@ -70,7 +70,7 @@ brak_narzedzia() {
 
 # --- 1. Składnia -------------------------------------------------------------
 pokaz "1. składnia"
-# Wszystkie śledzone skrypty *.sh (całe repozytorium, nie tylko tools/) oraz haki .githooks/* (JAK-09).
+# Wszystkie śledzone skrypty *.sh (całe repozytorium, nie tylko tools/) oraz haki .githooks/* (ustalenie „bash -n tylko dla tools/*.sh i .githooks”).
 SKRYPTY_POWLOKI=()
 while IFS= read -r -d '' plik; do
   [ -f "$plik" ] && SKRYPTY_POWLOKI+=("$plik")
@@ -132,7 +132,7 @@ fi
 
 # --- 2. Lint -----------------------------------------------------------------
 pokaz "2. lint"
-# ruff: kolejno .venv repozytorium, moduł ruff w interpreterze ($PY -m ruff), na końcu ruff z PATH (JAK-02).
+# ruff: kolejno .venv repozytorium, moduł ruff w interpreterze ($PY -m ruff), na końcu ruff z PATH (ustalenie „ruff pomijany, gdy nie ma go w PATH”).
 RUFF=()
 if [ -x "$KORZEN/.venv/bin/ruff" ]; then
   RUFF=("$KORZEN/.venv/bin/ruff")
@@ -147,7 +147,7 @@ if [ "${#RUFF[@]}" -gt 0 ]; then
 else
   brak_narzedzia "ruff niedostępny (.venv/bin/ruff, $PY -m ruff, PATH) — lint Pythona"
 fi
-info "Kotlin (ktlint/detekt), Rust (clippy), ESLint — narzędzia na nexusie, dodawane w fazach C2–C4"
+info "Kotlin (ktlint/detekt), Rust (clippy), ESLint — narzędzia na nexusie, dodawane w fazach „klient Android”, „klient Windows” i „rozszerzenie przeglądarki”"
 
 # --- 3. Testy jednostkowe Pythona ---------------------------------------------
 pokaz "3. testy jednostkowe Pythona"
@@ -178,7 +178,7 @@ ok "kontrakt i tokeny świeże"
 if [ "$TRYB" = full ] || [ "$TRYB" = release ]; then
   pokaz "5. testy integracyjne (mocki)"
   if "$PY" -c 'import pytest' > /dev/null 2>&1; then
-    # testy rdzenia z bazą (tests/integration/core) uruchamia krok 6 na tymczasowym klastrze PostgreSQL
+    # testy rdzenia z bazą (tests/integration/core) uruchamia krok „testy integracyjne rdzenia” na tymczasowym klastrze PostgreSQL
     "$PY" -m pytest -q -p no:cacheprovider tests/integration --ignore=tests/integration/core || blad "testy integracyjne (mocki)"
   else
     uruchom_testy tests/integration || blad "testy integracyjne (mocki)"
@@ -194,7 +194,7 @@ if [ "$TRYB" = full ] || [ "$TRYB" = release ]; then
     info "brak initdb albo zależności rdzenia (pytest, asyncpg, starlette) — krok wykonuje się na danaco-nexus"
   fi
 
-  # --- 6b. Testy klientów: Windows (TypeScript i Rust), biblioteki Kotlin (KON-06) --------------------------------
+  # --- 6b. Testy klientów: Windows (TypeScript i Rust), biblioteki Kotlin (ustalenie „Drabina nie uruchamia testów TS/Kotlin/Rust”) --------------------------------
   # Narzędzie „działa”, gdy da się je uruchomić w tym środowisku; na full brak to jawne pominięcie, na release — błąd.
   pokaz "6b. testy klientów (tsc i vitest Windows, cargo test, gradle test)"
   if [ -x apps/windows/node_modules/.bin/tsc ] && [ -x apps/windows/node_modules/.bin/vitest ]; then
@@ -226,7 +226,7 @@ if [ "$TRYB" = release ]; then
   WYNIK_RELEASE="$KORZEN/artifacts/test-runs/release"
   mkdir -p "$WYNIK_RELEASE"
   # Wymagania wydania: klaster próbny i zależności rdzenia (tylko danaco-nexus) — ich brak to błąd, nie pominięcie.
-  # Bramka wydania nie przepuszcza pominięć: testy manifestów (node) i skany SEC11 traktują brak narzędzia jak błąd.
+  # Bramka wydania nie przepuszcza pominięć: testy manifestów (node) i skany zależności i kodu traktują brak narzędzia jak błąd.
   export LADDER_RELEASE=1 SEC11_WYMAGAJ=1
   command -v initdb > /dev/null 2>&1 || blad "release wymaga initdb (klaster próbny) — uruchom na danaco-nexus"
   "$PY" -c 'import pytest, asyncpg, starlette, httpx, websockets' > /dev/null 2>&1 \
@@ -243,32 +243,32 @@ if [ "$TRYB" = release ]; then
   krok_logowany rozmiary bash tests/performance/budzety_rozmiaru.sh --wymagaj || blad "budżety rozmiaru (tests/performance/budzety_rozmiaru.sh)"
   ok "budżety rozmiaru"
 
-  pokaz "8. bezpieczeństwo: SEC01–SEC13 na klastrze próbnym"
+  pokaz "8. bezpieczeństwo: 13 kontroli na klastrze próbnym"
   krok_logowany bezpieczenstwo-testy bash tools/klaster-testowy.sh "$PY" -m pytest -q -p no:cacheprovider \
     --junitxml="$WYNIK_RELEASE/$SHA-bezpieczenstwo.xml" tests/security || blad "testy bezpieczeństwa (tests/security)"
-  ok "testy: tests/security (SEC01–SEC08, SEC10, SEC12 + manifesty)"
-  # PIPESTATUS w krok_logowany przekazuje kod skryptu; „ok SEC11” tylko przy kodzie 0 (błąd skanera = błąd kroku)
-  krok_logowany bezpieczenstwo-skany bash tests/security/skany.sh "$WYNIK_RELEASE/$SHA-skany" || blad "skany SEC11 (tests/security/skany.sh)"
-  ok "SEC11: skany zależności i kodu, sekrety w historii"
+  ok "testy: tests/security (wstrzyknięcia, urządzenia, audyt, wytwory + manifesty)"
+  # PIPESTATUS w krok_logowany przekazuje kod skryptu; „ok” dla skanów tylko przy kodzie 0 (błąd skanera = błąd kroku)
+  krok_logowany bezpieczenstwo-skany bash tests/security/skany.sh "$WYNIK_RELEASE/$SHA-skany" || blad "skany zależności i kodu (tests/security/skany.sh)"
+  ok "skany zależności i kodu, sekrety w historii"
   if [ -n "${DANACO_TOO_STAGING_URL:-}" ]; then
     krok_logowany staging bash tests/security/api_staging.sh "$DANACO_TOO_STAGING_URL" "$WYNIK_RELEASE/$SHA-staging" \
-      || blad "SEC13 i TLS na staging (tests/security/api_staging.sh)"
-    ok "SEC13 i TLS: staging"
+      || blad "kontrola TLS i nagłówków API na staging (tests/security/api_staging.sh)"
+    ok "kontrola TLS i nagłówków API: staging"
   else
-    info "SEC13/TLS — brak DANACO_TOO_STAGING_URL (staging: T8-Q8)"
+    info "kontrola TLS i nagłówków API — brak DANACO_TOO_STAGING_URL (staging: T8-Q8)"
   fi
   if [ -n "${DANACO_TOO_ARTEFAKTY:-}" ]; then
-    ok "SEC04/SEC12 na rozpakowanych artefaktach: wykonane w kroku testów (DANACO_TOO_ARTEFAKTY=$DANACO_TOO_ARTEFAKTY)"
+    ok "klucze, adresy wewnętrzne, sudo i klucze SSH na rozpakowanych artefaktach: wykonane w kroku testów (DANACO_TOO_ARTEFAKTY=$DANACO_TOO_ARTEFAKTY)"
   else
-    info "SEC04/SEC12 na artefaktach (APK, NSIS, ZIP) — brak DANACO_TOO_ARTEFAKTY; skanowane tylko źródła klientów"
+    info "klucze, adresy wewnętrzne, sudo i klucze SSH na artefaktach (APK, NSIS, ZIP) — brak DANACO_TOO_ARTEFAKTY; skanowane tylko źródła klientów"
   fi
 
-  pokaz "9. E2E: scenariusze S01–S15 (część rdzeniowa)"
+  pokaz "9. E2E: scenariusze odbioru (część rdzeniowa)"
   krok_logowany e2e bash tools/klaster-testowy.sh "$PY" -m pytest -q -p no:cacheprovider \
     --junitxml="$WYNIK_RELEASE/$SHA-e2e.xml" tests/e2e || blad "testy E2E (tests/e2e)"
-  ok "testy: tests/e2e (rdzeń; części urządzeniowe pominięte do czasu klientów C2–C4)"
+  ok "testy: tests/e2e (rdzeń; części urządzeniowe pominięte do czasu faz „klient Android”, „klient Windows” i „rozszerzenie przeglądarki”)"
 
-  pokaz "10. wydajność rdzenia (P09, P13, P14)"
+  pokaz "10. wydajność rdzenia (kolejka offline, pamięć rdzenia, TTFB API)"
   krok_logowany wydajnosc bash tools/klaster-testowy.sh "$PY" tests/performance/pomiar_rdzenia.py \
     --wyniki "$WYNIK_RELEASE/$SHA-wydajnosc" || blad "wydajność rdzenia (tests/performance/pomiar_rdzenia.py)"
   ok "wydajność rdzenia: cele z cele.json spełnione"
@@ -277,21 +277,21 @@ if [ "$TRYB" = release ]; then
   if [ "${LADDER_ANDROID:-0}" = 1 ]; then
     krok_logowany android env DANACO_TOO_E2E_ANDROID=1 bash tools/klaster-testowy.sh "$PY" -m pytest -q -p no:cacheprovider tests/e2e \
       || blad "zestaw emulatora Androida (tests/e2e z DANACO_TOO_E2E_ANDROID=1)"
-    krok_logowany android-start bash tests/performance/urzadzenia/start_android.sh zimny || blad "start Androida: zimny (P02)"
-    krok_logowany android-start-cieply bash tests/performance/urzadzenia/start_android.sh cieply || blad "start Androida: ciepły (P03)"
+    krok_logowany android-start bash tests/performance/urzadzenia/start_android.sh zimny || blad "start Androida: zimny"
+    krok_logowany android-start-cieply bash tests/performance/urzadzenia/start_android.sh cieply || blad "start Androida: ciepły"
     ok "emulator Androida: przepływy E2E i start aplikacji"
   else
-    info "emulator Androida — LADDER_ANDROID=1 po scaleniu C2 (instrumentacja, maestro, start, bateria-trend)"
+    info "emulator Androida — LADDER_ANDROID=1 po scaleniu fazy „klient Android” (instrumentacja, maestro, start, bateria-trend)"
   fi
   if [ "${LADDER_WINDOWS:-0}" = 1 ]; then
     krok_logowany windows env DANACO_TOO_E2E_WINDOWS=1 bash tools/klaster-testowy.sh "$PY" -m pytest -q -p no:cacheprovider tests/e2e \
       || blad "zestaw maszyny windows (tests/e2e z DANACO_TOO_E2E_WINDOWS=1)"
     ok "maszyna windows: przepływy E2E"
   else
-    info "maszyna windows — LADDER_WINDOWS=1 po scaleniu C3 (budowa, WebDriver, start, aktualizacja)"
+    info "maszyna windows — LADDER_WINDOWS=1 po scaleniu fazy „klient Windows” (budowa, WebDriver, start, aktualizacja)"
   fi
   if [ "${LADDER_EXTENSION:-0}" = 1 ]; then
-    # Zestaw Playwright rozszerzenia (apps/extension/tests/e2e) na atrapie rdzenia; wynik junit — każde pominięcie to błąd (KON-07),
+    # Zestaw Playwright rozszerzenia (apps/extension/tests/e2e) na atrapie rdzenia; wynik junit — każde pominięcie to błąd (ustalenie „E2E platform przechodzą pozornie (brak adaptera)”),
     # bo pominięty test rozszerzenia oznacza, że przepływ nie został sprawdzony.
     command -v pnpm > /dev/null 2>&1 || blad "release z LADDER_EXTENSION=1 wymaga pnpm"
     JUNIT_ROZSZERZENIE="$WYNIK_RELEASE/$SHA-rozszerzenie.xml"
@@ -312,11 +312,11 @@ KONIEC
     [ "$POMINIETE" = 0 ] || blad "zestaw rozszerzenia: pominięte testy ($POMINIETE) w $JUNIT_ROZSZERZENIE"
     ok "rozszerzenie: przepływy E2E (Playwright, 0 pominiętych)"
   else
-    info "rozszerzenie — LADDER_EXTENSION=1 po scaleniu C4 (Playwright, nakładka, CSP)"
+    info "rozszerzenie — LADDER_EXTENSION=1 po scaleniu fazy „rozszerzenie przeglądarki” (Playwright, nakładka, CSP)"
   fi
 
   pokaz "12. dostępność, regresja wizualna, aktualizacje"
-  info "dostępność (C6.6), regresja wizualna (C6.7), test aktualizacji APK/Tauri (C6.8) — zestawy powstają w następnych WP C6"
+  info "dostępność, regresja wizualna, test aktualizacji APK/Tauri — zestawy powstają w następnych pakietach fazy „testy bezpieczeństwa, wydajności i E2E”"
 fi
 
 printf '\nladder %s: OK (%s kroków zielonych)\n' "$TRYB" "$KROKI_OK"

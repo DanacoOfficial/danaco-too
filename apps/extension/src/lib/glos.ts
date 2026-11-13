@@ -33,7 +33,7 @@ async function bladZOdpowiedzi(odp: Response): Promise<BladRdzenia> {
 }
 
 /**
- * voice.stt: nagranie jako ciało binarne, podpis urządzenia nad skrótem SHA-256 bajtów (ADR-12). Znacznik czasu bierze
+ * voice.stt: nagranie jako ciało binarne, podpis urządzenia nad skrótem SHA-256 bajtów (decyzja „Uwierzytelnienie urządzeń”). Znacznik czasu bierze
  * ze skorygowanego zegara rdzenia (czasRdzenia) — nie Date.now() — bo zegar urządzenia bywa przesunięty poza okno ±120 s.
  * Gdy mimo to rdzeń odrzuci podpis (401), a z nagłówka Date wynika nowa korekta, ponawia raz z poprawionym znacznikiem.
  * `sygnal` (opcjonalny) pozwala przerwać wysyłkę nagrania (anulowanie przez użytkownika).

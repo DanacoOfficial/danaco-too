@@ -13,10 +13,10 @@ import pl.danaco.too.contract.DeviceActionResult
 import pl.danaco.too.domain.CoreRepository
 
 /**
- * Wykonawca narzędzi urządzeń target=android (ADR-15 pkt 2): odbiera koperty `device.action` z rdzenia, wykonuje
+ * Wykonawca narzędzi urządzeń target=android (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Wykonanie narzędzi”): odbiera koperty `device.action` z rdzenia, wykonuje
  * narzędzie przez [DeviceToolkit] i odsyła `device.action.result`. Rdzeń wysyła device.action WYŁĄCZNIE w turze
- * właściciela (ADR-15 pkt 5), więc jedyną bramką jest sparowanie urządzenia — model nic nie robi samodzielnie.
- * Każde działanie trafia do dziennika audytowego (ADR-15 pkt 4). Działania wykonują się szeregowo (jedna kolejka),
+ * właściciela (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”), więc jedyną bramką jest sparowanie urządzenia — model nic nie robi samodzielnie.
+ * Każde działanie trafia do dziennika audytowego (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Potwierdzenia”). Działania wykonują się szeregowo (jedna kolejka),
  * aby na przykład dwie zmiany ustawień nie wyścigowały.
  */
 class DeviceActionExecutor(

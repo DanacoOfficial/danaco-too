@@ -57,7 +57,7 @@ class Services:
     broker: PrivilegeBroker | None = None
     sprawdzacz: Sprawdzacz | None = None
     konta_modelu: KolejkaKont | None = None  # kolejka kont modelu i historia rotacji (stan dla /api/stan i panelu)
-    most: MostZdarzenUrzadzenia | None = None  # most device.action/device.action.result (ADR-15 pkt 2)
+    most: MostZdarzenUrzadzenia | None = None  # most device.action/device.action.result (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Wykonanie narzędzi”)
     integrations: Any = None  # integracje (poczta, kalendarz) — ustawiane po starcie; narzędzia modelu czytają je leniwie
     ostatni_blad_uwierzytelnienia: float = 0.0  # ogranicza wpisy auth.failed do jednego na sekundę
     _zadania: list[asyncio.Task[None]] = field(default_factory=list)
@@ -161,7 +161,7 @@ async def zbuduj_uslugi(
         konta_modelu=kolejka_kont,
     )
     uslugi.conversations.po_turze = uslugi.zapisz_ture_w_pamieci
-    # Wykonawca narzędzi modelu (ADR-15): narzędzia serwerowe z usług rdzenia, narzędzia urządzeń przez most
+    # Wykonawca narzędzi modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): narzędzia serwerowe z usług rdzenia, narzędzia urządzeń przez most
     # device.action. Używany WYŁĄCZNIE w turach właściciela (conversation.py przekazuje owner_initiated=True).
     most = MostZdarzenUrzadzenia(lambda device_id, ladunek: hub.publish("device.action", device_id, ladunek))
     uslugi.most = most

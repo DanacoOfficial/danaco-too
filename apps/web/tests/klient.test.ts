@@ -95,7 +95,7 @@ test('błąd rdzenia: komunikat dla użytkownika z pliku tekstów, komunikat ser
   await assert.rejects(nieznany.stan(), (e: unknown) => e instanceof BladRdzenia && e.kod === 'HTTP_502' && e.message === TEKST.bledy.domyslny.tytul);
 });
 
-// --- CLI-01: tożsamość znika wyłącznie po odwołaniu urządzenia ---
+// --- Wymaganie „kasowanie tożsamości tylko po odwołaniu urządzenia”: odmowa podpisu 401/4401 nie kasuje tożsamości ---
 
 test('reakcja na błąd: kasowanie tożsamości tylko dla E_DEVICE_REVOKED, 401 to odmowa podpisu', () => {
   assert.equal(reakcjaNaBlad(new BladRdzenia('E_DEVICE_REVOKED', undefined, 403)), 'odwolane');
@@ -138,7 +138,7 @@ test('propozycja ponownego parowania dopiero po trzech kolejnych odmowach przy s
   assert.equal(licznik.odmowa(false), false, 'po osiągnięciu gotowości licznik jest zerowany');
 });
 
-// --- CLI-03: historia stronami ---
+// --- Wymaganie „pełna historia rozmowy ładowana stronami”: historia stronami ---
 
 function strona(od: number, ile: number, hasMore: boolean): Response {
   const items = Array.from({ length: ile }, (_, i) => ({ messageId: `m${od + i}`, seq: od + i, role: 'user', text: 't', status: 'complete', createdAt: 't' }));

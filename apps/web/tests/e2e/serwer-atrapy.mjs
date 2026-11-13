@@ -1,5 +1,5 @@
 // Serwer testowy klienta webowego: statyczny dist/ + atrapa tras rdzenia (/api/…) z prawdziwą weryfikacją podpisów Ed25519
-// (ADR-12). Punkt zdrowia /api/zdrowie jest przekazywany do atrapy rdzenia tests/integration/mocks/mock_core.py.
+// (decyzja „Uwierzytelnienie urządzeń”). Punkt zdrowia /api/zdrowie jest przekazywany do atrapy rdzenia tests/integration/mocks/mock_core.py.
 // Użycie: node serwer-atrapy.mjs --dist ../../dist --port 4599 [--mock-core 18491]
 import { createPublicKey, verify, createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
@@ -277,7 +277,7 @@ async function obsluzApi(zad, odp) {
   return obsluzModuly(zad, odp, url, dane, w);
 }
 
-// --- moduły C5a/C5b i Dostępy ---
+// --- moduły z faz „integracje rdzenia: poczta, kalendarz i telefon” oraz „moduły rdzenia: model, głos, pamięć i agenci” i Dostępy ---
 const pelne = (w) => stan.poziomy.get(w.deviceId) === 'full';
 function kanonicznyJson(v) {
   if (Array.isArray(v)) return `[${v.map(kanonicznyJson).join(',')}]`;
@@ -460,7 +460,7 @@ const serwer = http.createServer((zad, odp) => {
     if (akcja === 'ws-wlacz') stan.wsWlaczony = true;
     if (akcja === 'zrzuc') { for (const g of stan.otwarteGniazda) g.destroy(); for (const o of stan.subskrybenci) o.end(); }
     // Dostępy zapisane „z aplikacji Windows/Android” (z natywnym potwierdzeniem): czysta przeglądarka nie składa `confirmation`
-    // (CLI-08), więc test listy, sprawdzania i odwołania dostaje wpisy sejfu zasiane tutaj.
+    // (wymaganie „potwierdzenie krytyczne wymaga weryfikacji użytkownika”), więc test listy, sprawdzania i odwołania dostaje wpisy sejfu zasiane tutaj.
     if (akcja === 'dostepy-zasiej') {
       const teraz = new Date().toISOString();
       for (const d of [

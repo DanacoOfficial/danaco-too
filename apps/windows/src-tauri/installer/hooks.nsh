@@ -1,4 +1,4 @@
-; Zaczepy instalatora NSIS Danaco Too (ADR-15 pkt 7: jeden instalator = aplikacja + pomocnik + przybornik + rozszerzenie
+; Zaczepy instalatora NSIS Danaco Too (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedna instalacja na system”: jeden instalator = aplikacja + pomocnik + przybornik + rozszerzenie
 ; przeglądarki, z jednym parowaniem). Tauri wplata ten plik przez bundle.windows.nsis.installerHooks i wywołuje makra
 ; NSIS_HOOK_POSTINSTALL / NSIS_HOOK_POSTUNINSTALL w odpowiednich momentach.
 ;

@@ -1,6 +1,6 @@
 """Moduł zasad: poziomy działań, macierz urządzeń, autonomia, pochodzenie tury, treść zewnętrzna = dane.
 
-ADR-15: model wykonuje wyłącznie polecenia właściciela i nie podejmuje żadnych działań samodzielnie.
+Decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”: model wykonuje wyłącznie polecenia właściciela i nie podejmuje żadnych działań samodzielnie.
 Jedyne zabezpieczenie narzędzi to POCHODZENIE tury (owner_initiated): narzędzia i `tool_use` działają tylko
 w turach rozpoczętych poleceniem właściciela. Automatyczne przetwarzanie treści osób trzecich (mail, SMS, strona)
 bez polecenia właściciela odbywa się bez narzędzi — tylko klasyfikacja, streszczenie, powiadomienie — a ukryte
@@ -10,7 +10,7 @@ Działania krytyczne (poziom `critical`) są dostępne wyłącznie dla urządze�
 w ciele żądania: podpisu Ed25519 kluczem urządzenia nad działaniem i skrótem kanonicznego ciała (`wymagaj_potwierdzenia`).
 Dekorator `trasa` (api.py) wymusza to dla każdej trasy o poziomie `critical`; `memory.delete_hard` wybiera handler
 (`?twarde=1`), więc sprawdza potwierdzenie sam, na ciele `{"id": <id>, "twarde": true}`. Biometria jest dziś bramką
-interfejsu klienta, a nie własnością klucza (osobne ustalenie SEC-04). Zmiana autonomii na poziom 3 (`autonomy.level3`)
+interfejsu klienta, a nie własnością klucza (osobne ustalenie „Android: confirmation zwykłym kluczem, biometria tylko w UI”). Zmiana autonomii na poziom 3 (`autonomy.level3`)
 jest nadal odrzucana, dopóki potwierdzenie biometryczne nie zostanie wprowadzone do tej ścieżki.
 
 `device.revoke` jest działaniem poziomu `change` (tylko `full`) bez potwierdzenia: natychmiastowe odcięcie skradzionego
@@ -62,7 +62,7 @@ DZIALANIA: dict[str, tuple[str, bool]] = {
     "audit.undo": ("change", False),
     "system.snapshot": ("read", False),
     "events.stream": ("read", False),
-    # faza C5b
+    # faza „moduły rdzenia: model, głos, pamięć i agenci”
     "chat.cancel": ("change", False),
     "usage.summary": ("read", False),
     "memory.review_list": ("read", False),
@@ -120,7 +120,7 @@ class WynikKontroliWyjscia:
 def sprawdz_wyjscie_modelu(obiekt: Any, *, owner_initiated: bool = False) -> WynikKontroliWyjscia:
     """Wyjście modelu: w turze właściciela (owner_initiated) model wykonuje polecenia, więc nic nie blokujemy.
 
-    Bez polecenia właściciela (przetwarzanie treści osób trzecich — ADR-15 pkt 5) dozwolone jest tylko
+    Bez polecenia właściciela (przetwarzanie treści osób trzecich — decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”) dozwolone jest tylko
     classify/summarize/draft; pola action/tool/command są próbą wstrzyknięcia i powodują odrzucenie.
     """
     if owner_initiated:
@@ -143,7 +143,7 @@ def sprawdz_wyjscie_modelu(obiekt: Any, *, owner_initiated: bool = False) -> Wyn
 def sprawdz_zdarzenie_modelu(zdarzenie: dict[str, Any], *, owner_initiated: bool = False) -> WynikKontroliWyjscia:
     """Zdarzenie strumienia procesu modelu.
 
-    Rozróżnienie po POCHODZENIU tury (ADR-15 pkt 5), nie po potwierdzeniach ani opóźnieniach:
+    Rozróżnienie po POCHODZENIU tury (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”), nie po potwierdzeniach ani opóźnieniach:
     w turze właściciela (owner_initiated) model ma narzędzia i `tool_use` jest dozwolone — rdzeń je wykona.
     W turze bez polecenia właściciela (automatyczne przetwarzanie treści osób trzecich) każde `tool_use`
     jest odrzucane: model może tylko klasyfikować/streszczać/powiadamiać.

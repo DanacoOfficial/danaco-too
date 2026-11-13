@@ -76,9 +76,9 @@ data class AppSettings(
     val useMockCore: Boolean = false,
     /** Utrzymuj połączenie z rdzeniem w usłudze pierwszoplanowej. */
     val keepConnected: Boolean = true,
-    /** Ten telefon jest bramką SMS (rola `sms_gateway`, ADR-11). */
+    /** Ten telefon jest bramką SMS (rola `sms_gateway`, decyzja „SMS: telefon jako jedyna bramka”). */
     val smsGatewayEnabled: Boolean = true,
-    /** Kategorie wyłączone domyślnie (C5), na które użytkownik udzielił osobnej zgody. */
+    /** Kategorie wyłączone domyślnie (faza „integracje i moduły rdzenia”), na które użytkownik udzielił osobnej zgody. */
     val smsConsentCategories: Set<String> = emptySet(),
     val doNotDisturb: Boolean = false,
     val quietHoursEnabled: Boolean = true,

@@ -93,7 +93,7 @@ class TestInterwalSync(unittest.IsolatedAsyncioTestCase):
 
 
 class TestSamoleczeniePrzegladu(unittest.IsolatedAsyncioTestCase):
-    """CORE-12: planista cyklicznie (przy starcie i raz na dobę) woła zaplanuj_przeglad."""
+    """Ustalenie „memory.review gubi łańcuch przy błędzie planowania”: planista cyklicznie (przy starcie i raz na dobę) woła zaplanuj_przeglad."""
 
     async def uruchom_petle(self, zaplanuj, sekundy: float) -> None:
         oryginaly = (planista.zaplanuj_przeglad, planista.KROK_MIN_S, planista.DOBA_S)

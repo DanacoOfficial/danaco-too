@@ -1,4 +1,4 @@
-"""Testy rejestru i wykonawcy narzędzi modelu (ADR-15): walidacja, narzędzia serwerowe, most urządzeń."""
+"""Testy rejestru i wykonawcy narzędzi modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): walidacja, narzędzia serwerowe, most urządzeń."""
 
 import asyncio
 import unittest

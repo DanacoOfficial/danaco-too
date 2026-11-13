@@ -8,9 +8,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Głos: nagrywanie wypowiedzi wysyłanych do rdzenia (STT po stronie rdzenia, ADR-9). -->
+    <!-- Głos: nagrywanie wypowiedzi wysyłanych do rdzenia (STT po stronie rdzenia, decyzja „Głos: STT/TTS Google Cloud przez rdzeń”). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- SMS: telefon jest jedyną bramką SMS (ADR-11); rola domyślnej aplikacji SMS nie jest potrzebna. -->
+    <!-- SMS: telefon jest jedyną bramką SMS (decyzja „SMS: telefon jako jedyna bramka”); rola domyślnej aplikacji SMS nie jest potrzebna. -->
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
     <!-- Połączenia: wykrycie nieodebranych i nazwa rozmówcy (CACHED_NAME z dziennika połączeń — bez READ_CONTACTS). -->
@@ -18,7 +18,7 @@
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <!-- READ_CONTACTS usunięte: nazwa rozmówcy pochodzi z CallLog.CACHED_NAME, a dodawanie kontaktu idzie
          przez ACTION_INSERT (wybór użytkownika) — żadna ścieżka nie czyta bazy kontaktów. -->
-    <!-- Połączenia (ADR-15, decyzja właściciela — pełna autonomia na jego polecenie): dzwonienie wprost
+    <!-- Połączenia (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): dzwonienie wprost
          (CALL_PHONE, ACTION_CALL) oraz odbieranie i odrzucanie (ANSWER_PHONE_CALLS, TelecomManager). -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
@@ -143,7 +143,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Usługa dostępności Too (ADR-15): sterowanie dowolną aplikacją na polecenie właściciela. APK z /releases
+        <!-- Usługa dostępności Too (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): sterowanie dowolną aplikacją na polecenie właściciela. APK z /releases
              (poza Google Play). Chroniona uprawnieniem systemowym BIND_ACCESSIBILITY_SERVICE. -->
         <service
             android:name=".device.TooAccessibilityService"
@@ -171,7 +171,7 @@
             android:name=".notify.NotificationActionReceiver"
             android:exported="false" />
 
-        <!-- Nasłuch powiadomień (ADR-15): odczyt powiadomień innych aplikacji i odpowiadanie na nie
+        <!-- Nasłuch powiadomień (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): odczyt powiadomień innych aplikacji i odpowiadanie na nie
              (narzędzie notification.reply). Chroniony uprawnieniem systemowym BIND_NOTIFICATION_LISTENER_SERVICE;
              użytkownik włącza dostęp w ustawieniach systemu. -->
         <service
