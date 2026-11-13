@@ -23,5 +23,3 @@ Migracje SQL rdzenia — jedyne źródło schematu bazy (PostgreSQL 18 + pgvecto
 | 0012 | `credentials` (sejf „Dostępy”: AES-256-GCM w `encrypted_payload`, klucz poza bazą) |
 | 0013 | `mail_drafts.sending_started_at`, `mail_drafts.message_id_header` (wysyłka odporna na ponowienie); uzupełnienie `jobs.finished_at` |
 | 0014 | `autonomy_settings`: poziom i górna granica 0 dla wszystkich kategorii (bez samoczynnych działań modelu) |
-
-Katalog `../schema/` nie zawiera plików schematu; źródłem prawdy są migracje.

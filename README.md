@@ -20,11 +20,10 @@ apps/{web,android,windows,extension}       klienty (przeglądarka, Kotlin+Compos
 services/{core,worker}             rdzeń i worker (Python, Starlette + uvicorn)
 contracts/                         contract.json (jedyne źródło), design-tokens.json, generate/, fixtures/
 packages/{typescript,kotlin,python} wytwory generatorów i biblioteki współdzielone
-databases/too/{schema,migrations,seeds}  PostgreSQL 18 + pgvector (schemat wyłącznie w migracjach; schema i seeds bez plików)
+databases/too/migrations           PostgreSQL 18 + pgvector (schemat wyłącznie w migracjach)
 tests/{contract,integration,security,e2e,performance}
-tools/                             ladder.sh, generatory, kontrola sekretów
-deploy/                            bez plików (konfiguracja wdrożenia: repozytorium danaco-config); skrypty wydania: tools/release
-docs/{architecture,adr,design,runbooks,releases}
+tools/                             ladder.sh, generatory, kontrola sekretów, skrypty wydania (tools/release)
+docs/{architecture,adr,design,runbooks}
 ```
 
 ## Szybki start
