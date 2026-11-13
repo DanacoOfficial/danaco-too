@@ -1,6 +1,6 @@
 """WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
 
-Źródło: contracts/contract.json, contractVersion 0.5.0, hash 39ff3c572d093f47.
+Źródło: contracts/contract.json, contractVersion 0.5.0, hash ede4085e60457be5.
 Atrybuty mają nazwy pól JSON (camelCase), dzięki czemu to_dict/from_dict nie tłumaczą nazw.
 """
 
@@ -11,7 +11,7 @@ from enum import Enum, IntEnum
 from typing import Any
 
 CONTRACT_VERSION = "0.5.0"
-CONTRACT_HASH = "39ff3c572d093f47"
+CONTRACT_HASH = "ede4085e60457be5"
 
 class ContractValidationError(ValueError):
     """Dane nie spełniają kontraktu (bez treści wiadomości w komunikacie)."""
@@ -67,7 +67,7 @@ class EnvelopeStatus(str, Enum):
 
 
 class AutonomyLevel(IntEnum):
-    """Poziom autonomii odpowiedzi (PC1 §5.3)."""
+    """Poziom autonomii odpowiedzi."""
 
     OFF = 0  # Wyłączone — tylko podsumowanie.
     APPROVE = 1  # Projekt do zatwierdzenia jednym dotknięciem (domyślny).

@@ -59,7 +59,7 @@ data class TransportRejection(val revoked: Boolean, val refusals: Int)
 
 /**
  * Klient WebSocket z ponowieniem połączenia, wznowieniem od ostatniego zdarzenia,
- * deduplikacją po `id` koperty i kolejką offline (w pamięci; trwała kolejka — C2 ciąg dalszy).
+ * deduplikacją po `id` koperty i kolejką offline (w pamięci).
  *
  * Uwierzytelnienie wyzwaniem `auth.challenge` (decyzja „Uwierzytelnienie urządzeń”): po odebraniu wyzwania klient odsyła `auth.response`
  * podpisany kluczem urządzenia ([challengeAuth]). Połączenie jest „gotowe” (drenaż kolejki, stan Connected)

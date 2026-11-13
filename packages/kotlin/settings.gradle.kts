@@ -1,4 +1,4 @@
-// Kompozyt Gradle `packages/kotlin`: kontrakt, rdzeń klienta i tokeny wyglądu (C1 §C8).
+// Kompozyt Gradle `packages/kotlin`: kontrakt, rdzeń klienta i tokeny wyglądu.
 // Włączany przez apps/android jako includeBuild("../../packages/kotlin").
 pluginManagement {
     repositories {

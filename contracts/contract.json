@@ -29,7 +29,7 @@
     },
     {
       "name": "AutonomyLevel",
-      "description": "Poziom autonomii odpowiedzi (PC1 §5.3).",
+      "description": "Poziom autonomii odpowiedzi.",
       "base": "int",
       "values": [
         { "name": "OFF", "value": 0, "description": "Wyłączone — tylko podsumowanie." },

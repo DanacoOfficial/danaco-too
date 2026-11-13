@@ -1,11 +1,11 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.5.0, hash 39ff3c572d093f47.
+// Źródło: contracts/contract.json, contractVersion 0.5.0, hash ede4085e60457be5.
 #![allow(dead_code)]
 
 use serde::{Deserialize, Serialize};
 
 pub const CONTRACT_VERSION: &str = "0.5.0";
-pub const CONTRACT_HASH: &str = "39ff3c572d093f47";
+pub const CONTRACT_HASH: &str = "ede4085e60457be5";
 
 /// Stan koperty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -21,7 +21,7 @@ pub enum EnvelopeStatus {
     Error,
 }
 
-/// Poziom autonomii odpowiedzi (PC1 §5.3).
+/// Poziom autonomii odpowiedzi.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AutonomyLevel {
     /// Wyłączone — tylko podsumowanie.

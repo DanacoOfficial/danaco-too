@@ -23,7 +23,7 @@ def eksport(**zmiany) -> dict:
         "version": 1,
         "updated_at": "2026-10-14T10:00:00Z",
         "session": {"id": "09ee9d16-0000-4000-8000-000000000001", "account": "admin", "place": "danaco-official/admin",
-                    "title": "Faza C1", "status": "czeka-na-decyzje"},
+                    "title": "Decyzja próbna", "status": "czeka-na-decyzje"},
         "pending": [
             {"id": "p3", "kind": "point-acceptance", "point_nr": 3, "title": "Punkt 3", "summary": "Streszczenie",
              "irreversible": False, "options": ["accept", "reject"], "created_at": "2026-10-14T09:00:00Z"},
@@ -124,7 +124,7 @@ class TestCzytnikDecyzji(unittest.TestCase):
     def test_schemat_ma_klucze_z_kontraktu_a_czytnik_je_przyjmuje(self) -> None:
         schemat = json.loads(SCHEMAT.read_text(encoding="utf-8"))
         self.assertEqual(set(schemat["required"]), {"version", "updated_at", "session", "pending", "resolved_recent"})
-        self.assertIn("PA-polecenia.md", schemat["description"])  # adnotacja źródła kopii roboczej
+        self.assertIn("work-decisions", schemat["description"])  # opis ścieżki eksportu
         self.zapisz("admin-99999999.json", eksport())
         self.assertEqual(len(decisions.wczytaj_eksporty(self.katalog)[0]), 1)
 

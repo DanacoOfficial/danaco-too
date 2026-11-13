@@ -1,8 +1,8 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.5.0, hash 39ff3c572d093f47.
+// Źródło: contracts/contract.json, contractVersion 0.5.0, hash ede4085e60457be5.
 
 export const CONTRACT_VERSION = '0.5.0';
-export const CONTRACT_HASH = '39ff3c572d093f47';
+export const CONTRACT_HASH = 'ede4085e60457be5';
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [klucz: string]: JsonValue };
 
@@ -17,7 +17,7 @@ export const EnvelopeStatus = {
 } as const;
 export type EnvelopeStatus = (typeof EnvelopeStatus)[keyof typeof EnvelopeStatus];
 
-/** Poziom autonomii odpowiedzi (PC1 §5.3). */
+/** Poziom autonomii odpowiedzi. */
 export const AutonomyLevel = {
   /** Wyłączone — tylko podsumowanie. */
   OFF: 0,

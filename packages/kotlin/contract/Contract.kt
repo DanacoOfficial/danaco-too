@@ -1,5 +1,5 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.5.0, hash 39ff3c572d093f47.
+// Źródło: contracts/contract.json, contractVersion 0.5.0, hash ede4085e60457be5.
 package pl.danaco.too.contract
 
 import kotlinx.serialization.KSerializer
@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonElement
 
 const val CONTRACT_VERSION: String = "0.5.0"
-const val CONTRACT_HASH: String = "39ff3c572d093f47"
+const val CONTRACT_HASH: String = "ede4085e60457be5"
 
 /** Stan koperty. */
 @Serializable
@@ -26,7 +26,7 @@ enum class EnvelopeStatus(val value: String) {
     @SerialName("error") ERROR("error");
 }
 
-/** Poziom autonomii odpowiedzi (PC1 §5.3). */
+/** Poziom autonomii odpowiedzi. */
 @Serializable(with = AutonomyLevelSerializer::class)
 enum class AutonomyLevel(val value: Int) {
     /** Wyłączone — tylko podsumowanie. */

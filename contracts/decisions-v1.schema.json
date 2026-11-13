@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://too.danaco-group.pl/contracts/decisions-v1.schema.json",
   "title": "Eksport decyzji sesji administracyjnych (work-decisions) — wersja 1",
-  "description": "KOPIA ROBOCZA. Źródło kontraktu: PA-polecenia.md §A4.3 (część A, hook work-mode) i PC1-architektura.md §3.1; docelowy plik: hooks/work-mode/contracts/decisions-v1.schema.json w danaco-config (w chwili kopiowania nie istniał). Po jego opublikowaniu ten plik zastąpić kopią bajt w bajt. Zmiany kontraktu tylko addytywne (pole version); rdzeń Danaco Too ignoruje nieznane pola i tylko czyta. Ścieżka eksportu: /danaco-server/danaco-cache/system/work-decisions/<konto>-<sesja8>.json (zapis atomowy przez konto sesji, plik 0640).",
+  "description": "Schemat eksportu decyzji sesji administracyjnych (format v1) używany do kontroli czytnika decyzji w rdzeniu Danaco Too; źródło kontraktu: hooks/work-mode/contracts/decisions.schema.json w danaco-config. Zmiany kontraktu tylko addytywne (pole version); rdzeń ignoruje nieznane pola i tylko czyta. Ścieżka eksportu: /danaco-nexus/danaco-cache/system/work-decisions/<konto>-<sesja8>.json (zapis atomowy przez konto sesji, plik 0640).",
   "type": "object",
   "required": ["version", "updated_at", "session", "pending", "resolved_recent"],
   "properties": {
