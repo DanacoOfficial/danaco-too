@@ -2,7 +2,7 @@
 
 Klient Android Danaco Too (Kotlin + Jetpack Compose; minSdk 34, targetSdk 36, compileSdk 36; decyzja „Android: natywnie (Kotlin + Jetpack Compose)”). Gradle (Kotlin DSL), `includeBuild("../../packages/kotlin")`. Budowa wyłącznie na nexusie.
 
-## Klient prawdziwego rdzenia (gałąź android-1)
+## Klient rdzenia
 
 Aplikacja łączy się z działającym rdzeniem `https://too.danaco-group.pl` tym samym protokołem co klient web (`apps/web/src/core`):
 
@@ -17,13 +17,13 @@ Aplikacja łączy się z działającym rdzeniem `https://too.danaco-group.pl` ty
 | Dostępy | `ui/too/AccessScreen.kt` | sejf: lista wg rodzaju, formularz wg rodzaju, potwierdzenie (BiometricPrompt → `biometric`; bez blokady ekranu — zgoda w oknie → `device_password`), „Sprawdź”, „Odwołaj” |
 | Powiadomienia | `notify/CoreNotifier.kt` | kanał „Odpowiedzi Too” (odpowiedź, gdy aplikacja nie jest na ekranie), „Z rdzenia” (`notify.created`) |
 | Widżet | `widget/TooWidget.kt`, `res/layout/widget_too.xml` | stan połączenia, decyzje/agenci/zadania, ostatnia odpowiedź, „Napisz do Too” |
-| Wygląd | `ui/theme/TooTokens.kt` | **jedyny plik tokenów** (kolory, skala tekstu, promienie) przepisany z `apps/web/src/styles/too.css`; po scaleniu `web-client-3` podmienić wartości w tym pliku. Motyw domyślnie ciemny jak w web |
+| Wygląd | `ui/theme/TooTokens.kt` | **jedyny plik tokenów** (kolory, skala tekstu, promienie) przepisany z `apps/web/src/styles/too.css`. Motyw domyślnie ciemny jak w web |
 
-Funkcje telefonu z części C2 (tryb samochodowy, SMS, połączenia, dziennik) są pod „Więcej” i nadal działają na atrapie rdzenia — rdzeń nie ma jeszcze ich zdarzeń (zgłoszenia zmian kontraktu 7–10).
+Funkcje telefonu (tryb samochodowy, SMS, połączenia, dziennik) są pod „Więcej” i działają na atrapie rdzenia — rdzeń nie ma ich zdarzeń.
 
-Wdrożenie: produkcyjny Caddy nie przekazuje `/ws` do rdzenia (zwraca stronę SPA), więc aplikacja pracuje na zapasie SSE do czasu dodania bloku `handle /ws*` w `danaco-config`.
+Caddy Nexusa przekazuje `/ws*` do rdzenia (blok `handle /ws*` w `danaco-config`); gdy gniazdo nie dojdzie do gotowości, aplikacja pracuje na zapasie SSE.
 
-## Asystent systemowy (0.1.4, gałąź android-asystent)
+## Asystent systemowy
 
 | Funkcja | Pakiet / plik | Działanie |
 |---|---|---|
@@ -37,14 +37,14 @@ Wdrożenie: produkcyjny Caddy nie przekazuje `/ws` do rdzenia (zwraca stronę SP
 | Teksty | `tekst/Teksty.kt` | blok `teksty.android` z `contracts/tekst-pl.json` (źródło `apps/web/src/tekst/pl.ts`), kopiowany do `assets/` zadaniem `kopiujTekstyPl` |
 
 Skrót przyciskiem głośności nie jest oferowany: Android nie przekazuje aplikacjom przycisków głośności w tle bez usługi ułatwień dostępu.
-Słowo wybudzające (A11) nie jest w zakresie 0.1.4.
+Słowo wybudzające nie jest zaimplementowane.
 
 Testy: `gradle testDebugUnitTest` (m.in. `asystent/RozmowaGlosowaTest`, `AsystentZasadyTest`), na urządzeniu
 `gradle assembleDebugAndroidTest` i `am instrument -w -e class pl.danaco.too.asystent.AsystentUrzadzenieTest pl.danaco.too.test/androidx.test.runner.AndroidJUnitRunner`.
 Tylko debug: `am broadcast -n pl.danaco.too/.debug.DebugActionsReceiver -a pl.danaco.too.debug.NAKLADKA --ez wlacz true`,
 `am start -n pl.danaco.too/.debug.PodgladAsystentaActivity --es ekran kreator|ustawienia`.
 
-## Stan (faza C2, część pierwsza)
+## Szkielet aplikacji
 
 | Obszar | Pakiet / plik | Stan |
 |---|---|---|
@@ -58,7 +58,7 @@ Tylko debug: `am broadcast -n pl.danaco.too/.debug.DebugActionsReceiver -a pl.da
 | Atrapa rdzenia | `data/FakeCoreRepository.kt` | podglądy, testy, tryb „Atrapa rdzenia” w ustawieniach (domyślnie włączony w debug) |
 | Interfejsy | `device/DeviceKeyStore.kt`, `device/VoiceAndSms.kt` | `DeviceKeyStore` (Keystore ES256 + atrapa), `VoiceInput`, `SmsGateway` z atrapami |
 
-Poza zakresem tej części („C2 ciąg dalszy”): głos (AudioRecord, VAD, słowo aktywujące), odbiór i wysyłka SMS, połączenia, usługa pierwszoplanowa, rejestracja urządzenia z Keystore, BiometricPrompt, trwała kolejka (Room), czcionki Manrope/IBM Plex Mono.
+Czcionki Manrope i IBM Plex Mono nie są dołączone (czcionka systemowa).
 
 ## Budowa i testy (nexus)
 

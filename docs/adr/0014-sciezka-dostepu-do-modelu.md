@@ -1,8 +1,8 @@
 # ADR-14 — Ścieżka dostępu do modelu
 
-Status: przyjęta (rekomendacja planu, PC1 §C2). Data: 2026-10-14. Podpisano: Danaco Official.
+Status: obowiązująca. Podpisano: Danaco Official.
 
-> Aktualizacja (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, 2026-10-20): część „pusta lista narzędzi” nie obowiązuje w turach właściciela. W turze
+> Aktualizacja (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): część „pusta lista narzędzi” nie obowiązuje w turach właściciela. W turze
 > rozpoczętej poleceniem właściciela model ma narzędzia i je wywołuje, a rdzeń je wykonuje (pętla w `conversation.py`).
 > Pusta lista narzędzi i odrzucanie `tool_use` pozostają w mocy wyłącznie dla tur bez polecenia właściciela
 > (automatyczne przetwarzanie treści osób trzecich: klasyfikator, szkice). Rozróżnienie jest po POCHODZENIU tury.
@@ -19,4 +19,3 @@ Hybryda (C): zaczynamy od B — miejsca konfiguracji `danaco-too/{voice,classifi
 
 - Atrapa `mock-model` (`tests/integration/mocks`) odtwarza strumień JSON takiego procesu, w tym pustą listę narzędzi i scenariusz `tool_use` do testu zasad niezależnych od modelu.
 - Koszt i `modelUsage` pochodzą ze zdarzenia wyniku.
-- Czas startu procesu do zmierzenia w C1.

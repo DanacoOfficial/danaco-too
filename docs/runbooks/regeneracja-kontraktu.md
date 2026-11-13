@@ -21,7 +21,7 @@ Wytwory generatorów nigdy nie są edytowane ręcznie (decyzja „Kontrakt: jedn
 node tools/generate-tokens.mjs
 ```
 
-Źródło: `contracts/design-tokens.json` (kopia `too-tokeny.json` z makiet fazy projektowej, PC2). Wytwory: `packages/typescript/design-tokens/dist/too.css` (zmienne `--too-*`, jasny `:root`, ciemny `[data-theme=dark]`) i `packages/kotlin/design-tokens/Theme.kt`.
+Źródło: `contracts/design-tokens.json` (źródło tokenów wyglądu). Wytwory: `packages/typescript/design-tokens/dist/too.css` (zmienne `--too-*`, jasny `:root`, ciemny `[data-theme=dark]`) i `packages/kotlin/design-tokens/Theme.kt`.
 
 ## Test świeżości
 

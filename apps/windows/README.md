@@ -76,5 +76,4 @@ cargo test -p danaco-too-windows                 # testy Rust (host Linux; Mened
 cargo tauri build --target x86_64-pc-windows-msvc   # → target\x86_64-pc-windows-msvc\release\bundle\{nsis,msi}
 ```
 
-Instalator NSIS instaluje dla bieżącego użytkownika (bez UAC), MSI — dla komputera. Kompilacje niepodpisane (decyzja o podpisywaniu wydań:
-podpis w C8).
+Instalator NSIS instaluje dla bieżącego użytkownika (bez UAC), MSI — dla komputera. Kompilacje są niepodpisane (Authenticode nie jest wykonywany).

@@ -1,6 +1,6 @@
 # ADR-5 — Kontrakt: jedno źródło
 
-Status: przyjęta; wdrożona w C0 (wersja kontraktu 0.1.0). Data: 2026-10-14. Podpisano: Danaco Official.
+Status: obowiązująca. Podpisano: Danaco Official.
 
 ## Kontekst
 
@@ -14,4 +14,4 @@ Pięć światów (Kotlin, Rust, TypeScript ×2, Python) bez wspólnego kompilato
 
 - Test świeżości (`tools/check-freshness.sh`) w `tools/ladder.sh fast` i w hooku `pre-commit`: ręczna zmiana wytworu albo `contract.json` bez generatora zatrzymuje commit.
 - Test zgodności koperty z kontraktem w `tests/contract`.
-- Odstępstwo wykonawcze C0: emiter Pythona generuje klasy `dataclass` ze stdlib (bez `pydantic`), by pakiet działał bez zależności; warstwa `pydantic` może zostać dodana w C1 bez zmiany kontraktu.
+- Emiter Pythona generuje klasy `dataclass` ze stdlib (bez `pydantic`), by pakiet działał bez zależności; warstwa `pydantic` może zostać dodana bez zmiany kontraktu.

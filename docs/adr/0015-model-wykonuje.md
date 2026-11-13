@@ -1,10 +1,10 @@
 # ADR-15 — Model wykonuje działania (pełna autonomia na polecenie właściciela)
 
-Status: przyjęta. Data: 2026-10-20. Wymaganie: Danaco Official (właściciel). Zastępuje: zasadę „model tylko proponuje” (PC1 §4.2, `docs/architecture/przeglad.md`), decyzję „Ścieżka dostępu do modelu” w części „pusta lista narzędzi” oraz decyzje „Windows: Tauri 2, aktualizacje, pomocnik przy kursorze”, „Rozszerzenie przeglądarki (Manifest V3)” i „SMS: telefon jako jedyna bramka” w częściach ograniczających działania.
+Status: obowiązująca. Wymaganie: Danaco Official (właściciel). Uchyla zasadę „model tylko proponuje” oraz decyzję „Ścieżka dostępu do modelu” w części „pusta lista narzędzi” i decyzje „Windows: Tauri 2, aktualizacje, pomocnik przy kursorze”, „Rozszerzenie przeglądarki (Manifest V3)” i „SMS: telefon jako jedyna bramka” w częściach ograniczających działania.
 
 ## Kontekst
 
-Pierwotne wymaganie właściciela: Too jest przedłużeniem jego ręki. Głównym sposobem obsługi jest głos, a asystent ma wykonywać polecenia, a nie je omawiać. Plan PC1 przeinaczył to wymaganie na „model tylko proponuje, rdzeń decyduje” i zbudował na nim ograniczenia: model bez narzędzi, autonomia domyślnie 1, poziom 3 zablokowany, kategorie poczty zablokowane na 0, rozszerzenie z minimalnymi uprawnieniami, Windows bez działań systemowych, serwery niedostępne dla modelu. Ten ADR odwraca tę zasadę.
+Wymaganie właściciela: Too jest przedłużeniem jego ręki. Głównym sposobem obsługi jest głos, a asystent wykonuje polecenia, a nie je omawia. Zasada „model tylko proponuje, rdzeń decyduje” i wynikające z niej ograniczenia (model bez narzędzi, autonomia domyślnie 1, poziom 3 zablokowany, kategorie poczty zablokowane na 0, rozszerzenie z minimalnymi uprawnieniami, Windows bez działań systemowych, serwery niedostępne dla modelu) nie obowiązują.
 
 ## Decyzja
 

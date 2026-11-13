@@ -8,7 +8,7 @@ Osobisty asystent Danaco Official: aplikacje Android i Windows, rozszerzenie prz
 |---|---|
 | Dokument | README repozytorium `danaco-too` |
 | Właściciel | Danaco Official |
-| Status | rdzeń (API, WebSocket/SSE, pamięć, kolejka, urządzenia, dostępy, audyt; kontrakt — wersja: pole `contractVersion` w `contracts/contract.json`; zob. [services/core/README.md](services/core/README.md)), klient webowy, aplikacje Android i Windows oraz rozszerzenie przeglądarki zbudowane i sprawdzone; wydania testowe 0.1.x w `/releases`|
+| Zakres | rdzeń (API, WebSocket/SSE, pamięć, kolejka, urządzenia, dostępy, audyt; kontrakt — wersja: pole `contractVersion` w `contracts/contract.json`; zob. [services/core/README.md](services/core/README.md)), klient webowy, aplikacje Android i Windows oraz rozszerzenie przeglądarki; wydania w `https://too.danaco-group.pl/releases/` |
 | Repozytorium | GitHub `DanacoGroup/danaco-too` (prywatne), gałąź `main` |
 
 Lokalizacja na serwerze danaco-nexus: `/danaco-nexus/danaco-projects/danaco-too/repository`.
@@ -20,10 +20,10 @@ apps/{web,android,windows,extension}       klienty (przeglądarka, Kotlin+Compos
 services/{core,worker}             rdzeń i worker (Python, Starlette + uvicorn)
 contracts/                         contract.json (jedyne źródło), design-tokens.json, generate/, fixtures/
 packages/{typescript,kotlin,python} wytwory generatorów i biblioteki współdzielone
-databases/too/{schema,migrations,seeds}  PostgreSQL 18 + pgvector
-deploy/                            zarezerwowany i pusty (konfiguracja wdrożenia: repozytorium danaco-config); skrypty wydania: tools/release
+databases/too/{schema,migrations,seeds}  PostgreSQL 18 + pgvector (schemat wyłącznie w migracjach; schema i seeds bez plików)
 tests/{contract,integration,security,e2e,performance}
 tools/                             ladder.sh, generatory, kontrola sekretów
+deploy/                            bez plików (konfiguracja wdrożenia: repozytorium danaco-config); skrypty wydania: tools/release
 docs/{architecture,adr,design,runbooks,releases}
 ```
 
@@ -31,6 +31,7 @@ docs/{architecture,adr,design,runbooks,releases}
 
 ```bash
 git config core.hooksPath .githooks     # hook pre-commit: kontrola sekretów + ladder fast
+tools/setup-venv.sh                     # .venv z rdzeniem, workerem i zależnościami testowymi (ignorowane przez git)
 tools/ladder.sh fast                    # składnia, lint, testy jednostkowe, świeżość kontraktu
 tools/ladder.sh full                    # + testy integracyjne
 node contracts/generate/generate.mjs    # regeneracja typów kontraktu

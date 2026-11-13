@@ -1,11 +1,11 @@
 # Uruchomienie rdzenia lokalnie
 
-Rdzeń (faza C1) udostępnia API `/api/...`, kanał `WS /ws` i zapas SSE na `127.0.0.1:18481`. Szczegóły tras, konfiguracji i
+Rdzeń udostępnia API `/api/...`, kanał `WS /ws` i zapas SSE na `127.0.0.1:18481`. Szczegóły tras, konfiguracji i
 uwierzytelnienia: [services/core/README.md](../../services/core/README.md). Podpisano: Danaco Official.
 
 ## Wymagania
-
-- Python ≥ 3.13 (`requires-python` w `services/core/pyproject.toml`). Na danaco-server jest tylko 3.14 bez `pip` — instalację i testy
+- Python ≥ 3.13 (`requires-python` w `services/core/pyproject.toml`). Środowisko tworzy `tools/setup-venv.sh` (`uv`, Python 3.13)
+  w katalogu repozytorium (`.venv`, ignorowane przez git).
   rdzenia wykonuje się na nexusie (`uv`, Python 3.13), w katalogu tymczasowym `$TMPDIR`.
 - Zależności tylko w `.venv`: starlette, uvicorn, websockets (protokół WebSocket uvicorn), asyncpg, pydantic, cryptography, httpx (+ pytest, ruff, jsonschema do testów).
 - PostgreSQL 18 z pgvector 0.8.1 (rozszerzenie `vector` i `pg_trgm`). Do prób: klaster tymczasowy ze skilla `psql`

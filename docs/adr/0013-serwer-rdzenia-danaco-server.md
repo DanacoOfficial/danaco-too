@@ -1,16 +1,17 @@
 # ADR-13 — Serwer rdzenia
 
-Status: przyjęta (rekomendacja planu, PC1 §C2). Data: 2026-10-14. Podpisano: Danaco Official.
+Status: obowiązująca. Podpisano: Danaco Official.
 
 ## Kontekst
 
-Opcje: danaco-server (346 GB wolnego, poczta i kalendarz Danaco Official, brama Code CLI, panel diagnostic) albo danaco-nexus (144 GB wolnego, 92 % zajętości, tylko poczta dla domen Nexusa).
+Rdzeń Too korzysta z poczty Danaco Official, bramy API Code CLI, panelu diagnostycznego oraz programów budowy klientów (Android, Windows); serwer poczty, brama i panel działają na danaco-nexus.
 
 ## Decyzja
 
-Rdzeń działa na danaco-server. Powód decydujący: poczta i kalendarz Danaco Official są na tym serwerze, a zapis na nexusie przy 92 % zajętości ryzykuje przerwanie bazy. Nexus pozostaje miejscem budowy i testów Androida i Windows (programy `danaco-programs`).
+Rdzeń, worker, baza PostgreSQL 18 z pgvector, retencja danych i usługa osadzeń działają na danaco-nexus (`danaco-too.service`, `danaco-too-worker.service`, `danaco-too-postgresql.service`, `danaco-too-retention.timer`, `danaco-too-embedding.service`) na koncie `danaco-too-embedding-api`. Ścieżki: `/danaco-nexus/danaco-projects/danaco-too/environments/production`. Witrynę i pliki wydań serwuje Caddy Nexusa. Opis jednostek i kont: `/danaco-nexus/danaco-projects/danaco-too/README.md`.
 
 ## Skutki
 
-- Baza Too wymaga własnego zadania kopii (kopie serwera jako całość bywają zawodne).
-- Zależności instalowane na nexusie; na danaco-server nie ma `pip`, `pytest` ani `ensurepip` (wniosek z C0: produkcyjne uruchomienie rdzenia wymaga `python3-venv`/`pip` albo kół zależności w katalogu projektu).
+- Baza Too jest objęta kopią zapasową serwera (Veeam) oraz własną retencją danych.
+- Środowisko Pythona rdzenia leży poza projektem (`/danaco-nexus/danaco-services/runtimes/venv-too/app`); wydania rdzenia i workera są w `environments/production/releases` (dowiązanie `current`).
+- Budowa i testy klientów odbywają się na tym samym serwerze (programy `danaco-programs`).

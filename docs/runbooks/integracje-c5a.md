@@ -1,7 +1,6 @@
-# Integracje rdzenia (faza C5, część A)
+# Integracje rdzenia
 
 Moduł `danaco_too.integrations` w `services/core` oraz worker `danaco_too_worker` w `services/worker`.
-Źródła planu: `PC1-architektura.md` §C3 (integracje), §C4 (bezpieczeństwo), §C5 (autonomia), §C6 moduły 4–6 i 9.
 
 ## Konfiguracja (zmienne; wartości sekretów tylko w `environment.env` / `mail.env` o prawach 0600)
 
@@ -39,4 +38,4 @@ Powiadomienia (`notify.created`, rodzaje `mail`, `phone`, `job`) z procesów poz
 
 ## Migracje
 
-`0010-poczta` (`mail_messages`, `mail_drafts`), `0011-kalendarz-telefon` (`calendar_events`, `phone_events`). Numery 0007–0009 zarezerwowane dla `core-c5b`.
+`0010-poczta` (`mail_messages`, `mail_drafts`), `0011-kalendarz-telefon` (`calendar_events`, `phone_events`).

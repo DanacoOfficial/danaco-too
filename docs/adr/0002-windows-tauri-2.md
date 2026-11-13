@@ -1,6 +1,6 @@
 # ADR-2 — Windows: Tauri 2, aktualizacje, pomocnik przy kursorze
 
-Status: przyjęta (rekomendacja planu, PC1 §C2). Data: 2026-10-14. Podpisano: Danaco Official.
+Status: obowiązująca. Podpisano: Danaco Official.
 
 ## Kontekst
 
@@ -14,5 +14,5 @@ Tauri 2. Komendy IPC tylko dla funkcji systemowych (skrót, zaznaczenie, zasobni
 
 - Dwa języki: Rust dla warstwy systemowej, TypeScript dla interfejsu.
 - Testy interfejsu wymagają maszyny z WebView2.
-- Kompilacje odbiorowe niepodpisane do fazy C7 (aktualizator chroni minisign); własny certyfikat zaufany w C8.
+- Kompilacje są niepodpisane (Authenticode nie jest wykonywany); aktualizator chroni minisign.
 - Wzorzec maszyny `windows` wygasa ok. 30.12.2026 — ryzyko dla harmonogramu.

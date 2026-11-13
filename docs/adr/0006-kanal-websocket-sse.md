@@ -1,6 +1,6 @@
 # ADR-6 — Kanał: WebSocket + SSE/HTTP
 
-Status: przyjęta (rekomendacja planu, PC1 §C2). Data: 2026-10-14. Podpisano: Danaco Official.
+Status: obowiązująca. Podpisano: Danaco Official.
 
 ## Kontekst
 
@@ -12,5 +12,5 @@ Dwa gniazda WebSocket na aktywnego klienta: sterowanie (koperta JSON) i audio (r
 
 ## Skutki
 
-- Koperta wersji 0 zawiera pola `type`, `id`, `sessionId`, `payload`, `status`, `timestamp`; pola `seq`, `correlation_id` i kanał dojdą w kontrakcie 0.2 (C1).
+- Koperta zawiera pola `type`, `id`, `sessionId`, `payload`, `status`, `timestamp`, `seq`, `correlation_id`; kanał jest opisany w kontrakcie (`contracts/contract.json`).
 - Sposób wybudzania telefonu bez gniazda (UnifiedPush albo własne odpytywanie) wymaga decyzji.

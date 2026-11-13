@@ -1,6 +1,6 @@
 # ADR-9 — Głos: STT/TTS Google Cloud przez rdzeń
 
-Status: przyjęta; konto i projekt Google Cloud do decyzji (PC1 §C2). Data: 2026-10-14. Podpisano: Danaco Official.
+Status: obowiązująca; konto i projekt Google Cloud do decyzji. Podpisano: Danaco Official.
 
 ## Kontekst
 

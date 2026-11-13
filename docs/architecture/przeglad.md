@@ -14,12 +14,12 @@ KLIENCI (klucz urządzenia: Keystore/StrongBox, TPM; rozszerzenie: klucz program
                └───────────────────────────────┬───────────────────────────────┘
                                                │  WSS sterowanie + WSS audio; rozszerzenie: HTTPS + SSE
                    ┌──────────────────────────────────────────────────────┐
-                   │ Caddy: too.danaco-group.pl [DO DECYZJI]              │
+                   │ Caddy Nexusa: too.danaco-group.pl                    │
                    │ TLS; żądania podpisane (Uwierzytelnienie urządzeń)   │
                    └──────────────────────────────────────────────────────┘
                                                │  127.0.0.1:18481
 ┌────────────────────────────────────────────────────────────────────────────────────────────┐
-│ danaco-too: rdzeń (Python, ASGI; konto danaco-too)                                         │
+│ danaco-too: rdzeń (Python, ASGI; konto danaco-too-embedding-api)                           │
 │ ┌────────────┐ ┌────────────┐ ┌────────────┐ ┌────────────┐ ┌────────────┐ ┌────────────┐  │
 │ │ gateway    │ │ policy     │ │ pipeline   │ │ voice      │ │ memory     │ │ audit      │  │
 │ │ WS, HTTP,  │ │ poziomy,   │ │ treść      │ │ STT, TTS,  │ │ szukanie   │ │ dziennik,  │  │
@@ -36,9 +36,9 @@ Mechanizmy Danaco (pętla zwrotna):
 └────────────────────┘  └────────────────────┘  └────────────────────┘  └────────────────────┘
 Dane i usługi:
 ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────┐
-│ Stalwart           │  │ Nextcloud x2       │  │ model-accounts     │  │ PostgreSQL 18      │
-│ JMAP 127.0.0.1:2580│  │ CalDAV             │  │ state.json (limity)│  │ + pgvector         │
-│ IMAP, SMTP, CalDAV │  │ 127.0.0.1:8200/8201│  │ odnowienia kont    │  │ danaco-too-database│
+│ Stalwart           │  │ Nextcloud          │  │ model-accounts     │  │ PostgreSQL 18      │
+│ JMAP, IMAP, SMTP   │  │ CalDAV             │  │ state.json (limity)│  │ + pgvector         │
+│ adres: konfiguracja│  │ adres: konfiguracja│  │ odnowienia kont    │  │ gniazdo uniksowe   │
 └────────────────────┘  └────────────────────┘  └────────────────────┘  └────────────────────┘
 ```
 
@@ -49,10 +49,6 @@ Dane i usługi:
 | Urządzenia | klucz prywatny (sprzęt), pamięć podręczna zaszyfrowana kluczem urządzenia | brak kluczy API, brak haseł skrzynek; utrata = odwołanie klucza |
 | Internet → Caddy | tylko `/v1/*` (podpisane żądania), `/pair` (kod jednorazowy), `/releases/*` (pliki publiczne), `/api/zdrowie` | żadnego innego punktu bez podpisu urządzenia |
 | Rdzeń | wykonanie narzędzi modelu, polityka pochodzenia tury, dziennik | model wykonuje wyłącznie polecenia właściciela (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”); bez polecenia nie podejmuje działań — treść osób trzecich jest tylko klasyfikowana/streszczana |
-| Pętla zwrotna serwera | brama `:18480`, JMAP `:2580`, Nextcloud `:8200/:8201`, gniazdo panelu | klucze i hasła w `/etc/danaco/secrets/danaco-too/`, nigdy w odpowiedziach do klientów |
-
-## Stan po fazie C0
-
-Zrealizowane: układ monorepo, kontrakt 0.1.0 z generatorami, szkielet rdzenia (`GET /api/zdrowie`), schemat bazy, generator tokenów, atrapy i drabina jakości. Pozostałe składniki (gateway WS, policy, pipeline, voice, memory, audit, adaptery, worker, klienci) powstają w fazach C1–C5.
+| Pętla zwrotna serwera | brama `127.0.0.1:18480`, JMAP i CalDAV pod adresami z konfiguracji integracji (`services/core/src/danaco_too/integrations/settings.py`), gniazdo panelu | klucze i hasła w `/etc/danaco/secrets/danaco-too/`, nigdy w odpowiedziach do klientów |
 
 Decyzje architektoniczne: [`../adr/`](../adr/). Procedury: [`../runbooks/`](../runbooks/).
