@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Budowa wydania Windows: instalator NSIS (Tauri 2) krzyżowo na danaco-nexus (cargo-xwin, host Linux).
 #   tools/release/build-windows.sh
-# Podpis Windows (Authenticode) jest pominięty do fazy C7 (decyzja „klucze podpisu tylko na danaco-nexus”): manifest wytworu ma `signed:false`.
+# Podpis Windows (Authenticode) jest pominięty do fazy C7 (decyzja 11): manifest wytworu ma `signed:false`.
 # Wynik: <WYNIK>/<wersja>/Danaco-Too_<wersja>_x64-setup.exe + .manifest.json (+ .sha256).
 set -euo pipefail
 # shellcheck source=tools/release/lib.sh

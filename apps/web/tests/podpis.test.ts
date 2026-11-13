@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { losowyNonce, sha256Hex } from '../src/core/kodowanie.ts';
 import { generujPare, kluczPublicznyBase64, naglowkiPodpisu, odcisk, tekstWyzwania, tekstZadania } from '../src/core/podpis.ts';
 
-test('tekst żądania ma format ADR-12 (siedem wierszy)', () => {
+test('tekst żądania ma format z decyzji „Uwierzytelnienie urządzeń” (siedem wierszy)', () => {
   const t = tekstZadania('post', '/api/rozmowy?x=1', 'abc', 1700000000, 'N'.repeat(16), 'dev-1');
   assert.equal(t, ['DANACO-TOO-V1', 'POST', '/api/rozmowy?x=1', 'abc', '1700000000', 'N'.repeat(16), 'dev-1'].join('\n'));
   assert.equal(tekstWyzwania('n', 'd'), 'DANACO-TOO-WS-V1\nn\nd');

@@ -25,7 +25,7 @@ private fun style(sizeSp: Int, lineSp: Int, weight: Int, family: FontFamily = Fo
     fontWeight = FontWeight(weight),
 )
 
-/** Typografia z tokenów. Kroje Manrope i IBM Plex Mono nie są jeszcze dołączone — czcionka systemowa (ciąg dalszy fazy „klient Android”). */
+/** Typografia z tokenów. Kroje Manrope i IBM Plex Mono nie są jeszcze dołączone — czcionka systemowa (C2 ciąg dalszy). */
 fun tooTypography(): Typography {
     val label = style(TooTokens.Text.ETYKIETA_SP, TooTokens.Text.ETYKIETA_LINE_SP, TooTokens.Text.ETYKIETA_WEIGHT)
     val small = style(TooTokens.Text.MALY_SP, TooTokens.Text.MALY_LINE_SP, TooTokens.Text.MALY_WEIGHT)

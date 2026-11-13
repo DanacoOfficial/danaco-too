@@ -1,6 +1,6 @@
 # Danaco Too — przegląd architektury
 
-Źródło: plan architektury `PC1-architektura.md` §C1 (plan, etap 2). Podpisano: Danaco Official.
+Źródło: `PC1-architektura.md` §C1 (plan, etap 2). Podpisano: Danaco Official.
 
 ## Składniki i połączenia
 
@@ -34,9 +34,8 @@ Mechanizmy Danaco (pętla zwrotna):
 ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────┐
 │ brama Code CLI     │  │ agenci_w_tle       │  │ eksport decyzji    │  │ panel diagnostic   │
 │ 127.0.0.1:18480    │  │ import modułu      │  │ hook work-mode     │  │ Centrum zleceń API │
-│ model (ścieżka)    │  │ agenci w tle       │  │ (kontrakt: część A)│  │ gniazdo panelu     │
+│ model (ADR-14)     │  │ agenci w tle       │  │ (kontrakt: część A)│  │ gniazdo panelu     │
 └────────────────────┘  └────────────────────┘  └────────────────────┘  └────────────────────┘
-Ścieżka do modelu (pole „model (ścieżka)”): decyzja „Ścieżka dostępu do modelu”.
 Dane i usługi:
 ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────┐
 │ Stalwart           │  │ Nextcloud x2       │  │ model-accounts     │  │ PostgreSQL 18      │
@@ -54,8 +53,8 @@ Dane i usługi:
 | Rdzeń | wykonanie narzędzi modelu, polityka pochodzenia tury, dziennik | model wykonuje wyłącznie polecenia właściciela (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”); bez polecenia nie podejmuje działań — treść osób trzecich jest tylko klasyfikowana/streszczana |
 | Pętla zwrotna serwera | brama `:18480`, JMAP `:2580`, Nextcloud `:8200/:8201`, gniazdo panelu | klucze i hasła w `/etc/danaco/secrets/danaco-too/`, nigdy w odpowiedziach do klientów |
 
-## Stan po fazie „szkielet repozytorium”
+## Stan po fazie C0
 
-Zrealizowane: układ monorepo, kontrakt 0.1.0 z generatorami, szkielet rdzenia (`GET /api/zdrowie`), schemat bazy, generator tokenów, atrapy i drabina jakości. Pozostałe składniki (gateway WS, policy, pipeline, voice, memory, audit, adaptery, worker, klienci) powstają w fazach „rdzeń”, „klient Android”, „klient Windows”, „rozszerzenie przeglądarki” i „integracje i moduły rdzenia”.
+Zrealizowane: układ monorepo, kontrakt 0.1.0 z generatorami, szkielet rdzenia (`GET /api/zdrowie`), schemat bazy, generator tokenów, atrapy i drabina jakości. Pozostałe składniki (gateway WS, policy, pipeline, voice, memory, audit, adaptery, worker, klienci) powstają w fazach C1–C5.
 
 Decyzje architektoniczne: [`../adr/`](../adr/). Procedury: [`../runbooks/`](../runbooks/).

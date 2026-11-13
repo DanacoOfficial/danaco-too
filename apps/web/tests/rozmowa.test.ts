@@ -60,7 +60,7 @@ test('opóźnienie ponowień rośnie wykładniczo do 30 s', () => {
   assert.deepEqual([0, 1, 2, 3, 10].map(opoznieniePonowienMs), [1000, 2000, 4000, 8000, 30000]);
 });
 
-// --- Wymaganie „wiadomość wysłana w trakcie strumienia nie rozbija odpowiedzi”: wiadomość użytkownika w trakcie strumienia nie dzieli odpowiedzi ---
+// --- ustalenie „Wysłanie w trakcie strumienia rozbija odpowiedź”: wiadomość użytkownika w trakcie strumienia nie dzieli odpowiedzi ---
 
 test('wiadomość użytkownika w trakcie strumienia: kolejne fragmenty dopisują się do właściwego dymku asystenta', () => {
   let s = dodajWiadomoscUzytkownika(baza, 'u1', 'Pierwsze', '10:00');
@@ -105,7 +105,7 @@ test('duplikat fragmentu po wznowieniu jest pomijany także, gdy za odpowiedzią
   assert.equal(s.dymki.length, 2);
 });
 
-// --- Wymaganie „pełna historia rozmowy ładowana stronami”: seq w modelu i stronicowanie historii ---
+// --- ustalenie „Historia ładuje tylko pierwszą stronę”: seq w modelu i stronicowanie historii ---
 
 test('historia z rdzenia zachowuje seq wiadomości w dymkach', () => {
   const s = zHistorii('r1', [

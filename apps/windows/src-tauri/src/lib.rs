@@ -646,7 +646,7 @@ fn podpisz_tekst(stan: Wspolny<'_>, tekst: String) -> Result<String, String> {
     stan.sklad.podpisz(tekst.as_bytes())
 }
 
-/// Potwierdzenie działania krytycznego (docs/design/credentials.md, rozdział „Potwierdzenie krytyczne (dodanie)”): Rust sam liczy skrót kanonicznego ciała bez pola
+/// Potwierdzenie działania krytycznego (docs/design/dostepy.md, rozdział „Potwierdzenie krytyczne (dodanie)”): Rust sam liczy skrót kanonicznego ciała bez pola
 /// `confirmation`, żąda zgody użytkownika (Windows Hello), wyznacza metodę (`biometric` przy Hello), buduje tekst
 /// `DANACO-TOO-CONFIRM-V1` i dopiero wtedy podpisuje kluczem urządzenia. Interfejs dostaje gotowe pole `confirmation`,
 /// ale nie może podpisać potwierdzenia bez weryfikacji ani wskazać innej metody czy innego deviceId.

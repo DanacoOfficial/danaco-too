@@ -62,7 +62,7 @@ alerty = [a for s in json.load(open(sys.argv[1])).get('site', []) for a in s.get
 print(f'   alertów wysokich: {len(alerty)}')
 sys.exit(1 if alerty else 0)" "$WYNIKI/zap.json" || STATUS=1
 elif command -v zap > /dev/null 2>&1; then
-  echo "   [POMINIĘTO] program zap dostępny, ale wywołanie bazowe wymaga opisu programu (describe zap) — uzupełnić w fazie „testy bezpieczeństwa, wydajności i E2E”"
+  echo "   [POMINIĘTO] program zap dostępny, ale wywołanie bazowe wymaga opisu programu (describe zap) — uzupełnić w C6.4"
 else
   echo "   [POMINIĘTO] ZAP niedostępny na tej maszynie"
 fi

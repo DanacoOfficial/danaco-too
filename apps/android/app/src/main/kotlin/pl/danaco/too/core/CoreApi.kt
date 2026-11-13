@@ -48,10 +48,10 @@ import pl.danaco.too.contract.UsageSummary
 class CoreApiException(val code: String, message: String, val status: Int) : Exception(message) {
     val offline: Boolean get() = code == E_OFFLINE
 
-    /** Odwołanie urządzenia: identyczność należy skasować (4403/403 + E_DEVICE_REVOKED) — wymaganie „kasowanie tożsamości tylko po odwołaniu urządzenia”. */
+    /** Odwołanie urządzenia: identyczność należy skasować (4403/403 + E_DEVICE_REVOKED) — ustalenie „401/4401 traktowane jak odwołanie: kasowanie tożsamości”. */
     val revoked: Boolean get() = code == "E_DEVICE_REVOKED"
 
-    /** Odmowa podpisu (zły/nierozpoznany podpis) — pojedynczy przypadek NIE kasuje identyczności (wymaganie „kasowanie tożsamości tylko po odwołaniu urządzenia”). */
+    /** Odmowa podpisu (zły/nierozpoznany podpis) — pojedynczy przypadek NIE kasuje identyczności (ustalenie „401/4401 traktowane jak odwołanie: kasowanie tożsamości”). */
     val unauthorized: Boolean get() = code == "E_UNAUTHORIZED" || status == 401
 
     companion object {
@@ -99,7 +99,7 @@ class CoreApi(
 
     /**
      * Różnica zegara (ms) wyliczona z nagłówka `Date` odpowiedzi rdzenia: czas serwera − czas lokalny.
-     * Dodawana do znacznika podpisu, aby odchylony zegar telefonu nie powodował odrzucenia podpisu (wymaganie „kasowanie tożsamości tylko po odwołaniu urządzenia”).
+     * Dodawana do znacznika podpisu, aby odchylony zegar telefonu nie powodował odrzucenia podpisu (ustalenie „401/4401 traktowane jak odwołanie: kasowanie tożsamości”).
      */
     @Volatile
     var clockOffsetMs: Long = 0L
@@ -113,7 +113,7 @@ class CoreApi(
     /** Cel żądania dokładnie jak w linii żądania HTTP (ścieżka i zapytanie w postaci zakodowanej). */
     internal fun targetOf(url: HttpUrl): String = url.encodedPath + (url.encodedQuery?.let { "?$it" } ?: "")
 
-    /** Korekta zegara z nagłówka `Date` odpowiedzi (wymaganie „kasowanie tożsamości tylko po odwołaniu urządzenia”): duże odchylenie telefonu psuje podpis. */
+    /** Korekta zegara z nagłówka `Date` odpowiedzi (ustalenie „401/4401 traktowane jak odwołanie: kasowanie tożsamości”): duże odchylenie telefonu psuje podpis. */
     private fun updateClock(response: Response) {
         val serverMs = response.headers.getDate("Date")?.time ?: return
         clockOffsetMs = serverMs - System.currentTimeMillis()
@@ -206,7 +206,7 @@ class CoreApi(
 
     /**
      * Zdarzenia telefonu (odebrany SMS, nieodebrane połączenie) do rdzenia — `POST /api/telefon/zdarzenia`
-     * (phone.event w kontrakcie). decyzje „SMS: telefon jako jedyna bramka” i „Model wykonuje działania (pełna autonomia na polecenie właściciela)”: urządzenie zgłasza zdarzenie, model reaguje tylko na polecenie
+     * (phone.event w kontrakcie). decyzje „SMS: telefon jako jedyna bramka” i „Model wykonuje działania”: urządzenie zgłasza zdarzenie, model reaguje tylko na polecenie
      * właściciela. Zastępuje nieistniejące koperty sms.received/call.missed.
      */
     suspend fun phoneEvents(events: List<PhoneEventIn>): PhoneEventsResult =
@@ -225,7 +225,7 @@ class CoreApi(
         call("GET", "/api/rozmowy/${enc(id)}/wiadomosci?po=$after&limit=$limit", MessageList.serializer())
 
     /**
-     * Pełna historia rozmowy: pętla po [MessageList.hasMore] od kursora [MessageInfo.seq] (wymaganie „pełna historia rozmowy ładowana stronami”).
+     * Pełna historia rozmowy: pętla po [MessageList.hasMore] od kursora [MessageInfo.seq] (ustalenie „Historia ładuje tylko pierwszą stronę”).
      * Pojedyncze `history` zwracało tylko pierwszą stronę — długie rozmowy były ucinane.
      */
     suspend fun historyAll(id: String, limit: Int = 200, maxPages: Int = 100): MessageList {

@@ -86,7 +86,7 @@ async function doGotowosci(u: Uklad, nr: number): Promise<AtrapaGniazda> {
   return g;
 }
 
-// --- Wymaganie „kasowanie tożsamości tylko po odwołaniu urządzenia”: odmowa podpisu 401/4401 nie kasuje tożsamości ---
+// --- ustalenie „401/4401 traktowane jak odwołanie: kasowanie tożsamości”: tożsamość znika tylko po odwołaniu ---
 
 test('4401 po stream.ready (timeout okresowego wyzwania) to zwykłe rozłączenie: bez wylogowania, z ponownym łączeniem', async (t: TestContext) => {
   const u = await zbuduj();
@@ -130,7 +130,7 @@ test('4401 przed gotowością nie wylogowuje; po trzech odmowach przy poprawnym 
   assert.deepEqual(u.wylogowania, [], 'tożsamość zostaje; brak automatycznego kasowania');
 });
 
-// --- Wymaganie „pełna historia rozmowy ładowana stronami”: historia stronami ---
+// --- ustalenie „Historia ładuje tylko pierwszą stronę”: historia stronami ---
 
 test('otwarcie rozmowy pobiera całą historię (historiaPelna), nie jedną stronę', async () => {
   const u = await zbuduj();
@@ -139,7 +139,7 @@ test('otwarcie rozmowy pobiera całą historię (historiaPelna), nie jedną stro
   assert.equal(u.sterownik.rozmowa.rozmowaId, 'r1');
 });
 
-// --- Wymaganie „wpis skrzynki nadawczej trafia tylko do swojej rozmowy”: skrzynka nadawcza ---
+// --- ustalenie „Skrzynka nadawcza wysyła do złej/pustej rozmowy”: skrzynka nadawcza ---
 
 test('wpis skrzynki bez rozmowy trafia do rozmowy założonej przy wysyłce skrzynki, nigdy pod pustym identyfikatorem', async () => {
   const u = await zbuduj([new BladRdzenia('E_OFFLINE', undefined, 0), 'r-nowa']);

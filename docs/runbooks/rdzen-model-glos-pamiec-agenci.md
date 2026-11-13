@@ -1,6 +1,6 @@
-# Rdzeń — model, głos, pamięć, agenci (faza „moduły rdzenia: model, głos, pamięć i agenci”)
+# Rdzeń — model, głos, pamięć, agenci (faza C5b)
 
-Dokument uruchomieniowy fazy „moduły rdzenia: model, głos, pamięć i agenci” (`services/core`). Podpisano: Danaco Official. Wszystkie wartości sekretów pozostają w plikach 0600 poza repozytorium.
+Dokument uruchomieniowy części B fazy C5 (`services/core`). Podpisano: Danaco Official. Wszystkie wartości sekretów pozostają w plikach 0600 poza repozytorium.
 
 ## 1. Droga do modelu (decyzja „Ścieżka dostępu do modelu”, wariant B)
 

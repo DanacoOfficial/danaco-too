@@ -1,6 +1,6 @@
 # contracts/fixtures
 
-Wspólne przykłady JSON kontraktu (koperty, zdarzenia), odczytywane i zapisywane przez Kotlin, Rust, TypeScript i rdzeń; zgodność języków porównywana po kanonizacji (`ladder full`, faza „rdzeń”). Pliki powstają razem z pierwszymi klientami.
+Wspólne przykłady JSON kontraktu (koperty, zdarzenia), odczytywane i zapisywane przez Kotlin, Rust, TypeScript i rdzeń; zgodność języków porównywana po kanonizacji (`ladder full`, faza C1). Pliki powstają razem z pierwszymi klientami.
 
 ## podpisy.json — wspólne wektory podpisów (decyzja „Uwierzytelnienie urządzeń”)
 

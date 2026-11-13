@@ -28,7 +28,7 @@ export interface OpcjeWs {
   opoznienie?(proba: number): number;
   naLuke?(): void;
   /**
-   * Wykonawca narzędzi urządzenia (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Model ma narzędzia i sam je wywołuje” i „Wykonanie narzędzi”). Wywoływany wyłącznie dla kopert `device.action`
+   * Wykonawca narzędzi urządzenia (ADR-15 pkt 1–2). Wywoływany wyłącznie dla kopert `device.action`
    * na uwierzytelnionym (sparowanym) gnieździe — czyli w turze właściciela, którą rozpoznaje rdzeń.
    * Zwraca wynik, który sesja odsyła rdzeniowi kopertą `device.action.result`.
    */

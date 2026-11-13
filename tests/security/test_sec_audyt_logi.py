@@ -1,4 +1,4 @@
-"""Łańcuch skrótów audytu, audyt bez treści, wyciek sekretów w dziennikach (testy bezpieczeństwa PC3 §T2.5, rozdział bezpieczeństwa planu architektury `PC1-architektura.md` §C4)."""
+"""SEC08 (łańcuch skrótów audytu), audyt bez treści, wyciek sekretów w dziennikach (PC3 §T2.5, `PC1-architektura.md` §C4)."""
 
 import asyncio
 import json
@@ -218,7 +218,7 @@ class TestWyciekSekretowWLogach(unittest.TestCase):
         self.assertEqual(uuid.UUID(klient.id).version, 4)
 
     @znany_blad("BLAD-C6-11", "ws.py:191-192: zwykłe zamknięcie gniazda przez klienta (WebSocketDisconnect) trafia do dziennika jako ERROR "
-                              "(„błąd gniazda WebSocket”) — szum alarmowy: 70 wpisów ERROR na ~70 normalnych rozłączeń w pomiarze fazy „testy bezpieczeństwa, wydajności i E2E”.")  # fmt: skip
+                              "(„błąd gniazda WebSocket”) — szum alarmowy: 70 wpisów ERROR na ~70 normalnych rozłączeń w pomiarze C6.")  # fmt: skip
     def test_normalne_rozlaczenie_gniazda_nie_jest_bledem_w_dzienniku(self) -> None:
         import sys
 

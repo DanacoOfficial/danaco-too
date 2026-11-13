@@ -62,7 +62,7 @@ DZIALANIA: dict[str, tuple[str, bool]] = {
     "audit.undo": ("change", False),
     "system.snapshot": ("read", False),
     "events.stream": ("read", False),
-    # faza „moduły rdzenia: model, głos, pamięć i agenci”
+    # faza C5b
     "chat.cancel": ("change", False),
     "usage.summary": ("read", False),
     "memory.review_list": ("read", False),
@@ -120,7 +120,7 @@ class WynikKontroliWyjscia:
 def sprawdz_wyjscie_modelu(obiekt: Any, *, owner_initiated: bool = False) -> WynikKontroliWyjscia:
     """Wyjście modelu: w turze właściciela (owner_initiated) model wykonuje polecenia, więc nic nie blokujemy.
 
-    Bez polecenia właściciela (przetwarzanie treści osób trzecich — decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”) dozwolone jest tylko
+    Bez polecenia właściciela (przetwarzanie treści osób trzecich — ADR-15 pkt 5) dozwolone jest tylko
     classify/summarize/draft; pola action/tool/command są próbą wstrzyknięcia i powodują odrzucenie.
     """
     if owner_initiated:

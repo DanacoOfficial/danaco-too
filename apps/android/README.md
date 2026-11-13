@@ -19,7 +19,7 @@ Aplikacja łączy się z działającym rdzeniem `https://too.danaco-group.pl` ty
 | Widżet | `widget/TooWidget.kt`, `res/layout/widget_too.xml` | stan połączenia, decyzje/agenci/zadania, ostatnia odpowiedź, „Napisz do Too” |
 | Wygląd | `ui/theme/TooTokens.kt` | **jedyny plik tokenów** (kolory, skala tekstu, promienie) przepisany z `apps/web/src/styles/too.css`; po scaleniu `web-client-3` podmienić wartości w tym pliku. Motyw domyślnie ciemny jak w web |
 
-Funkcje telefonu z fazy „klient Android” (tryb samochodowy, SMS, połączenia, dziennik) są pod „Więcej” i nadal działają na atrapie rdzenia — rdzeń nie ma jeszcze ich zdarzeń (zgłoszenia zmian kontraktu 7–10).
+Funkcje telefonu z części C2 (tryb samochodowy, SMS, połączenia, dziennik) są pod „Więcej” i nadal działają na atrapie rdzenia — rdzeń nie ma jeszcze ich zdarzeń (zgłoszenia zmian kontraktu 7–10).
 
 Wdrożenie: produkcyjny Caddy nie przekazuje `/ws` do rdzenia (zwraca stronę SPA), więc aplikacja pracuje na zapasie SSE do czasu dodania bloku `handle /ws*` w `danaco-config`.
 
@@ -44,7 +44,7 @@ Testy: `gradle testDebugUnitTest` (m.in. `asystent/RozmowaGlosowaTest`, `Asysten
 Tylko debug: `am broadcast -n pl.danaco.too/.debug.DebugActionsReceiver -a pl.danaco.too.debug.NAKLADKA --ez wlacz true`,
 `am start -n pl.danaco.too/.debug.PodgladAsystentaActivity --es ekran kreator|ustawienia`.
 
-## Stan (faza „klient Android”, część pierwsza)
+## Stan (faza C2, część pierwsza)
 
 | Obszar | Pakiet / plik | Stan |
 |---|---|---|
@@ -58,7 +58,7 @@ Tylko debug: `am broadcast -n pl.danaco.too/.debug.DebugActionsReceiver -a pl.da
 | Atrapa rdzenia | `data/FakeCoreRepository.kt` | podglądy, testy, tryb „Atrapa rdzenia” w ustawieniach (domyślnie włączony w debug) |
 | Interfejsy | `device/DeviceKeyStore.kt`, `device/VoiceAndSms.kt` | `DeviceKeyStore` (Keystore ES256 + atrapa), `VoiceInput`, `SmsGateway` z atrapami |
 
-Poza zakresem tej części (ciąg dalszy fazy „klient Android”): głos (AudioRecord, VAD, słowo aktywujące), odbiór i wysyłka SMS, połączenia, usługa pierwszoplanowa, rejestracja urządzenia z Keystore, BiometricPrompt, trwała kolejka (Room), czcionki Manrope/IBM Plex Mono.
+Poza zakresem tej części („C2 ciąg dalszy”): głos (AudioRecord, VAD, słowo aktywujące), odbiór i wysyłka SMS, połączenia, usługa pierwszoplanowa, rejestracja urządzenia z Keystore, BiometricPrompt, trwała kolejka (Room), czcionki Manrope/IBM Plex Mono.
 
 ## Budowa i testy (nexus)
 

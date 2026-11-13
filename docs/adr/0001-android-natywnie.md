@@ -1,4 +1,4 @@
-# Android: natywnie (Kotlin + Jetpack Compose)
+# ADR-1 — Android: natywnie (Kotlin + Jetpack Compose)
 
 Status: przyjęta (rekomendacja planu, PC1 §C2). Data: 2026-10-14. Podpisano: Danaco Official.
 

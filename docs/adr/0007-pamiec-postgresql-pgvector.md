@@ -1,6 +1,6 @@
-# Pamięć: PostgreSQL 18 + pgvector
+# ADR-7 — Pamięć: PostgreSQL 18 + pgvector
 
-Status: przyjęta (rekomendacja planu architektury `PC1-architektura.md` §C2). Data: 2026-10-14. Podpisano: Danaco Official.
+Status: przyjęta (rekomendacja planu, `PC1-architektura.md` §C2). Data: 2026-10-14. Podpisano: Danaco Official.
 
 ## Kontekst
 
@@ -12,6 +12,6 @@ PostgreSQL 18 + pgvector, osobny klaster, rola aplikacji tylko przez gniazdo (wz
 
 ## Skutki
 
-- Schemat bazowy: `databases/too/schema/` (faza „szkielet repozytorium”), bez uruchamiania bazy; wymiar wektora (1024) zależy od wybranego modelu.
+- Schemat bazowy: `databases/too/schema/` (C0), bez uruchamiania bazy; wymiar wektora (1024) zależy od wybranego modelu.
 - Rozszerzenie zbudowane na nexusie trzeba przenieść i sprawdzić zgodność binarną z PG 18 serwera.
 - Kolumna `embedding_model` umożliwia ponowne osadzenie po zmianie modelu.

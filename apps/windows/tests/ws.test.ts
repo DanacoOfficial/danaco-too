@@ -99,7 +99,7 @@ describe('SesjaWs', () => {
   });
 });
 
-describe('SesjaWs: limity czasu (CLI-11)', () => {
+describe('SesjaWs: limity czasu (ustalenie „Brak watchdogu i limitu gotowości połączenia”)', () => {
   afterEach(() => { vi.useRealTimers(); });
 
   it('brak stream.ready po 15 s zamyka gniazdo i planuje ponowienie z opóźnieniem', () => {
@@ -221,7 +221,7 @@ describe('SesjaWs: limity czasu (CLI-11)', () => {
   });
 });
 
-describe('SesjaWs: narzędzia urządzenia (device.action, ADR-15)', () => {
+describe('SesjaWs: narzędzia urządzenia (device.action, decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”)', () => {
   function ukladZWykonawca(wyk: (tool: string, args: unknown) => Promise<{ ok: boolean; result?: unknown; error?: string }>) {
     const gniazda: Falszywe[] = [];
     const sesja = new SesjaWs({

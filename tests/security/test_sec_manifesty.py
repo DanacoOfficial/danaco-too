@@ -27,7 +27,7 @@ def _manifesty_android() -> list[Path]:
     return sorted(p for p in APPS.rglob("AndroidManifest.xml") if not (POMIJANE & set(p.parts)))
 
 
-@unittest.skipUnless(_manifesty_android(), "brak AndroidManifest.xml (faza „klient Android” nie jest scalona)")
+@unittest.skipUnless(_manifesty_android(), "brak AndroidManifest.xml (faza C2 nie jest scalona)")
 class TestAndroidUprawnienia(unittest.TestCase):
     """Uprawnienia Androida: tylko z listy odbioru (PC3 §T4.2); ruch jawny, kopie zapasowe i debugowanie wyłączone."""
 
@@ -42,7 +42,7 @@ class TestAndroidUprawnienia(unittest.TestCase):
                  # wymaga TURN_SCREEN_ON. CoreConnectionService ma typ remoteMessaging (SMS/połączenia do rdzenia w tle),
                  # co na API 34+ wymaga FOREGROUND_SERVICE_REMOTE_MESSAGING. Oba ograniczone do tych zastosowań.
                  "TURN_SCREEN_ON", "FOREGROUND_SERVICE_REMOTE_MESSAGING",
-                 # decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”: model dzwoni wprost (CALL_PHONE)
+                 # ADR-15 (decyzja właściciela — pełna autonomia na jego polecenie): model dzwoni wprost (CALL_PHONE)
                  # oraz odbiera i odrzuca połączenia (ANSWER_PHONE_CALLS), wyłącznie na polecenie właściciela.
                  "CALL_PHONE", "ANSWER_PHONE_CALLS"}  # fmt: skip
     ZAKAZANE: ClassVar[set[str]] = {"ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "CAMERA", "READ_EXTERNAL_STORAGE",
@@ -182,7 +182,7 @@ def _konfiguracje_tauri() -> list[Path]:
     return sorted(p for p in (APPS / "windows").rglob("tauri.conf.json") if not (POMIJANE & set(p.parts)))
 
 
-@unittest.skipUnless(_konfiguracje_tauri(), "brak tauri.conf.json (faza „klient Windows” nie jest scalona)")
+@unittest.skipUnless(_konfiguracje_tauri(), "brak tauri.conf.json (faza C3 nie jest scalona)")
 class TestCspTauri(unittest.TestCase):
     def test_csp_i_uprawnienia_okna(self) -> None:
         sciezka = _konfiguracje_tauri()[0]

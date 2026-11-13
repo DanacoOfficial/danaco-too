@@ -96,7 +96,7 @@ data class SmsSend(
     val draftId: String? = null,
     val to: String,
     val body: String,
-    /** Identyfikator kategorii z fazy „integracje i moduły rdzenia” (np. `osobiste`, `finanse`). */
+    /** Identyfikator kategorii z C5 (np. `osobiste`, `finanse`). */
     val category: String,
     /** Poziom autonomii wyliczony przez rdzeń dla tej wiadomości (0–3). */
     val level: Int,

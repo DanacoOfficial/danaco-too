@@ -1,4 +1,4 @@
-# Kolejka zadań: PostgreSQL `SKIP LOCKED`
+# ADR-8 — Kolejka zadań: PostgreSQL `SKIP LOCKED`
 
 Status: przyjęta dla danaco-server (PC1 §C2). Data: 2026-10-14. Podpisano: Danaco Official.
 

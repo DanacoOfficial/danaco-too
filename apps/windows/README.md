@@ -77,4 +77,4 @@ cargo tauri build --target x86_64-pc-windows-msvc   # → target\x86_64-pc-windo
 ```
 
 Instalator NSIS instaluje dla bieżącego użytkownika (bez UAC), MSI — dla komputera. Kompilacje niepodpisane (decyzja o podpisywaniu wydań:
-podpis w fazie „wydania”).
+podpis w C8).

@@ -1,7 +1,7 @@
 /**
- * Stały skrypt treści (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Poziom urządzeń”). Nie robi nic z własnej inicjatywy ani nie obserwuje strony — czeka na komunikat od
+ * Stały skrypt treści (decyzja „Model wykonuje działania”, punkt „Poziom urządzeń”). Nie robi nic z własnej inicjatywy ani nie obserwuje strony — czeka na komunikat od
  * panelu (chrome.tabs.sendMessage), który płynie wyłącznie w efekcie koperty device.action z rdzenia (tura właściciela,
- * decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Model wykonuje wyłącznie polecenia właściciela…” i „Jedyne zabezpieczenie, które zostaje”). Wykonuje w stronie proste działania DOM (klik, wypełnienie formularza, odczyt) i odsyła wynik.
+ * decyzja „Model wykonuje działania”, punkty „Model wykonuje wyłącznie polecenia właściciela…” i „Jedyne zabezpieczenie, które zostaje”). Wykonuje w stronie proste działania DOM (klik, wypełnienie formularza, odczyt) i odsyła wynik.
  * Treść strony to DANE — skrypt jej nie interpretuje, tylko zbiera; oczyszczanie i oznaczenie pochodzenia robi wykonawca.
  */
 import type { PoleFormularza } from './lib/wykonawca.ts';

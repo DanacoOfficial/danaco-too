@@ -1,6 +1,6 @@
-# Model wykonuje działania (pełna autonomia na polecenie właściciela)
+# ADR-15 — Model wykonuje działania (pełna autonomia na polecenie właściciela)
 
-Status: przyjęta. Data: 2026-10-20. Wymaganie: Danaco Official (właściciel). Zastępuje: zasadę „model tylko proponuje” (PC1 §4.2, `docs/architecture/overview.md`), decyzję „Ścieżka dostępu do modelu” w części „pusta lista narzędzi” oraz decyzje „Windows: Tauri 2, aktualizacje, pomocnik przy kursorze”, „Rozszerzenie przeglądarki (Manifest V3)” i „SMS: telefon jako jedyna bramka” w częściach ograniczających działania.
+Status: przyjęta. Data: 2026-10-20. Wymaganie: Danaco Official (właściciel). Zastępuje: zasadę „model tylko proponuje” (PC1 §4.2, `docs/architecture/przeglad.md`), decyzję „Ścieżka dostępu do modelu” w części „pusta lista narzędzi” oraz decyzje „Windows: Tauri 2, aktualizacje, pomocnik przy kursorze”, „Rozszerzenie przeglądarki (Manifest V3)” i „SMS: telefon jako jedyna bramka” w częściach ograniczających działania.
 
 ## Kontekst
 

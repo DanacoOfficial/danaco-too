@@ -18,7 +18,7 @@
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <!-- READ_CONTACTS usunięte: nazwa rozmówcy pochodzi z CallLog.CACHED_NAME, a dodawanie kontaktu idzie
          przez ACTION_INSERT (wybór użytkownika) — żadna ścieżka nie czyta bazy kontaktów. -->
-    <!-- Połączenia (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): dzwonienie wprost
+    <!-- Połączenia (ADR-15, decyzja właściciela — pełna autonomia na jego polecenie): dzwonienie wprost
          (CALL_PHONE, ACTION_CALL) oraz odbieranie i odrzucanie (ANSWER_PHONE_CALLS, TelecomManager). -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Wspólne funkcje skryptów wydań Danaco Too (PC3 §T5, faza „wydania”). Wczytywane przez `source`, nie uruchamiane.
+# Wspólne funkcje skryptów wydań Danaco Too (PC3 §T5, faza C8). Wczytywane przez `source`, nie uruchamiane.
 # Budowa i podpis wyłącznie na danaco-nexus: klucze są w /etc/danaco/secrets/danaco-too/ (decyzja „klucze podpisu tylko na danaco-nexus”) i nigdy
 # nie trafiają do repozytorium ani na danaco-server. Wartości sekretów nie są wypisywane.
 
@@ -47,7 +47,7 @@ sha256_pliku() { sha256sum "$1" | cut -d' ' -f1; }
 rozmiar_pliku() { stat -c %s "$1"; }
 
 wymagaj_odczytu() { # plik — czy konto budowy może odczytać plik z sekretami (bez wypisywania treści)
-  [ -r "$1" ] || blad "brak odczytu $1 (ACL konta budowy: setfacl -m u:admin:r; opis w docs/runbooks/release.md)"
+  [ -r "$1" ] || blad "brak odczytu $1 (ACL konta budowy: setfacl -m u:admin:r; opis w docs/runbooks/wydanie.md)"
 }
 
 # Podpis minisign: hasło klucza z pliku podaje pomocnik przez pseudoterminal (rsign pyta tylko na terminalu).

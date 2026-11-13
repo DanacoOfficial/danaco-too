@@ -74,7 +74,7 @@ class EventChannel(
     private val scope: CoroutineScope,
     private val onRejected: (DeviceRejectedException) -> Unit,
     /**
-     * Odmowa podpisu (4401/401) — NIE kasuje identyczności (wymaganie „kasowanie tożsamości tylko po odwołaniu urządzenia”). Dostaje narastający licznik odmów od
+     * Odmowa podpisu (4401/401) — NIE kasuje identyczności (CLI-01). Dostaje narastający licznik odmów od
      * ostatniego `stream.ready` i informację, czy zegar został już skorygowany z nagłówka Date. Wywołujący decyduje
      * (dopiero po ≥3 odmowach ze skorygowanym zegarem), czy zaproponować ponowne parowanie.
      */
@@ -215,7 +215,7 @@ class EventChannel(
 
             private fun finish(code: Int) {
                 // Tylko odwołanie (4403) kasuje identyczność. 4401 (zła/odrzucona odpowiedź na wyzwanie) to odmowa:
-                // liczymy ją i ponawiamy — pojedyncze 4401 NIE kasuje tożsamości (wymaganie „kasowanie tożsamości tylko po odwołaniu urządzenia”).
+                // liczymy ją i ponawiamy — pojedyncze 4401 NIE kasuje tożsamości (ustalenie „401/4401 traktowane jak odwołanie: kasowanie tożsamości”).
                 val rejected = if (code == CLOSE_REVOKED) DeviceRejectedException(true) else null
                 if (code == CLOSE_UNAUTHORIZED && !ready) onRefused(refusals.incrementAndGet(), api.clockCorrected)
                 done.complete(WsResult(ready, rejected))
@@ -250,7 +250,7 @@ class EventChannel(
         call.execute().use { response ->
             if (!response.isSuccessful) {
                 val error = api.errorOf(response.code, response.body?.string().orEmpty())
-                // Odwołanie (403 + E_DEVICE_REVOKED) kasuje identyczność; 401 to tylko odmowa podpisu (wymaganie „kasowanie tożsamości tylko po odwołaniu urządzenia”) —
+                // Odwołanie (403 + E_DEVICE_REVOKED) kasuje identyczność; 401 to tylko odmowa podpisu (ustalenie „401/4401 traktowane jak odwołanie: kasowanie tożsamości”) —
                 // liczymy ją i ponawiamy przez backoff, bez kasowania tożsamości.
                 if (error.code == "E_DEVICE_REVOKED") throw DeviceRejectedException(true)
                 if (response.code == 401) onRefused(refusals.incrementAndGet(), api.clockCorrected)

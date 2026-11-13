@@ -52,7 +52,7 @@ class TestTrasyKontraktu(unittest.TestCase):
         for plik in ZRODLA:
             uzyte |= set(re.findall(r"""["'](E_[A-Z_]+)["']""", plik.read_text(encoding="utf-8")))
         self.assertEqual(uzyte - zdefiniowane, set())
-        # kody, które API faktycznie zwraca w kodzie rdzenia, są pokryte (E_CONTRACT_VERSION czeka na klientów z faz „klient Android”, „klient Windows” i „rozszerzenie przeglądarki”)
+        # kody, które API faktycznie zwraca w kodzie rdzenia, są pokryte (E_CONTRACT_VERSION czeka na klientów w C2–C4)
         nieuzywane = zdefiniowane - uzyte
         self.assertLessEqual(nieuzywane, {"E_CONTRACT_VERSION"})
 

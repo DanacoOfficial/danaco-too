@@ -59,12 +59,12 @@ data class TransportRejection(val revoked: Boolean, val refusals: Int)
 
 /**
  * Klient WebSocket z ponowieniem połączenia, wznowieniem od ostatniego zdarzenia,
- * deduplikacją po `id` koperty i kolejką offline (w pamięci; trwała kolejka — ciąg dalszy fazy „klient Android”).
+ * deduplikacją po `id` koperty i kolejką offline (w pamięci; trwała kolejka — C2 ciąg dalszy).
  *
  * Uwierzytelnienie wyzwaniem `auth.challenge` (decyzja „Uwierzytelnienie urządzeń”): po odebraniu wyzwania klient odsyła `auth.response`
  * podpisany kluczem urządzenia ([challengeAuth]). Połączenie jest „gotowe” (drenaż kolejki, stan Connected)
  * dopiero po `stream.ready` — nie po samym `onOpen`. Pojedyncze 4401 NIE kasuje tożsamości: liczy odmowy i ponawia;
- * identyczność kasuje dopiero wywołujący po `TransportRejection(revoked=true)` (4403) albo po ≥3 odmowach (wymaganie „kasowanie tożsamości tylko po odwołaniu urządzenia”).
+ * identyczność kasuje dopiero wywołujący po `TransportRejection(revoked=true)` (4403) albo po ≥3 odmowach (ustalenie „401/4401 traktowane jak odwołanie: kasowanie tożsamości”).
  */
 class ReconnectingCoreClient(
     private val scope: CoroutineScope,
@@ -100,7 +100,7 @@ class ReconnectingCoreClient(
     private val _events = MutableSharedFlow<Envelope>(extraBufferCapacity = 256, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     override val events: Flow<Envelope> = _events.asSharedFlow()
 
-    /** Odrzucenia urządzenia przez rdzeń (do decyzji o ponownym parowaniu — wymaganie „kasowanie tożsamości tylko po odwołaniu urządzenia”). */
+    /** Odrzucenia urządzenia przez rdzeń (do decyzji o ponownym parowaniu — ustalenie „401/4401 traktowane jak odwołanie: kasowanie tożsamości”). */
     private val _rejections = MutableSharedFlow<TransportRejection>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val rejections: Flow<TransportRejection> = _rejections.asSharedFlow()
 

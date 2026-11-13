@@ -9,7 +9,7 @@ const korpus = JSON.parse(readFileSync(new URL('../../../tests/security/korpus_w
 
 const ile = (tekst: string, fragment: string): number => tekst.split(fragment).length - 1;
 
-describe('polecenie pomocnika (SEC-11)', () => {
+describe('polecenie pomocnika (ustalenie „Windows: zaznaczenie wstawiane surowo w <<<DANE”)', () => {
   it('puste lub składające się ze znaków niewidocznych zaznaczenie nie daje polecenia', () => {
     expect(budujPolecenie('podsumuj', '   ')).toBeNull();
     expect(budujPolecenie('podsumuj', '​‎‮')).toBeNull();

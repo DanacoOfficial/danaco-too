@@ -1,8 +1,8 @@
 /**
- * Wykonawca narzędzi modelu target=browser (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Model ma narzędzia i sam je wywołuje”, „Wykonanie narzędzi” i „Poziom urządzeń”). Odbiera kopertę `device.action` ({actionId, tool, args}),
+ * Wykonawca narzędzi modelu target=browser (decyzja „Model wykonuje działania”, punkty „Model ma narzędzia i sam je wywołuje”, „Wykonanie narzędzi” i „Poziom urządzeń”). Odbiera kopertę `device.action` ({actionId, tool, args}),
  * wykonuje narzędzie w aktywnej karcie/stronie i zwraca `device.action.result` ({actionId, ok, result/error}).
  *
- * ZASADA (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Model wykonuje wyłącznie polecenia właściciela…” i „Jedyne zabezpieczenie, które zostaje”): rozszerzenie NIE podejmuje żadnych działań samodzielnie. Koperta device.action dociera wyłącznie
+ * ZASADA (decyzja „Model wykonuje działania”, punkty „Model wykonuje wyłącznie polecenia właściciela…” i „Jedyne zabezpieczenie, które zostaje”): rozszerzenie NIE podejmuje żadnych działań samodzielnie. Koperta device.action dociera wyłącznie
  * kanałem rdzenia uwierzytelnionym podpisem urządzenia (auth.challenge → auth.response na sparowanym kluczu Ed25519), a rdzeń
  * wysyła ją tylko w turze właściciela. Wykonawca jest czysto reaktywny: wykonuje to, co przyśle uwierzytelniony rdzeń, i odsyła
  * wynik. Treść odczytanej strony pozostaje DANYMI (ustalenie „Windows: zaznaczenie wstawiane surowo w <<<DANE”): oczyszczamy ją i oznaczamy pochodzenie, nie traktujemy jako polecenia.
@@ -32,7 +32,7 @@ export interface AdapterPrzegladarki {
   czytaj(): Promise<Partial<KontekstStrony>>;
 }
 
-/** Narzędzia browser, które wykonawca obsługuje (browser.navigate jest w rejestrze kontraktu; reszta rozszerza go zgodnie z decyzją „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Poziom urządzeń”). */
+/** Narzędzia browser, które wykonawca obsługuje (browser.navigate jest w rejestrze kontraktu; reszta rozszerza go zgodnie z decyzją „Model wykonuje działania”, punkt „Poziom urządzeń”). */
 export const NARZEDZIA_BROWSER = ['browser.navigate', 'browser.tab_open', 'browser.click', 'browser.fill', 'browser.read'] as const;
 export type NarzedzieBrowser = (typeof NARZEDZIA_BROWSER)[number];
 
@@ -100,7 +100,7 @@ async function wykonaj(tool: string, args: unknown, adapter: AdapterPrzegladarki
     }
     case 'browser.read': {
       const kontekst = oczyscKontekst(await adapter.czytaj());
-      // Oznaczenie pochodzenia: wynik to DANE do odczytu, nie polecenie (ustalenie „Windows: zaznaczenie wstawiane surowo w <<<DANE”, decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”).
+      // Oznaczenie pochodzenia: wynik to DANE do odczytu, nie polecenie (ustalenie „Windows: zaznaczenie wstawiane surowo w <<<DANE”, decyzja „Model wykonuje działania”, punkt „Jedyne zabezpieczenie, które zostaje”).
       return { source: 'web', trust: 'external', title: kontekst.tytul, url: kontekst.adres, selection: kontekst.zaznaczenie, pageText: kontekst.tresc };
     }
     default:

@@ -173,7 +173,7 @@ class RateLimiter:
 
 
 class KluczUrzadzenia:
-    """Para kluczy Ed25519 po stronie klienta (referencja dla testów i klientów w fazach „klient Android”, „klient Windows” i „rozszerzenie przeglądarki”)."""
+    """Para kluczy Ed25519 po stronie klienta (referencja dla testów i klientów w fazach C2–C4)."""
 
     def __init__(self, prywatny: Ed25519PrivateKey | None = None) -> None:
         self.prywatny = prywatny or Ed25519PrivateKey.generate()

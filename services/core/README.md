@@ -3,7 +3,7 @@
 Rdzeń (Python ≥ 3.13, Starlette + uvicorn, `asyncpg`, `pydantic`): rejestr i uwierzytelnienie urządzeń, rozmowy ze strumieniem
 odpowiedzi modelu, kanał zdarzeń WebSocket i SSE, pamięć (PostgreSQL 18 + pgvector), kolejka zadań (`SKIP LOCKED`),
 integracja eksportów decyzji i zleceń, adapter agentów w tle, moduł zasad, dziennik audytowy. Pakiet: `danaco_too` (`src/danaco_too/`).
-Faza „rdzeń” planu; stan i dowody: raport fazy „rdzeń”.
+Faza C1 planu; stan i dowody: raport C1.
 
 ## Uruchomienie
 
@@ -107,9 +107,9 @@ tools/ladder.sh full                       # wszystko razem
 
 ## Odstępstwa od ADR i otwarte pozycje
 
-- Sterownik bazy: `asyncpg` (zlecenie fazy „rdzeń”) zamiast `psycopg 3` z decyzji „Rdzeń: język i stos”. Walidacja żądań: `pydantic` v2 (decyzja „Kontrakt: jedno źródło”); pakiet kontraktu pozostaje stdlib.
+- Sterownik bazy: `asyncpg` (zlecenie C1) zamiast `psycopg 3` z decyzji „Rdzeń: język i stos”. Walidacja żądań: `pydantic` v2 (decyzja „Kontrakt: jedno źródło”); pakiet kontraktu pozostaje stdlib.
 - Wyszukiwanie semantyczne działa z osadzeniami lokalnymi przez interfejs `Embedder`; prawdziwy model (bge-m3) i brama modelu
-  (proces Code CLI przez `danaco-code-cli-brama`) wymagają dowodu na serwerze z kontem — patrz raport fazy „rdzeń”.
-- Dziennik audytowy nie ma retencji (nienaruszalny); partycjonowanie i archiwizacja — faza „rdzeń”, ciąg dalszy.
+  (proces Code CLI przez `danaco-code-cli-brama`) wymagają dowodu na serwerze z kontem — patrz raport C1.
+- Dziennik audytowy nie ma retencji (nienaruszalny); partycjonowanie i archiwizacja — C1, ciąg dalszy.
 
-Model (brama), głos, pamięć i osadzenia, agenci w tle, przegląd pamięci: [docs/runbooks/core-model-voice-memory-agents.md](../../docs/runbooks/core-model-voice-memory-agents.md).
+Model (brama), głos, pamięć i osadzenia, agenci w tle, przegląd pamięci: [docs/runbooks/rdzen-model-glos-pamiec-agenci.md](../../docs/runbooks/rdzen-model-glos-pamiec-agenci.md).

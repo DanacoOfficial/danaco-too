@@ -1,4 +1,4 @@
-"""Wspólne wektory podpisów z decyzji „Uwierzytelnienie urządzeń” (contracts/fixtures/podpisy.json) względem funkcji rdzenia `danaco_too.auth`.
+"""Wspólne wektory podpisów ADR-12 (contracts/fixtures/podpisy.json) względem funkcji rdzenia `danaco_too.auth`.
 
 Ten sam plik czyta klient webowy (apps/web/tests/wektory.test.ts); Rust i Kotlin dołączą później. Tekst do podpisu,
 skrót ciała, kanoniczny JSON potwierdzenia i prawdziwe podpisy Ed25519 muszą być bajt w bajt takie same w każdym języku.

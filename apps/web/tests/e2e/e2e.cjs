@@ -296,7 +296,7 @@ async function krok(nazwa, praca) {
       // ekran Ustawień był montowany wielokrotnie: jedno kliknięcie = jedno działanie (słuchacze nie kumulują się)
       assert.equal(await strona.locator('.app-toast:has-text("Poziom autonomii zapisany")').count(), 1);
     });
-    await krok('Dostępy: czysta przeglądarka nie składa potwierdzenia krytycznego — dodawanie zablokowane z objaśnieniem (CLI-08)', async () => {
+    await krok('Dostępy: czysta przeglądarka nie składa potwierdzenia krytycznego — dodawanie zablokowane z objaśnieniem (ustalenie: device_password bez weryfikacji użytkownika)', async () => {
       await idz('#/ustawienia/dostepy');
       await strona.waitForSelector('[data-dostepy-bez-potwierdzenia]');
       await strona.waitForSelector('text=Brak aktywnych dostępów');

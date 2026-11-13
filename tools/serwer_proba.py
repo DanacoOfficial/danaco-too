@@ -1,4 +1,4 @@
-"""Prawdziwy proces rdzenia (uvicorn) na bazie próbnej — wspólne narzędzie testów bezpieczeństwa i wydajności (faza „testy bezpieczeństwa, wydajności i E2E”).
+"""Prawdziwy proces rdzenia (uvicorn) na bazie próbnej — wspólne narzędzie testów bezpieczeństwa i wydajności C6.
 
 Wymaga klastra PostgreSQL z `tools/klaster-testowy.sh` (zmienne DANACO_TOO_TEST_PG_*) oraz zależności rdzenia
 (+ `websockets` dla gniazda /ws w uvicorn). Proces ma własną bazę (tworzoną z migracjami i usuwaną po teście).
@@ -40,7 +40,7 @@ def wolny_port() -> int:
 
 
 class KlientHttp:
-    """Urządzenie referencyjne dla prawdziwego serwera: podpisuje żądania jak klienty z faz „klient Android”, „klient Windows” i „rozszerzenie przeglądarki”."""
+    """Urządzenie referencyjne dla prawdziwego serwera: podpisuje żądania jak klienty C2–C4."""
 
     def __init__(self, adres: str, typ: str = "windows", nazwa: str = "proba") -> None:
         self.adres = adres

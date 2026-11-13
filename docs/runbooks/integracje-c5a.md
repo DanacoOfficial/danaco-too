@@ -1,7 +1,7 @@
-# Integracje rdzenia (faza „integracje rdzenia: poczta, kalendarz i telefon”)
+# Integracje rdzenia (faza C5, część A)
 
 Moduł `danaco_too.integrations` w `services/core` oraz worker `danaco_too_worker` w `services/worker`.
-Źródła planu: plan architektury `PC1-architektura.md` §C3 (integracje), §C4 (bezpieczeństwo), §C5 (autonomia), §C6 moduły 4–6 i 9.
+Źródła planu: `PC1-architektura.md` §C3 (integracje), §C4 (bezpieczeństwo), §C5 (autonomia), §C6 moduły 4–6 i 9.
 
 ## Konfiguracja (zmienne; wartości sekretów tylko w `environment.env` / `mail.env` o prawach 0600)
 

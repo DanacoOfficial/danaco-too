@@ -1,4 +1,4 @@
-// Dodawanie dostępu (wymaganie „potwierdzenie krytyczne wymaga weryfikacji użytkownika”): czysta przeglądarka nie składa potwierdzenia `device_password` po samym kliknięciu.
+// Dodawanie dostępu (ustalenie „„device_password” bez weryfikacji użytkownika (web, Windows)”): czysta przeglądarka nie składa potwierdzenia `device_password` po samym kliknięciu.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { POTWIERDZENIE_NATYWNE, type MetodaPotwierdzenia, type Potwierdzenie } from '../src/core/podpis.ts';

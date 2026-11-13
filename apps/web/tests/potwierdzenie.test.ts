@@ -1,4 +1,4 @@
-// Potwierdzenie działania krytycznego (docs/design/credentials.md, rozdział „Potwierdzenie krytyczne (dodanie)”): kanoniczny JSON zgodny z rdzeniem (wektor z Pythona), podpis weryfikowalny kluczem publicznym.
+// Potwierdzenie działania krytycznego (docs/design/dostepy.md, rozdział „Potwierdzenie krytyczne (dodanie)”): kanoniczny JSON zgodny z rdzeniem (wektor z Pythona), podpis weryfikowalny kluczem publicznym.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generujPare } from '../src/core/podpis.ts';

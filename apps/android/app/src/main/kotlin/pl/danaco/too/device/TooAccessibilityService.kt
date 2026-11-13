@@ -6,10 +6,10 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
 /**
- * Usługa dostępności Too (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): sterowanie dowolną aplikacją na polecenie właściciela — akcje globalne
+ * Usługa dostępności Too (decyzja „Model wykonuje działania”): sterowanie dowolną aplikacją na polecenie właściciela — akcje globalne
  * (wstecz, ekran główny, ostatnie, powiadomienia), klikanie elementu po widocznym tekście, wpisywanie tekstu
  * w aktywne pole. Usługa NIE podejmuje działań samodzielnie: wykonuje wyłącznie polecenia przekazane przez
- * [DeviceActionExecutor] w turze właściciela. Dystrybucja APK z /releases poza Google Play (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, sekcja „Skutki”).
+ * [DeviceActionExecutor] w turze właściciela. Dystrybucja APK z /releases poza Google Play (decyzja „Model wykonuje działania”, sekcja „Skutki”).
  *
  * APK sideload: użytkownik włącza usługę w Ustawienia → Dostępność; na Androidzie 13+ trzeba też zdjąć
  * „ograniczone ustawienia” w informacjach o aplikacji.
@@ -31,7 +31,7 @@ class TooAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    // Nie reagujemy na zdarzenia samoczynnie (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”) — tylko na jawne polecenia.
+    // Nie reagujemy na zdarzenia samoczynnie (decyzja „Model wykonuje działania”, punkt „Jedyne zabezpieczenie, które zostaje”) — tylko na jawne polecenia.
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
 
     override fun onInterrupt() = Unit

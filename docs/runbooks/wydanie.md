@@ -1,4 +1,4 @@
-# Wydanie Danaco Too — budowa, podpis i publikacja (faza „wydania”)
+# Wydanie Danaco Too — budowa, podpis i publikacja (faza C8)
 
 Skrypty w `tools/release/`, uruchamiane wyłącznie na **danaco-nexus** (konto `admin`). Wytwory trafiają na danaco-server do
 `/danaco-server/danaco-projects/danaco-too/environments/production/data/public-releases/` i są publicznie pod `https://too.danaco-group.pl/releases/`.
@@ -66,7 +66,7 @@ Windows jest niepodpisany do fazy C7 (`signed:false`; Smart App Control może bl
 | 8 | Runbook cofnięcia sprawdzony (przywrócenie `latest.json`) | próba |
 | 9 | Zgoda Danaco Official na publikację i push | wpis w rejestrze decyzji |
 
-Wydanie testowe 0.1.0 (faza „wydania”) jest kompilacją weryfikacyjną: pozycje o `ladder release`, scenariuszach odbioru, teście aktualizacji, runbooku cofnięcia i zgodzie Danaco Official zamyka się przy wydaniu produkcyjnym (po C7).
+Wydanie testowe 0.1.0 (C8) jest kompilacją weryfikacyjną: pozycje o `ladder release`, scenariuszach odbioru, teście aktualizacji, runbooku cofnięcia i zgodzie Danaco Official zamyka się przy wydaniu produkcyjnym (po C7).
 
 ## Cofnięcie
 

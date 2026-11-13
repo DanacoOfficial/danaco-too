@@ -87,7 +87,7 @@ class MostZdarzenUrzadzenia:
     """Most device.action/device.action.result przez centrum zdarzeń.
 
     `publikuj` wysyła kopertę device.action do sesji urządzenia; `rozwiaz` wołane przez warstwę WS/SSE po odebraniu
-    device.action.result. Klient (Android/Windows/przeglądarka) wykonuje narzędzie — to jest poza rdzeniem (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”).
+    device.action.result. Klient (Android/Windows/przeglądarka) wykonuje narzędzie — to jest poza rdzeniem (decyzja „Model wykonuje działania”).
     """
 
     def __init__(self, publikuj: Callable[[str, dict[str, Any]], None], timeout_s: float = 60.0) -> None:

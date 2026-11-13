@@ -147,7 +147,7 @@ class AppContainer(context: Context) {
     )
 
     /**
-     * Wykonawca narzędzi urządzeń target=android (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Wykonanie narzędzi”): odbiera device.action z rdzenia (sms.send,
+     * Wykonawca narzędzi urządzeń target=android (decyzja „Model wykonuje działania”, punkt „Wykonanie narzędzi”): odbiera device.action z rdzenia (sms.send,
      * phone.call, ustawienia, aplikacje, usługa dostępności) i odsyła device.action.result. Działa tylko w turach
      * właściciela (rdzeń tak gwarantuje) i gdy urządzenie jest sparowane.
      */

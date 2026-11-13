@@ -156,7 +156,7 @@ class TooSession(
     fun forget(notice: String? = null) {
         stopAll()
         identity.forget()
-        // Wymaganie „wpis skrzynki nadawczej trafia tylko do swojej rozmowy”: kolejka wysyłki należy do poprzedniej tożsamości — nie może przejść do nowego parowania.
+        // Ustalenie „Skrzynka nadawcza wysyła do złej/pustej rozmowy”: kolejka wysyłki należy do poprzedniej tożsamości — nie może przejść do nowego parowania.
         scope.launch { outboxLock.withLock { outbox.clear() } }
         pairingProposed = false
         prefs.edit().remove(KEY_CONVERSATION).apply()
@@ -169,12 +169,12 @@ class TooSession(
     }
 
     private fun onRejected(e: DeviceRejectedException) {
-        // Kasujemy identyczność WYŁĄCZNIE przy odwołaniu (4403/E_DEVICE_REVOKED); nierozpoznanie z 4401 nie trafia tu (wymaganie „kasowanie tożsamości tylko po odwołaniu urządzenia”).
+        // Kasujemy identyczność WYŁĄCZNIE przy odwołaniu (4403/E_DEVICE_REVOKED); nierozpoznanie z 4401 nie trafia tu (ustalenie „401/4401 traktowane jak odwołanie: kasowanie tożsamości”).
         forget("To urządzenie zostało odwołane przez Danaco Official. Sparuj je ponownie nowym kodem.")
     }
 
     /**
-     * Odmowa podpisu (4401/401) — wymaganie „kasowanie tożsamości tylko po odwołaniu urządzenia”. Pojedyncza odmowa niczego nie kasuje; po skorygowaniu zegara z nagłówka
+     * Odmowa podpisu (4401/401) — CLI-01. Pojedyncza odmowa niczego nie kasuje; po skorygowaniu zegara z nagłówka
      * Date ponawiamy. Dopiero po [REFUSAL_THRESHOLD] odmowach ze skorygowanym zegarem proponujemy ponowne parowanie
      * (bez automatycznego kasowania tożsamości — decyduje użytkownik).
      */
@@ -279,7 +279,7 @@ class TooSession(
     }
 
     suspend fun open(id: String) {
-        // Wymaganie „pełna historia rozmowy ładowana stronami”: pełna historia przez pętlę po hasMore — długie rozmowy nie są ucinane do pierwszej strony.
+        // Ustalenie „Historia ładuje tylko pierwszą stronę”: pełna historia przez pętlę po hasMore — długie rozmowy nie są ucinane do pierwszej strony.
         val history = core.historyAll(id)
         val unsent = if (_conversation.value.conversationId == id) {
             _conversation.value.bubbles.filter { it.role == Role.User && (it.state == BubbleState.Failed || it.state == BubbleState.Sending) }
@@ -302,7 +302,7 @@ class TooSession(
     }
 
     /**
-     * Wysyłka z UI: uruchamiana w scope SESJI, nie w scope Composable (wymaganie „wpis skrzynki nadawczej trafia tylko do swojej rozmowy”). Dzięki temu odejście z ekranu
+     * Wysyłka z UI: uruchamiana w scope SESJI, nie w scope Composable (CLI-04). Dzięki temu odejście z ekranu
      * w trakcie wysyłki nie anuluje jej w połowie (bubble „Sending” bez wpisu w kolejce).
      */
     fun submit(text: String) {
@@ -335,18 +335,18 @@ class TooSession(
         sendOne(Outgoing(id, clean, _conversation.value.conversationId))
     }
 
-    /** Wynik próby wysyłki wpisu kolejki (wymaganie „wpis skrzynki nadawczej trafia tylko do swojej rozmowy”). */
+    /** Wynik próby wysyłki wpisu kolejki (CLI-04). */
     private enum class SendStatus { SENT, RETRY, DROP }
 
     private suspend fun sendOne(item: Outgoing): SendStatus {
-        // Wymaganie „wpis skrzynki nadawczej trafia tylko do swojej rozmowy”: wpis bez rozmowy NIE jest wysyłany do bieżącej (być może innej) rozmowy; czeka na jawne
+        // Ustalenie „Skrzynka nadawcza wysyła do złej/pustej rozmowy”: wpis bez rozmowy NIE jest wysyłany do bieżącej (być może innej) rozmowy; czeka na jawne
         // ponowienie, które utworzy dla niego rozmowę. Nie podstawiamy _conversation.conversationId.
         val target = item.conversationId
         if (target == null) {
             outboxLock.withLock { if (outbox.none { it.id == item.id }) outbox += item }
             return SendStatus.RETRY
         }
-        // Wpis do kolejki PRZED core.send (wymaganie „wpis skrzynki nadawczej trafia tylko do swojej rozmowy”): gdy wysyłka zostanie przerwana (anulowanie scope, zerwanie),
+        // Wpis do kolejki PRZED core.send (ustalenie „Skrzynka nadawcza wysyła do złej/pustej rozmowy”): gdy wysyłka zostanie przerwana (anulowanie scope, zerwanie),
         // wiadomość zostaje w kolejce i wyjdzie przy najbliższym flushOutbox, zamiast zniknąć.
         outboxLock.withLock { if (outbox.none { it.id == item.id }) outbox += item }
         return try {
@@ -420,7 +420,7 @@ class TooSession(
             when (sendOne(item)) {
                 // Błąd przejściowy: przerwij, spróbujemy całą kolejkę ponownie po powrocie łączności.
                 SendStatus.RETRY -> break
-                // Wysłano albo trwale porzucono — kontynuuj, nie blokuj reszty kolejki (wymaganie „wpis skrzynki nadawczej trafia tylko do swojej rozmowy”).
+                // Wysłano albo trwale porzucono — kontynuuj, nie blokuj reszty kolejki (CLI-04).
                 SendStatus.SENT, SendStatus.DROP -> {}
             }
         }
@@ -438,7 +438,7 @@ class TooSession(
     companion object {
         private const val KEY_CONVERSATION = "ostatniaRozmowa"
 
-        /** Liczba kolejnych odmów podpisu (ze skorygowanym zegarem), po której proponujemy parowanie (wymaganie „kasowanie tożsamości tylko po odwołaniu urządzenia”). */
+        /** Liczba kolejnych odmów podpisu (ze skorygowanym zegarem), po której proponujemy parowanie (ustalenie „401/4401 traktowane jak odwołanie: kasowanie tożsamości”). */
         private const val REFUSAL_THRESHOLD = 3
     }
 }

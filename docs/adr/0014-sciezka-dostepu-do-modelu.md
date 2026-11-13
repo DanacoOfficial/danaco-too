@@ -1,4 +1,4 @@
-# Ścieżka dostępu do modelu
+# ADR-14 — Ścieżka dostępu do modelu
 
 Status: przyjęta (rekomendacja planu, PC1 §C2). Data: 2026-10-14. Podpisano: Danaco Official.
 
@@ -19,4 +19,4 @@ Hybryda (C): zaczynamy od B — miejsca konfiguracji `danaco-too/{voice,classifi
 
 - Atrapa `mock-model` (`tests/integration/mocks`) odtwarza strumień JSON takiego procesu, w tym pustą listę narzędzi i scenariusz `tool_use` do testu zasad niezależnych od modelu.
 - Koszt i `modelUsage` pochodzą ze zdarzenia wyniku.
-- Czas startu procesu do zmierzenia w fazie „rdzeń”.
+- Czas startu procesu do zmierzenia w C1.

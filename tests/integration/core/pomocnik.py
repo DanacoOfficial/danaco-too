@@ -236,7 +236,7 @@ class Srodowisko:
 
 
 class Urzadzenie:
-    """Klient referencyjny: para kluczy Ed25519 i podpisywanie żądań (jak będą robić aplikacje z faz „klient Android”, „klient Windows” i „rozszerzenie przeglądarki”)."""
+    """Klient referencyjny: para kluczy Ed25519 i podpisywanie żądań (jak będą robić aplikacje z faz C2–C4)."""
 
     def __init__(self, srodowisko: Srodowisko, typ: str, nazwa: str) -> None:
         self.s = srodowisko

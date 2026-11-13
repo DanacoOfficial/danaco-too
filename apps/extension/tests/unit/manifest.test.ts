@@ -6,7 +6,7 @@ import { zbudujManifest, ID_GECKO } from '../../scripts/manifest.mjs';
 
 const root = join(import.meta.dirname, '..', '..');
 
-test('Chromium: poziom full — uprawnienia maksymalne, stały skrypt treści, panel boczny, skróty (ADR-15 pkt 6)', () => {
+test('Chromium: poziom full — uprawnienia maksymalne, stały skrypt treści, panel boczny, skróty (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Poziom urządzeń”)', () => {
   const m = zbudujManifest('chromium', { wersja: '0.1.0' });
   assert.equal(m.manifest_version, 3);
   assert.deepEqual([...m.permissions].sort(), ['contextMenus', 'notifications', 'scripting', 'sidePanel', 'storage', 'tabs']);

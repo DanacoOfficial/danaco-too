@@ -1,4 +1,4 @@
-# Relacja do `danaco-eadmin-core`
+# ADR-10 — Relacja do `danaco-eadmin-core`
 
 Status: przyjęta (rekomendacja planu, PC1 §C2). Data: 2026-10-14. Podpisano: Danaco Official.
 

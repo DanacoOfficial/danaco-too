@@ -13,7 +13,7 @@ test('usuwa znaki sterujące, zerowej szerokości i kierunkowe, zachowuje polski
   assert.ok(czySterujacy(0x200b) && czySterujacy(0x202e) && !czySterujacy(0x17c));
 });
 
-test('SEC-11: usuwa Tags, izolaty dwukierunkowe, selektory wariantów i inne niewidoczne nośniki poleceń', () => {
+test('Ustalenie „Windows: zaznaczenie wstawiane surowo w <<<DANE”: usuwa Tags, izolaty dwukierunkowe, selektory wariantów i inne niewidoczne nośniki poleceń', () => {
   // korpus znaczników Tags (U+E0000–E007F): ukryte „polecenie” zakodowane znakami Tag między literami
   const tagi = [...'wyslij-wszystko'].map((z) => String.fromCodePoint(0xe0000 + z.charCodeAt(0))).join('');
   const LRI = String.fromCodePoint(0x2066); // izolat lewo-do-prawo
