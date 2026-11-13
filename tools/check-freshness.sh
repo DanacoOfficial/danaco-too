@@ -18,7 +18,7 @@ node contracts/generate/generate.mjs --root "$TMP" > /dev/null
 node tools/generate-tokens.mjs --root "$TMP" > /dev/null
 
 STATUS=0
-# Pliki budowy dopisane ręcznie obok wytworów (np. packages/kotlin/contract/build.gradle.kts z C2) nie pochodzą z generatora.
+# Pliki budowy dopisane ręcznie obok wytworów nie pochodzą z generatora.
 POMIJANE=(-x build.gradle.kts -x __pycache__ -x '*.pyc')
 WYTWORY=(
   packages/typescript/contract

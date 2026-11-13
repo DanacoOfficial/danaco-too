@@ -277,7 +277,7 @@ async function obsluzApi(zad, odp) {
   return obsluzModuly(zad, odp, url, dane, w);
 }
 
-// --- moduły C5a/C5b i Dostępy ---
+// --- moduły poczty, kalendarza, modelu i Dostępy ---
 const pelne = (w) => stan.poziomy.get(w.deviceId) === 'full';
 function kanonicznyJson(v) {
   if (Array.isArray(v)) return `[${v.map(kanonicznyJson).join(',')}]`;

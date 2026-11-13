@@ -78,7 +78,7 @@ data class AppSettings(
     val keepConnected: Boolean = true,
     /** Ten telefon jest bramką SMS (rola `sms_gateway`, decyzja „SMS: telefon jako jedyna bramka”). */
     val smsGatewayEnabled: Boolean = true,
-    /** Kategorie wyłączone domyślnie (C5), na które użytkownik udzielił osobnej zgody. */
+    /** Kategorie wyłączone domyślnie, na które użytkownik udzielił osobnej zgody. */
     val smsConsentCategories: Set<String> = emptySet(),
     val doNotDisturb: Boolean = false,
     val quietHoursEnabled: Boolean = true,
@@ -91,7 +91,7 @@ data class AppSettings(
     val speakReminders: Boolean = true,
 ) {
     companion object {
-        /** Adres rdzenia z planu (C7: host too.danaco-group.pl, decyzja o hoście otwarta). */
+        /** Adres rdzenia: host too.danaco-group.pl. */
         const val DEFAULT_CORE_URL: String = "https://too.danaco-group.pl"
     }
 }

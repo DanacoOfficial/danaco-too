@@ -4,7 +4,7 @@ import pl.danaco.too.client.SmsSend
 import pl.danaco.too.contract.AutonomyLevel
 
 /**
- * Kategorie z PC1 §C5 (5.2). [lockedZero] = poziom 0 zablokowany w kodzie (nigdy wysyłki);
+ * Kategorie. [lockedZero] = poziom 0 zablokowany w kodzie (nigdy wysyłki);
  * [needsConsent] = poziom domyślny 0, wysyłka możliwa tylko po osobnej zgodzie użytkownika na kategorię.
  */
 enum class SmsCategory(val id: String, val defaultLevel: Int, val maxLevel: Int, val lockedZero: Boolean = false, val needsConsent: Boolean = false) {
@@ -79,7 +79,7 @@ object SmsPolicy {
 }
 
 /**
- * Filtr na urządzeniu: kody jednorazowe (OTP) i hasła nie opuszczają telefonu (C5 5.2 pkt 1).
+ * Filtr na urządzeniu: kody jednorazowe (OTP) i hasła nie opuszczają telefonu.
  * Dopasowanie obejmuje słowo-klucz i kod w DOWOLNEJ kolejności, także gdy kod jest w nowej linii
  * („Twój kod to:\n482913”) oraz zwroty angielskie („Use 482913 to log in”, „verification code”).
  * Filtr świadomie woli nadmiarowo zatrzymać treść na telefonie niż wypuścić kod.

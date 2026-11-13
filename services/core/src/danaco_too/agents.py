@@ -1,4 +1,4 @@
-"""Adapter agentów w tle (PC1 §C3): start, stop, wiadomość i stan przez moduł `agenci_w_tle`.
+"""Adapter agentów w tle: start, stop, wiadomość i stan przez moduł `agenci_w_tle`.
 
 Interfejs `AgentAdapter` pozwala podmienić implementację (mock w testach). `BackgroundAgentsAdapter` importuje
 moduł `agenci_w_tle.py` ze wskazanego katalogu dopiero przy pierwszym wywołaniu i sprawdza wersję interfejsu

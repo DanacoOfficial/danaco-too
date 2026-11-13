@@ -62,7 +62,7 @@ DZIALANIA: dict[str, tuple[str, bool]] = {
     "audit.undo": ("change", False),
     "system.snapshot": ("read", False),
     "events.stream": ("read", False),
-    # faza C5b
+    # model, głos, pamięć i agenci
     "chat.cancel": ("change", False),
     "usage.summary": ("read", False),
     "memory.review_list": ("read", False),
@@ -82,7 +82,7 @@ DZIALANIA: dict[str, tuple[str, bool]] = {
     "memory.capture": ("change", False),
 }
 
-# Pola wyjścia modelu w trybie treści, które oznaczają próbę wywołania działania (PC1 §4.2).
+# Pola wyjścia modelu w trybie treści, które oznaczają próbę wywołania działania.
 POLA_ZAKAZANE_W_WYJSCIU = frozenset({"action", "tool", "command", "tool_use", "tools", "function_call"})
 DOZWOLONE_ZADANIA_TRESCI = frozenset({"classify", "summarize", "draft"})
 

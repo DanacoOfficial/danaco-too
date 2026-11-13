@@ -60,7 +60,7 @@ fun interface OutgoingSmsListener {
 }
 
 /**
- * Kolejka wysyłki SMS z opóźnieniem i „cofnij” (C5 5.4). Wysyłka następuje wyłącznie ze stanu SCHEDULED po
+ * Kolejka wysyłki SMS z opóźnieniem i „cofnij”. Wysyłka następuje wyłącznie ze stanu SCHEDULED po
  * upływie [OutgoingSms.sendAt]; stan PENDING_APPROVAL nigdy nie jest wysyłany bez [approve].
  */
 class OutgoingSmsQueue(

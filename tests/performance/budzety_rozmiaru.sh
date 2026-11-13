@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Budżety rozmiaru paczek (PC3 §T3.1; metryki rozmiaru APK, instalatora NSIS i rozszerzenia): APK arm64 ≤ 25 MB (uniwersalny ≤ 45 MB), NSIS ≤ 15 MB,
+# Budżety rozmiaru paczek: APK arm64 ≤ 25 MB (uniwersalny ≤ 45 MB), NSIS ≤ 15 MB,
 # ZIP rozszerzenia ≤ BUDZET_ZIP_ROZSZERZENIA (tools/release/lib.sh, 500 KB).
 #   tests/performance/budzety_rozmiaru.sh [--wymagaj] [katalog_wytworow]
 # Bez katalogu szuka wytworów BIEŻĄCEJ wersji (contracts/version.json): w apps/ (wyniki budowy, np. apps/extension/out)

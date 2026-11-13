@@ -28,7 +28,7 @@ tmp/
 
 artifacts/
 
-# Uzupełnienie wg wzorca template-monorepo z danaco-config (F11.4, 14.10.2026)
+# Uzupełnienie wg wzorca template-monorepo z danaco-config
 .pnpm-store/
 .venv-*/
 .danaco-venv/

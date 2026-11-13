@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # P02/P03: start aplikacji Android — zimny (≤ 1,5 s) i ciepły (≤ 0,5 s), mediana z 10 przebiegów (`adb shell am start -W`, TotalTime).
 #   tests/performance/urzadzenia/start_android.sh zimny|cieply [pakiet] [aktywnosc]
-# Szkielet do włączenia po scaleniu C2: wymaga emulatora `android` (trend) albo telefonu referencyjnego (pomiar odbiorczy).
+# Wymaga emulatora `android` (trend) albo telefonu referencyjnego (pomiar odbiorczy).
 # Polecenie adb: ADB (domyślnie `adb`); na nexusie przez program android-emulator (describe przed użyciem).
 set -u
 TRYB="${1:-zimny}"
@@ -9,7 +9,7 @@ PAKIET="${2:-pl.danaco.too}"
 AKTYWNOSC="${3:-.MainActivity}"
 ADB="${ADB:-adb}"
 command -v "$ADB" > /dev/null 2>&1 || { echo "[POMINIĘTO] brak adb (ustaw ADB albo uruchom na nexusie z emulatorem)"; exit 0; }
-$ADB shell pm list packages 2> /dev/null | grep -q "package:$PAKIET" || { echo "[POMINIĘTO] aplikacja $PAKIET nie jest zainstalowana (faza C2)"; exit 0; }
+$ADB shell pm list packages 2> /dev/null | grep -q "package:$PAKIET" || { echo "[POMINIĘTO] aplikacja $PAKIET nie jest zainstalowana"; exit 0; }
 CZASY=()
 for i in $(seq 1 10); do
   if [ "$TRYB" = zimny ]; then

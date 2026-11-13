@@ -1,4 +1,4 @@
-"""Faza C5b: rozmowa end-to-end z zapisem w pamięci, przerwanie i koszt, przegląd pamięci (worker), głos, lista agentów."""
+"""Model, głos, pamięć i agenci: rozmowa end-to-end z zapisem w pamięci, przerwanie i koszt, przegląd pamięci (worker), głos, lista agentów."""
 
 import asyncio
 import base64
@@ -49,13 +49,13 @@ class TestRozmowaPamiecKoszt(unittest.TestCase):
         cls.s.stop()
 
     def rozmowa(self) -> str:
-        return self.u.post("/api/rozmowy", {"title": "C5b"}).json()["conversationId"]
+        return self.u.post("/api/rozmowy", {"title": "Rozmowa próbna"}).json()["conversationId"]
 
     def test_wiadomosc_model_strumien_zapis_w_pamieci_i_koszt(self) -> None:
         self.s.brama.scenariusz = "strumien_dlugi"
         rozmowa = self.rozmowa()
         with self.u.otworz_ws() as (ws, _gotowe):
-            przyjeta = self.u.post(f"/api/rozmowy/{rozmowa}/wiadomosci", {"text": "Kiedy płatność za faktury?", "clientId": "c5b-1"})
+            przyjeta = self.u.post(f"/api/rozmowy/{rozmowa}/wiadomosci", {"text": "Kiedy płatność za faktury?", "clientId": "model-1"})
             self.assertEqual(przyjeta.status_code, 202, przyjeta.text)
             koperty = odbierz_do(ws, "chat.end")
         fragmenty = [k["payload"]["text"] for k in koperty if k["type"] == "chat.chunk"]
@@ -230,13 +230,13 @@ class TestGlosIAgenci(unittest.TestCase):
 
     def test_lista_agentow_start_wiadomosc_stop_przez_atrape(self) -> None:
         for numer in (1, 2):
-            odpowiedz = self.u.post("/api/agenci", {"agentType": "ogolny", "task": f"zadanie {numer}", "sessionId": "sesja-c5b"})
+            odpowiedz = self.u.post("/api/agenci", {"agentType": "ogolny", "task": f"zadanie {numer}", "sessionId": "sesja-model"})
             self.assertEqual(odpowiedz.status_code, 201, odpowiedz.text)
-        lista = self.u.get("/api/agenci?sesja=sesja-c5b").json()["items"]
+        lista = self.u.get("/api/agenci?sesja=sesja-model").json()["items"]
         self.assertEqual([(a["number"], a["state"]) for a in lista], [(1, "pracuje"), (2, "pracuje")])
-        self.assertEqual(self.u.post("/api/agenci/sesja-c5b/1/wiadomosc", {"text": "kontynuuj"}).status_code, 200)
-        self.assertEqual(self.u.post("/api/agenci/sesja-c5b/2/zatrzymaj").json()["state"], "zatrzymany")
-        self.assertEqual([a["state"] for a in self.u.get("/api/agenci?sesja=sesja-c5b").json()["items"]], ["pracuje", "zatrzymany"])
+        self.assertEqual(self.u.post("/api/agenci/sesja-model/1/wiadomosc", {"text": "kontynuuj"}).status_code, 200)
+        self.assertEqual(self.u.post("/api/agenci/sesja-model/2/zatrzymaj").json()["state"], "zatrzymany")
+        self.assertEqual([a["state"] for a in self.u.get("/api/agenci?sesja=sesja-model").json()["items"]], ["pracuje", "zatrzymany"])
         self.assertEqual(self.u.get("/api/agenci?sesja=inna").json()["items"], [])
         akcje = akcje_audytu(self.s)
         for oczekiwana in ("agents.start", "agents.message", "agents.stop", "agents.list"):

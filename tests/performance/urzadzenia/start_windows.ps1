@@ -1,5 +1,5 @@
 # P04: start aplikacji Windows — zimny do okna (<= 1500 ms) i z zasobnika (<= 200 ms); mediana z 10 przebiegow.
-# Szkielet do wlaczenia po scaleniu C3. Uruchamiany na maszynie `windows` (PowerShell przez `maszyna-windows ssh`).
+# Uruchamiany na maszynie `windows` (PowerShell przez `maszyna-windows ssh`).
 #   powershell -File start_windows.ps1 -Exe "C:\Program Files\Danaco Too\danaco-too.exe" -Znacznik app.ready
 # Aplikacja zapisuje znacznik `app.ready` (czas Unix w ms) do pliku %LOCALAPPDATA%\Danaco Too\logs\znaczniki.log
 param(
@@ -7,7 +7,7 @@ param(
     [string]$Znaczniki = "$env:LOCALAPPDATA\Danaco Too\logs\znaczniki.log",
     [int]$Przebiegi = 10
 )
-if (-not (Test-Path $Exe)) { Write-Output "[POMINIETO] brak $Exe (faza C3)"; exit 0 }
+if (-not (Test-Path $Exe)) { Write-Output "[POMINIETO] brak $Exe"; exit 0 }
 $czasy = @()
 for ($i = 0; $i -lt $Przebiegi; $i++) {
     Get-Process danaco-too -ErrorAction SilentlyContinue | Stop-Process -Force

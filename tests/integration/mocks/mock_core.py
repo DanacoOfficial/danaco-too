@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Atrapa rdzenia: minimalny serwer HTTP/WebSocket (tylko stdlib) z trasami, których używają klienty.
 
-Trasy (jak w rdzeniu, PC1 §1.2 i decyzja „Kanał: WebSocket + SSE/HTTP”):
+Trasy (jak w rdzeniu, decyzja „Kanał: WebSocket + SSE/HTTP”):
     GET  /api/zdrowie   → {"status":"ok","version":"<stała atrapy, niezależna od wersji kontraktu i wydania>","sha":"mock"}
     POST /pair          → rejestracja urządzenia (koperta device.register → device.registered)
     POST /v1/commands   → przyjęcie komendy (chat.message → 202 + status pending)

@@ -12,7 +12,7 @@ def eksport(pending: list[dict], resolved: list[dict] | None = None, **sesja) ->
     return {
         "version": 1, "updated_at": "2026-10-14T10:00:00Z",
         "session": {"id": "09ee9d16-0000-4000-8000-000000000001", "account": "admin", "place": "danaco-official/admin",
-                    "title": "Faza C1", "status": "czeka-na-decyzje", **sesja},
+                    "title": "Decyzja próbna", "status": "czeka-na-decyzje", **sesja},
         "pending": pending, "resolved_recent": resolved or [],
     }
 

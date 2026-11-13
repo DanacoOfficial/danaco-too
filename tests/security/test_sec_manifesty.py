@@ -27,9 +27,9 @@ def _manifesty_android() -> list[Path]:
     return sorted(p for p in APPS.rglob("AndroidManifest.xml") if not (POMIJANE & set(p.parts)))
 
 
-@unittest.skipUnless(_manifesty_android(), "brak AndroidManifest.xml (faza C2 nie jest scalona)")
+@unittest.skipUnless(_manifesty_android(), "brak AndroidManifest.xml (klient Android niedostępny)")
 class TestAndroidUprawnienia(unittest.TestCase):
-    """Uprawnienia Androida: tylko z listy odbioru (PC3 §T4.2); ruch jawny, kopie zapasowe i debugowanie wyłączone."""
+    """Uprawnienia Androida: tylko z listy odbioru; ruch jawny, kopie zapasowe i debugowanie wyłączone."""
 
     ANDROID = "{http://schemas.android.com/apk/res/android}"
     DOZWOLONE: ClassVar[set[str]] = {"INTERNET", "ACCESS_NETWORK_STATE", "POST_NOTIFICATIONS", "RECORD_AUDIO", "RECEIVE_SMS", "READ_SMS", "SEND_SMS",
@@ -57,7 +57,7 @@ class TestAndroidUprawnienia(unittest.TestCase):
     def test_uprawnienia_tylko_z_listy_odbioru(self) -> None:
         zadane = {u.get(f"{self.ANDROID}name", "").rsplit(".", 1)[-1] for u in self._glowny().iter("uses-permission")}
         self.assertEqual(zadane & self.ZAKAZANE, set(), "uprawnienia zakazane")
-        self.assertEqual(zadane - self.DOZWOLONE - self.ZAKAZANE, set(), "uprawnienia spoza listy T4.2 (wymaga decyzji)")
+        self.assertEqual(zadane - self.DOZWOLONE - self.ZAKAZANE, set(), "uprawnienia spoza listy dozwolonych (wymaga decyzji)")
 
     def test_ruch_jawny_kopie_i_debug_wylaczone(self) -> None:
         aplikacja = self._glowny().find("application")
@@ -182,7 +182,7 @@ def _konfiguracje_tauri() -> list[Path]:
     return sorted(p for p in (APPS / "windows").rglob("tauri.conf.json") if not (POMIJANE & set(p.parts)))
 
 
-@unittest.skipUnless(_konfiguracje_tauri(), "brak tauri.conf.json (faza C3 nie jest scalona)")
+@unittest.skipUnless(_konfiguracje_tauri(), "brak tauri.conf.json (klient Windows niedostępny)")
 class TestCspTauri(unittest.TestCase):
     def test_csp_i_uprawnienia_okna(self) -> None:
         sciezka = _konfiguracje_tauri()[0]

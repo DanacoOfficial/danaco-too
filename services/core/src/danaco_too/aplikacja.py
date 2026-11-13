@@ -16,7 +16,7 @@ from starlette.routing import Route
 from . import api, dostepy_api, ws
 from .config import Config, wczytaj_konfiguracje
 from .errors import ApiError
-from .integrations import api as integracje_api  # C5a: poczta, kalendarz, kontekst, telefon
+from .integrations import api as integracje_api  # poczta, kalendarz, kontekst, telefon
 from .integrations import runtime as integracje_runtime
 from .limit_ciala import LIMIT_CIALA_B, LimitCiala
 from .odwolania import NasluchOdwolan
@@ -29,7 +29,7 @@ FabrykaUslug = Callable[[Config], Awaitable[Services]]
 
 
 async def zdrowie(request: Request) -> JSONResponse:
-    """Punkt zdrowia — bez danych wrażliwych (granica zaufania: PC1 §1.2)."""
+    """Punkt zdrowia — bez danych wrażliwych."""
     return JSONResponse({"status": "ok", "version": WERSJA, "sha": skrot_git()})
 
 
@@ -63,7 +63,7 @@ def utworz_aplikacje(konfiguracja: Config | None = None, fabryka_uslug: FabrykaU
             uslugi = await (fabryka_uslug or zbuduj_uslugi)(konfiguracja)
             uslugi.uruchom_obserwatora()
         aplikacja.state.services = uslugi
-        zadanie_integracji = integracje_runtime.uruchom(aplikacja, uslugi)  # C5a
+        zadanie_integracji = integracje_runtime.uruchom(aplikacja, uslugi)
         nasluch_odwolan: NasluchOdwolan | None = None
         if uslugi is not None and konfiguracja.baza_skonfigurowana:
             # odwołanie urządzenia w innym procesie (konsola admin, drugi proces API) zamyka strumienie także tutaj
@@ -75,7 +75,7 @@ def utworz_aplikacje(konfiguracja: Config | None = None, fabryka_uslug: FabrykaU
         finally:
             if nasluch_odwolan is not None:
                 await nasluch_odwolan.zatrzymaj()
-            await integracje_runtime.zatrzymaj(zadanie_integracji)  # C5a
+            await integracje_runtime.zatrzymaj(zadanie_integracji)
             if uslugi is not None:
                 await uslugi.zamknij()
 
@@ -83,7 +83,7 @@ def utworz_aplikacje(konfiguracja: Config | None = None, fabryka_uslug: FabrykaU
         routes=[
             Route("/api/zdrowie", zdrowie, methods=["GET"]),
             *api.trasy(),
-            *integracje_api.trasy(),  # C5a
+            *integracje_api.trasy(),
             *dostepy_api.trasy(),  # „Dostępy”: sejf poświadczeń
             *ws.trasy(),
         ],

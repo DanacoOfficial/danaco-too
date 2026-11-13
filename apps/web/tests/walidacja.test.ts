@@ -61,7 +61,7 @@ test('komunikaty walidacji: polskie zdania zakończone kropką, bez nazw technic
   }
 });
 
-test('ruch: tokeny czasu z PC2 (90/140/240/360 ms), sprężyna osobno', () => {
+test('ruch: tokeny czasu (90/140/240/360 ms), sprężyna osobno', () => {
   assert.deepEqual(CZAS, { natychmiast: 90, krotki: 140, zwykly: 240, dlugi: 360 });
   assert.match(KRZYWA.sprezyna, /1\.4/);
 });

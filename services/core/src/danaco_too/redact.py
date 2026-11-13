@@ -79,6 +79,6 @@ def skrot_parametrow(parametry: Any) -> bytes:
 
 
 def skroc_tekst(tekst: str, limit: int) -> str:
-    """Streszczenie ≤ limit znaków po zamaskowaniu sekretów (PC1 §3.1: summary ≤ 300 znaków)."""
+    """Streszczenie ≤ limit znaków po zamaskowaniu sekretów."""
     tekst = maskuj_sekrety(tekst)
     return tekst if len(tekst) <= limit else tekst[: limit - 1] + "…"

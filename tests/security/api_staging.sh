@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Kontrola TLS i API próbnej instancji za Caddy (staging) — protokoły i szyfry (testssl.sh), nagłówki bezpieczeństwa,
-# skan bazowy ZAP (gdy program jest dostępny). Wymaga adresu HTTPS staging (T8-Q8); bez adresu krok jest POMINIĘTY (kod 0).
+# skan bazowy ZAP (gdy program jest dostępny). Wymaga adresu HTTPS staging; bez adresu krok jest POMINIĘTY (kod 0).
 #   tests/security/api_staging.sh https://staging.przyklad.invalid [wyniki_dir]
 # Adres może też pochodzić ze zmiennej DANACO_TOO_STAGING_URL. Cel musi być własną instancją próbną (nie produkcją).
 set -u
 ADRES="${1:-${DANACO_TOO_STAGING_URL:-}}"
 WYNIKI="${2:-${TMPDIR:-/tmp}/too-staging}"
 if [ -z "$ADRES" ]; then
-  echo "[POMINIĘTO] brak adresu staging (argument albo DANACO_TOO_STAGING_URL) — kontrola TLS i API do włączenia po T8-Q8"
+  echo "[POMINIĘTO] brak adresu staging (argument albo DANACO_TOO_STAGING_URL) — kontrola TLS i API wymaga adresu"
   exit 0
 fi
 case "$ADRES" in https://*) ;; *) echo "api_staging: wymagany adres https://" >&2; exit 2 ;; esac
@@ -62,7 +62,7 @@ alerty = [a for s in json.load(open(sys.argv[1])).get('site', []) for a in s.get
 print(f'   alertów wysokich: {len(alerty)}')
 sys.exit(1 if alerty else 0)" "$WYNIKI/zap.json" || STATUS=1
 elif command -v zap > /dev/null 2>&1; then
-  echo "   [POMINIĘTO] program zap dostępny, ale wywołanie bazowe wymaga opisu programu (describe zap) — uzupełnić w C6.4"
+  echo "   [POMINIĘTO] program zap dostępny, ale wywołanie bazowe wymaga opisu programu (describe zap) — uzupełnić"
 else
   echo "   [POMINIĘTO] ZAP niedostępny na tej maszynie"
 fi

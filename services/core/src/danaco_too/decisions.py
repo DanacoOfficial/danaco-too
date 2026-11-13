@@ -1,4 +1,4 @@
-"""Integracja decyzji (PC1 §3.1, PA §A4.3): odczyt eksportu work-decisions/*.json i lustro w bazie.
+"""Integracja decyzji: odczyt eksportu work-decisions/*.json i lustro w bazie.
 
 Wersja 1 kontraktu: rdzeń tylko czyta, powiadamia i pokazuje; rozstrzygnięcie wpisuje Danaco Official w oknie sesji
 (nadzor-akceptuj / nadzor-odrzuc). Katalog replies/ (wersja 2) nie jest używany ani tworzony. Plik eksportu jest

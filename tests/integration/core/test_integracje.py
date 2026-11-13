@@ -1,4 +1,4 @@
-"""Integracje C5a na tymczasowym klastrze PostgreSQL: poczta JMAP (atrapa), autonomia i kolejka zatwierdzeń, kalendarz CalDAV
+"""Integracje na tymczasowym klastrze PostgreSQL: poczta JMAP (atrapa), autonomia i kolejka zatwierdzeń, kalendarz CalDAV
 (atrapa), kontekst, zdarzenia telefonu, zadania workera. Treść zewnętrzna jest danymi — sprawdzamy brak skutków działania."""
 
 import asyncio

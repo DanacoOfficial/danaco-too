@@ -1,9 +1,9 @@
-"""Scenariusze odbioru S01–S15 (PC3 §T4.4) jako testy E2E.
+"""Scenariusze odbioru S01–S15 jako testy E2E.
 
 Każdy scenariusz ma dwie części:
 - `*_rdzen`  — to, co rdzeń gwarantuje niezależnie od klienta; działa zawsze (rdzeń w procesie, mock-model, mock-agenci, klaster próbny);
-- `*_urzadzenie` — szkielet z atrapą platformy (tests/e2e/platformy.py): pomijany z opisem, aż klient (C2–C4) zostanie scalony.
-Kryteria zaliczenia są w docstringach — skopiowane z T4.4. Wynik odbioru: docs/acceptance/wyniki-<data>.md.
+- `*_urzadzenie` — szkielet z atrapą platformy (tests/e2e/platformy.py): pomijany z opisem, dopóki klient nie jest dostępny.
+Kryteria zaliczenia są w docstringach.
 """
 
 import time
@@ -130,7 +130,7 @@ class TestScenariuszeRdzen(unittest.TestCase):
 
 
 class TestScenariuszeUrzadzenia(unittest.TestCase):
-    """Szkielety części urządzeniowych S01–S15: atrapa platformy pomija test, dopóki klient nie jest scalony (C2–C4)."""
+    """Szkielety części urządzeniowych S01–S15: atrapa platformy pomija test, dopóki klient nie jest dostępny."""
 
     def test_s01_urzadzenie_rejestracja_kod_klucz_w_keystore_odcisk(self) -> None:
         """S01: kod jednorazowy → klucz w Keystore → odcisk palca; powtórz kodem użytym. Zapisać: zrzut panelu, zrzut odmowy."""
@@ -145,7 +145,7 @@ class TestScenariuszeUrzadzenia(unittest.TestCase):
         ANDROID.wymagaj("S03", "potok głosowy")
 
     def test_s04_urzadzenie_slowo_aktywujace_przy_zgaszonym_ekranie(self) -> None:
-        """S04: ≥ 9 z 10 wyzwoleń z 5 m; 0 fałszywych w godzinie ciszy (tylko telefon — odbiór C7)."""
+        """S04: ≥ 9 z 10 wyzwoleń z 5 m; 0 fałszywych w godzinie ciszy (tylko telefon)."""
         ANDROID.wymagaj("S04", "słowo aktywujące, telefon fizyczny")
 
     def test_s05_urzadzenie_sms_szkic_zatwierdzenie_cofniecie(self) -> None:

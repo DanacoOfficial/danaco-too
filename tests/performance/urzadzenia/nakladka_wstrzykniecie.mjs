@@ -1,12 +1,12 @@
 // P05: wstrzyknięcie nakładki rozszerzenia <= 150 ms po załadowaniu wyników (mediana z 20 przebiegów), Playwright + Chrome for Testing.
-// Szkielet do włączenia po scaleniu C4 (wzorzec: extension/e2e/panel.e2e.mjs Console).
+// Wzorzec: extension/e2e/panel.e2e.mjs Console).
 //   node tests/performance/urzadzenia/naklakda_wstrzykniecie.mjs <katalog_rozszerzenia> <url_strony_wynikow>
 // Rozszerzenie ustawia performance.mark("too.overlay.injected") w skrypcie treści; strona wyników z atrapą SERP (tests/e2e/atrapy).
 import { existsSync } from 'node:fs';
 
 const [katalog, adres] = process.argv.slice(2);
 if (!katalog || !existsSync(katalog)) {
-  console.log('[POMINIĘTO] brak katalogu rozszerzenia (faza C4)');
+  console.log('[POMINIĘTO] brak katalogu rozszerzenia');
   process.exit(0);
 }
 let chromium;

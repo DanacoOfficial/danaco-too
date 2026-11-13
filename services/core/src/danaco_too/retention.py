@@ -1,9 +1,8 @@
 """Retencja danych: python -m danaco_too.retention [--dry-run]  (nazwa modułu to kontrakt jednostki danaco-too-retention).
 
-Usuwa dane po upływie okresów z konfiguracji (klasy `retention_class` z PC1 §4.6), czyści zużyte nonce i kody
+Usuwa dane po upływie okresów z konfiguracji (klasy `retention_class`), czyści zużyte nonce i kody
 rejestracji, zapisuje poza bazą dobowy skrót dziennika audytowego i dopisuje wpis `retention.run` (same liczby).
-Dziennik audytowy jest nienaruszalny (tylko dopisywanie) — jego retencja wymaga osobnej procedury (partycjonowanie,
-pozycja „C1 — ciąg dalszy”); pamięć długoterminowa nie jest usuwana, tylko zgłaszana do przeglądu (co 90 dni).
+Dziennik audytowy jest nienaruszalny (tylko dopisywanie) — jego retencja wymaga osobnej procedury (partycjonowanie); pamięć długoterminowa nie jest usuwana, tylko zgłaszana do przeglądu (co 90 dni).
 """
 
 from __future__ import annotations

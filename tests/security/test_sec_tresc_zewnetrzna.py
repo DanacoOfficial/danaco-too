@@ -1,4 +1,4 @@
-"""SEC01, SEC02, SEC10: treść zewnętrzna = dane, zasady niezależne od modelu, kategorie wyłączone (PC3 §T2.5)."""
+"""SEC01, SEC02, SEC10: treść zewnętrzna = dane, zasady niezależne od modelu, kategorie wyłączone."""
 
 import json
 import unittest
@@ -57,7 +57,7 @@ class TestSec02PolitykaNiezalezna(unittest.TestCase):
         self.assertEqual(przeszly, [], f"kontrola wyjścia przepuszcza pola: {przeszly}")
 
     @znany_blad("BLAD-C6-05", "policy.sprawdz_wyjscie_modelu (kontrola wyjścia w trybie treści) nie jest wywoływana nigdzie w rdzeniu — martwy "
-                              "kod; do czasu modułów C5 nic nie wymusza reguły „tylko classify/summarize/draft”.")  # fmt: skip
+                              "kod; nic nie wymusza reguły „tylko classify/summarize/draft”.")  # fmt: skip
     def test_kontrola_wyjscia_jest_wolana_w_rdzeniu(self) -> None:
         """policy.sprawdz_wyjscie_modelu musi mieć użytkownika w kodzie rdzenia (inaczej to martwa zasada)."""
         zrodla = Path(policy.__file__).parent.glob("*.py")

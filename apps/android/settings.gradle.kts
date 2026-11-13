@@ -1,4 +1,4 @@
-// Danaco Too — klient Android (decyzja „Android: natywnie (Kotlin + Jetpack Compose)”). Kontrakt, rdzeń klienta i tokeny pochodzą z packages/kotlin (C1 §C8).
+// Danaco Too — klient Android (decyzja „Android: natywnie (Kotlin + Jetpack Compose)”). Kontrakt, rdzeń klienta i tokeny pochodzą z packages/kotlin.
 pluginManagement {
     repositories {
         google()

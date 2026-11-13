@@ -18,7 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import pl.danaco.too.designtokens.TooMotion
 
 /**
- * Ruch interfejsu (PC2 §b.6, tokeny `TooMotion`): przejścia ekranów i pojawianie się komunikatów.
+ * Ruch interfejsu: przejścia ekranów i pojawianie się komunikatów.
  * Ograniczony ruch: systemowa skala animacji 0 (Ustawienia → Ułatwienia dostępu → Usuń animacje) → czasy 0 ms.
  * Zasada „cichy, gdy nic się nie dzieje”: brak stałych animacji.
  */

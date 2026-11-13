@@ -1,4 +1,4 @@
-"""Dziennik audytowy (PC1 §4.6): kto, co, kiedy, skutek — bez treści wiadomości.
+"""Dziennik audytowy: kto, co, kiedy, skutek — bez treści wiadomości.
 
 Tabela audit_log jest tylko do dopisywania (wyzwalacze), z łańcuchem skrótów liczonym w bazie. Do dziennika trafiają
 wyłącznie skróty parametrów (SHA-256) i parametry zredagowane (redact.zredaguj).

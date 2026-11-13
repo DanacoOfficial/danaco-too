@@ -1,4 +1,4 @@
-"""Odwołanie urządzenia, działania krytyczne, kod rejestracji i limit prób, integralność i powtórzenia oraz podszycie urządzenia, odwołany klucz i limit szybkości (PC3 §T2.5, PC1 §C4)."""
+"""Odwołanie urządzenia, działania krytyczne, kod rejestracji i limit prób, integralność i powtórzenia oraz podszycie urządzenia, odwołany klucz i limit szybkości."""
 
 import base64
 import json

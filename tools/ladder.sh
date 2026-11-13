@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Drabina jakości Danaco Too (PC3 §T2.2).
+# Drabina jakości Danaco Too.
 #   tools/ladder.sh fast   składnia (wszystkie *.sh), lint, testy jednostkowe Pythona i TypeScript (node --test: apps/web, apps/extension),
 #                          zgodność tekstów interfejsu, świeżość kontraktu i tokenów
 #   tools/ladder.sh full   fast + testy integracyjne (mocki) + testy rdzenia na tymczasowym klastrze PostgreSQL 18
@@ -8,7 +8,7 @@
 #                            (emulator Androida, maszyna windows, rozszerzenie — gdy LADDER_ANDROID/LADDER_WINDOWS/LADDER_EXTENSION=1)
 #                            Na release brak narzędzia (node, ruff, cargo, gradle, skanery zależności i kodu, pnpm) to błąd, nie pominięcie
 #                            (zmienne LADDER_RELEASE=1 i SEC11_WYMAGAJ=1 ustawia drabina).
-#                            Tylko na danaco-nexus (klaster próbny, programy skanujące); bramka C6 i C8 (PC3 §T2.2). Wyniki: artifacts/test-runs/release/<sha>-<krok>.log
+#                            Tylko na danaco-nexus (klaster próbny, programy skanujące). Wyniki: artifacts/test-runs/release/<sha>-<krok>.log
 # Kod wyjścia: 0 = wszystko zielone, ≠ 0 = pierwszy nieudany krok.
 set -u
 set -o pipefail
@@ -147,7 +147,7 @@ if [ "${#RUFF[@]}" -gt 0 ]; then
 else
   brak_narzedzia "ruff niedostępny (.venv/bin/ruff, $PY -m ruff, PATH) — lint Pythona"
 fi
-info "Kotlin (ktlint/detekt), Rust (clippy), ESLint — narzędzia na nexusie, dodawane w fazach C2–C4"
+info "Kotlin (ktlint/detekt), Rust (clippy), ESLint — poza drabiną"
 
 # --- 3. Testy jednostkowe Pythona ---------------------------------------------
 pokaz "3. testy jednostkowe Pythona"
@@ -219,7 +219,7 @@ if [ "$TRYB" = full ] || [ "$TRYB" = release ]; then
   fi
 fi
 
-# --- 7–12. Bramka wydania (tylko release; PC3 §T2.2) ------------------------------
+# --- 7–12. Bramka wydania (tylko release) ------------------------------
 if [ "$TRYB" = release ]; then
   SHA="$(git rev-parse --short=12 HEAD 2> /dev/null || echo bez-gita)"
   [ -z "$(git status --porcelain 2> /dev/null)" ] || SHA="$SHA-zmiany"
@@ -255,7 +255,7 @@ if [ "$TRYB" = release ]; then
       || blad "kontrola TLS i nagłówków API na staging (tests/security/api_staging.sh)"
     ok "kontrola TLS i nagłówków API: staging"
   else
-    info "kontrola TLS i nagłówków API — brak DANACO_TOO_STAGING_URL (staging: T8-Q8)"
+    info "kontrola TLS i nagłówków API — brak DANACO_TOO_STAGING_URL (adres środowiska staging)"
   fi
   if [ -n "${DANACO_TOO_ARTEFAKTY:-}" ]; then
     ok "klucze, adresy wewnętrzne, sudo i klucze SSH na rozpakowanych artefaktach: wykonane w kroku testów (DANACO_TOO_ARTEFAKTY=$DANACO_TOO_ARTEFAKTY)"
@@ -266,7 +266,7 @@ if [ "$TRYB" = release ]; then
   pokaz "9. E2E: scenariusze S01–S15 (część rdzeniowa)"
   krok_logowany e2e bash tools/klaster-testowy.sh "$PY" -m pytest -q -p no:cacheprovider \
     --junitxml="$WYNIK_RELEASE/$SHA-e2e.xml" tests/e2e || blad "testy E2E (tests/e2e)"
-  ok "testy: tests/e2e (rdzeń; części urządzeniowe pominięte do czasu klientów C2–C4)"
+  ok "testy: tests/e2e (rdzeń; części urządzeniowe pominięte bez klientów na urządzeniach)"
 
   pokaz "10. wydajność rdzenia (kolejka offline, pamięć rdzenia, TTFB API)"
   krok_logowany wydajnosc bash tools/klaster-testowy.sh "$PY" tests/performance/pomiar_rdzenia.py \
@@ -281,14 +281,14 @@ if [ "$TRYB" = release ]; then
     krok_logowany android-start-cieply bash tests/performance/urzadzenia/start_android.sh cieply || blad "start Androida: ciepły (P03)"
     ok "emulator Androida: przepływy E2E i start aplikacji"
   else
-    info "emulator Androida — LADDER_ANDROID=1 po scaleniu C2 (instrumentacja, maestro, start, bateria-trend)"
+    info "emulator Androida — LADDER_ANDROID=1 (instrumentacja, maestro, start, bateria-trend)"
   fi
   if [ "${LADDER_WINDOWS:-0}" = 1 ]; then
     krok_logowany windows env DANACO_TOO_E2E_WINDOWS=1 bash tools/klaster-testowy.sh "$PY" -m pytest -q -p no:cacheprovider tests/e2e \
       || blad "zestaw maszyny windows (tests/e2e z DANACO_TOO_E2E_WINDOWS=1)"
     ok "maszyna windows: przepływy E2E"
   else
-    info "maszyna windows — LADDER_WINDOWS=1 po scaleniu C3 (budowa, WebDriver, start, aktualizacja)"
+    info "maszyna windows — LADDER_WINDOWS=1 (budowa, WebDriver, start, aktualizacja)"
   fi
   if [ "${LADDER_EXTENSION:-0}" = 1 ]; then
     # Zestaw Playwright rozszerzenia (apps/extension/tests/e2e) na atrapie rdzenia; wynik junit — każde pominięcie to błąd (ustalenie „E2E platform przechodzą pozornie (brak adaptera)”),
@@ -312,11 +312,11 @@ KONIEC
     [ "$POMINIETE" = 0 ] || blad "zestaw rozszerzenia: pominięte testy ($POMINIETE) w $JUNIT_ROZSZERZENIE"
     ok "rozszerzenie: przepływy E2E (Playwright, 0 pominiętych)"
   else
-    info "rozszerzenie — LADDER_EXTENSION=1 po scaleniu C4 (Playwright, nakładka, CSP)"
+    info "rozszerzenie — LADDER_EXTENSION=1 (Playwright, nakładka, CSP)"
   fi
 
   pokaz "12. dostępność, regresja wizualna, aktualizacje"
-  info "dostępność (C6.6), regresja wizualna (C6.7), test aktualizacji APK/Tauri (C6.8) — zestawy powstają w następnych WP C6"
+  info "dostępność, regresja wizualna i test aktualizacji APK/Tauri — brak zestawów w drabinie"
 fi
 
 printf '\nladder %s: OK (%s kroków zielonych)\n' "$TRYB" "$KROKI_OK"

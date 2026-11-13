@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SEC11: skany zależności i kodu (osv-scanner, trivy fs, semgrep) + gitleaks na repozytorium (PC3 §T2.5, T5.7 pkt 4).
+# SEC11: skany zależności i kodu (osv-scanner, trivy fs, semgrep) + gitleaks na repozytorium.
 #   tests/security/skany.sh [wyniki_dir]
 # Bramka: 0 krytycznych (CVSS ≥ 9,0 / CRITICAL) bez uzasadnienia w tests/security/sec11-wyjatki.txt (jeden identyfikator w wierszu,
 # komentarz po „#” z uzasadnieniem i terminem). Programy z katalogu danaco-programs na nexusie; brakujący program = krok POMINIĘTY.

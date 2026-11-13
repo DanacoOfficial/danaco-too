@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Testy integracyjne rdzenia z tymczasowym klastrem PostgreSQL 18 + pgvector (PC3 §T2.1).
+# Testy integracyjne rdzenia z tymczasowym klastrem PostgreSQL 18 + pgvector.
 #   tests/run-integration.sh core [argumenty pytest]
 # Klaster powstaje w katalogu tymczasowym (gniazdo, bez TCP, ICU pl-PL), po testach jest zatrzymywany i usuwany.
 # Skrypt klastra: skill psql (scripts/klaster-probny.sh), ścieżkę można zmienić zmienną KLASTER_PROBNY.

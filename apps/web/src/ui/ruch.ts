@@ -1,4 +1,4 @@
-// Ruch interfejsu (PC2 §b.6): przejścia ekranów, pojawianie się wiadomości, kart i powiadomień, sygnał błędu pola.
+// Ruch interfejsu: przejścia ekranów, pojawianie się wiadomości, kart i powiadomień, sygnał błędu pola.
 // Web Animations API zamiast nowych reguł CSS — wygląd (arkusze w src/styles) pozostaje bez zmian.
 // Zasady: „cichy, gdy nic się nie dzieje” (brak stałych animacji); prefers-reduced-motion albo ustawienie „Ogranicz ruch”
 // → animacje 0 ms (nie są uruchamiane wcale), stan zawsze podany tekstem; brak migotania częstszego niż 3 razy na sekundę.

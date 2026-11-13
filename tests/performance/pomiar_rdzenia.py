@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pomiar wydajności rdzenia (PC3 §T3.1; metryki kolejki offline, pamięci rdzenia i opóźnień API): prawdziwy proces uvicorn na tymczasowej bazie PostgreSQL.
+"""Pomiar wydajności rdzenia: prawdziwy proces uvicorn na tymczasowej bazie PostgreSQL.
 
     tools/klaster-testowy.sh python tests/performance/pomiar_rdzenia.py [--obciazenie-s 120] [--klienci 20] [--cel-zdarzen 1000]
                                                                          [--wyniki katalog] [--tylko-raport]
@@ -388,7 +388,7 @@ async def glowna(argumenty: argparse.Namespace) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--obciazenie-s", type=float, default=120, help="czas obciążenia w sekundach (PC3: 2 min)")
+    parser.add_argument("--obciazenie-s", type=float, default=120, help="czas obciążenia w sekundach (domyślnie 2 min)")
     parser.add_argument("--klienci", type=int, default=20)
     parser.add_argument("--cel-zdarzen", type=int, default=1000, help="docelowa liczba zdarzeń na sekundę")
     parser.add_argument("--wyniki", default=str(Path(__import__("os").environ.get("TMPDIR", "/tmp")) / "too-wydajnosc"))

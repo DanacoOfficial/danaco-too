@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# P06–P08: bateria — słowo aktywujące ≤ 250 mAh/dobę, usługa w tle ≤ 90 mAh/dobę, łącznie ≤ 350 mAh/dobę (PC3 §T3.1).
+# P06–P08: bateria — słowo aktywujące ≤ 250 mAh/dobę, usługa w tle ≤ 90 mAh/dobę, łącznie ≤ 350 mAh/dobę.
 #   tests/performance/urzadzenia/bateria.sh slowo|tlo|razem [pakiet] [godziny]
 # Procedura (telefon, bez ładowania): `dumpsys batterystats --reset`, odczekać N godzin (domyślnie 8, ekran zgaszony),
 # `dumpsys batterystats <pakiet>` → „Estimated power use (mAh)”, przeliczenie na dobę × 24/N. Emulator: tylko wybudzenia i czas CPU (trend).
-# Szkielet do włączenia po scaleniu C2; pomiar odbiorczy C7 na telefonie Danaco Official.
+# Pomiar odbiorczy wykonuje się na telefonie Danaco Official.
 set -u
 TRYB="${1:-razem}"
 PAKIET="${2:-pl.danaco.too}"
 GODZINY="${3:-8}"
 ADB="${ADB:-adb}"
 command -v "$ADB" > /dev/null 2>&1 || { echo "[POMINIĘTO] brak adb"; exit 0; }
-$ADB shell pm list packages 2> /dev/null | grep -q "package:$PAKIET" || { echo "[POMINIĘTO] aplikacja $PAKIET nie jest zainstalowana (faza C2)"; exit 0; }
+$ADB shell pm list packages 2> /dev/null | grep -q "package:$PAKIET" || { echo "[POMINIĘTO] aplikacja $PAKIET nie jest zainstalowana"; exit 0; }
 case "$TRYB" in
   slowo) LIMIT=250 ;;
   tlo) LIMIT=90 ;;

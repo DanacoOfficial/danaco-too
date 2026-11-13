@@ -1,8 +1,8 @@
-"""Zlecenia agentów: odczyt eksportu work-orders/*.json (PA §A4.13) i wykrywanie zmian stanu.
+"""Zlecenia agentów: odczyt eksportu work-orders/*.json i wykrywanie zmian stanu.
 
-Schemat `work-orders-v1.schema.json` nie istnieje jeszcze po stronie części A, więc czytnik jest tolerancyjny:
+Schemat `work-orders.schema.json` leży w danaco-config (`hooks/work-mode/contracts/`); czytnik jest tolerancyjny:
 oczekuje `{"version":1,"updated_at":…,"session":{id,account,…},"orders":[{id,role,state,title,cost_usd,…}]}`
-i ignoruje nieznane pola. Założony kształt do potwierdzenia przy publikacji schematu (pozycja C1 — ciąg dalszy).
+i ignoruje nieznane pola.
 """
 
 from __future__ import annotations
