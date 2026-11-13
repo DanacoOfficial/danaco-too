@@ -86,7 +86,7 @@ class CodeCliModelGate:
                     # zamiennik „<katalog konfiguracji miejsca>”: katalog danych konta programu (ten sam co HOME jednostki)
                     srodowisko[klucz] = katalog_konfiguracji
             srodowisko.setdefault("CLAUDE_CONFIG_DIR", katalog_konfiguracji)
-            # Brama Code CLI (F10.3): silnik dostaje adres lokalny bramy i atrapę tokenu zamiast tokenu konta modelu.
+            # Brama Code CLI: silnik dostaje adres lokalny bramy i atrapę tokenu zamiast tokenu konta modelu.
             brama = _ustawienia_bramy()
             if brama:
                 srodowisko["ANTHROPIC_BASE_URL"] = brama["adres"]
@@ -148,11 +148,11 @@ class CodeCliModelGate:
                     await proces.wait()
 
 
-PLIK_BRAMY = "/danaco-server/danaco-services/code-cli/brama.json"
+PLIK_BRAMY = "/danaco-nexus/danaco-services/danaco-api-gateway/config/brama.json"
 
 
 def _ustawienia_bramy() -> dict[str, str] | None:
-    """Adres i atrapa tokenu bramy Code CLI z magazynu wersji (jak w uruchamiaczu sesji); brak pliku albo brama wyłączona → None."""
+    """Adres i atrapa tokenu bramy API Code CLI z pliku konfiguracji bramy (zmienna DANACO_TOO_BRAMA_PLIK zastępuje domyślną ścieżkę); brak pliku albo brama wyłączona → None."""
     try:
         with open(os.environ.get("DANACO_TOO_BRAMA_PLIK", PLIK_BRAMY), encoding="utf-8") as plik:
             dane = json.load(plik)
