@@ -39,7 +39,7 @@ Dodanie dostępu to działanie `critical` (`access.add`): wymaga urządzenia `fu
 Klient składa je **po biometrii albo haśle urządzenia**. Uwaga: dziś `confirmation` podpisuje zwykły klucz Ed25519 urządzenia
 (ten sam, którym klient podpisuje każde żądanie), a biometria jest wyłącznie bramką interfejsu klienta, a nie własnością
 klucza. Rdzeń nie ma więc dowodu, że biometria faktycznie odbyła się na urządzeniu; sprzętowe związanie klucza z biometrią
-to osobne ustalenie (SEC-04), odłożone:
+to osobne ustalenie („Android: confirmation zwykłym kluczem, biometria tylko w UI”), odłożone:
 
 ```
 confirmation = { "method": "biometric" | "device_password", "signedAt": <czas Unix s>, "signature": <Base64 Ed25519> }
