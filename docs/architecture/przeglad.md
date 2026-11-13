@@ -1,7 +1,5 @@
 # Danaco Too — przegląd architektury
 
-Źródło: `PC1-architektura.md` §C1 (plan, etap 2). Podpisano: Danaco Official.
-
 ## Składniki i połączenia
 
 ```

@@ -7,14 +7,11 @@ Osobisty asystent Danaco Official: aplikacje Android i Windows, rozszerzenie prz
 | Pole | Wartość |
 |---|---|
 | Dokument | README repozytorium `danaco-too` |
-| Wersja dokumentu | 0.3 (fazy C1–C8 planu) |
-| Data | 2026-10-14 |
 | Właściciel | Danaco Official |
-| Status | rdzeń (API, WebSocket/SSE, pamięć, kolejka, urządzenia, dostępy, audyt; kontrakt — wersja: pole `contractVersion` w `contracts/contract.json`; zob. [services/core/README.md](services/core/README.md)), klient webowy, aplikacje Android i Windows oraz rozszerzenie przeglądarki zbudowane i sprawdzone; wydania testowe 0.1.x w `/releases`; wygląd w trakcie zatwierdzania |
-| Plan | PC1 §C8 (układ), PC3 §T1–T2 (fazy i testy) |
+| Status | rdzeń (API, WebSocket/SSE, pamięć, kolejka, urządzenia, dostępy, audyt; kontrakt — wersja: pole `contractVersion` w `contracts/contract.json`; zob. [services/core/README.md](services/core/README.md)), klient webowy, aplikacje Android i Windows oraz rozszerzenie przeglądarki zbudowane i sprawdzone; wydania testowe 0.1.x w `/releases`|
 | Repozytorium | GitHub `DanacoGroup/danaco-too` (prywatne), gałąź `main` |
 
-Docelowa lokalizacja na serwerze: `/danaco-server/danaco-projects/danaco-too/repository` (katalog projektu tworzy koordynator).
+Lokalizacja na serwerze danaco-nexus: `/danaco-nexus/danaco-projects/danaco-too/repository`.
 
 ## Układ
 
@@ -27,7 +24,7 @@ databases/too/{schema,migrations,seeds}  PostgreSQL 18 + pgvector
 deploy/                            zarezerwowany i pusty (konfiguracja wdrożenia: repozytorium danaco-config); skrypty wydania: tools/release
 tests/{contract,integration,security,e2e,performance}
 tools/                             ladder.sh, generatory, kontrola sekretów
-docs/{architecture,adr,runbooks,releases}
+docs/{architecture,adr,design,runbooks,releases}
 ```
 
 ## Szybki start
