@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tworzy lokalne środowisko wirtualne .venv (ignorowane przez git) i instaluje rdzeń z zależnościami testowymi.
-# Zależności instalowane są wyłącznie w .venv. Na danaco-server brak pip/ensurepip — użyj nexusa (uv).
+# Zależności instalowane są wyłącznie w .venv.
 set -eu
 KORZEN="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$KORZEN"

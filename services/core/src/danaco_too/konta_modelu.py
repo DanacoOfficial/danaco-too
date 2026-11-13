@@ -35,7 +35,7 @@ from .modelgate import ModelEvent, ModelGate, ModelUnavailable
 
 dziennik = logging.getLogger("danaco_too.konta_modelu")
 
-STAN_KONT = "/danaco-server/danaco-cache/system/model-accounts/state.json"
+STAN_KONT = "/danaco-nexus/danaco-cache/system/model-accounts/state.json"
 REGULY_KONT = "/etc/danaco/model-accounts/rules.json"
 PROG = 0.9
 MAKS_WIEK_STANU_S = 900

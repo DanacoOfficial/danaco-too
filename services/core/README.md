@@ -35,7 +35,7 @@ Kolejność: wartości domyślne ← plik JSON (`DANACO_TOO_CONFIG`) ← plik `e
 | `VECTOR_DIM` | wymiar osadzeń (podstawiany do migracji 0003); zmiana modelu = nowa migracja + ponowne osadzenie | `1024` (bge-m3) |
 | `EMBEDDER`, `EMBEDDING_URL`, `EMBEDDING_MODEL` | `none` (zapas tekstowy) · `hash` (tylko próby) · `http` (lokalna usługa osadzeń) | `none`, —, `bge-m3` |
 | `DEFAULT_AUTONOMY` | domyślny poziom autonomii 0–3 (migracja 0006) | `1` |
-| `DECISIONS_DIR`, `ORDERS_DIR` | eksporty `work-decisions/*.json` i `work-orders/*.json` (tylko odczyt) | `/danaco-server/danaco-cache/system/…` |
+| `DECISIONS_DIR`, `ORDERS_DIR` | eksporty `work-decisions/*.json` i `work-orders/*.json` (tylko odczyt) | `/danaco-nexus/danaco-cache/system/…` |
 | `SYNC_INTERVAL_S` | pętla obserwatora (decyzje, zlecenia, zadania utknięte); `0` = wyłączona | `5` |
 | `MODEL_MODE`, `MODEL_COMMAND`, `MODEL_PLACE`, `MODEL_TIMEOUT_S` | wariant B: `cli` uruchamia proces miejsca `danaco-too/voice`; `MODEL_COMMAND` (JSON) nadpisuje polecenie (mock-model) | `off`, —, `danaco-too/voice`, `120` |
 | `AGENTS_MODE`, `AGENTS_MODULE_DIR`, `AGENTS_SESSION` | `background` łączy `agenci_w_tle` | `off` |

@@ -10,7 +10,7 @@ set -euo pipefail
 
 KAT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST="${DIST:-$KAT/dist}"
-CEL="${CEL:-/danaco-server/danaco-projects/danaco-too/environments/production/data/www}"
+CEL="${CEL:-/danaco-nexus/danaco-projects/danaco-too/environments/production/data/www}"
 ADRES="${ADRES:-https://too.danaco-group.pl}"
 WLASCICIEL="${WLASCICIEL:-admin}"
 GRUPA="${GRUPA:-danaco-too}"

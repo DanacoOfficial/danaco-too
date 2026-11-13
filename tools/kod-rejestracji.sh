@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Danaco Too — wydanie kodu rejestracji urządzenia (pierwszego albo kolejnego) na danaco-server.
+# Danaco Too — wydanie kodu rejestracji urządzenia (pierwszego albo kolejnego) na danaco-nexus.
 # Uruchamia `python -m danaco_too.admin pair` w środowisku usługi danaco-too.service: użytkownik danaco-too,
 # EnvironmentFile=/etc/danaco/secrets/danaco-too/environment.env, zmienne Environment= jednostki (PYTHONPATH bieżącego
 # wydania, gniazdo bazy), katalog roboczy i interpreter jednostki. Kod (10 znaków, ważny 10 minut, jednorazowy) jest

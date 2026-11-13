@@ -17,7 +17,7 @@ from typing import Any
 
 DOMYSLNY_HOST = "127.0.0.1"
 DOMYSLNY_PORT = 18481
-CACHE_SYSTEM = "/danaco-server/danaco-cache/system"
+CACHE_SYSTEM = "/danaco-nexus/danaco-cache/system"
 
 
 def _korzen_repozytorium() -> Path | None:
@@ -94,7 +94,7 @@ class Config:
     # rotacja kont modelu (konta_modelu.py): kolejka z pliku stanu programu danaco-model-accounts (bez sekretów)
     model_rotation: bool = True
     model_rotation_max_attempts: int = 3
-    model_accounts_state_file: str = "/danaco-server/danaco-cache/system/model-accounts/state.json"
+    model_accounts_state_file: str = "/danaco-nexus/danaco-cache/system/model-accounts/state.json"
     model_accounts_rules_file: str = "/etc/danaco/model-accounts/rules.json"
     model_accounts_threshold: float = 0.9
     memory_capture_turns: bool = True  # po zakończonej turze rozmowy zapis krótkotrwałego wpisu pamięci (z osadzeniem)
@@ -112,7 +112,7 @@ class Config:
     credential_confirmation_window_s: int = 120
     # agenci w tle
     agents_mode: str = "off"  # off | background
-    agents_module_dir: str = "/danaco-server/danaco-config/danaco-mcp-programs-config"
+    agents_module_dir: str = "/danaco-nexus/danaco-config/danaco-mcp-programs-config"
     agents_session: str = "danaco-too"
     # retencja (dni); decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Retencja konfigurowalna”: konfigurowalna dla każdej klasy danych, domyślnie 30 dni. Ręczne usuwanie zawsze
     # dostępne. Nadpisanie zmiennymi DANACO_TOO_RETENTION_*_DAYS. Dziennik audytowy ma osobną, nienaruszalną ścieżkę.

@@ -9,7 +9,7 @@ try:
     from danaco_too.integrations.settings import IntegrationsConfig
     from danaco_too.worker import Worker
     from danaco_too_worker import demon
-except ImportError as blad:  # środowisko bez zależności rdzenia (np. danaco-server bez asyncpg)
+except ImportError as blad:  # środowisko bez zależności rdzenia (np. bez asyncpg)
     raise unittest.SkipTest(f"brak zależności: {blad}") from blad
 
 

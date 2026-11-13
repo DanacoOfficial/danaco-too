@@ -8,7 +8,7 @@ try:
     from danaco_too.integrations.settings import IntegrationsConfig
     from danaco_too.memory_review import zaplanuj_przeglad
     from danaco_too_worker import planista
-except ImportError as blad:  # środowisko bez zależności rdzenia (np. danaco-server bez asyncpg)
+except ImportError as blad:  # środowisko bez zależności rdzenia (np. bez asyncpg)
     raise unittest.SkipTest(f"brak zależności: {blad}") from blad
 
 
