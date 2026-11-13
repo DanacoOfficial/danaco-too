@@ -37,7 +37,7 @@ import pl.danaco.too.domain.SendResult
 /** Dane przykładowe z makiet (too-01, too-04, too-07) — do podglądów, atrapy rdzenia i testów. */
 object SampleData {
     val history: List<ChatMessage> = listOf(
-        ChatMessage("h1", MessageRole.USER, "Co z kopią bazy na danaco-server po nocy?", MessageStatus.SENT),
+        ChatMessage("h1", MessageRole.USER, "Co z kopią bazy na danaco-kvm-gra2 po nocy?", MessageStatus.SENT),
         ChatMessage(
             "h2",
             MessageRole.ASSISTANT,

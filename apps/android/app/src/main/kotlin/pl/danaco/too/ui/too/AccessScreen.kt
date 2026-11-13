@@ -58,7 +58,7 @@ import pl.danaco.too.ui.theme.LocalTooColors
 /** Logika ekranu Dostępów — przeniesiona z `ekran-dostepy.ts` (bez wartości sekretów na ekranie). */
 object AccessLogic {
     val MAILBOXES = listOf("dnaharnowicz", "dnaharnowicz-com", "dnaharnowicz-nah")
-    val SERVERS = listOf("danaco-server", "danaco-nexus")
+    val SERVERS = listOf("danaco-nexus", "danaco-kvm-gra2")
 
     data class KindUi(val kind: CredentialKind, val group: String, val label: String)
 

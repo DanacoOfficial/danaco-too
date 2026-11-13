@@ -11,7 +11,7 @@ import { aliasSsh, dlugosc, host, kluczPrywatny, nazwaKonta, podlaczWalidacje, p
 import type { Aplikacja } from './typy.ts';
 
 export const SKRZYNKI = ['dnaharnowicz', 'dnaharnowicz-com', 'dnaharnowicz-nah'];
-export const SERWERY = ['danaco-server', 'danaco-nexus'];
+export const SERWERY = ['danaco-nexus', 'danaco-kvm-gra2'];
 
 const T = TEKST.ustawienia.dostepy;
 

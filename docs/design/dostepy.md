@@ -14,7 +14,7 @@ nowy walidator + wpis w `CELE_DOZWOLONE` brokera + procedura w `Sprawdzacz`; mig
 |---|---|---|---|---|
 | `mail_app_password` | nazwa skrzynki Stalwart: `dnaharnowicz`, `dnaharnowicz-com`, `dnaharnowicz-nah` | `password`, `user?` (domyślnie nazwa skrzynki) | `{mailbox}` | logowanie JMAP |
 | `computer_tunnel` | nazwa komputera | `host`, `user`, `port?` (22) i dokładnie jedno z: `privateKey` albo `password` | `{host, user, port, auth: key\|password}` | `ssh … true` |
-| `server_sudo` | nazwa serwera (`danaco-server`, `danaco-nexus`) | `password`, `server?` (= `name`), `sshTarget?` (alias SSH) | `{server, sshTarget?}` | `sudo -n true` przez SSH, a gdy sudo wymaga hasła — `sudo -S` z hasłem z sejfu |
+| `server_sudo` | nazwa serwera (`danaco-nexus`, `danaco-kvm-gra2`) | `password`, `server?` (= `name`), `sshTarget?` (alias SSH) | `{server, sshTarget?}` | `sudo -n true` przez SSH, a gdy sudo wymaga hasła — `sudo -S` z hasłem z sejfu |
 | `session_password` | nazwa sesji / etykieta | `password` | `{}` | odczyt i odszyfrowanie wartości |
 
 Unikalność: jeden **aktywny** dostęp danego rodzaju o danej nazwie (po odwołaniu można dodać ten sam ponownie).
@@ -123,7 +123,7 @@ z powodem), `Odwołany` (szary).
 |---|---|
 | Poczta | skrzynka (lista: dnaharnowicz, dnaharnowicz-com, dnaharnowicz-nah + „inna”), hasło aplikacji, konto (opcjonalnie) |
 | Komputer | nazwa, adres, użytkownik, port (22), przełącznik „Klucz SSH / Hasło”, klucz (wklej albo wybierz plik) lub hasło |
-| Serwer (sudo) | serwer (danaco-server, danaco-nexus), hasło sudo, alias SSH (opcjonalnie) |
+| Serwer (sudo) | serwer (danaco-nexus, danaco-kvm-gra2), hasło sudo, alias SSH (opcjonalnie) |
 | Sesja Code CLI | etykieta sesji, hasło odblokowujące |
 
 Zapis: przycisk „Zapisz” → systemowy monit biometrii (albo hasła urządzenia) → klient podpisuje `confirmation` i wysyła
