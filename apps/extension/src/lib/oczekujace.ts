@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Zlecenie „zapytaj o tę stronę” przekazywane z tła lub okienka do panelu przez chrome.storage.session (nie opuszcza przeglądarki).
 import type { KontekstStrony } from './kontekst.ts';
 

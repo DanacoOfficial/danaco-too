@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /**
  * Stały skrypt treści (decyzja „Model wykonuje działania”, punkt „Poziom urządzeń”). Nie robi nic z własnej inicjatywy ani nie obserwuje strony — czeka na komunikat od
  * panelu (chrome.tabs.sendMessage), który płynie wyłącznie w efekcie koperty device.action z rdzenia (tura właściciela,

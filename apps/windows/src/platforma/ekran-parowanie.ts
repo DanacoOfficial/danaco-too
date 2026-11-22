@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Podmiana ekranu parowania klienta webowego (apps/web/src/ui/ekran-parowanie.ts) w aplikacji Windows: ten sam układ,
 // komponenty too-* i teksty TEKST.parowanie (contracts/tekst-pl.json). Własne są tylko treści o komputerze:
 // klucz w Menedżerze poświadczeń Windows zamiast WebCrypto i pełny zakres urządzenia (poziom „full”).

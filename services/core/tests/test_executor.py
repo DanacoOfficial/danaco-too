@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Adapter wykonawczy (ustalenia „POST /api/kolejka przyjmuje exec.* bez zatwierdzenia i potwierdzenia”, „Wstrzyknięcie opcji ssh przez pole `server`”, „Odwołanie urządzenia nie anuluje zadań `queued`”): walidacja celu SSH, sejf także bez sudo, audyt exec.run bez treści polecenia,
 odwołany zleceniodawca nie wykonuje (atrapy sejfu, audytu, puli i uruchamiacza — bez bazy i bez sieci)."""
 

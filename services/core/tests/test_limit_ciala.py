@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Limit ciała żądania (ustalenie „Ciało żądania buforowane przed limitem”): odrzucenie przed uwierzytelnieniem po nagłówku Content-Length i w strumieniu bez nagłówka."""
 
 import asyncio

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 # Test świeżości: wytwory generatorów w repozytorium muszą być identyczne z tym, co generatory
 # wyemitują ze źródeł (contracts/contract.json, contracts/design-tokens.json).
 # Nie modyfikuje drzewa roboczego — generuje do katalogu tymczasowego i porównuje.

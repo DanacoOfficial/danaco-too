@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # ADR-15 — Model wykonuje działania (pełna autonomia na polecenie właściciela)
 
 Status: obowiązująca. Wymaganie: Danaco Official (właściciel). Uchyla zasadę „model tylko proponuje” oraz decyzję „Ścieżka dostępu do modelu” w części „pusta lista narzędzi” i decyzje „Windows: Tauri 2, aktualizacje, pomocnik przy kursorze”, „Rozszerzenie przeglądarki (Manifest V3)” i „SMS: telefon jako jedyna bramka” w częściach ograniczających działania.

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Ustawienia (makieta too-11): grupy w pasku bocznym — Wygląd, Autonomia, Dostępy, Urządzenia. Dostępy: ekran-dostepy.ts. Teksty: TEKST.ustawienia.
 import type { AutonomyList, DeviceInfo } from '@danaco-too/contract';
 import { odcisk } from '../core/podpis.ts';

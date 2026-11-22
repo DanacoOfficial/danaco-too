@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 /* Komponent stopka-strony: marka, kolumny odnośników, kontakt, dane spółki i polityka prywatności. */
 .stopka-strony { border-top: 1px solid var(--kolor-linia); background: var(--kolor-tlo-2); padding: var(--odstep-8) 0 var(--odstep-6); }
 .stopka-strony-gora { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); gap: var(--odstep-6); }

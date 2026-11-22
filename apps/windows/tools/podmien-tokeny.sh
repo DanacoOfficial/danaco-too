@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 # Podmienia tokeny wyglądu aplikacji Windows (src/wyglad/tokeny.css) na wytwór generatora tokenów
 # (packages/typescript/design-tokens/dist/too.css — te same zmienne --too-* co w kliencie webowym).
 # Zwykle wystarczy `node tools/generate-tokens.mjs` w korzeniu repozytorium: generator sam emituje tę kopię.

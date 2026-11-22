@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """SEC04 i SEC12: statyczna analiza wytworów klienta pod kątem kluczy, adresów wewnętrznych, sudo i kluczy SSH.
 
 Zakres: źródła klientów w repozytorium (`apps/`, `packages/`) oraz rozpakowane artefakty z `DANACO_TOO_ARTEFAKTY`

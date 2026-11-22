@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 # Testy integracyjne rdzenia z tymczasowym klastrem PostgreSQL 18 + pgvector.
 #   tests/run-integration.sh core [argumenty pytest]
 # Klaster powstaje w katalogu tymczasowym (gniazdo, bez TCP, ICU pl-PL), po testach jest zatrzymywany i usuwany.

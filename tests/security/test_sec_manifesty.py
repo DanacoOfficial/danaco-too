@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Kontrola manifestów klientów: uprawnienia Androida, CSP rozszerzenia (MV3) i CSP Tauri.
 
 Korzeń aplikacji można zmienić zmienną `DANACO_TOO_APPS` (np. kopia gałęzi z klientem); rozpakowane artefakty

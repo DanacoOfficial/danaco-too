@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 /* Komponent sekcja-funkcje: siatka ośmiu kafli funkcji z ikonami, opisem i platformami. */
 .sekcja-funkcje-siatka { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--odstep-4); list-style: none; padding: 0; margin: var(--odstep-7) 0 0; }
 .sekcja-funkcje-kafel { position: relative; display: flex; flex-direction: column; padding: var(--odstep-5); border-radius: var(--promien-m); background: var(--kolor-pow); border: 1px solid var(--kolor-linia); transition: border-color var(--przejscie), transform var(--przejscie); }

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Trasy modelu, głosu i pamięci: przerwanie odpowiedzi modelu, koszt, przegląd pamięci, lista agentów, głos (STT/TTS).
 
 Osobny moduł (rozdzielone od `api.py`), żeby równoległe prace nad rozmowami i kalendarzem nie zmieniały tych samych

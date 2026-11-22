@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Ruch interfejsu: przejścia ekranów, pojawianie się wiadomości, kart i powiadomień, sygnał błędu pola.
 // Web Animations API zamiast nowych reguł CSS — wygląd (arkusze w src/styles) pozostaje bez zmian.
 // Zasady: „cichy, gdy nic się nie dzieje” (brak stałych animacji); prefers-reduced-motion albo ustawienie „Ogranicz ruch”

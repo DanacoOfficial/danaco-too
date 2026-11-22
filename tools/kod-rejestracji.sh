@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 # Danaco Too — wydanie kodu rejestracji urządzenia (pierwszego albo kolejnego) na danaco-nexus.
 # Uruchamia `python -m danaco_too.admin pair` w środowisku usługi danaco-too.service: użytkownik usługi (danaco-too-embedding-api),
 # EnvironmentFile=/etc/danaco/secrets/danaco-too/environment.env, zmienne Environment= jednostki (PYTHONPATH bieżącego

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 //! Danaco Too — klient Windows (Tauri 2). Interfejs okna głównego to klient webowy `apps/web` (te same ekrany),
 //! a ta warstwa daje funkcje natywne: zasobnik, skróty globalne, powiadomienia, autostart, pomocnik przy kursorze
 //! (także rozmowa głosowa), przybornik krawędzi (wysuwany, AppBar) i tożsamość urządzenia (klucz Ed25519 + deviceId)

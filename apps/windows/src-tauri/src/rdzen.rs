@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 //! Klient HTTP rdzenia z podpisem urządzenia. Żądania wykonuje Rust (webview nie ma CORS do rdzenia).
 
 use crate::klucz::SkladKlucza;

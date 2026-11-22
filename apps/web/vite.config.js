@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Konfiguracja budowy klienta webowego Danaco Too (statyczny katalog, bez frameworka).
 // Aplikacja działa pod /app/ (base), a witryna produktu zajmuje / — wytwór aplikacji trafia do dist/app/,
 // witrynę i pliki publiczne w dist/ składa tools/zbuduj-witryne.mjs (polecenie `npm run build` łączy oba kroki).

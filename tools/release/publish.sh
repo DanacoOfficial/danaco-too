@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 # Publikacja wydania Danaco Too: podpis minisign wytworów i latest.json, kopia do katalogu public-releases na danaco-nexus
 # (serwowanego przez Caddy pod https://too.danaco-group.pl/releases/), kontrola przez HTTPS.
 #   tools/release/publish.sh [--sucho] [--dolacz]

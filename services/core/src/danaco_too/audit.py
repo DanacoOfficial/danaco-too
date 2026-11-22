@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Dziennik audytowy: kto, co, kiedy, skutek — bez treści wiadomości.
 
 Tabela audit_log jest tylko do dopisywania (wyzwalacze), z łańcuchem skrótów liczonym w bazie. Do dziennika trafiają

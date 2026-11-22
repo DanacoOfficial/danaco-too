@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # apps/windows — Danaco Too na Windows (Tauri 2)
 
 Okno główne to **klient webowy `apps/web`** (te same ekrany: rozmowa ze strumieniem, kontekst, decyzje, wiadomości, pamięć,

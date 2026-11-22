@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Przybornik krawędzi: uchwyt przy krawędzi ekranu (tryb „schowany”), wysuwany po najechaniu kursorem albo skrótem
 // Ctrl+Alt+P do paska z szybkimi działaniami (Mów, Pomocnik, Okno, Ustawienia) i chowany po odejściu kursora.
 // Ustawienia: krawędź, monitor, rezerwacja miejsca (AppBar). Położenie, animację i AppBar prowadzi Rust (przybornik.rs).

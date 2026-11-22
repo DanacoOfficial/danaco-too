@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Budowa DOM bez innerHTML (lint AMO, brak wstrzyknięć): h('div', { class: 'x' }, 'tekst', dziecko).
 type Dziecko = Node | string | number | null | undefined | false;
 type Atrybuty = Record<string, string | number | boolean | null | undefined | ((z: Event) => void)>;

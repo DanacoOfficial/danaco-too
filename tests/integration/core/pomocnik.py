@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Wspólne narzędzia testów integracyjnych rdzenia: baza próbna, aplikacja z mockami, klient podpisujący żądania.
 
 Klaster PostgreSQL 18 z pgvector uruchamia `tests/run-integration.sh core` (gniazdo w katalogu tymczasowym, bez TCP)

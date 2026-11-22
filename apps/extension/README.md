@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # apps/extension — rozszerzenie przeglądarki Danaco Too
 
 Manifest V3 z jednego źródła dla **Chromium** (Chrome, Edge: `side_panel`, service worker) i **Firefoksa** (`sidebar_action`, skrypt tła, `gecko.id` `too@danaco-group.pl`). Rdzeń: `https://too.danaco-group.pl`.

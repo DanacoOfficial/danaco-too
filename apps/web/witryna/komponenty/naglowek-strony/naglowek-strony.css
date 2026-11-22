@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 /* Komponent naglowek-strony: przyklejony pasek z logo, nawigacją i przyciskiem „Otwórz”. */
 .naglowek-strony { position: sticky; top: 0; z-index: 40; background: var(--kolor-szklo); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); border-bottom: 1px solid var(--kolor-linia); }
 .naglowek-strony-wnetrze { display: flex; align-items: center; gap: var(--odstep-5); min-height: 68px; }

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Panel odłączony do osobnego okna (np. na drugim monitorze obok pracy): chrome.windows.create typu „popup” z tą samą
 // stroną panelu (panel.html?okno=1). Położenie i rozmiar okna są zapamiętywane w chrome.storage.local i przywracane
 // przy kolejnym odłączeniu — także na innym monitorze (współrzędne ekranu wirtualnego).

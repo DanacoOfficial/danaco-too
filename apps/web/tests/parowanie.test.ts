@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Komunikaty błędów rejestracji urządzenia (ekran „Pierwsze urządzenie”): limit prób 429 i kod błędny lub wygasły 403.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

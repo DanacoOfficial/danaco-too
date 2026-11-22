@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Adapter JMAP (RFC 8620/8621) do Stalwart: lista, odczyt, wątki, wysyłka.
 
 Jedno połączenie = jedna skrzynka (konto + hasło aplikacji). Transport httpx można podmienić (atrapa serwera

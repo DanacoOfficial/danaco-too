@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Wspólne wektory podpisów ADR-12 (contracts/fixtures/podpisy.json) względem funkcji rdzenia `danaco_too.auth`.
 
 Ten sam plik czyta klient webowy (apps/web/tests/wektory.test.ts); Rust i Kotlin dołączą później. Tekst do podpisu,

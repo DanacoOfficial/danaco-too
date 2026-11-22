@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Atrapa modelu: proces wypisujący strumień JSON zdarzeń (jeden obiekt na wiersz) jak klient Code CLI
 w trybie strumienia — bez żadnego wywołania modelu. Scenariusze pochodzą z pliku JSON.
 
