@@ -5,6 +5,8 @@
 </picture>
 </p>
 
+> **About.** Danaco Too: personal assistant of Danaco Official — Android, Windows, browser extension and core. Part of [Danaco Official](https://github.com/DanacoOfficial), owned by Danaco Holding Group sp. z o.o. The documentation below is written in Polish.
+
 # Danaco Too
 
 Osobisty asystent Danaco Official: aplikacje Android i Windows, rozszerzenie przeglądarki oraz rdzeń (API, WebSocket, polityka autonomii, pamięć, kolejka, dziennik audytowy).
