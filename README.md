@@ -1,3 +1,10 @@
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png">
+  <img src=".github/assets/banner.png" alt="Danaco Too" width="100%">
+</picture>
+</p>
+
 # Danaco Too
 
 Osobisty asystent Danaco Official: aplikacje Android i Windows, rozszerzenie przeglądarki oraz rdzeń (API, WebSocket, polityka autonomii, pamięć, kolejka, dziennik audytowy).
