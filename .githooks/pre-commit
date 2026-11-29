@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Hook pre-commit Danaco Too: kontrola sekretów + drabina szybka. Aktywacja: git config core.hooksPath .githooks
+# Hook pre-commit Danaco Too: kontrola sekretów przy każdej rewizji. Drabina
+# testów nie jest wymuszana — budowa i testy idą przy scaleniu gałęzi wydania
+# do main; ręcznie: DANACO_HOOK_FULL=1 git commit … albo bash tools/ladder.sh fast.
+# Aktywacja: git config core.hooksPath .githooks
 set -u
 KORZEN="$(git rev-parse --show-toplevel)"
 cd "$KORZEN" || exit 1
@@ -9,6 +12,7 @@ bash tools/secret-scan.sh || {
   exit 1
 }
 
+[ "${DANACO_HOOK_FULL:-0}" = 1 ] || exit 0
 bash tools/ladder.sh fast || {
   echo "pre-commit: odmowa — tools/ladder.sh fast zakończyło się błędem." >&2
   exit 1
