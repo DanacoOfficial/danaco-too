@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 /**
  * Wykonawca narzędzi modelu target=browser (decyzja „Model wykonuje działania”, punkty „Model ma narzędzia i sam je wywołuje”, „Wykonanie narzędzi” i „Poziom urządzeń”). Odbiera kopertę `device.action` ({actionId, tool, args}),
  * wykonuje narzędzie w aktywnej karcie/stronie i zwraca `device.action.result` ({actionId, ok, result/error}).

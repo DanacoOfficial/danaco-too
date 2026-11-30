@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 # Budowa wydania Androida: assembleRelease → zipalign → apksigner sign (keystore z sekretów) → apksigner verify.
 #   tools/release/build-android.sh
 # Wynik: <WYNIK>/<wersja>/danaco-too-<wersja>.apk + .manifest.json (+ .sha256). Wersja: contracts/version.json

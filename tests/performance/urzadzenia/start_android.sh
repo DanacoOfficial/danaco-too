@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 # P02/P03: start aplikacji Android — zimny (≤ 1,5 s) i ciepły (≤ 0,5 s), mediana z 10 przebiegów (`adb shell am start -W`, TotalTime).
 #   tests/performance/urzadzenia/start_android.sh zimny|cieply [pakiet] [aktywnosc]
 # Wymaga emulatora `android` (trend) albo telefonu referencyjnego (pomiar odbiorczy).

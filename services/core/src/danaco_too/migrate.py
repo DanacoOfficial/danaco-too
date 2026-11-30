@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Migracje SQL: python -m danaco_too.migrate up|status|down.
 
 Pliki databases/too/migrations/NNNN-opis.sql są idempotentne; ewidencja w schema_migrations (wersja + suma

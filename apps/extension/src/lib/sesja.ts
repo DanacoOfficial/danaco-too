@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Tożsamość urządzenia i klient rdzenia — ten sam kod co klient webowy (apps/web/src/core): podpisy Ed25519, trasy /api, kanał /ws.
 import { KlientRdzenia } from '../../../web/src/core/klient.ts';
 import { MagazynIndexedDb, type Magazyn, type Tozsamosc } from '../../../web/src/core/magazyn.ts';

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Dodawanie dostępu (ustalenie „„device_password” bez weryfikacji użytkownika (web, Windows)”): czysta przeglądarka nie składa potwierdzenia `device_password` po samym kliknięciu.
 import test from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Potwierdzenie działania krytycznego (docs/design/dostepy.md, rozdział „Potwierdzenie krytyczne (dodanie)”): kanoniczny JSON zgodny z rdzeniem (wektor z Pythona), podpis weryfikowalny kluczem publicznym.
 import test from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Czas do podpisów żądań: zegar urządzenia poprawiony o różnicę wobec rdzenia (nagłówek Date odpowiedzi).
 // Rdzeń odrzuca żądania ze znacznikiem czasu spoza okna ±120 s (E_UNAUTHORIZED), a zegary urządzeń bywają przesunięte
 // (zła strefa przy zegarze sprzętowym, maszyna bez NTP, telefon po uśpieniu) — bez korekty urządzenie nie mogłoby się zalogować.

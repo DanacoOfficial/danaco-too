@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Moduł „Dostępy” na prawdziwej bazie: API (lista, dodanie z potwierdzeniem, odwołanie, sprawdzenie), szyfrowanie w bazie,
 audyt bez wartości, broker, adapter poczty z sejfu, adapter wykonawczy — z atrapami JMAP i SSH."""
 

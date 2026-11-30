@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 //! Ustawienia lokalne aplikacji (adres rdzenia, przybornik krawędzi). Bez sekretów — tożsamość urządzenia jest w Menedżerze poświadczeń (`klucz.rs`).
 
 use crate::przybornik::UstawieniaPrzybornika;

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Strony pobierania Danaco Too: wersje, rozmiary i sumy SHA-256 z manifestu /releases/latest.json (podpisanego minisign).
 // Elementy: [data-plik="<przedrostek>"] — odnośnik do pliku, [data-sha="<przedrostek>"], [data-rozmiar], [data-wersja], #tabela-sum.
 // Bez JavaScriptu działają odnośniki statyczne (bieżąca wersja wpisana w HTML) i manifest pod /releases/latest.json.

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 # Publikacja witryny i klienta webowego Danaco Too: kopiuje dist/ (witryna w /, aplikacja w /app/, strony /pobierz/;
 # budowa: `npm run build` = vite build + tools/zbuduj-witryne.mjs) do katalogu serwowanego przez Caddy (data/www) z rsync --delete.
 #  - makiety/ (podgląd systemu projektowego) zostają nietknięte: nie są nadpisywane ani usuwane,

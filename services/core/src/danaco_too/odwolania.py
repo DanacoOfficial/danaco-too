@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Nasłuch odwołań urządzeń: `pg_notify('too_revoke', <deviceId>)` → zamknięcie strumieni WS/SSE w tym procesie.
 
 `DeviceService.revoke` zamyka strumienie tylko w procesie, który wykonał odwołanie. Odwołanie z konsoli administracyjnej

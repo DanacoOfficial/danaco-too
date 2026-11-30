@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Moduł „Dostępy”: sejf poświadczeń Danaco Official (menedżer haseł z automatycznym użyciem przez asystenta).
 
 Wartości sekretne są zapisane wyłącznie jako AES-256-GCM w kolumnie `credentials.encrypted_payload`; klucz leży poza

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Podmiana modułu apps/web/src/core/podpis.ts w aplikacji Windows (wtyczka `podmiana-modulow-web` w vite.config.ts).
 // Klucz Ed25519 nie żyje w WebCrypto webview, tylko w Rust: jest zapisany w Menedżerze poświadczeń Windows i nigdy nie
 // trafia do JavaScriptu. Interfejs dostaje nieprzezroczyste uchwyty zamiast CryptoKey, a podpis wykonuje polecenie

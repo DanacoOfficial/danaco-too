@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Nagrywanie wypowiedzi z mikrofonu (getUserMedia + MediaRecorder Opus) z wykrywaniem końca wypowiedzi (VAD po energii).
 // Wspólne dla panelu rozszerzenia i pomocnika aplikacji Windows (WebView2) — bez zależności od API rozszerzenia.
 import { DetektorCiszy, rms, wybierzFormat } from './glos-logika.ts';

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 # Budowa wydania klienta web (apps/web, Vite): ZIP zbudowanego katalogu dist + SHA-256 + manifest wytworu.
 #   tools/release/build-web.sh
 # Wynik: <WYNIK>/<wersja>/danaco-too-web-<wersja>.zip (+ .sha256, .manifest.json). Ta sama zawartość trafia na

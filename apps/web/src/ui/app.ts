@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Powłoka aplikacji: stan, kanał zdarzeń (WebSocket główny, SSE zapas), nawigacja i układ okna (wg makiet too-02, too-05, too-07).
 import type { ChatChunk, ChatEnd, ConversationInfo, Envelope, SystemSnapshot } from '@danaco-too/contract';
 import { BladRdzenia, KlientRdzenia, LicznikOdmowPodpisu, bladAutoryzacjiKanalu, reakcjaNaBlad } from '../core/klient.ts';

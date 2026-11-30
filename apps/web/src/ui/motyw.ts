@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Motyw: ciemny (domyślny, „premium”), jasny albo systemowy; zapis w localStorage. Atrybut data-theme na <html> (tokeny --too-*).
 const KLUCZ = 'too-motyw';
 const KLUCZ_TEKSTU = 'too-tekst';

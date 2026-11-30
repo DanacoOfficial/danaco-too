@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Zdarzenia telefonu z Androida (SMS, nieodebrane połączenia) → klasyfikacja → powiadomienie (decyzja „SMS: telefon jako jedyna bramka”).
 
 Treść SMS jest danymi: zapisujemy co najwyżej krótki fragment, a dla kodów jednorazowych nic. Powiadomienie nie zawiera treści.

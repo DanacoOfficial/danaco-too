@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Logika rozmowy głosowej bez zależności od przeglądarki (testy jednostkowe): wykrywanie końca wypowiedzi (VAD po energii),
 // wybór formatu nagrania i kodeka rdzenia, komunikaty błędów mikrofonu, przycięcie odpowiedzi do odczytu.
 // Kanał jak w kliencie Android i kontrakcie: voice.stt (POST /api/glos/rozpoznaj) i voice.tts (POST /api/glos/mow).

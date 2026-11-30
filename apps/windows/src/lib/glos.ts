@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Rozmowa głosowa w pomocniku (skrót Ctrl+Alt+M, przycisk „Mów” pomocnika i przybornika): nagranie w WebView2
 // (Nagrywarka wspólna z rozszerzeniem — getUserMedia, MediaRecorder Opus, VAD), rozpoznanie i synteza przez rdzeń tym samym
 // kanałem co Android i rozszerzenie: voice.stt (polecenie Rust `rdzen_glos_rozpoznaj` — podpis nad bajtami nagrania)

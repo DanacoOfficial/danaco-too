@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 /* Strony pobierania i instalacji Danaco Too (statyczne, poza klientem SPA). Wartości = tokeny Too, motyw ciemny
    (contracts/design-tokens.json); arkusz nie zmienia wyglądu aplikacji (src/styles). */
 @font-face { font-family: Inter; src: url('/fonty/inter.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }

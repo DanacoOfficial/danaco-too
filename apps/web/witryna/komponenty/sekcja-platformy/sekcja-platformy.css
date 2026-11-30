@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 /* Komponent sekcja-platformy: cztery karty platform ze zrzutem, opisem i przyciskami pobierania. */
 .sekcja-platformy-siatka { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--odstep-5); margin-top: var(--odstep-7); }
 .sekcja-platformy-karta { display: flex; flex-direction: column; border-radius: var(--promien-l); background: var(--kolor-pow); border: 1px solid var(--kolor-linia); overflow: hidden; }

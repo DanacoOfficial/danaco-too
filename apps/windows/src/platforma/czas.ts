@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Czas do podpisów żądań: zegar komputera poprawiony o różnicę wobec rdzenia (nagłówek Date odpowiedzi).
 // Rdzeń odrzuca żądania ze znacznikiem czasu spoza wąskiego okna, a zegar Windows bywa przesunięty
 // (zła strefa przy zegarze sprzętowym, maszyna bez NTP) — wtedy logowanie kończyłoby się E_UNAUTHORIZED.

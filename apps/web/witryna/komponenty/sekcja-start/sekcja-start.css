@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 /* Komponent sekcja-start: hero strony głównej — hasło, wartość, przyciski „Pobierz” i „Otwórz w przeglądarce”, scena ze zrzutami. */
 .sekcja-start { position: relative; overflow: hidden; padding: var(--odstep-8) 0 var(--odstep-9); background-color: var(--kolor-tlo);
   box-shadow: inset 320px 260px 300px -160px var(--kolor-blask-fiolet), inset -260px 200px 300px -170px var(--kolor-blask-turkus); }

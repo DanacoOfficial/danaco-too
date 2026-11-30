@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+-- https://github.com/DanacoOfficial | support@danaco-group.pl
 -- Powrót migracji 0014: przywraca poziomy autonomii z migracji 0006 (sprzed ADR-15).
 -- Uwaga: samoczynna wysyłka pozostaje usunięta w kodzie (mail.py) niezależnie od danych w tej tabeli.
 

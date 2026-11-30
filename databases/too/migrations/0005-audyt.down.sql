@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+-- https://github.com/DanacoOfficial | support@danaco-group.pl
 -- Powrót migracji 0005. Dziennik audytowy jest nienaruszalny: DROP TABLE wymaga właściciela bazy (wyzwalacze nie
 -- blokują DROP). Wykonywać tylko świadomie, po zarchiwizowaniu dziennika.
 DROP FUNCTION IF EXISTS audit_log_verify();

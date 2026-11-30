@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Eksport zestawu tekstów (src/tekst/pl.ts) do contracts/tekst-pl.json — wspólne źródło dla Androida, Windows i rozszerzenia.
 // Uruchomienie z katalogu apps/web: node tools/eksport-tekstow.ts   (sprawdzenie zgodności: node tools/eksport-tekstow.ts --sprawdz)
 import { readFileSync, writeFileSync } from 'node:fs';

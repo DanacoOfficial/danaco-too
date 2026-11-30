@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Historia rozmów: lista z rdzenia (GET /api/rozmowy), otwarcie wybranej rozmowy.
 import { t, TEKST } from '../tekst/pl.ts';
 import { czasWzgledny, esc, ikona, stanPusty, stanSzkieletu } from './html.ts';

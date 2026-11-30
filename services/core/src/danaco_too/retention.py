@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Retencja danych: python -m danaco_too.retention [--dry-run]  (nazwa modułu to kontrakt jednostki danaco-too-retention).
 
 Usuwa dane po upływie okresów z konfiguracji (klasy `retention_class`), czyści zużyte nonce i kody

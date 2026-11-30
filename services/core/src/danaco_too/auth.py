@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Uwierzytelnienie urządzeń (decyzja „Uwierzytelnienie urządzeń”): podpisy Ed25519 żądań, wyzwania WebSocket, kody rejestracji.
 
 Podpisywany tekst żądania (znaki nowego wiersza między polami, kodowanie UTF-8):

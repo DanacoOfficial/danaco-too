@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <resources>
     <string name="app_name">Danaco Too</string>
     <string name="dostepnosc_opis">Pozwala Too wykonywać Twoje polecenia w dowolnej aplikacji: klikać, wpisywać tekst i używać przycisków wstecz, ekran główny, ostatnie oraz powiadomienia. Too działa tylko na Twoje polecenie — nic nie robi samo.</string>

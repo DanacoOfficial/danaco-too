@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Danaco Too — karta systemu projektowego (rodzina Danaco Nexus)
 
 Podgląd na żywo: https://too.danaco-group.pl/makiety/too-00-system.html (przełącznik motywu w prawym górnym rogu; `?motyw=jasny` wymusza motyw jasny).

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Centrum zdarzeń: numerowanie (seq), bufor wznowienia i rozgłaszanie do subskrybentów WS/SSE (decyzja „Kanał: WebSocket + SSE/HTTP”).
 
 Jeden licznik `seq` dla całego rdzenia (jedno urządzenie osobiste, jeden proces). Licznik startuje od czasu

@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 /* Witryna Danaco Too — układ: kontener, rytm sekcji, nagłówki sekcji, przyciski, odnośnik „przejdź do treści”. */
 .uklad-kontener { width: 100%; max-width: var(--szerokosc); margin: 0 auto; padding: 0 var(--odstep-5); }
 .uklad-sekcja { padding: var(--odstep-9) 0; border-top: 1px solid var(--kolor-linia); }

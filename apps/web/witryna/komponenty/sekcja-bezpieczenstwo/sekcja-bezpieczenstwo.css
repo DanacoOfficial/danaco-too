@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 /* Komponent sekcja-bezpieczenstwo: hasło sekcji i cztery zasady (klucze, szyfrowanie, audyt, podpisy wydań). */
 .sekcja-bezpieczenstwo-siatka { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: var(--odstep-7); align-items: start; }
 .sekcja-bezpieczenstwo-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--odstep-3); }
