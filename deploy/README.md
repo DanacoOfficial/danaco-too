@@ -41,7 +41,12 @@ danaco-release status                        # wskaźniki etapów i commity wyda
 | `READERS_<element>` | konta z odczytem wydania przez ACL (Caddy dla `web` i `design`) |
 | `UNITS_<element>_<etap>` | jednostki systemd restartowane po zmianie wskaźnika etapu |
 | `HEALTH_<element>_<etap>` | adres kontroli; odpowiedź 2xx w ciągu 60 s, połączenie z lokalnym serwerem |
-| `KEEP_RELEASES` | liczba zachowywanych wydań elementu (`danaco-release prune`) |
 
 Przepis jest czytany z wydawanego commita i kopiowany do wydania (`.release/release.conf`), więc promocja i
 cofnięcie używają przepisu tego wydania, a nie bieżącego stanu repozytorium.
+
+## Retencja
+Jedna dla wszystkich projektów (standard katalogów danaco-config, rozdz. 8), bez klucza w przepisie; `danaco-release`
+stosuje ją samoczynnie po `build` i `promote`, ręcznie `sudo danaco-release prune <element> [--dry-run]`. Zostają
+3 najnowsze wydania elementu; gdy żadne z nich nie jest starsze niż 7 dni, zostaje też najnowsze wydanie starsze niż
+7 dni; wydania wskazywane przez `current` i `previous` zostają zawsze; reszta idzie do kosza serwera.
