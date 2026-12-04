@@ -4,7 +4,7 @@
 // Czyta contracts/design-tokens.json (format W3C DTCG, prefiks wyjścia --too-*) i emituje:
 //   packages/typescript/design-tokens/dist/too.css   (zmienne CSS: jasny :root, ciemny [data-theme=dark])
 //   packages/kotlin/design-tokens/Theme.kt           (TooColors, TooLight/TooDark, stałe typografii, odstępy, ruch)
-//   apps/web/src/styles/too.css, apps/windows/src/wyglad/tokeny.css   (kopie dist/too.css; rozszerzenie bierze tokeny przez
+//   apps/web/src/styles/too.css, apps/windows/src/appearance/tokens.css   (kopie dist/too.css; rozszerzenie bierze tokeny przez
 //                                                                      apps/extension/scripts/sync-tokens.mjs z dist/too.css)
 // CSS dotyczy klientów komputerowych (Windows, rozszerzenie), więc rozmiary tekstu pochodzą z
 // $extensions.too.platform.komputer; Kotlin używa rozmiarów telefonu (sp). --root: katalog wyjściowy (test świeżości).
@@ -197,7 +197,7 @@ mkdirSync(dirname(plikKotlin), { recursive: true });
 const css = wygenerujCss();
 writeFileSync(plikCss, css, 'utf8');
 // Kopie CSS klientów (ustalenie „Kopie tokenów nieświeże i niesprawdzane”): identyczne z dist/too.css, więc test świeżości obejmuje je pełnym diffem.
-const kopieCss = [join('apps', 'web', 'src', 'styles', 'too.css'), join('apps', 'windows', 'src', 'wyglad', 'tokeny.css')];
+const kopieCss = [join('apps', 'web', 'src', 'styles', 'too.css'), join('apps', 'windows', 'src', 'appearance', 'tokens.css')];
 for (const kopia of kopieCss) {
   const plik = join(wyjscie, kopia);
   mkdirSync(dirname(plik), { recursive: true });

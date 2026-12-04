@@ -11,17 +11,17 @@ powiadomienia systemowe, autostart, pomocnik przy kursorze i przybornik krawędz
 | Element | Gdzie |
 |---|---|
 | wejście okna głównego (składa klienta webowego z platformą) | `src/main.ts`, `index.html` |
-| tokeny wyglądu — **jeden plik do podmiany** | `src/wyglad/tokeny.css` (kopia `apps/web/src/styles/too.css`), `tools/podmien-tokeny.sh` |
-| belka okna bez ramy (przeciąganie, minimalizuj / maksymalizuj / zamknij do zasobnika) | `src/platforma/okno.ts`, `src/wyglad/okno.css` |
-| podpis Ed25519 przez Rust (podmiana `apps/web/src/core/signature.ts`) | `src/platforma/podpis.ts`, `src-tauri/src/podpis.rs` (`dozwolony_tekst`) |
-| magazyn tożsamości (zamiast IndexedDB) | `src/platforma/magazyn.ts`, `src-tauri/src/klucz.rs` |
-| rejestracja jako `windows` (poziom `full`), ekran logowania komputera | `src/platforma/klient.ts`, `src/platforma/ekran-parowanie.ts` |
-| HTTP do rdzenia przez Rust (plugin `http`, zakres tylko `too.danaco-group.pl`, strumień SSE) | `src/platforma/natywny.ts`, `src-tauri/capabilities/rdzen-http.json` |
-| zasobnik, skróty, autostart, powiadomienia, pomocnik, przybornik | `src-tauri/src/lib.rs`, `src/pomocnik.ts`, `src/przybornik.ts` |
+| tokeny wyglądu — **jeden plik do podmiany** | `src/appearance/tokens.css` (kopia `apps/web/src/styles/too.css`), `tools/sync-tokens.sh` |
+| belka okna bez ramy (przeciąganie, minimalizuj / maksymalizuj / zamknij do zasobnika) | `src/platform/window.ts`, `src/appearance/window.css` |
+| podpis Ed25519 przez Rust (podmiana `apps/web/src/core/signature.ts`) | `src/platform/signature.ts`, `src-tauri/src/signature.rs` (`dozwolony_tekst`) |
+| magazyn tożsamości (zamiast IndexedDB) | `src/platform/storage.ts`, `src-tauri/src/key.rs` |
+| rejestracja jako `windows` (poziom `full`), ekran logowania komputera | `src/platform/client.ts`, `src/platform/screen-pairing.ts` |
+| HTTP do rdzenia przez Rust (plugin `http`, zakres tylko `too.danaco-group.pl`, strumień SSE) | `src/platform/native.ts`, `src-tauri/capabilities/core-http.json` |
+| zasobnik, skróty, autostart, powiadomienia, pomocnik, przybornik | `src-tauri/src/lib.rs`, `src/assistant.ts`, `src/toolbox.ts` |
 
 Podmianę dwóch modułów klienta webowego (podpis, ekran parowania) robi wtyczka `podmiana-modulow-web` w `vite.config.ts`
 — wyłącznie dla importów z `apps/web/src`, więc kod `apps/web` zostaje nietknięty i zmiany z gałęzi klienta webowego
-przechodzą do aplikacji same (komponenty `zestaw.css` i układ `aplikacja.css` są importowane wprost z `apps/web`).
+przechodzą do aplikacji same (komponenty `kit.css` i układ `application.css` są importowane wprost z `apps/web`).
 
 ## Logowanie i klucz
 
@@ -49,15 +49,15 @@ Pomocnik przy kursorze ma własny klient WS; gdy strumień nie dochodzi, odczytu
   start w zasobniku, tylko bieżący użytkownik), Wstrzymaj skróty globalne, Ustawienia, Wyłącz awaryjnie.
 - Skróty: **Ctrl+Alt+Spacja** — pokaż / schowaj okno; **Ctrl+Spacja** — pomocnik przy kursorze z zaznaczonym tekstem;
   **Ctrl+Alt+M** — rozmowa głosowa (pomocnik od razu słucha); **Ctrl+Alt+P** — przybornik krawędzi (włącz / wysuń / schowaj).
-- Rozmowa głosowa (`src/lib/glos.ts`, nagrywarka wspólna z rozszerzeniem): nagranie WebM/Opus w WebView2 (zgoda WebView2 na
+- Rozmowa głosowa (`src/lib/voice.ts`, nagrywarka wspólna z rozszerzeniem): nagranie WebM/Opus w WebView2 (zgoda WebView2 na
   mikrofon udzielana w Rust wyłącznie stronom aplikacji `tauri.localhost`; ustawienia prywatności Windows obowiązują), koniec
   wypowiedzi po ciszy, rozpoznanie `POST /api/glos/rozpoznaj` (polecenie `rdzen_glos_rozpoznaj`, podpis nad bajtami nagrania),
   odpowiedź w pomocniku i odczyt `POST /api/glos/mow`; zaznaczony tekst trafia do polecenia jako dane.
-- Przybornik krawędzi (`src-tauri/src/przybornik.rs`, `src/przybornik.ts`): uchwyt 6 px przy krawędzi, wysuwany z animacją
+- Przybornik krawędzi (`src-tauri/src/toolbox.rs`, `src/toolbox.ts`): uchwyt 6 px przy krawędzi, wysuwany z animacją
   po najechaniu kursorem albo skrótem, chowany po odejściu kursora; ustawienia: krawędź (lewa, prawa, górna, dolna),
   monitor, „Rezerwuj miejsce przy krawędzi” — AppBar przez `SHAppBarMessage` (obszar roboczy zmniejszony, pasek zawsze
   wysunięty). Ustawienia w `ustawienia.json` (`przybornik`).
-- Windows Hello (`klucz.rs`, `ZgodaWindows`): utworzenie i usunięcie klucza urządzenia wymagają potwierdzenia
+- Windows Hello (`key.rs`, `ZgodaWindows`): utworzenie i usunięcie klucza urządzenia wymagają potwierdzenia
   `UserConsentVerifier` (dialog przypięty do okna aplikacji); bez skonfigurowanego Hello — systemowe okno Tak/Nie z jawnym
   komunikatem, że Hello jest niedostępne. Sposób potwierdzenia w `stan_urzadzenia.zgoda` i w dzienniku.
 - Pierwsze uruchomienie (ekran parowania): opcjonalnie autostart i przybornik krawędzi, stosowane po udanym parowaniu.

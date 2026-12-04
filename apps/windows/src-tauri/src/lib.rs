@@ -9,17 +9,17 @@
 
 pub mod autostart;
 pub mod contract;
-pub mod klucz;
-pub mod podpis;
-pub mod przybornik;
-pub mod rdzen;
-pub mod systemowe;
-pub mod teksty;
-pub mod ustawienia;
-pub mod wykonawca;
+pub mod key;
+pub mod signature;
+pub mod toolbox;
+pub mod core_client;
+pub mod system;
+pub mod texts;
+pub mod settings;
+pub mod executor;
 
-use klucz::{SkladKlucza, TozsamoscPubliczna, Zgoda};
-use przybornik::{Krawedz, Prostokat, Tryb};
+use key::{SkladKlucza, TozsamoscPubliczna, Zgoda};
+use toolbox::{Krawedz, Prostokat, Tryb};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
@@ -30,7 +30,7 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl, We
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
-use ustawienia::Ustawienia;
+use settings::Ustawienia;
 
 pub struct Stan {
     sklad: SkladKlucza,
@@ -145,7 +145,7 @@ fn przechwyc_zaznaczenie(app: &AppHandle) -> String {
     if przed.is_some() {
         let _ = app.clipboard().write_text(String::new());
     }
-    systemowe::wyslij_kopiuj();
+    system::wyslij_kopiuj();
     std::thread::sleep(std::time::Duration::from_millis(180));
     let tekst = app.clipboard().read_text().unwrap_or_default();
     if let Some(p) = przed {
@@ -155,7 +155,7 @@ fn przechwyc_zaznaczenie(app: &AppHandle) -> String {
 }
 
 /// Mikrofon w oknach aplikacji: WebView2 pyta o zgodę osobnym oknem; dla stron aplikacji (dokładnie https/http://tauri.localhost,
-/// `ustawienia::origin_aplikacji`) zgoda jest udzielana od razu — nagrywanie startuje wyłącznie na wyraźne działanie (przycisk albo skrót), a ustawienia prywatności
+/// `settings::origin_aplikacji`) zgoda jest udzielana od razu — nagrywanie startuje wyłącznie na wyraźne działanie (przycisk albo skrót), a ustawienia prywatności
 /// Windows („Zezwalaj aplikacjom klasycznym na dostęp do mikrofonu”) nadal obowiązują.
 #[cfg(windows)]
 fn zezwol_na_mikrofon(app: &AppHandle, okno: &tauri::WebviewWindow) {
@@ -177,7 +177,7 @@ fn zezwol_na_mikrofon(app: &AppHandle, okno: &tauri::WebviewWindow) {
                         let mut adres = windows::core::PWSTR::null();
                         a.Uri(&mut adres)?;
                         let adres = webview2_com::take_pwstr(adres);
-                        if rodzaj == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE && ustawienia::origin_aplikacji(&adres) {
+                        if rodzaj == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE && settings::origin_aplikacji(&adres) {
                             a.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW)?;
                         }
                     }
@@ -215,10 +215,10 @@ fn pokaz_pomocnika_z(app: &AppHandle, glos: bool) {
     let tekst = przechwyc_zaznaczenie(app);
     *stan.zaznaczenie.lock().unwrap() = tekst.clone();
     stan.glos_oczekuje.store(glos, Ordering::SeqCst);
-    let (x, y) = systemowe::polozenie_kursora();
+    let (x, y) = system::polozenie_kursora();
     let okno = match app.get_webview_window("pomocnik") {
         Some(o) => o,
-        None => match okno_pomocnicze(app, "pomocnik", "pomocnik.html")
+        None => match okno_pomocnicze(app, "pomocnik", "assistant.html")
             .title("Danaco Too — pomocnik")
             .inner_size(360.0, 340.0)
             .decorations(false)
@@ -238,7 +238,7 @@ fn pokaz_pomocnika_z(app: &AppHandle, glos: bool) {
     let (mut px, mut py) = (x + 12, y + 16);
     if let (Ok(Some(m)), Ok(rozmiar)) = (app.monitor_from_point(x as f64, y as f64), okno.outer_size()) {
         let (mp, mr) = (m.position(), m.size());
-        (px, py) = systemowe::dopasuj_do_monitora(
+        (px, py) = system::dopasuj_do_monitora(
             (px, py),
             (rozmiar.width as i32, rozmiar.height as i32),
             (mp.x, mp.y, mr.width as i32, mr.height as i32),
@@ -272,7 +272,7 @@ fn dziennik(app: &AppHandle, wiersz: &str) {
     }
     let wiersz: String = wiersz.chars().filter(|c| *c != '\n' && *c != '\r').take(LIMIT_WIERSZA_DZIENNIKA).collect();
     if let Ok(mut p) = std::fs::OpenOptions::new().create(true).append(true).open(&plik) {
-        let _ = writeln!(p, "{} {wiersz}", podpis::czas_unix());
+        let _ = writeln!(p, "{} {wiersz}", signature::czas_unix());
     }
 }
 
@@ -308,7 +308,7 @@ fn opis_monitorow(app: &AppHandle) -> Vec<OpisMonitora> {
             let nazwa = m.name().cloned().unwrap_or_else(|| format!("monitor-{}", i + 1));
             let n = (i + 1).to_string();
             let klucz = if glowny.as_deref() == Some(nazwa.as_str()) { "monitorGlowny" } else { "monitorNumer" };
-            OpisMonitora { etykieta: teksty::szablon(&["funkcjeUrzadzen", "przybornik", klucz], &[("n", &n)]), nazwa }
+            OpisMonitora { etykieta: texts::szablon(&["funkcjeUrzadzen", "przybornik", klucz], &[("n", &n)]), nazwa }
         })
         .collect()
 }
@@ -340,8 +340,8 @@ fn okno_przybornika(app: &AppHandle) -> Option<tauri::WebviewWindow> {
     if let Some(o) = app.get_webview_window("przybornik") {
         return Some(o);
     }
-    match okno_pomocnicze(app, "przybornik", "przybornik.html")
-        .title(teksty::tekst(&["funkcjeUrzadzen", "przybornik", "nazwa"]))
+    match okno_pomocnicze(app, "przybornik", "toolbox.html")
+        .title(texts::tekst(&["funkcjeUrzadzen", "przybornik", "nazwa"]))
         .inner_size(6.0, 120.0)
         .decorations(false)
         .always_on_top(true)
@@ -391,14 +391,14 @@ fn uloz_przybornik(app: &AppHandle, tryb: Tryb) {
     // Rezerwacja miejsca: pasek zawsze wysunięty, zarejestrowany jako AppBar na całej długości krawędzi.
     let tryb = if u.rezerwuj && tryb == Tryb::Schowany { Tryb::Wysuniety } else { tryb };
     #[allow(unused_mut)] // zmieniane tylko przy AppBar (Windows)
-    let mut cel = przybornik::prostokat(u.krawedz, obszar, tryb, skala);
+    let mut cel = toolbox::prostokat(u.krawedz, obszar, tryb, skala);
     #[cfg(windows)]
     {
         let h = hwnd(&okno);
         if u.rezerwuj && tryb == Tryb::Wysuniety && h != 0 {
             let caly = Prostokat { x: m.position().x, y: m.position().y, w: m.size().width as i32, h: m.size().height as i32 };
             let grubosc = if u.krawedz.pionowa() { cel.w } else { cel.h };
-            match przybornik::appbar::zarejestruj(h, u.krawedz, caly, grubosc) {
+            match toolbox::appbar::zarejestruj(h, u.krawedz, caly, grubosc) {
                 Ok(p) => {
                     stan.appbar.store(true, Ordering::SeqCst);
                     // pasek na rezerwacji: grubość z AppBar, długość wyśrodkowana jak zwykle
@@ -408,7 +408,7 @@ fn uloz_przybornik(app: &AppHandle, tryb: Tryb) {
                 Err(e) => dziennik(app, &format!("przybornik: AppBar niedostępny ({e}) — okno na wierzchu")),
             }
         } else if !u.rezerwuj && stan.appbar.swap(false, Ordering::SeqCst) {
-            przybornik::appbar::usun(h);
+            toolbox::appbar::usun(h);
             dziennik(app, "przybornik: AppBar zwolniony");
         }
     }
@@ -418,7 +418,7 @@ fn uloz_przybornik(app: &AppHandle, tryb: Tryb) {
     let widoczne = okno.is_visible().unwrap_or(false);
     match prostokat_okna(&okno).filter(|_| widoczne) {
         Some(od) if od != cel => {
-            for k in przybornik::klatki(od, cel, 8) {
+            for k in toolbox::klatki(od, cel, 8) {
                 if stan.animacja_przybornika.load(Ordering::SeqCst) != numer {
                     return; // nowsze polecenie przejęło przybornik
                 }
@@ -443,7 +443,7 @@ fn zamknij_przybornik(app: &AppHandle) {
     if let Some(o) = app.get_webview_window("przybornik") {
         #[cfg(windows)]
         if stan.appbar.swap(false, Ordering::SeqCst) {
-            przybornik::appbar::usun(hwnd(&o));
+            toolbox::appbar::usun(hwnd(&o));
         }
         let _ = o.close();
     }
@@ -451,12 +451,12 @@ fn zamknij_przybornik(app: &AppHandle) {
 }
 
 /// Zmienia ustawienia przybornika, zapisuje je i układa (albo zamyka) okno.
-fn zmien_przybornik(app: &AppHandle, zmiana: impl FnOnce(&mut przybornik::UstawieniaPrzybornika)) -> Result<(), String> {
+fn zmien_przybornik(app: &AppHandle, zmiana: impl FnOnce(&mut toolbox::UstawieniaPrzybornika)) -> Result<(), String> {
     let stan = app.state::<Arc<Stan>>();
     let wlaczony = {
         let mut u = stan.ustawienia.lock().unwrap();
         zmiana(&mut u.przybornik);
-        ustawienia::zapisz(&stan.sciezka_ustawien, &u)?;
+        settings::zapisz(&stan.sciezka_ustawien, &u)?;
         u.przybornik.wlaczony
     };
     if let Some(p) = stan.pozycja_przybornika.lock().unwrap().as_ref() {
@@ -549,10 +549,10 @@ async fn klucz_utworz(app: AppHandle, stan: Wspolny<'_>) -> Result<String, Strin
     let stan = Arc::clone(&stan);
     tauri::async_runtime::spawn_blocking(move || {
         if !stan.sklad.istnieje() {
-            let zgoda = stan.zgoda.potwierdz(&teksty::tekst(&["funkcjeUrzadzen", "hello", "utworzenie"]));
+            let zgoda = stan.zgoda.potwierdz(&texts::tekst(&["funkcjeUrzadzen", "hello", "utworzenie"]));
             dziennik(&app, &format!("zgoda ({}): utworzenie klucza {}", stan.zgoda.nazwa(), if zgoda { "potwierdzone" } else { "odrzucone" }));
             if !zgoda {
-                return Err(teksty::tekst(&["funkcjeUrzadzen", "hello", "odmowa"]));
+                return Err(texts::tekst(&["funkcjeUrzadzen", "hello", "odmowa"]));
             }
         }
         stan.sklad.publiczny_b64()
@@ -589,10 +589,10 @@ async fn tozsamosc_zapisz(
         // Zmiana wrażliwa: jest już deviceId i nowa wartość jest inna (podmiana) albo None (wyczyszczenie).
         let zmiana_wrazliwa = matches!(&obecny, Some(o) if Some(o) != device_id.as_ref());
         if zmiana_wrazliwa {
-            let zgoda = stan.zgoda.potwierdz(&teksty::tekst(&["funkcjeUrzadzen", "hello", "potwierdzenie"]));
+            let zgoda = stan.zgoda.potwierdz(&texts::tekst(&["funkcjeUrzadzen", "hello", "potwierdzenie"]));
             dziennik(&app, &format!("zgoda ({}): zmiana tożsamości urządzenia {}", stan.zgoda.nazwa(), if zgoda { "potwierdzona" } else { "odrzucona" }));
             if !zgoda {
-                return Err(teksty::tekst(&["funkcjeUrzadzen", "hello", "odmowa"]));
+                return Err(texts::tekst(&["funkcjeUrzadzen", "hello", "odmowa"]));
             }
         }
         stan.sklad.ustaw_urzadzenie(device_id, nazwa, poziom)
@@ -606,10 +606,10 @@ async fn tozsamosc_zapisz(
 async fn tozsamosc_usun(app: AppHandle, stan: Wspolny<'_>) -> Result<(), String> {
     let stan = Arc::clone(&stan);
     tauri::async_runtime::spawn_blocking(move || {
-        let zgoda = stan.zgoda.potwierdz(&teksty::tekst(&["funkcjeUrzadzen", "hello", "usuniecie"]));
+        let zgoda = stan.zgoda.potwierdz(&texts::tekst(&["funkcjeUrzadzen", "hello", "usuniecie"]));
         dziennik(&app, &format!("zgoda ({}): usunięcie klucza {}", stan.zgoda.nazwa(), if zgoda { "potwierdzone" } else { "odrzucone" }));
         if !zgoda {
-            return Err(teksty::tekst(&["funkcjeUrzadzen", "hello", "odmowa"]));
+            return Err(texts::tekst(&["funkcjeUrzadzen", "hello", "odmowa"]));
         }
         stan.sklad.usun()
     })
@@ -627,9 +627,9 @@ async fn tozsamosc_uniewaznij(app: AppHandle, stan: Wspolny<'_>) -> Result<(), S
     tauri::async_runtime::spawn_blocking(move || {
         let adres = stan.ustawienia.lock().unwrap().core_url.clone();
         let id = stan.sklad.device_id().ok_or("Urządzenie nie jest sparowane z rdzeniem")?;
-        let czas = podpis::czas_unix().saturating_add_signed(stan.przesuniecie_zegara.load(Ordering::Relaxed));
-        let o = rdzen::zadanie(&adres, "GET", "/api/stan", None, &stan.sklad, &id, czas)?;
-        if !podpis::odpowiedz_oznacza_odwolanie(o.status, &o.body) {
+        let czas = signature::czas_unix().saturating_add_signed(stan.przesuniecie_zegara.load(Ordering::Relaxed));
+        let o = core_client::zadanie(&adres, "GET", "/api/stan", None, &stan.sklad, &id, czas)?;
+        if !signature::odpowiedz_oznacza_odwolanie(o.status, &o.body) {
             return Err("Rdzeń nie potwierdza odwołania tego urządzenia".into());
         }
         dziennik(&app, "tożsamość: usunięta po odwołaniu urządzenia przez rdzeń");
@@ -643,7 +643,7 @@ async fn tozsamosc_uniewaznij(app: AppHandle, stan: Wspolny<'_>) -> Result<(), S
 /// i wyzwanie WebSocket. Potwierdzenia działań krytycznych podpisuje wyłącznie `podpisz_potwierdzenie` (po zgodzie Hello).
 #[tauri::command]
 fn podpisz_tekst(stan: Wspolny<'_>, tekst: String) -> Result<String, String> {
-    if !podpis::dozwolony_tekst(&tekst) {
+    if !signature::dozwolony_tekst(&tekst) {
         return Err("Ten tekst nie jest komunikatem protokołu Danaco Too".into());
     }
     stan.sklad.podpisz(tekst.as_bytes())
@@ -654,18 +654,18 @@ fn podpisz_tekst(stan: Wspolny<'_>, tekst: String) -> Result<String, String> {
 /// `DANACO-TOO-CONFIRM-V1` i dopiero wtedy podpisuje kluczem urządzenia. Interfejs dostaje gotowe pole `confirmation`,
 /// ale nie może podpisać potwierdzenia bez weryfikacji ani wskazać innej metody czy innego deviceId.
 #[tauri::command]
-async fn podpisz_potwierdzenie(app: AppHandle, stan: Wspolny<'_>, akcja: String, cialo: serde_json::Value) -> Result<podpis::Potwierdzenie, String> {
-    if !podpis::akcja_poprawna(&akcja) {
+async fn podpisz_potwierdzenie(app: AppHandle, stan: Wspolny<'_>, akcja: String, cialo: serde_json::Value) -> Result<signature::Potwierdzenie, String> {
+    if !signature::akcja_poprawna(&akcja) {
         return Err("Nieprawidłowa nazwa działania do potwierdzenia".into());
     }
-    let skrot = podpis::skrot_ciala_potwierdzenia(&cialo)?;
+    let skrot = signature::skrot_ciala_potwierdzenia(&cialo)?;
     let id = stan.sklad.device_id().ok_or("Urządzenie nie jest sparowane z rdzeniem")?;
     // Podsumowanie ciała (bez pól wrażliwych) liczymy, nim przejdziemy do wątku blokującego — żeby okno zgody pokazało,
     // JAKIE działanie i na jakich danych właściciel potwierdza (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Potwierdzenia”), a nie tylko ogólny komunikat.
-    let podsumowanie = podpis::podsumowanie_ciala(&cialo);
+    let podsumowanie = signature::podsumowanie_ciala(&cialo);
     let stan = Arc::clone(&stan);
     tauri::async_runtime::spawn_blocking(move || {
-        let powod_bazowy = teksty::tekst(&["funkcjeUrzadzen", "hello", if akcja == "access.add" { "potwierdzenieDostepu" } else { "potwierdzenie" }]);
+        let powod_bazowy = texts::tekst(&["funkcjeUrzadzen", "hello", if akcja == "access.add" { "potwierdzenieDostepu" } else { "potwierdzenie" }]);
         let powod = if podsumowanie.is_empty() {
             format!("{powod_bazowy}\n\n[{akcja}]")
         } else {
@@ -674,12 +674,12 @@ async fn podpisz_potwierdzenie(app: AppHandle, stan: Wspolny<'_>, akcja: String,
         let zgoda = stan.zgoda.potwierdz(&powod);
         dziennik(&app, &format!("zgoda ({}): potwierdzenie działania {akcja} {}", stan.zgoda.nazwa(), if zgoda { "potwierdzone" } else { "odrzucone" }));
         if !zgoda {
-            return Err(teksty::tekst(&["funkcjeUrzadzen", "hello", "odmowa"]));
+            return Err(texts::tekst(&["funkcjeUrzadzen", "hello", "odmowa"]));
         }
-        let metoda = podpis::metoda_potwierdzenia(stan.zgoda.nazwa());
-        let czas = podpis::czas_unix().saturating_add_signed(stan.przesuniecie_zegara.load(Ordering::Relaxed));
-        let signature = stan.sklad.podpisz(&podpis::tekst_potwierdzenia(&id, &akcja, &skrot, czas))?;
-        Ok(podpis::Potwierdzenie { method: metoda, signed_at: czas, signature })
+        let metoda = signature::metoda_potwierdzenia(stan.zgoda.nazwa());
+        let czas = signature::czas_unix().saturating_add_signed(stan.przesuniecie_zegara.load(Ordering::Relaxed));
+        let signature = stan.sklad.podpisz(&signature::tekst_potwierdzenia(&id, &akcja, &skrot, czas))?;
+        Ok(signature::Potwierdzenie { method: metoda, signed_at: czas, signature })
     })
     .await
     .map_err(|e| e.to_string())?
@@ -698,8 +698,8 @@ async fn rdzen_zadanie(stan: Wspolny<'_>, metoda: String, cel: String, cialo: Op
     tauri::async_runtime::spawn_blocking(move || {
         let adres = stan.ustawienia.lock().unwrap().core_url.clone();
         let id = stan.sklad.device_id().ok_or("Urządzenie nie jest sparowane z rdzeniem")?;
-        let czas = podpis::czas_unix().saturating_add_signed(stan.przesuniecie_zegara.load(Ordering::Relaxed));
-        let o = rdzen::zadanie(&adres, &metoda, &cel, cialo.as_deref(), &stan.sklad, &id, czas)?;
+        let czas = signature::czas_unix().saturating_add_signed(stan.przesuniecie_zegara.load(Ordering::Relaxed));
+        let o = core_client::zadanie(&adres, &metoda, &cel, cialo.as_deref(), &stan.sklad, &id, czas)?;
         Ok(WynikHttp { status: o.status, body: o.body })
     })
     .await
@@ -711,7 +711,7 @@ async fn rdzen_zadanie(stan: Wspolny<'_>, metoda: String, cel: String, cialo: Op
 #[tauri::command]
 async fn rdzen_glos_rozpoznaj(stan: Wspolny<'_>, mime: String, audio: String) -> Result<WynikHttp, String> {
     use base64::{engine::general_purpose::STANDARD, Engine};
-    let typ = rdzen::typ_nagrania(&mime)?;
+    let typ = core_client::typ_nagrania(&mime)?;
     let bajty = STANDARD.decode(audio.as_bytes()).map_err(|_| "Nagranie nie jest poprawnym Base64".to_string())?;
     if bajty.is_empty() || bajty.len() > 10 * 1024 * 1024 {
         return Err("Nagranie jest puste albo większe niż 10 MB".into());
@@ -721,9 +721,9 @@ async fn rdzen_glos_rozpoznaj(stan: Wspolny<'_>, mime: String, audio: String) ->
     tauri::async_runtime::spawn_blocking(move || {
         let adres = stan.ustawienia.lock().unwrap().core_url.clone();
         let id = stan.sklad.device_id().ok_or("Urządzenie nie jest sparowane z rdzeniem")?;
-        let czas = podpis::czas_unix().saturating_add_signed(stan.przesuniecie_zegara.load(Ordering::Relaxed));
+        let czas = signature::czas_unix().saturating_add_signed(stan.przesuniecie_zegara.load(Ordering::Relaxed));
         let cel = format!("/api/glos/rozpoznaj?kodek={kodek}&czestotliwosc=48000");
-        let o = rdzen::zadanie_bajtowe(&adres, "POST", &cel, Some(&bajty), typ, &stan.sklad, &id, czas)?;
+        let o = core_client::zadanie_bajtowe(&adres, "POST", &cel, Some(&bajty), typ, &stan.sklad, &id, czas)?;
         Ok(WynikHttp { status: o.status, body: o.body })
     })
     .await
@@ -734,7 +734,7 @@ async fn rdzen_glos_rozpoznaj(stan: Wspolny<'_>, mime: String, audio: String) ->
 #[tauri::command]
 fn rdzen_podpisz_wyzwanie(stan: Wspolny<'_>, nonce: String) -> Result<(String, String), String> {
     let id = stan.sklad.device_id().ok_or("Urządzenie nie jest sparowane")?;
-    let podpis = stan.sklad.podpisz(&podpis::tekst_wyzwania(&nonce, &id))?;
+    let podpis = stan.sklad.podpisz(&signature::tekst_wyzwania(&nonce, &id))?;
     Ok((id, podpis))
 }
 
@@ -864,7 +864,7 @@ async fn urzadzenie_wykonaj(app: AppHandle, stan: Wspolny<'_>, tool: String, arg
     }
     let app_do_dziennika = app.clone();
     let wynik = tauri::async_runtime::spawn_blocking(move || {
-        wykonawca::dyspozytor(
+        executor::dyspozytor(
             &tool,
             &args,
             || app.clipboard().read_text().map(Some).map_err(|e| e.to_string()),
@@ -917,12 +917,12 @@ pub fn run() {
             let katalog = app.path().app_data_dir()?;
             let sciezka_ustawien = katalog.join("ustawienia.json");
             let stan = Arc::new(Stan {
-                sklad: SkladKlucza::nowy(klucz::domyslny_magazyn()),
-                ustawienia: Mutex::new(ustawienia::wczytaj(&sciezka_ustawien)),
+                sklad: SkladKlucza::nowy(key::domyslny_magazyn()),
+                ustawienia: Mutex::new(settings::wczytaj(&sciezka_ustawien)),
                 sciezka_ustawien,
                 zaznaczenie: Mutex::new(String::new()),
                 glos_oczekuje: AtomicBool::new(false),
-                zgoda: klucz::domyslna_zgoda(),
+                zgoda: key::domyslna_zgoda(),
                 skrot_wstrzymany: AtomicBool::new(false),
                 przesuniecie_zegara: AtomicI64::new(0),
                 pozycja_autostartu: Mutex::new(None),
@@ -970,7 +970,7 @@ pub fn run() {
             let pozycja_przybornika = CheckMenuItem::with_id(
                 app,
                 "przybornik",
-                format!("{}\t{OPIS_SKROTU_PRZYBORNIKA}", teksty::tekst(&["funkcjeUrzadzen", "przybornik", "nazwa"])),
+                format!("{}\t{OPIS_SKROTU_PRZYBORNIKA}", texts::tekst(&["funkcjeUrzadzen", "przybornik", "nazwa"])),
                 true,
                 przybornik_wlaczony,
                 None::<&str>,
@@ -982,7 +982,7 @@ pub fn run() {
                 .item(&MenuItem::with_id(
                     app,
                     "glos",
-                    format!("{}\t{OPIS_SKROTU_GLOSU}", teksty::tekst(&["funkcjeUrzadzen", "glos", "przycisk"])),
+                    format!("{}\t{OPIS_SKROTU_GLOSU}", texts::tekst(&["funkcjeUrzadzen", "glos", "przycisk"])),
                     true,
                     None::<&str>,
                 )?)

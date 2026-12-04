@@ -12,11 +12,11 @@ const zrodlaWeb = path.resolve(tutaj, '../web/src');
 /**
  * Okno główne to klient webowy apps/web. Dwa jego moduły mają w aplikacji Windows własne odpowiedniki:
  * podpis (klucz w Menedżerze poświadczeń zamiast WebCrypto) i ekran parowania (treść dla komputera).
- * Wtyczka podmienia je wyłącznie dla importów z apps/web/src; pliki z src/platforma importują oryginały wprost.
+ * Wtyczka podmienia je wyłącznie dla importów z apps/web/src; pliki z src/platform importują oryginały wprost.
  */
 const PODMIANY: Record<string, string> = {
-  [path.join(zrodlaWeb, 'core/podpis.ts')]: path.resolve(tutaj, 'src/platforma/podpis.ts'),
-  [path.join(zrodlaWeb, 'ui/ekran-parowanie.ts')]: path.resolve(tutaj, 'src/platforma/ekran-parowanie.ts'),
+  [path.join(zrodlaWeb, 'core/signature.ts')]: path.resolve(tutaj, 'src/platform/signature.ts'),
+  [path.join(zrodlaWeb, 'ui/screen-pairing.ts')]: path.resolve(tutaj, 'src/platform/screen-pairing.ts'),
 };
 
 function podmianaModulowWeb(): Plugin {
@@ -45,7 +45,7 @@ export default defineConfig({
     target: 'es2022',
     assetsInlineLimit: 0,
     rollupOptions: {
-      input: { index: 'index.html', pomocnik: 'pomocnik.html', przybornik: 'przybornik.html' },
+      input: { index: 'index.html', assistant: 'assistant.html', toolbox: 'toolbox.html' },
     },
   },
   test: { include: ['tests/**/*.test.ts'], environment: 'node' },

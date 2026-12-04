@@ -4,7 +4,7 @@
 // Czas do podpisów żądań: zegar urządzenia poprawiony o różnicę wobec rdzenia (nagłówek Date odpowiedzi).
 // Rdzeń odrzuca żądania ze znacznikiem czasu spoza okna ±120 s (E_UNAUTHORIZED), a zegary urządzeń bywają przesunięte
 // (zła strefa przy zegarze sprzętowym, maszyna bez NTP, telefon po uśpieniu) — bez korekty urządzenie nie mogłoby się zalogować.
-// Moduł jest wspólny dla przeglądarki, rozszerzenia i aplikacji Windows (apps/windows/src/platforma/time.ts go re-eksportuje).
+// Moduł jest wspólny dla przeglądarki, rozszerzenia i aplikacji Windows (apps/windows/src/platform/time.ts go re-eksportuje).
 
 let przesuniecieS = 0;
 

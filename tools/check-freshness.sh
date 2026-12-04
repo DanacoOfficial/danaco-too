@@ -31,7 +31,7 @@ WYTWORY=(
   packages/typescript/design-tokens/dist
   packages/kotlin/design-tokens
   apps/web/src/styles/too.css
-  apps/windows/src/wyglad/tokeny.css
+  apps/windows/src/appearance/tokens.css
 )
 for sciezka in "${WYTWORY[@]}"; do
   if [ ! -e "$TMP/$sciezka" ]; then
