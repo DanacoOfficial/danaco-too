@@ -11,7 +11,7 @@ Jedno źródło oczekiwanych wartości dla wszystkich implementacji podpisów. L
 
 | Test | Język |
 |---|---|
-| `services/core/tests/test_wektory_podpisow.py` | Python (rdzeń) |
+| `services/core/tests/test_signature_vectors.py` | Python (rdzeń) |
 | `apps/web/tests/wektory.test.ts` | TypeScript (klient webowy, WebCrypto) |
 | Rust (`apps/windows/src-tauri/src/podpis.rs`), Kotlin (`apps/android`) | poza zakresem na dziś — kolejne klienty dołączają ten sam plik |
 

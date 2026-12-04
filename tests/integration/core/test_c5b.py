@@ -16,7 +16,7 @@ from danaco_too.memory_review import RODZAJ_ZADANIA, zaplanuj_przeglad
 from danaco_too.queue import JobQueue
 from danaco_too.voice import FakeSpeech
 from danaco_too.worker import Worker, obslugi_domyslne
-from pomocnik import Srodowisko, odbierz_do, wymagaj_bazy
+from helpers import Srodowisko, odbierz_do, wymagaj_bazy
 
 
 def uruchom_workera(s: Srodowisko) -> int:

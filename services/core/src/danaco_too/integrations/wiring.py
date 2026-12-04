@@ -12,7 +12,7 @@ import httpx
 
 from ..audit import AuditLog
 from ..config import Config
-from ..dostepy import Sejf
+from ..credentials import Sejf
 from ..errors import ApiError
 from ..modelgate import utworz_brame
 from ..privilege_broker import PrivilegeBroker

@@ -66,9 +66,9 @@ Próbę bez produkcji wykonuje się z własnym kluczem próbnym (`DANACO_TOO_SEK
 | # | Pozycja | Dowód |
 |---|---|---|
 | 1 | `ladder release` zielony na kandydacie wydania | `artifacts/test-runs/release/<sha>-*.log` |
-| 2 | Wszystkie scenariusze odbioru (`tests/e2e/scenariusze`) `PASS` lub odstępstwo | wyniki scenariuszy |
+| 2 | Wszystkie scenariusze odbioru (`tests/e2e/scenarios`) `PASS` lub odstępstwo | wyniki scenariuszy |
 | 3 | `gitleaks` i kontrola kluczy oraz adresów wewnętrznych w wytworach klienta bez trafień | wyniki (`tools/secret-scan.sh`) |
-| 4 | Budżety rozmiaru spełnione lub odstępstwo (APK ≤ 25 MB, NSIS ≤ 15 MB, ZIP ≤ 500 KB) | `tests/performance/budzety_rozmiaru.sh` |
+| 4 | Budżety rozmiaru spełnione lub odstępstwo (APK ≤ 25 MB, NSIS ≤ 15 MB, ZIP ≤ 500 KB) | `tests/performance/size_budgets.sh` |
 | 5 | Klucze podpisu istnieją, odciski zapisane | `apksigner verify --print-certs`, odcisk SHA-256 certyfikatu, klucz publiczny minisign |
 | 6 | Test aktualizacji z poprzedniej wersji na nową zaliczony | wynik testu aktualizacji |
 | 7 | Zgoda Danaco Official na publikację | wpis w rejestrze decyzji |

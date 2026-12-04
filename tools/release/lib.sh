@@ -25,7 +25,7 @@ elif [ -x "$RSIGN_DOMYSLNY" ]; then RSIGN="$RSIGN_DOMYSLNY"
 else RSIGN="$(command -v rsign 2>/dev/null || printf '%s' "$RSIGN_DOMYSLNY")"; fi
 ALIAS_KEYSTORE="danaco-too"
 
-# Budżet rozmiaru ZIP rozszerzenia (500 KB, metryka „Rozmiar rozszerzenia (ZIP)”) — wspólny dla build-extension.sh i tests/performance/budzety_rozmiaru.sh.
+# Budżet rozmiaru ZIP rozszerzenia (500 KB, metryka „Rozmiar rozszerzenia (ZIP)”) — wspólny dla build-extension.sh i tests/performance/size_budgets.sh.
 BUDZET_ZIP_ROZSZERZENIA=512000
 export BUDZET_ZIP_ROZSZERZENIA
 

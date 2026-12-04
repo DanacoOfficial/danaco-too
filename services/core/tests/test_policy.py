@@ -8,7 +8,7 @@ from typing import ClassVar
 
 from danaco_too import policy
 from danaco_too.errors import ApiError
-from danaco_too.modele import Device
+from danaco_too.models import Device
 
 
 def urzadzenie(poziom: str) -> Device:

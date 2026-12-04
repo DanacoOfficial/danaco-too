@@ -17,10 +17,10 @@ from .config import Config
 from .db import iso
 from .errors import ApiError
 from .hub import EventHub
-from .modele import Device
+from .models import Device
 
 ODSWIEZANIE_LAST_SEEN_S = 60
-KANAL_ODWOLAN = "too_revoke"  # pg_notify przy odwołaniu urządzenia: nasłuch w odwolania.py zamyka strumienie we wszystkich procesach
+KANAL_ODWOLAN = "too_revoke"  # pg_notify przy odwołaniu urządzenia: nasłuch w revocations.py zamyka strumienie we wszystkich procesach
 
 
 def _urzadzenie(w: asyncpg.Record) -> Device:

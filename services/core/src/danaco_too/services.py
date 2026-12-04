@@ -20,22 +20,22 @@ from .agents import AgentAdapter, utworz_adapter_agentow
 from .audit import AuditLog
 from .config import Config
 from .conversation import ConversationService
+from .credentials import Sejf
+from .credentials_check import Sprawdzacz
 from .db import utworz_pule
 from .decisions import WynikSynchronizacji, synchronizuj
 from .devices import DeviceService
-from .dostepy import Sejf
-from .dostepy_sprawdz import Sprawdzacz
 from .embeddings import Embedder, utworz_embedder
 from .hub import EventHub
 from .integrations.settings import wczytaj_ustawienia
-from .konta_modelu import KolejkaKont, RotujacaBrama
 from .memory import MemoryService
 from .memory_review import NasluchPowiadomien
+from .model_accounts import KolejkaKont, RotujacaBrama
 from .modelgate import ModelGate, utworz_brame
-from .narzedzia import MostZdarzenUrzadzenia, WykonawcaNarzedzi, zbuduj_handlery_serwerowe
 from .orders import ObserwatorZlecen
 from .privilege_broker import PrivilegeBroker, Uruchamiacz
 from .queue import JobQueue
+from .tools import MostZdarzenUrzadzenia, WykonawcaNarzedzi, zbuduj_handlery_serwerowe
 from .voice import Mowa, VoiceService, utworz_glos
 
 dziennik = logging.getLogger("danaco_too.services")

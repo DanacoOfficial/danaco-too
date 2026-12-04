@@ -11,9 +11,9 @@ import sys
 import asyncpg
 from danaco_too.config import wczytaj_konfiguracje
 from danaco_too.db import init_polaczenia
-from danaco_too.dziennik import skonfiguruj_dziennik
+from danaco_too.logs import skonfiguruj_dziennik
 
-from .demon import AwariaDemona, podlacz_sygnaly, uruchom
+from .daemon import AwariaDemona, podlacz_sygnaly, uruchom
 
 
 async def _glowna() -> int:

@@ -84,7 +84,7 @@ class TestHub(unittest.IsolatedAsyncioTestCase):
 
     async def test_nasluch_odwolan_zamyka_strumienie_tylko_dla_poprawnego_identyfikatora(self) -> None:
         from danaco_too.config import wczytaj_konfiguracje
-        from danaco_too.odwolania import NasluchOdwolan
+        from danaco_too.revocations import NasluchOdwolan
 
         hub = EventHub()
         identyfikator = "7d9a1a9e-0000-4000-8000-000000000001"

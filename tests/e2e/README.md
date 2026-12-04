@@ -7,8 +7,8 @@ Testy end-to-end: rdzeń + emulator Androida, rdzeń + maszyna `windows`, rozsze
 
 | Plik | Zawartość |
 |---|---|
-| `scenariusze/test_s01_s15.py` | scenariusze odbioru S01–S15: część rdzeniowa (działa zawsze: S01, S02, S07, S11, S12, S13, S15a, S15b) i szkielety części urządzeniowych z atrapą platformy |
-| `platformy.py` | atrapy platform Android / Windows / rozszerzenie; `wymagaj()` pomija test z opisem, co go włączy; przy jawnie włączonej platformie (`DANACO_TOO_E2E_<P>=1`) bez zarejestrowanego adaptera kończy test **porażką**, nie pominięciem |
+| `scenarios/test_s01_s15.py` | scenariusze odbioru S01–S15: część rdzeniowa (działa zawsze: S01, S02, S07, S11, S12, S13, S15a, S15b) i szkielety części urządzeniowych z atrapą platformy |
+| `platforms.py` | atrapy platform Android / Windows / rozszerzenie; `wymagaj()` pomija test z opisem, co go włączy; przy jawnie włączonej platformie (`DANACO_TOO_E2E_<P>=1`) bez zarejestrowanego adaptera kończy test **porażką**, nie pominięciem |
 | `conftest.py` | ścieżki do pomocnika integracyjnego rdzenia (klaster próbny, klient podpisujący) |
 
 Uruchomienie (nexus, klaster próbny): `tools/test-cluster.sh python -m pytest -q tests/e2e`. Część urządzeniowa włącza się zmiennymi:

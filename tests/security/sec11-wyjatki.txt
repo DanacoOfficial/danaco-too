@@ -1,3 +1,0 @@
-# Wyjątki bramki SEC11 (tests/security/skany.sh): jeden wpis w wierszu, po „#” uzasadnienie, termin przeglądu i właściciel.
-# CVE/GHSA: sam identyfikator. Semgrep: semgrep:<reguła>:<ścieżka względem korzenia repozytorium>.
-semgrep:dangerous-asyncio-create-exec-audit:services/core/src/danaco_too/modelgate.py  # polecenie procesu modelu z konfiguracji/miejsca Code CLI, bez powłoki, środowisko przefiltrowane (SRODOWISKO_DOZWOLONE), treść tylko przez stdin; przegląd do 2026-12-31 (Danaco Official)

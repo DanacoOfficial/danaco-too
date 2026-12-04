@@ -26,7 +26,7 @@ from .db import iso
 from .errors import ApiError
 from .hub import EventHub
 from .modelgate import ModelGate, ModelPolicyError, ModelUnavailable, wymagaj_bramy
-from .narzedzia import WykonawcaNarzedzi
+from .tools import WykonawcaNarzedzi
 
 dziennik = logging.getLogger("danaco_too.conversation")
 

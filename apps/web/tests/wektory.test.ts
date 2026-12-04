@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Wspólne wektory podpisów z decyzji „Uwierzytelnienie urządzeń” (contracts/fixtures/podpisy.json) względem funkcji klienta webowego (src/core/podpis.ts).
-// Ten sam plik czyta rdzeń (services/core/tests/test_wektory_podpisow.py): tekst do podpisu, skrót ciała, kanoniczny JSON
+// Ten sam plik czyta rdzeń (services/core/tests/test_signature_vectors.py): tekst do podpisu, skrót ciała, kanoniczny JSON
 // potwierdzenia i prawdziwe podpisy Ed25519 muszą być bajt w bajt takie same w każdym języku.
 import test from 'node:test';
 import assert from 'node:assert/strict';
