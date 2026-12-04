@@ -67,11 +67,45 @@ async def zastosowane(polaczenie: asyncpg.Connection) -> dict[str, str | None]:
     return {w["version"]: w["checksum"] for w in wiersze}
 
 
+def _legacy_versions(registry: dict[str, str | None], files: dict[str, Path], version: str) -> list[str]:
+    """Wersje z ewidencji o tym samym numerze co `version`, którym nie odpowiada żaden plik migracji."""
+    return sorted(v for v in registry if v[:4] == version[:4] and v not in files)
+
+
+async def reconcile_versions(connection: asyncpg.Connection, config: Config) -> list[tuple[str, str]]:
+    """Przepisuje w ewidencji nazwy wersji po przemianowaniu plików migracji.
+
+    Wpis jest przepisywany, gdy plik ma ten sam numer co wersja z ewidencji, tej wersji nie odpowiada żaden plik,
+    a suma kontrolna wpisu jest pusta albo zgodna z treścią pliku. Zwraca pary (dawna wersja, nowa wersja).
+    """
+    registry = await zastosowane(connection)
+    files = {wersja(p): p for p in lista_migracji(config.migrations_dir)}
+    renamed: list[tuple[str, str]] = []
+    for version, path in files.items():
+        if version in registry:
+            continue
+        legacy = _legacy_versions(registry, files, version)
+        if not legacy:
+            continue
+        if len(legacy) > 1:
+            raise BladMigracji(f"Ewidencja zawiera kilka wersji o numerze {version[:4]}: {', '.join(legacy)}")
+        checksum = suma_kontrolna(path.read_text(encoding="utf-8"))
+        if registry[legacy[0]] not in (None, checksum):
+            raise BladMigracji(f"Migracja {legacy[0]} ma inną treść niż plik {version} (inna suma kontrolna)")
+        await connection.execute(
+            "UPDATE schema_migrations SET version = $1, checksum = $2 WHERE version = $3", version, checksum, legacy[0]
+        )
+        renamed.append((legacy[0], version))
+    return renamed
+
+
 async def migruj_w_gore(polaczenie: asyncpg.Connection, konfiguracja: Config) -> list[str]:
     """Stosuje brakujące migracje po kolei; zwraca listę nowo zastosowanych wersji."""
     nowe: list[str] = []
     await polaczenie.execute("SELECT pg_advisory_lock($1)", BLOKADA_MIGRACJI)
     try:
+        for legacy, current in await reconcile_versions(polaczenie, konfiguracja):
+            print(f"ewidencja: {legacy} → {current}")
         ewidencja = await zastosowane(polaczenie)
         for plik in lista_migracji(konfiguracja.migrations_dir):
             tresc = plik.read_text(encoding="utf-8")
@@ -97,6 +131,7 @@ async def migruj_w_gore(polaczenie: asyncpg.Connection, konfiguracja: Config) ->
 
 async def cofnij_ostatnia(polaczenie: asyncpg.Connection, konfiguracja: Config) -> str | None:
     """Wykonuje plik .down.sql ostatniej zastosowanej migracji i usuwa ją z ewidencji."""
+    await reconcile_versions(polaczenie, konfiguracja)
     ewidencja = await zastosowane(polaczenie)
     if not ewidencja:
         return None
@@ -124,9 +159,12 @@ async def uruchom(polecenie: str, konfiguracja: Config) -> int:
             nowe = await migruj_w_gore(polaczenie, konfiguracja)
             print(f"zastosowano migracji: {len(nowe)}" + (f" ({', '.join(nowe)})" if nowe else ""))
         elif polecenie == "status":
-            ewidencja = await zastosowane(polaczenie)
-            for plik in lista_migracji(konfiguracja.migrations_dir):
-                print(f"{'zastosowana' if wersja(plik) in ewidencja else 'oczekuje  '}  {wersja(plik)}")
+            registry = await zastosowane(polaczenie)
+            files = {wersja(p): p for p in lista_migracji(konfiguracja.migrations_dir)}
+            for version in files:
+                legacy = [] if version in registry else _legacy_versions(registry, files, version)
+                state = "zastosowana" if version in registry or legacy else "oczekuje  "
+                print(f"{state}  {version}" + (f" (w ewidencji jako {legacy[0]})" if legacy else ""))
         elif polecenie == "down":
             cofnieta = await cofnij_ostatnia(polaczenie, konfiguracja)
             print(f"cofnięto: {cofnieta}" if cofnieta else "brak zastosowanych migracji")

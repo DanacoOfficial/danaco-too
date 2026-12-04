@@ -69,7 +69,7 @@ class TestMigracjeSql(unittest.TestCase):
         self.assertIn("vector({{VECTOR_DIM}})", TRESC)
 
     def test_migracja_0013_kolumny_wysylki_i_uzupelnienie_zadan(self) -> None:
-        plik = MIGRACJE / "0013-niezawodnosc-kolejki-poczty.sql"
+        plik = MIGRACJE / "0013-queue-mail-reliability.sql"
         tresc = plik.read_text(encoding="utf-8")
         self.assertIn(plik, PLIKI)
         self.assertRegex(tresc, r"ALTER TABLE mail_drafts ADD COLUMN IF NOT EXISTS sending_started_at timestamptz;")
@@ -77,7 +77,7 @@ class TestMigracjeSql(unittest.TestCase):
         self.assertRegex(tresc, r"UPDATE jobs SET finished_at = coalesce\(decided_at, run_at, created_at\)")
         kod = "\n".join(w for w in tresc.splitlines() if not w.lstrip().startswith("--"))
         self.assertNotIn("CHECK", kod, "stany szkicu (CHECK) opisuje kontrakt — migracja ich nie zmienia")
-        powrot = plik.with_name("0013-niezawodnosc-kolejki-poczty.down.sql").read_text(encoding="utf-8")
+        powrot = plik.with_name("0013-queue-mail-reliability.down.sql").read_text(encoding="utf-8")
         for kolumna in ("sending_started_at", "message_id_header"):
             self.assertRegex(powrot, rf"DROP COLUMN IF EXISTS {kolumna}\b")
 
