@@ -14,7 +14,7 @@ ADB="${ADB:-adb}"
 command -v "$ADB" > /dev/null 2>&1 || { echo "[POMINIĘTO] brak adb (ustaw ADB albo uruchom na nexusie z emulatorem)"; exit 0; }
 $ADB shell pm list packages 2> /dev/null | grep -q "package:$PAKIET" || { echo "[POMINIĘTO] aplikacja $PAKIET nie jest zainstalowana"; exit 0; }
 CZASY=()
-for i in $(seq 1 10); do
+for _ in $(seq 1 10); do
   if [ "$TRYB" = zimny ]; then
     $ADB shell am force-stop "$PAKIET"
   else
