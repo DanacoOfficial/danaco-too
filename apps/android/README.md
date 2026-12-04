@@ -42,7 +42,7 @@ Caddy Nexusa przekazuje `/ws*` do rdzenia (blok `handle /ws*` w `danaco-config`)
 Skrót przyciskiem głośności nie jest oferowany: Android nie przekazuje aplikacjom przycisków głośności w tle bez usługi ułatwień dostępu.
 Słowo wybudzające nie jest zaimplementowane.
 
-Testy: `gradle testDebugUnitTest` (m.in. `asystent/RozmowaGlosowaTest`, `AsystentZasadyTest`), na urządzeniu
+Testy: `gradle testDebugUnitTest` (m.in. `asystent/VoiceConversationTest.kt`, `asystent/AssistantRulesTest.kt`), na urządzeniu
 `gradle assembleDebugAndroidTest` i `am instrument -w -e class pl.danaco.too.asystent.AsystentUrzadzenieTest pl.danaco.too.test/androidx.test.runner.AndroidJUnitRunner`.
 Tylko debug: `am broadcast -n pl.danaco.too/.debug.DebugActionsReceiver -a pl.danaco.too.debug.NAKLADKA --ez wlacz true`,
 `am start -n pl.danaco.too/.debug.PodgladAsystentaActivity --es ekran kreator|ustawienia`.

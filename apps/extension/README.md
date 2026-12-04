@@ -18,7 +18,7 @@ Manifest V3 z jednego źródła dla **Chromium** (Chrome, Edge: `side_panel`, se
 | Okienko „Dziś” | data i powitanie, terminy dnia (`/api/kontekst` + `/api/kalendarz?od&do`), decyzje, zatwierdzenia, poczta, agenci (`/api/stan`), przejście do rozmowy i „zapytaj o tę stronę” |
 | Uprawnienia | `storage`, `activeTab`, `scripting`, `contextMenus` (+ `sidePanel` w Chromium); `host_permissions` wyłącznie adres rdzenia; brak skryptów treści, `tabs`, `<all_urls>`, uprawnień opcjonalnych |
 | CSP | `script-src 'self'`, `style-src 'self'`, `connect-src` tylko rdzeń (`https` + `wss`); DOM budowany bez `innerHTML` |
-| Wygląd | `src/appearance/tokens.css` — **plik podmienialny** z tokenami `--too-*` klienta webowego (`apps/web/src/styles/too.css`, a gdy powstanie — `marka.css`) i krojami; `src/appearance/extension.css` używa wyłącznie zmiennych `--too-*`; motyw ciemny domyślny, jasny przełącznikiem (wspólny dla panelu i okienka) |
+| Wygląd | `src/appearance/tokens.css` — **plik podmienialny** z tokenami `--too-*` klienta webowego (`packages/typescript/design-tokens/dist/too.css`) i krojami; `src/appearance/extension.css` używa wyłącznie zmiennych `--too-*`; motyw ciemny domyślny, jasny przełącznikiem (wspólny dla panelu i okienka) |
 
 ## Podmiana tokenów wyglądu
 
@@ -28,14 +28,15 @@ node scripts/sync-tokens.mjs --galaz=origin/web-client-3   # z gałęzi gita (be
 node scripts/sync-tokens.mjs --zrodlo=/ścieżka/apps/web
 ```
 
-Skrypt składa `tokens.css` z `too.css`, `marka.css` (jeśli istnieje) i deklaracji `@font-face` klienta webowego oraz kopiuje użyte kroje do `src/appearance/fonts/`.
+Skrypt składa `tokens.css` z `too.css` i deklaracji `@font-face` klienta webowego oraz kopiuje użyte kroje do `src/appearance/fonts/`.
 
 ## Układ
 
 ```
 src/background.ts                 tło: menu kontekstowe, skróty (bez połączenia z rdzeniem)
 src/panel.{html,ts}        panel boczny: logowanie, rozmowa, karta zgody
-src/okienko.{html,ts}      okienko akcji „Dziś”
+src/popup.{html,ts}        okienko akcji „Dziś”
+src/consent.{html,ts}      karta zgody na mikrofon
 src/lib/                   sesja (klient i tożsamość z apps/web/src/core), rozmowa (sterownik WS/SSE), kontekst (blok danych),
                            przechwyt (activeTab), zlecenie i oczekujace (storage.session), przegladarka (sidePanel/sidebarAction), dzis, dom
 src/appearance/                tokens.css (podmienialny), extension.css, fonts/, icons.svg (wstawiany do stron), symbol.svg

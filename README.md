@@ -21,7 +21,7 @@ Osobisty asystent Danaco Official: aplikacje Android i Windows, rozszerzenie prz
 | Dokument | README repozytorium `danaco-too` |
 | Właściciel | Danaco Official |
 | Zakres | rdzeń (API, WebSocket/SSE, pamięć, kolejka, urządzenia, dostępy, audyt; kontrakt — wersja: pole `contractVersion` w `contracts/contract.json`; zob. [services/core/README.md](services/core/README.md)), klient webowy, aplikacje Android i Windows oraz rozszerzenie przeglądarki; wydania w `https://too.danaco-group.pl/releases/` |
-| Repozytorium | GitHub `DanacoGroup/danaco-too` (prywatne), gałąź `main` |
+| Repozytorium | GitHub `DanacoOfficial/danaco-too` (prywatne), gałąź `main` |
 
 Lokalizacja na serwerze danaco-nexus: `/danaco-nexus/danaco-projects/danaco-too/repository`.
 

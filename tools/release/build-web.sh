@@ -5,7 +5,7 @@
 # Budowa wydania klienta web (apps/web, Vite): ZIP zbudowanego katalogu dist + SHA-256 + manifest wytworu.
 #   tools/release/build-web.sh
 # Wynik: <WYNIK>/<wersja>/danaco-too-web-<wersja>.zip (+ .sha256, .manifest.json). Ta sama zawartość trafia na
-# https://too.danaco-group.pl/ (apps/web/tools/publish.sh); paczka w wydaniach pozwala sprawdzić sumą i podpisem minisign,
+# https://too.danaco-group.pl/ (element web programu danaco-release); paczka w wydaniach pozwala sprawdzić sumą i podpisem minisign,
 # co jest opublikowane, i odtworzyć klienta na własnym serwerze. Paczka statyczna nie ma podpisu własnego.
 set -euo pipefail
 # shellcheck source=tools/release/lib.sh

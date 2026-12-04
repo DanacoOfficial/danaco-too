@@ -54,7 +54,7 @@ node tools/export-texts.ts    # contracts/text-pl.json z src/text/pl.ts (--spraw
 node tests/e2e/e2e.cjs 4599 .    # E2E Playwright (atrapa rdzenia: mock-server.mjs + tests/integration/mocks/mock_core.py)
 ```
 
-Wdrożenie: element `web` programu `danaco-release` (przepis `deploy/release.conf`, budowa `deploy/build-web`): `sudo danaco-release build web`, `preview web` (https://test-too.danaco-group.pl), `promote web` (https://too.danaco-group.pl), `rollback web`. Opis: `deploy/README.md`. Podgląd systemu projektowego (`/makiety/`) leży poza wydaniem, w `materials/makiety` projektu.
+Wdrożenie: element `web` programu `danaco-release` (przepis `deploy/release.conf`, budowa `deploy/build-web`): `sudo danaco-release build web`, `preview web` (https://test-too.danaco-group.pl), `promote web` (https://too.danaco-group.pl), `rollback web`. Opis: `deploy/README.md`. Makiety systemu projektowego (`/makiety/`) nie należą do tego wydania: mają źródło w `design/mockups` i własny element `design` programu `danaco-release`.
 
 ## Wdrożenie WebSocket
 

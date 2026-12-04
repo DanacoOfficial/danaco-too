@@ -3,28 +3,26 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Instalator Danaco Too (Windows) — jeden pakiet, jedno parowanie (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedna instalacja na system”)
 
-Jeden instalator NSIS niesie aplikację (okno główne = klient webowy), pomocnika przy kursorze, przybornik krawędzi
-oraz rozszerzenie przeglądarki, a parowanie jest jedno — rozszerzenie korzysta z klucza urządzenia komputera przez
-natywny host wiadomości, zamiast parować się osobno.
+Jeden instalator NSIS niesie aplikację (okno główne = klient webowy), pomocnika przy kursorze i przybornik krawędzi.
+Rozszerzenie przeglądarki instaluje się osobno z paczki na stronie pobierania; docelowo korzysta z klucza urządzenia
+komputera przez natywny host wiadomości, zamiast parować się osobno.
 
 ## Co jest tu skonfigurowane (w repo)
 
 - `tauri.conf.json`:
-  - `bundle.resources` dołącza katalog `installer/` (ten plik, `hooks.nsh`, `native-host.json`) oraz katalog
-    `installer/extension/` z wbudowanym rozszerzeniem do zasobów instalatora (`$INSTDIR\resources\installer\…`);
+  - `bundle.resources` dołącza `installer/hooks.nsh` i `installer/native-host.json` do zasobów instalatora
+    (`$INSTDIR\resources\installer\…`);
   - `bundle.windows.nsis.installerHooks` wskazuje `installer/hooks.nsh`.
-- `hooks.nsh` (NSIS): po instalacji rejestruje natywny host wiadomości (`NativeMessagingHosts`) dla Chrome i Edge oraz
-  wymusza instalację rozszerzenia zasadami przeglądarki (`ExtensionInstallForcelist`); przy deinstalacji — sprząta.
+- `hooks.nsh` (NSIS): po instalacji rejestruje natywny host wiadomości (`NativeMessagingHosts`) dla Chrome i Edge,
+  przy deinstalacji go usuwa; w obu przypadkach kasuje wpis `ExtensionInstallForcelist` z niewypełnionym ID
+  rozszerzenia, który zapisywały wersje 0.1.x.
 - `native-host.json`: szablon manifestu natywnego hosta (`type: stdio`).
 
 ## Co trzeba uzupełnić przy budowie (poza tym repo / w potoku wydania)
 
-1. **Zbudować i spakować rozszerzenie** (`apps/extension`) z **ustalonym ID** (stały klucz pakujący), skopiować wynik do
-   `apps/windows/src-tauri/installer/extension/` oraz wystawić `update.xml` pod adresem z `ROZSZERZENIE_UPDATE`.
-2. **Podstawić wartości** w `hooks.nsh` (`ROZSZERZENIE_ID`, `ROZSZERZENIE_UPDATE`) i w `native-host.json`
-   (`path` → zainstalowany `Danaco Too.exe`, `allowed_origins` → `chrome-extension://<ID>/`). W potoku robi to krok
-   generujący te pliki z ID rozszerzenia (ID jest też w `allowed_origins`).
-3. **Natywny host**: aplikacja uruchamiana z flagą rozmowy stdio (np. `--host-natywny`) ma pośredniczyć między
+1. **Ustalić ID rozszerzenia** (stały klucz pakujący `apps/extension`) i podstawić wartości w `native-host.json`
+   (`path` → zainstalowany `Danaco Too.exe`, `allowed_origins` → `chrome-extension://<ID>/`).
+2. **Natywny host**: aplikacja uruchamiana z flagą rozmowy stdio (np. `--host-natywny`) ma pośredniczyć między
    rozszerzeniem a rdzeniem, podpisując żądania kluczem urządzenia z Menedżera poświadczeń — to jedno parowanie. Sama
    obsługa trybu hosta po stronie Rust jest kolejnym krokiem (opisana w raporcie, nie zaimplementowana w tym pakiecie).
 
