@@ -90,7 +90,7 @@ Zmierzono 23 pary (tabela w makiecie 00): tekst ≥ 4,5 : 1 (najniższe: plakiet
 
 `design/mockups/too-00…13-*.html` (00 system, 01 rozmowa telefon, 02 rozmowa komputer, 03 głos i samochód, 04 pamięć, 05 kontekst, 06 wiadomości, 07 decyzje i agenci, 08 przybornik krawędzi, 09 pomocnik kursora, 10 nakładka przeglądarki, 11 ustawienia, 12 dziennik działań, 13 powiadomienia). `too.css` i `logo` w katalogu makiet to dowiązania do wytworu generatora (`packages/typescript/design-tokens/dist/too.css`) i do `design/brand/logo`. Zrzuty 1440 px (shot-scraper) w `design/screenshots/`, w tym warianty jasne 00, 01, 02.
 
-Pozostałe makiety: `design/mockups/identity/` (plansze niezastosowanej identyfikacji; znaki, zrzuty PNG i księga znaku w PDF usunięte), `design/mockups/detailing/before/` (zrzuty ekranów w zastosowanym wyglądzie; zastosowany znak to `design/brand/logo/too-symbol.svg`). Niezastosowane koncepcje k1–k3 (`design/mockups/concepts/`) usunięto razem ze szkicami znaku i krojami.
+Pozostałe makiety: `design/mockups/identity/` (plansze niezastosowanej identyfikacji; znaki, zrzuty PNG i księga znaku w PDF usunięte). Aktualny wygląd aplikacji pokazują zrzuty `design/screenshots/current/` (motyw ciemny `dark-*` i jasny `light-*`); zastosowany znak to `design/brand/logo/too-symbol.svg`. Niezastosowane koncepcje k1–k3 (`design/mockups/concepts/`) usunięto razem ze szkicami znaku i krojami.
 
 Publikacja: element `design` programu `danaco-release` (budowa `deploy/build-design` kopiuje `design/mockups` z rozwiązanymi dowiązaniami). Adres https://too.danaco-group.pl/makiety/ serwuje bieżące wydanie produkcji, https://test-too.danaco-group.pl/makiety/ wydanie etapu staging.
 
@@ -101,5 +101,6 @@ Publikacja: element `design` programu `danaco-release` (budowa `deploy/build-des
 | `design/brand/logo/` | sygnet i pełny znak (SVG) |
 | `design/brand/icons/` | ikony aplikacji (PNG) |
 | `design/brand/animations/` | animacje Lottie znaku i ich źródło SVG |
-| `design/mockups/` | makiety HTML ekranów, identyfikacja, dopracowanie, koncepcje |
+| `design/mockups/` | makiety HTML ekranów, plansze identyfikacji |
 | `design/screenshots/` | zrzuty makiet 1440 px |
+| `design/screenshots/current/` | zrzuty działającego klienta w aktualnym wyglądzie (motyw ciemny i jasny) |
