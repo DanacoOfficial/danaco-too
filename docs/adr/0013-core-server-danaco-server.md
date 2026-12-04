@@ -5,6 +5,10 @@
 
 Status: obowiązująca. Podpisano: Danaco Official.
 
+> Aktualizacja 4.12.2026: układ wydań zmienił się po przejściu na program `danaco-release`. Wydania leżą w
+> `releases/<element>/`, a etapy wskazują je dowiązaniami `environments/<etap>/<element>/current` i `previous`
+> (opis: `/danaco-nexus/danaco-projects/danaco-too/README.md`). Sama decyzja o serwerze rdzenia się nie zmieniła.
+
 ## Kontekst
 
 Rdzeń Too korzysta z poczty Danaco Official, bramy API Code CLI, panelu diagnostycznego oraz programów budowy klientów (Android, Windows); serwer poczty, brama i panel działają na danaco-nexus.
@@ -16,5 +20,5 @@ Rdzeń, worker, baza PostgreSQL 18 z pgvector, retencja danych i usługa osadze�
 ## Skutki
 
 - Baza Too jest objęta kopią zapasową serwera (Veeam) oraz własną retencją danych.
-- Środowisko Pythona rdzenia leży poza projektem (`/danaco-nexus/danaco-services/runtimes/venv-too/app`); wydania rdzenia i workera są w `environments/production/releases` (dowiązanie `current`).
+- Środowisko Pythona rdzenia leży poza projektem (`/danaco-nexus/danaco-services/runtimes/venv-too/app`); wydania rdzenia i workera są w `releases/server/`, a produkcja wskazuje je dowiązaniem `environments/production/server/current`.
 - Budowa i testy klientów odbywają się na tym samym serwerze (programy `danaco-programs`).
