@@ -13,7 +13,7 @@ from typing import Any
 
 from danaco_too import executor
 from danaco_too.config import wczytaj_konfiguracje
-from danaco_too.dostepy import OdczytDostepu
+from danaco_too.credentials import OdczytDostepu
 from danaco_too.errors import ApiError
 from danaco_too.executor import (
     Wykonawca,

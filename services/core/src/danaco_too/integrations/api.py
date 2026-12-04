@@ -16,7 +16,7 @@ from .. import api as rdzen
 from .. import policy
 from ..api import Wynik, cialo_json, trasa, uslugi
 from ..errors import ApiError
-from ..modele import Device
+from ..models import Device
 from ..queue import opis_zadania
 from ..schemas import _Zadanie, parsuj
 from ..services import Services

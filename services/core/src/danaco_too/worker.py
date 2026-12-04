@@ -27,7 +27,7 @@ import asyncpg
 
 from .config import Config, wczytaj_konfiguracje
 from .db import init_polaczenia
-from .dziennik import skonfiguruj_dziennik
+from .logs import skonfiguruj_dziennik
 from .memory_review import obsluga_przegladu, zaplanuj_przeglad
 from .queue import JobQueue
 from .retention import uruchom_retencje

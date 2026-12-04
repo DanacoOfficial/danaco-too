@@ -33,7 +33,7 @@ for sciezka in (KORZEN / "tests" / "integration" / "core", KORZEN / "services" /
         sys.path.insert(0, str(sciezka))
 
 from danaco_too import auth
-from pomocnik import MOCK_MODELU, BazaTestowa
+from helpers import MOCK_MODELU, BazaTestowa
 
 
 def wolny_port() -> int:

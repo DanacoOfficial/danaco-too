@@ -243,7 +243,7 @@ if [ "$TRYB" = release ]; then
   }
 
   pokaz "7. budżety rozmiaru (APK ≤ 25 MB, NSIS ≤ 15 MB, ZIP ≤ 500 KB)"
-  krok_logowany rozmiary bash tests/performance/budzety_rozmiaru.sh --wymagaj || blad "budżety rozmiaru (tests/performance/budzety_rozmiaru.sh)"
+  krok_logowany rozmiary bash tests/performance/size_budgets.sh --wymagaj || blad "budżety rozmiaru (tests/performance/size_budgets.sh)"
   ok "budżety rozmiaru"
 
   pokaz "8. bezpieczeństwo: SEC01–SEC13 na klastrze próbnym"
@@ -251,7 +251,7 @@ if [ "$TRYB" = release ]; then
     --junitxml="$WYNIK_RELEASE/$SHA-bezpieczenstwo.xml" tests/security || blad "testy bezpieczeństwa (tests/security)"
   ok "testy: tests/security (SEC01–SEC08, SEC10, SEC12 + manifesty)"
   # PIPESTATUS w krok_logowany przekazuje kod skryptu; „ok” dla skanów tylko przy kodzie 0 (błąd skanera = błąd kroku)
-  krok_logowany bezpieczenstwo-skany bash tests/security/skany.sh "$WYNIK_RELEASE/$SHA-skany" || blad "skany zależności i kodu (tests/security/skany.sh)"
+  krok_logowany bezpieczenstwo-skany bash tests/security/scans.sh "$WYNIK_RELEASE/$SHA-skany" || blad "skany zależności i kodu (tests/security/scans.sh)"
   ok "SEC11: skany zależności i kodu, sekrety w historii"
   if [ -n "${DANACO_TOO_STAGING_URL:-}" ]; then
     krok_logowany staging bash tests/security/api_staging.sh "$DANACO_TOO_STAGING_URL" "$WYNIK_RELEASE/$SHA-staging" \
@@ -272,16 +272,16 @@ if [ "$TRYB" = release ]; then
   ok "testy: tests/e2e (rdzeń; części urządzeniowe pominięte bez klientów na urządzeniach)"
 
   pokaz "10. wydajność rdzenia (kolejka offline, pamięć rdzenia, TTFB API)"
-  krok_logowany wydajnosc bash tools/test-cluster.sh "$PY" tests/performance/pomiar_rdzenia.py \
-    --wyniki "$WYNIK_RELEASE/$SHA-wydajnosc" || blad "wydajność rdzenia (tests/performance/pomiar_rdzenia.py)"
-  ok "wydajność rdzenia: cele z cele.json spełnione"
+  krok_logowany wydajnosc bash tools/test-cluster.sh "$PY" tests/performance/core_benchmark.py \
+    --wyniki "$WYNIK_RELEASE/$SHA-wydajnosc" || blad "wydajność rdzenia (tests/performance/core_benchmark.py)"
+  ok "wydajność rdzenia: cele z targets.json spełnione"
 
   pokaz "11. zestawy platform (emulator Androida, maszyna windows, rozszerzenie)"
   if [ "${LADDER_ANDROID:-0}" = 1 ]; then
     krok_logowany android env DANACO_TOO_E2E_ANDROID=1 bash tools/test-cluster.sh "$PY" -m pytest -q -p no:cacheprovider tests/e2e \
       || blad "zestaw emulatora Androida (tests/e2e z DANACO_TOO_E2E_ANDROID=1)"
-    krok_logowany android-start bash tests/performance/urzadzenia/start_android.sh zimny || blad "start Androida: zimny (P02)"
-    krok_logowany android-start-cieply bash tests/performance/urzadzenia/start_android.sh cieply || blad "start Androida: ciepły (P03)"
+    krok_logowany android-start bash tests/performance/devices/start_android.sh zimny || blad "start Androida: zimny (P02)"
+    krok_logowany android-start-cieply bash tests/performance/devices/start_android.sh cieply || blad "start Androida: ciepły (P03)"
     ok "emulator Androida: przepływy E2E i start aplikacji"
   else
     info "emulator Androida — LADDER_ANDROID=1 (instrumentacja, maestro, start, bateria-trend)"

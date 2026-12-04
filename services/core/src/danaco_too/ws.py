@@ -12,7 +12,7 @@ Polecenia klienta: koperta `chat.message` (ta sama ścieżka co POST /api/polece
 SSE: nagłówki podpisu jak w REST; `Last-Event-ID` albo `?last_event_id=`; `?tryb=odczyt` kończy strumień po
 zaległych zdarzeniach (odpytywanie zamiast połączenia stałego — usługa tła MV3 bywa wstrzymywana).
 
-Odwołanie urządzenia zamyka jego strumienie natychmiast (powiadomienie `too_revoke`, odwolania.py), a dodatkowo pętle
+Odwołanie urządzenia zamyka jego strumienie natychmiast (powiadomienie `too_revoke`, revocations.py), a dodatkowo pętle
 strumieni co `OKRES_SPRAWDZANIA_ODWOLAN_S` sprawdzają `devices.revoked_at` (zapas na utratę powiadomienia).
 """
 
@@ -35,10 +35,10 @@ from starlette.websockets import WebSocket, WebSocketDisconnect, WebSocketState
 
 from . import auth, policy
 from .api import _audyt_bledu_uwierzytelnienia, migawka, przyjmij_wiadomosc, uslugi
+from .envelope import znacznik_czasu
 from .errors import ApiError
 from .hub import ResumeGap, Subscriber
-from .koperta import znacznik_czasu
-from .modele import Device
+from .models import Device
 from .schemas import ChatUserMessageIn, parsuj
 from .services import Services
 

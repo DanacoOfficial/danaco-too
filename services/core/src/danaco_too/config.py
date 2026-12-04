@@ -94,7 +94,7 @@ class Config:
     model_label: str = "voice"
     model_timeout_s: float = 120.0
     code_cli_program: str = "danaco-code-cli"
-    # rotacja kont modelu (konta_modelu.py): kolejka z pliku stanu programu danaco-model-accounts (bez sekretów)
+    # rotacja kont modelu (model_accounts.py): kolejka z pliku stanu programu danaco-model-accounts (bez sekretów)
     model_rotation: bool = True
     model_rotation_max_attempts: int = 3
     model_accounts_state_file: str = "/danaco-nexus/danaco-cache/system/model-accounts/state.json"

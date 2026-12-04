@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from .audit import AuditLog
-from .dostepy import OdczytDostepu, Sejf
+from .credentials import OdczytDostepu, Sejf
 from .errors import ApiError
 from .redact import MASKA
 

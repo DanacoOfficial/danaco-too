@@ -9,10 +9,10 @@ import logging
 
 import uvicorn
 
-from .aplikacja import utworz_aplikacje
+from .application import utworz_aplikacje
 from .config import wczytaj_konfiguracje
-from .dziennik import skonfiguruj_dziennik
-from .wersja import WERSJA, skrot_git
+from .logs import skonfiguruj_dziennik
+from .version import WERSJA, skrot_git
 
 
 def main() -> None:

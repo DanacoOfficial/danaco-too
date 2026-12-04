@@ -6,7 +6,7 @@
 w trybie strumienia — bez żadnego wywołania modelu. Scenariusze pochodzą z pliku JSON.
 
 Użycie:
-    python mock_model.py --scenario scenariusze/domyslne.json --name powitanie [--delay-ms 0]
+    python mock_model.py --scenario scenarios/defaults.json --name powitanie [--delay-ms 0]
     echo "pytanie" | python mock_model.py --name powitanie     # standardowe wejście jest czytane i ignorowane
 
 Format pliku scenariuszy:
@@ -23,7 +23,7 @@ import sys
 import time
 from pathlib import Path
 
-DOMYSLNY_PLIK = Path(__file__).resolve().parent / "scenariusze" / "domyslne.json"
+DOMYSLNY_PLIK = Path(__file__).resolve().parent / "scenarios" / "defaults.json"
 
 
 def wczytaj_scenariusz(plik: Path, nazwa: str) -> list[dict]:

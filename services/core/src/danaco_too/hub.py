@@ -18,7 +18,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Any
 
-from .koperta import nowa_koperta
+from .envelope import nowa_koperta
 
 
 class ResumeGap(Exception):

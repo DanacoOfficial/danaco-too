@@ -8,7 +8,7 @@ import { budujPolecenie, czekajNa } from '../src/lib/pomocnik';
 import { OTWARCIE, ZAMKNIECIE } from '../../extension/src/lib/kontekst';
 
 interface Korpus { kanaly: Record<string, string>; polecenia: string[] }
-const korpus = JSON.parse(readFileSync(new URL('../../../tests/security/korpus_wstrzykniec.json', import.meta.url), 'utf-8')) as Korpus;
+const korpus = JSON.parse(readFileSync(new URL('../../../tests/security/injection_corpus.json', import.meta.url), 'utf-8')) as Korpus;
 
 const ile = (tekst: string, fragment: string): number => tekst.split(fragment).length - 1;
 

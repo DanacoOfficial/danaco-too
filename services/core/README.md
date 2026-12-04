@@ -57,7 +57,7 @@ Klient referencyjny: `danaco_too.auth.KluczUrzadzenia`.
 
 ## Trasy HTTP
 
-Źródłem prawdy jest `contracts/contract.json` (zdarzenia z polem `route`); test `tests/contract/test_trasy_kontrakt.py` kontroluje zgodność.
+Źródłem prawdy jest `contracts/contract.json` (zdarzenia z polem `route`); test `tests/contract/test_routes_contract.py` kontroluje zgodność.
 
 | Obszar | Trasy |
 |---|---|

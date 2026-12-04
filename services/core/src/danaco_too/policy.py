@@ -28,7 +28,7 @@ from typing import Any
 
 from . import auth
 from .errors import ApiError
-from .modele import Device
+from .models import Device
 
 # Działanie → (poziom, tylko urządzenia full)
 DZIALANIA: dict[str, tuple[str, bool]] = {

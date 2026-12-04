@@ -26,13 +26,13 @@ from starlette.routing import Route
 from . import auth, policy
 from . import decisions as modul_decyzji
 from .agents import PARAMETRY_ZESPOLU, AgentAdapter
+from .body_limit import LIMIT_CIALA_B, komunikat_limitu
 from .conversation import opis_rozmowy, opis_wiadomosci
 from .db import iso
 from .devices import opis_urzadzenia
 from .errors import ApiError
-from .limit_ciala import LIMIT_CIALA_B, komunikat_limitu
 from .memory import opis_wpisu
-from .modele import Device
+from .models import Device
 from .orders import wczytaj_zlecenia
 from .queue import opis_zadania
 from .schemas import (

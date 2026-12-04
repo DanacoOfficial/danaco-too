@@ -21,7 +21,7 @@ from .api import Wynik, _int_z_zapytania, cialo_json, trasa
 from .errors import ApiError
 from .memory import KOLUMNY, opis_wpisu
 from .memory_review import potwierdz_wpis, wpisy_do_przegladu
-from .modele import Device
+from .models import Device
 from .schemas import _Zadanie, parsuj
 from .services import Services
 from .voice import VoiceService
