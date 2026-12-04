@@ -52,10 +52,9 @@ tsc --noEmit -p .                # typy
 node --test tests/*.test.ts      # testy jednostkowe
 node tools/eksport-tekstow.ts    # contracts/tekst-pl.json z src/tekst/pl.ts (--sprawdz: tylko kontrola)
 node tests/e2e/e2e.cjs 4599 .    # E2E Playwright (atrapa rdzenia: serwer-atrapy.mjs + tests/integration/mocks/mock_core.py)
-tools/publish.sh [-n]            # publikacja dist/ do data/www (rsync --delete bez makiet/, prawa i właściciel)
 ```
 
-`tools/publish.sh` nie dotyka `makiety/` (podgląd systemu projektowego) ani `public-releases/` (osobny katalog wydań), ustawia właściciela `danaco-official:danaco-too-embedding-api` (grupa z katalogu `www/`), pliki 0644, katalogi 0755, kopiuje `index.html` na końcu i na koniec sprawdza `/`, `/app/`, `/pobierz/index.html`, `/polityka-prywatnosci/index.html`, `/sitemap.xml`, `/makiety/too-00-system.html` i `/releases/latest.json` (kod 200).
+Wdrożenie: element `web` programu `danaco-release` (przepis `deploy/release.conf`, budowa `deploy/build-web`): `sudo danaco-release build web`, `preview web` (https://test-too.danaco-group.pl), `promote web` (https://too.danaco-group.pl), `rollback web`. Opis: `deploy/README.md`. Podgląd systemu projektowego (`/makiety/`) leży poza wydaniem, w `materials/makiety` projektu.
 
 ## Wdrożenie WebSocket
 

@@ -9,7 +9,6 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
     "e2e": "node tests/e2e/e2e.cjs 4599 .",
-    "opublikuj": "tools/publish.sh",
     "build:app": "vite build",
     "build:witryna": "node tools/zbuduj-witryne.mjs --cel dist"
   },

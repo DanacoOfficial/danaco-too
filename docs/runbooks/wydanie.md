@@ -4,9 +4,9 @@
 # Wydanie Danaco Too — budowa, podpis i publikacja
 
 Skrypty w `tools/release/` uruchamia na **danaco-nexus** konto `danaco-official`. Wytwory trafiają do katalogu
-`/danaco-nexus/danaco-projects/danaco-too/environments/production/data/public-releases/` (serwuje go Caddy Nexusa; blok `handle_path /releases/*`
+`/danaco-nexus/danaco-projects/danaco-too/artifacts/` (serwuje go Caddy Nexusa; blok `handle_path /releases/*`
 w `danaco-config`, `danaco-server-config/services/caddy/nexus/sites/danaco-too.caddy`) i są publicznie pod `https://too.danaco-group.pl/releases/`.
-Klient webowy publikuje osobny skrypt `apps/web/tools/publish.sh` do `data/www`.
+Witrynę i klienta webowego wdraża `danaco-release` (element `web`, opis `deploy/README.md`).
 
 ## Model kluczy
 
@@ -49,7 +49,7 @@ tools/release/build-windows.sh     # Tauri NSIS krzyżowo (cargo-xwin); BEZ podp
 tools/release/build-extension.sh   # ZIP rozszerzenia + SHA-256
 tools/release/build-web.sh         # ZIP klienta webowego + SHA-256 (publikację witryny wykonuje apps/web/tools/publish.sh)
 tools/release/publish.sh --sucho   # próba: weryfikacja, podpis minisign, latest.json (bez kopiowania do katalogu publikacji)
-tools/release/publish.sh           # kopia do public-releases, kontrola HTTPS
+tools/release/publish.sh           # kopia do artifacts/ projektu, kontrola HTTPS
 ```
 
 Wytwory: `artifacts/release/<wersja>/` (poza repozytorium). `latest.json`:
@@ -58,7 +58,7 @@ Wytwory: `artifacts/release/<wersja>/` (poza repozytorium). `latest.json`:
 `minisign -V -p updater-signing.pub -m latest.json` (albo `rsign verify -p updater-signing.pub -x latest.json.minisig latest.json`).
 Windows jest niepodpisany (`signed:false`; Smart App Control może blokować instalator).
 
-Zmienne `publish.sh`: `DANACO_TOO_KATALOG_WYDAN` (katalog publikacji, domyślnie `public-releases` powyżej) i `DANACO_TOO_ADRES_WYDAN` (adres kontrolny, domyślnie `https://too.danaco-group.pl/releases`).
+Zmienne `publish.sh`: `DANACO_TOO_KATALOG_WYDAN` (katalog publikacji, domyślnie `artifacts/` projektu powyżej) i `DANACO_TOO_ADRES_WYDAN` (adres kontrolny, domyślnie `https://too.danaco-group.pl/releases`).
 Próbę bez produkcji wykonuje się z własnym kluczem próbnym (`DANACO_TOO_SEKRETY`), katalogiem wytworów (`DANACO_TOO_WYDANIE_WYNIK`), katalogiem publikacji w `$TMPDIR` i lokalnym serwerem HTTP jako adresem kontrolnym.
 
 ## Checklista wydania
@@ -78,7 +78,7 @@ Próbę bez produkcji wykonuje się z własnym kluczem próbnym (`DANACO_TOO_SEK
 `publish.sh` zostawia poprzednie `latest.json` i `latest.json.minisig` jako `*.poprzedni` w katalogu wydań. Powrót:
 
 ```
-cd /danaco-nexus/danaco-projects/danaco-too/environments/production/data/public-releases \
+cd /danaco-nexus/danaco-projects/danaco-too/artifacts \
   && cp -p latest.json.poprzedni latest.json && { [ ! -f latest.json.minisig.poprzedni ] || cp -p latest.json.minisig.poprzedni latest.json.minisig; }
 ```
 
