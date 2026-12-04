@@ -35,7 +35,9 @@ packages/{typescript,kotlin,python} wytwory generatorów i biblioteki współdzi
 databases/too/migrations           PostgreSQL 18 + pgvector (schemat wyłącznie w migracjach)
 tests/{contract,integration,security,e2e,performance}
 tools/                             ladder.sh, generatory, kontrola sekretów, skrypty wydania (tools/release)
-docs/{architecture,adr,design,runbooks}
+design/{brand,mockups,screenshots} znak, ikony i animacje marki, makiety HTML (/makiety/), zrzuty
+deploy/                            przepis wydań danaco-release (release.conf, build-web, build-design, activate-server)
+docs/{architecture,adr,runbooks}
 ```
 
 ## Szybki start

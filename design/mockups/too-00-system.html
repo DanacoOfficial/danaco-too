@@ -1,0 +1,272 @@
+<!doctype html>
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<html lang="pl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Danaco Too · System projektowy</title>
+<link rel="icon" type="image/svg+xml" href="logo/too-symbol.svg">
+<link rel="stylesheet" href="too.css">
+<link rel="stylesheet" href="too-kit.css">
+<script src="too-mockup.js"></script>
+<style>
+  .sys-hero { position: relative; display: grid; grid-template-columns: 1.2fr 1fr; gap: 48px; align-items: center; padding: 24px 0 8px; }
+  .sys-hero__tytul { font-family: var(--too-font-naglowek); font-weight: 700; font-size: 132px; line-height: .9; letter-spacing: -0.05em; }
+  .sys-hero__pod { font-family: var(--too-font-naglowek); font-size: 30px; font-weight: 600; letter-spacing: -0.025em; margin-top: 22px; }
+  .sys-hero__opis { margin-top: 12px; color: var(--too-tekst-2); font-size: 16px; max-width: 520px; }
+  .sys-hero__akcje { display: flex; gap: 10px; margin-top: 28px; flex-wrap: wrap; }
+  .sys-hero__znak { position: relative; display: grid; place-items: center; min-height: 380px; }
+  .sys-hero__znak img { width: 260px; height: 260px; filter: drop-shadow(0 30px 60px rgba(0,0,0,.45)); animation: too-pojawienie var(--too-t-znak) var(--too-ease-sprezyna) both; }
+  .sys-hero__aura { position: absolute; width: 380px; height: 380px; border-radius: 50%; background: conic-gradient(from 0deg, #8A72FE, #3BA7FF, #2EE6C8, #8A72FE); filter: blur(var(--too-blur-lg)); opacity: .35; animation: too-obrot 14s linear infinite; }
+  .sys-hero__pierscienie { position: absolute; width: 330px; height: 330px; border-radius: 50%; }
+  .sys-koncepcje { --too-siatka-min: 260px; }
+  .sys-koncepcja { position: relative; text-align: left; }
+  .sys-koncepcja svg { width: 96px; height: 96px; display: block; margin-bottom: 16px; }
+  .sys-koncepcja h3 { font-size: 17px; }
+  .sys-koncepcja p { font-size: 13px; color: var(--too-tekst-2); margin-top: 4px; }
+  .sys-koncepcja--wybor { border-color: transparent; background: linear-gradient(var(--too-powierzchnia), var(--too-powierzchnia)) padding-box, var(--too-g-zorza) border-box; border: 1.5px solid transparent; }
+  .sys-koncepcja .too-plakietka { position: absolute; top: 20px; right: 20px; }
+  .sys-wersje { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
+  .sys-wersja { border-radius: var(--too-r-xl); border: 1px solid var(--too-linia); padding: 20px; display: grid; place-items: center; min-height: 160px; gap: 10px; text-align: center; font-size: 12px; color: var(--too-tekst-3); }
+  .sys-wersja--ciemna { background: #0D0F17; color: #9A9EA9; border-color: #292C37; }
+  .sys-wersja--jasna { background: #F9FAFE; color: #595D69; border-color: #E0E3EC; }
+  .sys-wersja--szeroka { grid-column: span 3; }
+  .sys-wersja--szeroka img { width: 100%; max-width: 360px; }
+  .sys-rozmiary { display: flex; align-items: flex-end; gap: 22px; }
+  .sys-kolory { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+  .sys-kolor { border-radius: var(--too-r-lg); border: 1px solid var(--too-linia); overflow: hidden; background: var(--too-powierzchnia); }
+  .sys-kolor__probka { height: 64px; display: grid; grid-template-columns: 1fr 1fr; }
+  .sys-kolor__probka span { display: block; }
+  .sys-kolor__opis { padding: 10px 12px; font-size: 12px; }
+  .sys-kolor__opis b { display: block; font-size: 13px; font-weight: 600; font-family: var(--too-font-mono); }
+  .sys-kolor__opis span { color: var(--too-tekst-3); font-family: var(--too-font-mono); font-size: 11px; }
+  .sys-gradienty { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; }
+  .sys-gradient { height: 150px; border-radius: var(--too-r-xl); padding: 18px; display: flex; flex-direction: column; justify-content: flex-end; color: #FFFFFF; font-size: 13px; position: relative; overflow: hidden; }
+  .sys-gradient b { font-family: var(--too-font-naglowek); font-size: 20px; }
+  .sys-typo { display: grid; gap: 4px; }
+  .sys-typo__wiersz { display: grid; grid-template-columns: 180px 1fr; align-items: baseline; gap: 24px; padding: 14px 0; border-bottom: 1px solid var(--too-linia); }
+  .sys-typo__wiersz > span {font-size: 12px; color: var(--too-tekst-3); font-family: var(--too-font-mono); }
+  .sys-stany { display: grid; grid-template-columns: 140px repeat(6, auto); gap: 14px 12px; align-items: center; justify-content: start; }
+  .sys-stany__etykieta { font-size: 12px; color: var(--too-tekst-3); }
+  .sys-ruch { --too-siatka-min: 210px; }
+  .sys-ruch__scena { height: 120px; border-radius: var(--too-r-lg); background: var(--too-powierzchnia-wglebiona); display: grid; place-items: center; margin-bottom: 12px; overflow: hidden; position: relative; }
+  .sys-ruch h3 { font-size: 14px; font-family: var(--too-font-ui); font-weight: 600; letter-spacing: 0; }
+  .sys-ruch p { font-size: 12px; color: var(--too-tekst-3); margin-top: 2px; }
+  .sys-ruch .too-mono { font-size: 11px; color: var(--too-akcent); }
+  .sys-demo-wejscie { width: 60%; height: 14px; border-radius: 7px; background: var(--too-g-zorza); animation: too-wejscie 1.6s var(--too-ease-wejscie) infinite; }
+  .sys-demo-pojaw { width: 54px; height: 54px; border-radius: 16px; background: var(--too-powierzchnia); box-shadow: var(--too-sh-3); animation: too-pojawienie 1.4s var(--too-ease-sprezyna) infinite alternate; }
+  .sys-demo-rys path { stroke-dasharray: 1200; animation: too-rysowanie 2.6s var(--too-ease-standard) infinite alternate; }
+  .sys-kontrast { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .sys-kontrast th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--too-tekst-3); padding: 8px 12px; border-bottom: 1px solid var(--too-linia); }
+  .sys-kontrast td { padding: 9px 12px; border-bottom: 1px solid var(--too-linia); }
+  .sys-kontrast td.too-num { font-family: var(--too-font-mono); }
+  .sys-dwa { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .sys-motyw-panel { border-radius: var(--too-r-xl); padding: 22px; display: grid; gap: 14px; border: 1px solid var(--too-linia); background: var(--too-g-poswiata), var(--too-tlo); color: var(--too-tekst); }
+  @media (max-width: 1000px) { .sys-hero, .sys-dwa, .sys-gradienty { grid-template-columns: 1fr; } .sys-wersje { grid-template-columns: repeat(2, 1fr); } .sys-wersja--szeroka { grid-column: span 2; } .sys-hero__tytul { font-size: 88px; } }
+</style>
+</head>
+<body>
+<header data-too-pasek></header>
+
+<main class="too-makieta-tresc">
+  <section class="sys-hero">
+    <div class="too-sekwencja">
+      <p class="too-nadtytul">Danaco Too · system projektowy · rodzina Danaco Nexus</p>
+      <h1 class="sys-hero__tytul"><span class="too-zorza-tekst">Too.</span></h1>
+      <p class="sys-hero__pod">Asystent, który słucha i działa.</p>
+      <p class="sys-hero__opis">Fundamenty wspólne z Nexusem — ciemny premium, Inter i Figtree, szkło, miękkie cienie i ruch, który tłumaczy zmianę stanu. Własna sygnatura Too: <b>Zorza Too</b> (iris → niebo → laguna) i znak „o.” — pierścień słuchania z kropką.</p>
+      <div class="sys-hero__akcje">
+        <a class="too-btn too-btn--glowny too-btn--duzy" href="too-01-conversation-phone.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-telefon"/></svg>Rozmowa na telefonie</a>
+        <a class="too-btn too-btn--wtorny too-btn--duzy" href="too-02-conversation-desktop.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-monitor"/></svg>Rozmowa na komputerze</a>
+      </div>
+    </div>
+    <div class="sys-hero__znak" aria-hidden="true">
+      <div class="sys-hero__aura"></div>
+      <div class="sys-hero__pierscienie"><span class="too-pulsar"></span><span class="too-pulsar"></span><span class="too-pulsar"></span></div>
+      <img src="logo/too-symbol.svg" alt="">
+    </div>
+  </section>
+
+  <!-- Logo: proces -->
+  <section class="too-sekcja">
+    <p class="too-nadtytul">01 · Znak</p>
+    <h2>Koncepcja i trzy warianty</h2>
+    <p>Idea: Too to rozmowa — ktoś, kto słucha, a potem działa. Nexus ma „Nexus.” z kropką i łuk w gradientowym kaflu; Too dostaje ciemny, szklany kafel ze świecącym pierścieniem. Pierścień otwarty w prawym górnym ćwiartku to „o” i jednocześnie wskaźnik słuchania; kropka w szczelinie domyka nazwę jak w „Nexus.” i staje się punktem, który pulsuje, gdy Too mówi.</p>
+    <div class="too-siatka sys-koncepcje">
+      <article class="too-karta sys-koncepcja">
+        <svg viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" rx="24" fill="#191B25"/><g stroke="url(#gA)" stroke-width="7" stroke-linecap="round" fill="none"><path d="M48 22v52"/><path d="M30 40v14M66 40v14M39 34v26M57 34v26"/></g><defs><linearGradient id="gA" x1="20" y1="80" x2="80" y2="16" gradientUnits="userSpaceOnUse"><stop stop-color="#8A72FE"/><stop offset=".55" stop-color="#3BA7FF"/><stop offset="1" stop-color="#2EE6C8"/></linearGradient></defs></svg>
+        <h3>A · Fala „t”</h3>
+        <p>Litera t z drążka i słupków fali głosu. Czytelna metafora, ale przy 48 px słupki zlewają się, a znak przypomina korektor dźwięku.</p>
+      </article>
+      <article class="too-karta sys-koncepcja sys-koncepcja--wybor">
+        <span class="too-plakietka too-plakietka--too">Wybrany</span>
+        <svg viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" rx="24" fill="#191B25"/><path d="M70.5 48A22.5 22.5 0 1 1 48 25.5" fill="none" stroke="url(#gB)" stroke-width="9.5" stroke-linecap="round"/><circle cx="64" cy="32" r="5.8" fill="#2EE6C8"/><defs><linearGradient id="gB" x1="15" y1="81" x2="81" y2="15" gradientUnits="userSpaceOnUse"><stop stop-color="#8A72FE"/><stop offset=".55" stop-color="#3BA7FF"/><stop offset="1" stop-color="#2EE6C8"/></linearGradient></defs></svg>
+        <h3>B · Pierścień z kropką „o.”</h3>
+        <p>Jedna figura, czytelna od 16 px do billboardu; rodzinna z „Nexus.” (kropka), ruchowa (pierścień obraca się przy myśleniu, kropka pulsuje przy mowie).</p>
+      </article>
+      <article class="too-karta sys-koncepcja">
+        <svg viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" rx="24" fill="#191B25"/><path d="M26 36a12 12 0 0 1 12-12h20a12 12 0 0 1 12 12v12a12 12 0 0 1-12 12H44l-12 10v-10a8 8 0 0 1-6-8Z" fill="none" stroke="url(#gC)" stroke-width="6.5" stroke-linejoin="round"/><path d="M48 34v18M41 38h14" stroke="#F9FAFE" stroke-width="5" stroke-linecap="round"/><defs><linearGradient id="gC" x1="20" y1="80" x2="80" y2="16" gradientUnits="userSpaceOnUse"><stop stop-color="#8A72FE"/><stop offset=".55" stop-color="#3BA7FF"/><stop offset="1" stop-color="#2EE6C8"/></linearGradient></defs></svg>
+        <h3>C · Dymek z „t”</h3>
+        <p>Dymek rozmowy z literą w środku. Dosłowny i bezpieczny, ale zbyt podobny do ikon komunikatorów; słabo odróżnia się na pulpicie.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="too-sekcja">
+    <p class="too-nadtytul">02 · Wersje znaku</p>
+    <h2>Pełny znak, sygnet, ikony, monochrom</h2>
+    <p>Pliki SVG w <span class="too-mono">design/brand/logo/</span>; ikony PNG 1024, 512, 192 i 48 px wyrenderowane z sygnetu. Pole ochronne = średnica kropki × 2.</p>
+    <div class="sys-wersje">
+      <div class="sys-wersja sys-wersja--ciemna sys-wersja--szeroka"><img src="logo/too-logo-dark-background.svg" alt="Pełny znak Danaco Too na ciemnym tle">Pełny znak · ciemne tło</div>
+      <div class="sys-wersja sys-wersja--jasna sys-wersja--szeroka"><img src="logo/too-logo-light-background.svg" alt="Pełny znak Danaco Too na jasnym tle">Pełny znak · jasne tło</div>
+      <div class="sys-wersja sys-wersja--ciemna sys-wersja--szeroka">
+        <div class="sys-rozmiary">
+          <img src="logo/too-symbol.svg" width="128" height="128" alt="Ikona 1024">
+          <img src="logo/too-symbol.svg" width="80" height="80" alt="Ikona 512">
+          <img src="logo/too-symbol.svg" width="48" height="48" alt="Ikona 192">
+          <img src="logo/too-symbol.svg" width="24" height="24" alt="Ikona 48">
+        </div>Ikona aplikacji · 1024 / 512 / 192 / 48
+      </div>
+      <div class="sys-wersja sys-wersja--jasna"><img src="logo/too-symbol-light.svg" width="88" height="88" alt="Sygnet na jasnym tle">Sygnet · jasny</div>
+      <div class="sys-wersja sys-wersja--ciemna" style="color:#F9FAFE"><img src="logo/too-symbol-mono.svg" width="88" height="88" alt="Sygnet monochromatyczny biały" style="filter:invert(1)">Monochrom · biały</div>
+      <div class="sys-wersja sys-wersja--jasna"><img src="logo/too-symbol-mono.svg" width="88" height="88" alt="Sygnet monochromatyczny czarny">Monochrom · czarny</div>
+    </div>
+  </section>
+
+  <section class="too-sekcja">
+    <p class="too-nadtytul">03 · Kolor</p>
+    <h2>Zorza Too i role semantyczne</h2>
+    <p>Neutralne i iris są wspólne z Nexusem; Too dodaje lagunę (#2EE6C8) — kolor słuchania i głosu. Gradient Nexusa jest ciepły (morela → róż → iris), gradient Too chłodny (iris → niebo → laguna): rodzina, ale bez pomyłki.</p>
+    <div class="sys-gradienty">
+      <div class="sys-gradient" style="background: var(--too-g-zorza)"><b>Zorza Too</b>#8A72FE → #3BA7FF → #2EE6C8 · typografia wystawowa, znak, głos</div>
+      <div class="sys-gradient" style="background: var(--too-g-zorza-wyp)"><b>Zorza · wypełnienie</b>#754DF7 → #1F6FD1 · przycisk główny, biały ≥ 4,9 : 1</div>
+      <div class="sys-gradient" style="background: var(--too-g-nexus)"><b>Aurora Nexus</b>odwołanie rodzinne · nie jako akcent Too</div>
+    </div>
+    <div class="sys-kolory" style="margin-top:16px">
+      <div class="sys-kolor"><div class="sys-kolor__probka"><span style="background:#F9FAFE"></span><span style="background:#0D0F17"></span></div><div class="sys-kolor__opis"><b>tlo</b><span>#F9FAFE · #0D0F17</span></div></div>
+      <div class="sys-kolor"><div class="sys-kolor__probka"><span style="background:#FFFFFF"></span><span style="background:#191B25"></span></div><div class="sys-kolor__opis"><b>powierzchnia</b><span>#FFFFFF · #191B25</span></div></div>
+      <div class="sys-kolor"><div class="sys-kolor__probka"><span style="background:#EFF2FB"></span><span style="background:#1F2230"></span></div><div class="sys-kolor__opis"><b>powierzchnia-2</b><span>#EFF2FB · #1F2230</span></div></div>
+      <div class="sys-kolor"><div class="sys-kolor__probka"><span style="background:#E0E3EC"></span><span style="background:#08090F"></span></div><div class="sys-kolor__opis"><b>wglebiona</b><span>#E0E3EC · #08090F</span></div></div>
+      <div class="sys-kolor"><div class="sys-kolor__probka"><span style="background:#191B25"></span><span style="background:#F9FAFE"></span></div><div class="sys-kolor__opis"><b>tekst</b><span>#191B25 · #F9FAFE</span></div></div>
+      <div class="sys-kolor"><div class="sys-kolor__probka"><span style="background:#3F4350"></span><span style="background:#C8CCD6"></span></div><div class="sys-kolor__opis"><b>tekst-2</b><span>#3F4350 · #C8CCD6</span></div></div>
+      <div class="sys-kolor"><div class="sys-kolor__probka"><span style="background:#595D69"></span><span style="background:#9A9EA9"></span></div><div class="sys-kolor__opis"><b>tekst-3</b><span>#595D69 · #9A9EA9</span></div></div>
+      <div class="sys-kolor"><div class="sys-kolor__probka"><span style="background:#5F3ACD"></span><span style="background:#A298FE"></span></div><div class="sys-kolor__opis"><b>akcent</b><span>#5F3ACD · #A298FE</span></div></div>
+      <div class="sys-kolor"><div class="sys-kolor__probka"><span style="background:#754DF7"></span><span style="background:#754DF7"></span></div><div class="sys-kolor__opis"><b>akcent-wyp</b><span>#754DF7 · #754DF7</span></div></div>
+      <div class="sys-kolor"><div class="sys-kolor__probka"><span style="background:#0A7468"></span><span style="background:#2EE6C8"></span></div><div class="sys-kolor__opis"><b>too</b><span>#0A7468 · #2EE6C8</span></div></div>
+      <div class="sys-kolor"><div class="sys-kolor__probka"><span style="background:#FFBE45"></span><span style="background:#FFBE45"></span></div><div class="sys-kolor__opis"><b>decyzja</b><span>#FFBE45 · #FFBE45</span></div></div>
+      <div class="sys-kolor"><div class="sys-kolor__probka"><span style="background:#037146"></span><span style="background:#44C384"></span></div><div class="sys-kolor__opis"><b>ok</b><span>#037146 · #44C384</span></div></div>
+      <div class="sys-kolor"><div class="sys-kolor__probka"><span style="background:#825403"></span><span style="background:#DF9728"></span></div><div class="sys-kolor__opis"><b>uwaga</b><span>#825403 · #DF9728</span></div></div>
+      <div class="sys-kolor"><div class="sys-kolor__probka"><span style="background:#D02A56"></span><span style="background:#FE758B"></span></div><div class="sys-kolor__opis"><b>blad</b><span>#D02A56 · #FE758B</span></div></div>
+      <div class="sys-kolor"><div class="sys-kolor__probka"><span style="background:#754DF7"></span><span style="background:#2EE6C8"></span></div><div class="sys-kolor__opis"><b>ognisko</b><span>#754DF7 · #2EE6C8</span></div></div>
+    </div>
+  </section>
+
+  <section class="too-sekcja">
+    <p class="too-nadtytul">04 · Typografia</p>
+    <h2>Figtree w nagłówkach, Inter w interfejsie</h2>
+    <p>Ta sama para co w Nexusie. Nagłówki ciasne (−2 do −5 % odstępu), cyfry tabelaryczne w kwotach i czasach, Cascadia Code w danych technicznych.</p>
+    <div class="sys-typo">
+      <div class="sys-typo__wiersz"><span>wystawa · 56/1.0 · 700</span><div style="font: 700 56px/1 var(--too-font-naglowek); letter-spacing: -0.04em"><span class="too-zorza-tekst">Słucham.</span></div></div>
+      <div class="sys-typo__wiersz"><span>ekran · 28/34 · 700</span><div style="font: 700 28px/34px var(--too-font-naglowek); letter-spacing: -0.025em">Dzień dobry, Danaco Official</div></div>
+      <div class="sys-typo__wiersz"><span>tytul · 20/28 · 600</span><div style="font: 600 20px/28px var(--too-font-naglowek); letter-spacing: -0.02em">Kopia bazy zakończona bez błędów</div></div>
+      <div class="sys-typo__wiersz"><span>duzy · 16/26 · 500</span><div style="font: 500 16px/26px var(--too-font-ui)">Zlecam agentowi sprawdzenie, czemu kopie rosną.</div></div>
+      <div class="sys-typo__wiersz"><span>baza · 14/24 · 400</span><div>Kopia zakończyła się o 03:12: 41,2 GB, bez błędów. Na dysku zostało 38 % wolnego miejsca.</div></div>
+      <div class="sys-typo__wiersz"><span>maly · 13/20 · 400</span><div style="font-size:13px;color:var(--too-tekst-2)">Kontekst · danaco-kvm-gra2 · dziennik 03:12</div></div>
+      <div class="sys-typo__wiersz"><span>etykieta · 12/16 · 600</span><div class="too-nadtytul">Czeka na Ciebie</div></div>
+      <div class="sys-typo__wiersz"><span>mono · 13/20 · 400</span><div class="too-mono">agent diagnostic · zakres: odczyt · 1,20 zł</div></div>
+    </div>
+  </section>
+
+  <section class="too-sekcja">
+    <p class="too-nadtytul">05 · Komponenty i stany</p>
+    <h2>Przyciski, pola, plakietki</h2>
+    <p>Każdy stan ma kolor, kształt i tekst — nigdy sam kolor. Cele wskaźnika ≥ 32 px, dotyku ≥ 48 px.</p>
+    <div class="too-karta">
+      <div class="sys-stany">
+        <span class="sys-stany__etykieta"></span><span class="sys-stany__etykieta">Spoczynek</span><span class="sys-stany__etykieta">Wskazanie</span><span class="sys-stany__etykieta">Wciśnięcie</span><span class="sys-stany__etykieta">Fokus</span><span class="sys-stany__etykieta">Nieaktywny</span><span class="sys-stany__etykieta">Ładowanie</span>
+        <span class="sys-stany__etykieta">Główny</span>
+        <button class="too-btn too-btn--glowny" type="button">Zatwierdź</button><button class="too-btn too-btn--glowny too-btn--wymuszone-hover" type="button">Zatwierdź</button><button class="too-btn too-btn--glowny too-btn--wymuszone-wcisniecie" type="button">Zatwierdź</button><button class="too-btn too-btn--glowny too-btn--wymuszone-ognisko" type="button">Zatwierdź</button><button class="too-btn too-btn--glowny" type="button" disabled>Zatwierdź</button><button class="too-btn too-btn--glowny too-btn--laduje" type="button" aria-busy="true">Zatwierdź</button>
+        <span class="sys-stany__etykieta">Wtórny</span>
+        <button class="too-btn too-btn--wtorny" type="button">Zmień zakres</button><button class="too-btn too-btn--wtorny" type="button" style="background:var(--too-powierzchnia-2);border-color:var(--too-linia-mocna)">Zmień zakres</button><button class="too-btn too-btn--wtorny too-btn--wymuszone-wcisniecie" type="button">Zmień zakres</button><button class="too-btn too-btn--wtorny too-btn--wymuszone-ognisko" type="button">Zmień zakres</button><button class="too-btn too-btn--wtorny" type="button" disabled>Zmień zakres</button><span></span>
+        <span class="sys-stany__etykieta">Decyzja</span>
+        <button class="too-btn too-btn--decyzja" type="button">Uruchom agenta</button><button class="too-btn too-btn--decyzja" type="button" style="box-shadow:0 0 24px -6px var(--too-decyzja)">Uruchom agenta</button><button class="too-btn too-btn--decyzja too-btn--wymuszone-wcisniecie" type="button">Uruchom agenta</button><button class="too-btn too-btn--decyzja too-btn--wymuszone-ognisko" type="button">Uruchom agenta</button><button class="too-btn too-btn--decyzja" type="button" disabled>Uruchom agenta</button><span></span>
+        <span class="sys-stany__etykieta">Cichy / usuń</span>
+        <button class="too-btn too-btn--cichy" type="button">Anuluj</button><button class="too-btn too-btn--cichy" type="button" style="background:var(--too-powierzchnia-2);color:var(--too-tekst)">Anuluj</button><button class="too-btn too-btn--usun" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-kosz"/></svg>Odrzuć</button><button class="too-btn too-btn--usun too-btn--wymuszone-ognisko" type="button">Odrzuć</button><button class="too-btn too-btn--usun" type="button" disabled>Odrzuć</button><span></span>
+      </div>
+    </div>
+    <div class="sys-dwa" style="margin-top:16px">
+      <div class="too-karta" style="display:grid;gap:16px">
+        <div class="too-pole"><label for="p1">Limit kosztu agenta</label><input id="p1" value="8,00 zł"><span class="too-pole__komunikat">Agent zostanie wstrzymany po przekroczeniu.</span></div>
+        <div class="too-pole too-pole--blad"><label for="p2">Kwota</label><input id="p2" value="osiem" aria-invalid="true" aria-describedby="p2k"><span class="too-pole__komunikat" id="p2k"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-blad"/></svg>Podaj kwotę w złotych, np. 8,00.</span></div>
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+          <button class="too-przelacznik" type="button" role="switch" aria-checked="true" aria-label="Słuchanie"></button><span style="font-size:13px">Słuchanie</span>
+          <button class="too-przelacznik" type="button" role="switch" aria-checked="false" aria-label="Tryb cichy"></button><span style="font-size:13px">Tryb cichy</span>
+          <div class="too-segment" role="group" aria-label="Motyw"><button type="button" aria-pressed="true">Ciemny</button><button type="button" aria-pressed="false">Jasny</button><button type="button" aria-pressed="false">System</button></div>
+        </div>
+      </div>
+      <div class="too-karta" style="display:grid;gap:14px;align-content:start">
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="too-plakietka too-plakietka--ok">Gotowe</span><span class="too-plakietka too-plakietka--uwaga">Uwaga</span><span class="too-plakietka too-plakietka--blad">Błąd</span><span class="too-plakietka too-plakietka--akcent">Info</span><span class="too-plakietka too-plakietka--decyzja">Decyzja</span><span class="too-plakietka too-plakietka--too">Słucham</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="too-chip" type="button" aria-pressed="true">Serwery</button><button class="too-chip" type="button" aria-pressed="false">Poczta</button><button class="too-chip" type="button" aria-pressed="false">Terminy</button><span class="too-kbd">Ctrl</span><span class="too-kbd">Spacja</span></div>
+        <div class="too-postep" style="--too-postep:62%"><span></span></div>
+        <div style="display:grid;gap:8px"><div class="too-szkielet" style="width:70%"></div><div class="too-szkielet" style="width:90%"></div><div class="too-szkielet" style="width:45%"></div></div>
+      </div>
+    </div>
+    <div class="sys-dwa" style="margin-top:16px">
+      <div class="too-karta too-watek">
+        <div class="too-wiad too-wiad--uz"><div class="too-wiad__dymek">Co z kopią bazy na danaco-kvm-gra2 po nocy?</div></div>
+        <div class="too-wiad too-wiad--as"><span class="too-awatar"><img src="logo/too-symbol.svg" alt=""></span><div class="too-wiad__dymek">Kopia zakończyła się o 03:12: <b class="too-num">41,2 GB</b>, bez błędów.<div class="too-wiad__meta"><span class="too-zrodlo"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-serwer"/></svg>danaco-kvm-gra2</span><span>09:38</span></div></div></div>
+        <div class="too-wiad too-wiad--as"><span class="too-awatar"><img src="logo/too-symbol.svg" alt=""></span><div class="too-wiad__dymek too-pisanie" aria-label="Too pisze"><i></i><i></i><i></i></div></div>
+      </div>
+      <div class="too-decyzja">
+        <div class="too-decyzja__glowa"><span class="too-ikona-tlo too-ikona-tlo--decyzja"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-decyzja"/></svg></span><div><div class="too-nadtytul" style="color:var(--too-decyzja-tekst)">Czeka na Ciebie</div><div class="too-decyzja__tytul">Uruchomić agenta „diagnostic”?</div></div></div>
+        <p class="too-decyzja__opis">Zakres: tylko odczyt, bez zmian w systemie. Szacowany koszt <span class="too-koszt">1,20 zł</span>.</p>
+        <div class="too-decyzja__akcje"><button class="too-btn too-btn--decyzja too-btn--maly" type="button">Zatwierdź</button><button class="too-btn too-btn--wtorny too-btn--maly" type="button">Zmień zakres</button><button class="too-btn too-btn--cichy too-btn--maly" type="button">Odrzuć</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="too-sekcja">
+    <p class="too-nadtytul">06 · Ruch</p>
+    <h2>Biblioteka animacji</h2>
+    <p>Ruch tłumaczy zmianę stanu i nigdy nie opóźnia pracy. Czasy i krzywe z tokenów (<span class="too-mono">--too-t-*</span>, <span class="too-mono">--too-ease-*</span>); przy <span class="too-mono">prefers-reduced-motion</span> zostaje tylko zmiana przezroczystości.</p>
+    <div class="too-siatka sys-ruch">
+      <div class="too-karta"><div class="sys-ruch__scena"><div class="too-fala" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><h3>Fala głosu</h3><p>Stan „słucham” i „mówię”.</p><span class="too-mono">too-fala · 0,9–1,3 s</span></div>
+      <div class="too-karta"><div class="sys-ruch__scena"><div class="too-kula" style="--too-kula:84px"></div></div><h3>Kula asystenta</h3><p>Oddech i obrót poświaty.</p><span class="too-mono">too-oddech · 2,4 s</span></div>
+      <div class="too-karta"><div class="sys-ruch__scena"><div style="position:relative;width:64px;height:64px;display:grid;place-items:center"><span class="too-pulsar"></span><span class="too-pulsar"></span><span class="too-pulsar"></span><img src="logo/too-symbol.svg" width="44" height="44" alt=""></div></div><h3>Pulsar</h3><p>Wywołanie głosem, nasłuch.</p><span class="too-mono">too-fala-pierscien · 2,4 s</span></div>
+      <div class="too-karta"><div class="sys-ruch__scena"><svg class="sys-demo-rys" viewBox="0 0 1024 1024" width="84" height="84" aria-hidden="true"><path d="M752 512A240 240 0 1 1 512 272" fill="none" stroke="#3BA7FF" stroke-width="90" stroke-linecap="round"/></svg></div><h3>Rysowanie znaku</h3><p>Ekran startowy, 640 ms.</p><span class="too-mono">too-rysowanie · znak</span></div>
+      <div class="too-karta"><div class="sys-ruch__scena"><div class="sys-demo-wejscie"></div></div><h3>Wejście</h3><p>Wiadomość, karta, sekcja.</p><span class="too-mono">too-wejscie · 200 ms</span></div>
+      <div class="too-karta"><div class="sys-ruch__scena"><div class="sys-demo-pojaw"></div></div><h3>Pojawienie ze sprężyną</h3><p>Karta decyzji, dymek.</p><span class="too-mono">too-pojawienie · 280 ms</span></div>
+      <div class="too-karta"><div class="sys-ruch__scena"><div class="too-pisanie"><i></i><i></i><i></i></div></div><h3>Pisanie</h3><p>Too przygotowuje odpowiedź.</p><span class="too-mono">too-kropki · 1,2 s</span></div>
+      <div class="too-karta"><div class="sys-ruch__scena" style="padding:0 20px"><div style="width:100%;display:grid;gap:8px"><div class="too-szkielet"></div><div class="too-szkielet" style="width:60%"></div></div></div><h3>Szkielet</h3><p>Ładowanie po 300 ms.</p><span class="too-mono">too-polysk · 1,4 s</span></div>
+    </div>
+  </section>
+
+  <section class="too-sekcja">
+    <p class="too-nadtytul">07 · Dostępność</p>
+    <h2>Kontrast zmierzony — WCAG 2.2 AA w obu motywach</h2>
+    <p>Tekst ≥ 4,5 : 1, obrysy kontrolek i fokus ≥ 3 : 1. Półprzezroczyste tła liczone po nałożeniu na kartę.</p>
+    <div class="too-karta" style="padding:8px 12px">
+      <table class="sys-kontrast">
+        <thead><tr><th>Para</th><th>Próg</th><th>Jasny</th><th>Ciemny</th><th>Wynik</th></tr></thead>
+        <tbody>
+          <tr><td>tekst główny na tle</td><td class="too-num">4,5</td><td class="too-num">16,44</td><td class="too-num">18,34</td><td><span class="too-plakietka too-plakietka--ok">AA</span></td></tr>
+          <tr><td>tekst drugorzędny na karcie</td><td class="too-num">4,5</td><td class="too-num">9,86</td><td class="too-num">10,67</td><td><span class="too-plakietka too-plakietka--ok">AA</span></td></tr>
+          <tr><td>tekst pomocniczy na dymku asystenta</td><td class="too-num">4,5</td><td class="too-num">5,87</td><td class="too-num">5,89</td><td><span class="too-plakietka too-plakietka--ok">AA</span></td></tr>
+          <tr><td>tekst pomocniczy na wgłębieniu</td><td class="too-num">4,5</td><td class="too-num">5,12</td><td class="too-num">7,42</td><td><span class="too-plakietka too-plakietka--ok">AA</span></td></tr>
+          <tr><td>link / akcent na karcie</td><td class="too-num">4,5</td><td class="too-num">7,06</td><td class="too-num">6,91</td><td><span class="too-plakietka too-plakietka--ok">AA</span></td></tr>
+          <tr><td>biały na przycisku głównym (oba końce gradientu)</td><td class="too-num">4,5</td><td class="too-num">5,05 / 4,94</td><td class="too-num">5,05 / 4,94</td><td><span class="too-plakietka too-plakietka--ok">AA</span></td></tr>
+          <tr><td>tekst na wypełnieniu decyzji</td><td class="too-num">4,5</td><td class="too-num">11,57</td><td class="too-num">11,57</td><td><span class="too-plakietka too-plakietka--ok">AA</span></td></tr>
+          <tr><td>sygnatura Too (laguna) na karcie</td><td class="too-num">4,5</td><td class="too-num">5,66</td><td class="too-num">10,83</td><td><span class="too-plakietka too-plakietka--ok">AA</span></td></tr>
+          <tr><td>plakietka „błąd”</td><td class="too-num">4,5</td><td class="too-num">4,70</td><td class="too-num">6,51</td><td><span class="too-plakietka too-plakietka--ok">AA</span></td></tr>
+          <tr><td>obrys kontrolki na wgłębieniu</td><td class="too-num">3</td><td class="too-num">3,29</td><td class="too-num">4,72</td><td><span class="too-plakietka too-plakietka--ok">AA</span></td></tr>
+          <tr><td>pierścień fokusu na tle</td><td class="too-num">3</td><td class="too-num">4,84</td><td class="too-num">12,09</td><td><span class="too-plakietka too-plakietka--ok">AA</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</body>
+</html>

@@ -85,7 +85,7 @@ export async function naglowkiPodpisu(
 
 export { naHex };
 
-// --- Potwierdzenie działania krytycznego (docs/design/dostepy.md, rozdział „Potwierdzenie krytyczne (dodanie)”) ---
+// --- Potwierdzenie działania krytycznego (docs/architecture/credential-vault.md, rozdział „Potwierdzenie krytyczne (dodanie)”) ---
 
 export const PREFIKS_POTWIERDZENIA = 'DANACO-TOO-CONFIRM-V1';
 export type MetodaPotwierdzenia = 'biometric' | 'device_password';

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-// Ustawienia → Dostępy (docs/design/dostepy.md, rozdział „Ekran Ustawienia → Dostępy”): lista wg rodzaju, formularz dodania wg rodzaju, „Sprawdź”, „Odwołaj”, potwierdzenie krytyczne. Teksty: TEKST.ustawienia.dostepy.
+// Ustawienia → Dostępy (docs/architecture/credential-vault.md, rozdział „Ekran Ustawienia → Dostępy”): lista wg rodzaju, formularz dodania wg rodzaju, „Sprawdź”, „Odwołaj”, potwierdzenie krytyczne. Teksty: TEKST.ustawienia.dostepy.
 // Wartości sekretów nigdy nie są pokazywane ani odczytywalne po zapisie; pola formularza są zerowane po wysłaniu.
 import type { CredentialCheckResult, CredentialInfo, CredentialKind } from '@danaco-too/contract';
 import { BladRdzenia } from '../core/klient.ts';
@@ -29,7 +29,7 @@ export const RODZAJE: OpisRodzaju[] = [
 const TRYBY: Record<string, string> = T.sprawdzenieOk;
 const POWODY: Record<string, string> = T.sprawdzenieBlad;
 
-/** Komunikat po sprawdzeniu dostępu (tabela z docs/design/dostepy.md). */
+/** Komunikat po sprawdzeniu dostępu (tabela z docs/architecture/credential-vault.md). */
 export function komunikatSprawdzenia(w: CredentialCheckResult): { ok: boolean; tekst: string } {
   if (w.ok) return { ok: true, tekst: TRYBY[w.mode] ?? T.sprawdzenieOkDomyslne };
   return { ok: false, tekst: POWODY[w.reason ?? ''] ?? T.sprawdzenieBladDomyslny };

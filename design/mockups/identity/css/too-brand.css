@@ -1,0 +1,264 @@
+/* Danaco Too — system wizualny „Domknięty wątek” (etap akceptacji, makieta).
+   Kolor: kobalt (Twoja nić, pole marki), koral (nić Too), szafran (czeka), mięta (domknięte).
+   Kroje: Gloock (nagłówki, liczby), Host Grotesk (interfejs), Martian Mono (czas, kwoty). Licencje: SIL OFL 1.1. */
+
+@font-face { font-family: "Gloock"; src: url("../fonts/gloock-regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Host Grotesk"; src: url("../fonts/hostgroteskwght.woff2") format("woff2"); font-weight: 300 800; font-display: swap; }
+@font-face { font-family: "Host Grotesk"; src: url("../fonts/hostgrotesk-italicwght.woff2") format("woff2"); font-weight: 300 800; font-style: italic; font-display: swap; }
+@font-face { font-family: "Martian Mono"; src: url("../fonts/martianmonowdth-wght.woff2") format("woff2"); font-weight: 100 800; font-stretch: 75% 112.5%; font-display: swap; }
+
+:root {
+  /* paleta bazowa — nazwy od barwników nici */
+  --kobalt-950: #070E3A; --kobalt-900: #0A1450; --kobalt-850: #0E1A62; --kobalt-800: #122075; --kobalt-700: #172AA0;
+  --kobalt-600: #1B36C9; --kobalt-500: #3A55E4; --kobalt-400: #6F86F0; --kobalt-300: #A3B2F7; --kobalt-200: #CDD6FB; --kobalt-100: #E6EBFD;
+  --koral-600: #C2412F; --koral-500: #E8553E; --koral-400: #FF8A73; --koral-200: #FFD3C9; --koral-100: #FFEDE8;
+  --szafran-700: #7A5200; --szafran-400: #FFC24A; --szafran-100: #FFF1D1;
+  --mieta-700: #1E6B47; --mieta-400: #8FE3B8; --mieta-100: #DDF6E8;
+  --mak-600: #C4302B; --mak-400: #FF6B5E;
+  --papier: #F3F2EC; --papier-2: #EAE8E0; --papier-3: #DEDBD0; --biel: #FFFFFF;
+  --atrament: #0B1650; --atrament-2: #36407A; --atrament-3: #565E8C;
+
+  --k-display: "Gloock", "Times New Roman", serif;
+  --k-ui: "Host Grotesk", "Segoe UI", system-ui, sans-serif;
+  --k-mono: "Martian Mono", ui-monospace, "Cascadia Mono", monospace;
+
+  /* skala typograficzna: kwarta 4:3 od 16 px, zaokrąglona do siatki 4 px */
+  --t-12: 12px; --t-13: 13px; --t-15: 15px; --t-16: 16px; --t-20: 20px; --t-24: 24px; --t-28: 28px; --t-36: 36px;
+  --t-48: 48px; --t-64: 64px; --t-88: 88px; --t-120: 120px; --t-200: 200px;
+  /* odstępy: siatka 4 px */
+  --o-1: 4px; --o-2: 8px; --o-3: 12px; --o-4: 16px; --o-5: 20px; --o-6: 24px; --o-8: 32px; --o-10: 40px; --o-12: 48px; --o-16: 64px; --o-20: 80px;
+  --r: 3px; /* jeden promień: ostre, krawieckie narożniki; żadnych pigułek */
+  --scieta: 12px; /* ścięcie narożnika zawieszki */
+  --nic: 1.5px;
+  /* ruch */
+  --ruch-naprezenie: cubic-bezier(.2, .9, .25, 1);   /* nić napina się i staje bez odbicia */
+  --ruch-zwolnienie: cubic-bezier(.55, 0, .7, .3);
+  --ruch-kolysanie: cubic-bezier(.34, 1.36, .5, 1);   /* jedno wahnięcie zawieszki */
+  --t-krotki: 160ms; --t-sredni: 320ms; --t-dlugi: 900ms;
+}
+
+/* ——— motywy ——— */
+[data-motyw="jasny"] {
+  --tlo: var(--papier); --tlo-2: var(--papier-2); --powierzchnia: var(--biel); --powierzchnia-2: #F8F7F3;
+  --tekst: var(--atrament); --tekst-2: var(--atrament-2); --tekst-3: var(--atrament-3);
+  --linia: rgba(11, 22, 80, .14); --linia-mocna: rgba(11, 22, 80, .3);
+  --nic-ty: var(--kobalt-600); --nic-too: var(--koral-500); --too-tekst: #AD3826;
+  --czeka: var(--szafran-700); --czeka-tlo: var(--szafran-100); --domkniete: var(--mieta-700); --domkniete-tlo: var(--mieta-100);
+  --blad: var(--mak-600);
+  --akcja: var(--kobalt-600); --akcja-tekst: #fff; --akcja-hover: var(--kobalt-700);
+  --pole: var(--kobalt-600); --pole-tekst: #fff;
+  --cien-zawieszki: 0 1px 0 rgba(11, 22, 80, .05), 0 18px 32px -20px rgba(11, 22, 80, .35);
+  --ikona-too: var(--koral-500);
+  --ziarno-krycie: .05;
+  color-scheme: light;
+}
+[data-motyw="ciemny"] {
+  --tlo: var(--kobalt-900); --tlo-2: var(--kobalt-950); --powierzchnia: var(--kobalt-850); --powierzchnia-2: var(--kobalt-800);
+  --tekst: #F3F1EA; --tekst-2: #CDD3F2; --tekst-3: #AEB6E2;
+  --linia: rgba(205, 214, 251, .14); --linia-mocna: rgba(205, 214, 251, .32);
+  --nic-ty: #F3F1EA; --nic-too: var(--koral-400); --too-tekst: #FFAE9C;
+  --czeka: var(--szafran-400); --czeka-tlo: rgba(255, 194, 74, .12); --domkniete: var(--mieta-400); --domkniete-tlo: rgba(143, 227, 184, .1);
+  --blad: var(--mak-400);
+  --akcja: #FFA894; --akcja-tekst: var(--kobalt-950); --akcja-hover: #FFBBA9;
+  --pole: var(--kobalt-600); --pole-tekst: #fff;
+  --cien-zawieszki: inset 0 1px 0 rgba(255, 255, 255, .06), 0 20px 40px -24px rgba(0, 0, 0, .6);
+  --ikona-too: var(--koral-400);
+  --ziarno-krycie: .07;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--tlo); color: var(--tekst);
+  font: 400 var(--t-15)/1.6 var(--k-ui); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  font-feature-settings: "kern", "liga";
+}
+/* faktura: ziarno papieru / tkaniny — SVG feTurbulence, bardzo słabe */
+.faktura { position: relative; isolation: isolate; }
+.faktura::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: var(--ziarno-krycie);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='z'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.4 -.35'/></filter><rect width='100%' height='100%' filter='url(%23z)'/></svg>");
+  mix-blend-mode: multiply;
+}
+[data-motyw="ciemny"] .faktura::before { mix-blend-mode: screen; filter: invert(1); }
+.splot { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.035) 0 1px, transparent 1px 6px); }
+
+.mono { font-family: var(--k-mono); font-stretch: 87.5%; font-size: var(--t-12); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.display { font-family: var(--k-display); font-weight: 400; letter-spacing: -.012em; line-height: 1.04; }
+.etykieta { font-family: var(--k-mono); font-stretch: 87.5%; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--tekst-3); }
+h1, h2, h3 { margin: 0; font-weight: 400; }
+p { margin: 0; }
+a { color: inherit; }
+.ikona { width: 20px; height: 20px; flex: none; }
+.ikona-16 { width: 16px; height: 16px; flex: none; }
+.ikona-24 { width: 24px; height: 24px; flex: none; }
+
+/* ——— aplikacja: pasek górny, płótno, panel poleceń ——— */
+.app { width: 1440px; height: 900px; display: grid; grid-template-rows: 64px 1fr auto; overflow: hidden; background: var(--tlo); position: relative; }
+.pasek { display: grid; grid-template-columns: 260px 1fr 260px; align-items: center; padding: 0 var(--o-8); border-bottom: 1px solid var(--linia); position: relative; z-index: 3; }
+.marka { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.marka svg.sygnet { width: 40px; height: 22px; }
+.marka .nazwa { font-family: var(--k-display); font-size: 26px; line-height: 1; letter-spacing: -.01em; margin-top: 2px; }
+.nawigacja { display: flex; justify-content: center; gap: var(--o-8); height: 100%; }
+.nawigacja a { position: relative; display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--tekst-3); font-size: var(--t-15); font-weight: 500; letter-spacing: -.005em; }
+.nawigacja a:hover { color: var(--tekst); }
+.nawigacja a[aria-current="page"] { color: var(--tekst); }
+.nawigacja a[aria-current="page"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--nic-too); }
+.nawigacja a[aria-current="page"]::before { content: ""; position: absolute; left: -9px; bottom: -4px; width: 8px; height: 8px; border: 2px solid var(--nic-too); border-radius: 50%; box-sizing: border-box; }
+.licznik { font-family: var(--k-mono); font-stretch: 87.5%; font-size: 11px; color: var(--czeka); border: 1px solid currentColor; padding: 1px 5px 0; border-radius: var(--r); line-height: 16px; }
+.stan { display: flex; justify-content: flex-end; align-items: center; gap: var(--o-4); color: var(--tekst-2); font-size: var(--t-13); }
+.stan .pracuje { white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+.stan .inicjaly { width: 32px; height: 32px; display: grid; place-items: center; font-family: var(--k-display); font-size: 15px; border: 1px solid var(--linia-mocna); border-radius: var(--r); color: var(--tekst); }
+.przycisk-ikona { width: 36px; height: 36px; display: grid; place-items: center; border: 0; background: transparent; color: var(--tekst-2); border-radius: var(--r); cursor: pointer; }
+.przycisk-ikona:hover { background: var(--tlo-2); color: var(--tekst); }
+
+/* nić „pracuje”: krótka fala, która przesuwa się w prawo */
+.nic-pracuje { width: 34px; height: 12px; overflow: visible; }
+.nic-pracuje path { stroke: var(--nic-too); stroke-width: 1.6; fill: none; stroke-linecap: round; stroke-dasharray: 4 3; animation: przesuw 1.2s linear infinite; }
+@keyframes przesuw { to { stroke-dashoffset: -14; } }
+
+/* ——— zawieszka: podstawowy kształt marki ——— */
+.zawieszka {
+  position: relative; background: var(--powierzchnia); color: var(--tekst);
+  clip-path: polygon(var(--scieta) 0, 100% 0, 100% 100%, var(--scieta) 100%, 0 calc(100% - var(--scieta)), 0 var(--scieta));
+  padding: var(--o-5) var(--o-6) var(--o-5) calc(var(--o-6) + 10px);
+}
+.zawieszka-cien { filter: drop-shadow(0 14px 18px rgba(11, 22, 80, .14)) drop-shadow(0 1px 0 rgba(11, 22, 80, .06)); }
+[data-motyw="ciemny"] .zawieszka-cien { filter: drop-shadow(0 18px 24px rgba(0, 0, 0, .45)); }
+.zawieszka .oczko { position: absolute; left: 9px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border: 2px solid var(--linia-mocna); border-radius: 50%; }
+.zawieszka.u-gory .oczko { top: 22px; }
+
+/* ——— nić pionowa (rozmowa, oś dnia) ——— */
+.watek { position: relative; }
+.watek::before { content: ""; position: absolute; top: 0; bottom: 0; left: var(--x-nici, 50%); width: var(--nic); background: var(--nic-ty); opacity: .5; transform: translateX(-50%); }
+
+/* węzeł stanu: domknięty pierścień (załatwione), otwarty (w toku), luźny koniec (czeka) */
+.wezel { width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid var(--nic-ty); background: var(--tlo); box-sizing: border-box; position: relative; flex: none; }
+.wezel.too { border-color: var(--nic-too); }
+.wezel.w-toku { border-color: var(--nic-too); border-right-color: transparent; animation: obrot 1.6s linear infinite; }
+.wezel.czeka { border-color: var(--czeka); border-style: dashed; }
+.wezel.domkniety { border-color: var(--domkniete); }
+@keyframes obrot { to { transform: rotate(360deg); } }
+
+/* ——— przyciski ——— */
+.przycisk { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 var(--o-4) 0 calc(var(--o-4) + 4px); border: 0; font: 600 var(--t-15)/1 var(--k-ui); letter-spacing: -.005em; cursor: pointer; text-decoration: none;
+  clip-path: polygon(8px 0, 100% 0, 100% 100%, 8px 100%, 0 calc(100% - 8px), 0 8px); transition: background var(--t-krotki) var(--ruch-naprezenie), transform var(--t-krotki) var(--ruch-naprezenie); }
+.przycisk:active { transform: translateY(1px); }
+.przycisk.glowny { background: var(--akcja); color: var(--akcja-tekst); }
+.przycisk.glowny:hover { background: var(--akcja-hover); }
+.przycisk.drugi { background: transparent; color: var(--tekst); box-shadow: inset 0 0 0 1.5px var(--linia-mocna); clip-path: none; border-radius: var(--r); padding: 0 var(--o-4); }
+.przycisk.drugi:hover { box-shadow: inset 0 0 0 1.5px var(--tekst); }
+.przycisk.tekstowy { background: none; clip-path: none; padding: 0 2px; height: auto; color: var(--tekst); text-decoration: underline; text-decoration-color: var(--nic-too); text-decoration-thickness: 1.5px; text-underline-offset: 5px; font-weight: 500; }
+.przycisk.maly { height: 32px; font-size: var(--t-13); }
+
+/* ——— panel poleceń ——— */
+.polecenia { padding: var(--o-4) var(--o-8) var(--o-6); position: relative; z-index: 3; }
+.polecenia-pole { max-width: 980px; margin: 0 auto; display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: var(--o-3); min-height: 60px; padding: 0 var(--o-2) 0 var(--o-6);
+  background: var(--powierzchnia); box-shadow: inset 0 0 0 1px var(--linia-mocna), var(--cien-zawieszki);
+  clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 calc(100% - 14px), 0 14px); }
+.polecenia-pole .wpis { font-size: var(--t-16); color: var(--tekst-3); }
+.polecenia-pole .wpis b { color: var(--tekst); font-weight: 400; }
+.polecenia-pole .wyslij { width: 44px; height: 44px; display: grid; place-items: center; background: var(--akcja); color: var(--akcja-tekst); border: 0; border-radius: var(--r); }
+.podpowiedzi { max-width: 980px; margin: 0 auto var(--o-3); display: flex; gap: var(--o-2); align-items: center; color: var(--tekst-3); font-size: var(--t-13); }
+.podpowiedz { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 14px; background: var(--tlo-2); color: var(--tekst-2); font-size: var(--t-13);
+  clip-path: polygon(7px 0, 100% 0, 100% 100%, 7px 100%, 0 50%); }
+.skrot { font-family: var(--k-mono); font-stretch: 87.5%; font-size: 10.5px; color: var(--tekst-3); border: 1px solid var(--linia); border-radius: var(--r); padding: 2px 5px; }
+
+/* ——— rozmowa jako wątek ——— */
+.rozmowa { overflow: hidden; position: relative; }
+.rozmowa-siatka { position: relative; max-width: 1180px; margin: 0 auto; padding: var(--o-8) var(--o-8) var(--o-6); display: grid; grid-template-columns: 1fr 56px 1.45fr; row-gap: var(--o-6); }
+.rozmowa-siatka::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--o-8) + (100% - 2 * var(--o-8) - 56px) / 2.45 + 28px); width: var(--nic); margin-left: -.75px; background: var(--nic-ty); opacity: .55; }
+.os-nici { display: none; }
+.twoje { grid-column: 1; text-align: right; padding-top: 6px; }
+.twoje .slowa { font-family: var(--k-display); font-size: var(--t-24); line-height: 1.22; letter-spacing: -.01em; color: var(--tekst); text-wrap: balance; }
+.twoje .kiedy { margin-top: 6px; }
+.na-nici { grid-column: 2; display: flex; justify-content: center; padding-top: 14px; position: relative; z-index: 1; }
+.odp { grid-column: 3; position: relative; }
+.odp .sznurek { position: absolute; left: -28px; top: 33px; width: 46px; height: var(--nic); background: var(--nic-too); z-index: 2; }
+.odp .zawieszka { --scieta: 20px; padding-left: 44px; }
+.odp .zawieszka .oczko { left: 14px; top: 28px; margin-top: 0; width: 12px; height: 12px; border: 2px solid var(--nic-too); background: var(--tlo); }
+.odp .zawieszka { padding-top: var(--o-4); }
+.naglowek-odp { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; color: var(--tekst-3); }
+.naglowek-odp .kto { color: var(--too-tekst); font-weight: 600; font-size: var(--t-13); }
+.tresc-odp { font-size: var(--t-16); line-height: 1.6; max-width: 62ch; }
+.tresc-odp b { font-weight: 600; }
+.dzien-separator { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 56px 1.45fr; align-items: center; }
+.dzien-separator span { grid-column: 2; justify-self: center; background: var(--tlo); padding: 4px 0; position: relative; z-index: 1; }
+
+/* bogate odpowiedzi */
+.wykres-nici { margin-top: var(--o-4); display: grid; grid-template-columns: repeat(14, 1fr); align-items: end; gap: 0; height: 132px; position: relative; border-bottom: 1px solid var(--linia); }
+.wykres-nici .slupek { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.wykres-nici .slupek i { display: block; width: var(--nic); background: var(--tekst-3); height: var(--h); position: relative; }
+.wykres-nici .slupek i::after { content: ""; position: absolute; left: 50%; top: -5px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--nic-ty); }
+.wykres-nici .slupek.too i { background: var(--nic-too); }
+.wykres-nici .slupek.too i::after { background: var(--nic-too); }
+.wykres-nici .slupek.teraz::before { content: ""; position: absolute; inset: 0 -1px; background: repeating-linear-gradient(to top, var(--linia) 0 4px, transparent 4px 8px); width: 1px; left: 50%; }
+.osie-wykresu { display: grid; grid-template-columns: repeat(14, 1fr); margin-top: 6px; color: var(--tekst-3); text-align: center; }
+.limit-linia { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--czeka); }
+.limit-linia span { position: absolute; right: 0; top: -20px; color: var(--czeka); }
+.liczby-rzad { display: flex; gap: var(--o-10); margin-top: var(--o-4); }
+.liczba .wartosc { font-family: var(--k-display); font-size: var(--t-36); line-height: 1; letter-spacing: -.01em; }
+.liczba .opis { color: var(--tekst-3); font-size: var(--t-13); margin-top: 4px; }
+
+.lista-wynikow { margin-top: var(--o-3); border-top: 1px solid var(--linia); }
+.lista-wynikow li { list-style: none; display: grid; grid-template-columns: 70px 1fr auto; gap: var(--o-4); align-items: center; padding: 12px 0; border-bottom: 1px solid var(--linia); }
+.lista-wynikow ul, ul.lista-wynikow { padding: 0; margin: var(--o-3) 0 0; }
+.lista-wynikow .tytul { font-weight: 600; }
+.lista-wynikow .pod { color: var(--tekst-3); font-size: var(--t-13); }
+
+.potwierdzenie { display: grid; grid-template-columns: auto 1fr auto; gap: var(--o-4); align-items: center; margin-top: var(--o-4); padding: var(--o-4); background: var(--domkniete-tlo); }
+.potwierdzenie .tytul { font-weight: 600; color: var(--tekst); }
+.potwierdzenie .pod { color: var(--tekst-2); font-size: var(--t-13); }
+
+.decyzja-mini { margin-top: var(--o-4); padding: var(--o-4); background: var(--czeka-tlo); display: grid; gap: var(--o-3); }
+.opcje { display: grid; grid-template-columns: 1fr 1fr; gap: var(--o-3); }
+.opcja { background: var(--powierzchnia); box-shadow: inset 0 0 0 1px var(--linia-mocna); padding: var(--o-3) var(--o-4); cursor: pointer; position: relative; clip-path: polygon(8px 0, 100% 0, 100% 100%, 8px 100%, 0 calc(100% - 8px), 0 8px); }
+.opcja:hover { box-shadow: inset 0 0 0 1.5px var(--tekst); }
+.opcja.polecana { box-shadow: inset 0 0 0 2px var(--nic-too); }
+.opcja .naz { font-weight: 600; }
+.opcja .skutek { color: var(--tekst-3); font-size: var(--t-13); margin-top: 2px; }
+.opcja .znaczek { position: absolute; right: 10px; top: 10px; }
+
+/* stany: pisanie Too — nić się dowiązuje */
+.pisze { display: flex; align-items: center; gap: 10px; color: var(--tekst-3); font-size: var(--t-13); }
+
+/* ——— przełącznik-węzeł: otwarte końce ↔ domknięty pierścień ——— */
+.przelacznik { width: 64px; height: 30px; position: relative; cursor: pointer; flex: none; border: 0; background: none; padding: 0; color: inherit; }
+.przelacznik svg { width: 64px; height: 30px; overflow: visible; }
+.przelacznik .p-ty, .przelacznik .p-too { fill: none; stroke-width: 4; stroke-linecap: round; transition: d var(--t-sredni) var(--ruch-naprezenie), stroke var(--t-sredni); }
+.przelacznik .p-ty { stroke: var(--tekst-3); }
+.przelacznik .p-too { stroke: var(--tekst-3); }
+.przelacznik[aria-checked="true"] .p-ty { stroke: var(--nic-ty); }
+.przelacznik[aria-checked="true"] .p-too { stroke: var(--nic-too); }
+.przelacznik .p-ty { d: path("M2 9 H22 A8 8 0 0 1 30 15"); }
+.przelacznik .p-too { d: path("M62 21 H42 A8 8 0 0 1 34 15"); }
+.przelacznik[aria-checked="true"] .p-ty { d: path("M2 7 H32 A8 8 0 0 1 32 23"); }
+.przelacznik[aria-checked="true"] .p-too { d: path("M62 23 H32 A8 8 0 0 1 32 7"); }
+
+/* suwak-nić z koralikiem */
+.suwak { position: relative; height: 32px; }
+.suwak .tor { position: absolute; left: 0; right: 0; top: 15px; height: var(--nic); background: var(--linia-mocna); }
+.suwak .wypelnienie { position: absolute; left: 0; top: 14px; height: 3px; background: var(--nic-too); width: var(--w); }
+.suwak .koralik { position: absolute; top: 6px; left: calc(var(--w) - 10px); width: 20px; height: 20px; border-radius: 50%; background: var(--powierzchnia); box-shadow: inset 0 0 0 3px var(--nic-too), 0 2px 6px rgba(11,22,80,.2); }
+.suwak .podzialka { position: absolute; top: 22px; width: 1px; height: 6px; background: var(--linia-mocna); }
+
+/* wybór jednej opcji: zawieszki w rzędzie */
+.wybor { display: inline-flex; gap: 0; box-shadow: inset 0 0 0 1px var(--linia-mocna); border-radius: var(--r); }
+.wybor button { height: 36px; padding: 0 var(--o-4); border: 0; background: transparent; color: var(--tekst-2); font: 500 var(--t-13)/1 var(--k-ui); cursor: pointer; position: relative; }
+.wybor button[aria-pressed="true"] { background: var(--tekst); color: var(--tlo); }
+.wybor button + button { box-shadow: inset 1px 0 0 var(--linia); }
+
+/* ——— ruch ——— */
+@keyframes kolysanie { 0% { transform: rotate(-4deg); } 55% { transform: rotate(1.4deg); } 100% { transform: rotate(0); } }
+.zawieszona { transform-origin: 0 26px; animation: kolysanie var(--t-dlugi) var(--ruch-kolysanie) both; }
+@keyframes rysuj { from { stroke-dashoffset: var(--dl, 400); } to { stroke-dashoffset: 0; } }
+.rysowana { stroke-dasharray: var(--dl, 400); animation: rysuj 1.2s var(--ruch-naprezenie) both; }
+@keyframes wjazd { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.wjazd { animation: wjazd 520ms var(--ruch-naprezenie) both; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ——— plansze prezentacyjne (poza aplikacją) ——— */
+.plansza { min-height: 100vh; }
+.podpis-planszy { position: fixed; left: 24px; bottom: 18px; z-index: 50; font-family: var(--k-mono); font-stretch: 87.5%; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--tekst-3); }
+.przelacz-motyw { position: fixed; right: 20px; bottom: 16px; z-index: 50; }

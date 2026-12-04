@@ -1,0 +1,142 @@
+<!doctype html>
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<html lang="pl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Danaco Too · Ustawienia</title>
+<link rel="icon" type="image/svg+xml" href="logo/too-symbol.svg">
+<link rel="stylesheet" href="too.css">
+<link rel="stylesheet" href="too-kit.css">
+<script src="too-mockup.js"></script>
+<style>
+  .us-grupa { display: flex; align-items: center; gap: 12px; padding: 11px 4px; border-radius: var(--too-r-md); cursor: pointer; transition: background-color var(--too-t-krotki), padding var(--too-t-zwykly) var(--too-ease-standard); }
+  .us-grupa:hover { background: var(--too-powierzchnia-2); padding-left: 10px; }
+  .us-grupa + .us-grupa { border-top: 1px solid var(--too-linia); }
+  .us-grupa > .too-i:last-child { margin-left: auto; color: var(--too-tekst-3); transform: rotate(-90deg); }
+  .us-profil { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: var(--too-r-xl); background: linear-gradient(var(--too-powierzchnia), var(--too-powierzchnia)) padding-box, var(--too-g-zorza) border-box; border: 1px solid transparent; }
+  .us-glos { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--too-r-lg); border: 1px solid var(--too-linia); background: var(--too-powierzchnia); cursor: pointer; }
+  .us-glos[aria-checked=true] { border-color: var(--too-akcent); background: var(--too-akcent-tlo); }
+  .us-glos__odtworz { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; border: 0; background: var(--too-powierzchnia-2); color: var(--too-tekst); cursor: pointer; flex: none; }
+  .us-glos[aria-checked=true] .us-glos__odtworz { background: var(--too-g-zorza-wyp); color: #FFFFFF; }
+  .us-suwak { width: 100%; accent-color: var(--too-akcent-wyp); height: 24px; }
+  .us-okno { width: 1100px; height: 660px; }
+  .us-okno__cialo { flex: 1; display: flex; min-height: 0; }
+  .us-okno__tresc { flex: 1; padding: 26px 32px; display: grid; gap: 16px; align-content: start; max-width: 720px; }
+  .us-podglad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .us-motyw { border-radius: var(--too-r-lg); border: 2px solid var(--too-linia); padding: 8px; cursor: pointer; display: grid; gap: 8px; font-size: 13px; text-align: center; transition: border-color var(--too-t-krotki); }
+  .us-motyw[aria-checked=true] { border-color: var(--too-akcent); }
+  .us-motyw__mini { height: 70px; border-radius: 8px; display: grid; gap: 5px; padding: 8px; align-content: start; }
+  .us-motyw__mini i { display: block; height: 7px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header data-too-pasek></header>
+<section class="too-makieta-naglowek">
+  <p class="too-nadtytul">11 · ustawienia</p>
+  <h1>Ustawienia <span class="too-zorza-tekst">na Twoją miarę</span></h1>
+  <p>Osiem grup, najczęściej używane najpierw. Głos z podsłuchem, wygląd (motyw, gęstość, tekst do 200 %, ograniczenie ruchu), godziny ciszy i urządzenia z odwołaniem klucza. Przełączniki, segmenty i suwak działają.</p>
+</section>
+<main class="too-makieta-tresc">
+  <div class="too-scena">
+    <div>
+      <div class="too-telefon"><div class="too-telefon__ekran">
+        <div class="too-telefon__status"><span class="too-num">9:41</span><span class="too-telefon__wyspa"></span><span>5G · 82 %</span></div>
+        <div class="too-ekran-glowa"><h2>Ustawienia</h2></div>
+        <div class="too-ekran-tresc">
+          <div class="us-profil"><img src="logo/too-symbol.svg" width="44" height="44" alt=""><div><div class="too-lista__tytul">Danaco Official</div><div class="too-lista__opis">Too 1.4 · 3 urządzenia</div></div></div>
+          <div class="too-karta too-sekwencja" style="padding:4px 12px">
+            <div class="us-grupa"><span class="too-ikona-tlo too-ikona-tlo--too"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-glosnik"/></svg></span><div><div class="too-lista__tytul">Głos</div><div class="too-lista__opis">Polski, Zofia, 1,0×</div></div><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-w-dol"/></svg></div>
+            <div class="us-grupa"><span class="too-ikona-tlo"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-ksiezyc"/></svg></span><div><div class="too-lista__tytul">Wygląd</div><div class="too-lista__opis">Motyw, tekst, ruch</div></div><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-w-dol"/></svg></div>
+            <div class="us-grupa"><span class="too-ikona-tlo"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-dzwonek"/></svg></span><div><div class="too-lista__tytul">Częstotliwość</div><div class="too-lista__opis">Powiadomienia, cisza</div></div><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-w-dol"/></svg></div>
+            <div class="us-grupa"><span class="too-ikona-tlo too-ikona-tlo--decyzja"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-decyzja"/></svg></span><div><div class="too-lista__tytul">Autonomia</div><div class="too-lista__opis">Poziomy i kategorie</div></div><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-w-dol"/></svg></div>
+            <div class="us-grupa"><span class="too-ikona-tlo"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-uzytkownik"/></svg></span><div><div class="too-lista__tytul">Kontakty</div><div class="too-lista__opis">Reguły dla 12 kontaktów</div></div><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-w-dol"/></svg></div>
+            <div class="us-grupa"><span class="too-ikona-tlo"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-tarcza"/></svg></span><div><div class="too-lista__tytul">Prywatność</div><div class="too-lista__opis">Retencja, eksport</div></div><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-w-dol"/></svg></div>
+            <div class="us-grupa"><span class="too-ikona-tlo"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-blyskawica"/></svg></span><div><div class="too-lista__tytul">Szybkie funkcje</div><div class="too-lista__opis">Przybornik, makra</div></div><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-w-dol"/></svg></div>
+            <div class="us-grupa"><span class="too-ikona-tlo"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-telefon"/></svg></span><div><div class="too-lista__tytul">Urządzenia</div><div class="too-lista__opis">3 połączone</div></div><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-w-dol"/></svg></div>
+          </div>
+        </div>
+        <nav class="too-nawigacja-dol" aria-label="Główna"><a href="too-01-conversation-phone.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-rozmowa"/></svg>Rozmowa</a><a href="too-05-context.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-kontekst"/></svg>Kontekst</a><a href="too-07-decisions-agents.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-decyzja"/></svg>Decyzje</a><a href="#" aria-current="page"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-wiecej"/></svg>Więcej</a></nav>
+      </div></div>
+      <p class="too-scena__opis"><b>A · Lista ustawień</b>Profil w ramce Zorzy, osiem grup z ikonami; wiersz przesuwa się pod kursorem.</p>
+    </div>
+    <div>
+      <div class="too-telefon"><div class="too-telefon__ekran">
+        <div class="too-telefon__status"><span class="too-num">9:41</span><span class="too-telefon__wyspa"></span><span>5G · 82 %</span></div>
+        <div class="too-ekran-glowa"><h2>Głos</h2></div>
+        <div class="too-ekran-tresc">
+          <div class="too-nadtytul">Głos odpowiedzi</div>
+          <div role="radiogroup" aria-label="Głos" style="display:grid;gap:8px">
+            <div class="us-glos" role="radio" aria-checked="true" tabindex="0"><button class="us-glos__odtworz" type="button" aria-label="Odsłuchaj Zofię"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-start"/></svg></button><div style="flex:1"><div class="too-lista__tytul">Zofia</div><div class="too-lista__opis">Polski · chmura</div></div><div class="too-fala" aria-hidden="true" style="height:20px;width:44px;gap:3px"><i style="width:3px"></i><i style="width:3px"></i><i style="width:3px"></i><i style="width:3px"></i><i style="width:3px"></i></div></div>
+            <div class="us-glos" role="radio" aria-checked="false" tabindex="-1"><button class="us-glos__odtworz" type="button" aria-label="Odsłuchaj Marka"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-start"/></svg></button><div><div class="too-lista__tytul">Marek</div><div class="too-lista__opis">Polski · chmura</div></div></div>
+            <div class="us-glos" role="radio" aria-checked="false" tabindex="-1"><button class="us-glos__odtworz" type="button" aria-label="Odsłuchaj głos lokalny"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-start"/></svg></button><div><div class="too-lista__tytul">Lokalny</div><div class="too-lista__opis">Polski · bez internetu</div></div></div>
+          </div>
+          <div class="too-karta" style="padding:12px 14px;display:grid;gap:6px"><div style="display:flex;justify-content:space-between"><span class="too-lista__tytul">Tempo mowy</span><b class="too-num" id="us-tempo" style="font-size:13px">100 %</b></div><input class="us-suwak" type="range" min="70" max="150" value="100" aria-label="Tempo mowy" oninput="document.getElementById('us-tempo').textContent=this.value+' %'"></div>
+          <div class="too-karta" style="padding:4px 14px">
+            <div class="too-wiersz-ustawien"><div class="too-wiersz-ustawien__tekst"><div class="too-lista__tytul">Słowo aktywujące</div><div class="too-lista__opis">Rozpoznawane na urządzeniu, bez wysyłania</div></div><button class="too-przelacznik" type="button" role="switch" aria-checked="true" aria-label="Słowo aktywujące"></button></div>
+            <div class="too-wiersz-ustawien"><div class="too-wiersz-ustawien__tekst"><div class="too-lista__tytul">Odpowiedź głosowa</div><div class="too-lista__opis">Czytaj także tekst</div></div><button class="too-przelacznik" type="button" role="switch" aria-checked="false" aria-label="Odpowiedź głosowa"></button></div>
+          </div>
+          <p style="font-size:12px;color:var(--too-tekst-3)">Czas do pierwszego dźwięku: cel ≤ 1,5 s</p>
+        </div>
+      </div></div>
+      <p class="too-scena__opis"><b>B · Głos</b>Wybrany głos z falą podsłuchu, suwak tempa (działa), słowo aktywujące lokalnie.</p>
+    </div>
+    <div>
+      <div class="too-telefon"><div class="too-telefon__ekran">
+        <div class="too-telefon__status"><span class="too-num">9:41</span><span class="too-telefon__wyspa"></span><span>5G · 82 %</span></div>
+        <div class="too-ekran-glowa"><h2>Urządzenia</h2></div>
+        <div class="too-ekran-tresc">
+          <div class="too-karta" style="padding:4px 12px">
+            <div class="too-lista">
+              <div class="too-lista__poz"><span class="too-ikona-tlo too-ikona-tlo--too"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-telefon"/></svg></span><div><div class="too-lista__tytul">Ten telefon</div><div class="too-lista__opis">Klucz w sprzętowym magazynie</div></div><div class="too-lista__koniec"><span class="too-plakietka too-plakietka--too">Ten</span></div></div>
+              <div class="too-lista__poz"><span class="too-ikona-tlo"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-monitor"/></svg></span><div><div class="too-lista__tytul">Komputer biurowy</div><div class="too-lista__opis">Aktywny 2 min temu</div></div><div class="too-lista__koniec"><button class="too-btn too-btn--usun too-btn--maly" type="button">Odwołaj</button></div></div>
+              <div class="too-lista__poz"><span class="too-ikona-tlo"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-przegladarka"/></svg></span><div><div class="too-lista__tytul">Przeglądarka Edge</div><div class="too-lista__opis">Aktywna teraz</div></div><div class="too-lista__koniec"><button class="too-btn too-btn--usun too-btn--maly" type="button">Odwołaj</button></div></div>
+            </div>
+          </div>
+          <div class="too-komunikat too-komunikat--blad"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-klodka"/></svg><div><div class="too-komunikat__tytul">Utrata telefonu</div><div class="too-komunikat__opis">Odwołuje klucz tego urządzenia, kończy sesje i zatrzymuje agentów. Jedno polecenie z panelu.</div><button class="too-btn too-btn--maly" type="button" style="margin-top:10px;background:var(--too-blad);color:#FFFFFF">Odwołaj telefon</button></div></div>
+          <div class="too-karta too-szklo" role="alertdialog" aria-labelledby="us-d" style="padding:16px;animation:too-pojawienie var(--too-t-umiarkowany) var(--too-ease-sprezyna) both .3s"><h3 id="us-d" style="font-size:16px">Odwołać telefon?</h3><p style="font-size:13px;color:var(--too-tekst-2);margin:4px 0 12px">Wymaga odcisku palca na innym urządzeniu.</p><div style="display:flex;gap:8px"><button class="too-btn too-btn--maly" type="button" style="flex:1;background:var(--too-blad);color:#FFFFFF">Odwołaj</button><button class="too-btn too-btn--wtorny too-btn--maly" type="button" style="flex:1">Anuluj</button></div></div>
+        </div>
+      </div></div>
+      <p class="too-scena__opis"><b>C · Urządzenia</b>Odwołanie pojedynczego urządzenia i procedura utraty telefonu z potwierdzeniem.</p>
+    </div>
+    <div>
+      <div class="too-okno us-okno">
+        <div class="too-okno__belka"><img src="logo/too-symbol.svg" width="20" height="20" alt="">Danaco Too · Ustawienia<div class="too-okno__sterowanie"><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-minus"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-zamknij"/></svg></span></div></div>
+        <div class="us-okno__cialo">
+          <nav class="too-boczny" aria-label="Grupy ustawień">
+            <a class="too-boczny__poz" href="#"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-glosnik"/></svg>Głos</a>
+            <a class="too-boczny__poz" href="#" aria-current="page"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-ksiezyc"/></svg>Wygląd</a>
+            <a class="too-boczny__poz" href="#"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-dzwonek"/></svg>Częstotliwość</a>
+            <a class="too-boczny__poz" href="#"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-decyzja"/></svg>Autonomia</a>
+            <a class="too-boczny__poz" href="#"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-uzytkownik"/></svg>Kontakty</a>
+            <a class="too-boczny__poz" href="#"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-tarcza"/></svg>Prywatność</a>
+            <a class="too-boczny__poz" href="#"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-blyskawica"/></svg>Szybkie funkcje</a>
+            <a class="too-boczny__poz" href="#"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-telefon"/></svg>Urządzenia</a>
+          </nav>
+          <div class="us-okno__tresc">
+            <h2 style="font-size:22px">Wygląd i cisza</h2>
+            <div><div class="too-nadtytul" style="margin-bottom:8px">Motyw</div>
+              <div class="us-podglad" role="radiogroup" aria-label="Motyw">
+                <div class="us-motyw" role="radio" aria-checked="false" tabindex="-1"><div class="us-motyw__mini" style="background:#F9FAFE"><i style="background:#E0E3EC;width:60%"></i><i style="background:#754DF7;width:40%;margin-left:auto"></i><i style="background:#E0E3EC;width:70%"></i></div>Jasny</div>
+                <div class="us-motyw" role="radio" aria-checked="true" tabindex="0"><div class="us-motyw__mini" style="background:#0D0F17"><i style="background:#292C37;width:60%"></i><i style="background:#754DF7;width:40%;margin-left:auto"></i><i style="background:#292C37;width:70%"></i></div>Ciemny</div>
+                <div class="us-motyw" role="radio" aria-checked="false" tabindex="-1"><div class="us-motyw__mini" style="background:linear-gradient(90deg,#F9FAFE 50%,#0D0F17 50%)"><i style="background:#9A9EA9;width:60%"></i><i style="background:#754DF7;width:40%;margin-left:auto"></i><i style="background:#9A9EA9;width:70%"></i></div>Systemowy</div>
+              </div></div>
+            <div class="too-karta" style="padding:4px 16px">
+              <div class="too-wiersz-ustawien"><div class="too-wiersz-ustawien__tekst"><div class="too-lista__tytul">Gęstość</div></div><div class="too-segment" role="group" aria-label="Gęstość"><button type="button" aria-pressed="true">Wygodna</button><button type="button" aria-pressed="false">Zwarta</button></div></div>
+              <div class="too-wiersz-ustawien"><div class="too-wiersz-ustawien__tekst"><div class="too-lista__tytul">Rozmiar tekstu</div><div class="too-lista__opis">Do 200 %</div></div><input class="us-suwak" type="range" min="100" max="200" step="10" value="100" aria-label="Rozmiar tekstu" style="width:200px"></div>
+              <div class="too-wiersz-ustawien"><div class="too-wiersz-ustawien__tekst"><div class="too-lista__tytul">Ogranicz ruch</div><div class="too-lista__opis">Wyłącza animacje i pulsowanie</div></div><button class="too-przelacznik" type="button" role="switch" aria-checked="false" aria-label="Ogranicz ruch"></button></div>
+              <div class="too-wiersz-ustawien"><div class="too-wiersz-ustawien__tekst"><div class="too-lista__tytul">Godziny ciszy</div><div class="too-lista__opis">22:00–06:00, wyjątek: pilne</div></div><button class="too-przelacznik" type="button" role="switch" aria-checked="true" aria-label="Godziny ciszy"></button></div>
+              <div class="too-wiersz-ustawien"><div class="too-wiersz-ustawien__tekst"><div class="too-lista__tytul">Dzienne zestawienie</div><div class="too-lista__opis">Codziennie o 18:00</div></div><button class="too-przelacznik" type="button" role="switch" aria-checked="true" aria-label="Dzienne zestawienie"></button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="too-scena__opis"><b>D · Komputer</b>Grupy w pasku bocznym; podgląd motywów w miniaturach; gęstość, tekst, ruch, cisza.</p>
+    </div>
+  </div>
+</main>
+</body>
+</html>
