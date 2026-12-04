@@ -48,17 +48,17 @@ class WalidacjaTest {
         assertEquals(240, Ruch.czas(240, ograniczony = false))
     }
 
-    /** Komunikaty Androida są tymi samymi zdaniami co `contracts/tekst-pl.json` (spacje niełamliwe pominięte). */
+    /** Komunikaty Androida są tymi samymi zdaniami co `contracts/text-pl.json` (spacje niełamliwe pominięte). */
     @Test
     fun komunikatyZgodneZTekstPlJson() {
         val plik = generateSequence(File("").absoluteFile) { it.parentFile }
-            .map { File(it, "contracts/tekst-pl.json") }.firstOrNull { it.isFile }
+            .map { File(it, "contracts/text-pl.json") }.firstOrNull { it.isFile }
         if (plik == null) return // budowa poza monorepo
         val json = bezNbsp(plik.readText())
         for (zdanie in listOf(
             Walidacja.Teksty.WYMAGANE, Walidacja.Teksty.TYLKO_SPACJE, Walidacja.Teksty.ZA_KROTKIE, Walidacja.Teksty.ZA_DLUGIE,
             Walidacja.Teksty.KOD_PAROWANIA, Walidacja.Teksty.KOD_PAROWANIA_ZNAKI, Walidacja.Teksty.ADRES_SERWERA,
             Walidacja.Teksty.PODSUMOWANIE, Walidacja.Teksty.PODSUMOWANIE_JEDNO,
-        )) assertTrue("\"${bezNbsp(zdanie)}\"" in json!!, "brak w tekst-pl.json: $zdanie")
+        )) assertTrue("\"${bezNbsp(zdanie)}\"" in json!!, "brak w text-pl.json: $zdanie")
     }
 }

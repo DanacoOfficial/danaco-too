@@ -41,7 +41,7 @@ System projektowy Too (gałąź `design-too`, dawniej `design-nexus`): tokeny `-
 
 ## Teksty
 
-Wszystkie teksty widoczne dla użytkownika leżą w `src/text/pl.ts` (jedno źródło, typografia nakładana automatycznie: spacje niełamliwe po jednoliterowych wyrazach i przed jednostkami). Ten sam zestaw jest eksportowany do `contracts/tekst-pl.json` dla klientów Android, Windows i rozszerzenia (`node tools/export-texts.ts`; test `tests/text.test.ts` pilnuje zgodności pliku, typografii, słownictwa i długości etykiet). Błędy rdzenia są pokazywane według kodu z kontraktu (`TEKST.bledy.kody`): tytuł mówi, co się stało, opis — co zrobić; kod i komunikat serwera trafiają do rozwijanego bloku „Szczegóły” (`src/ui/text-html.ts`, styl `src/styles/text.css`).
+Wszystkie teksty widoczne dla użytkownika leżą w `src/text/pl.ts` (jedno źródło, typografia nakładana automatycznie: spacje niełamliwe po jednoliterowych wyrazach i przed jednostkami). Ten sam zestaw jest eksportowany do `contracts/text-pl.json` dla klientów Android, Windows i rozszerzenia (`node tools/export-texts.ts`; test `tests/text.test.ts` pilnuje zgodności pliku, typografii, słownictwa i długości etykiet). Błędy rdzenia są pokazywane według kodu z kontraktu (`TEKST.bledy.kody`): tytuł mówi, co się stało, opis — co zrobić; kod i komunikat serwera trafiają do rozwijanego bloku „Szczegóły” (`src/ui/text-html.ts`, styl `src/styles/text.css`).
 
 ## Polecenia
 
@@ -50,7 +50,7 @@ npm run build                    # vite build (dist/app/) + node tools/build-sit
 node tools/build-site.mjs --cel dist --strona-glowna-jako podglad-witryny/index.html   # podgląd strony głównej pod innym adresem
 tsc --noEmit -p .                # typy
 node --test tests/*.test.ts      # testy jednostkowe
-node tools/export-texts.ts    # contracts/tekst-pl.json z src/text/pl.ts (--sprawdz: tylko kontrola)
+node tools/export-texts.ts    # contracts/text-pl.json z src/text/pl.ts (--sprawdz: tylko kontrola)
 node tests/e2e/e2e.cjs 4599 .    # E2E Playwright (atrapa rdzenia: mock-server.mjs + tests/integration/mocks/mock_core.py)
 ```
 

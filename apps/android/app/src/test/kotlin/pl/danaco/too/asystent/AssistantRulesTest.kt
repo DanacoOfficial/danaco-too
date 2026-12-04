@@ -72,12 +72,12 @@ class AsystentZasadyTest {
         assertEquals(Problem.BRAK_PAROWANIA, SerwerToo.problemZ("E_DEVICE_REVOKED"))
     }
 
-    /** Wszystkie klucze tekstów używane w kodzie Androida istnieją w contracts/tekst-pl.json (blok teksty.android). */
+    /** Wszystkie klucze tekstów używane w kodzie Androida istnieją w contracts/text-pl.json (blok teksty.android). */
     @Test
     fun kluczeTekstowIstniejaWTekstPlJson() {
-        val korzen = generateSequence(File("").absoluteFile) { it.parentFile }.firstOrNull { File(it, "contracts/tekst-pl.json").isFile }
+        val korzen = generateSequence(File("").absoluteFile) { it.parentFile }.firstOrNull { File(it, "contracts/text-pl.json").isFile }
             ?: return // budowa poza monorepo
-        Teksty.ustaw(File(korzen, "contracts/tekst-pl.json").readText())
+        Teksty.ustaw(File(korzen, "contracts/text-pl.json").readText())
         val zrodla = File(korzen, "apps/android/app/src/main/kotlin").walkTopDown().filter { it.extension == "kt" }.toList()
         val wzorzec = Regex("Teksty\\.t\\(\\s*\"([a-zA-Z.]+)\"")
         val klucze = zrodla.flatMap { f -> wzorzec.findAll(f.readText()).map { it.groupValues[1] }.toList() }.toSet() +
@@ -85,15 +85,15 @@ class AsystentZasadyTest {
             listOf("asystent.gotowy", "asystent.slucha", "asystent.mysli", "asystent.mowi", "asystent.koniecWypowiedzi", "kreator.gotowe", "kreator.dalej")
         assertTrue(klucze.size > 30, "znaleziono ${klucze.size} kluczy")
         val brak = klucze.filterNot { Teksty.ma(it) }
-        assertTrue(brak.isEmpty(), "brak w tekst-pl.json: $brak")
+        assertTrue(brak.isEmpty(), "brak w text-pl.json: $brak")
         assertEquals("Krok 2\u00A0z\u00A05", Teksty.t("kreator.krok", "n" to 2, "razem" to 5))
         assertEquals("40\u00A0%", Teksty.t("ustawienia.nakladka.procent", "n" to 40))
     }
 
     @Test
     fun tekstyBezNazwyProducentaModelu() {
-        val korzen = generateSequence(File("").absoluteFile) { it.parentFile }.firstOrNull { File(it, "contracts/tekst-pl.json").isFile } ?: return
-        val json = File(korzen, "contracts/tekst-pl.json").readText()
+        val korzen = generateSequence(File("").absoluteFile) { it.parentFile }.firstOrNull { File(it, "contracts/text-pl.json").isFile } ?: return
+        val json = File(korzen, "contracts/text-pl.json").readText()
         val android = json.substringAfter("\"android\": {")
         for (zakazane in listOf("Claude", "Anthropic", "OpenAI", "GPT", "Gemini", "Danaco Official")) {
             assertFalse(zakazane in android, "zakazana nazwa w tekstach Androida: $zakazane")

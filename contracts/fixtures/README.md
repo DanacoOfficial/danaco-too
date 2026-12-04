@@ -5,7 +5,7 @@
 
 Wspólne przykłady JSON kontraktu (koperty, zdarzenia), odczytywane i zapisywane przez Kotlin, Rust, TypeScript i rdzeń; zgodność języków porównywana po kanonizacji (`ladder full`).
 
-## podpisy.json — wspólne wektory podpisów (decyzja „Uwierzytelnienie urządzeń”)
+## signatures.json — wspólne wektory podpisów (decyzja „Uwierzytelnienie urządzeń”)
 
 Jedno źródło oczekiwanych wartości dla wszystkich implementacji podpisów. Liczono je funkcjami rdzenia (`services/core/src/danaco_too/auth.py`); kontrolują je:
 

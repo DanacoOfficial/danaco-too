@@ -62,7 +62,7 @@ fun PairingScreen(session: TooSession, notice: String?) {
     var name by rememberSaveable { mutableStateOf("Telefon ${Build.MODEL}".take(60)) }
     var busy by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
-    // Walidacja pól (Validation.kt, teksty z contracts/tekst-pl.json): błędy pod polami po próbie wysłania,
+    // Walidacja pól (Validation.kt, teksty z contracts/text-pl.json): błędy pod polami po próbie wysłania,
     // potem na bieżąco — komunikat znika zaraz po poprawieniu wartości.
     var sprawdzono by rememberSaveable { mutableStateOf(false) }
     val bledy = if (sprawdzono) Walidacja.formularzParowania(code, name, url) else LinkedHashMap()

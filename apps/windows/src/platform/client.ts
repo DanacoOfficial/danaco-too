@@ -37,7 +37,7 @@ export class KlientWindows extends KlientRdzenia {
         if (dane.code) kodBledu = dane.code;
         if (dane.message) komunikat = dane.message;
       } catch { /* ciało nie jest JSON — zostaje komunikat ogólny */ }
-      // Teksty błędów z TEKST.bledy (contracts/tekst-pl.json), jak w kliencie webowym.
+      // Teksty błędów z TEKST.bledy (contracts/text-pl.json), jak w kliencie webowym.
       throw new BladRdzenia(kodBledu, komunikat, odpowiedz.status);
     }
     return (await odpowiedz.json()) as DeviceRegistered;

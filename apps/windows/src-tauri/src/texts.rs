@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-//! Teksty interfejsu warstwy natywnej z `contracts/tekst-pl.json` (wspólny zestaw z klientem webowym, Androidem
+//! Teksty interfejsu warstwy natywnej z `contracts/text-pl.json` (wspólny zestaw z klientem webowym, Androidem
 //! i rozszerzeniem) — wkompilowane w program, odczyt po ścieżce kluczy, np. `tekst(&["funkcjeUrzadzen", "hello", "odmowa"])`.
 
 use serde_json::Value;
 use std::sync::OnceLock;
 
-const ZRODLO: &str = include_str!("../../../../contracts/tekst-pl.json");
+const ZRODLO: &str = include_str!("../../../../contracts/text-pl.json");
 
 fn teksty() -> &'static Value {
     static T: OnceLock<Value> = OnceLock::new();

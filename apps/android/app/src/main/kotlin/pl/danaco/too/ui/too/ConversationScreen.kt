@@ -238,7 +238,7 @@ private fun BubbleView(bubble: Bubble, onRetry: () -> Unit) {
     }
 }
 
-/** „1 wiadomość”, „2 wiadomości”, „5 wiadomości” — formy z contracts/tekst-pl.json (rozmowa.licznik). */
+/** „1 wiadomość”, „2 wiadomości”, „5 wiadomości” — formy z contracts/text-pl.json (rozmowa.licznik). */
 internal fun liczbaWiadomosci(n: Int): String {
     val forma = when {
         n == 1 -> "wiadomość"

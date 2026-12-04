@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-// Walidacja pól i stanów formularzy klienta web. Komunikaty: TEKST.walidacja (eksport do contracts/tekst-pl.json).
+// Walidacja pól i stanów formularzy klienta web. Komunikaty: TEKST.walidacja (eksport do contracts/text-pl.json).
 // Stan błędu korzysta z istniejących klas zestawu (`too-pole--blad`, `too-pole__komunikat`) — bez nowych stylów.
 // Zasady: błąd pokazywany po opuszczeniu pola albo po próbie wysłania (nie w trakcie pierwszego wpisywania);
 // po poprawieniu błąd znika na bieżąco; pole błędne ma aria-invalid i komunikat w aria-describedby;

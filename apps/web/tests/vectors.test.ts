@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-// Wspólne wektory podpisów z decyzji „Uwierzytelnienie urządzeń” (contracts/fixtures/podpisy.json) względem funkcji klienta webowego (src/core/signature.ts).
+// Wspólne wektory podpisów z decyzji „Uwierzytelnienie urządzeń” (contracts/fixtures/signatures.json) względem funkcji klienta webowego (src/core/signature.ts).
 // Ten sam plik czyta rdzeń (services/core/tests/test_signature_vectors.py): tekst do podpisu, skrót ciała, kanoniczny JSON
 // potwierdzenia i prawdziwe podpisy Ed25519 muszą być bajt w bajt takie same w każdym języku.
 import test from 'node:test';
@@ -16,7 +16,7 @@ interface Wyzwanie { nazwa: string; wejscie: { nonce: string; deviceId: string }
 interface Potwierdzenie { nazwa: string; wejscie: { deviceId: string; akcja: string; cialo: Record<string, unknown>; czas: number }; kanonicznyJson: string; skrotCiala: string; tekst: string }
 interface Podpis { nazwa: string; rodzaj: string; kluczPubliczny: string; tekst: string; podpis: string }
 
-const wektory = JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', 'contracts', 'fixtures', 'podpisy.json'), 'utf8')) as {
+const wektory = JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', 'contracts', 'fixtures', 'signatures.json'), 'utf8')) as {
   zadania: Zadanie[];
   wyzwania: Wyzwanie[];
   potwierdzenia: Potwierdzenie[];
