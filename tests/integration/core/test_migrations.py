@@ -61,6 +61,20 @@ class TestMigracje(unittest.TestCase):
         self.baza.sql("UPDATE schema_migrations SET checksum = NULL WHERE version LIKE '0003-%'")  # NULL = jeszcze nieznana suma
         self._wykonaj(lambda p: migrate.migruj_w_gore(p, self.config))
 
+    def test_04b_registry_is_reconciled_after_file_rename(self) -> None:
+        """Wpis z dawną nazwą pliku (ten sam numer i ta sama suma) dostaje nową nazwę bez ponownego stosowania."""
+        self.baza.sql("UPDATE schema_migrations SET version = '0004-kolejka' WHERE version = '0004-queue'")
+        self.assertEqual(self._wykonaj(lambda p: migrate.migruj_w_gore(p, self.config)), [])
+        versions = [w["version"] for w in self.baza.sql("SELECT version FROM schema_migrations WHERE version LIKE '0004-%'")]
+        self.assertEqual(versions, ["0004-queue"])
+
+    def test_04c_rename_with_different_checksum_is_rejected(self) -> None:
+        self.baza.sql("UPDATE schema_migrations SET version = '0004-kolejka', checksum = 'inna' WHERE version = '0004-queue'")
+        with self.assertRaises(migrate.BladMigracji):
+            self._wykonaj(lambda p: migrate.migruj_w_gore(p, self.config))
+        self.baza.sql("UPDATE schema_migrations SET version = '0004-queue', checksum = NULL WHERE version = '0004-kolejka'")
+        self.assertEqual(self._wykonaj(lambda p: migrate.migruj_w_gore(p, self.config)), [])
+
     def test_05_tabele_wektor_i_indeks_hnsw_istnieja(self) -> None:
         tabele = {w["tablename"] for w in self.baza.sql("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")}
         self.assertTrue({"devices", "pairing_codes", "request_nonces", "conversations", "messages", "model_usage",

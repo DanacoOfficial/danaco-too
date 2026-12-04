@@ -24,7 +24,7 @@ Unikalność: jeden **aktywny** dostęp danego rodzaju o danej nazwie (po odwoł
 
 ## 2. Przechowywanie i bezpieczeństwo
 
-- Tabela `credentials` (migracja `0012-dostepy.sql`): `id`, `kind`, `name`, `scope`, `encrypted_payload`, `created_at`,
+- Tabela `credentials` (migracja `0012-credentials.sql`): `id`, `kind`, `name`, `scope`, `encrypted_payload`, `created_at`,
   `created_by`, `revoked_at`, `last_used_at`.
 - `encrypted_payload` = AES-256-GCM: bajt wersji `0x01` ‖ nonce 12 B ‖ szyfrogram z tagiem; dane dodatkowe uwierzytelnione
   `id|kind|name`, więc wartości nie da się podmienić między wierszami.
@@ -159,7 +159,7 @@ Zdarzenie `access.changed` odświeża kartę na wszystkich sparowanych urządzen
 ## 7. Wdrożenie
 
 1. `python -m danaco_too.admin init-credentials-key` (root; tworzy `credentials.key` 0640 root:danaco-too).
-2. Migracja `0012-dostepy` (`python -m danaco_too.migrate up`); rola aplikacji potrzebuje `SELECT, INSERT, UPDATE` na `credentials`.
+2. Migracja `0012-credentials` (`python -m danaco_too.migrate up`); rola aplikacji potrzebuje `SELECT, INSERT, UPDATE` na `credentials`.
 3. Nowe wydanie rdzenia i restart `danaco-too.service`; worker (`danaco-too-worker.service`) pobiera `exec.*` po restarcie.
 4. Kopie zapasowe bazy zawierają tylko zaszyfrowane wartości; klucz ma własną kopię poza bazą (inaczej odtworzenie bazy nie
    odzyska dostępów).

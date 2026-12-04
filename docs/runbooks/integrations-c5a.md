@@ -41,4 +41,4 @@ Powiadomienia (`notify.created`, rodzaje `mail`, `phone`, `job`) z procesów poz
 
 ## Migracje
 
-`0010-poczta` (`mail_messages`, `mail_drafts`), `0011-kalendarz-telefon` (`calendar_events`, `phone_events`).
+`0010-mail` (`mail_messages`, `mail_drafts`), `0011-calendar-phone` (`calendar_events`, `phone_events`).
