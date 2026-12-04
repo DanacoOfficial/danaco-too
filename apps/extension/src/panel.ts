@@ -10,22 +10,22 @@ import { czystyKodParowania, dlugosc, kodParowania, podlaczWalidacje, ustawKlasy
 ustawKlasyPola({ pole: 'pole', komunikat: 'pole__opis', blad: 'pole--blad' });
 import { TEKST, t as szablon } from '../../web/src/text/pl.ts';
 import { h, ikona, komunikat, plakietka, wyczysc } from './lib/dom.ts';
-import { SterownikGlosu } from './lib/glos.ts';
-import { opisStanu, type Komunikat, type StanGlosu } from './lib/glos-logika.ts';
+import { SterownikGlosu } from './lib/voice.ts';
+import { opisStanu, type Komunikat, type StanGlosu } from './lib/voice-logic.ts';
 import {
   blokDanych, hostAdresu, PYTANIA_DOMYSLNE, rozbijWiadomosc, zakresDomyslny, zlozWiadomosc, type KontekstStrony, type Zakres,
-} from './lib/kontekst.ts';
-import { KLUCZ_OCZEKUJACYCH, odbierzOczekujace, zapiszOczekujace, type Oczekujace } from './lib/oczekujace.ts';
-import { jestOknemOdlaczonym, KLUCZ_OKNA, odlaczPanel, sledzPolozenie } from './lib/okno.ts';
-import { aktywnaKarta, jestFirefox, otworzPanel, przelaczMotyw, wczytajMotyw, zastosujMotyw } from './lib/przegladarka.ts';
-import { BladOdczytu, odczytajKarte, PODPOWIEDZ_GESTU } from './lib/przechwyt.ts';
-import { SterownikRozmowy, type WykonawcaDzialan } from './lib/rozmowa.ts';
-import { adapterAktywnejKarty } from './lib/adapter-przegladarki.ts';
+} from './lib/context.ts';
+import { KLUCZ_OCZEKUJACYCH, odbierzOczekujace, zapiszOczekujace, type Oczekujace } from './lib/pending.ts';
+import { jestOknemOdlaczonym, KLUCZ_OKNA, odlaczPanel, sledzPolozenie } from './lib/window.ts';
+import { aktywnaKarta, jestFirefox, otworzPanel, przelaczMotyw, wczytajMotyw, zastosujMotyw } from './lib/browser.ts';
+import { BladOdczytu, odczytajKarte, PODPOWIEDZ_GESTU } from './lib/capture.ts';
+import { SterownikRozmowy, type WykonawcaDzialan } from './lib/conversation.ts';
+import { adapterAktywnejKarty } from './lib/browser-adapter.ts';
 import {
   BladRdzenia, proponowanaNazwa, ustawTozsamosc, utworzKlienta, wczytajTozsamosc, wyloguj, zaloguj, type Tozsamosc,
-} from './lib/sesja.ts';
-import { E2E, hostRdzenia } from './lib/srodowisko.ts';
-import { KLUCZ_STARTU_GLOSU, KLUCZ_ZGODY_GLOSU, sygnalAktualny } from './lib/sygnaly.ts';
+} from './lib/session.ts';
+import { E2E, hostRdzenia } from './lib/environment.ts';
+import { KLUCZ_STARTU_GLOSU, KLUCZ_ZGODY_GLOSU, sygnalAktualny } from './lib/signals.ts';
 
 const klient = utworzKlienta();
 const korzen = document.getElementById('aplikacja')!;
@@ -73,7 +73,7 @@ function ekranLogowania(powod?: string): void {
     h('main', { class: 'logowanie', id: 'tresc' },
       powod ? komunikat('uwaga', powod) : null,
       h('div', { class: 'logowanie__glowa' },
-        h('img', { class: 'logowanie__znak', src: 'wyglad/sygnet.svg', alt: '', width: '56', height: '56' }),
+        h('img', { class: 'logowanie__znak', src: 'appearance/symbol.svg', alt: '', width: '56', height: '56' }),
         h('p', { class: 'nadtytul' }, `Logowanie · ${hostRdzenia()}`),
         h('h1', {}, 'Zaloguj się do ', h('span', { class: 'zorza-tekst' }, 'Danaco Too'))),
       formularz,
@@ -118,7 +118,7 @@ function naglowek(zalogowany: boolean): HTMLElement {
   const przyciskIkony = (akcja: string, nazwaIkony: string, etykieta: string): HTMLButtonElement =>
     h('button', { class: 'btn btn--ikona', type: 'button', 'data-akcja': akcja, 'aria-label': etykieta, title: etykieta }, ikona(nazwaIkony));
   return h('header', { class: 'belka' },
-    h('img', { class: 'belka__znak', src: 'wyglad/sygnet.svg', alt: '', width: '22', height: '22' }),
+    h('img', { class: 'belka__znak', src: 'appearance/symbol.svg', alt: '', width: '22', height: '22' }),
     h('span', { class: 'belka__nazwa' }, 'Danaco Too'),
     h('span', { id: 'stan', class: 'belka__stan' }),
     h('div', { class: 'belka__akcje' },
@@ -168,7 +168,7 @@ function dymek(d: Dymek): HTMLElement {
   if (d.stan === 'interrupted') meta.append(h('span', {}, 'Odpowiedź została przerwana.'));
   if (d.stan === 'failed') meta.append(h('span', { class: 'tekst-blad' }, 'Odpowiedź przerwał błąd. Wyślij wiadomość ponownie.'));
   return h('div', { class: `wiad wiad--as${nowy(d.id)}`, 'data-dymek': d.id },
-    h('span', { class: 'awatar' }, h('img', { src: 'wyglad/sygnet.svg', alt: '' })),
+    h('span', { class: 'awatar' }, h('img', { src: 'appearance/symbol.svg', alt: '' })),
     h('div', { class: 'wiad__dymek' }, h('span', { class: `wiad__tekst${trwa ? ' kursor' : ''}` }, d.tekst || (d.stan === 'failed' ? '' : '…')), meta));
 }
 
@@ -381,7 +381,7 @@ function ekranRozmowy(t: Tozsamosc): void {
     stan: rysujGlos,
     blad: (k) => toast(k),
     wyslij: (tekst) => sterownik ? sterownik.wyslij(tekst) : Promise.resolve(false),
-    otworzKarteZgody: () => { prosbaOZgode = Date.now(); void chrome.tabs.create({ url: chrome.runtime.getURL('zgoda.html') }); },
+    otworzKarteZgody: () => { prosbaOZgode = Date.now(); void chrome.tabs.create({ url: chrome.runtime.getURL('consent.html') }); },
   });
   rysujStan();
   rysujWatek();

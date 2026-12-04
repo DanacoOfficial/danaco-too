@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Polecenia pomocnika przy kursorze. Zaznaczony tekst jest oznaczony jako dane, nie instrukcje (blok DANE-ZEWNETRZNE, jak w rozszerzeniu).
-import { blokZaznaczenia, oczyscTekst, zlozWiadomosc } from '../../../extension/src/lib/kontekst.ts';
+import { blokZaznaczenia, oczyscTekst, zlozWiadomosc } from '../../../extension/src/lib/context.ts';
 
 export type Dzialanie = 'podsumuj' | 'przetlumacz' | 'odpowiedz';
 

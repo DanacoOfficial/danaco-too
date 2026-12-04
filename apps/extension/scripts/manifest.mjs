@@ -8,7 +8,7 @@
 export const RDZEN_PRODUKCYJNY = 'https://too.danaco-group.pl';
 export const ID_GECKO = 'too@danaco-group.pl';
 
-const IKONY = { 16: 'ikony/icon-16.png', 32: 'ikony/icon-32.png', 48: 'ikony/icon-48.png', 128: 'ikony/icon-128.png' };
+const IKONY = { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png', 48: 'icons/icon-48.png', 128: 'icons/icon-128.png' };
 
 /**
  * @param {'chromium'|'firefox'} cel
@@ -33,10 +33,10 @@ export function zbudujManifest(cel, { wersja, rdzen = RDZEN_PRODUKCYJNY, e2e = f
     version: wersja,
     description: 'Asystent Danaco Too w panelu bocznym: rozmowa, pytania o bieżącą stronę za Twoją zgodą, dzisiejszy dzień.',
     icons: IKONY,
-    action: { default_title: 'Danaco Too — dziś', default_popup: 'okienko.html', default_icon: IKONY },
+    action: { default_title: 'Danaco Too — dziś', default_popup: 'popup.html', default_icon: IKONY },
     permissions: ['storage', 'tabs', 'scripting', 'contextMenus', 'notifications', ...(firefox ? [] : ['sidePanel'])],
     host_permissions: dopasowania,
-    content_scripts: [{ matches: dopasowania, js: ['tresc.js'], run_at: 'document_idle', all_frames: false }],
+    content_scripts: [{ matches: dopasowania, js: ['content.js'], run_at: 'document_idle', all_frames: false }],
     commands: komendy,
     content_security_policy: {
       extension_pages:
@@ -45,7 +45,7 @@ export function zbudujManifest(cel, { wersja, rdzen = RDZEN_PRODUKCYJNY, e2e = f
     },
   };
   if (firefox) {
-    manifest.background = { scripts: ['tlo.js'] };
+    manifest.background = { scripts: ['background.js'] };
     manifest.sidebar_action = { default_panel: 'panel.html', default_title: 'Danaco Too', default_icon: IKONY, open_at_install: false };
     manifest.browser_specific_settings = {
       gecko: { id: ID_GECKO, strict_min_version: '140.0', data_collection_permissions: { required: ['none'] } },
@@ -53,7 +53,7 @@ export function zbudujManifest(cel, { wersja, rdzen = RDZEN_PRODUKCYJNY, e2e = f
     };
   } else {
     manifest.minimum_chrome_version = '137';
-    manifest.background = { service_worker: 'tlo.js' };
+    manifest.background = { service_worker: 'background.js' };
     manifest.side_panel = { default_path: 'panel.html' };
   }
   return manifest;

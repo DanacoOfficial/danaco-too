@@ -13,7 +13,7 @@ import { wywolaj } from './lib/most';
 import { api, pobierzStan, uruchomSesje } from './lib/sesja';
 import { budujPolecenie, czekajNa, DZIALANIA, LIMIT_POLACZENIA_MS, type Dzialanie } from './lib/pomocnik';
 import { GlosPomocnika, polecenieGlosowe, type Komunikat, type StanGlosu } from './lib/glos';
-import { opisStanu } from '../../extension/src/lib/glos-logika.ts';
+import { opisStanu } from '../../extension/src/lib/voice-logic.ts';
 import { TEKST } from '../../web/src/text/pl.ts';
 import { wczytajMotyw } from '../../web/src/ui/theme.ts';
 
