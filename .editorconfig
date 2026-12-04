@@ -1,0 +1,38 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Ustawienia edytorów wspólne dla plików repozytorium Danaco Too.
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{md,markdown}]
+indent_size = 2
+trim_trailing_whitespace = false
+
+[*.{yml,yaml,json,toml,js,mjs,cjs,ts,tsx,css,html}]
+indent_size = 2
+
+[*.{sh,bash}]
+indent_size = 2
+
+[*.{kt,kts,gradle}]
+indent_size = 4
+
+[*.{bat,cmd,ps1}]
+end_of_line = crlf
+
+[Makefile]
+indent_style = tab
+
+[LICENSE]
+indent_size = unset
+trim_trailing_whitespace = unset

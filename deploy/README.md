@@ -1,0 +1,45 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+# deploy — przepis wydań Danaco Too
+
+## Cel
+Opis, jak z commita tego repozytorium powstaje wydanie i jak trafia na staging i produkcję. Wydania prowadzi
+wspólny program serwera `danaco-release` (danaco-config: `danaco-server-config/bin/nexus/sbin/danaco-release`,
+na serwerze `/usr/local/sbin/danaco-release`). Model jest wzorowany na Vercelu: każde wydanie jest niezmienne,
+etapy tylko wskazują wydanie, promocja na produkcję nie przebudowuje kodu, a cofnięcie przestawia wskaźnik.
+
+## Elementy
+| Element | Zawartość wydania | Jak powstaje | Staging | Produkcja |
+|---|---|---|---|---|
+| `server` | `services/core`, `services/worker`, `packages/python`, `databases` | kopia ścieżek commita (`PATHS_server`) | `danaco-too-staging.service`, `danaco-too-worker-staging.service` (127.0.0.1:18483) | `danaco-too.service`, `danaco-too-worker.service` (127.0.0.1:18481) |
+| `web` | witryna produktu i klient webowy `/app/` | `deploy/build-web` (testy i `pnpm run build` w `apps/web`) | https://test-too.danaco-group.pl | https://too.danaco-group.pl |
+
+Instalatory klientów (Windows, Android, rozszerzenie przeglądarki) nie są wydaniami wdrażanymi: publikuje je
+`tools/release/publish.sh` do katalogu `artifacts/` projektu (adres https://too.danaco-group.pl/releases/).
+
+## Polecenia
+Na danaco-nexus, w katalogu `/danaco-nexus/danaco-projects/danaco-too`:
+
+```sh
+sudo danaco-release build server             # wydanie z origin/main (albo --ref <commit|tag>)
+sudo danaco-release preview server           # najnowsze wydanie na staging, restart, kontrola /api/zdrowie
+sudo danaco-release promote server           # to samo wydanie na produkcję; poprzednie zostaje jako previous
+sudo danaco-release rollback server          # produkcja wraca do previous (natychmiast)
+danaco-release status                        # wskaźniki etapów i commity wydań
+```
+
+## Plik release.conf
+| Klucz | Znaczenie |
+|---|---|
+| `PROJECT_GROUP` | grupa plików wydań (odczyt dla konta usług `danaco-too-embedding-api`) |
+| `ELEMENTS` | elementy projektu |
+| `PATHS_<element>` | ścieżki commita kopiowane do wydania, gdy element nie ma skryptu budowy |
+| `BUILD_<element>` | skrypt budowy: `<skrypt> ŹRÓDŁO WYJŚCIE`, uruchamiany z konta wydającego, nie z roota |
+| `READERS_<element>` | konta z odczytem wydania przez ACL (Caddy dla `web`) |
+| `UNITS_<element>_<etap>` | jednostki systemd restartowane po zmianie wskaźnika etapu |
+| `HEALTH_<element>_<etap>` | adres kontroli; odpowiedź 2xx w ciągu 60 s, połączenie z lokalnym serwerem |
+| `KEEP_RELEASES` | liczba zachowywanych wydań elementu (`danaco-release prune`) |
+
+Przepis jest czytany z wydawanego commita i kopiowany do wydania (`.release/release.conf`), więc promocja i
+cofnięcie używają przepisu tego wydania, a nie bieżącego stanu repozytorium.

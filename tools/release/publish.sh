@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
-# Publikacja wydania Danaco Too: podpis minisign wytworów i latest.json, kopia do katalogu public-releases na danaco-nexus
+# Publikacja wydania Danaco Too: podpis minisign wytworów i latest.json, kopia do katalogu artifacts/ projektu na danaco-nexus
 # (serwowanego przez Caddy pod https://too.danaco-group.pl/releases/), kontrola przez HTTPS.
 #   tools/release/publish.sh [--sucho] [--dolacz]
 #   --sucho   tylko weryfikacja i generacja latest.json w katalogu wytworów, bez kopiowania do katalogu publikacji
@@ -10,7 +10,7 @@
 #             których nie ma w tym wydaniu (np. tylko APK; Windows i rozszerzenie zostają przy swojej wersji)
 # Wejście: <WYNIK>/<wersja>/*.manifest.json (zapisują je build-android.sh, build-windows.sh, build-extension.sh).
 # Zmienne: DANACO_TOO_KATALOG_WYDAN (katalog publikacji), DANACO_TOO_ADRES_WYDAN (adres kontrolny HTTPS).
-# Publikacja: kopia lokalna do katalogu public-releases (plik tymczasowy, kontrola SHA-256, potem mv; latest.json na końcu).
+# Publikacja: kopia lokalna do katalogu artifacts/ (plik tymczasowy, kontrola SHA-256, potem mv; latest.json na końcu).
 # Przed nadpisaniem poprzedni latest.json zostaje jako latest.json.poprzedni (powrót: docs/runbooks/wydanie.md).
 set -euo pipefail
 # shellcheck source=tools/release/lib.sh
@@ -26,7 +26,7 @@ for arg in "$@"; do
   esac
 done
 
-CEL_KATALOG="${DANACO_TOO_KATALOG_WYDAN:-/danaco-nexus/danaco-projects/danaco-too/environments/production/data/public-releases}"
+CEL_KATALOG="${DANACO_TOO_KATALOG_WYDAN:-/danaco-nexus/danaco-projects/danaco-too/artifacts}"
 ADRES="${DANACO_TOO_ADRES_WYDAN:-https://too.danaco-group.pl/releases}"
 
 potrzebne jq sha256sum python3 curl
