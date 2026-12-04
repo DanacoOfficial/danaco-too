@@ -1,0 +1,13 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
+/* Komponent legal-document: czytelny skład dokumentów (polityka prywatności). */
+.legal-document { padding: var(--odstep-8) 0 var(--odstep-9); background-color: var(--kolor-tlo); }
+.legal-document-tresc { max-width: 760px; }
+.legal-document-tresc h1 { font-size: clamp(32px, 5vw, 48px); font-weight: 800; }
+.legal-document-tresc .legal-document-data { margin-top: var(--odstep-3); color: var(--kolor-tekst-3); font-size: 14px; }
+.legal-document-tresc h2 { margin-top: var(--odstep-7); font-size: 22px; font-weight: 700; }
+.legal-document-tresc p, .legal-document-tresc li { color: var(--kolor-tekst-2); }
+.legal-document-tresc p { margin-top: var(--odstep-3); }
+.legal-document-tresc ul { margin: var(--odstep-3) 0 0; padding-left: var(--odstep-5); }
+.legal-document-tresc li { margin-top: var(--odstep-2); }

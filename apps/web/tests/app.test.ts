@@ -7,8 +7,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Envelope, MessageInfo } from '@danaco-too/contract';
 import { AplikacjaToo } from '../src/ui/app.ts';
-import type { KlientRdzenia } from '../src/core/klient.ts';
-import type { Magazyn } from '../src/core/magazyn.ts';
+import type { KlientRdzenia } from '../src/core/client.ts';
+import type { Magazyn } from '../src/core/storage.ts';
 
 function odroczone<T>(): { p: Promise<T>; rozwiaz: (v: T) => void } {
   let rozwiaz!: (v: T) => void;

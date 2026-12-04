@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-// Pomocniki szablonów: ucieczka znaków, ikony (zestaw too-ikony.svg), plakietki i formatowanie czasu.
-import { TEKST } from '../tekst/pl.ts';
+// Pomocniki szablonów: ucieczka znaków, ikony (zestaw too-icons.svg), plakietki i formatowanie czasu.
+import { TEKST } from '../text/pl.ts';
 
 const ZNAKI: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
@@ -10,9 +10,9 @@ export function esc(tekst: unknown): string {
   return String(tekst ?? '').replace(/[&<>"']/g, (z) => ZNAKI[z]!);
 }
 
-export const SPRITE_IKON = '/too-ikony.svg';
+export const SPRITE_IKON = '/too-icons.svg';
 
-/** Ikona z zestawu (`#i-<nazwa>` w too-ikony.svg), obrys 1,75 px; `mala` = 16 px. */
+/** Ikona z zestawu (`#i-<nazwa>` w too-icons.svg), obrys 1,75 px; `mala` = 16 px. */
 export function ikona(nazwa: string, mala = false): string {
   return `<too-ikona nazwa="${esc(nazwa)}"${mala ? ' mala' : ''}></too-ikona>`;
 }

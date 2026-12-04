@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Przybornik krawędzi — typy stanu z Rust (polecenie `przybornik_stan`, zdarzenie `przybornik:tryb`) i czyste funkcje.
-import { TEKST } from '../../../web/src/tekst/pl.ts';
+import { TEKST } from '../../../web/src/text/pl.ts';
 
 export type Krawedz = 'lewa' | 'prawa' | 'gorna' | 'dolna';
 export type TrybPrzybornika = 'schowany' | 'wysuniety' | 'ustawienia';

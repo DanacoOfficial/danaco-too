@@ -4,7 +4,7 @@
 // Klient rdzenia aplikacji Windows: ten sam KlientRdzenia co w kliencie webowym, z rejestracją typu „windows”
 // (rdzeń nadaje wtedy poziom „full”: sejf dostępów, autonomia, potwierdzenia krytyczne).
 import type { DeviceRegistered } from '@danaco-too/contract';
-import { BladRdzenia, KlientRdzenia, type Fetcher } from '../../../web/src/core/klient.ts';
+import { BladRdzenia, KlientRdzenia, type Fetcher } from '../../../web/src/core/client.ts';
 import { IDENTYFIKATOR_REJESTRACJI, naglowkiPodpisu } from './podpis.ts';
 
 export class KlientWindows extends KlientRdzenia {

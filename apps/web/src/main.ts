@@ -3,12 +3,12 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Punkt wejścia klienta webowego Danaco Too.
 import './styles/too.css';
-import './styles/zestaw.css';
-import './styles/aplikacja.css';
-import './styles/tekst.css';
+import './styles/kit.css';
+import './styles/application.css';
+import './styles/text.css';
 import { AplikacjaToo } from './ui/app.ts';
 import { zarejestrujKomponenty } from './ui/html.ts';
-import { zastosujWyglad } from './ui/motyw.ts';
+import { zastosujWyglad } from './ui/theme.ts';
 
 zastosujWyglad();
 zarejestrujKomponenty();

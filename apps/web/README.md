@@ -7,12 +7,12 @@ SPA w TypeScript bez frameworka (komponenty `too-*`, bundler Vite) oraz witryna 
 
 | Adres | Zawartość | Źródło |
 |---|---|---|
-| `/` | witryna produktu (strona główna: start, funkcje, platformy, bezpieczeństwo, pytania, stopka) | `witryna/` (komponenty `witryna/komponenty/<nazwa>/`, punkty montowania `witryna/strony/`), budowa `tools/zbuduj-witryne.mjs` |
+| `/` | witryna produktu (strona główna: start, funkcje, platformy, bezpieczeństwo, pytania, stopka) | `site/` (komponenty `site/components/<nazwa>/`, punkty montowania `site/pages/`, arkusze `site/styles/`, zasoby `site/assets/` → `/site/`), budowa `tools/build-site.mjs` |
 | `/app/` | aplikacja web (base `/app/`, trasy po `#`) | `src/`, `index.html`, `vite build` → `dist/app/` |
-| `/pobierz/`, `/polityka-prywatnosci/` | strony pobierania, instalacji, weryfikacji; polityka prywatności | `public/pobierz/`, `witryna/strony/polityka-prywatnosci/` |
-| `/fonty/`, `/logo/`, `/too-ikony.svg`, `/ikona.svg` | pliki publiczne wspólne dla witryny i aplikacji | `public/` (kopiowane przez budowę witryny; `publicDir: false` w Vite) |
+| `/pobierz/`, `/polityka-prywatnosci/` | strony pobierania, instalacji, weryfikacji; polityka prywatności | `public/download/`, `site/pages/privacy-policy/` (katalogi źródłowe mają nazwy angielskie; budowa zapisuje je pod polskimi adresami według tabeli `ADRESY` w `tools/build-site.mjs`) |
+| `/fonts/`, `/logo/`, `/too-icons.svg`, `/icon.svg` | pliki publiczne wspólne dla witryny i aplikacji | `public/` (kopiowane przez budowę witryny; `publicDir: false` w Vite) |
 
-Stare adresy aplikacji `/#<ekran>` przekierowuje komponent `przekierowanie-aplikacji` do `/app/#<ekran>`. Konfiguracja Caddy: `danaco-config`, `danaco-server-config/services/caddy/nexus/sites/danaco-too.caddy` (blok `handle /app/*` z zapasowym `/app/index.html`).
+Stare adresy aplikacji `/#<ekran>` przekierowuje komponent `app-redirect` do `/app/#<ekran>`. Konfiguracja Caddy: `danaco-config`, `danaco-server-config/services/caddy/nexus/sites/danaco-too.caddy` (blok `handle /app/*` z zapasowym `/app/index.html`).
 
 ## Pierwsze urządzenie
 
@@ -20,12 +20,12 @@ Ekran parowania ma dwa tryby: **Pierwsze urządzenie** (domyślny dla przegląda
 
 ## Wygląd
 
-System projektowy Too (gałąź `design-too`, dawniej `design-nexus`): tokeny `--too-*` z `packages/typescript/design-tokens/dist/too.css` (źródło: `contracts/design-tokens.json`), zestaw komponentów `too-kit.css`, logo i ikony z `docs/design/`. Ekrany odwzorowują makiety `design/mockups/too-*.html` (02 rozmowa, 04 pamięć, 05 kontekst, 06 wiadomości, 07 decyzje, 11 ustawienia, 12 dziennik). Ciemny motyw jest domyślny; jasny i systemowy w Ustawieniach → Wygląd.
+System projektowy Too (gałąź `design-too`, dawniej `design-nexus`): tokeny `--too-*` z `packages/typescript/design-tokens/dist/too.css` (źródło: `contracts/design-tokens.json`), zestaw komponentów `too-kit.css`, logo i ikony z `design/brand/`. Ekrany odwzorowują makiety `design/mockups/too-*.html` (02 rozmowa, 04 pamięć, 05 kontekst, 06 wiadomości, 07 decyzje, 11 ustawienia, 12 dziennik). Ciemny motyw jest domyślny; jasny i systemowy w Ustawieniach → Wygląd.
 
 - `src/styles/too.css` — kopia tokenów (wytwór generatora, bez gradientów spoza tożsamości Too),
-- `src/styles/zestaw.css` — komponenty `too-*` z makiet (bez pasków makiet i krojów),
-- `src/styles/aplikacja.css` — wyłącznie układ aplikacji (przedrostek `app-`),
-- `public/fonty/` Inter, Figtree, Cascadia Code (WOFF2); `public/too-ikony.svg` (zestaw ikon), `public/logo/`, `public/ikona.svg`.
+- `src/styles/kit.css` — komponenty `too-*` z makiet (bez pasków makiet i krojów),
+- `src/styles/application.css` — wyłącznie układ aplikacji (przedrostek `app-`),
+- `public/fonts/` Inter, Figtree, Cascadia Code (WOFF2); `public/too-icons.svg` (zestaw ikon), `public/logo/`, `public/icon.svg`.
 
 ## Co działa
 
@@ -41,17 +41,17 @@ System projektowy Too (gałąź `design-too`, dawniej `design-nexus`): tokeny `-
 
 ## Teksty
 
-Wszystkie teksty widoczne dla użytkownika leżą w `src/tekst/pl.ts` (jedno źródło, typografia nakładana automatycznie: spacje niełamliwe po jednoliterowych wyrazach i przed jednostkami). Ten sam zestaw jest eksportowany do `contracts/tekst-pl.json` dla klientów Android, Windows i rozszerzenia (`node tools/eksport-tekstow.ts`; test `tests/tekst.test.ts` pilnuje zgodności pliku, typografii, słownictwa i długości etykiet). Błędy rdzenia są pokazywane według kodu z kontraktu (`TEKST.bledy.kody`): tytuł mówi, co się stało, opis — co zrobić; kod i komunikat serwera trafiają do rozwijanego bloku „Szczegóły” (`src/ui/tekst-html.ts`, styl `src/styles/tekst.css`).
+Wszystkie teksty widoczne dla użytkownika leżą w `src/text/pl.ts` (jedno źródło, typografia nakładana automatycznie: spacje niełamliwe po jednoliterowych wyrazach i przed jednostkami). Ten sam zestaw jest eksportowany do `contracts/tekst-pl.json` dla klientów Android, Windows i rozszerzenia (`node tools/export-texts.ts`; test `tests/text.test.ts` pilnuje zgodności pliku, typografii, słownictwa i długości etykiet). Błędy rdzenia są pokazywane według kodu z kontraktu (`TEKST.bledy.kody`): tytuł mówi, co się stało, opis — co zrobić; kod i komunikat serwera trafiają do rozwijanego bloku „Szczegóły” (`src/ui/text-html.ts`, styl `src/styles/text.css`).
 
 ## Polecenia
 
 ```
-npm run build                    # vite build (dist/app/) + node tools/zbuduj-witryne.mjs --cel dist (witryna i pliki publiczne)
-node tools/zbuduj-witryne.mjs --cel dist --strona-glowna-jako podglad-witryny/index.html   # podgląd strony głównej pod innym adresem
+npm run build                    # vite build (dist/app/) + node tools/build-site.mjs --cel dist (witryna i pliki publiczne)
+node tools/build-site.mjs --cel dist --strona-glowna-jako podglad-witryny/index.html   # podgląd strony głównej pod innym adresem
 tsc --noEmit -p .                # typy
 node --test tests/*.test.ts      # testy jednostkowe
-node tools/eksport-tekstow.ts    # contracts/tekst-pl.json z src/tekst/pl.ts (--sprawdz: tylko kontrola)
-node tests/e2e/e2e.cjs 4599 .    # E2E Playwright (atrapa rdzenia: serwer-atrapy.mjs + tests/integration/mocks/mock_core.py)
+node tools/export-texts.ts    # contracts/tekst-pl.json z src/text/pl.ts (--sprawdz: tylko kontrola)
+node tests/e2e/e2e.cjs 4599 .    # E2E Playwright (atrapa rdzenia: mock-server.mjs + tests/integration/mocks/mock_core.py)
 ```
 
 Wdrożenie: element `web` programu `danaco-release` (przepis `deploy/release.conf`, budowa `deploy/build-web`): `sudo danaco-release build web`, `preview web` (https://test-too.danaco-group.pl), `promote web` (https://too.danaco-group.pl), `rollback web`. Opis: `deploy/README.md`. Podgląd systemu projektowego (`/makiety/`) leży poza wydaniem, w `materials/makiety` projektu.

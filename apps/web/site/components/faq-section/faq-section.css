@@ -1,0 +1,14 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
+/* Komponent faq-section: lista pytań i odpowiedzi na natywnych elementach details/summary. */
+.faq-section-siatka { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: var(--odstep-7); align-items: start; }
+.faq-section-lista { display: grid; gap: var(--odstep-3); }
+.faq-section-pozycja { border-radius: var(--promien-m); background: var(--kolor-pow); border: 1px solid var(--kolor-linia); }
+.faq-section-pozycja[open] { border-color: var(--kolor-linia-mocna); }
+.faq-section-pozycja summary { display: flex; justify-content: space-between; gap: var(--odstep-4); padding: var(--odstep-4) var(--odstep-5); cursor: pointer; font: 600 17px/1.4 var(--kroj-nag); list-style: none; }
+.faq-section-pozycja summary::-webkit-details-marker { display: none; }
+.faq-section-pozycja summary::after { content: "+"; flex: none; color: var(--kolor-akcent); font-size: 22px; line-height: 1; }
+.faq-section-pozycja[open] summary::after { content: "−"; }
+.faq-section-pozycja p { padding: 0 var(--odstep-5) var(--odstep-5); color: var(--kolor-tekst-2); }
+@media (max-width: 860px) { .faq-section-siatka { grid-template-columns: 1fr; gap: var(--odstep-5); } }

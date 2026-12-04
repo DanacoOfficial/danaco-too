@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-// Podmiana modułu apps/web/src/core/podpis.ts w aplikacji Windows (wtyczka `podmiana-modulow-web` w vite.config.ts).
+// Podmiana modułu apps/web/src/core/signature.ts w aplikacji Windows (wtyczka `podmiana-modulow-web` w vite.config.ts).
 // Klucz Ed25519 nie żyje w WebCrypto webview, tylko w Rust: jest zapisany w Menedżerze poświadczeń Windows i nigdy nie
 // trafia do JavaScriptu. Interfejs dostaje nieprzezroczyste uchwyty zamiast CryptoKey, a podpis wykonuje polecenie
 // `podpisz_tekst` (Rust przyjmuje wyłącznie teksty protokołu: żądanie i wyzwanie WS). Potwierdzenia działań krytycznych
@@ -9,14 +9,14 @@
 // i dopiero wtedy podpisuje — interfejs nie podpisze potwierdzenia bez weryfikacji użytkownika.
 // Pozostałe funkcje (teksty do podpisu, kanoniczny JSON, odcisk) pochodzą bez zmian z klienta webowego.
 import { invoke } from '@tauri-apps/api/core';
-import { losowyNonce, sha256Hex } from '../../../web/src/core/kodowanie.ts';
+import { losowyNonce, sha256Hex } from '../../../web/src/core/encoding.ts';
 import { czasRdzenia } from './czas.ts';
 import {
   IDENTYFIKATOR_REJESTRACJI, tekstZadania,
   type MetodaPotwierdzenia, type NaglowkiPodpisu, type ParaKluczy, type Potwierdzenie,
-} from '../../../web/src/core/podpis.ts';
+} from '../../../web/src/core/signature.ts';
 
-export * from '../../../web/src/core/podpis.ts';
+export * from '../../../web/src/core/signature.ts';
 
 /** Uchwyt klucza z Menedżera poświadczeń — w miejscu CryptoKey; nie zawiera materiału klucza. */
 function uchwyt(type: 'private' | 'public'): CryptoKey {

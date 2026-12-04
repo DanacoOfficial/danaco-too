@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ParserSse } from '../src/core/sse.ts';
-import { BladRdzenia, KlientRdzenia } from '../src/core/klient.ts';
-import { generujPare } from '../src/core/podpis.ts';
+import { BladRdzenia, KlientRdzenia } from '../src/core/client.ts';
+import { generujPare } from '../src/core/signature.ts';
 
 test('parser SSE składa zdarzenie z fragmentów', () => {
   const p = new ParserSse();

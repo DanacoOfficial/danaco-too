@@ -90,7 +90,7 @@ Zmierzono 23 pary (tabela w makiecie 00): tekst ≥ 4,5 : 1 (najniższe: plakiet
 
 `design/mockups/too-00…13-*.html` (00 system, 01 rozmowa telefon, 02 rozmowa komputer, 03 głos i samochód, 04 pamięć, 05 kontekst, 06 wiadomości, 07 decyzje i agenci, 08 przybornik krawędzi, 09 pomocnik kursora, 10 nakładka przeglądarki, 11 ustawienia, 12 dziennik działań, 13 powiadomienia). `too.css` i `logo` w katalogu makiet to dowiązania do wytworu generatora (`packages/typescript/design-tokens/dist/too.css`) i do `design/brand/logo`. Zrzuty 1440 px (shot-scraper) w `design/screenshots/`, w tym warianty jasne 00, 01, 02.
 
-Pozostałe makiety: `design/mockups/identity/` (identyfikacja marki, księga znaku `brand-book.pdf`, plansze), `design/mockups/detailing/` (dopracowanie ekranów: `before/`, `after/`, `boards/`), `design/mockups/concepts/` (koncepcje znaku k1–k3).
+Pozostałe makiety: `design/mockups/identity/` (plansze niezastosowanej identyfikacji; znaki, zrzuty PNG i księga znaku w PDF usunięte), `design/mockups/detailing/before/` (zrzuty ekranów w zastosowanym wyglądzie; zastosowany znak to `design/brand/logo/too-symbol.svg`), `design/mockups/concepts/` (koncepcje k1–k3; niezastosowane szkice znaku usunięto, katalog `concepts/logo/` jest pusty).
 
 Publikacja: element `design` programu `danaco-release` (budowa `deploy/build-design` kopiuje `design/mockups` z rozwiązanymi dowiązaniami). Adres https://too.danaco-group.pl/makiety/ serwuje bieżące wydanie produkcji, https://test-too.danaco-group.pl/makiety/ wydanie etapu staging.
 

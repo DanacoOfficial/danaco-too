@@ -3,19 +3,19 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Sterownik rozmowy panelu: ten sam kanał i te same trasy co klient webowy — WebSocket /ws jako główny (wyzwanie
 // auth.challenge podpisane kluczem urządzenia, wznowienie lastEventId), SSE GET /api/zdarzenia jako zapas,
-// POST /api/rozmowy i /api/rozmowy/{id}/wiadomosci do wysyłki. Reduktory dymków z apps/web/src/core/rozmowa.ts.
+// POST /api/rozmowy i /api/rozmowy/{id}/wiadomosci do wysyłki. Reduktory dymków z apps/web/src/core/conversation.ts.
 import type { ChatChunk, ChatEnd, DeviceAction, DeviceActionResult, Envelope } from '@danaco-too/contract';
 import { wykonajDzialanie, type AdapterPrzegladarki } from './wykonawca.ts';
-import { LicznikOdmowPodpisu, bladAutoryzacjiKanalu, reakcjaNaBlad } from '../../../web/src/core/klient.ts';
-import { przesuniecieZegara } from '../../../web/src/core/czas.ts';
-import { losowyId } from '../../../web/src/core/kodowanie.ts';
+import { LicznikOdmowPodpisu, bladAutoryzacjiKanalu, reakcjaNaBlad } from '../../../web/src/core/client.ts';
+import { przesuniecieZegara } from '../../../web/src/core/time.ts';
+import { losowyId } from '../../../web/src/core/encoding.ts';
 import {
   czasKrotki, dodajWiadomoscUzytkownika, opoznieniePonowienMs, oznaczWyslana, pustaRozmowa, zHistorii, zakonczOdpowiedz,
   zastosujFragment, type StanRozmowy,
-} from '../../../web/src/core/rozmowa.ts';
+} from '../../../web/src/core/conversation.ts';
 import { BladKanaluWs, uruchomKanalWs, type FabrykaGniazda } from '../../../web/src/core/ws.ts';
 import { BladRdzenia, type KlientRdzenia, type Tozsamosc } from './sesja.ts';
-import { TEKST } from '../../../web/src/tekst/pl.ts';
+import { TEKST } from '../../../web/src/text/pl.ts';
 import { adresKanaluWs } from './srodowisko.ts';
 
 export type StanPolaczenia = 'laczenie' | 'ok' | 'offline';

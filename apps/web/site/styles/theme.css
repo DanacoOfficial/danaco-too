@@ -1,0 +1,46 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
+/* Witryna Danaco Too — motyw: jedyne miejsce wartości kolorów, krojów, odstępów i promieni.
+   Wartości = tokeny Too (contracts/design-tokens.json, motyw ciemny): granat, fiolet, turkus, zorza. */
+@font-face { font-family: Inter; src: url("/fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: Figtree; src: url("/fonts/figtree.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  --kolor-tlo: #0D0F17;
+  --kolor-tlo-2: #10121B;
+  --kolor-pow: #161925;
+  --kolor-pow-2: #1F2230;
+  --kolor-linia: #292C37;
+  --kolor-linia-mocna: #3A3E4D;
+  --kolor-tekst: #F9FAFE;
+  --kolor-tekst-2: #C8CCD6;
+  --kolor-tekst-3: #A3A7B3;
+  --kolor-akcent: #A298FE;
+  --kolor-akcent-wyp: #754DF7;
+  --kolor-akcent-wyp-2: #6A40F0;
+  --kolor-na-akcencie: #FFFFFF;
+  --kolor-too: #2EE6C8;
+  --kolor-niebieski: #3BA7FF;
+  --kolor-uwaga: #DF9728;
+  --kolor-szklo: #191B25CC;
+  --kolor-cien: #00000066;
+  --kolor-fokus: #B9B1FF;
+  --zorza: linear-gradient(120deg, #8A72FE 0%, #3BA7FF 55%, #2EE6C8 100%);
+  --kolor-pow-akcent: #1D1A33;
+  --kolor-blask-fiolet: #7B5CFF4D;
+  --kolor-blask-turkus: #2EE6C82E;
+  --poswiata: radial-gradient(55% 60% at 12% 0%, #7B5CFF40 0%, transparent 70%), radial-gradient(45% 50% at 92% 8%, #2EE6C826 0%, transparent 70%);
+  --poswiata-dol: radial-gradient(60% 80% at 50% 100%, #7B5CFF26 0%, transparent 70%);
+
+  --kroj-ui: Inter, "Segoe UI", Roboto, system-ui, sans-serif;
+  --kroj-nag: Figtree, Inter, system-ui, sans-serif;
+
+  --odstep-1: 4px; --odstep-2: 8px; --odstep-3: 12px; --odstep-4: 16px; --odstep-5: 24px;
+  --odstep-6: 32px; --odstep-7: 48px; --odstep-8: 72px; --odstep-9: 104px;
+  --promien-s: 10px; --promien-m: 16px; --promien-l: 24px; --promien-pelny: 999px;
+  --szerokosc: 1160px;
+  --cien-karta: 0 24px 60px -24px var(--kolor-cien);
+  --przejscie: 160ms ease;
+}

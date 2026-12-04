@@ -1,16 +1,16 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-// Podmiana ekranu parowania klienta webowego (apps/web/src/ui/ekran-parowanie.ts) w aplikacji Windows: ten sam układ,
+// Podmiana ekranu parowania klienta webowego (apps/web/src/ui/screen-pairing.ts) w aplikacji Windows: ten sam układ,
 // komponenty too-* i teksty TEKST.parowanie (contracts/tekst-pl.json). Własne są tylko treści o komputerze:
 // klucz w Menedżerze poświadczeń Windows zamiast WebCrypto i pełny zakres urządzenia (poziom „full”).
 // Ekran jest zarazem kreatorem pierwszego uruchomienia: opcjonalny autostart i przybornik krawędzi (TEKST.funkcjeUrzadzen).
-import { opisBledu, type OpisBledu } from '../../../web/src/tekst/bledy.ts';
-import { TEKST } from '../../../web/src/tekst/pl.ts';
+import { opisBledu, type OpisBledu } from '../../../web/src/text/errors.ts';
+import { TEKST } from '../../../web/src/text/pl.ts';
 import { esc, ikona } from '../../../web/src/ui/html.ts';
-import { blokSzczegolow } from '../../../web/src/ui/tekst-html.ts';
-import type { Aplikacja } from '../../../web/src/ui/typy.ts';
-import { czystyKodParowania, dlugosc, kodParowania, podlaczWalidacje, wymagane } from '../../../web/src/ui/walidacja.ts';
+import { blokSzczegolow } from '../../../web/src/ui/text-html.ts';
+import type { Aplikacja } from '../../../web/src/ui/types.ts';
+import { czystyKodParowania, dlugosc, kodParowania, podlaczWalidacje, wymagane } from '../../../web/src/ui/validation.ts';
 import { invoke } from '@tauri-apps/api/core';
 import { dziennik } from './natywny.ts';
 
@@ -29,7 +29,7 @@ async function zastosujPierwszeUruchomienie(autostart: boolean, przybornik: bool
 }
 
 // Moduł zastępuje oryginał dla importów z apps/web/src, więc eksportuje wszystko, czego tam się z niego używa.
-export { BladObslugi, trybPoczatkowy, type TrybParowania } from '../../../web/src/ui/ekran-parowanie.ts';
+export { BladObslugi, trybPoczatkowy, type TrybParowania } from '../../../web/src/ui/screen-pairing.ts';
 
 /** Treści, którymi komputer różni się od przeglądarki; reszta ekranu pochodzi z TEKST.parowanie. */
 export const TEKST_KOMPUTERA = {

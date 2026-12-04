@@ -208,7 +208,7 @@ mod testy {
         assert!(!dozwolony_tekst("DANACO-TOO-WS-V1\nnonce"));
     }
 
-    // Wektor złotego wzorca z apps/web/tests/potwierdzenie.test.ts, policzony w Pythonie jak w rdzeniu
+    // Wektor złotego wzorca z apps/web/tests/confirmation.test.ts, policzony w Pythonie jak w rdzeniu
     // (auth.skrot_ciala_potwierdzenia): json.dumps(bez_confirmation, sort_keys=True, ensure_ascii=False, separators=(",", ":")).
     const KANON: &str = r#"{"kind":"computer_tunnel","name":"Komputer biurowy","secret":{"extra":null,"flag":true,"host":"192.168.1.5","lista":[3,1,{"a":1,"b":2}],"port":22,"privateKey":"-----BEGIN-----\nżółw \"x\"\n-----END-----","user":"zażółć"}}"#;
     const SKROT: &str = "a1b7da3e107ac43667480834bdd1767ffb797b39425e34fbea3d83ad806779a0";

@@ -12,7 +12,7 @@ import type {
   MessageInfo,
   MessageList,
 } from '@danaco-too/contract';
-import { zbierzHistorie } from '../../../web/src/core/rozmowa.ts';
+import { zbierzHistorie } from '../../../web/src/core/conversation.ts';
 import { wywolaj } from './most';
 
 export interface WynikHttp {

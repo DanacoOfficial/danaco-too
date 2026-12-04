@@ -8,7 +8,7 @@
 import { bladMikrofonu, bladSerwera, tekstDoOdczytu, type Komunikat, type StanGlosu } from '../../../extension/src/lib/glos-logika.ts';
 import { blokZaznaczenia, oczyscTekst, zlozWiadomosc } from '../../../extension/src/lib/kontekst.ts';
 import { Nagrywarka } from '../../../extension/src/lib/nagrywarka.ts';
-import { TEKST } from '../../../web/src/tekst/pl.ts';
+import { TEKST } from '../../../web/src/text/pl.ts';
 import { wywolaj } from './most';
 import { BladRdzenia, rozpakuj, type WynikHttp } from './rdzen';
 

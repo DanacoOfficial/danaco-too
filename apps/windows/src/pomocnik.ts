@@ -14,8 +14,8 @@ import { api, pobierzStan, uruchomSesje } from './lib/sesja';
 import { budujPolecenie, czekajNa, DZIALANIA, LIMIT_POLACZENIA_MS, type Dzialanie } from './lib/pomocnik';
 import { GlosPomocnika, polecenieGlosowe, type Komunikat, type StanGlosu } from './lib/glos';
 import { opisStanu } from '../../extension/src/lib/glos-logika.ts';
-import { TEKST } from '../../web/src/tekst/pl.ts';
-import { wczytajMotyw } from '../../web/src/ui/motyw.ts';
+import { TEKST } from '../../web/src/text/pl.ts';
+import { wczytajMotyw } from '../../web/src/ui/theme.ts';
 
 // motyw okna głównego (wspólny localStorage — okna pomocnicze na tym samym schemacie https)
 const zastosujMotyw = (): void => document.documentElement.setAttribute('data-theme', wczytajMotyw());
@@ -76,7 +76,7 @@ function ikona(nazwa: string): SVGSVGElement {
   svg.setAttribute('class', 'too-ik');
   svg.setAttribute('aria-hidden', 'true');
   const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-  use.setAttribute('href', `/too-ikony.svg#i-${nazwa}`);
+  use.setAttribute('href', `/too-icons.svg#i-${nazwa}`);
   svg.append(use);
   return svg;
 }

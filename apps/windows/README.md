@@ -13,7 +13,7 @@ powiadomienia systemowe, autostart, pomocnik przy kursorze i przybornik krawędz
 | wejście okna głównego (składa klienta webowego z platformą) | `src/main.ts`, `index.html` |
 | tokeny wyglądu — **jeden plik do podmiany** | `src/wyglad/tokeny.css` (kopia `apps/web/src/styles/too.css`), `tools/podmien-tokeny.sh` |
 | belka okna bez ramy (przeciąganie, minimalizuj / maksymalizuj / zamknij do zasobnika) | `src/platforma/okno.ts`, `src/wyglad/okno.css` |
-| podpis Ed25519 przez Rust (podmiana `apps/web/src/core/podpis.ts`) | `src/platforma/podpis.ts`, `src-tauri/src/podpis.rs` (`dozwolony_tekst`) |
+| podpis Ed25519 przez Rust (podmiana `apps/web/src/core/signature.ts`) | `src/platforma/podpis.ts`, `src-tauri/src/podpis.rs` (`dozwolony_tekst`) |
 | magazyn tożsamości (zamiast IndexedDB) | `src/platforma/magazyn.ts`, `src-tauri/src/klucz.rs` |
 | rejestracja jako `windows` (poziom `full`), ekran logowania komputera | `src/platforma/klient.ts`, `src/platforma/ekran-parowanie.ts` |
 | HTTP do rdzenia przez Rust (plugin `http`, zakres tylko `too.danaco-group.pl`, strumień SSE) | `src/platforma/natywny.ts`, `src-tauri/capabilities/rdzen-http.json` |

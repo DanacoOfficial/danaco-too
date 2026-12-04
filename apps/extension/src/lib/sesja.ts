@@ -2,15 +2,15 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Tożsamość urządzenia i klient rdzenia — ten sam kod co klient webowy (apps/web/src/core): podpisy Ed25519, trasy /api, kanał /ws.
-import { KlientRdzenia } from '../../../web/src/core/klient.ts';
-import { MagazynIndexedDb, type Magazyn, type Tozsamosc } from '../../../web/src/core/magazyn.ts';
-import { generujPare, kluczPublicznyBase64, obslugujeEd25519 } from '../../../web/src/core/podpis.ts';
+import { KlientRdzenia } from '../../../web/src/core/client.ts';
+import { MagazynIndexedDb, type Magazyn, type Tozsamosc } from '../../../web/src/core/storage.ts';
+import { generujPare, kluczPublicznyBase64, obslugujeEd25519 } from '../../../web/src/core/signature.ts';
 import { KLUCZ_OCZEKUJACYCH } from './oczekujace.ts';
 import { KLUCZ_STARTU_GLOSU, KLUCZ_ZGODY_GLOSU } from './sygnaly.ts';
 import { RDZEN } from './srodowisko.ts';
 
-export { BladRdzenia, KlientRdzenia } from '../../../web/src/core/klient.ts';
-export type { Tozsamosc } from '../../../web/src/core/magazyn.ts';
+export { BladRdzenia, KlientRdzenia } from '../../../web/src/core/client.ts';
+export type { Tozsamosc } from '../../../web/src/core/storage.ts';
 
 export function utworzKlienta(rdzen: string = RDZEN): KlientRdzenia {
   return new KlientRdzenia(rdzen);

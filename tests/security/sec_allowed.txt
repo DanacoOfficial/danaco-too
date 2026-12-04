@@ -4,10 +4,10 @@
 
 # Testy walidacji klienta webowego: literały klucza PEM i publicznego klucza SSH to dane testowe
 # (sprawdzają, że walidator odrzuca takie wejście), nie sekrety.
-apps/web/tests/walidacja.test.ts
-apps/web/tests/ekrany.test.ts
+apps/web/tests/validation.test.ts
+apps/web/tests/screens.test.ts
 
 # Teksty interfejsu (tłumaczenia): opisują zarządzanie serwerem i zawierają słowo „sudo” oraz przykłady
 # poleceń w treści widocznej dla użytkownika. To łańcuchy UI, nie polecenia wykonywane ani sekrety.
-apps/web/src/tekst/pl.ts
+apps/web/src/text/pl.ts
 apps/android/app/src/main/kotlin/pl/danaco/too/ui/too/AccessScreen.kt

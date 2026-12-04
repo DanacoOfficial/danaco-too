@@ -1,6 +1,6 @@
 {
   "jezyk": "pl",
-  "zrodlo": "apps/web/src/tekst/pl.ts",
+  "zrodlo": "apps/web/src/text/pl.ts",
   "teksty": {
     "aplikacja": {
       "nazwa": "Danaco Too",

@@ -5,8 +5,8 @@
 // Ctrl+Alt+P do paska z szybkimi działaniami (Mów, Pomocnik, Okno, Ustawienia) i chowany po odejściu kursora.
 // Ustawienia: krawędź, monitor, rezerwacja miejsca (AppBar). Położenie, animację i AppBar prowadzi Rust (przybornik.rs).
 import './styles.css';
-import { TEKST } from '../../web/src/tekst/pl.ts';
-import { wczytajMotyw } from '../../web/src/ui/motyw.ts';
+import { TEKST } from '../../web/src/text/pl.ts';
+import { wczytajMotyw } from '../../web/src/ui/theme.ts';
 
 // motyw okna głównego (wspólny localStorage — okna pomocnicze na tym samym schemacie https)
 const zastosujMotyw = (): void => document.documentElement.setAttribute('data-theme', wczytajMotyw());
@@ -26,7 +26,7 @@ function ikona(nazwa: string): SVGSVGElement {
   svg.setAttribute('class', 'too-ik');
   svg.setAttribute('aria-hidden', 'true');
   const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-  use.setAttribute('href', `/too-ikony.svg#i-${nazwa}`);
+  use.setAttribute('href', `/too-icons.svg#i-${nazwa}`);
   svg.append(use);
   return svg;
 }
@@ -56,7 +56,7 @@ function rysujPasek(s: StanPrzybornika): void {
   if (!s.rezerwuj) akcje.push(przycisk('schowaj', 'w-dol', '', P.schowaj, () => tryb('schowany')));
   korzen.replaceChildren(el('div', {
     class: `too-przybornik too-przybornik--wysuniety too-przybornik--${s.krawedz}`, role: 'toolbar', 'aria-label': P.nazwa, 'data-testid': 'przybornik',
-  }, el('img', { class: 'too-przybornik__znak', src: '/logo/too-sygnet.svg', alt: '', width: '24', height: '24' }), ...akcje));
+  }, el('img', { class: 'too-przybornik__znak', src: '/logo/too-symbol.svg', alt: '', width: '24', height: '24' }), ...akcje));
 }
 
 function rysujUstawienia(s: StanPrzybornika): void {

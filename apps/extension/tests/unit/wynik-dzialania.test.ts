@@ -7,9 +7,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Envelope } from '@danaco-too/contract';
-import { generujPare } from '../../../web/src/core/podpis.ts';
-import { zerujPrzesuniecie } from '../../../web/src/core/czas.ts';
-import { KlientRdzenia, type Fetcher } from '../../../web/src/core/klient.ts';
+import { generujPare } from '../../../web/src/core/signature.ts';
+import { zerujPrzesuniecie } from '../../../web/src/core/time.ts';
+import { KlientRdzenia, type Fetcher } from '../../../web/src/core/client.ts';
 import { SterownikRozmowy, type WykonawcaDzialan, type ZdarzeniaSterownika } from '../../src/lib/rozmowa.ts';
 import type { AdapterPrzegladarki } from '../../src/lib/wykonawca.ts';
 
