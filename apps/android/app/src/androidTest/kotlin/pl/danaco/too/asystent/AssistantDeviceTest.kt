@@ -26,7 +26,7 @@ import pl.danaco.too.tekst.Teksty
 
 /**
  * Testy na urządzeniu (emulator Android 15): deklaracje asystenta systemowego, panel asystenta z ACTION_ASSIST,
- * teksty z zasobu tekst-pl.json, nakładka krawędzi z gestem wysunięcia.
+ * teksty z zasobu text-pl.json, nakładka krawędzi z gestem wysunięcia.
  */
 @RunWith(AndroidJUnit4::class)
 class AsystentUrzadzenieTest {

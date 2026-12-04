@@ -166,8 +166,8 @@ if command -v node > /dev/null 2>&1 && node -e 'process.exit(process.features.ty
   (cd apps/extension && node --test 'tests/unit/*.test.ts') > "$TMP/danaco-too-node-ext.log" 2>&1 \
     || { tail -n 40 "$TMP/danaco-too-node-ext.log"; blad "testy jednostkowe rozszerzenia (apps/extension: node --test tests/unit)"; }
   ok "testy: apps/extension/tests/unit ($(grep -E '^# pass ' "$TMP/danaco-too-node-ext.log" | tr -dc '0-9') przeszło)"
-  node apps/web/tools/export-texts.ts --sprawdz || blad "teksty interfejsu niezgodne z contracts/tekst-pl.json (node apps/web/tools/export-texts.ts)"
-  ok "teksty interfejsu zgodne z contracts/tekst-pl.json"
+  node apps/web/tools/export-texts.ts --sprawdz || blad "teksty interfejsu niezgodne z contracts/text-pl.json (node apps/web/tools/export-texts.ts)"
+  ok "teksty interfejsu zgodne z contracts/text-pl.json"
 else
   brak_narzedzia "node (z obsługą TypeScript, >= 22.18) niedostępny — testy apps/web, apps/extension i eksport tekstów"
 fi

@@ -1,5 +1,5 @@
 // Emiter Rust (serde) → apps/windows/src-tauri/src/contract.rs
-import { naSnake, rozbierzTyp } from './wczytaj-kontrakt.mjs';
+import { naSnake, rozbierzTyp } from './load-contract.mjs';
 
 const SLOWA_KLUCZOWE = new Set(['type', 'match', 'move', 'ref', 'mod', 'fn', 'use', 'impl', 'loop', 'in']);
 

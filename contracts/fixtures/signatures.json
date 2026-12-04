@@ -2,7 +2,7 @@
   "opis": "Wspólne wektory podpisów ADR-12 dla rdzenia (Python), klienta webowego (TypeScript), Rust i Kotlin. Wartości policzone funkcjami services/core/src/danaco_too/auth.py; reguły kanonizacji w contracts/fixtures/README.md.",
   "wersja": 1,
   "kluczPublicznyTestowy": "2qQezCTwh6xwZdGhEzdMnh6bmqqnPs0dEpryD9ZdaXI=",
-  "kluczPublicznyTestowyOpis": "Klucz wyprowadzony z ziarna SHA-256(\"danaco-too/contracts/fixtures/podpisy.json v1\"); wyłącznie do testów, nigdy do urządzeń.",
+  "kluczPublicznyTestowyOpis": "Klucz wyprowadzony z ziarna SHA-256(\"danaco-too/contracts/fixtures/signatures.json v1\"); wyłącznie do testów, nigdy do urządzeń.",
   "zadania": [
     {
       "nazwa": "post-ze-zapytaniem",

@@ -90,7 +90,7 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
 }
 
-// Teksty interfejsu z jednego źródła: contracts/tekst-pl.json trafia do zasobów APK (assets/tekst-pl.json),
+// Teksty interfejsu z jednego źródła: contracts/text-pl.json trafia do zasobów APK (assets/text-pl.json),
 // a aplikacja czyta z niego blok `teksty.android` (pl.danaco.too.tekst.Teksty).
 abstract class KopiujTekstyPl : DefaultTask() {
     @get:InputFile
@@ -103,12 +103,12 @@ abstract class KopiujTekstyPl : DefaultTask() {
     fun kopiuj() {
         val cel = katalog.get().asFile
         cel.mkdirs()
-        zrodlo.get().asFile.copyTo(cel.resolve("tekst-pl.json"), overwrite = true)
+        zrodlo.get().asFile.copyTo(cel.resolve("text-pl.json"), overwrite = true)
     }
 }
 
 val kopiujTekstyPl = tasks.register<KopiujTekstyPl>("kopiujTekstyPl") {
-    zrodlo.set(rootProject.layout.projectDirectory.file("../../contracts/tekst-pl.json"))
+    zrodlo.set(rootProject.layout.projectDirectory.file("../../contracts/text-pl.json"))
     katalog.set(layout.buildDirectory.dir("generated/teksty"))
 }
 

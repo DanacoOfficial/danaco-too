@@ -37,7 +37,7 @@ Caddy Nexusa przekazuje `/ws*` do rdzenia (blok `handle /ws*` w `danaco-config`)
 | Praca w tle | `service/CoreConnectionService.kt`, `asystent/AssistantSystem.kt` | sesja startuje w usłudze (także po restarcie telefonu), ponowne połączenie po powrocie sieci, przycisk „Mów” w stałym powiadomieniu, prośba o wyłączenie optymalizacji baterii |
 | Kafelek, odpowiedź z powiadomienia | `asystent/AssistantSystem.kt`, `notify/CoreNotifier.kt` | `TileService` „Too”; `RemoteInput` „Odpowiedz” i „Mów” w powiadomieniu odpowiedzi |
 | Ustawienia i kreator | `ui/too/AssistantScreen.kt` | Więcej → Asystent telefonu; kreator raz po sparowaniu (rola, mikrofon, powiadomienia, nakładka, bateria) |
-| Teksty | `tekst/Texts.kt` | blok `teksty.android` z `contracts/tekst-pl.json` (źródło `apps/web/src/text/pl.ts`), kopiowany do `assets/` zadaniem `kopiujTekstyPl` |
+| Teksty | `tekst/Texts.kt` | blok `teksty.android` z `contracts/text-pl.json` (źródło `apps/web/src/text/pl.ts`), kopiowany do `assets/` zadaniem `kopiujTekstyPl` |
 
 Skrót przyciskiem głośności nie jest oferowany: Android nie przekazuje aplikacjom przycisków głośności w tle bez usługi ułatwień dostępu.
 Słowo wybudzające nie jest zaimplementowane.

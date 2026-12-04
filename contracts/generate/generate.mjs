@@ -12,7 +12,7 @@ import { emitujKotlin } from './emiter-kotlin.mjs';
 import { emitujPython } from './emiter-python.mjs';
 import { emitujRust } from './emiter-rust.mjs';
 import { emitujTypescript } from './emiter-typescript.mjs';
-import { wczytajKontrakt, zweryfikujKontrakt } from './wczytaj-kontrakt.mjs';
+import { wczytajKontrakt, zweryfikujKontrakt } from './load-contract.mjs';
 
 const korzen = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argumenty = process.argv.slice(2);

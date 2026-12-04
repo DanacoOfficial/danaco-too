@@ -122,7 +122,7 @@ describe('wspólny zegar z klientem webowym', async () => {
   });
 });
 
-describe('teksty rejestracji z contracts/tekst-pl.json', async () => {
+describe('teksty rejestracji z contracts/text-pl.json', async () => {
   const { KlientWindows } = await import('../src/platform/client.ts');
   const { TEKST } = await import('../../web/src/text/pl.ts');
   const { TEKST_KOMPUTERA } = await import('../src/platform/screen-pairing.ts');

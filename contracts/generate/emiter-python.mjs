@@ -1,5 +1,5 @@
 // Emiter Python (stdlib: dataclass + enum, bez zależności) → packages/python/danaco_too_contract/
-import { rozbierzTyp } from './wczytaj-kontrakt.mjs';
+import { rozbierzTyp } from './load-contract.mjs';
 
 function adnotacja(zapis) {
   const mapuj = (x) => {

@@ -6,7 +6,7 @@ import { etykietaKrawedzi, KRAWEDZIE, opoznienieChowania } from '../src/lib/tool
 import { GlosPomocnika, OCZEKIWANIE_NA_ODPOWIEDZ_MS, polecenieGlosowe, type Komunikat } from '../src/lib/voice';
 
 describe('przybornik krawędzi', () => {
-  it('etykiety krawędzi z contracts/tekst-pl.json', () => {
+  it('etykiety krawędzi z contracts/text-pl.json', () => {
     expect(KRAWEDZIE.map(etykietaKrawedzi)).toEqual(['Lewa', 'Prawa', 'Górna', 'Dolna']);
   });
 

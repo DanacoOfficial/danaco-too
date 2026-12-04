@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Teksty interfejsu Danaco Too (język polski) — jedyne źródło tekstów widocznych dla użytkownika w kliencie web.
-// Ten sam zestaw trafia do contracts/tekst-pl.json (tools/export-texts.ts) dla klientów Android, Windows i rozszerzenia.
+// Ten sam zestaw trafia do contracts/text-pl.json (tools/export-texts.ts) dla klientów Android, Windows i rozszerzenia.
 //
 // Zasady redakcyjne zestawu:
 // - zwrot do użytkownika: tryb rozkazujący w poleceniach („Wpisz kod”), poza tym forma bezosobowa;
@@ -597,7 +597,7 @@ const ZRODLO = {
     },
   },
   // Teksty wyłącznie klienta Android (asystent systemowy, panel przy krawędzi, kafelek, praca w tle) — czyta je
-  // apps/android z contracts/tekst-pl.json; klient web ich nie wyświetla.
+  // apps/android z contracts/text-pl.json; klient web ich nie wyświetla.
   android: {
     asystent: {
       tytul: 'Danaco Too',

@@ -6,7 +6,7 @@
 import type { Dymek } from '../../web/src/core/conversation.ts';
 import { czystyKodParowania, dlugosc, kodParowania, podlaczWalidacje, ustawKlasyPola, wymagane } from '../../web/src/ui/validation.ts';
 
-// Walidacja pól z komunikatami z contracts/tekst-pl.json (TEKST.walidacja) na klasach pól rozszerzenia.
+// Walidacja pól z komunikatami z contracts/text-pl.json (TEKST.walidacja) na klasach pól rozszerzenia.
 ustawKlasyPola({ pole: 'pole', komunikat: 'pole__opis', blad: 'pole--blad' });
 import { TEKST, t as szablon } from '../../web/src/text/pl.ts';
 import { h, ikona, komunikat, plakietka, wyczysc } from './lib/dom.ts';

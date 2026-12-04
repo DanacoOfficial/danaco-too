@@ -11,8 +11,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
 /**
- * Teksty klienta Android z jednego źródła: `contracts/tekst-pl.json` (eksport `apps/web/src/text/pl.ts`), blok
- * `teksty.android`. Plik trafia do APK jako `assets/tekst-pl.json` (zadanie Gradle `kopiujTekstyPl`).
+ * Teksty klienta Android z jednego źródła: `contracts/text-pl.json` (eksport `apps/web/src/text/pl.ts`), blok
+ * `teksty.android`. Plik trafia do APK jako `assets/text-pl.json` (zadanie Gradle `kopiujTekstyPl`).
  * Klucz to ścieżka z kropkami względem `teksty.android`, np. `asystent.mow`. Typografię (spacje niełamliwe) nakłada
  * eksport; parametry `{nazwa}` podstawia [t].
  */
@@ -22,11 +22,11 @@ object Teksty {
 
     /** Wczytuje zasób raz, przy starcie procesu (TooApplication). */
     fun wczytaj(context: Context) {
-        val tekst = runCatching { context.assets.open("tekst-pl.json").bufferedReader(Charsets.UTF_8).use { it.readText() } }.getOrNull()
+        val tekst = runCatching { context.assets.open("text-pl.json").bufferedReader(Charsets.UTF_8).use { it.readText() } }.getOrNull()
         if (tekst != null) ustaw(tekst)
     }
 
-    /** Ustawia zestaw z treści pliku tekst-pl.json (także w testach jednostkowych). */
+    /** Ustawia zestaw z treści pliku text-pl.json (także w testach jednostkowych). */
     fun ustaw(json: String) {
         val calosc = Json.parseToJsonElement(json).jsonObject
         android = (calosc["teksty"] as? JsonObject)?.get("android") as? JsonObject ?: JsonObject(emptyMap())

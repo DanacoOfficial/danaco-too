@@ -1,5 +1,5 @@
 // Emiter TypeScript → packages/typescript/contract/
-import { rozbierzTyp } from './wczytaj-kontrakt.mjs';
+import { rozbierzTyp } from './load-contract.mjs';
 
 function typTs(zapis) {
   const t = rozbierzTyp(zapis);

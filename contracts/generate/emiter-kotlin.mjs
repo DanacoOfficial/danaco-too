@@ -1,5 +1,5 @@
 // Emiter Kotlin (kotlinx.serialization) → packages/kotlin/contract/
-import { rozbierzTyp } from './wczytaj-kontrakt.mjs';
+import { rozbierzTyp } from './load-contract.mjs';
 
 function typKotlin(zapis) {
   const t = rozbierzTyp(zapis);
