@@ -92,7 +92,7 @@ for plik in "${SKRYPTY_POWLOKI[@]}"; do
 done
 ok "powłoka (bash -n, ${#SKRYPTY_POWLOKI[@]} plików)"
 if command -v shellcheck > /dev/null 2>&1; then
-  # shellcheck jest dodatkiem: ostrzeżenia to informacja, nie błąd (nie zatrzymują drabiny)
+  # Program shellcheck jest dodatkiem: ostrzeżenia to informacja, nie błąd (nie zatrzymują drabiny)
   if shellcheck -x -S warning "${SKRYPTY_POWLOKI[@]}" > "$TMP/danaco-too-shellcheck.log" 2>&1; then
     ok "powłoka (shellcheck)"
   else

@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+# Hook pre-push Danaco Too: kontrola przed wypchnięciem zmian na GitHub.
+# Hook odrzuca push do main (zmiana idzie gałęzią i pull requestem), nadpisanie historii zdalnej gałęzi
+# (cel nie jest przodkiem wypychanego commita), skan gitleaks nowych commitów z trafieniem
+# oraz zmiany, po których tools/ladder.sh fast kończy się błędem (testy jednostkowe, świeżość kontraktu i tokenów).
+# Aktywacja: git config core.hooksPath .githooks
+set -u
+KORZEN="$(git rev-parse --show-toplevel)"
+cd "$KORZEN" || exit 1
+ZDALNE="${1:-origin}"
+ZERO=0000000000000000000000000000000000000000
+BLEDY=0
+WYPYCHA_KOD=0
+
+command -v gitleaks > /dev/null 2>&1 || {
+  echo "pre-push: odmowa — brak programu gitleaks." >&2
+  exit 1
+}
+
+while read -r _lokalna_ref lokalny_sha zdalna_ref zdalny_sha; do
+  [ -n "${zdalna_ref:-}" ] || continue
+  if [ "$zdalna_ref" = refs/heads/main ]; then
+    echo "pre-push: push do main jest zakazany; zmiana idzie gałęzią i pull requestem." >&2
+    BLEDY=1
+    continue
+  fi
+  [ "$lokalny_sha" != "$ZERO" ] || continue
+  if [ "$zdalny_sha" != "$ZERO" ]; then
+    if ! git cat-file -e "$zdalny_sha^{commit}" 2> /dev/null || ! git merge-base --is-ancestor "$zdalny_sha" "$lokalny_sha"; then
+      echo "pre-push: $zdalna_ref nie jest przodkiem wypychanego commita; nadpisanie historii jest zakazane (pobierz i scal)." >&2
+      BLEDY=1
+      continue
+    fi
+    zakres="$zdalny_sha..$lokalny_sha"
+  else
+    zakres="$lokalny_sha --not --remotes=$ZDALNE"
+  fi
+  WYPYCHA_KOD=1
+  if ! gitleaks git --no-banner --redact --log-opts="$zakres" "$KORZEN" > /dev/null 2>&1; then
+    echo "pre-push: gitleaks zgłasza trafienia w zakresie $zakres; raport: gitleaks git --redact --log-opts=\"$zakres\"." >&2
+    BLEDY=1
+  fi
+done
+
+[ "$BLEDY" -eq 0 ] || exit 1
+[ "$WYPYCHA_KOD" -eq 1 ] || exit 0
+bash tools/ladder.sh fast || {
+  echo "pre-push: odmowa — tools/ladder.sh fast zakończyło się błędem." >&2
+  exit 1
+}
