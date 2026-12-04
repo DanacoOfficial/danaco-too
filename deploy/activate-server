@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Aktywacja elementu server dla danaco-release (przed restartem jednostek etapu): migracje bazy etapu
+# z katalogu databases/too/migrations wydania. Uruchamiane jako root; migracje działają na koncie usług
+# danaco-too-embedding-api z rolą too_migrate (gniazdo uniksowe bazy etapu).
+# Użycie: deploy/activate-server ETAP KATALOG_WYDANIA
+set -euo pipefail
+
+etap="${1:?brak etapu}"
+wydanie="${2:?brak katalogu wydania}"
+projekt="${DANACO_PROJECT_DIR:?brak DANACO_PROJECT_DIR}"
+serwer="$projekt/environments/$etap/server"
+konto=danaco-too-embedding-api
+python=/danaco-nexus/danaco-services/runtimes/venv-too/app/bin/python
+
+[ -S "$serwer/databases/run/.s.PGSQL.5432" ] || { echo "activate-server: baza etapu $etap nie działa" >&2; exit 1; }
+runuser -u "$konto" -- env HOME="$serwer/data" \
+  DANACO_TOO_ENV_FILE=/etc/danaco/secrets/danaco-too/environment.env \
+  DANACO_TOO_PG_HOST="$serwer/databases/run" DANACO_TOO_PG_USER=too_migrate DANACO_TOO_PG_DATABASE=too \
+  DANACO_TOO_MIGRATIONS_DIR="$wydanie/databases/too/migrations" DANACO_TOO_DATA_DIR="$serwer/data" \
+  PYTHONPATH="$wydanie/services/core/src:$wydanie/packages/python" PYTHONDONTWRITEBYTECODE=1 \
+  "$python" -m danaco_too.migrate up
