@@ -193,7 +193,7 @@ class TestWyciekSekretowWLogach(unittest.TestCase):
         import sys
 
         sys.path.insert(0, str(KORZEN / "tools"))
-        from serwer_proba import KlientHttp, SerwerProba
+        from server_probe import KlientHttp, SerwerProba
 
         kod = "ZLYKOD0000"
         with SerwerProba(model_scenariusz="powitanie", poziom_logu="DEBUG") as serwer:
@@ -226,7 +226,7 @@ class TestWyciekSekretowWLogach(unittest.TestCase):
         import sys
 
         sys.path.insert(0, str(KORZEN / "tools"))
-        from serwer_proba import SerwerProba
+        from server_probe import SerwerProba
         from websockets.sync.client import connect
 
         with SerwerProba(model_scenariusz=None, poziom_logu="INFO") as serwer:
@@ -248,7 +248,7 @@ class TestWyciekSekretowWLogach(unittest.TestCase):
         import sys
 
         sys.path.insert(0, str(KORZEN / "tools"))
-        from serwer_proba import SerwerProba
+        from server_probe import SerwerProba
 
         with SerwerProba(model_scenariusz=None, poziom_logu="INFO") as serwer:
             klient = serwer.klient("android")

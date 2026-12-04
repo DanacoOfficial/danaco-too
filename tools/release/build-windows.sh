@@ -11,7 +11,7 @@ set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 potrzebne pnpm tauri cargo jq sha256sum file
-bash "$KORZEN/tools/release/wersja.sh" sprawdz
+bash "$KORZEN/tools/release/version.sh" sprawdz
 
 WER="$(wersja)"
 KATALOG="$(katalog_wersji)"

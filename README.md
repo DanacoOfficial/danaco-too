@@ -51,7 +51,7 @@ node contracts/generate/generate.mjs    # regeneracja typów kontraktu
 node tools/generate-tokens.mjs          # regeneracja tokenów wyglądu
 ```
 
-Rdzeń lokalnie: [docs/runbooks/uruchomienie-rdzenia-lokalnie.md](docs/runbooks/uruchomienie-rdzenia-lokalnie.md). Kontrakt: [docs/runbooks/regeneracja-kontraktu.md](docs/runbooks/regeneracja-kontraktu.md). Architektura i decyzje: [docs/architecture/przeglad.md](docs/architecture/przeglad.md), [docs/adr/](docs/adr/).
+Rdzeń lokalnie: [docs/runbooks/running-core-locally.md](docs/runbooks/running-core-locally.md). Kontrakt: [docs/runbooks/contract-regeneration.md](docs/runbooks/contract-regeneration.md). Architektura i decyzje: [docs/architecture/overview.md](docs/architecture/overview.md), [docs/adr/](docs/adr/).
 
 ## Zasady
 

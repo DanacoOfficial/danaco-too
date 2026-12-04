@@ -8,7 +8,7 @@
 # wydania, gniazdo bazy), katalog roboczy i interpreter jednostki. Kod (10 znaków, ważny 10 minut, jednorazowy) jest
 # wypisywany raz na standardowe wyjście; w bazie zostaje wyłącznie jego skrót, a wydanie trafia do dziennika audytowego
 # (aktor admin:<NAZWA>). Kod wpisuje się na ekranie „Pierwsze urządzenie”: https://too.danaco-group.pl/app/#pierwsze-urzadzenie
-# Użycie: tools/kod-rejestracji.sh [--by NAZWA]       (konto z sudo; domyślnie NAZWA = konto wywołujące)
+# Użycie: tools/registration-code.sh [--by NAZWA]       (konto z sudo; domyślnie NAZWA = konto wywołujące)
 set -euo pipefail
 JEDNOSTKA=danaco-too.service
 KTO="${SUDO_USER:-$(id -un)}"

@@ -11,7 +11,7 @@
 # Wejście: <WYNIK>/<wersja>/*.manifest.json (zapisują je build-android.sh, build-windows.sh, build-extension.sh).
 # Zmienne: DANACO_TOO_KATALOG_WYDAN (katalog publikacji), DANACO_TOO_ADRES_WYDAN (adres kontrolny HTTPS).
 # Publikacja: kopia lokalna do katalogu artifacts/ (plik tymczasowy, kontrola SHA-256, potem mv; latest.json na końcu).
-# Przed nadpisaniem poprzedni latest.json zostaje jako latest.json.poprzedni (powrót: docs/runbooks/wydanie.md).
+# Przed nadpisaniem poprzedni latest.json zostaje jako latest.json.poprzedni (powrót: docs/runbooks/release.md).
 set -euo pipefail
 # shellcheck source=tools/release/lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -30,7 +30,7 @@ CEL_KATALOG="${DANACO_TOO_KATALOG_WYDAN:-/danaco-nexus/danaco-projects/danaco-to
 ADRES="${DANACO_TOO_ADRES_WYDAN:-https://too.danaco-group.pl/releases}"
 
 potrzebne jq sha256sum python3 curl
-bash "$KORZEN/tools/release/wersja.sh" sprawdz > /dev/null
+bash "$KORZEN/tools/release/version.sh" sprawdz > /dev/null
 
 WER="$(wersja)"
 KATALOG="$WYNIK/$WER"

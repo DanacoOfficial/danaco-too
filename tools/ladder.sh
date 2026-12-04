@@ -247,7 +247,7 @@ if [ "$TRYB" = release ]; then
   ok "budżety rozmiaru"
 
   pokaz "8. bezpieczeństwo: SEC01–SEC13 na klastrze próbnym"
-  krok_logowany bezpieczenstwo-testy bash tools/klaster-testowy.sh "$PY" -m pytest -q -p no:cacheprovider \
+  krok_logowany bezpieczenstwo-testy bash tools/test-cluster.sh "$PY" -m pytest -q -p no:cacheprovider \
     --junitxml="$WYNIK_RELEASE/$SHA-bezpieczenstwo.xml" tests/security || blad "testy bezpieczeństwa (tests/security)"
   ok "testy: tests/security (SEC01–SEC08, SEC10, SEC12 + manifesty)"
   # PIPESTATUS w krok_logowany przekazuje kod skryptu; „ok” dla skanów tylko przy kodzie 0 (błąd skanera = błąd kroku)
@@ -267,18 +267,18 @@ if [ "$TRYB" = release ]; then
   fi
 
   pokaz "9. E2E: scenariusze S01–S15 (część rdzeniowa)"
-  krok_logowany e2e bash tools/klaster-testowy.sh "$PY" -m pytest -q -p no:cacheprovider \
+  krok_logowany e2e bash tools/test-cluster.sh "$PY" -m pytest -q -p no:cacheprovider \
     --junitxml="$WYNIK_RELEASE/$SHA-e2e.xml" tests/e2e || blad "testy E2E (tests/e2e)"
   ok "testy: tests/e2e (rdzeń; części urządzeniowe pominięte bez klientów na urządzeniach)"
 
   pokaz "10. wydajność rdzenia (kolejka offline, pamięć rdzenia, TTFB API)"
-  krok_logowany wydajnosc bash tools/klaster-testowy.sh "$PY" tests/performance/pomiar_rdzenia.py \
+  krok_logowany wydajnosc bash tools/test-cluster.sh "$PY" tests/performance/pomiar_rdzenia.py \
     --wyniki "$WYNIK_RELEASE/$SHA-wydajnosc" || blad "wydajność rdzenia (tests/performance/pomiar_rdzenia.py)"
   ok "wydajność rdzenia: cele z cele.json spełnione"
 
   pokaz "11. zestawy platform (emulator Androida, maszyna windows, rozszerzenie)"
   if [ "${LADDER_ANDROID:-0}" = 1 ]; then
-    krok_logowany android env DANACO_TOO_E2E_ANDROID=1 bash tools/klaster-testowy.sh "$PY" -m pytest -q -p no:cacheprovider tests/e2e \
+    krok_logowany android env DANACO_TOO_E2E_ANDROID=1 bash tools/test-cluster.sh "$PY" -m pytest -q -p no:cacheprovider tests/e2e \
       || blad "zestaw emulatora Androida (tests/e2e z DANACO_TOO_E2E_ANDROID=1)"
     krok_logowany android-start bash tests/performance/urzadzenia/start_android.sh zimny || blad "start Androida: zimny (P02)"
     krok_logowany android-start-cieply bash tests/performance/urzadzenia/start_android.sh cieply || blad "start Androida: ciepły (P03)"
@@ -287,7 +287,7 @@ if [ "$TRYB" = release ]; then
     info "emulator Androida — LADDER_ANDROID=1 (instrumentacja, maestro, start, bateria-trend)"
   fi
   if [ "${LADDER_WINDOWS:-0}" = 1 ]; then
-    krok_logowany windows env DANACO_TOO_E2E_WINDOWS=1 bash tools/klaster-testowy.sh "$PY" -m pytest -q -p no:cacheprovider tests/e2e \
+    krok_logowany windows env DANACO_TOO_E2E_WINDOWS=1 bash tools/test-cluster.sh "$PY" -m pytest -q -p no:cacheprovider tests/e2e \
       || blad "zestaw maszyny windows (tests/e2e z DANACO_TOO_E2E_WINDOWS=1)"
     ok "maszyna windows: przepływy E2E"
   else

@@ -24,7 +24,7 @@ Uzasadnienie modelu: budowa działa na koncie `danaco-official` bez `sudo`, wię
 (co wymagałoby szerokiego uprawnienia sudo w skryptach i jego logowania w każdym kroku), konto budowy ma ACL odczytu (`r`) **tylko** na czterech plikach
 z sekretami, a na katalogach wyłącznie `x` (przejście bez listowania): inne konta nic nie odczytają, a skrypt nie potrzebuje
 roota. Hasła są czytane z plików do zmiennych środowiska procesu potomnego (`apksigner --ks-pass env:STOREPASS`) i do pseudoterminala `rsign`
-(`tools/release/rsign-haslo.py`) — nigdy nie trafiają do wiersza poleceń, dziennika ani repozytorium. Zmiany praw wykonuje wyłącznie root
+(`tools/release/rsign-password.py`) — nigdy nie trafiają do wiersza poleceń, dziennika ani repozytorium. Zmiany praw wykonuje wyłącznie root
 (`sudo setfacl`); wykaz plików: `danaco-server-config/secrets-manifest.md` i `secrets/opisy-sekretow.tsv`.
 
 Kopie zapasowe kluczy: utrata keystore'a Androida uniemożliwia aktualizację zainstalowanych aplikacji (inny certyfikat), dlatego keystore obejmuje kopia
@@ -36,7 +36,7 @@ odtworzenie: `cargo install rsign2 --version 0.6.7 --locked --root /danaco-nexus
 ## Wersja
 
 Jedno źródło: `contracts/version.json` (`wersja` = X.Y.Z, `kodWersji` = versionCode Androida). Android czyta plik wprost; pozostałe składniki
-(Tauri, Cargo, `package.json`) muszą mieć tę samą wersję — `tools/release/wersja.sh sprawdz` (wywołują je skrypty budowy), `tools/release/wersja.sh ustaw X.Y.Z`
+(Tauri, Cargo, `package.json`) muszą mieć tę samą wersję — `tools/release/version.sh sprawdz` (wywołują je skrypty budowy), `tools/release/version.sh ustaw X.Y.Z`
 podnosi wersję wszędzie (potem `cargo build`, żeby odświeżyć `Cargo.lock`).
 
 ## Procedura

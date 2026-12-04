@@ -4,7 +4,7 @@
 # tests/security
 
 Testy bezpieczeństwa SEC01–SEC13 oraz uzupełniające. Wszystkie rdzeniowe działają na tymczasowym klastrze PostgreSQL 18 + pgvector
-(`tools/klaster-testowy.sh python -m pytest -q tests/security`), atrapy: `../integration/mocks`.
+(`tools/test-cluster.sh python -m pytest -q tests/security`), atrapy: `../integration/mocks`.
 
 | Plik | Zakres |
 |---|---|

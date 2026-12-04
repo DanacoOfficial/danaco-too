@@ -67,7 +67,7 @@
         "Wpisz kod w pole powyżej w ciągu 10 minut. Kod działa tylko raz.",
         "Po rejestracji ta przeglądarka loguje się sama, własnym kluczem. Kod nie będzie już potrzebny."
       ],
-      "pierwszeSzczegoly": "Kod rejestracji tworzy na serwerze polecenie `tools/kod-rejestracji.sh` z repozytorium Danaco Too, które uruchamia `python -m danaco_too.admin pair` w środowisku usługi danaco-too (użytkownik danaco-too). Wydanie kodu i rejestracja urządzenia trafiają do dziennika audytowego.",
+      "pierwszeSzczegoly": "Kod rejestracji tworzy na serwerze polecenie `tools/registration-code.sh` z repozytorium Danaco Too, które uruchamia `python -m danaco_too.admin pair` w środowisku usługi danaco-too (użytkownik danaco-too). Wydanie kodu i rejestracja urządzenia trafiają do dziennika audytowego.",
       "kolejneWstep": "Kolejne urządzenie łączysz kodem parowania z telefonu lub komputera, który już korzysta z Danaco Too.",
       "nadtytul": "Parowanie urządzenia",
       "tytul": "Połącz tę przeglądarkę z",

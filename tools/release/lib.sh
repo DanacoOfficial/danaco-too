@@ -50,7 +50,7 @@ sha256_pliku() { sha256sum "$1" | cut -d' ' -f1; }
 rozmiar_pliku() { stat -c %s "$1"; }
 
 wymagaj_odczytu() { # plik — czy konto budowy może odczytać plik z sekretami (bez wypisywania treści)
-  [ -r "$1" ] || blad "brak odczytu $1 (ACL konta budowy: setfacl -m u:danaco-official:r; opis w docs/runbooks/wydanie.md)"
+  [ -r "$1" ] || blad "brak odczytu $1 (ACL konta budowy: setfacl -m u:danaco-official:r; opis w docs/runbooks/release.md)"
 }
 
 # Podpis minisign: hasło klucza z pliku podaje pomocnik przez pseudoterminal (rsign pyta tylko na terminalu).
@@ -60,7 +60,7 @@ podpisz_minisign() { # plik [komentarz zaufany] -> plik.minisig
   [ -x "$RSIGN" ] || blad "brak $RSIGN (cargo install rsign2 --version 0.6.7 --locked --root $(dirname "$(dirname "$RSIGN")"))"
   local args=(sign -p "$KLUCZ_PUBLICZNY" -s "$KLUCZ_AKTUALIZACJI" -x "$plik.minisig")
   [ -z "$komentarz" ] || args+=(-t "$komentarz")
-  python3 -I "$KORZEN/tools/release/rsign-haslo.py" "$HASLO_AKTUALIZACJI" 1 -- "$RSIGN" "${args[@]}" "$plik" > /dev/null 2>&1 \
+  python3 -I "$KORZEN/tools/release/rsign-password.py" "$HASLO_AKTUALIZACJI" 1 -- "$RSIGN" "${args[@]}" "$plik" > /dev/null 2>&1 \
     || blad "podpis minisign nieudany: $plik"
   [ -s "$plik.minisig" ] || blad "brak podpisu: $plik.minisig"
 }
