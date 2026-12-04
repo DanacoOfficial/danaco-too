@@ -13,6 +13,7 @@ nazwą wydania (`<RRRRMMDD-GGMMSS>-<commit>`, `danaco-release status`), klienci 
   (https://test-too.danaco-group.pl) i produkcja (https://too.danaco-group.pl), promocja bez przebudowy,
   natychmiastowe cofnięcie (`deploy/README.md`).
 - Budowa witryny i klienta webowego `deploy/build-web`.
+- Migracje bazy etapu przy `preview` i `promote` elementu server (`deploy/activate-server`).
 - Pliki repozytorium: `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `.editorconfig`, `.gitattributes`.
 
 ### Zmienione
