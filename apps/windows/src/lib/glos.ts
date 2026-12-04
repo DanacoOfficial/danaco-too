@@ -5,9 +5,9 @@
 // (Nagrywarka wspólna z rozszerzeniem — getUserMedia, MediaRecorder Opus, VAD), rozpoznanie i synteza przez rdzeń tym samym
 // kanałem co Android i rozszerzenie: voice.stt (polecenie Rust `rdzen_glos_rozpoznaj` — podpis nad bajtami nagrania)
 // i voice.tts (`POST /api/glos/mow` przez `rdzen_zadanie`). Rozpoznany tekst idzie zwykłą wiadomością rozmowy.
-import { bladMikrofonu, bladSerwera, tekstDoOdczytu, type Komunikat, type StanGlosu } from '../../../extension/src/lib/glos-logika.ts';
-import { blokZaznaczenia, oczyscTekst, zlozWiadomosc } from '../../../extension/src/lib/kontekst.ts';
-import { Nagrywarka } from '../../../extension/src/lib/nagrywarka.ts';
+import { bladMikrofonu, bladSerwera, tekstDoOdczytu, type Komunikat, type StanGlosu } from '../../../extension/src/lib/voice-logic.ts';
+import { blokZaznaczenia, oczyscTekst, zlozWiadomosc } from '../../../extension/src/lib/context.ts';
+import { Nagrywarka } from '../../../extension/src/lib/recorder.ts';
 import { TEKST } from '../../../web/src/text/pl.ts';
 import { wywolaj } from './most';
 import { BladRdzenia, rozpakuj, type WynikHttp } from './rdzen';

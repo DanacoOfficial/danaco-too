@@ -8,14 +8,14 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "build": "node scripts/budowa.mjs",
-    "pack": "node scripts/budowa.mjs --pakuj",
-    "build:e2e": "node scripts/budowa.mjs --e2e --rdzen=http://127.0.0.1:18611",
+    "build": "node scripts/build.mjs",
+    "pack": "node scripts/build.mjs --pakuj",
+    "build:e2e": "node scripts/build.mjs --e2e --rdzen=http://127.0.0.1:18611",
     "typecheck": "tsc --noEmit -p .",
     "test": "node --test 'tests/unit/*.test.ts'",
     "e2e": "playwright test --config tests/e2e/playwright.config.mjs",
     "e2e:firefox": "node tests/e2e/firefox.mjs",
-    "tokeny": "node scripts/podmien-tokeny.mjs"
+    "tokens": "node scripts/sync-tokens.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

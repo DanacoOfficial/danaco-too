@@ -46,12 +46,12 @@ for sciezka in "${WYTWORY[@]}"; do
   fi
 done
 
-# Kopia tokenów rozszerzenia powstaje przez apps/extension/scripts/podmien-tokeny.mjs (dopisuje @font-face i nadpisania marki),
+# Kopia tokenów rozszerzenia powstaje przez apps/extension/scripts/sync-tokens.mjs (dopisuje @font-face i nadpisania marki),
 # więc porównujemy zmienne --too-* z wytworem dist/too.css (ustalenie „Kopie tokenów nieświeże i niesprawdzane”).
-KOPIA_ROZSZERZENIA=apps/extension/src/wyglad/tokeny.css
+KOPIA_ROZSZERZENIA=apps/extension/src/appearance/tokens.css
 if ! diff <(grep -E '^[[:space:]]+--too-[a-z0-9-]+:' "$TMP/packages/typescript/design-tokens/dist/too.css") \
           <(grep -E '^[[:space:]]+--too-[a-z0-9-]+:' "$KORZEN/$KOPIA_ROZSZERZENIA") > /dev/null 2>&1; then
-  echo "NIEŚWIEŻA kopia tokenów: $KOPIA_ROZSZERZENIA (zmienne --too-* różnią się od dist/too.css; uruchom: node apps/extension/scripts/podmien-tokeny.mjs)" >&2
+  echo "NIEŚWIEŻA kopia tokenów: $KOPIA_ROZSZERZENIA (zmienne --too-* różnią się od dist/too.css; uruchom: node apps/extension/scripts/sync-tokens.mjs)" >&2
   STATUS=1
 fi
 

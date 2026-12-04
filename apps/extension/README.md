@@ -13,33 +13,33 @@ Manifest V3 z jednego źródła dla **Chromium** (Chrome, Edge: `side_panel`, se
 | Panel boczny z rozmową | ten sam kanał i API co klient webowy — kod z `apps/web/src/core` (klient `/api`, podpisy z decyzji „Uwierzytelnienie urządzeń”, `/ws` z wyzwaniem `auth.challenge` i wznowieniem `lastEventId`, zapas SSE `GET /api/zdarzenia`, reduktory dymków) |
 | „Zapytaj o tę stronę” | skrót `Alt+Shift+Y`, menu kontekstowe (strona / zaznaczenie), przycisk w okienku; odczyt karty tylko przez `activeTab` z gestu użytkownika (przycisk w panelu działa wyłącznie na karcie, dla której dostęp już przyznano — inaczej panel podpowiada skrót lub menu); **karta zgody** z podglądem (tytuł, adres, zaznaczenie, długości) i wyborem zakresu — nic nie wychodzi przed „Dołącz do pytania”; treść idzie jako blok `<<DANE-ZEWNETRZNE source=web trust=external …>>` (JSON, ograniczniki neutralizowane, znaki sterujące i niewidoczne usuwane, limity długości), kontekst jednorazowy |
 | Skróty | `Alt+Shift+D` okienko „Dziś”, `Alt+Shift+O` panel (Chromium: komenda `otworz-panel`, Firefox: `_execute_sidebar_action`), `Alt+Shift+Y` zapytaj o tę stronę, `Alt+Shift+M` rozmowa głosowa (komenda `rozmowa-glosowa`) |
-| Rozmowa głosowa | przycisk mikrofonu w kompozytorze panelu i skrót `Alt+Shift+M`: nagranie w dokumencie panelu (`getUserMedia` + `MediaRecorder`, WebM/Opus w Chromium, Ogg/Opus w Firefoksie), koniec wypowiedzi po 1,2 s ciszy (VAD po energii, `src/lib/glos-logika.ts`, `src/lib/nagrywarka.ts`), rozpoznanie przez rdzeń `POST /api/glos/rozpoznaj` (voice.stt, podpis Ed25519 nad bajtami nagrania), tekst wysyłany zwykłą wiadomością, odpowiedź czytana przez `POST /api/glos/mow` (voice.tts, `media-src blob:`); panel boczny nie pokazuje pytania o zgodę — przy stanie „prompt” otwiera kartę `zgoda.html`, po zgodzie panel sam zaczyna słuchać; komunikaty: brak zgody, brak mikrofonu, mikrofon zajęty, cisza, błąd rozpoznania, mowa wyłączona na serwerze, brak połączenia (teksty `TEKST.funkcjeUrzadzen.glos`) |
+| Rozmowa głosowa | przycisk mikrofonu w kompozytorze panelu i skrót `Alt+Shift+M`: nagranie w dokumencie panelu (`getUserMedia` + `MediaRecorder`, WebM/Opus w Chromium, Ogg/Opus w Firefoksie), koniec wypowiedzi po 1,2 s ciszy (VAD po energii, `src/lib/voice-logic.ts`, `src/lib/recorder.ts`), rozpoznanie przez rdzeń `POST /api/glos/rozpoznaj` (voice.stt, podpis Ed25519 nad bajtami nagrania), tekst wysyłany zwykłą wiadomością, odpowiedź czytana przez `POST /api/glos/mow` (voice.tts, `media-src blob:`); panel boczny nie pokazuje pytania o zgodę — przy stanie „prompt” otwiera kartę `consent.html`, po zgodzie panel sam zaczyna słuchać; komunikaty: brak zgody, brak mikrofonu, mikrofon zajęty, cisza, błąd rozpoznania, mowa wyłączona na serwerze, brak połączenia (teksty `TEKST.funkcjeUrzadzen.glos`) |
 | Okno odłączone | przycisk „Odłącz panel do okna”: `chrome.windows.create` typu `popup` z `panel.html?okno=1` (np. na drugim monitorze), położenie i rozmiar zapamiętane w `chrome.storage.local` (`too-okno-polozenie`), drugie kliknięcie wysuwa istniejące okno; w oknie „Wróć do panelu bocznego”; skrót `Alt+Shift+M` przy otwartym oknie kieruje rozmowę głosową do niego |
 | Okienko „Dziś” | data i powitanie, terminy dnia (`/api/kontekst` + `/api/kalendarz?od&do`), decyzje, zatwierdzenia, poczta, agenci (`/api/stan`), przejście do rozmowy i „zapytaj o tę stronę” |
 | Uprawnienia | `storage`, `activeTab`, `scripting`, `contextMenus` (+ `sidePanel` w Chromium); `host_permissions` wyłącznie adres rdzenia; brak skryptów treści, `tabs`, `<all_urls>`, uprawnień opcjonalnych |
 | CSP | `script-src 'self'`, `style-src 'self'`, `connect-src` tylko rdzeń (`https` + `wss`); DOM budowany bez `innerHTML` |
-| Wygląd | `src/wyglad/tokeny.css` — **plik podmienialny** z tokenami `--too-*` klienta webowego (`apps/web/src/styles/too.css`, a gdy powstanie — `marka.css`) i krojami; `src/wyglad/rozszerzenie.css` używa wyłącznie zmiennych `--too-*`; motyw ciemny domyślny, jasny przełącznikiem (wspólny dla panelu i okienka) |
+| Wygląd | `src/appearance/tokens.css` — **plik podmienialny** z tokenami `--too-*` klienta webowego (`apps/web/src/styles/too.css`, a gdy powstanie — `marka.css`) i krojami; `src/appearance/extension.css` używa wyłącznie zmiennych `--too-*`; motyw ciemny domyślny, jasny przełącznikiem (wspólny dla panelu i okienka) |
 
 ## Podmiana tokenów wyglądu
 
 ```
-node scripts/podmien-tokeny.mjs                               # z drzewa ../web
-node scripts/podmien-tokeny.mjs --galaz=origin/web-client-3   # z gałęzi gita (bez przełączania drzewa)
-node scripts/podmien-tokeny.mjs --zrodlo=/ścieżka/apps/web
+node scripts/sync-tokens.mjs                               # z drzewa ../web
+node scripts/sync-tokens.mjs --galaz=origin/web-client-3   # z gałęzi gita (bez przełączania drzewa)
+node scripts/sync-tokens.mjs --zrodlo=/ścieżka/apps/web
 ```
 
-Skrypt składa `tokeny.css` z `too.css`, `marka.css` (jeśli istnieje) i deklaracji `@font-face` klienta webowego oraz kopiuje użyte kroje do `src/wyglad/fonty/`.
+Skrypt składa `tokens.css` z `too.css`, `marka.css` (jeśli istnieje) i deklaracji `@font-face` klienta webowego oraz kopiuje użyte kroje do `src/appearance/fonts/`.
 
 ## Układ
 
 ```
-src/tlo.ts                 tło: menu kontekstowe, skróty (bez połączenia z rdzeniem)
+src/background.ts                 tło: menu kontekstowe, skróty (bez połączenia z rdzeniem)
 src/panel.{html,ts}        panel boczny: logowanie, rozmowa, karta zgody
 src/okienko.{html,ts}      okienko akcji „Dziś”
 src/lib/                   sesja (klient i tożsamość z apps/web/src/core), rozmowa (sterownik WS/SSE), kontekst (blok danych),
                            przechwyt (activeTab), zlecenie i oczekujace (storage.session), przegladarka (sidePanel/sidebarAction), dzis, dom
-src/wyglad/                tokeny.css (podmienialny), rozszerzenie.css, fonty/, ikony.svg (wstawiany do stron), sygnet.svg
-scripts/budowa.mjs         esbuild + manifest (scripts/manifest.mjs) dla obu celów + paczki ZIP (scripts/zip.mjs, deterministyczne)
+src/appearance/                tokens.css (podmienialny), extension.css, fonts/, icons.svg (wstawiany do stron), symbol.svg
+scripts/build.mjs         esbuild + manifest (scripts/manifest.mjs) dla obu celów + paczki ZIP (scripts/zip.mjs, deterministyczne)
 tests/unit/                node --test: kontekst, dzień, manifest i paczki produkcyjne
 tests/e2e/                 Playwright (Chromium --load-extension), firefox.mjs (geckodriver, dodatek tymczasowy); atrapa rdzenia
                            = apps/web/tests/e2e/mock-server.mjs (podpisy Ed25519, /ws, SSE) + tests/integration/mocks/mock_core.py
@@ -50,7 +50,7 @@ tests/e2e/                 Playwright (Chromium --load-extension), firefox.mjs (
 ```
 pnpm install --frozen-lockfile
 tsc --noEmit -p .
-node scripts/budowa.mjs --pakuj          # dist/{chromium,firefox}, out/danaco-too-{chromium,firefox}-<wersja>.zip (limit 500 KB)
+node scripts/build.mjs --pakuj          # dist/{chromium,firefox}, out/danaco-too-{chromium,firefox}-<wersja>.zip (limit 500 KB)
 node --test tests/unit/
 web-ext lint -s dist/firefox             # 0 błędów, 0 ostrzeżeń (lint Chromium zgłasza tylko reguły Firefoksa)
 PLAYWRIGHT_BROWSERS_PATH=/danaco-nexus/danaco-programs/web/playwright node_modules/.bin/playwright test --config tests/e2e/playwright.config.mjs

@@ -15,10 +15,10 @@ test('Chromium: poziom full — uprawnienia maksymalne, stały skrypt treści, p
   assert.deepEqual([...m.permissions].sort(), ['contextMenus', 'notifications', 'scripting', 'sidePanel', 'storage', 'tabs']);
   assert.ok(!m.permissions.includes('activeTab'), 'tabs + <all_urls> zastępują activeTab');
   assert.deepEqual(m.host_permissions, ['<all_urls>']);
-  assert.deepEqual(m.content_scripts, [{ matches: ['<all_urls>'], js: ['tresc.js'], run_at: 'document_idle', all_frames: false }]);
+  assert.deepEqual(m.content_scripts, [{ matches: ['<all_urls>'], js: ['content.js'], run_at: 'document_idle', all_frames: false }]);
   assert.equal(m.optional_host_permissions, undefined);
   assert.equal(m.side_panel.default_path, 'panel.html');
-  assert.equal(m.action.default_popup, 'okienko.html');
+  assert.equal(m.action.default_popup, 'popup.html');
   assert.deepEqual(Object.keys(m.commands).sort(), ['_execute_action', 'otworz-panel', 'rozmowa-glosowa', 'zapytaj-o-strone']);
   assert.equal(m.commands['rozmowa-glosowa'].suggested_key.default, 'Alt+Shift+M');
   assert.ok(Object.values(m.commands).filter((k) => (k as { suggested_key?: unknown }).suggested_key).length <= 4, 'Chromium przyjmuje najwyżej 4 sugerowane skróty');
@@ -32,11 +32,11 @@ test('Firefox: gecko.id, skrypt tła, sidebar_action, deklaracja zbierania danyc
   const m = zbudujManifest('firefox', { wersja: '0.1.0' });
   assert.equal(m.browser_specific_settings.gecko.id, ID_GECKO);
   assert.deepEqual(m.browser_specific_settings.gecko.data_collection_permissions, { required: ['none'] });
-  assert.deepEqual(m.background, { scripts: ['tlo.js'] });
+  assert.deepEqual(m.background, { scripts: ['background.js'] });
   assert.equal(m.sidebar_action.default_panel, 'panel.html');
   assert.ok(!m.permissions.includes('sidePanel'));
   assert.deepEqual(m.host_permissions, ['<all_urls>']);
-  assert.deepEqual(m.content_scripts, [{ matches: ['<all_urls>'], js: ['tresc.js'], run_at: 'document_idle', all_frames: false }]);
+  assert.deepEqual(m.content_scripts, [{ matches: ['<all_urls>'], js: ['content.js'], run_at: 'document_idle', all_frames: false }]);
   assert.ok('_execute_sidebar_action' in m.commands);
   assert.ok('rozmowa-glosowa' in m.commands);
 });

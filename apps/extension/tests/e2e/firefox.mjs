@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { zipDirectory } from '../../scripts/zip.mjs';
 import { ID_GECKO } from '../../scripts/manifest.mjs';
-import { katalogAplikacji, katalogZrzutow, KOD, PORT_STRON, sterujAtrapa, uruchomAtrapy, ZAZNACZENIE, zbudujE2E } from './srodowisko.mjs';
+import { katalogAplikacji, katalogZrzutow, KOD, PORT_STRON, sterujAtrapa, uruchomAtrapy, ZAZNACZENIE, zbudujE2E } from './environment.mjs';
 
 // Ścieżka do Firefoksa wyłącznie z FIREFOX_BIN — bez twardego fallbacku do ścieżki jednej maszyny (nieprzenośnej).
 const FIREFOX = process.env.FIREFOX_BIN;
@@ -96,7 +96,7 @@ async function main() {
     await wd('POST', s('/window/rect'), { width: 380, height: 760 });
 
     // okienko przed zalogowaniem
-    await idz(`${BAZA}/okienko.html`);
+    await idz(`${BAZA}/popup.html`);
     await czekaj('okienko', () => tekst('.komunikat__tytul'));
     sprawdz((await tekst('.komunikat__tytul')) === 'Nie jesteś zalogowany', 'okienko: nie jesteś zalogowany');
     await zrzut('firefox-okienko-niezalogowany');
@@ -155,7 +155,7 @@ async function main() {
 
     // okienko „Dziś” po zalogowaniu
     await wd('POST', s('/window/rect'), { width: 360, height: 680 });
-    await idz(`${BAZA}/okienko.html`);
+    await idz(`${BAZA}/popup.html`);
     await czekaj('kafle', () => js('return document.querySelectorAll(".kafel").length === 4'));
     sprawdz((await tekst('.termin__tytul')) === 'Rozprawa K-2026/114', 'okienko: termin dnia z /api/kontekst');
     await zrzut('firefox-okienko-dzis');
