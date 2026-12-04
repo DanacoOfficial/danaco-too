@@ -1,0 +1,27 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+name: Zmiana
+description: Wniosek o nową funkcję albo zmianę istniejącej.
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: potrzeba
+    attributes:
+      label: Potrzeba
+      description: Problem, który zmiana rozwiązuje.
+    validations:
+      required: true
+  - type: textarea
+    id: propozycja
+    attributes:
+      label: Propozycja
+      description: Oczekiwane zachowanie i kryterium odbioru.
+    validations:
+      required: true
+  - type: textarea
+    id: kontrakt
+    attributes:
+      label: Wpływ na kontrakt i migracje
+      description: Zmiany w contracts/ i databases/, jeżeli występują.

@@ -20,7 +20,7 @@ Osobisty asystent Danaco Official: aplikacje Android i Windows, rozszerzenie prz
 |---|---|
 | Dokument | README repozytorium `danaco-too` |
 | Właściciel | Danaco Official |
-| Zakres | rdzeń (API, WebSocket/SSE, pamięć, kolejka, urządzenia, dostępy, audyt; kontrakt — wersja: pole `contractVersion` w `contracts/contract.json`; zob. [services/core/README.md](services/core/README.md)), klient webowy, aplikacje Android i Windows oraz rozszerzenie przeglądarki; wydania w `https://too.danaco-group.pl/releases/` |
+| Zakres | rdzeń (API, WebSocket/SSE, pamięć, kolejka, urządzenia, dostępy, audyt; kontrakt — wersja: pole `contractVersion` w `contracts/contract.json`; opis w [services/core/README.md](services/core/README.md)), klient webowy, aplikacje Android i Windows oraz rozszerzenie przeglądarki; wydania w `https://too.danaco-group.pl/releases/` |
 | Repozytorium | GitHub `DanacoOfficial/danaco-too` (prywatne), gałąź `main` |
 
 Lokalizacja na serwerze danaco-nexus: `/danaco-nexus/danaco-projects/danaco-too/repository`.
@@ -36,14 +36,14 @@ databases/too/migrations           PostgreSQL 18 + pgvector (schemat wyłącznie
 tests/{contract,integration,security,e2e,performance}
 tools/                             ladder.sh, generatory, kontrola sekretów, skrypty wydania (tools/release)
 design/{brand,mockups,screenshots} znak, ikony i animacje marki, makiety HTML (/makiety/), zrzuty
-deploy/                            przepis wydań danaco-release (release.conf, build-web, build-design, activate-server)
+deploy/                            przepis wydań danaco-release (release.conf, steps/build-web, steps/build-design, steps/activate-server)
 docs/{architecture,adr,runbooks}
 ```
 
 ## Szybki start
 
 ```bash
-git config core.hooksPath .githooks     # hook pre-commit: kontrola sekretów + ladder fast
+git config core.hooksPath .githooks     # pre-commit: białe znaki, ruff, shellcheck, gitleaks; pre-push: gitleaks + ladder fast
 tools/setup-venv.sh                     # .venv z rdzeniem, workerem i zależnościami testowymi (ignorowane przez git)
 tools/ladder.sh fast                    # składnia, lint, testy jednostkowe, świeżość kontraktu
 tools/ladder.sh full                    # + testy integracyjne
@@ -56,5 +56,19 @@ Rdzeń lokalnie: [docs/runbooks/running-core-locally.md](docs/runbooks/running-c
 ## Zasady
 
 - Wytwory generatorów (`packages/*/contract`, `contract.rs`, `design-tokens`) nie są edytowane ręcznie.
-- Sekretów nie ma w repozytorium; hook `pre-commit` odrzuca wzorce kluczy i tokenów.
+- Sekretów nie ma w repozytorium; hooki `pre-commit` i `pre-push` oraz kontrola PR uruchamiają gitleaks, a wzór zmiennych to `.env.example`.
+
+## Testy
+
+Obowiązkowe dla każdej zmiany (hak `pre-push` i kontrola PR w `.github/workflows/pr-checks.yml`):
+
+- `bash tools/ladder.sh fast`: składnia, lint, testy jednostkowe Pythona i TypeScript, zgodność tekstów interfejsu, świeżość kontraktu i tokenów;
+- `bash tools/ladder.sh full`: testy integracyjne z mock modelu i rdzenia (`tests/integration`);
+- gitleaks na historii, kontrola zależności i budowa elementów `web`, `design` i `server`.
+
+Wymagające infrastruktury albo urządzeń (na danaco-nexus, przed promocją):
+
+- `bash tests/run-integration.sh core`: rdzeń na tymczasowym klastrze PostgreSQL 18 z pgvector;
+- `bash tools/ladder.sh release`: bezpieczeństwo (`tests/security`), wydajność (`tests/performance`), E2E rdzenia (`tests/e2e`);
+- zestawy platform: emulator Androida (`LADDER_ANDROID=1`), maszyna Windows (`LADDER_WINDOWS=1`), rozszerzenie przeglądarki (`LADDER_EXTENSION=1`).
 - Interfejs i dokumentacja po polsku, identyfikatory kodu po angielsku.

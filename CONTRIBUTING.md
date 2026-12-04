@@ -8,17 +8,25 @@
 - Gałąź robocza powstaje jako drzewo robocze w `/danaco-nexus/danaco-projects/danaco-too/worktrees/<gałąź>`.
 - Komunikaty commitów według Conventional Commits: `<typ>(<zakres>): <opis>` (typy `feat`, `fix`, `docs`,
   `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`).
-- Hooki: `git config core.hooksPath .githooks` (kontrola sekretów przy każdej rewizji).
+- Nazwa gałęzi: `<typ>/<opis>`, typ jak w commitach.
+- Po scaleniu gałąź i drzewo robocze są usuwane; na GitHubie zostaje `main` i gałęzie otwartych PR.
+- Hooki: `git config core.hooksPath .githooks`. Hak `pre-commit` sprawdza białe znaki, wykonuje analizę statyczną
+  (ruff, shellcheck) i gitleaks; hak `pre-push` uruchamia gitleaks i `tools/ladder.sh fast`.
+- Scalanie wyłącznie przez kolejkę scalania: `gh pr merge <numer> --merge`.
 
 ## Kontrole przed pull requestem
 ```sh
 bash tools/ladder.sh fast        # testy szybkie
-bash tools/secret-scan.sh        # sekrety
+bash tools/ladder.sh full        # testy integracyjne z mock modelu i rdzenia
+bash tools/secret-scan.sh        # wzorce sekretów
+gitleaks git --redact --no-banner .
 ```
+
+Kontrola PR (`.github/workflows/pr-checks.yml`) powtarza te kontrole, sprawdza zależności i buduje każdy element wydania.
 
 ## Wydania
 Kod trafia na serwer wyłącznie wydaniem z commita wypchniętego na GitHub (`deploy/README.md`):
-`danaco-release build` → `preview` (staging) → `promote` (produkcja). Zmiany wprost w katalogach
+`danaco-release build`, następnie `preview` (staging), następnie `promote` (produkcja). Zmiany wprost w katalogach
 `releases/` i `environments/` projektu nie są dozwolone.
 
 ## Zmiany w historii

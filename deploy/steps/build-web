@@ -4,7 +4,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Budowa elementu web (witryna produktu i klient webowy /app/) dla danaco-release.
-# Użycie: deploy/build-web ŹRÓDŁO WYJŚCIE
+# Użycie: deploy/steps/build-web ŹRÓDŁO WYJŚCIE
 #   ŹRÓDŁO  drzewo commita (git archive)
 #   WYJŚCIE katalog wydania; dostaje zawartość apps/web/dist
 set -euo pipefail

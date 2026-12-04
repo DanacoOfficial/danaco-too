@@ -12,13 +12,19 @@ nazwą wydania (`<RRRRMMDD-GGMMSS>-<commit>`, `danaco-release status`), klienci 
 - Przepis wydań `deploy/release.conf` dla programu `danaco-release`: elementy `server` i `web`, staging
   (https://test-too.danaco-group.pl) i produkcja (https://too.danaco-group.pl), promocja bez przebudowy,
   natychmiastowe cofnięcie (`deploy/README.md`).
-- Budowa witryny i klienta webowego `deploy/build-web`.
-- Migracje bazy etapu przy `preview` i `promote` elementu server (`deploy/activate-server`).
+- Budowa witryny i klienta webowego `deploy/steps/build-web`.
+- Migracje bazy etapu przy `preview` i `promote` elementu server (`deploy/steps/activate-server`).
 - Pliki repozytorium: `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `.editorconfig`, `.gitattributes`.
+- Kontrola PR i kolejki scalania `.github/workflows/pr-checks.yml`: analiza statyczna, testy, zależności, gitleaks,
+  budowa elementów; szablony PR i zgłoszeń; hak `pre-push`; wzór zmiennych `.env.example`.
 
 ### Zmienione
-- Instalatory klientów publikuje `tools/release/publish.sh` do katalogu `artifacts/` projektu (adres bez zmian:
-  https://too.danaco-group.pl/releases/).
+- Instalatory klientów publikuje `tools/release/publish.sh` do katalogu `data/production/web/downloads` projektu
+  (adres bez zmian: https://too.danaco-group.pl/releases/).
+- Skrypty budowy i aktywacji leżą w `deploy/steps/`; `activate-server` czyta dane etapu z `data/<etap>/server`.
+- Hak `pre-commit` wykonuje analizę statyczną zmienionych plików i gitleaks na zindeksowanych zmianach.
+- `Cargo.lock`: aktualizacje `cookie`, `rustls-webpki`, `url` i `webpki-roots` usuwają zgłoszenia cargo-audit;
+  wyjątek dla `RUSTSEC-2026-0620` w `.cargo/audit.toml`.
 
 ### Usunięte
 - `apps/web/tools/publish.sh` (kopia `dist/` wprost do katalogu witryny); zastępuje go element `web` programu

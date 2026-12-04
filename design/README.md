@@ -92,7 +92,7 @@ Zmierzono 23 pary (tabela w makiecie 00): tekst ≥ 4,5 : 1 (najniższe: plakiet
 
 Makiety niezastosowanej identyfikacji (`design/mockups/identity/`) usunięto w całości. Aktualny wygląd aplikacji pokazują zrzuty `design/screenshots/current/` (motyw ciemny `dark-*` i jasny `light-*`); zastosowany znak to `design/brand/logo/too-symbol.svg`. Niezastosowane koncepcje k1–k3 (`design/mockups/concepts/`) usunięto razem ze szkicami znaku i krojami.
 
-Publikacja: element `design` programu `danaco-release` (budowa `deploy/build-design` kopiuje `design/mockups` z rozwiązanymi dowiązaniami). Adres https://too.danaco-group.pl/makiety/ serwuje bieżące wydanie produkcji, https://test-too.danaco-group.pl/makiety/ wydanie etapu staging.
+Publikacja: element `design` programu `danaco-release` (budowa `deploy/steps/build-design` kopiuje `design/mockups` z rozwiązanymi dowiązaniami). Adres https://too.danaco-group.pl/makiety/ serwuje bieżące wydanie produkcji, https://test-too.danaco-group.pl/makiety/ wydanie etapu staging.
 
 ## 8. Układ katalogu `design/`
 
