@@ -32,7 +32,7 @@ data class ConversationState(
 }
 
 /**
- * Reduktor rozmowy — przeniesiony z klienta web (`apps/web/src/core/rozmowa.ts`): fragmenty odpowiedzi dopisywane do
+ * Reduktor rozmowy — przeniesiony z klienta web (`apps/web/src/core/conversation.ts`): fragmenty odpowiedzi dopisywane do
  * dymka w toku, duplikaty pomijane po numerze fragmentu, historia z `GET /api/rozmowy/{id}/wiadomosci`.
  */
 object ConversationReducer {

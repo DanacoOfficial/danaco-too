@@ -5,7 +5,7 @@
 // Rust trzyma w jednym poświadczeniu klucz Ed25519 oraz deviceId, nazwę i poziom z parowania; do interfejsu wraca
 // tylko klucz publiczny i dane opisowe.
 import { invoke } from '@tauri-apps/api/core';
-import type { Magazyn, Tozsamosc } from '../../../web/src/core/magazyn.ts';
+import type { Magazyn, Tozsamosc } from '../../../web/src/core/storage.ts';
 import { UCHWYT_PRYWATNY, UCHWYT_PUBLICZNY } from './podpis.ts';
 
 interface TozsamoscPubliczna {

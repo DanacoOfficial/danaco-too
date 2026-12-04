@@ -5,10 +5,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Envelope } from '@danaco-too/contract';
-import { generujPare, tekstWyzwania } from '../src/core/podpis.ts';
-import { zBase64 } from '../src/core/kodowanie.ts';
+import { generujPare, tekstWyzwania } from '../src/core/signature.ts';
+import { zBase64 } from '../src/core/encoding.ts';
 import { adresWs, BladKanaluWs, uruchomKanalWs, type GniazdoWs } from '../src/core/ws.ts';
-import { bladAutoryzacjiKanalu } from '../src/core/klient.ts';
+import { bladAutoryzacjiKanalu } from '../src/core/client.ts';
 
 class AtrapaGniazda implements GniazdoWs {
   onopen: ((z: unknown) => void) | null = null;

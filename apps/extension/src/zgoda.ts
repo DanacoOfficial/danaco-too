@@ -4,7 +4,7 @@
 // Karta zgody na mikrofon. Panel boczny (i sidebar Firefoksa) nie pokazuje pytania przeglądarki o zgodę, więc panel otwiera
 // tę stronę rozszerzenia w zwykłej karcie: zgoda udzielona tutaj obowiązuje dla całego rozszerzenia (to samo pochodzenie).
 // Po zgodzie karta zapisuje sygnał w chrome.storage.session (panel zaczyna słuchać) i zamyka się sama.
-import { TEKST } from '../../web/src/tekst/pl.ts';
+import { TEKST } from '../../web/src/text/pl.ts';
 import { h, ikona, komunikat, wyczysc } from './lib/dom.ts';
 import { bladMikrofonu } from './lib/glos-logika.ts';
 import { wczytajMotyw, zastosujMotyw } from './lib/przegladarka.ts';

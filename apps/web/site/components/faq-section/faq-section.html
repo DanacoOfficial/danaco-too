@@ -1,0 +1,38 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<section class="layout-sekcja faq-section" id="pytania" aria-labelledby="faq-section-tytul">
+  <div class="layout-kontener faq-section-siatka">
+    <div>
+      <p class="layout-nadtytul">Pytania i&nbsp;odpowiedzi</p>
+      <h2 class="layout-tytul" id="faq-section-tytul">Zanim zaczniesz</h2>
+      <p class="layout-wstep">Nie ma tu odpowiedzi na Twoje pytanie? Napisz na <a href="mailto:support@danaco-group.pl">support@danaco-group.pl</a>.</p>
+    </div>
+    <div class="faq-section-lista">
+      <details class="faq-section-pozycja" open>
+        <summary>Jak zalogować się po raz pierwszy, bez innego urządzenia?</summary>
+        <p>Otwórz <a href="/app/#pierwsze-urzadzenie">Danaco Too w&nbsp;przeglądarce</a> i&nbsp;zostań na karcie „Pierwsze urządzenie”. Wpisz kod rejestracji, który Danaco Official wydaje na serwerze (polecenie <code>tools/registration-code.sh</code>, czyli <code>python -m danaco_too.admin pair</code> w&nbsp;środowisku usługi). Kod ma 10 znaków, działa raz i&nbsp;jest ważny 10 minut. Potem przeglądarka loguje się sama własnym kluczem; szczegóły w&nbsp;<a href="/pobierz/instalacja/web/index.html">instrukcji</a>.</p>
+      </details>
+      <details class="faq-section-pozycja">
+        <summary>Jak dodać kolejne urządzenie?</summary>
+        <p>Na sparowanym telefonie lub komputerze otwórz Ustawienia → Urządzenia → Dodaj urządzenie i&nbsp;przepisz 10-znakowy kod na nowym urządzeniu (karta „Kolejne urządzenie”). Kod można też wydać na serwerze tym samym poleceniem co dla pierwszego urządzenia.</p>
+      </details>
+      <details class="faq-section-pozycja">
+        <summary>Czy muszę coś instalować?</summary>
+        <p>Nie. Wersja w&nbsp;przeglądarce działa bez instalacji. Aplikacja na Androida działa jako asystent systemowy (boczny przycisk, ekran blokady, praca w&nbsp;tle), aplikacja na Windows dodaje ikonę w&nbsp;zasobniku, rozmowę głosową i&nbsp;przybornik krawędzi, a&nbsp;wtyczka — rozmowę o&nbsp;bieżącej stronie, także głosem.</p>
+      </details>
+      <details class="faq-section-pozycja">
+        <summary>Czy asystent zrobi coś bez mojej zgody?</summary>
+        <p>Tylko w&nbsp;granicach poziomu samodzielności, który ustawisz. Działania krytyczne, na przykład dodanie nowego dostępu, zawsze wymagają potwierdzenia na urządzeniu, a&nbsp;każdy krok trafia do dziennika.</p>
+      </details>
+      <details class="faq-section-pozycja">
+        <summary>Co, jeśli zgubię telefon?</summary>
+        <p>Odwołaj to urządzenie z&nbsp;innego urządzenia albo przez administratora serwera. Klucz zgubionego telefonu przestaje działać od razu, a&nbsp;pozostałe urządzenia pracują dalej.</p>
+      </details>
+      <details class="faq-section-pozycja">
+        <summary>Jak sprawdzić, że pobrany plik jest oryginalny?</summary>
+        <p>Porównaj sumę SHA-256 i&nbsp;podpis minisign z&nbsp;danymi na stronie pobierania. Krok po kroku opisuje to <a href="/pobierz/weryfikacja/index.html">instrukcja weryfikacji</a>.</p>
+      </details>
+    </div>
+  </div>
+</section>

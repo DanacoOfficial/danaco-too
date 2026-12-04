@@ -5,10 +5,10 @@
 // koniec wypowiedzi wykrywany ciszą (VAD), rozpoznanie i synteza przez rdzeń — ten sam kanał co klient Android i kontrakt:
 // POST /api/glos/rozpoznaj (voice.stt, ciało = nagranie Opus, podpis Ed25519 nad bajtami) i POST /api/glos/mow (voice.tts).
 // Rozpoznany tekst idzie zwykłą drogą wiadomości (SterownikRozmowy.wyslij), a odpowiedź asystenta jest odczytywana na głos.
-import { losowyNonce, sha256Hex, zBase64 } from '../../../web/src/core/kodowanie.ts';
-import { czasRdzenia, przesuniecieZegara, ustawZNaglowkaDate } from '../../../web/src/core/czas.ts';
-import { podpisz, tekstZadania } from '../../../web/src/core/podpis.ts';
-import { TEKST } from '../../../web/src/tekst/pl.ts';
+import { losowyNonce, sha256Hex, zBase64 } from '../../../web/src/core/encoding.ts';
+import { czasRdzenia, przesuniecieZegara, ustawZNaglowkaDate } from '../../../web/src/core/time.ts';
+import { podpisz, tekstZadania } from '../../../web/src/core/signature.ts';
+import { TEKST } from '../../../web/src/text/pl.ts';
 import { bladMikrofonu, bladSerwera, sciezkaRozpoznania, tekstDoOdczytu, type Komunikat, type StanGlosu } from './glos-logika.ts';
 import { Nagrywarka } from './nagrywarka.ts';
 import { BladRdzenia, type KlientRdzenia, type Tozsamosc } from './sesja.ts';

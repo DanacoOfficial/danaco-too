@@ -3,10 +3,10 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TEKST } from '../../../web/src/tekst/pl.ts';
-import { generujPare } from '../../../web/src/core/podpis.ts';
-import { zerujPrzesuniecie } from '../../../web/src/core/czas.ts';
-import { BladRdzenia } from '../../../web/src/core/klient.ts';
+import { TEKST } from '../../../web/src/text/pl.ts';
+import { generujPare } from '../../../web/src/core/signature.ts';
+import { zerujPrzesuniecie } from '../../../web/src/core/time.ts';
+import { BladRdzenia } from '../../../web/src/core/client.ts';
 import {
   bladMikrofonu, bladSerwera, DetektorCiszy, kodekRdzenia, opisStanu, rms, sciezkaRozpoznania, tekstDoOdczytu, wybierzFormat,
 } from '../../src/lib/glos-logika.ts';

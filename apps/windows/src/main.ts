@@ -6,12 +6,12 @@
 // Rust (plugin http), WebSocket wprost do rdzenia, rejestracja jako „windows”, belka okna bez ramy i powiadomienia.
 // Wygląd: tokeny w src/wyglad/tokeny.css (kopia apps/web/src/styles/too.css; podmiana: tools/podmien-tokeny.sh).
 import './wyglad/tokeny.css';
-import '../../web/src/styles/zestaw.css';
-import '../../web/src/styles/aplikacja.css';
+import '../../web/src/styles/kit.css';
+import '../../web/src/styles/application.css';
 import './wyglad/okno.css';
 import { AplikacjaToo } from '../../web/src/ui/app.ts';
 import { zarejestrujKomponenty } from '../../web/src/ui/html.ts';
-import { zastosujWyglad } from '../../web/src/ui/motyw.ts';
+import { zastosujWyglad } from '../../web/src/ui/theme.ts';
 import type { GniazdoWs } from '../../web/src/core/ws.ts';
 import { KlientWindows } from './platforma/klient.ts';
 import { MagazynWindows } from './platforma/magazyn.ts';

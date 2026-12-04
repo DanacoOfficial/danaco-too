@@ -1,12 +1,12 @@
 // E2E klienta webowego (Playwright, Chromium): parowanie → rozmowa przez WebSocket → pamięć → kontekst → wiadomości → decyzje → dziennik →
 // ustawienia → zapas SSE po utracie /ws → urządzenie pełne: Dostępy (dodawanie zablokowane bez natywnego potwierdzenia, sprawdź, odwołaj) → układ mobilny → offline.
-// Środowisko: atrapa rdzenia (serwer-atrapy.mjs: prawdziwa weryfikacja podpisów Ed25519, wyzwanie WebSocket i potwierdzeń) + mock-core (zdrowie).
+// Środowisko: atrapa rdzenia (mock-server.mjs: prawdziwa weryfikacja podpisów Ed25519, wyzwanie WebSocket i potwierdzeń) + mock-core (zdrowie).
 // Uruchomienie: node e2e.cjs <port> <katalog-wyników>
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { uruchomSerwer } = require('./pomocnik.cjs');
+const { uruchomSerwer } = require('./helper.cjs');
 
 const [port, wyniki] = [process.argv[2] ?? '4599', process.argv[3] ?? '.'];
 const kroki = [];

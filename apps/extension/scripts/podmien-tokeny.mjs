@@ -2,7 +2,7 @@
 // (packages/typescript/design-tokens/dist/too.css; gdy go nie ma w źródle — z apps/web/src/styles/too.css),
 // nadpisania marki i kroje z klienta webowego (apps/web).
 // Wynik: jeden plik src/wyglad/tokeny.css (tokeny --too-*, nadpisania marki z marka.css, jeśli istnieje,
-// oraz deklaracje @font-face z arkuszy klienta) i kroje z apps/web/public/fonty skopiowane do src/wyglad/fonty.
+// oraz deklaracje @font-face z arkuszy klienta) i kroje z apps/web/public/fonts skopiowane do src/wyglad/fonty.
 // Arkusz rozszerzenia (rozszerzenie.css) używa wyłącznie zmiennych --too-*, więc podmiana tego pliku zmienia cały wygląd.
 //
 //   node scripts/podmien-tokeny.mjs                          → z drzewa roboczego ../web
@@ -51,14 +51,14 @@ function czytajDist() {
 const tokeny = czytajDist() ?? czytaj('src/styles/too.css');
 if (!tokeny) throw new Error(`Brak tokenów (dist/too.css ani apps/web/src/styles/too.css) w źródle ${galaz ?? zrodlo}.`);
 const marka = czytaj('src/styles/marka.css');
-const aplikacja = czytaj('src/styles/aplikacja.css') ?? '';
+const aplikacja = czytaj('src/styles/application.css') ?? '';
 
-// @font-face z arkuszy klienta; adresy /fonty/x.woff2 → fonty/x.woff2 (względem src/wyglad/tokeny.css)
+// @font-face z arkuszy klienta; adresy /fonts/x.woff2 → fonty/x.woff2 (względem src/wyglad/tokeny.css)
 const FONT_FACE = /@font-face\s*\{[^}]*\}/g;
 const kroje = new Map();
 for (const arkusz of [aplikacja, marka ?? '']) {
   for (const deklaracja of arkusz.match(FONT_FACE) ?? []) {
-    const nowa = deklaracja.replace(/url\(\s*["']?\/fonty\/([^"')]+)["']?\s*\)/g, (_, plik) => `url("fonty/${plik}")`);
+    const nowa = deklaracja.replace(/url\(\s*["']?\/fonts\/([^"')]+)["']?\s*\)/g, (_, plik) => `url("fonty/${plik}")`);
     kroje.set(nowa, [...nowa.matchAll(/url\("fonty\/([^"]+)"\)/g)].map((m) => m[1]));
   }
 }
@@ -69,8 +69,8 @@ mkdirSync(katalogKrojow, { recursive: true });
 const skopiowane = [];
 for (const pliki of kroje.values()) {
   for (const plik of pliki) {
-    const dane = czytaj(`public/fonty/${plik}`, true);
-    if (!dane) throw new Error(`Arkusz odwołuje się do kroju, którego nie ma: public/fonty/${plik}`);
+    const dane = czytaj(`public/fonts/${plik}`, true);
+    if (!dane) throw new Error(`Arkusz odwołuje się do kroju, którego nie ma: public/fonts/${plik}`);
     writeFileSync(join(katalogKrojow, plik), dane);
     skopiowane.push(plik);
   }

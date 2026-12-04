@@ -34,7 +34,7 @@ function podmianaModulowWeb(): Plugin {
 export default defineConfig({
   root: '.',
   base: '/',
-  // Zasoby statyczne klienta webowego (fonty, ikony, logo, motyw-start.js) — wspólne z apps/web.
+  // Zasoby statyczne klienta webowego (fonty, ikony, logo, theme-init.js) — wspólne z apps/web.
   publicDir: path.resolve(tutaj, '../web/public'),
   plugins: [podmianaModulowWeb()],
   resolve: { alias: { '@danaco-too/contract': kontrakt } },

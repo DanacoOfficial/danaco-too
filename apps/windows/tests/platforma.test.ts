@@ -110,7 +110,7 @@ describe('poprawka zegara wobec rdzenia', async () => {
 });
 
 describe('wspólny zegar z klientem webowym', async () => {
-  const web = await import('../../web/src/core/czas.ts');
+  const web = await import('../../web/src/core/time.ts');
   const okno = await import('../src/platforma/czas.ts');
   it('korekta ustawiona w Windows jest widoczna w podpisach klienta webowego (jedno przesunięcie)', () => {
     const teraz = Date.now();
@@ -124,7 +124,7 @@ describe('wspólny zegar z klientem webowym', async () => {
 
 describe('teksty rejestracji z contracts/tekst-pl.json', async () => {
   const { KlientWindows } = await import('../src/platforma/klient.ts');
-  const { TEKST } = await import('../../web/src/tekst/pl.ts');
+  const { TEKST } = await import('../../web/src/text/pl.ts');
   const { TEKST_KOMPUTERA } = await import('../src/platforma/ekran-parowanie.ts');
   const klient = (odpowiedz: () => Promise<Response>) => new KlientWindows('https://rdzen.test', odpowiedz);
 
@@ -153,8 +153,8 @@ describe('teksty rejestracji z contracts/tekst-pl.json', async () => {
 describe('moduły podmieniane w kliencie webowym (vite.config.ts)', () => {
   it('podmiana eksportuje wszystkie nazwy oryginału z apps/web', async () => {
     const pary = [
-      [await import('../../web/src/ui/ekran-parowanie.ts'), await import('../src/platforma/ekran-parowanie.ts')],
-      [await import('../../web/src/core/podpis.ts'), await import('../src/platforma/podpis.ts')],
+      [await import('../../web/src/ui/screen-pairing.ts'), await import('../src/platforma/ekran-parowanie.ts')],
+      [await import('../../web/src/core/signature.ts'), await import('../src/platforma/podpis.ts')],
     ] as const;
     for (const [oryginal, podmiana] of pary) {
       expect(Object.keys(podmiana)).toEqual(expect.arrayContaining(Object.keys(oryginal)));

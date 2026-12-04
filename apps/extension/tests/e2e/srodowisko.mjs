@@ -1,5 +1,5 @@
 // Wspólne dla testów E2E (Chromium i Firefox): budowa kompilacji testowej, atrapa rdzenia (ta sama co klienta webowego:
-// apps/web/tests/e2e/serwer-atrapy.mjs — weryfikacja podpisów Ed25519, /ws z wyzwaniem, SSE, trasy /api) i strona testowa.
+// apps/web/tests/e2e/mock-server.mjs — weryfikacja podpisów Ed25519, /ws z wyzwaniem, SSE, trasy /api) i strona testowa.
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import http from 'node:http';
@@ -41,7 +41,7 @@ export async function czekajNaPort(adres, ms = 20_000) {
 /** Uruchamia atrapę rdzenia i serwer strony testowej; zwraca funkcję zatrzymania. */
 export async function uruchomAtrapy() {
   const atrapa = spawn(process.execPath, [
-    path.resolve(katalogAplikacji, '../web/tests/e2e/serwer-atrapy.mjs'),
+    path.resolve(katalogAplikacji, '../web/tests/e2e/mock-server.mjs'),
     '--dist', path.join(katalogAplikacji, 'dist-e2e'), '--port', String(PORT_RDZENIA), '--mock-core', String(PORT_MOCK),
   ], { stdio: 'inherit' });
   const strony = http.createServer((zad, odp) => { odp.setHeader('Content-Type', 'text/html; charset=utf-8'); odp.end(STRONA); });

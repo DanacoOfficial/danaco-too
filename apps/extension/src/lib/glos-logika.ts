@@ -4,7 +4,7 @@
 // Logika rozmowy głosowej bez zależności od przeglądarki (testy jednostkowe): wykrywanie końca wypowiedzi (VAD po energii),
 // wybór formatu nagrania i kodeka rdzenia, komunikaty błędów mikrofonu, przycięcie odpowiedzi do odczytu.
 // Kanał jak w kliencie Android i kontrakcie: voice.stt (POST /api/glos/rozpoznaj) i voice.tts (POST /api/glos/mow).
-import { TEKST } from '../../../web/src/tekst/pl.ts';
+import { TEKST } from '../../../web/src/text/pl.ts';
 
 export type StanGlosu = 'bezczynny' | 'sluchanie' | 'rozpoznawanie' | 'oczekiwanie' | 'odczyt';
 

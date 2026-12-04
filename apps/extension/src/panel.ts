@@ -3,12 +3,12 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Panel boczny Danaco Too: logowanie (parowanie kodem jednorazowym), rozmowa na żywo (WebSocket /ws, zapas SSE),
 // „zapytaj o tę stronę” z kartą zgody — treść strony opuszcza przeglądarkę dopiero po kliknięciu „Dołącz do pytania”.
-import type { Dymek } from '../../web/src/core/rozmowa.ts';
-import { czystyKodParowania, dlugosc, kodParowania, podlaczWalidacje, ustawKlasyPola, wymagane } from '../../web/src/ui/walidacja.ts';
+import type { Dymek } from '../../web/src/core/conversation.ts';
+import { czystyKodParowania, dlugosc, kodParowania, podlaczWalidacje, ustawKlasyPola, wymagane } from '../../web/src/ui/validation.ts';
 
 // Walidacja pól z komunikatami z contracts/tekst-pl.json (TEKST.walidacja) na klasach pól rozszerzenia.
 ustawKlasyPola({ pole: 'pole', komunikat: 'pole__opis', blad: 'pole--blad' });
-import { TEKST, t as szablon } from '../../web/src/tekst/pl.ts';
+import { TEKST, t as szablon } from '../../web/src/text/pl.ts';
 import { h, ikona, komunikat, plakietka, wyczysc } from './lib/dom.ts';
 import { SterownikGlosu } from './lib/glos.ts';
 import { opisStanu, type Komunikat, type StanGlosu } from './lib/glos-logika.ts';

@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Jak zainstalować Danaco Too w Windows 10 i 11 instalatorem EXE albo MSI.">
+<title>Instalacja w Windows · Danaco Too</title>
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="stylesheet" href="/pobierz/page.css">
+<script src="/pobierz/download.js" defer></script>
+</head>
+<body>
+<header class="s-belka">
+  <img src="/logo/too-symbol.svg" alt="">
+  <b>Danaco Too</b>
+  <nav aria-label="Strony Danaco Too">
+    <a href="/">Strona główna</a>
+    <a href="/pobierz/index.html">Pobierz</a>
+    <a href="/pobierz/instalacja/android/index.html">Android</a>
+    <a href="/pobierz/instalacja/windows/index.html" aria-current="page">Windows</a>
+    <a href="/pobierz/instalacja/rozszerzenie/index.html">Rozszerzenie</a>
+    <a href="/pobierz/instalacja/web/index.html">Przeglądarka</a>
+    <a href="/pobierz/weryfikacja/index.html">Weryfikacja</a>
+  </nav>
+</header>
+<main>
+
+  <h1>Instalacja w&nbsp;<span>Windows</span></h1>
+  <p class="s-wstep">Instalator działa w&nbsp;Windows 10 i&nbsp;11 (64-bitowym) i&nbsp;nie wymaga uprawnień administratora: aplikacja instaluje się na koncie bieżącego użytkownika.</p>
+  <p><a class="s-przycisk" data-plik="windows" href="/releases/Danaco-Too_0.1.4_x64-setup.exe" download>Pobierz instalator (EXE)</a>
+     <a class="s-przycisk s-przycisk--obrys" data-plik="msi" href="/releases/Danaco-Too_0.1.4_x64_pl-PL.msi" download>Instalator MSI</a></p>
+  <p class="s-meta">SHA-256 (EXE): <code data-sha="windows">–</code><br>SHA-256 (MSI): <code data-sha="msi">–</code></p>
+  <div class="s-uwaga" role="note"><b>Brak podpisu cyfrowego instalatora.</b> Instalator nie ma jeszcze podpisu Authenticode, dlatego filtr SmartScreen może wyświetlić komunikat „System Windows ochronił ten komputer”, a&nbsp;przeglądarka — ostrzeżenie, że plik jest rzadko pobierany. Integralność pliku potwierdza suma SHA-256 i&nbsp;podpis minisign (<a href="/pobierz/weryfikacja/index.html">jak sprawdzić</a>). Podpis cyfrowy zostanie dodany w&nbsp;kolejnym etapie wydań.</div>
+  <h2>Kroki</h2>
+  <ol class="s-kroki">
+    <li>Pobierz instalator EXE. Jeśli przeglądarka zablokuje pobieranie, wybierz „Zachowaj”.</li>
+    <li>Sprawdź sumę pliku w&nbsp;PowerShellu: <code>Get-FileHash .\Danaco-Too_*_x64-setup.exe</code> — wynik musi być taki jak powyżej.</li>
+    <li>Uruchom instalator. Jeśli pojawi się okno SmartScreen, wybierz „Więcej informacji”, a&nbsp;potem „Uruchom mimo to”.</li>
+    <li>Instalator doda Danaco Too do menu Start (folder Danaco). Jeśli na komputerze brakuje składnika WebView2, instalator pobierze go automatycznie.</li>
+    <li>Uzyskaj kod parowania. Kod ma 10 znaków, jest jednorazowy i&nbsp;ważny 10 minut. Wystawia go Danaco Official na zaufanym urządzeniu (Ustawienia → Urządzenia → Dodaj urządzenie) albo na serwerze.</li>
+    <li>Uruchom aplikację, wpisz kod parowania i&nbsp;nazwę komputera. Pod formularzem można od razu włączyć uruchamianie po zalogowaniu do Windows i&nbsp;przybornik przy krawędzi ekranu.</li>
+    <li>Utworzenie klucza urządzenia potwierdź w&nbsp;Windows Hello (twarz, odcisk palca albo PIN). Jeśli Windows Hello nie jest skonfigurowane, pojawi się okno potwierdzenia z&nbsp;taką informacją. Klucz zostanie zapisany w&nbsp;Menedżerze poświadczeń Windows.</li>
+  </ol>
+  <h2>Głos i&nbsp;przybornik krawędzi</h2>
+  <ul class="s-kroki">
+    <li>Ctrl+Alt+M otwiera pomocnika przy kursorze, który od razu słucha. Wypowiedź kończy się sama po chwili ciszy, a&nbsp;odpowiedź jest czytana na głos. Zaznaczony tekst (np. „przetłumacz to”) trafia do polecenia jako dane.</li>
+    <li>Przybornik to wąski uchwyt przy krawędzi ekranu: po najechaniu kursorem albo skrótem Ctrl+Alt+P wysuwa się pasek z&nbsp;przyciskami Mów, Pomocnik i&nbsp;Okno. W&nbsp;jego ustawieniach można wybrać krawędź i&nbsp;monitor oraz zarezerwować miejsce przy krawędzi, tak by okna programów go nie zasłaniały.</li>
+    <li>Mikrofon musi być dozwolony dla aplikacji klasycznych: Ustawienia → Prywatność i&nbsp;zabezpieczenia → Mikrofon.</li>
+  </ul>
+  <h2>Instalator MSI</h2>
+  <p>Plik MSI służy do instalacji zarządzanej, np. przez zasady grupy. Instalacja cicha: <code>msiexec /i Danaco-Too_0.1.4_x64_pl-PL.msi /qn</code>.</p>
+  <h2>Odinstalowanie</h2>
+  <p>Ustawienia → Aplikacje → Zainstalowane aplikacje → Danaco Too → Odinstaluj. Przed odinstalowaniem warto odwołać dostęp urządzenia na innym sparowanym urządzeniu.</p>
+</main>
+<footer>© 2026 Danaco Holding Group Sp. z o.o. · Wersja <span data-wersja>0.1.4</span> · <a href="/releases/latest.json">manifest wydania</a></footer>
+</body>
+</html>

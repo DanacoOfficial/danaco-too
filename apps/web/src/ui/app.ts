@@ -3,33 +3,33 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Powłoka aplikacji: stan, kanał zdarzeń (WebSocket główny, SSE zapas), nawigacja i układ okna (wg makiet too-02, too-05, too-07).
 import type { ChatChunk, ChatEnd, ConversationInfo, Envelope, SystemSnapshot } from '@danaco-too/contract';
-import { BladRdzenia, KlientRdzenia, LicznikOdmowPodpisu, bladAutoryzacjiKanalu, reakcjaNaBlad } from '../core/klient.ts';
-import { przesuniecieZegara } from '../core/czas.ts';
-import { MagazynIndexedDb, type Magazyn, type Tozsamosc } from '../core/magazyn.ts';
-import { generujPare, kluczPublicznyBase64, obslugujeEd25519 } from '../core/podpis.ts';
-import { losowyId } from '../core/kodowanie.ts';
+import { BladRdzenia, KlientRdzenia, LicznikOdmowPodpisu, bladAutoryzacjiKanalu, reakcjaNaBlad } from '../core/client.ts';
+import { przesuniecieZegara } from '../core/time.ts';
+import { MagazynIndexedDb, type Magazyn, type Tozsamosc } from '../core/storage.ts';
+import { generujPare, kluczPublicznyBase64, obslugujeEd25519 } from '../core/signature.ts';
+import { losowyId } from '../core/encoding.ts';
 import {
   czasKrotki, dodajWiadomoscUzytkownika, opoznieniePonowienMs, oznaczWyslana, pustaRozmowa, zHistorii, zakonczOdpowiedz,
   zastosujFragment, type StanRozmowy,
-} from '../core/rozmowa.ts';
+} from '../core/conversation.ts';
 import { adresWs, BladKanaluWs, uruchomKanalWs, type FabrykaGniazda } from '../core/ws.ts';
 import { esc, ikona, plakietka } from './html.ts';
-import { przelaczMotyw } from './motyw.ts';
-import { wejscieEkranu, wejsciePowiadomienia, wyjsciePowiadomienia } from './ruch.ts';
-import type { Aplikacja, MontujEkran, NazwaEkranu, Odmontuj, StanPolaczenia, Transport } from './typy.ts';
-import { BladObslugi, montujParowanie } from './ekran-parowanie.ts';
-import { t, TEKST } from '../tekst/pl.ts';
-import { tytulZBledu } from './tekst-html.ts';
-import { montujRozmowe, montujPanelTeraz } from './ekran-rozmowa.ts';
-import { montujHistorie } from './ekran-historia.ts';
-import { montujDecyzje } from './ekran-decyzje.ts';
-import { montujUstawienia } from './ekran-ustawienia.ts';
-import { montujDziennik } from './ekran-dziennik.ts';
-import { montujAplikacje } from './ekran-aplikacje.ts';
-import { montujPamiec } from './ekran-pamiec.ts';
-import { montujKontekst } from './ekran-kontekst.ts';
-import { montujWiadomosci } from './ekran-wiadomosci.ts';
-import { montujWiecej } from './ekran-wiecej.ts';
+import { przelaczMotyw } from './theme.ts';
+import { wejscieEkranu, wejsciePowiadomienia, wyjsciePowiadomienia } from './motion.ts';
+import type { Aplikacja, MontujEkran, NazwaEkranu, Odmontuj, StanPolaczenia, Transport } from './types.ts';
+import { BladObslugi, montujParowanie } from './screen-pairing.ts';
+import { t, TEKST } from '../text/pl.ts';
+import { tytulZBledu } from './text-html.ts';
+import { montujRozmowe, montujPanelTeraz } from './screen-conversation.ts';
+import { montujHistorie } from './screen-history.ts';
+import { montujDecyzje } from './screen-decisions.ts';
+import { montujUstawienia } from './screen-settings.ts';
+import { montujDziennik } from './screen-logs.ts';
+import { montujAplikacje } from './screen-apps.ts';
+import { montujPamiec } from './screen-memory.ts';
+import { montujKontekst } from './screen-context.ts';
+import { montujWiadomosci } from './screen-messages.ts';
+import { montujWiecej } from './screen-more.ts';
 
 interface PozycjaNawigacji {
   ekran: NazwaEkranu;
@@ -161,7 +161,7 @@ export class AplikacjaToo implements Aplikacja {
     const okno = document.createElement('div');
     okno.className = 'app-okno';
     okno.innerHTML = `
-      <header class="too-okno__belka app-belka"><img src="/logo/too-sygnet.svg" width="22" height="22" alt="">${esc(TEKST.aplikacja.nazwa)}<div class="app-belka__koniec">${this.przelacznikMotywu()}</div></header>
+      <header class="too-okno__belka app-belka"><img src="/logo/too-symbol.svg" width="22" height="22" alt="">${esc(TEKST.aplikacja.nazwa)}<div class="app-belka__koniec">${this.przelacznikMotywu()}</div></header>
       <main class="app-parowanie" id="ekran-korzen"></main>`;
     this.korzen.append(okno);
     okno.querySelector('[data-akcja=motyw]')!.addEventListener('click', () => przelaczMotyw());
@@ -237,7 +237,7 @@ export class AplikacjaToo implements Aplikacja {
     const pozycjaDolna = (p: PozycjaNawigacji): string =>
       `<a href="#/${p.ekran}" data-ekran="${p.ekran}">${ikona(p.ikona)}${esc(p.nazwa)}<span class="too-licznik" data-licznik="${p.ekran}" hidden></span></a>`;
     okno.innerHTML = `
-      <header class="too-okno__belka app-belka"><img src="/logo/too-sygnet.svg" width="22" height="22" alt="">${esc(TEKST.aplikacja.nazwa)}
+      <header class="too-okno__belka app-belka"><img src="/logo/too-symbol.svg" width="22" height="22" alt="">${esc(TEKST.aplikacja.nazwa)}
         <span id="belka-stan"></span>
         <div class="app-belka__koniec">${this.przelacznikMotywu()}</div></header>
       <div class="app-cialo">

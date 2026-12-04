@@ -42,7 +42,7 @@ src/wyglad/                tokeny.css (podmienialny), rozszerzenie.css, fonty/, 
 scripts/budowa.mjs         esbuild + manifest (scripts/manifest.mjs) dla obu celów + paczki ZIP (scripts/zip.mjs, deterministyczne)
 tests/unit/                node --test: kontekst, dzień, manifest i paczki produkcyjne
 tests/e2e/                 Playwright (Chromium --load-extension), firefox.mjs (geckodriver, dodatek tymczasowy); atrapa rdzenia
-                           = apps/web/tests/e2e/serwer-atrapy.mjs (podpisy Ed25519, /ws, SSE) + tests/integration/mocks/mock_core.py
+                           = apps/web/tests/e2e/mock-server.mjs (podpisy Ed25519, /ws, SSE) + tests/integration/mocks/mock_core.py
 ```
 
 ## Polecenia (z katalogu aplikacji, na danaco-nexus)
