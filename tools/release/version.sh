@@ -3,9 +3,9 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 # Wersja wydań Danaco Too — jedno źródło: contracts/version.json ("wersja", "kodWersji").
-#   tools/release/wersja.sh                 wypisuje wersję
-#   tools/release/wersja.sh sprawdz         sprawdza zgodność z plikami składników (Tauri, Cargo, package.json); kod ≠ 0 przy rozbieżności
-#   tools/release/wersja.sh ustaw X.Y.Z [kodWersji]   zapisuje wersję w version.json i we wszystkich składnikach
+#   tools/release/version.sh                 wypisuje wersję
+#   tools/release/version.sh sprawdz         sprawdza zgodność z plikami składników (Tauri, Cargo, package.json); kod ≠ 0 przy rozbieżności
+#   tools/release/version.sh ustaw X.Y.Z [kodWersji]   zapisuje wersję w version.json i we wszystkich składnikach
 # Android czyta contracts/version.json bezpośrednio (apps/android/app/build.gradle.kts), więc nie wymaga zmian pliku.
 set -euo pipefail
 KORZEN="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -43,7 +43,7 @@ case "${1:-}" in
     echo "ustawiono wersję $N (kodWersji $K); zaktualizuj Cargo.lock budową"
     ;;
   *)
-    echo "Użycie: wersja.sh [sprawdz | ustaw X.Y.Z [kodWersji]]" >&2
+    echo "Użycie: version.sh [sprawdz | ustaw X.Y.Z [kodWersji]]" >&2
     exit 2
     ;;
 esac

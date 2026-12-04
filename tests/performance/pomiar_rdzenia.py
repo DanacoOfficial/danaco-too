@@ -4,7 +4,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 """Pomiar wydajności rdzenia: prawdziwy proces uvicorn na tymczasowej bazie PostgreSQL.
 
-    tools/klaster-testowy.sh python tests/performance/pomiar_rdzenia.py [--obciazenie-s 120] [--klienci 20] [--cel-zdarzen 1000]
+    tools/test-cluster.sh python tests/performance/pomiar_rdzenia.py [--obciazenie-s 120] [--klienci 20] [--cel-zdarzen 1000]
                                                                          [--wyniki katalog] [--tylko-raport]
 
 Mierzy: TTFB GET /api/stan (200 prób), czas połączenia WS (30 prób), narzut rdzenia na strumień modelu (mock-model),
@@ -37,7 +37,7 @@ sys.path.insert(0, str(KORZEN / "services" / "core" / "src"))
 sys.path.insert(0, str(KORZEN / "packages" / "python"))
 from danaco_too import auth
 from pomocnik import MOCK_MODELU
-from serwer_proba import SerwerProba
+from server_probe import SerwerProba
 
 try:
     import websockets

@@ -11,4 +11,4 @@
 | `generate/` | generator typów (Node ESM, bez zależności): `wczytaj-kontrakt`, emitery TypeScript, Kotlin, Python, Rust |
 | `fixtures/` | wspólne przykłady JSON |
 
-Wytwory: `packages/typescript/contract`, `packages/kotlin/contract`, `packages/python/danaco_too_contract`, `apps/windows/src-tauri/src/contract.rs` oraz (z tokenów, `tools/generate-tokens.mjs`) `packages/typescript/design-tokens/dist/too.css` i `packages/kotlin/design-tokens/Theme.kt`. Procedura: [docs/runbooks/regeneracja-kontraktu.md](../docs/runbooks/regeneracja-kontraktu.md).
+Wytwory: `packages/typescript/contract`, `packages/kotlin/contract`, `packages/python/danaco_too_contract`, `apps/windows/src-tauri/src/contract.rs` oraz (z tokenów, `tools/generate-tokens.mjs`) `packages/typescript/design-tokens/dist/too.css` i `packages/kotlin/design-tokens/Theme.kt`. Procedura: [docs/runbooks/contract-regeneration.md](../docs/runbooks/contract-regeneration.md).

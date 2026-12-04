@@ -3,7 +3,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 """Prawdziwy proces rdzenia (uvicorn) na bazie próbnej — wspólne narzędzie testów bezpieczeństwa i wydajności.
 
-Wymaga klastra PostgreSQL z `tools/klaster-testowy.sh` (zmienne DANACO_TOO_TEST_PG_*) oraz zależności rdzenia
+Wymaga klastra PostgreSQL z `tools/test-cluster.sh` (zmienne DANACO_TOO_TEST_PG_*) oraz zależności rdzenia
 (+ `websockets` dla gniazda /ws w uvicorn). Proces ma własną bazę (tworzoną z migracjami i usuwaną po teście).
 
     with SerwerProba(model_scenariusz="powitanie") as serwer:

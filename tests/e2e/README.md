@@ -11,7 +11,7 @@ Testy end-to-end: rdzeń + emulator Androida, rdzeń + maszyna `windows`, rozsze
 | `platformy.py` | atrapy platform Android / Windows / rozszerzenie; `wymagaj()` pomija test z opisem, co go włączy; przy jawnie włączonej platformie (`DANACO_TOO_E2E_<P>=1`) bez zarejestrowanego adaptera kończy test **porażką**, nie pominięciem |
 | `conftest.py` | ścieżki do pomocnika integracyjnego rdzenia (klaster próbny, klient podpisujący) |
 
-Uruchomienie (nexus, klaster próbny): `tools/klaster-testowy.sh python -m pytest -q tests/e2e`. Część urządzeniowa włącza się zmiennymi:
+Uruchomienie (nexus, klaster próbny): `tools/test-cluster.sh python -m pytest -q tests/e2e`. Część urządzeniowa włącza się zmiennymi:
 `DANACO_TOO_E2E_ANDROID=1`, `DANACO_TOO_E2E_WINDOWS=1`, `DANACO_TOO_E2E_EXTENSION=1` oraz rejestracją adaptera
 (`platformy.ANDROID.adapter = …`) przez klienta. Kryteria zaliczenia scenariuszy są w docstringach testów.
 

@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-// Jedno źródło wersji wydań: contracts/version.json ("wersja" → versionName, "kodWersji" → versionCode); zob. tools/release/wersja.sh.
+// Jedno źródło wersji wydań: contracts/version.json ("wersja" → versionName, "kodWersji" → versionCode); zob. tools/release/version.sh.
 val wersjaWydania: String = providers.fileContents(rootProject.layout.projectDirectory.file("../../contracts/version.json"))
     .asText.get()
 val tooVersionName: String = Regex("\"wersja\"\\s*:\\s*\"([^\"]+)\"").find(wersjaWydania)!!.groupValues[1]

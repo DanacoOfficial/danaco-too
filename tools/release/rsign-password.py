@@ -7,7 +7,7 @@
 `rsign` pyta o hasło wyłącznie na terminalu, a skrypty wydań działają bez terminala.
 Hasło jest czytane z pliku i trafia tylko do pseudoterminala potomka; nigdy na ekran ani do dziennika.
 
-Użycie: rsign-haslo.py PLIK_HASLA LICZBA_PODAN -- rsign argumenty...
+Użycie: rsign-password.py PLIK_HASLA LICZBA_PODAN -- rsign argumenty...
 LICZBA_PODAN: 1 przy podpisie, 2 przy generowaniu klucza (hasło i powtórzenie).
 """
 import os

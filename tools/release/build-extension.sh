@@ -14,7 +14,7 @@ set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 potrzebne pnpm node jq sha256sum unzip
-bash "$KORZEN/tools/release/wersja.sh" sprawdz
+bash "$KORZEN/tools/release/version.sh" sprawdz
 
 WER="$(wersja)"
 KATALOG="$(katalog_wersji)"

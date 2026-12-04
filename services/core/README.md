@@ -114,4 +114,4 @@ tools/ladder.sh full                       # wszystko razem
   (proces Code CLI przez bramę API `danaco-api-gateway`) są sprawdzane testami z atrapami.
 - Dziennik audytowy nie ma retencji (nienaruszalny); partycjonowanie i archiwizacja nie są zaimplementowane.
 
-Model (brama), głos, pamięć i osadzenia, agenci w tle, przegląd pamięci: [docs/runbooks/rdzen-model-glos-pamiec-agenci.md](../../docs/runbooks/rdzen-model-glos-pamiec-agenci.md).
+Model (brama), głos, pamięć i osadzenia, agenci w tle, przegląd pamięci: [docs/runbooks/core-model-voice-memory-agents.md](../../docs/runbooks/core-model-voice-memory-agents.md).
