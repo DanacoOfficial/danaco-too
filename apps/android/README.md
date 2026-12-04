@@ -30,14 +30,14 @@ Caddy Nexusa przekazuje `/ws*` do rdzenia (blok `handle /ws*` w `danaco-config`)
 
 | Funkcja | Pakiet / plik | Działanie |
 |---|---|---|
-| Rola asystenta | `asystent/AsystentSystemowy.kt`, `res/xml/asystent_glosowy.xml` | `VoiceInteractionService` + `VoiceInteractionSessionService` + `RecognitionService` (rozpoznawanie przez `/api/glos/rozpoznaj`); rola `android.app.role.ASSISTANT`, przytrzymanie przycisku bocznego / zasilania, `KEYCODE_ASSIST`, także z ekranu blokady |
-| Panel asystenta | `asystent/AsystentActivity.kt` | `ACTION_ASSIST`, `VOICE_COMMAND`; `showWhenLocked`, `turnScreenOn`; mikrofon w usłudze pierwszoplanowej na czas rozmowy; otwarcie aplikacji i działania krytyczne po `requestDismissKeyguard` (`asystent/Odblokowanie.kt`) |
-| Rozmowa głosowa | `asystent/RozmowaGlosowa.kt`, `asystent/GlosAndroid.kt` | nasłuch (detektor ciszy) → `/api/glos/rozpoznaj` → rozmowa bieżąca → `/api/glos/mow` (Ogg/Opus); rozmowa ciągła (nasłuch po odpowiedzi, cisza kończy), przerwanie mową (tłumienie echa) |
-| Nakładka krawędzi | `asystent/NakladkaKrawedzi.kt` | `TYPE_APPLICATION_OVERLAY`, uchwyt przy lewej/prawej krawędzi (położenie, widoczność), przeciągnięcie do środka wysuwa panel: rozmowa głosowa, ostatnie wiadomości, „Otwórz Too”; gospodarz: `CoreConnectionService` |
-| Praca w tle | `service/CoreConnectionService.kt`, `asystent/SystemAsystenta.kt` | sesja startuje w usłudze (także po restarcie telefonu), ponowne połączenie po powrocie sieci, przycisk „Mów” w stałym powiadomieniu, prośba o wyłączenie optymalizacji baterii |
-| Kafelek, odpowiedź z powiadomienia | `asystent/SystemAsystenta.kt`, `notify/CoreNotifier.kt` | `TileService` „Too”; `RemoteInput` „Odpowiedz” i „Mów” w powiadomieniu odpowiedzi |
-| Ustawienia i kreator | `ui/too/AsystentScreen.kt` | Więcej → Asystent telefonu; kreator raz po sparowaniu (rola, mikrofon, powiadomienia, nakładka, bateria) |
-| Teksty | `tekst/Teksty.kt` | blok `teksty.android` z `contracts/tekst-pl.json` (źródło `apps/web/src/text/pl.ts`), kopiowany do `assets/` zadaniem `kopiujTekstyPl` |
+| Rola asystenta | `asystent/VoiceInteractionServices.kt`, `res/xml/voice_assistant.xml` | `VoiceInteractionService` + `VoiceInteractionSessionService` + `RecognitionService` (rozpoznawanie przez `/api/glos/rozpoznaj`); rola `android.app.role.ASSISTANT`, przytrzymanie przycisku bocznego / zasilania, `KEYCODE_ASSIST`, także z ekranu blokady |
+| Panel asystenta | `asystent/AssistantActivity.kt` | `ACTION_ASSIST`, `VOICE_COMMAND`; `showWhenLocked`, `turnScreenOn`; mikrofon w usłudze pierwszoplanowej na czas rozmowy; otwarcie aplikacji i działania krytyczne po `requestDismissKeyguard` (`asystent/Unlock.kt`) |
+| Rozmowa głosowa | `asystent/VoiceConversation.kt`, `asystent/AndroidVoice.kt` | nasłuch (detektor ciszy) → `/api/glos/rozpoznaj` → rozmowa bieżąca → `/api/glos/mow` (Ogg/Opus); rozmowa ciągła (nasłuch po odpowiedzi, cisza kończy), przerwanie mową (tłumienie echa) |
+| Nakładka krawędzi | `asystent/EdgeOverlay.kt` | `TYPE_APPLICATION_OVERLAY`, uchwyt przy lewej/prawej krawędzi (położenie, widoczność), przeciągnięcie do środka wysuwa panel: rozmowa głosowa, ostatnie wiadomości, „Otwórz Too”; gospodarz: `CoreConnectionService` |
+| Praca w tle | `service/CoreConnectionService.kt`, `asystent/AssistantSystem.kt` | sesja startuje w usłudze (także po restarcie telefonu), ponowne połączenie po powrocie sieci, przycisk „Mów” w stałym powiadomieniu, prośba o wyłączenie optymalizacji baterii |
+| Kafelek, odpowiedź z powiadomienia | `asystent/AssistantSystem.kt`, `notify/CoreNotifier.kt` | `TileService` „Too”; `RemoteInput` „Odpowiedz” i „Mów” w powiadomieniu odpowiedzi |
+| Ustawienia i kreator | `ui/too/AssistantScreen.kt` | Więcej → Asystent telefonu; kreator raz po sparowaniu (rola, mikrofon, powiadomienia, nakładka, bateria) |
+| Teksty | `tekst/Texts.kt` | blok `teksty.android` z `contracts/tekst-pl.json` (źródło `apps/web/src/text/pl.ts`), kopiowany do `assets/` zadaniem `kopiujTekstyPl` |
 
 Skrót przyciskiem głośności nie jest oferowany: Android nie przekazuje aplikacjom przycisków głośności w tle bez usługi ułatwień dostępu.
 Słowo wybudzające nie jest zaimplementowane.

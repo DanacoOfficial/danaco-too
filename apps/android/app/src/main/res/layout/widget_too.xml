@@ -6,7 +6,7 @@
     android:id="@+id/widget_korzen"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_tlo"
+    android:background="@drawable/widget_background"
     android:orientation="vertical"
     android:padding="14dp">
 
@@ -60,7 +60,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:background="@drawable/widget_przycisk"
+        android:background="@drawable/widget_button"
         android:gravity="center"
         android:paddingTop="8dp"
         android:paddingBottom="8dp"

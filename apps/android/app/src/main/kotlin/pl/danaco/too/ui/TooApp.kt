@@ -136,7 +136,7 @@ fun TooApp(container: AppContainer, requestedScreen: String? = null, focusInput:
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             val close = { more = null }
-            // Przejście między ekranami (Ruch.kt): przenikanie z przesunięciem; przy ograniczonym ruchu bez animacji.
+            // Przejście między ekranami (Motion.kt): przenikanie z przesunięciem; przy ograniczonym ruchu bez animacji.
             PrzejscieEkranu(more to destination) { (target, ekran) ->
             if (target != null) {
                 when (target) {
