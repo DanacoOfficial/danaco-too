@@ -55,7 +55,9 @@ for (const cel of ['chromium', 'firefox']) {
   mkdirSync(join(wyjscie, 'appearance'), { recursive: true });
   for (const plik of ['tokens.css', 'extension.css', 'symbol.svg']) cpSync(join(root, 'src/appearance', plik), join(wyjscie, 'appearance', plik));
   cpSync(join(root, 'src/appearance/fonts'), join(wyjscie, 'appearance/fonts'), { recursive: true });
-  cpSync(join(root, 'public/icons'), join(wyjscie, 'icons'), { recursive: true });
+  // Ikony manifestu pochodzą z zastosowanego znaku marki w design/brand/icons (too-icon-<rozmiar>.png).
+  mkdirSync(join(wyjscie, 'icons'), { recursive: true });
+  for (const rozmiar of [16, 32, 48, 128]) cpSync(join(root, '../../design/brand/icons', `too-icon-${rozmiar}.png`), join(wyjscie, 'icons', `icon-${rozmiar}.png`));
   writeFileSync(join(wyjscie, 'manifest.json'), JSON.stringify(zbudujManifest(cel, { wersja: pkg.version, rdzen, e2e }), null, 2) + '\n');
 
   if (flag('pakuj') && !e2e) {

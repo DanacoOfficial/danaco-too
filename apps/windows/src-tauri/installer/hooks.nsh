@@ -19,10 +19,10 @@
 
 !macro NSIS_HOOK_POSTINSTALL
   ; --- Native messaging host: manifest wskazuje na zainstalowaną aplikację uruchamianą z flagą --host-natywny ---
-  ; (Plik host-natywny.json jest dostarczony jako zasób do $INSTDIR\\resources\\installer; podmieniamy w nim ścieżkę i ID.)
+  ; (Plik native-host.json jest dostarczony jako zasób do $INSTDIR\\resources\\installer; podmieniamy w nim ścieżkę i ID.)
   DetailPrint "Danaco Too: rejestracja natywnego hosta wiadomości i zasad rozszerzenia"
-  WriteRegStr HKCU "Software\Google\Chrome\NativeMessagingHosts\${HOST_NATYWNY}" "" "$INSTDIR\resources\installer\host-natywny.json"
-  WriteRegStr HKCU "Software\Microsoft\Edge\NativeMessagingHosts\${HOST_NATYWNY}" "" "$INSTDIR\resources\installer\host-natywny.json"
+  WriteRegStr HKCU "Software\Google\Chrome\NativeMessagingHosts\${HOST_NATYWNY}" "" "$INSTDIR\resources\installer\native-host.json"
+  WriteRegStr HKCU "Software\Microsoft\Edge\NativeMessagingHosts\${HOST_NATYWNY}" "" "$INSTDIR\resources\installer\native-host.json"
 
   ; --- Wymuszenie instalacji rozszerzenia zasadami przeglądarki (pozycja 1 listy ExtensionInstallForcelist) ---
   WriteRegStr HKCU "Software\Policies\Google\Chrome\ExtensionInstallForcelist" "1" "${ROZSZERZENIE_ID};${ROZSZERZENIE_UPDATE}"

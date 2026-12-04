@@ -13,7 +13,7 @@ Jedno źródło oczekiwanych wartości dla wszystkich implementacji podpisów. L
 |---|---|
 | `services/core/tests/test_signature_vectors.py` | Python (rdzeń) |
 | `apps/web/tests/vectors.test.ts` | TypeScript (klient webowy, WebCrypto) |
-| Rust (`apps/windows/src-tauri/src/podpis.rs`), Kotlin (`apps/android`) | poza zakresem na dziś — kolejne klienty dołączają ten sam plik |
+| Rust (`apps/windows/src-tauri/src/signature.rs`), Kotlin (`apps/android`) | poza zakresem na dziś — kolejne klienty dołączają ten sam plik |
 
 Sekcje pliku:
 
