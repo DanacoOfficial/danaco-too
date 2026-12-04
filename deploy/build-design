@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Budowa elementu design (makiety systemu projektowego pod adresem /makiety/) dla danaco-release.
+# Użycie: deploy/build-design ŹRÓDŁO WYJŚCIE
+#   ŹRÓDŁO  drzewo commita (git archive)
+#   WYJŚCIE katalog wydania; dostaje zawartość design/mockups z rozwiązanymi dowiązaniami
+#           (too.css z packages/typescript/design-tokens/dist, logo z design/brand/logo)
+set -euo pipefail
+
+zrodlo="${1:?brak katalogu źródła}"
+wyjscie="${2:?brak katalogu wyjścia}"
+
+cd "$zrodlo"
+[ -f design/mockups/too-00-system.html ] || { echo "build-design: brak design/mockups/too-00-system.html" >&2; exit 1; }
+cp -rL design/mockups/. "$wyjscie/"
+if find "$wyjscie" -xtype l | grep -q .; then
+  echo "build-design: nierozwiązane dowiązania w wydaniu" >&2
+  exit 1
+fi

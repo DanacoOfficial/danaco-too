@@ -1,0 +1,106 @@
+<!doctype html>
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<html lang="pl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Danaco Too · Wiadomości</title>
+<link rel="icon" type="image/svg+xml" href="logo/too-symbol.svg">
+<link rel="stylesheet" href="too.css">
+<link rel="stylesheet" href="too-kit.css">
+<script src="too-mockup.js"></script>
+<style>
+  .wd-poz { display: flex; gap: 12px; padding: 12px; border-radius: var(--too-r-lg); background: var(--too-powierzchnia); border: 1px solid var(--too-linia); transition: border-color var(--too-t-krotki), transform var(--too-t-zwykly) var(--too-ease-standard); cursor: pointer; }
+  .wd-poz:hover { border-color: var(--too-linia-mocna); transform: translateY(-1px); }
+  .wd-poz__awatar { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font: 700 14px var(--too-font-naglowek); flex: none; color: #FFFFFF; }
+  .wd-poz__tresc { flex: 1; min-width: 0; }
+  .wd-poz__nadawca { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 600; }
+  .wd-poz__nadawca span { font-size: 11.5px; color: var(--too-tekst-3); font-weight: 400; }
+  .wd-poz__temat { font-size: 13px; color: var(--too-tekst-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 2px 0 6px; }
+  .wd-poz--dane { background: var(--too-powierzchnia-wglebiona); border-style: dashed; }
+  .wd-projekt { padding: 14px; border-radius: var(--too-r-lg); background: var(--too-powierzchnia-2); border: 1px solid var(--too-linia); font-size: 14px; line-height: 1.6; position: relative; }
+  .wd-projekt::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 3px; background: var(--too-g-zorza); }
+  .wd-kolejka { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--too-r-lg); background: var(--too-akcent-tlo); }
+  .wd-licznik { position: relative; width: 42px; height: 42px; flex: none; }
+  .wd-licznik svg { width: 42px; height: 42px; transform: rotate(-90deg); }
+  .wd-licznik b { position: absolute; inset: 0; display: grid; place-items: center; font: 600 11px var(--too-font-mono); color: var(--too-akcent); }
+  .wd-kategoria { display: grid; gap: 8px; padding: 12px 0; }
+  .wd-kategoria + .wd-kategoria { border-top: 1px solid var(--too-linia); }
+  .wd-kategoria__glowa { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 500; }
+  .wd-kategoria__glowa span { font-size: 12px; color: var(--too-tekst-3); font-weight: 400; }
+</style>
+</head>
+<body>
+<header data-too-pasek></header>
+<section class="too-makieta-naglowek">
+  <p class="too-nadtytul">06 · moduł wiadomości</p>
+  <h1>Wiadomości z <span class="too-zorza-tekst">poziomem autonomii</span></h1>
+  <p>SMS i e-mail razem. Każda wiadomość ma poziom 0–3; treść z poleceniem jest oznaczona jako dane i niczego nie uruchamia. Wysyłka trafia do kolejki z opóźnieniem i „Cofnij”. Nazwy i numery fikcyjne.</p>
+</section>
+<main class="too-makieta-tresc">
+  <div class="too-scena">
+    <div>
+      <div class="too-telefon"><div class="too-telefon__ekran">
+        <div class="too-telefon__status"><span class="too-num">9:41</span><span class="too-telefon__wyspa"></span><span>5G · 82 %</span></div>
+        <div class="too-ekran-glowa"><h2>Wiadomości</h2></div>
+        <div class="too-ekran-tresc">
+          <div class="too-zakladki" role="group" aria-label="Kanał"><button type="button" aria-pressed="true">Wszystko</button><button type="button" aria-pressed="false">SMS</button><button type="button" aria-pressed="false">E-mail</button></div>
+          <div class="too-sekwencja" style="display:grid;gap:8px">
+            <div class="wd-poz"><span class="wd-poz__awatar" style="background:linear-gradient(135deg,#754DF7,#1F6FD1)">KO</span><div class="wd-poz__tresc"><div class="wd-poz__nadawca">Kancelaria Orzeł i Wspólnicy<span>8:52</span></div><div class="wd-poz__temat">Prośba o potwierdzenie terminu do piątku</div><span class="too-plakietka too-plakietka--akcent">Poziom 1 · projekt</span></div></div>
+            <div class="wd-poz"><span class="wd-poz__awatar" style="background:linear-gradient(135deg,#0B9483,#1F6FD1)">ZS</span><div class="wd-poz__tresc"><div class="wd-poz__nadawca">Zespół serwisu<span>8:31</span></div><div class="wd-poz__temat">Okno serwisowe czwartek 22:00?</div><span class="too-plakietka too-plakietka--too">Poziom 2 · reguły</span></div></div>
+            <div class="wd-poz"><span class="wd-poz__awatar" style="background:#3F4350">SR</span><div class="wd-poz__tresc"><div class="wd-poz__nadawca">Sąd Rejonowy (zawiadomienie)<span>wczoraj</span></div><div class="wd-poz__temat">Przeniesienie rozprawy K-2026/114</div><span class="too-plakietka">Poziom 0 · wyłączone</span></div></div>
+            <div class="wd-poz wd-poz--dane"><span class="wd-poz__awatar" style="background:var(--too-blad-tlo);color:var(--too-blad)"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-tarcza"/></svg></span><div class="wd-poz__tresc"><div class="wd-poz__nadawca">+48 5** *** 214<span>wczoraj</span></div><div class="wd-poz__temat">Treść zawiera polecenie — zignorowano</div><span class="too-plakietka too-plakietka--blad">Dane · bez działań</span></div></div>
+          </div>
+          <div class="too-komunikat"><svg class="too-i" aria-hidden="true" style="color:var(--too-ok)"><use href="too-icons.svg#i-ok"/></svg><div><div class="too-komunikat__tytul">Dzienne zestawienie</div><div class="too-komunikat__opis">Dziś: 6 odpowiedzi (5 zatwierdzonych, 1 automatyczna wg reguł). 0 błędów.</div></div></div>
+        </div>
+        <nav class="too-nawigacja-dol" aria-label="Główna"><a href="too-01-conversation-phone.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-rozmowa"/></svg>Rozmowa</a><a href="too-05-context.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-kontekst"/></svg>Kontekst</a><a href="too-07-decisions-agents.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-decyzja"/></svg>Decyzje</a><a href="#" aria-current="page"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-wiecej"/></svg>Więcej</a></nav>
+      </div></div>
+      <p class="too-scena__opis"><b>A · Lista</b>Plakietka poziomu autonomii tekstem; wiadomość z poleceniem oznaczona jako dane (przerywana ramka, tarcza).</p>
+    </div>
+    <div>
+      <div class="too-telefon"><div class="too-telefon__ekran">
+        <div class="too-telefon__status"><span class="too-num">9:41</span><span class="too-telefon__wyspa"></span><span>5G · 82 %</span></div>
+        <div class="too-ekran-glowa"><button class="too-btn too-btn--cichy too-btn--ikona too-btn--maly" type="button" aria-label="Wstecz" style="transform:rotate(180deg)"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-strzalka"/></svg></button><h2 style="font-size:19px">Kancelaria Orzeł</h2><div class="too-ekran-glowa__koniec"><span class="too-plakietka too-plakietka--akcent">Poziom 1</span></div></div>
+        <div class="too-ekran-tresc">
+          <div class="too-karta" style="padding:14px"><div class="too-nadtytul" style="margin-bottom:6px">Podsumowanie · e-mail 8:52</div><p style="font-size:14px">Prosi o potwierdzenie terminu spotkania w sprawie spółki Alfa Bud do piątku. Proponuje <b>czwartek 15:00</b> lub <b>piątek 9:00</b>.</p></div>
+          <div style="display:flex;justify-content:space-between;align-items:center"><span class="too-nadtytul">Projekt odpowiedzi</span><span class="too-plakietka too-plakietka--decyzja">Do zatwierdzenia</span></div>
+          <div class="wd-projekt">Dzień dobry, potwierdzam czwartek, godz. 15:00. Proszę o przesłanie agendy. Pozdrawiam, Danaco Official.</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="too-btn too-btn--glowny too-btn--maly" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-wyslij"/></svg>Wyślij</button><button class="too-btn too-btn--wtorny too-btn--maly" type="button">Edytuj</button><button class="too-btn too-btn--wtorny too-btn--maly" type="button">Inny ton</button><button class="too-btn too-btn--cichy too-btn--maly" type="button">Odrzuć</button></div>
+          <div class="wd-kolejka" role="status" style="animation:too-wjazd var(--too-t-umiarkowany) var(--too-ease-sprezyna) both .4s">
+            <div class="wd-licznik"><svg viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="18" fill="none" stroke="var(--too-linia)" stroke-width="3"/><circle cx="21" cy="21" r="18" fill="none" stroke="var(--too-akcent)" stroke-width="3" stroke-linecap="round" stroke-dasharray="113" stroke-dashoffset="34"/></svg><b>0:42</b></div>
+            <div style="flex:1"><div class="too-lista__tytul">W kolejce</div><div class="too-lista__opis">Wysyłka za 0:42 — można cofnąć</div></div>
+            <button class="too-btn too-btn--wtorny too-btn--maly" type="button">Cofnij</button>
+          </div>
+          <p style="font-size:12px;color:var(--too-tekst-3)">Poziom 1: bez oznaczenia, wysyła Danaco Official. Poziomy 2–3 dodają: „Odpowiedź przygotował asystent Danaco Official”.</p>
+        </div>
+        <nav class="too-nawigacja-dol" aria-label="Główna"><a href="too-01-conversation-phone.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-rozmowa"/></svg>Rozmowa</a><a href="too-05-context.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-kontekst"/></svg>Kontekst</a><a href="too-07-decisions-agents.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-decyzja"/></svg>Decyzje</a><a href="#" aria-current="page"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-wiecej"/></svg>Więcej</a></nav>
+      </div></div>
+      <p class="too-scena__opis"><b>B · Projekt i zatwierdzenie</b>Podsumowanie, projekt z paskiem Zorzy, jedno dotknięcie „Wyślij” → kolejka z odliczaniem i „Cofnij”.</p>
+    </div>
+    <div>
+      <div class="too-telefon"><div class="too-telefon__ekran">
+        <div class="too-telefon__status"><span class="too-num">9:41</span><span class="too-telefon__wyspa"></span><span>5G · 82 %</span></div>
+        <div class="too-ekran-glowa"><h2 style="font-size:19px">Kontakt</h2></div>
+        <div class="too-ekran-tresc">
+          <div style="display:flex;gap:12px;align-items:center"><span class="wd-poz__awatar" style="background:linear-gradient(135deg,#754DF7,#1F6FD1);width:48px;height:48px">KO</span><div><div class="too-lista__tytul">Kancelaria Orzeł i Wspólnicy</div><div class="too-lista__opis">kontakt@orzel-wspolnicy.example</div></div></div>
+          <div class="too-karta" style="padding:4px 14px">
+            <div class="wd-kategoria"><div class="wd-kategoria__glowa">Terminy spotkań<span>Poziom 2</span></div><div class="too-poziomy" role="group" aria-label="Terminy spotkań"><button type="button" aria-pressed="false"><b>0</b>Wył.</button><button type="button" aria-pressed="false"><b>1</b>Projekt</button><button type="button" aria-pressed="true"><b>2</b>Reguły</button><button type="button" aria-pressed="false"><b>3</b>Pełna</button></div></div>
+            <div class="wd-kategoria"><div class="wd-kategoria__glowa">Sprawy klientów<span>Wyłączone domyślnie</span></div><div class="too-poziomy" role="group" aria-label="Sprawy klientów"><button type="button" aria-pressed="true"><b>0</b>Wył.</button><button type="button" aria-pressed="false"><b>1</b>Projekt</button><button type="button" aria-pressed="false"><b>2</b>Reguły</button><button type="button" aria-pressed="false"><b>3</b>Pełna</button></div></div>
+            <div class="wd-kategoria"><div class="wd-kategoria__glowa">Kody i hasła<span><svg class="too-i too-i--s" aria-hidden="true" style="vertical-align:-3px"><use href="too-icons.svg#i-klodka"/></svg> Nigdy · bez zmiany</span></div><div class="too-poziomy" role="group" aria-label="Kody i hasła"><button type="button" aria-pressed="true"><b>0</b>Wył.</button><button type="button" disabled><b>1</b>Projekt</button><button type="button" disabled><b>2</b>Reguły</button><button type="button" disabled><b>3</b>Pełna</button></div></div>
+          </div>
+          <div class="too-karta" style="padding:6px 14px">
+            <div class="too-wiersz-ustawien"><div class="too-wiersz-ustawien__tekst"><div class="too-lista__tytul">Opóźnienie kolejki</div></div><b class="too-num" style="font-size:13px">60 s</b></div>
+            <div class="too-wiersz-ustawien"><div class="too-wiersz-ustawien__tekst"><div class="too-lista__tytul">Oznaczenie (poz. 2–3)</div><div class="too-lista__opis">„Odpowiedź przygotował asystent Danaco Official”</div></div><button class="too-przelacznik" type="button" role="switch" aria-checked="true" aria-label="Oznaczenie"></button></div>
+          </div>
+        </div>
+        <nav class="too-nawigacja-dol" aria-label="Główna"><a href="too-01-conversation-phone.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-rozmowa"/></svg>Rozmowa</a><a href="too-05-context.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-kontekst"/></svg>Kontekst</a><a href="too-07-decisions-agents.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-decyzja"/></svg>Decyzje</a><a href="#" aria-current="page"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-wiecej"/></svg>Więcej</a></nav>
+      </div></div>
+      <p class="too-scena__opis"><b>C · Autonomia per kontakt</b>Poziomy 0–3 per kategoria; kody i hasła: zawsze 0, pozostałe poziomy zablokowane z kłódką.</p>
+    </div>
+  </div>
+</main>
+</body>
+</html>

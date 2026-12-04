@@ -14,6 +14,7 @@ etapy tylko wskazują wydanie, promocja na produkcję nie przebudowuje kodu, a c
 |---|---|---|---|---|
 | `server` | `services/core`, `services/worker`, `packages/python`, `databases`, `deploy/activate-server` | kopia ścieżek commita (`PATHS_server`); przed restartem etapu migracje bazy etapu (`deploy/activate-server`) | `danaco-too-staging.service`, `danaco-too-worker-staging.service` (127.0.0.1:18483) | `danaco-too.service`, `danaco-too-worker.service` (127.0.0.1:18481) |
 | `web` | witryna produktu i klient webowy `/app/` | `deploy/build-web` (testy i `pnpm run build` w `apps/web`) | https://test-too.danaco-group.pl | https://too.danaco-group.pl |
+| `design` | makiety systemu projektowego (`design/mockups`) | `deploy/build-design` (kopia z rozwiązanymi dowiązaniami `too.css` i `logo`) | https://test-too.danaco-group.pl/makiety/ | https://too.danaco-group.pl/makiety/ |
 
 Instalatory klientów (Windows, Android, rozszerzenie przeglądarki) nie są wydaniami wdrażanymi: publikuje je
 `tools/release/publish.sh` do katalogu `artifacts/` projektu (adres https://too.danaco-group.pl/releases/).
@@ -37,7 +38,7 @@ danaco-release status                        # wskaźniki etapów i commity wyda
 | `PATHS_<element>` | ścieżki commita kopiowane do wydania, gdy element nie ma skryptu budowy |
 | `BUILD_<element>` | skrypt budowy: `<skrypt> ŹRÓDŁO WYJŚCIE`, uruchamiany z konta wydającego, nie z roota |
 | `ACTIVATE_<element>` | skrypt aktywacji przed restartem (`<skrypt> ETAP KATALOG_WYDANIA`, root, z katalogu wydania); przy `preview` i `promote`, nie przy cofnięciu — migracje muszą być zgodne wstecz z poprzednim wydaniem |
-| `READERS_<element>` | konta z odczytem wydania przez ACL (Caddy dla `web`) |
+| `READERS_<element>` | konta z odczytem wydania przez ACL (Caddy dla `web` i `design`) |
 | `UNITS_<element>_<etap>` | jednostki systemd restartowane po zmianie wskaźnika etapu |
 | `HEALTH_<element>_<etap>` | adres kontroli; odpowiedź 2xx w ciągu 60 s, połączenie z lokalnym serwerem |
 | `KEEP_RELEASES` | liczba zachowywanych wydań elementu (`danaco-release prune`) |

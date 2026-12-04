@@ -2,7 +2,7 @@
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
 /* Danaco Too — układ klienta webowego na komponentach too-* (zestaw.css) i tokenach --too-* (too.css).
-   Wygląd ekranów wg makiet docs/design/makiety/too-02, -04, -05, -06, -07, -11, -12; tu wyłącznie układ aplikacji (przedrostek app-). */
+   Wygląd ekranów wg makiet design/mockups/too-02, -04, -05, -06, -07, -11, -12; tu wyłącznie układ aplikacji (przedrostek app-). */
 
 @font-face { font-family: Inter; src: url("/fonty/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: Figtree; src: url("/fonty/figtree.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
