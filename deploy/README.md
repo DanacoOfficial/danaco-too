@@ -12,12 +12,31 @@ etapy tylko wskazują wydanie, promocja na produkcję nie przebudowuje kodu, a c
 ## Elementy
 | Element | Zawartość wydania | Jak powstaje | Staging | Produkcja |
 |---|---|---|---|---|
-| `server` | `services/core`, `services/worker`, `packages/python`, `databases`, `deploy/activate-server` | kopia ścieżek commita (`PATHS_server`); przed restartem etapu migracje bazy etapu (`deploy/activate-server`) | `danaco-too-staging.service`, `danaco-too-worker-staging.service` (127.0.0.1:18483) | `danaco-too.service`, `danaco-too-worker.service` (127.0.0.1:18481) |
-| `web` | witryna produktu i klient webowy `/app/` | `deploy/build-web` (testy i `pnpm run build` w `apps/web`) | https://test-too.danaco-group.pl | https://too.danaco-group.pl |
-| `design` | makiety systemu projektowego (`design/mockups`) | `deploy/build-design` (kopia z rozwiązanymi dowiązaniami `too.css` i `logo`) | https://test-too.danaco-group.pl/makiety/ | https://too.danaco-group.pl/makiety/ |
+| `server` | `services/core`, `services/worker`, `packages/python`, `databases`, `deploy/steps/activate-server` | kopia ścieżek commita (`PATHS_server`); przed restartem etapu migracje bazy etapu (`deploy/steps/activate-server`) | `danaco-too-staging.service`, `danaco-too-worker-staging.service` (127.0.0.1:18483) | `danaco-too.service`, `danaco-too-worker.service` (127.0.0.1:18481) |
+| `web` | witryna produktu i klient webowy `/app/` | `deploy/steps/build-web` (testy i `pnpm run build` w `apps/web`) | https://test-too.danaco-group.pl | https://too.danaco-group.pl |
+| `design` | makiety systemu projektowego (`design/mockups`) | `deploy/steps/build-design` (kopia z rozwiązanymi dowiązaniami `too.css` i `logo`) | https://test-too.danaco-group.pl/makiety/ | https://too.danaco-group.pl/makiety/ |
 
 Instalatory klientów (Windows, Android, rozszerzenie przeglądarki) nie są wydaniami wdrażanymi: publikuje je
-`tools/release/publish.sh` do katalogu `artifacts/` projektu (adres https://too.danaco-group.pl/releases/).
+`tools/release/publish.sh` do katalogu `/danaco-nexus/danaco-projects/danaco-too/data/production/web/downloads`
+(adres https://too.danaco-group.pl/releases/).
+
+## Skrypty kroków
+| Plik | Wywołanie | Rola |
+|---|---|---|
+| `deploy/steps/build-web` | `<skrypt> ŹRÓDŁO WYJŚCIE` | budowa elementu `web` |
+| `deploy/steps/build-design` | `<skrypt> ŹRÓDŁO WYJŚCIE` | budowa elementu `design` |
+| `deploy/steps/activate-server` | `<skrypt> ETAP KATALOG_WYDANIA` | migracje bazy etapu przed restartem jednostek |
+
+## Dane i logi etapu
+Dane etapu leżą poza wydaniem, w katalogu projektu `/danaco-nexus/danaco-projects/danaco-too`:
+
+| Ścieżka | Zawartość |
+|---|---|
+| `data/<etap>/server` | dom konta usług i dane rdzenia i workera (pliki `0600`) |
+| `data/<etap>/server/databases` | klaster PostgreSQL 18 etapu (gniazdo `databases/run/.s.PGSQL.5432`) |
+| `data/production/web/downloads` | instalatory klientów i manifest aktualizacji `latest.json` |
+| `logs/<etap>/server` | logi plikowe rdzenia i workera |
+| `logs/deployments.tsv` | historia operacji `danaco-release` |
 
 ## Polecenia
 Na danaco-nexus, w katalogu `/danaco-nexus/danaco-projects/danaco-too`:

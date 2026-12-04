@@ -4,7 +4,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Budowa elementu design (makiety systemu projektowego pod adresem /makiety/) dla danaco-release.
-# Użycie: deploy/build-design ŹRÓDŁO WYJŚCIE
+# Użycie: deploy/steps/build-design ŹRÓDŁO WYJŚCIE
 #   ŹRÓDŁO  drzewo commita (git archive)
 #   WYJŚCIE katalog wydania; dostaje zawartość design/mockups z rozwiązanymi dowiązaniami
 #           (too.css z packages/typescript/design-tokens/dist, logo z design/brand/logo)
