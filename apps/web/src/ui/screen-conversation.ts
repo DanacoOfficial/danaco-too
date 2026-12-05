@@ -11,7 +11,7 @@
 // Ekran rozmowy (makieta too-02 A): wątek, odpowiedź strumieniowana z kursorem laguny, pole wiadomości ze szkła, panel „Teraz”.
 import type { OrderInfo } from '@danaco-too/contract';
 import type { Bubble } from '../core/conversation.ts';
-import { esc, icon, badge, shortDate } from './html.ts';
+import { escapeHtml, icon, badge, shortDate } from './html.ts';
 import { appearance, cardAppearance, signalError } from './motion.ts';
 import type { App } from './types.ts';
 import { numeral, t, TEXT } from '../text/pl.ts';
@@ -95,31 +95,31 @@ function createNode(html: string): BubbleNode {
 function bubbleHtml(d: Bubble): string {
   if (d.role === 'user') {
     let status = '';
-    if (d.state === 'sending') status = `<span>${esc(T.sending)}</span>`;
-    if (d.state === 'error') status = `<span>${esc(T.unsent)}</span><button type="button" class="too-btn too-btn--quiet too-btn--small app-retry" data-retry="${esc(d.id)}">${esc(T.sendAgain)}</button>`;
-    return `<div class="too-message too-message--user" data-bubble="${esc(d.id)}"><div class="too-message__bubble">${esc(d.text)}<div class="too-message__meta">${esc(d.time)}${status}</div></div></div>`;
+    if (d.state === 'sending') status = `<span>${escapeHtml(T.sending)}</span>`;
+    if (d.state === 'error') status = `<span>${escapeHtml(T.unsent)}</span><button type="button" class="too-btn too-btn--quiet too-btn--small app-retry" data-retry="${escapeHtml(d.id)}">${escapeHtml(T.sendAgain)}</button>`;
+    return `<div class="too-message too-message--user" data-bubble="${escapeHtml(d.id)}"><div class="too-message__bubble">${escapeHtml(d.text)}<div class="too-message__meta">${escapeHtml(d.time)}${status}</div></div></div>`;
   }
   const ongoing = d.state === 'stream';
   let attention = '';
-  if (d.state === 'interrupted') attention = `<span>${esc(T.interrupted)}</span>`;
-  if (d.state === 'failed') attention = `<span class="app-error-text">${icon('warning', true)} ${esc(T.interruptedByError)}</span>`;
+  if (d.state === 'interrupted') attention = `<span>${escapeHtml(T.interrupted)}</span>`;
+  if (d.state === 'failed') attention = `<span class="app-error-text">${icon('warning', true)} ${escapeHtml(T.interruptedByError)}</span>`;
   const content = answerContent(d);
-  return `<div class="too-message too-message--assistant" data-bubble="${esc(d.id)}"><span class="too-avatar"><img src="/logo/too-symbol.svg" alt=""></span><div class="too-message__bubble"><span class="app-answer-text${ongoing ? ' too-cursor' : ''}">${esc(content)}</span><div class="too-message__meta"><span>${esc(ongoing ? T.typing : d.time)}</span>${attention}</div></div></div>`;
+  return `<div class="too-message too-message--assistant" data-bubble="${escapeHtml(d.id)}"><span class="too-avatar"><img src="/logo/too-symbol.svg" alt=""></span><div class="too-message__bubble"><span class="app-answer-text${ongoing ? ' too-cursor' : ''}">${escapeHtml(content)}</span><div class="too-message__meta"><span>${escapeHtml(ongoing ? T.typing : d.time)}</span>${attention}</div></div></div>`;
 }
 
 export function mountConversation(app: App, root: HTMLElement): () => void {
   const last = app.recentConversations.find((r) => r.conversationId === app.conversation.conversationId);
   root.innerHTML = `
-    <section class="app-conversation" aria-label="${esc(T.aria)}">
-      <div class="app-conversation__head"><div><h2 id="title-conversations">${esc(last?.title || T.newConversation)}</h2><p id="description-conversations"></p></div>
-        <div class="app-conversation__actions"><button class="too-btn too-btn--quiet too-btn--icon too-btn--small" type="button" data-action="new" aria-label="${esc(T.newConversation)}" title="${esc(T.newConversation)}">${icon('plus', true)}</button></div></div>
+    <section class="app-conversation" aria-label="${escapeHtml(T.aria)}">
+      <div class="app-conversation__head"><div><h2 id="title-conversations">${escapeHtml(last?.title || T.newConversation)}</h2><p id="description-conversations"></p></div>
+        <div class="app-conversation__actions"><button class="too-btn too-btn--quiet too-btn--icon too-btn--small" type="button" data-action="new" aria-label="${escapeHtml(T.newConversation)}" title="${escapeHtml(T.newConversation)}">${icon('plus', true)}</button></div></div>
       <div id="warning"></div>
-      <div class="app-thread too-thread" role="log" aria-live="polite" aria-label="${esc(T.aria)}" id="wat" tabindex="0"></div>
+      <div class="app-thread too-thread" role="log" aria-live="polite" aria-label="${escapeHtml(T.aria)}" id="wat" tabindex="0"></div>
       <div class="app-composer">
-        <div class="app-hints">${HINTS.map((p) => `<button class="too-chip" type="button" data-hint="${esc(p)}">${esc(p)}</button>`).join('')}</div>
+        <div class="app-hints">${HINTS.map((p) => `<button class="too-chip" type="button" data-hint="${escapeHtml(p)}">${escapeHtml(p)}</button>`).join('')}</div>
         <form class="too-composer" id="form" autocomplete="off">
-          <input id="field" aria-label="${esc(T.fieldAria)}" placeholder="${esc(T.fieldHint)}" autocomplete="off" enterkeyhint="send">
-          <button class="too-microphone" type="submit" aria-label="${esc(T.send)}" id="send">${icon('send')}</button>
+          <input id="field" aria-label="${escapeHtml(T.fieldAria)}" placeholder="${escapeHtml(T.fieldHint)}" autocomplete="off" enterkeyhint="send">
+          <button class="too-microphone" type="submit" aria-label="${escapeHtml(T.send)}" id="send">${icon('send')}</button>
         </form>
       </div>
     </section>`;
@@ -132,7 +132,7 @@ export function mountConversation(app: App, root: HTMLElement): () => void {
 
   function renderState(): void {
     warning.innerHTML = app.connection === 'offline'
-      ? `<div class="app-warning"><div class="too-message too-message--error" role="alert">${icon('cloud-off')}<div><div class="too-message__title">${esc(T.offline.title)}</div><div class="too-message__description">${esc(T.offline.description)}</div></div></div></div>`
+      ? `<div class="app-warning"><div class="too-message too-message--error" role="alert">${icon('cloud-off')}<div><div class="too-message__title">${escapeHtml(T.offline.title)}</div><div class="too-message__description">${escapeHtml(T.offline.description)}</div></div></div></div>`
       : '';
     const current = app.recentConversations.find((r) => r.conversationId === app.conversation.conversationId);
     title.textContent = current?.title || (app.conversation.conversationId ? T.titleDefault : T.newConversation);
@@ -141,7 +141,7 @@ export function mountConversation(app: App, root: HTMLElement): () => void {
   }
 
   const threadState = newThreadState();
-  const EMPTY = `<div class="app-empty">${icon('conversation')}<h3>${esc(T.emptyTitle)}</h3><p>${esc(T.emptyDescription)}</p></div>`;
+  const EMPTY = `<div class="app-empty">${icon('conversation')}<h3>${escapeHtml(T.emptyTitle)}</h3><p>${escapeHtml(T.emptyDescription)}</p></div>`;
 
   function renderBubbles(): void {
     const at = wat.scrollHeight - wat.scrollTop - wat.clientHeight < 80;
@@ -193,18 +193,18 @@ export function mountNowPanel(app: App, panel: HTMLElement): () => void {
     const m = app.snapshot;
     const working = orders.filter((z) => z.state === 'running' || z.state === 'awaiting_decision').slice(0, 4);
     const agents = working.length === 0
-      ? `<div class="too-list__description" style="padding:8px 2px">${esc(P.noAgents)}</div>`
-      : working.map((z) => `<div class="too-list__item"><span class="too-icon-background${z.state === 'running' ? ' too-icon-background--too' : ''}" style="width:30px;height:30px">${icon('agent', true)}</span><div style="flex:1;min-width:0"><div class="too-list__title app-truncate">${esc(z.title || z.id)}</div><div class="too-list__description">${esc(z.role || '')}</div></div>${z.state === 'awaiting_decision' ? badge('decision', P.waits) : badge('too', P.working)}</div>`).join('');
+      ? `<div class="too-list__description" style="padding:8px 2px">${escapeHtml(P.noAgents)}</div>`
+      : working.map((z) => `<div class="too-list__item"><span class="too-icon-background${z.state === 'running' ? ' too-icon-background--too' : ''}" style="width:30px;height:30px">${icon('agent', true)}</span><div style="flex:1;min-width:0"><div class="too-list__title app-truncate">${escapeHtml(z.title || z.id)}</div><div class="too-list__description">${escapeHtml(z.role || '')}</div></div>${z.state === 'awaiting_decision' ? badge('decision', P.waits) : badge('too', P.working)}</div>`).join('');
     const decision = m && m.pendingDecisions > 0
-      ? `<div class="too-decision"><div class="too-eyebrow" style="color:var(--too-decision-text)">${esc(P.decision)}</div><div class="too-decision__title" style="margin:4px 0 10px">${esc(app.firstDecision?.title ?? t(P.pending, { n: m.pendingDecisions }))}</div><button class="too-btn too-btn--decision too-btn--small" type="button" data-action="decisions">${esc(P.openAction)}</button></div>`
+      ? `<div class="too-decision"><div class="too-eyebrow" style="color:var(--too-decision-text)">${escapeHtml(P.decision)}</div><div class="too-decision__title" style="margin:4px 0 10px">${escapeHtml(app.firstDecision?.title ?? t(P.pending, { n: m.pendingDecisions }))}</div><button class="too-btn too-btn--decision too-btn--small" type="button" data-action="decisions">${escapeHtml(P.openAction)}</button></div>`
       : '';
     panel.innerHTML = `
-      <h3 class="app-panel__title">${icon('too', true)}${esc(P.title)}</h3>
-      <div class="app-mini too-sequence"><div class="too-eyebrow">${esc(P.agents)}</div><div class="too-list">${agents}</div></div>
-      <div class="app-mini"><div class="too-eyebrow" style="margin-bottom:6px">${esc(P.server)}</div><div class="too-list">
-        <div class="too-list__item">${icon('server', true)}<span class="too-list__title">${esc(P.connection)}</span><div class="too-list__end">${app.connection === 'ok' ? badge('ok', P.active) : app.connection === 'connecting' ? badge('accent', P.connecting) : badge('error', P.disconnected)}</div></div>
-        <div class="too-list__item"><span class="too-list__title">${esc(P.version)}</span><div class="too-list__end too-num">${esc(app.coreVersion || '–')}</div></div>
-        <div class="too-list__item"><span class="too-list__title">${esc(P.conversations)}</span><div class="too-list__end too-num">${m ? m.conversations : '–'}</div></div></div></div>
+      <h3 class="app-panel__title">${icon('too', true)}${escapeHtml(P.title)}</h3>
+      <div class="app-mini too-sequence"><div class="too-eyebrow">${escapeHtml(P.agents)}</div><div class="too-list">${agents}</div></div>
+      <div class="app-mini"><div class="too-eyebrow" style="margin-bottom:6px">${escapeHtml(P.server)}</div><div class="too-list">
+        <div class="too-list__item">${icon('server', true)}<span class="too-list__title">${escapeHtml(P.connection)}</span><div class="too-list__end">${app.connection === 'ok' ? badge('ok', P.active) : app.connection === 'connecting' ? badge('accent', P.connecting) : badge('error', P.disconnected)}</div></div>
+        <div class="too-list__item"><span class="too-list__title">${escapeHtml(P.version)}</span><div class="too-list__end too-num">${escapeHtml(app.coreVersion || '–')}</div></div>
+        <div class="too-list__item"><span class="too-list__title">${escapeHtml(P.conversations)}</span><div class="too-list__end too-num">${m ? m.conversations : '–'}</div></div></div></div>
       ${decision}`;
     panel.querySelector('[data-action=decisions]')?.addEventListener('click', () => app.go('decisions'));
     const tab = panel.querySelector('.too-decision');

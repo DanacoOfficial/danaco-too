@@ -16,10 +16,10 @@ import {
 
 const ZW = String.fromCodePoint(0x200b);
 const RLO = String.fromCodePoint(0x202e);
-const BOM = String.fromCodePoint(0xfeff);
+const BYTE_ORDER_MARK = String.fromCodePoint(0xfeff);
 
 test('usuwa znaki sterujące, zerowej szerokości i kierunkowe, zachowuje polskie litery', () => {
-  assert.equal(sanitizeText(`Za${ZW}żółć${RLO} gęślą${BOM}\u0007 jaźń`, 100), 'Zażółć gęślą jaźń');
+  assert.equal(sanitizeText(`Za${ZW}żółć${RLO} gęślą${BYTE_ORDER_MARK}\u0007 jaźń`, 100), 'Zażółć gęślą jaźń');
   assert.ok(isControl(0x200b) && isControl(0x202e) && !isControl(0x17c));
 });
 

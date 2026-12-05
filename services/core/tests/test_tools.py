@@ -15,7 +15,7 @@ import unittest
 
 from danaco_too.errors import ApiError
 from danaco_too.tools import (
-    DeviceEventBridge,
+    DeviceActionRelay,
     ToolExecutor,
     list_for_model,
     specification,
@@ -71,8 +71,8 @@ class TestExecutor(unittest.IsolatedAsyncioTestCase):
 
     async def test_device_channel_sends_and_receives_result(self) -> None:
         sent: list[tuple[str, dict]] = []
-        bridge = DeviceEventBridge(lambda dev, payload: sent.append((dev, payload)), timeout_s=2.0)
-        w = ToolExecutor({}, bridge)
+        relay = DeviceActionRelay(lambda dev, payload: sent.append((dev, payload)), timeout_s=2.0)
+        w = ToolExecutor({}, relay)
 
         async def call():
             return await w.execute("sms.send", {"to": "1", "text": "cześć"}, actor="device:1",
@@ -85,41 +85,41 @@ class TestExecutor(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(dev, "phone")
         self.assertEqual((payload["tool"], payload["deviceId"]), ("sms.send", "phone"))
         # Urządzenie odsyła wynik (device.action.result).
-        self.assertTrue(bridge.resolve({"actionId": payload["actionId"], "ok": True, "result": {"ok": True}}))
+        self.assertTrue(relay.resolve({"actionId": payload["actionId"], "ok": True, "result": {"ok": True}}))
         self.assertEqual(await task, {"ok": True})
 
-    async def test_most_error_devices(self) -> None:
-        bridge = DeviceEventBridge(lambda dev, payload: bridge.resolve(
+    async def test_relay_reports_device_error(self) -> None:
+        relay = DeviceActionRelay(lambda dev, payload: relay.resolve(
             {"actionId": payload["actionId"], "ok": False, "error": "brak uprawnień"}), timeout_s=2.0)  # fmt: skip
-        w = ToolExecutor({}, bridge)
+        w = ToolExecutor({}, relay)
         with self.assertRaises(ApiError):
             await w.execute("app.launch", {"program": "x"}, actor="device:1", conversation_id=None, device_id="pc")
 
     async def test_resolve_unknown_actionid(self) -> None:
-        bridge = DeviceEventBridge(lambda dev, payload: None)
-        self.assertFalse(bridge.resolve({"actionId": "nie-ma"}))
+        relay = DeviceActionRelay(lambda dev, payload: None)
+        self.assertFalse(relay.resolve({"actionId": "nie-ma"}))
 
 
 class TestWsResultReceipt(unittest.IsolatedAsyncioTestCase):
     """To jest strona odbioru device.action.result w warstwie WS (ws._wynik_dzialania) — bez bazy."""
 
     class _ConnectionStub:
-        def __init__(self, bridge: DeviceEventBridge | None, device_id: str = "phone") -> None:
+        def __init__(self, relay: DeviceActionRelay | None, device_id: str = "phone") -> None:
             self.device = type("D", (), {"id": device_id})()  # Urządzenie oddaje wynik (kontrola pochodzenia).
-            self.s = type("U", (), {"bridge": bridge})()
+            self.s = type("U", (), {"relay": relay})()
 
     async def test_ws_resolves_pending_action(self) -> None:
         from danaco_too import ws
 
         sent: list[tuple[str, dict]] = []
-        bridge = DeviceEventBridge(lambda dev, payload: sent.append((dev, payload)), timeout_s=2.0)
-        w = ToolExecutor({}, bridge)
+        relay = DeviceActionRelay(lambda dev, payload: sent.append((dev, payload)), timeout_s=2.0)
+        w = ToolExecutor({}, relay)
         task = asyncio.create_task(
             w.execute("sms.send", {"to": "1", "text": "cześć"}, actor="device:1", conversation_id=None, device_id="phone")
         )
         await asyncio.sleep(0.05)
         action_id = sent[0][1]["actionId"]
-        connection = self._ConnectionStub(bridge, "phone")
+        connection = self._ConnectionStub(relay, "phone")
         # Klient odsyła wynik kopertą device.action.result (payload: actionId, ok, result).
         ws._action_result(connection, {"type": "device.action.result",
                                          "payload": {"actionId": action_id, "ok": True, "result": {"sent": True}}})  # fmt: skip
@@ -130,28 +130,28 @@ class TestWsResultReceipt(unittest.IsolatedAsyncioTestCase):
         from danaco_too import ws
 
         sent: list[tuple[str, dict]] = []
-        bridge = DeviceEventBridge(lambda dev, payload: sent.append((dev, payload)), timeout_s=2.0)
-        w = ToolExecutor({}, bridge)
+        relay = DeviceActionRelay(lambda dev, payload: sent.append((dev, payload)), timeout_s=2.0)
+        w = ToolExecutor({}, relay)
         task = asyncio.create_task(
             w.execute("sms.send", {"to": "1", "text": "cześć"}, actor="device:1", conversation_id=None, device_id="phone")
         )
         await asyncio.sleep(0.05)
         action_id = sent[0][1]["actionId"]
         # Komputer podszywa się pod wynik działania wysłanego do telefonu — odrzucone (działanie nadal czeka).
-        ws._action_result(self._ConnectionStub(bridge, "computer"),
+        ws._action_result(self._ConnectionStub(relay, "computer"),
                             {"type": "device.action.result", "payload": {"actionId": action_id, "ok": True, "result": {"x": 1}}})  # fmt: skip
         self.assertFalse(task.done())
         # Właściwe urządzenie oddaje wynik poprawnie.
-        ws._action_result(self._ConnectionStub(bridge, "phone"),
+        ws._action_result(self._ConnectionStub(relay, "phone"),
                             {"type": "device.action.result", "payload": {"actionId": action_id, "ok": True, "result": {"sent": True}}})  # fmt: skip
         self.assertEqual(await task, {"sent": True})
 
     async def test_ws_rejects_payload_without_actionid(self) -> None:
         from danaco_too import ws
 
-        bridge = DeviceEventBridge(lambda dev, payload: None)
+        relay = DeviceActionRelay(lambda dev, payload: None)
         with self.assertRaises(ApiError) as k:
-            ws._action_result(self._ConnectionStub(bridge), {"type": "device.action.result", "payload": {"ok": True}})
+            ws._action_result(self._ConnectionStub(relay), {"type": "device.action.result", "payload": {"ok": True}})
         self.assertEqual(k.exception.code, "E_BAD_REQUEST")
 
     async def test_ws_without_channel_reports_unavailability(self) -> None:

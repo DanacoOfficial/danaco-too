@@ -20,7 +20,7 @@ import {
   applyFragment, type ConversationState,
 } from '../core/conversation.ts';
 import { wsAddress, WsChannelError, startWsChannel, type SocketFactory } from '../core/ws.ts';
-import { esc, icon, badge } from './html.ts';
+import { escapeHtml, icon, badge } from './html.ts';
 import { toggleTheme } from './theme.ts';
 import { screenEntry, notificationEntry, notificationExit } from './motion.ts';
 import type { App, MountScreen, ScreenName, Unmount, ConnectionState, Transport } from './types.ts';
@@ -168,7 +168,7 @@ export class TooApp implements App {
     const appWindow = document.createElement('div');
     appWindow.className = 'app-window';
     appWindow.innerHTML = `
-      <header class="too-window__bar app-bar"><img src="/logo/too-symbol.svg" width="22" height="22" alt="">${esc(TEXT.app.name)}<div class="app-bar__end">${this.themeToggle()}</div></header>
+      <header class="too-window__bar app-bar"><img src="/logo/too-symbol.svg" width="22" height="22" alt="">${escapeHtml(TEXT.app.name)}<div class="app-bar__end">${this.themeToggle()}</div></header>
       <main class="app-pairing" id="screen-root"></main>`;
     this.root.append(appWindow);
     appWindow.querySelector('[data-action=theme]')!.addEventListener('click', () => toggleTheme());
@@ -176,7 +176,7 @@ export class TooApp implements App {
   }
 
   private themeToggle(): string {
-    return `<button type="button" class="too-theme" data-action="theme" aria-label="${esc(TEXT.app.themeAria)}" title="${esc(TEXT.app.themeTitle)}"><span class="too-theme__knob"><span class="too-theme__sun">${icon('sun')}</span><span class="too-theme__moon">${icon('moon')}</span></span></button>`;
+    return `<button type="button" class="too-theme" data-action="theme" aria-label="${escapeHtml(TEXT.app.themeAria)}" title="${escapeHtml(TEXT.app.themeTitle)}"><span class="too-theme__knob"><span class="too-theme__sun">${icon('sun')}</span><span class="too-theme__moon">${icon('moon')}</span></span></button>`;
   }
 
   /** Generuje klucz Ed25519 (niewyeksportowywalny), rejestruje urządzenie kodem jednorazowym i zapisuje tożsamość. */
@@ -240,29 +240,29 @@ export class TooApp implements App {
     const appWindow = document.createElement('div');
     appWindow.className = 'app-window';
     const sidePosition = (p: NavigationItem): string =>
-      `<a class="too-side__item" href="#/${p.appScreen}" data-screen="${p.appScreen}">${icon(p.icon)}${esc(p.name)}<span class="app-counter" data-counter="${p.appScreen}" hidden></span></a>`;
+      `<a class="too-side__item" href="#/${p.appScreen}" data-screen="${p.appScreen}">${icon(p.icon)}${escapeHtml(p.name)}<span class="app-counter" data-counter="${p.appScreen}" hidden></span></a>`;
     const bottomPosition = (p: NavigationItem): string =>
-      `<a href="#/${p.appScreen}" data-screen="${p.appScreen}">${icon(p.icon)}${esc(p.name)}<span class="too-counter" data-counter="${p.appScreen}" hidden></span></a>`;
+      `<a href="#/${p.appScreen}" data-screen="${p.appScreen}">${icon(p.icon)}${escapeHtml(p.name)}<span class="too-counter" data-counter="${p.appScreen}" hidden></span></a>`;
     appWindow.innerHTML = `
-      <header class="too-window__bar app-bar"><img src="/logo/too-symbol.svg" width="22" height="22" alt="">${esc(TEXT.app.name)}
+      <header class="too-window__bar app-bar"><img src="/logo/too-symbol.svg" width="22" height="22" alt="">${escapeHtml(TEXT.app.name)}
         <span id="bar-state"></span>
         <div class="app-bar__end">${this.themeToggle()}</div></header>
       <div class="app-body">
-        <nav class="too-side app-side" aria-label="${esc(TEXT.navigation.aria)}">
+        <nav class="too-side app-side" aria-label="${escapeHtml(TEXT.navigation.aria)}">
           ${MODULES.map(sidePosition).join('')}
-          <div class="too-side__header">${esc(TEXT.navigation.recentConversations)}</div>
+          <div class="too-side__header">${escapeHtml(TEXT.navigation.recentConversations)}</div>
           <div id="recent-conversations"></div>
           <div class="app-side__bottom">
-            <a class="too-side__item" href="#/apps" data-screen="apps">${icon('start')}${esc(TEXT.navigation.apps)}</a>
-            <a class="too-side__item" href="#/settings" data-screen="settings">${icon('settings')}${esc(TEXT.navigation.settings)}</a>
+            <a class="too-side__item" href="#/apps" data-screen="apps">${icon('start')}${escapeHtml(TEXT.navigation.apps)}</a>
+            <a class="too-side__item" href="#/settings" data-screen="settings">${icon('settings')}${escapeHtml(TEXT.navigation.settings)}</a>
           </div>
         </nav>
         <main class="app-main" id="screen-root"></main>
-        <aside class="app-panel" id="panel-now" aria-label="${esc(TEXT.now.title)}" hidden></aside>
+        <aside class="app-panel" id="panel-now" aria-label="${escapeHtml(TEXT.now.title)}" hidden></aside>
       </div>
-      <nav class="too-navigation-bottom app-bottom" aria-label="${esc(TEXT.navigation.ariaBottom)}">
+      <nav class="too-navigation-bottom app-bottom" aria-label="${escapeHtml(TEXT.navigation.ariaBottom)}">
         ${[MODULES[0]!, MODULES[1]!, MODULES[2]!].map(bottomPosition).join('')}
-        <a href="#/more" data-screen="more">${icon('more')}${esc(TEXT.navigation.more)}</a>
+        <a href="#/more" data-screen="more">${icon('more')}${escapeHtml(TEXT.navigation.more)}</a>
       </nav>
       <div class="app-toasty" id="toasty" aria-live="polite"></div>`;
     this.root.append(appWindow);
@@ -293,10 +293,10 @@ export class TooApp implements App {
     const list = this.root.querySelector<HTMLElement>('#recent-conversations');
     if (list) {
       list.innerHTML = this.recentConversations.length === 0
-        ? `<span class="app-side__empty">${esc(TEXT.navigation.noConversations)}</span>`
+        ? `<span class="app-side__empty">${escapeHtml(TEXT.navigation.noConversations)}</span>`
         : this.recentConversations.slice(0, 5).map((r) =>
-          `<a class="too-side__item app-conversation-item" href="#/conversation" data-conversation="${esc(r.conversationId)}"${this.conversation.conversationId === r.conversationId ? ' aria-current="true"' : ''}><span class="app-truncate">${esc(r.title || TEXT.navigation.untitledConversation)}</span></a>`).join('')
-        + `<a class="too-side__item" href="#/history" data-screen="history">${esc(TEXT.navigation.allConversations)}</a>`;
+          `<a class="too-side__item app-conversation-item" href="#/conversation" data-conversation="${escapeHtml(r.conversationId)}"${this.conversation.conversationId === r.conversationId ? ' aria-current="true"' : ''}><span class="app-truncate">${escapeHtml(r.title || TEXT.navigation.untitledConversation)}</span></a>`).join('')
+        + `<a class="too-side__item" href="#/history" data-screen="history">${escapeHtml(TEXT.navigation.allConversations)}</a>`;
       for (const a of list.querySelectorAll<HTMLElement>('[data-conversation]')) {
         a.addEventListener('click', (z) => { z.preventDefault(); void this.openConversation(a.dataset['conversation']!).then(() => this.go('conversation')).catch(() => this.toast(TEXT.conversation.openError, 'error')); });
       }

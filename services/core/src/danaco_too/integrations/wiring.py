@@ -17,9 +17,9 @@ from dataclasses import dataclass, replace
 import asyncpg
 import httpx
 
-from ..access_vault import Vault
 from ..audit import AuditLog
 from ..config import Config
+from ..credential_store import Vault
 from ..errors import ApiError
 from ..modelgate import create_gate
 from ..privilege_broker import PrivilegeBroker

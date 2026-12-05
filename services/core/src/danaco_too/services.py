@@ -23,12 +23,12 @@ from typing import Any
 import asyncpg
 import httpx
 
-from .access_vault import Vault
-from .access_vault_check import Checker
 from .agents import AgentAdapter, create_adapter_agents
 from .audit import AuditLog
 from .config import Config
 from .conversation import ConversationService
+from .credential_store import Vault
+from .credential_store_check import Checker
 from .db import create_pool
 from .decisions import SyncResult, synchronize
 from .devices import DeviceService
@@ -41,7 +41,7 @@ from .modelgate import ModelGate, create_gate
 from .orders import OrderWatcher
 from .privilege_broker import Launcher, PrivilegeBroker
 from .queue import JobQueue
-from .tools import DeviceEventBridge, ToolExecutor, build_server_handlers
+from .tools import DeviceActionRelay, ToolExecutor, build_server_handlers
 from .voice import Speech, VoiceService, create_voice
 
 log = logging.getLogger("danaco_too.services")
@@ -66,7 +66,7 @@ class Services:
     broker: PrivilegeBroker | None = None
     checker: Checker | None = None
     model_accounts: AccountQueue | None = None  # Pole przechowuje kolejkę kont modelu i historię rotacji (stan dla /api/status i panelu).
-    bridge: DeviceEventBridge | None = None  # Adapter device.action/device.action.result (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Wykonanie narzędzi”).
+    relay: DeviceActionRelay | None = None  # Adapter device.action/device.action.result (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Wykonanie narzędzi”).
     integrations: Any = None  # Integracje (poczta, kalendarz) — ustawiane po starcie; narzędzia modelu czytają je leniwie.
     last_authentication_error: float = 0.0  # Ogranicza wpisy auth.failed do jednego na sekundę.
     _tasks: list[asyncio.Task[None]] = field(default_factory=list)
@@ -173,13 +173,13 @@ async def build_services(
     )
     services.conversations.after_turn = services.save_turn_in_memory
     # Wykonawca narzędzi modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”): narzędzia serwerowe z usług rdzenia, narzędzia urządzeń przez adapter
-    # device.action. Używany WYŁĄCZNIE w turach Danaco Official (conversation.py przekazuje owner_initiated=True).
-    bridge = DeviceEventBridge(
+    # device.action. Używany WYŁĄCZNIE w turach Danaco Official (conversation.py przekazuje official_initiated=True).
+    relay = DeviceActionRelay(
         lambda device_id, payload: hub.publish("device.action", device_id, payload), timeout_s=configuration.tools_timeout_s
     )
-    services.bridge = bridge
+    services.relay = relay
     services.conversations.tools = ToolExecutor(
-        build_server_handlers(services, integration_provider=lambda: services.integrations), bridge
+        build_server_handlers(services, integration_provider=lambda: services.integrations), relay
     )  # fmt: skip
     return services
 

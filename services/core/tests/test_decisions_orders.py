@@ -270,7 +270,7 @@ class TestWatcherLoop(unittest.IsolatedAsyncioTestCase):
         await self.step("queue.reclaim_stale", queue)
         self.assertEqual(executed, ["orders", "reclaim_stale"])
 
-    async def test_repeated_error_is_logged_at_most_once_per_minute(self) -> None:
+    async def test_repeated_error_is_logged_no_more_than_once_per_minute(self) -> None:
         async def invalid():
             raise RuntimeError("powtarza się")
 

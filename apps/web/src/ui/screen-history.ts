@@ -10,16 +10,16 @@
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Historia rozmów: lista z rdzenia (GET /api/conversations), otwarcie wybranej rozmowy.
 import { t, TEXT } from '../text/pl.ts';
-import { relativeTime, esc, icon, emptyState, skeletonState } from './html.ts';
+import { relativeTime, escapeHtml, icon, emptyState, skeletonState } from './html.ts';
 import { errorMessageFrom } from './text-html.ts';
 import type { App } from './types.ts';
 
 export function mountHistory(app: App, root: HTMLElement): () => void {
   const T = TEXT.history;
   root.innerHTML = `
-    <div class="too-screen-head"><h2>${esc(T.title)}</h2><div class="too-screen-head__end">
-      <button class="too-btn too-btn--quiet too-btn--small" type="button" data-action="refresh" aria-label="${esc(T.refreshAria)}">${esc(TEXT.general.refresh)}</button>
-      <button class="too-btn too-btn--main too-btn--small" type="button" data-action="new">${icon('plus', true)}${esc(T.newConversation)}</button></div></div>
+    <div class="too-screen-head"><h2>${escapeHtml(T.title)}</h2><div class="too-screen-head__end">
+      <button class="too-btn too-btn--quiet too-btn--small" type="button" data-action="refresh" aria-label="${escapeHtml(T.refreshAria)}">${escapeHtml(TEXT.general.refresh)}</button>
+      <button class="too-btn too-btn--main too-btn--small" type="button" data-action="new">${icon('plus', true)}${escapeHtml(T.newConversation)}</button></div></div>
     <div class="app-content" id="content" aria-live="polite" aria-busy="true"></div>`;
   const content = root.querySelector<HTMLElement>('#content')!;
   let active = true;
@@ -33,9 +33,9 @@ export function mountHistory(app: App, root: HTMLElement): () => void {
       content.innerHTML = result.items.length === 0
         ? emptyState('conversation', T.empty.title, T.empty.description)
         : `<div class="too-card app-card-list"><div class="too-list" role="list">${result.items.map((r) => `
-          <button type="button" class="too-list__item app-row" role="listitem" data-id="${esc(r.conversationId)}"${app.conversation.conversationId === r.conversationId ? ' aria-current="true"' : ''}>
+          <button type="button" class="too-list__item app-row" role="listitem" data-id="${escapeHtml(r.conversationId)}"${app.conversation.conversationId === r.conversationId ? ' aria-current="true"' : ''}>
             <span class="too-icon-background">${icon('conversation')}</span>
-            <span style="flex:1;min-width:0;text-align:left"><span class="too-list__title app-truncate" style="display:block">${esc(r.title || TEXT.navigation.untitledConversation)}</span><span class="too-list__description">${esc(t(T.lastChange, { time: relativeTime(r.updatedAt) }))}</span></span>
+            <span style="flex:1;min-width:0;text-align:left"><span class="too-list__title app-truncate" style="display:block">${escapeHtml(r.title || TEXT.navigation.untitledConversation)}</span><span class="too-list__description">${escapeHtml(t(T.lastChange, { time: relativeTime(r.updatedAt) }))}</span></span>
             ${icon('arrow', true)}</button>`).join('')}</div></div>`;
     } catch (error) {
       if (!active) return;

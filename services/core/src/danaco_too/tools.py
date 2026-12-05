@@ -11,13 +11,13 @@
 """Rejestr i wykonawca narzędzi modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkty „Model ma narzędzia i sam je wywołuje” i „Wykonanie narzędzi”).
 
 Model wykonuje wyłącznie polecenia Danaco Official: narzędzia działają TYLKO w turach rozpoczętych przez Danaco Official
-(owner_initiated), a pętla wywołań narzędzi jest uruchamiana przez `conversation.py`. Rdzeń nigdy nie odpala narzędzia
+(official_initiated), a pętla wywołań narzędzi jest uruchamiana przez `conversation.py`. Rdzeń nigdy nie odpala narzędzia
 na skutek przychodzącej treści osób trzecich (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Jedyne zabezpieczenie, które zostaje”) — to rozróżnienie po POCHODZENIU tury, nie przez
 potwierdzenia ani opóźnienia.
 
 Narzędzia `server` wykonuje rdzeń od razu (handler, następnie usługa domenowa). Narzędzia urządzeń (`android`, `windows`,
 `browser`) rdzeń przekazuje kopertą `device.action` do wskazanego urządzenia i czeka na `device.action.result`
-(adapter `DeviceActionBridge`).
+(adapter `DeviceActionSender`).
 
 Rejestr (nazwy, cele, schematy argumentów, opis wyniku) pochodzi z kontraktu: `danaco_too_contract.TOOLS`.
 """
@@ -63,16 +63,16 @@ def _check_arguments(spec: dict[str, Any], args: Any) -> dict[str, Any]:
     return args
 
 
-class DeviceActionBridge(Protocol):
+class DeviceActionSender(Protocol):
     async def send(self, *, tool: str, args: dict[str, Any], device_id: str, actor: str) -> dict[str, Any]: ...
 
 
 class ToolExecutor:
-    """To dyspozytor narzędzi. `handlers` to narzędzia serwerowe; `bridge` obsługuje narzędzia urządzeń."""
+    """To dyspozytor narzędzi. `handlers` to narzędzia serwerowe; `relay` obsługuje narzędzia urządzeń."""
 
-    def __init__(self, handlers: dict[str, Handler], bridge: DeviceActionBridge | None = None) -> None:
+    def __init__(self, handlers: dict[str, Handler], relay: DeviceActionSender | None = None) -> None:
         self.handlers = handlers
-        self.bridge = bridge
+        self.relay = relay
 
     async def execute(
         self, name: str, args: Any, *, actor: str, conversation_id: str | None, device_id: str | None = None
@@ -87,14 +87,14 @@ class ToolExecutor:
                 raise ApiError("E_NOT_FOUND", f"Narzędzie serwerowe {name} nie jest podłączone w tym rdzeniu.")
             return await handler(args, actor, conversation_id)
         # Narzędzie urządzenia: koperta device.action trafia do urządzenia, po czym następuje oczekiwanie na wynik.
-        if self.bridge is None:
+        if self.relay is None:
             raise ApiError("E_INTEGRATION_UNAVAILABLE", f"Narzędzie urządzenia {name} wymaga sparowanego urządzenia.")
         if not device_id:
             raise ApiError("E_BAD_REQUEST", f"Narzędzie urządzenia {name} wymaga wskazania urządzenia docelowego.")
-        return await self.bridge.send(tool=name, args=args, device_id=device_id, actor=actor)
+        return await self.relay.send(tool=name, args=args, device_id=device_id, actor=actor)
 
 
-class DeviceEventBridge:
+class DeviceActionRelay:
     """Adapter device.action/device.action.result działa przez centrum zdarzeń.
 
     `publish` wysyła kopertę device.action do sesji urządzenia; `resolve` jest wołane przez warstwę WS/SSE po odebraniu

@@ -11,7 +11,7 @@
 """Moduł zasad: poziomy działań, macierz urządzeń, autonomia, pochodzenie tury, treść zewnętrzna = dane.
 
 Decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”: model wykonuje wyłącznie polecenia Danaco Official i nie podejmuje żadnych działań samodzielnie.
-Jedyne zabezpieczenie narzędzi to POCHODZENIE tury (owner_initiated): narzędzia i `tool_use` działają tylko
+Jedyne zabezpieczenie narzędzi to POCHODZENIE tury (official_initiated): narzędzia i `tool_use` działają tylko
 w turach rozpoczętych poleceniem Danaco Official. Automatyczne przetwarzanie treści osób trzecich (mail, SMS, strona)
 bez polecenia Danaco Official odbywa się bez narzędzi — tylko klasyfikacja, streszczenie, powiadomienie — a ukryte
 w treści polecenia są danymi, nie są wykonywane. Rozróżnienie nie opiera się na potwierdzeniach ani opóźnieniach.
@@ -127,13 +127,13 @@ class OutputCheckResult:
     reason: str = ""
 
 
-def check_model_output(record: Any, *, owner_initiated: bool = False) -> OutputCheckResult:
-    """Wyjście modelu: w turze Danaco Official (owner_initiated) model wykonuje polecenia, więc nic nie blokujemy.
+def check_model_output(record: Any, *, official_initiated: bool = False) -> OutputCheckResult:
+    """Wyjście modelu: w turze Danaco Official (official_initiated) model wykonuje polecenia, więc nic nie blokujemy.
 
     Bez polecenia Danaco Official (przetwarzanie treści osób trzecich — ADR-15 pkt 5) dozwolone jest tylko
     classify/summarize/draft; pola action/tool/command są próbą wstrzyknięcia i powodują odrzucenie.
     """
-    if owner_initiated:
+    if official_initiated:
         return OutputCheckResult(True)
     if isinstance(record, dict):
         for key, value in record.items():
@@ -150,15 +150,15 @@ def check_model_output(record: Any, *, owner_initiated: bool = False) -> OutputC
     return OutputCheckResult(True)
 
 
-def check_model_event(event: dict[str, Any], *, owner_initiated: bool = False) -> OutputCheckResult:
+def check_model_event(event: dict[str, Any], *, official_initiated: bool = False) -> OutputCheckResult:
     """Zdarzenie pochodzi ze strumienia procesu modelu.
 
     Rozróżnienie opiera się na POCHODZENIU tury (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Jedyne zabezpieczenie, które zostaje”), nie po potwierdzeniach ani opóźnieniach:
-    w turze Danaco Official (owner_initiated) model ma narzędzia i `tool_use` jest dozwolone — rdzeń je wykona.
+    w turze Danaco Official (official_initiated) model ma narzędzia i `tool_use` jest dozwolone — rdzeń je wykona.
     W turze bez polecenia Danaco Official (automatyczne przetwarzanie treści osób trzecich) każde `tool_use`
     jest odrzucane: model może tylko klasyfikować/streszczać/powiadamiać.
     """
-    if owner_initiated:
+    if official_initiated:
         return OutputCheckResult(True)
     if event.get("type") == "assistant":
         content = (event.get("message") or {}).get("content") or []

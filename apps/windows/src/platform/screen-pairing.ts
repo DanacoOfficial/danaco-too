@@ -14,7 +14,7 @@
 // Ekran jest zarazem kreatorem pierwszego uruchomienia: opcjonalny autostart i przybornik krawędzi (TEXT.deviceFeatures).
 import { errorDescription, type ErrorDescription } from '../../../web/src/text/errors.ts';
 import { TEXT } from '../../../web/src/text/pl.ts';
-import { esc, icon } from '../../../web/src/ui/html.ts';
+import { escapeHtml, icon } from '../../../web/src/ui/html.ts';
 import { detailsBlock } from '../../../web/src/ui/text-html.ts';
 import type { App } from '../../../web/src/ui/types.ts';
 import { cleanPairingCode, length, pairingCode, attachValidation, required } from '../../../web/src/ui/validation.ts';
@@ -49,7 +49,7 @@ export const COMPUTER_TEXT = {
 } as const;
 
 function error(b: Partial<ErrorDescription> & { title: string }): string {
-  return `<div class="too-message too-message--error" role="alert">${icon('warning')}<div><div class="too-message__title">${esc(b.title)}</div>${b.description ? `<div class="too-message__description">${esc(b.description)}</div>` : ''}${detailsBlock(b.details)}</div></div>`;
+  return `<div class="too-message too-message--error" role="alert">${icon('warning')}<div><div class="too-message__title">${escapeHtml(b.title)}</div>${b.description ? `<div class="too-message__description">${escapeHtml(b.description)}</div>` : ''}${detailsBlock(b.details)}</div></div>`;
 }
 
 export function mountPairing(app: App, root: HTMLElement, message?: string): void {
@@ -58,34 +58,34 @@ export function mountPairing(app: App, root: HTMLElement, message?: string): voi
   root.innerHTML = `
     <div class="app-pairing__column too-pairing">
       ${message ? error({ title: message }) : ''}
-      <p class="too-eyebrow">${esc(p.kicker)}</p>
-      <h1 class="app-pairing__title">${esc(k.title)} <span class="too-aurora-text">Danaco&nbsp;Too</span></h1>
+      <p class="too-eyebrow">${escapeHtml(p.kicker)}</p>
+      <h1 class="app-pairing__title">${escapeHtml(k.title)} <span class="too-aurora-text">Danaco&nbsp;Too</span></h1>
       <div class="too-card app-pairing__card">
-        <h3>${esc(p.securityTitle)}</h3>
-        <p>${esc(k.securityDescription)}</p>
+        <h3>${escapeHtml(p.securityTitle)}</h3>
+        <p>${escapeHtml(k.securityDescription)}</p>
         ${detailsBlock(k.securityDetails)}
       </div>
       <form class="too-card app-pairing__card app-form" id="form-pairing" novalidate>
-        <div class="too-field"><label for="code">${esc(p.codeLabel)}</label>
-          <input class="app-field-code" id="code" name="code" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" placeholder="${esc(p.codeHint)}" aria-describedby="code-description" required data-testid="code-pairing">
-          <span class="too-field__message" id="code-description">${esc(p.codeDescription)}</span></div>
-        <div class="too-field"><label for="name">${esc(p.nameLabel)}</label>
-          <input id="name" name="name" autocomplete="off" maxlength="60" value="${esc(k.defaultName)}" aria-describedby="name-description" required>
-          <span class="too-field__message" id="name-description">${esc(k.nameDescription)}</span></div>
+        <div class="too-field"><label for="code">${escapeHtml(p.codeLabel)}</label>
+          <input class="app-field-code" id="code" name="code" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" placeholder="${escapeHtml(p.codeHint)}" aria-describedby="code-description" required data-testid="code-pairing">
+          <span class="too-field__message" id="code-description">${escapeHtml(p.codeDescription)}</span></div>
+        <div class="too-field"><label for="name">${escapeHtml(p.nameLabel)}</label>
+          <input id="name" name="name" autocomplete="off" maxlength="60" value="${escapeHtml(k.defaultName)}" aria-describedby="name-description" required>
+          <span class="too-field__message" id="name-description">${escapeHtml(k.nameDescription)}</span></div>
         <fieldset class="app-first" id="first-launch" data-testid="first-launch">
-          <legend>${esc(PU.title)}</legend>
+          <legend>${escapeHtml(PU.title)}</legend>
           <label class="app-first__choice"><input type="checkbox" id="first-autostart" data-testid="first-autostart">
-            <span>${esc(PU.autostart)}<span class="app-first__description">${esc(PU.autostartDescription)}</span></span></label>
+            <span>${escapeHtml(PU.autostart)}<span class="app-first__description">${escapeHtml(PU.autostartDescription)}</span></span></label>
           <label class="app-first__choice"><input type="checkbox" id="first-toolbox" data-testid="first-toolbox">
-            <span>${esc(PU.toolbox)}<span class="app-first__description">${esc(PU.toolboxDescription.replace('{shortcut}', 'Ctrl+Alt+P'))}</span></span></label>
+            <span>${escapeHtml(PU.toolbox)}<span class="app-first__description">${escapeHtml(PU.toolboxDescription.replace('{shortcut}', 'Ctrl+Alt+P'))}</span></span></label>
         </fieldset>
         <div id="error-pairing" role="alert" aria-live="assertive"></div>
-        <div><button class="too-btn too-btn--main too-btn--large" type="submit" id="button-pairing" data-testid="button-pairing">${esc(p.button)}</button></div>
+        <div><button class="too-btn too-btn--main too-btn--large" type="submit" id="button-pairing" data-testid="button-pairing">${escapeHtml(p.button)}</button></div>
       </form>
       <div class="too-card app-pairing__card">
-        <h3>${icon('shield', true)} ${esc(p.codeSourceTitle)}</h3>
-        <p>${esc(p.codeSourceDescription)}</p>
-        <p>${esc(k.scopeDescription)}</p>
+        <h3>${icon('shield', true)} ${escapeHtml(p.codeSourceTitle)}</h3>
+        <p>${escapeHtml(p.codeSourceDescription)}</p>
+        <p>${escapeHtml(k.scopeDescription)}</p>
         ${detailsBlock(p.codeSourceDetails)}
       </div>
     </div>`;

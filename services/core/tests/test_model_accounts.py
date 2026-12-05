@@ -37,7 +37,7 @@ class TestGate:
         self.calls = 0
         self.closed = 0
 
-    def run(self, *, conversation_id: str, prompt: str, resume_session: str | None, owner_initiated: bool = False):
+    def run(self, *, conversation_id: str, prompt: str, resume_session: str | None, official_initiated: bool = False):
         self.calls += 1
         scenario = self.attempts.pop(0)
         test = self

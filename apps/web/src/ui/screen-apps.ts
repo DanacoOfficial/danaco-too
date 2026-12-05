@@ -10,7 +10,7 @@
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Aplikacje: wersje testowe do pobrania (Android, Windows, rozszerzenie przeglądarki) z /releases/latest.json.
 import { t, TEXT } from '../text/pl.ts';
-import { esc, icon, errorMessage, badge, emptyState, skeletonState } from './html.ts';
+import { escapeHtml, icon, errorMessage, badge, emptyState, skeletonState } from './html.ts';
 import { detailsBlock } from './text-html.ts';
 import type { App } from './types.ts';
 
@@ -46,7 +46,7 @@ export function validReleaseList(data: unknown): ReleaseFile[] {
 
 export function mountApp(_app: App, root: HTMLElement): () => void {
   root.innerHTML = `
-    <div class="too-screen-head"><h2>${esc(T.title)}</h2></div>
+    <div class="too-screen-head"><h2>${escapeHtml(T.title)}</h2></div>
     <div class="app-content" id="apps" aria-live="polite" aria-busy="true">${skeletonState()}</div>`;
   const container = root.querySelector<HTMLElement>('#apps')!;
   let active = true;
@@ -58,10 +58,10 @@ export function mountApp(_app: App, root: HTMLElement): () => void {
       if (!active) return;
       container.innerHTML = files.length === 0
         ? emptyState('start', T.empty.title, T.empty.description)
-        : `<p class="app-help">${esc(T.intro)}</p><div class="too-grid">${files.map((p) => `
-          <article class="too-card app-card-releases"><div class="app-row"><h3>${esc(p.name)}</h3>${badge('accent', p.version, true)}</div>
-            <p class="app-help">${esc(fileDescription(p))}</p>
-            <div class="app-row"><a class="too-btn too-btn--main too-btn--small" href="/releases/${encodeURIComponent(p.file)}" download>${icon('start', true)}${esc(p.size ? t(T.downloadSize, { size: formatSize(p.size) }) : T.download)}</a></div>
+        : `<p class="app-help">${escapeHtml(T.intro)}</p><div class="too-grid">${files.map((p) => `
+          <article class="too-card app-card-releases"><div class="app-row"><h3>${escapeHtml(p.name)}</h3>${badge('accent', p.version, true)}</div>
+            <p class="app-help">${escapeHtml(fileDescription(p))}</p>
+            <div class="app-row"><a class="too-btn too-btn--main too-btn--small" href="/releases/${encodeURIComponent(p.file)}" download>${icon('start', true)}${escapeHtml(p.size ? t(T.downloadSize, { size: formatSize(p.size) }) : T.download)}</a></div>
             ${detailsBlock([t(T.file, { file: p.file }), p.sha256 ? t(T.sum, { sum: p.sha256 }) : ''].filter(Boolean).join(' · '))}</article>`).join('')}</div>`;
     } catch (error) {
       if (!active) return;

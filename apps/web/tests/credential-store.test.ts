@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           apps/web/tests/access-vault.test.ts
-// Responsibility:   Implements access-vault.test.
+// Module:           apps/web/tests/credential-store.test.ts
+// Responsibility:   Implements credential-store.test.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          1.0.0
@@ -12,7 +12,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NATIVE_CONFIRMATION, type ConfirmationMethod, type Confirmation } from '../src/core/signature.ts';
-import { accessConfirmation } from '../src/ui/screen-access-vault.ts';
+import { accessConfirmation } from '../src/ui/screen-credential-store.ts';
 import { TEXT } from '../src/text/pl.ts';
 
 const identity = { deviceId: 'dev-1', privateKey: {} as CryptoKey };

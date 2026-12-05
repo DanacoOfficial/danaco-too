@@ -8,13 +8,13 @@
 // Author:           Danaco Official
 // Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
-// Ustawienia (makieta too-11): grupy w pasku bocznym — Wygląd, Autonomia, Dostępy, Urządzenia. Dostępy: screen-access-vault.ts. Teksty: TEKST.ustawienia.
+// Ustawienia (makieta too-11): grupy w pasku bocznym — Wygląd, Autonomia, Dostępy, Urządzenia. Dostępy: screen-credential-store.ts. Teksty: TEKST.ustawienia.
 import type { AutonomyList, DeviceInfo } from '@danaco-too/contract';
 import { fingerprint } from '../core/signature.ts';
 import { t, TEXT } from '../text/pl.ts';
 import { detailsBlock, errorMessageFrom, titleFromError } from './text-html.ts';
-import { mountAccesses } from './screen-access-vault.ts';
-import { relativeTime, esc, icon, badge, skeletonState } from './html.ts';
+import { mountAccesses } from './screen-credential-store.ts';
+import { relativeTime, escapeHtml, icon, badge, skeletonState } from './html.ts';
 import { setReduceMotion, setTextSize, setChoice, loadReduceMotion, loadTextSize, loadChoice, type ThemeChoice } from './theme.ts';
 import type { App } from './types.ts';
 
@@ -55,10 +55,10 @@ export function indexByKey(keyName: string, current: number, count: number): num
 export function mountSettings(app: App, root: HTMLElement, subpath = ''): () => void {
   const group = groupFromSubpath(subpath);
   root.innerHTML = `
-    <div class="too-screen-head"><h2>${esc(U.title)}</h2></div>
+    <div class="too-screen-head"><h2>${escapeHtml(U.title)}</h2></div>
     <div class="app-settings">
-      <nav class="app-settings__nav" aria-label="${esc(U.groupsAria)}">${GROUPS.map((g) =>
-        `<a class="too-side__item" href="#/settings/${g.key}"${g.key === group ? ' aria-current="page"' : ''}>${icon(g.icon)}${esc(g.name)}</a>`).join('')}</nav>
+      <nav class="app-settings__nav" aria-label="${escapeHtml(U.groupsAria)}">${GROUPS.map((g) =>
+        `<a class="too-side__item" href="#/settings/${g.key}"${g.key === group ? ' aria-current="page"' : ''}>${icon(g.icon)}${escapeHtml(g.name)}</a>`).join('')}</nav>
       <div class="app-settings__content app-content" id="group" aria-live="polite"></div>
     </div>`;
   const container = root.querySelector<HTMLElement>('#group')!;
@@ -71,16 +71,16 @@ export function mountSettings(app: App, root: HTMLElement, subpath = ''): () => 
   function renderAppearance(): void {
     const choice = loadChoice();
     container.innerHTML = `
-      <h3 class="app-settings__title">${esc(U.appearance.title)}</h3>
-      <div><div class="too-eyebrow" style="margin-bottom:8px">${esc(U.appearance.theme)}</div>
-        <div class="app-themes" role="radiogroup" aria-label="${esc(U.appearance.theme)}">${THEMES.map((m) => `
+      <h3 class="app-settings__title">${escapeHtml(U.appearance.title)}</h3>
+      <div><div class="too-eyebrow" style="margin-bottom:8px">${escapeHtml(U.appearance.theme)}</div>
+        <div class="app-themes" role="radiogroup" aria-label="${escapeHtml(U.appearance.theme)}">${THEMES.map((m) => `
           <button type="button" class="app-theme" role="radio" aria-checked="${m.choice === choice}" data-theme-choice="${m.choice}" tabindex="${m.choice === choice ? 0 : -1}">
-            <span class="app-theme__mini" style="background:${m.background}"><i style="background:${m.line};width:60%"></i><i style="background:#754DF7;width:40%;margin-left:auto"></i><i style="background:${m.line};width:70%"></i></span>${esc(m.name)}</button>`).join('')}</div></div>
+            <span class="app-theme__mini" style="background:${m.background}"><i style="background:${m.line};width:60%"></i><i style="background:#754DF7;width:40%;margin-left:auto"></i><i style="background:${m.line};width:70%"></i></span>${escapeHtml(m.name)}</button>`).join('')}</div></div>
       <div class="too-card app-card-small">
-        <div class="too-row-settings"><div class="too-row-settings__text"><div class="too-list__title">${esc(U.appearance.textSize)}</div><div class="too-list__description">${esc(U.appearance.sizeDescription)}</div></div>
-          <input class="app-slider" id="size-text" type="range" min="100" max="200" step="10" value="${loadTextSize()}" aria-label="${esc(U.appearance.textSize)}" style="width:200px"></div>
-        <div class="too-row-settings"><div class="too-row-settings__text"><div class="too-list__title">${esc(U.appearance.reduceMotion)}</div><div class="too-list__description">${esc(U.appearance.reduceMotionDescription)}</div></div>
-          <button class="too-switch" type="button" role="switch" aria-checked="${loadReduceMotion()}" aria-label="${esc(U.appearance.reduceMotion)}" data-action="motion"></button></div>
+        <div class="too-row-settings"><div class="too-row-settings__text"><div class="too-list__title">${escapeHtml(U.appearance.textSize)}</div><div class="too-list__description">${escapeHtml(U.appearance.sizeDescription)}</div></div>
+          <input class="app-slider" id="size-text" type="range" min="100" max="200" step="10" value="${loadTextSize()}" aria-label="${escapeHtml(U.appearance.textSize)}" style="width:200px"></div>
+        <div class="too-row-settings"><div class="too-row-settings__text"><div class="too-list__title">${escapeHtml(U.appearance.reduceMotion)}</div><div class="too-list__description">${escapeHtml(U.appearance.reduceMotionDescription)}</div></div>
+          <button class="too-switch" type="button" role="switch" aria-checked="${loadReduceMotion()}" aria-label="${escapeHtml(U.appearance.reduceMotion)}" data-action="motion"></button></div>
       </div>`;
   }
 
@@ -88,23 +88,23 @@ export function mountSettings(app: App, root: HTMLElement, subpath = ''): () => 
   function autonomyRow(u: { category: string; level: number; lockedMaxLevel: number; description: string }, fallback: boolean): string {
     const id = `aut-${u.category === '*' ? 'default' : u.category}`;
     return `<div class="app-category">
-      <div class="app-category__head"><label for="${esc(id)}">${esc(fallback ? U.autonomy.defaultLevel : u.category)}</label><span>${u.lockedMaxLevel === 0 ? `${icon('padlock', true)} ${esc(U.autonomy.blocked)}` : esc(u.description)}</span></div>
-      <div class="too-levels" role="group" id="${esc(id)}" aria-label="${esc(t(U.autonomy.aria, { category: fallback ? U.autonomy.defaultLevel : u.category }))}">
-        ${LEVELS.map((p) => `<button type="button" data-category="${esc(u.category)}" data-level="${p.level}" aria-pressed="${u.level === p.level}" title="${esc(p.description)}"${!full() || p.level > u.lockedMaxLevel || p.level === 3 ? ' disabled' : ''}><b>${p.level}</b>${esc(p.name)}</button>`).join('')}
+      <div class="app-category__head"><label for="${escapeHtml(id)}">${escapeHtml(fallback ? U.autonomy.defaultLevel : u.category)}</label><span>${u.lockedMaxLevel === 0 ? `${icon('padlock', true)} ${escapeHtml(U.autonomy.blocked)}` : escapeHtml(u.description)}</span></div>
+      <div class="too-levels" role="group" id="${escapeHtml(id)}" aria-label="${escapeHtml(t(U.autonomy.aria, { category: fallback ? U.autonomy.defaultLevel : u.category }))}">
+        ${LEVELS.map((p) => `<button type="button" data-category="${escapeHtml(u.category)}" data-level="${p.level}" aria-pressed="${u.level === p.level}" title="${escapeHtml(p.description)}"${!full() || p.level > u.lockedMaxLevel || p.level === 3 ? ' disabled' : ''}><b>${p.level}</b>${escapeHtml(p.name)}</button>`).join('')}
       </div></div>`;
   }
 
   async function renderAutonomy(): Promise<void> {
-    container.innerHTML = `<h3 class="app-settings__title">${esc(U.autonomy.title)}</h3>
-      <p class="app-meta">${esc(U.autonomy.description)}</p>
-      ${full() ? '' : `<div class="too-message" role="note">${icon('info')}<div><div class="too-message__title">${esc(U.autonomy.previewOnly.title)}</div><div class="too-message__description">${esc(U.autonomy.previewOnly.description)}</div></div></div>`}
+    container.innerHTML = `<h3 class="app-settings__title">${escapeHtml(U.autonomy.title)}</h3>
+      <p class="app-meta">${escapeHtml(U.autonomy.description)}</p>
+      ${full() ? '' : `<div class="too-message" role="note">${icon('info')}<div><div class="too-message__title">${escapeHtml(U.autonomy.previewOnly.title)}</div><div class="too-message__description">${escapeHtml(U.autonomy.previewOnly.description)}</div></div></div>`}
       <div id="autonomy" aria-live="polite" aria-busy="true">${skeletonState()}</div>`;
     const block = container.querySelector<HTMLElement>('#autonomy')!;
     try {
       const a: AutonomyList = await app.client.autonomy();
       if (!active || !block.isConnected) return;
       block.innerHTML = `<div class="too-card app-card-small">${autonomyRow({ category: '*', level: a.defaultLevel, lockedMaxLevel: 3, description: U.autonomy.defaultLevelDescription }, true)}${a.items.map((u) => autonomyRow(u, false)).join('')}</div>
-        <p class="app-meta" style="margin-top:8px">${esc(U.autonomy.level3)}</p>`;
+        <p class="app-meta" style="margin-top:8px">${escapeHtml(U.autonomy.level3)}</p>`;
     } catch (error) {
       if (!active || !block.isConnected) return;
       block.innerHTML = errorMessageFrom(error, U.autonomy.loadError, 'retry-autonomy');
@@ -116,16 +116,16 @@ export function mountSettings(app: App, root: HTMLElement, subpath = ''): () => 
   async function renderDevices(): Promise<void> {
     const D = U.devices;
     const level = (p: string | undefined): string => (p ? (D.levels as Record<string, string>)[p] ?? p : TEXT.general.noData);
-    container.innerHTML = `<h3 class="app-settings__title">${esc(D.title)}</h3>
+    container.innerHTML = `<h3 class="app-settings__title">${escapeHtml(D.title)}</h3>
       <div id="list-devices" aria-busy="true">${skeletonState()}</div>
-      <div class="too-card app-card-small"><div class="too-eyebrow" style="margin-bottom:8px">${esc(D.thisDevice)}</div>
-        <div class="too-row-settings"><div class="too-row-settings__text"><div class="too-list__title">${esc(D.name)}</div></div><b>${esc(app.identity?.name ?? TEXT.general.noData)}</b></div>
-        <div class="too-row-settings"><div class="too-row-settings__text"><div class="too-list__title">${esc(D.access)}</div></div><b id="level-devices">${esc(level(app.identity?.level))}</b></div>
-        <div class="too-row-settings"><div class="too-row-settings__text"><div class="too-list__title">${esc(D.fingerprint)}</div><div class="too-list__description">${esc(D.fingerprintDescription)}</div></div><b class="too-mono" id="fingerprint">…</b></div>
-        <div style="margin-top:8px"><button class="too-btn too-btn--remove too-btn--small" type="button" data-action="forget">${icon('trash', true)}${esc(D.detach)}</button></div>
-        <div class="too-glass app-dialog" id="confirmation" hidden role="alertdialog" aria-labelledby="zap-t"><h3 id="zap-t">${esc(D.detachTitle)}</h3>
-          <p>${esc(D.detachDescription)}</p>
-          <div class="app-buttons"><button class="too-btn app-remove-yes" type="button" data-action="forget-yes" style="flex:1">${esc(D.detachYes)}</button><button class="too-btn too-btn--secondary" type="button" data-action="forget-no" style="flex:1">${esc(TEXT.general.cancel)}</button></div></div></div>`;
+      <div class="too-card app-card-small"><div class="too-eyebrow" style="margin-bottom:8px">${escapeHtml(D.thisDevice)}</div>
+        <div class="too-row-settings"><div class="too-row-settings__text"><div class="too-list__title">${escapeHtml(D.name)}</div></div><b>${escapeHtml(app.identity?.name ?? TEXT.general.noData)}</b></div>
+        <div class="too-row-settings"><div class="too-row-settings__text"><div class="too-list__title">${escapeHtml(D.access)}</div></div><b id="level-devices">${escapeHtml(level(app.identity?.level))}</b></div>
+        <div class="too-row-settings"><div class="too-row-settings__text"><div class="too-list__title">${escapeHtml(D.fingerprint)}</div><div class="too-list__description">${escapeHtml(D.fingerprintDescription)}</div></div><b class="too-mono" id="fingerprint">…</b></div>
+        <div style="margin-top:8px"><button class="too-btn too-btn--remove too-btn--small" type="button" data-action="forget">${icon('trash', true)}${escapeHtml(D.detach)}</button></div>
+        <div class="too-glass app-dialog" id="confirmation" hidden role="alertdialog" aria-labelledby="zap-t"><h3 id="zap-t">${escapeHtml(D.detachTitle)}</h3>
+          <p>${escapeHtml(D.detachDescription)}</p>
+          <div class="app-buttons"><button class="too-btn app-remove-yes" type="button" data-action="forget-yes" style="flex:1">${escapeHtml(D.detachYes)}</button><button class="too-btn too-btn--secondary" type="button" data-action="forget-no" style="flex:1">${escapeHtml(TEXT.general.cancel)}</button></div></div></div>`;
     void fingerprint(app.identity?.publicKey ?? '').then((o) => { const el = container.querySelector('#fingerprint'); if (el) el.textContent = o || TEXT.general.noData; }).catch(() => undefined);
     const block = container.querySelector<HTMLElement>('#list-devices')!;
     try {
@@ -134,9 +134,9 @@ export function mountSettings(app: App, root: HTMLElement, subpath = ''): () => 
       const typeIcon = (d: DeviceInfo): string => (d.deviceType === 'android' ? 'phone' : d.deviceType === 'windows' ? 'monitor' : 'browser');
       block.innerHTML = `<div class="too-card app-card-list"><div class="too-list">${result.items.map((d) => `
         <div class="too-list__item"><span class="too-icon-background${d.deviceId === app.identity?.deviceId ? ' too-icon-background--too' : ''}">${icon(typeIcon(d))}</span>
-          <div><div class="too-list__title">${esc(d.name)}</div><div class="too-list__description">${esc(d.revokedAt ? D.revoked : t(D.recentlyActive, { time: relativeTime(d.lastSeen ?? d.createdAt) }))} · ${esc((D.levelsLowercase as Record<string, string>)[d.level] ?? d.level)}</div></div>
+          <div><div class="too-list__title">${escapeHtml(d.name)}</div><div class="too-list__description">${escapeHtml(d.revokedAt ? D.revoked : t(D.recentlyActive, { time: relativeTime(d.lastSeen ?? d.createdAt) }))} · ${escapeHtml((D.levelsLowercase as Record<string, string>)[d.level] ?? d.level)}</div></div>
           <div class="too-list__end">${d.deviceId === app.identity?.deviceId ? badge('too', D.thisBrowser) : d.revokedAt ? badge('', D.revoked) : badge('ok', D.active)}</div></div>`).join('')}</div></div>
-        <p class="app-meta">${esc(D.revocationDescription)}</p>${detailsBlock(D.revocationDetails)}`;
+        <p class="app-meta">${escapeHtml(D.revocationDescription)}</p>${detailsBlock(D.revocationDetails)}`;
     } catch (error) {
       if (!active || !block.isConnected) return;
       block.innerHTML = errorMessageFrom(error, D.loadError, 'retry-devices');

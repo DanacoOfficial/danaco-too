@@ -136,7 +136,7 @@ def gate_with_tool() -> CodeCliModelGate:
 class TestOwnerTurn(unittest.IsolatedAsyncioTestCase):
     async def test_in_owner_turn_tools_are_allowed_and_tool_use_passed(self) -> None:
         events = [z async for z in gate_with_tool().run(
-            conversation_id="c1", prompt="wyślij", resume_session=None, owner_initiated=True)]  # fmt: skip
+            conversation_id="c1", prompt="wyślij", resume_session=None, official_initiated=True)]  # fmt: skip
         init = next(z for z in events if z.kind == "init")
         self.assertEqual(init.data["tools"], ["mail.send"])  # Decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”: lista narzędzi w turze Danaco Official.
         calls = [z for z in events if z.kind == "tool_use"]

@@ -305,13 +305,13 @@ def _action_result(connection: _Connection, raw: dict[str, Any]) -> None:
     """Odbiera device.action.result i rozwiązuje oczekujące działanie w moście (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Wykonanie narzędzi”)."""
     device = connection.device
     assert device is not None
-    if connection.s.bridge is None:
+    if connection.s.relay is None:
         raise ApiError("E_INTEGRATION_UNAVAILABLE", "Most działań urządzeń nie jest podłączony.")
     payload = raw.get("payload")
     if not isinstance(payload, dict) or not payload.get("actionId"):
         raise ApiError("E_BAD_REQUEST", "device.action.result wymaga payload z actionId.")
     # Wynik przyjmujemy tylko od urządzenia, do którego działanie wysłano (brak podrobienia cudzego actionId).
-    connection.s.bridge.resolve(payload, device_id=device.id)
+    connection.s.relay.resolve(payload, device_id=device.id)
 
 
 async def _time_loop(connection: _Connection) -> str:

@@ -2,8 +2,8 @@
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
-<!-- Module:           docs/architecture/access-vault.md -->
-<!-- Responsibility:   Documents access-vault.md. -->
+<!-- Module:           docs/architecture/credential-store.md -->
+<!-- Responsibility:   Documents credential-store.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          1.0.0 -->

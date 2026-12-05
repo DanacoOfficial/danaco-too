@@ -16,7 +16,7 @@ import {
   aliasSsh, cleanPairingCode, length, password, host, privateKey, pairingCode, numberFromRange, accountName, port, check, required,
 } from '../src/ui/validation.ts';
 import { DURATION, EASING, appearance, reducedMotion, signalError, screenEntry } from '../src/ui/motion.ts';
-import { rulesAccess } from '../src/ui/screen-access-vault.ts';
+import { rulesAccess } from '../src/ui/screen-credential-store.ts';
 
 const W = TEXT.validation;
 

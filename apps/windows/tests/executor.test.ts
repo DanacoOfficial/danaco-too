@@ -9,10 +9,10 @@
 // Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 import { afterEach, describe, expect, it } from 'vitest';
-import { setBridge } from '../src/lib/bridge';
+import { setTauriCall } from '../src/lib/tauri-call';
 import { isWindowsTool, executeTool } from '../src/lib/executor';
 
-afterEach(() => setBridge(null));
+afterEach(() => setTauriCall(null));
 
 describe('wykonawca narzędzi urządzenia Windows', () => {
   it('rozpoznaje narzędzia Windows po nazwie i po obszarze przed kropką', () => {
@@ -25,7 +25,7 @@ describe('wykonawca narzędzi urządzenia Windows', () => {
 
   it('wywołuje polecenie natywne device_execute i zwraca wynik jako ok', async () => {
     const calls: { command: string; args?: Record<string, unknown> }[] = [];
-    setBridge(async (command, args) => {
+    setTauriCall(async (command, args) => {
       calls.push({ command, args });
       return { started: true } as never;
     });
@@ -36,7 +36,7 @@ describe('wykonawca narzędzi urządzenia Windows', () => {
 
   it('nieznane narzędzie kończy się błędem bez wołania Rust', async () => {
     let called = 0;
-    setBridge(async () => { called++; return null as never; });
+    setTauriCall(async () => { called++; return null as never; });
     const w = await executeTool('mail.send', {});
     expect(w.ok).toBe(false);
     expect(w.error).toContain('mail.send');
@@ -44,7 +44,7 @@ describe('wykonawca narzędzi urządzenia Windows', () => {
   });
 
   it('błąd z Rust sprowadza się do ok=false z opisem', async () => {
-    setBridge(async () => { throw new Error('program nieznaleziony'); });
+    setTauriCall(async () => { throw new Error('program nieznaleziony'); });
     const w = await executeTool('app.launch', { program: 'none' });
     expect(w.ok).toBe(false);
     expect(w.error).toContain('program nieznaleziony');
@@ -52,7 +52,7 @@ describe('wykonawca narzędzi urządzenia Windows', () => {
 
   it('brak argumentów przekazuje pusty obiekt', async () => {
     let passed: unknown;
-    setBridge(async (_p, a) => { passed = a; return null as never; });
+    setTauriCall(async (_p, a) => { passed = a; return null as never; });
     await executeTool('app.launch', undefined);
     expect(passed).toEqual({ tool: 'app.launch', args: {} });
   });

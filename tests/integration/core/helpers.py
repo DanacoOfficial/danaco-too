@@ -135,7 +135,7 @@ class SwitchableGate:
         self.scenario = scenario
         self.prompts: list[str] = []
 
-    def run(self, *, conversation_id: str, prompt: str, resume_session: str | None, owner_initiated: bool = False) -> AsyncIterator[ModelEvent]:
+    def run(self, *, conversation_id: str, prompt: str, resume_session: str | None, official_initiated: bool = False) -> AsyncIterator[ModelEvent]:
         self.prompts.append(prompt)
         line = [sys.executable, str(MODEL_MOCK), "--name", self.scenario]
         return CodeCliModelGate(self.config, command=line).run(

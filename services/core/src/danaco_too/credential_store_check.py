@@ -2,8 +2,8 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           services/core/src/danaco_too/access_vault_check.py
-# Responsibility:   Implements access_vault_check.
+# Module:           services/core/src/danaco_too/credential_store_check.py
+# Responsibility:   Implements credential_store_check.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0

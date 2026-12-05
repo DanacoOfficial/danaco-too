@@ -20,7 +20,7 @@ const applyTheme = (): void => document.documentElement.setAttribute('data-theme
 applyTheme();
 window.addEventListener('storage', applyTheme);
 import { el } from './lib/dom';
-import { call } from './lib/bridge';
+import { call } from './lib/tauri-call';
 import { edgeLabel, EDGES, hideDelay, type Edge, type ToolboxState, type ToolboxMode } from './lib/toolbox';
 
 const P = TEXT.deviceFeatures.toolbox;

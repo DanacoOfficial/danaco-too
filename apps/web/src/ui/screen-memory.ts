@@ -12,7 +12,7 @@
 // API rdzenia: GET /api/memory/search, GET /api/memory/review, POST /api/memory, PUT/DELETE /api/memory/{id}, POST /api/audit/{id}/undo.
 import type { MemoryItem, MemoryKind } from '@danaco-too/contract';
 import { form, t, TEXT } from '../text/pl.ts';
-import { relativeTime, esc, icon, badge, emptyState, skeletonState, type BadgeKind } from './html.ts';
+import { relativeTime, escapeHtml, icon, badge, emptyState, skeletonState, type BadgeKind } from './html.ts';
 import { errorMessageFrom, titleFromError } from './text-html.ts';
 import { length, check, setError, required } from './validation.ts';
 import { generationCounter } from './screen-messages.ts';
@@ -48,24 +48,24 @@ export function entryTitle(text: string): string {
 
 function entryCard(w: MemoryItem, selected: boolean, hit: boolean): string {
   const r = KINDS.find((x) => x.kind === w.kind);
-  return `<button type="button" class="app-entry${hit ? ' app-entry--hit' : ''}" data-entry="${esc(w.id)}"${selected ? ' aria-current="true"' : ''}>
-    <span class="app-entry__head"><span class="app-entry__title">${esc(entryTitle(w.text))}</span>${badge(r?.badge ?? '', r?.name ?? w.kind, true)}</span>
-    <span class="app-entry__description">${esc(sourceName(w.source))} · ${esc(relativeTime(w.createdAt))}${typeof w.distance === 'number' ? ` · ${esc(t(T.match, { n: (Math.max(0, 1 - w.distance) * 100).toFixed(0) }))}` : ''}</span></button>`;
+  return `<button type="button" class="app-entry${hit ? ' app-entry--hit' : ''}" data-entry="${escapeHtml(w.id)}"${selected ? ' aria-current="true"' : ''}>
+    <span class="app-entry__head"><span class="app-entry__title">${escapeHtml(entryTitle(w.text))}</span>${badge(r?.badge ?? '', r?.name ?? w.kind, true)}</span>
+    <span class="app-entry__description">${escapeHtml(sourceName(w.source))} · ${escapeHtml(relativeTime(w.createdAt))}${typeof w.distance === 'number' ? ` · ${escapeHtml(t(T.match, { n: (Math.max(0, 1 - w.distance) * 100).toFixed(0) }))}` : ''}</span></button>`;
 }
 
 export function mountMemory(app: App, root: HTMLElement): () => void {
   root.innerHTML = `
-    <div class="too-screen-head"><h2>${esc(T.title)}</h2><div class="too-screen-head__end">
-      <button class="too-btn too-btn--main too-btn--small" type="button" data-action="add">${icon('plus', true)}${esc(T.add)}</button></div></div>
+    <div class="too-screen-head"><h2>${escapeHtml(T.title)}</h2><div class="too-screen-head__end">
+      <button class="too-btn too-btn--main too-btn--small" type="button" data-action="add">${icon('plus', true)}${escapeHtml(T.add)}</button></div></div>
     <div class="app-content app-content--two" id="layout" data-view="list">
       <div class="app-list-column">
-        <div class="app-search">${icon('search', true)}<input id="search" type="search" aria-label="${esc(T.searchAria)}" placeholder="${esc(T.searchHint)}" autocomplete="off"><span class="too-kbd" aria-hidden="true">${esc(T.shortcut)}</span></div>
-        <div class="too-tabs" role="group" aria-label="${esc(T.kindAria)}">
-          <button type="button" data-kind="all" aria-pressed="true">${esc(T.all)}</button>
-          ${KINDS.map((r) => `<button type="button" data-kind="${r.kind}" aria-pressed="false">${esc(r.name)}</button>`).join('')}</div>
+        <div class="app-search">${icon('search', true)}<input id="search" type="search" aria-label="${escapeHtml(T.searchAria)}" placeholder="${escapeHtml(T.searchHint)}" autocomplete="off"><span class="too-kbd" aria-hidden="true">${escapeHtml(T.shortcut)}</span></div>
+        <div class="too-tabs" role="group" aria-label="${escapeHtml(T.kindAria)}">
+          <button type="button" data-kind="all" aria-pressed="true">${escapeHtml(T.all)}</button>
+          ${KINDS.map((r) => `<button type="button" data-kind="${r.kind}" aria-pressed="false">${escapeHtml(r.name)}</button>`).join('')}</div>
         <div id="list" class="app-stack" aria-live="polite" aria-busy="true"></div>
       </div>
-      <section class="app-detail" id="detail" aria-label="${esc(T.content)}"></section>
+      <section class="app-detail" id="detail" aria-label="${escapeHtml(T.content)}"></section>
     </div>
     <div id="undo-place"></div>`;
   const layout = root.querySelector<HTMLElement>('#layout')!;
@@ -98,7 +98,7 @@ export function mountMemory(app: App, root: HTMLElement): () => void {
         ? emptyState('search', T.noHits.title, T.noHits.description)
         : emptyState('memory', T.start.title, T.start.description);
     } else {
-      list.innerHTML = `<div class="app-meta">${esc(mode === 'search' ? `${visible.length} ${form(visible.length, T.hits)}` : T.toReview)}</div>${visible.map((w) => entryCard(w, w.id === selectedId, mode === 'search')).join('')}`;
+      list.innerHTML = `<div class="app-meta">${escapeHtml(mode === 'search' ? `${visible.length} ${form(visible.length, T.hits)}` : T.toReview)}</div>${visible.map((w) => entryCard(w, w.id === selectedId, mode === 'search')).join('')}`;
     }
     list.setAttribute('aria-busy', 'false');
   }
@@ -107,11 +107,11 @@ export function mountMemory(app: App, root: HTMLElement): () => void {
     layout.dataset['view'] = selectedId || next ? 'detail' : 'list';
     if (next) {
       detail.innerHTML = `
-        <button class="too-btn too-btn--quiet too-btn--small app-back" type="button" data-action="back">${icon('arrow', true)}${esc(TEXT.general.back)}</button>
-        <h3 class="app-detail__title">${esc(T.newEntry)}</h3>
-        <div class="too-field"><label for="content-new">${esc(T.content)}</label><textarea id="content-new" rows="5" maxlength="2000" placeholder="${esc(T.contentHint)}"></textarea></div>
-        <div><div class="too-eyebrow" style="margin-bottom:8px">${esc(T.kind)}</div>${kindSegment('short_term')}</div>
-        <div class="app-buttons"><button class="too-btn too-btn--main" type="button" data-action="save-new">${esc(T.saveEntry)}</button><button class="too-btn too-btn--secondary" type="button" data-action="back">${esc(TEXT.general.cancel)}</button></div>`;
+        <button class="too-btn too-btn--quiet too-btn--small app-back" type="button" data-action="back">${icon('arrow', true)}${escapeHtml(TEXT.general.back)}</button>
+        <h3 class="app-detail__title">${escapeHtml(T.newEntry)}</h3>
+        <div class="too-field"><label for="content-new">${escapeHtml(T.content)}</label><textarea id="content-new" rows="5" maxlength="2000" placeholder="${escapeHtml(T.contentHint)}"></textarea></div>
+        <div><div class="too-eyebrow" style="margin-bottom:8px">${escapeHtml(T.kind)}</div>${kindSegment('short_term')}</div>
+        <div class="app-buttons"><button class="too-btn too-btn--main" type="button" data-action="save-new">${escapeHtml(T.saveEntry)}</button><button class="too-btn too-btn--secondary" type="button" data-action="back">${escapeHtml(TEXT.general.cancel)}</button></div>`;
       return;
     }
     const w = selected();
@@ -121,20 +121,20 @@ export function mountMemory(app: App, root: HTMLElement): () => void {
     }
     const r = KINDS.find((x) => x.kind === w.kind);
     detail.innerHTML = `
-      <button class="too-btn too-btn--quiet too-btn--small app-back" type="button" data-action="back">${icon('arrow', true)}${esc(TEXT.general.back)}</button>
-      <div class="app-row">${badge(r?.badge ?? '', r?.name ?? w.kind, true)}<span class="app-meta">${esc(r?.description ?? '')}</span></div>
-      <div class="too-field"><label for="content">${esc(T.content)}</label><textarea id="content" rows="5" maxlength="2000">${esc(w.text)}</textarea></div>
-      <div class="app-fields"><div class="app-field"><span>${esc(T.fieldSource)}</span><b>${esc(sourceName(w.source))}</b></div><div class="app-field"><span>${esc(T.fieldSaved)}</span><b>${esc(relativeTime(w.createdAt))}</b></div>
-        <div class="app-field"><span>${esc(T.fieldConfidence)}</span><b class="too-num">${Math.round(w.confidence * 100)} %</b></div><div class="app-field"><span>${esc(T.fieldIdentifier)}</span><b class="too-mono app-truncate">${esc(w.id.slice(0, 8))}</b></div></div>
-      <div><div class="too-eyebrow" style="margin-bottom:8px">${esc(T.kind)}</div>${kindSegment(w.kind)}</div>
-      <div class="app-buttons"><button class="too-btn too-btn--main" type="button" data-action="save" style="flex:1">${esc(T.saveChanges)}</button>
-        <button class="too-btn too-btn--remove" type="button" data-action="remove">${icon('trash', true)}${esc(TEXT.general.remove)}</button></div>
+      <button class="too-btn too-btn--quiet too-btn--small app-back" type="button" data-action="back">${icon('arrow', true)}${escapeHtml(TEXT.general.back)}</button>
+      <div class="app-row">${badge(r?.badge ?? '', r?.name ?? w.kind, true)}<span class="app-meta">${escapeHtml(r?.description ?? '')}</span></div>
+      <div class="too-field"><label for="content">${escapeHtml(T.content)}</label><textarea id="content" rows="5" maxlength="2000">${escapeHtml(w.text)}</textarea></div>
+      <div class="app-fields"><div class="app-field"><span>${escapeHtml(T.fieldSource)}</span><b>${escapeHtml(sourceName(w.source))}</b></div><div class="app-field"><span>${escapeHtml(T.fieldSaved)}</span><b>${escapeHtml(relativeTime(w.createdAt))}</b></div>
+        <div class="app-field"><span>${escapeHtml(T.fieldConfidence)}</span><b class="too-num">${Math.round(w.confidence * 100)} %</b></div><div class="app-field"><span>${escapeHtml(T.fieldIdentifier)}</span><b class="too-mono app-truncate">${escapeHtml(w.id.slice(0, 8))}</b></div></div>
+      <div><div class="too-eyebrow" style="margin-bottom:8px">${escapeHtml(T.kind)}</div>${kindSegment(w.kind)}</div>
+      <div class="app-buttons"><button class="too-btn too-btn--main" type="button" data-action="save" style="flex:1">${escapeHtml(T.saveChanges)}</button>
+        <button class="too-btn too-btn--remove" type="button" data-action="remove">${icon('trash', true)}${escapeHtml(TEXT.general.remove)}</button></div>
       <div id="dialog-place"></div>`;
   }
 
   function kindSegment(current: MemoryKind): string {
-    return `<div class="too-segment" role="group" aria-label="${esc(T.kindAria)}" id="segment-kind" style="display:flex">${KINDS.map((r) =>
-      `<button type="button" data-entry-kind="${r.kind}" aria-pressed="${r.kind === current}" style="flex:1">${esc(r.name)}</button>`).join('')}</div>`;
+    return `<div class="too-segment" role="group" aria-label="${escapeHtml(T.kindAria)}" id="segment-kind" style="display:flex">${KINDS.map((r) =>
+      `<button type="button" data-entry-kind="${r.kind}" aria-pressed="${r.kind === current}" style="flex:1">${escapeHtml(r.name)}</button>`).join('')}</div>`;
   }
 
   function showError(error: unknown, fallback: string): void {
@@ -184,7 +184,7 @@ export function mountMemory(app: App, root: HTMLElement): () => void {
     let remaining = LIMIT_UNDO_S;
     window.clearInterval(undoCounter);
     const renderToast = (): void => {
-      undoSlot.innerHTML = `<div class="app-toast-undo too-toast too-glass" role="status">${icon('trash')}<span style="flex:1;font-size:13.5px">${esc(T.removed)}</span><button class="too-btn too-btn--quiet too-btn--small" type="button" data-undo-removal="${undoAuditId}" data-entry-id="${esc(id)}">${esc(t(T.undoCounter, { n: remaining }))}</button></div>`;
+      undoSlot.innerHTML = `<div class="app-toast-undo too-toast too-glass" role="status">${icon('trash')}<span style="flex:1;font-size:13.5px">${escapeHtml(T.removed)}</span><button class="too-btn too-btn--quiet too-btn--small" type="button" data-undo-removal="${undoAuditId}" data-entry-id="${escapeHtml(id)}">${escapeHtml(t(T.undoCounter, { n: remaining }))}</button></div>`;
     };
     renderToast();
     undoCounter = window.setInterval(() => {
@@ -255,7 +255,7 @@ export function mountMemory(app: App, root: HTMLElement): () => void {
       }
       case 'remove': {
         const slot = root.querySelector<HTMLElement>('#dialog-place');
-        if (slot) slot.innerHTML = `<div class="app-dialog too-glass" role="alertdialog" aria-labelledby="dialog-title"><h3 id="dialog-title">${esc(T.removeTitle)}</h3><p>${esc(t(T.removeDescription, { n: LIMIT_UNDO_S }))}</p><div class="app-buttons"><button class="too-btn app-remove-yes" type="button" data-action="remove-yes" style="flex:1">${esc(TEXT.general.remove)}</button><button class="too-btn too-btn--secondary" type="button" data-action="remove-no" style="flex:1">${esc(TEXT.general.cancel)}</button></div></div>`;
+        if (slot) slot.innerHTML = `<div class="app-dialog too-glass" role="alertdialog" aria-labelledby="dialog-title"><h3 id="dialog-title">${escapeHtml(T.removeTitle)}</h3><p>${escapeHtml(t(T.removeDescription, { n: LIMIT_UNDO_S }))}</p><div class="app-buttons"><button class="too-btn app-remove-yes" type="button" data-action="remove-yes" style="flex:1">${escapeHtml(TEXT.general.remove)}</button><button class="too-btn too-btn--secondary" type="button" data-action="remove-no" style="flex:1">${escapeHtml(TEXT.general.cancel)}</button></div></div>`;
         break;
       }
       case 'remove-no': { const m = root.querySelector<HTMLElement>('#dialog-place'); if (m) m.innerHTML = ''; break; }

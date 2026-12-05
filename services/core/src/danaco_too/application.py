@@ -23,7 +23,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from . import access_vault_api, api, ws
+from . import api, credential_store_api, ws
 from .body_limit import BODY_LIMIT_B, BodyLimit
 from .config import Config, load_config
 from .errors import ApiError
@@ -94,7 +94,7 @@ def create_app(configuration: Config | None = None, service_factory: ServiceFact
             Route("/api/health", health, methods=["GET"]),
             *api.routes(),
             *integrations_api.routes(),
-            *access_vault_api.routes(),  # Pozycja „Dostępy” oznacza magazyn poświadczeń.
+            *credential_store_api.routes(),  # Pozycja „Dostępy” oznacza magazyn poświadczeń.
             *ws.routes(),
         ],
         lifespan=lifespan,

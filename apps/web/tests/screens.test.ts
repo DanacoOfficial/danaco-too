@@ -12,7 +12,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { AuditEntry, AutonomyList, ContextSnapshot, MailMessageInfo, MemoryItem } from '@danaco-too/contract';
-import { checkMessage, scopeDescription, buildBody } from '../src/ui/screen-access-vault.ts';
+import { checkMessage, scopeDescription, buildBody } from '../src/ui/screen-credential-store.ts';
 import { logCsv, isError, filterItems, activityDescription } from '../src/ui/screen-logs.ts';
 import { filterEntries, kindName, entryTitle } from '../src/ui/screen-memory.ts';
 import { unread, deadlines, contextSentence } from '../src/ui/screen-context.ts';
@@ -44,7 +44,7 @@ test('formularz dostępu: serwer sudo ma server = nazwa i opcjonalny alias SSH; 
   assert.deepEqual(buildBody('session_password', { name: 'sesja-1', password: 'p' }).body, { kind: 'session_password', name: 'sesja-1', secret: { password: 'p' } });
 });
 
-test('komunikaty sprawdzenia dostępu zgodne z tabelą docs/architecture/access-vault.md', () => {
+test('komunikaty sprawdzenia dostępu zgodne z tabelą docs/architecture/credential-store.md', () => {
   const k = (mode: string, ok = true, reason?: string) => checkMessage({ id: 'i', ok, mode, reason, checkedAt: 't' });
   assert.equal(k('jmap').text, 'Działa: logowanie do poczty.');
   assert.equal(k('ssh').text, 'Działa: połączenie SSH.');

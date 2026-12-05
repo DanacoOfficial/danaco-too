@@ -19,8 +19,8 @@ from datetime import UTC, datetime
 from typing import Any
 
 from danaco_too import executor
-from danaco_too.access_vault import AccessRead
 from danaco_too.config import load_config
+from danaco_too.credential_store import AccessRead
 from danaco_too.errors import ApiError
 from danaco_too.executor import (
     Executor,
