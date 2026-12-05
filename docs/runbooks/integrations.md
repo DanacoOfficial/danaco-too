@@ -18,7 +18,7 @@ Moduł `danaco_too.integrations` w `services/core` oraz worker `danaco_too_worke
 |---|---|---|
 | `DANACO_TOO_JMAP_URL` | adres Stalwart JMAP | `http://127.0.0.1:2580` |
 | `DANACO_TOO_MAIL_MAILBOXES` | lista JSON skrzynek | `["dnaharnowicz","dnaharnowicz-com","dnaharnowicz-nah"]` |
-| `DANACO_TOO_MAIL_PASSWORD_<MAILBOX>` | hasło aplikacji skrzynki (nazwa wielkimi literami, `-` → `_`) | wspólne `DANACO_TOO_MAIL_PASSWORD` |
+| `DANACO_TOO_MAIL_PASSWORD_<MAILBOX>` | hasło aplikacji skrzynki (nazwa wielkimi literami, `-` i `_`) | wspólne `DANACO_TOO_MAIL_PASSWORD` |
 | `DANACO_TOO_MAIL_USER_<MAILBOX>` | konto JMAP | nazwa skrzynki |
 | `DANACO_TOO_MAIL_ENV_FILE` | plik `mail.env` w formacie `EnvironmentFile` | — |
 | `DANACO_TOO_CALDAV_URL`, `_USER`, `_PASSWORD` | kalendarz CalDAV (kolekcja) | pusto = kalendarz wyłączony |
@@ -35,7 +35,7 @@ bez modelu działają reguły i szablony.
   (pola `tool`, `action` i tym podobne = odrzucenie jako `injection_suspected`); proces modelu nie ma narzędzi.
 - Model nie działa samodzielnie (ADR-15, migracja 014): poziom i górna granica autonomii wynoszą 0 w każdej kategorii, a próba ich podniesienia kończy się odpowiedzią 403 (`E_FORBIDDEN`). Każdy szkic odpowiedzi czeka na zatwierdzenie właściciela (`jobs.state = pending_approval`, `/api/queue/{id}/approve`), także w kategoriach klientów i spraw prawnych, finansów, zobowiązań, kodów i haseł, spamu oraz nadawcy nieznanego; samoczynnej wysyłki nie ma.
 - Wiadomość z kodem jednorazowym nie ma zapisanej treści. Model nie może poluzować kategorii ścisłej z reguł.
-- Przy wysyłce zasady są sprawdzane ponownie (blokada w międzyczasie → szkic `blocked`, wpis audytu `blocked:policy`).
+- Przy wysyłce zasady są sprawdzane ponownie (blokada w międzyczasie, następnie szkic `blocked`, wpis audytu `blocked:policy`).
 
 ## Trasy (kontrakt `contracts/schemas/contract.json`)
 

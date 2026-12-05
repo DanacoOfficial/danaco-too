@@ -37,7 +37,7 @@ Logowanie = parowanie kodem jednorazowym (10 znaków, 10 minut) wystawionym prze
 zapisuje go razem z `deviceId`, nazwą i poziomem jako jedno poświadczenie ogólne **„Danaco Too/urzadzenie”** w Menedżerze
 poświadczeń Windows (`CredWriteW`, trwałość lokalna, tylko konto użytkownika). Klucz prywatny nie trafia do JavaScriptu:
 interfejs dostaje uchwyt, a podpis wykonuje polecenie `sign_text`, które przyjmuje wyłącznie teksty protokołu
-(`DANACO-TOO-V1` żądanie, `DANACO-TOO-WS-V1` wyzwanie, `DANACO-TOO-CONFIRM-V1` potwierdzenie). Ustawienia → Urządzenia →
+(`DANACO-TOO-V1` żądanie, `DANACO-TOO-WS-V1` wyzwanie, `DANACO-TOO-CONFIRM-V1` potwierdzenie). Ustawienia > Urządzenia >
 „Usuń” kasuje poświadczenie (wylogowanie lokalne); odwołanie po stronie rdzenia: `admin revoke`.
 
 ## Kanał zdarzeń

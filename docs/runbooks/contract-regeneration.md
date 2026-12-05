@@ -14,7 +14,7 @@ Wytwory generatorów nigdy nie są edytowane ręcznie (decyzja „Kontrakt: jedn
 
 ## Kontrakt
 
-1. Zmień `contracts/schemas/contract.json` (jedyne źródło). Zmiana dodająca → podnieś MINOR w `contractVersion`; łamiąca → MAJOR z okresem przejściowym.
+1. Zmień `contracts/schemas/contract.json` (jedyne źródło). Zmiana dodająca, następnie podnieś MINOR w `contractVersion`; łamiąca, następnie MAJOR z okresem przejściowym.
 2. Uruchom generator (Node ≥ 26, bez zależności):
 
    ```bash

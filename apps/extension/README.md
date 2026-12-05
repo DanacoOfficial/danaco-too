@@ -10,7 +10,7 @@
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # apps/extension — rozszerzenie przeglądarki Danaco Too
 
-Manifest V3 z jednego źródła dla **Chromium** (Chrome, Edge: `side_panel`, service worker) i **Firefoksa** (`sidebar_action`, skrypt tła, `gecko.id` `too@danaco-group.pl`). Rdzeń: `https://too.danaco-group.pl`.
+Manifest w wersji 3 z jednego źródła dla **Chromium** (Chrome, Edge: `side_panel`, service worker) i **Firefoksa** (`sidebar_action`, skrypt tła, `gecko.id` `too@danaco-group.pl`). Rdzeń: `https://too.danaco-group.pl`.
 
 ## Funkcje
 
@@ -69,7 +69,7 @@ Zrzuty E2E: `out/screenshots/{chromium,firefox}-*.png`. Kompilacja `--e2e` (adre
 
 ## Instalacja ręczna
 
-Chrome/Edge: `chrome://extensions` → Tryb dewelopera → Załaduj rozpakowane → katalog z rozpakowanym `danaco-too-chromium-<version>.zip`. Firefox: `about:debugging` → Ten Firefox → Załaduj tymczasowy dodatek → ZIP (trwała instalacja wymaga podpisu AMO).
+Chrome/Edge: `chrome://extensions` > Tryb dewelopera > Załaduj rozpakowane > katalog z rozpakowanym `danaco-too-chromium-<version>.zip`. Firefox: `about:debugging` > Ten Firefox > Załaduj tymczasowy dodatek > ZIP (trwała instalacja wymaga podpisu AMO).
 
 ## Ograniczenia
 

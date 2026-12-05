@@ -20,7 +20,7 @@ składa demona: obsługi domyślne (`retention.run`) + obsługi integracji (`dan
 |---|---|
 | `ExecStart` | `<venv>/bin/python -m danaco_too_worker` (to samo co `danaco-too-worker`) |
 | `EnvironmentFile` | `environment.env` (`DANACO_TOO_PG_*`, `DANACO_TOO_*`) oraz `mail.env` (hasła aplikacji skrzynek JMAP) — wartości sekretów tylko tam |
-| Zatrzymanie | `SIGTERM`/`SIGINT` → worker nie pobiera nowych zadań i czeka na bieżące najwyżej 30 s; niedokończone zadanie jest przerywane i zwalniane przez `fail` (ponowienie, `last_error='interrupted'`), planista jest anulowany od razu, pula zamykana, kod wyjścia `0` |
+| Zatrzymanie | `SIGTERM`/`SIGINT`, następnie worker nie pobiera nowych zadań i czeka na bieżące najwyżej 30 s; niedokończone zadanie jest przerywane i zwalniane przez `fail` (ponowienie, `last_error='interrupted'`), planista jest anulowany od razu, pula zamykana, kod wyjścia `0` |
 | `TimeoutStopSec` | ≥ 40 s (30 s czekania na zadanie + zamknięcie puli); jednostki są w `danaco-config`, poza tym repozytorium |
 | Kody wyjścia | `0` zatrzymanie łagodne · `1` brak konfiguracji bazy albo awaria zadania roboczego (worker/planista zakończył się sam, na przykład po utracie połączenia z bazą) · inne = awaria (`Restart=on-failure`) |
 | Dziennik | JSON na stdout (`danaco_too.log`), bez treści wiadomości i bez sekretów |

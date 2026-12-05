@@ -18,7 +18,7 @@ Rozmowa głosowa z celem mediany ≤ 1,9 s do pierwszego dźwięku. Klucze usłu
 
 ## Decyzja
 
-Klient wysyła audio do rdzenia, rdzeń przekazuje je do usługi mowy Google i odbiera syntezę. Klucz usługi mowy tylko na serwerze (`/etc/danaco/secrets/danaco-too/`). STT: strumień gRPC z wynikami częściowymi; TTS: jedno zapytanie na zdanie. Przerwanie (barge-in): VAD klienta → `voice.interrupt` → rdzeń zamyka żądania modelu i TTS. Słowo aktywujące wyłącznie lokalnie. Zapas lokalny: syntezator i rozpoznawanie systemowe.
+Klient wysyła audio do rdzenia, rdzeń przekazuje je do usługi mowy Google i odbiera syntezę. Klucz usługi mowy tylko na serwerze (`/etc/danaco/secrets/danaco-too/`). STT: strumień gRPC z wynikami częściowymi; TTS: jedno zapytanie na zdanie. Przerwanie (barge-in): VAD klienta, następnie `voice.interrupt`, następnie rdzeń zamyka żądania modelu i TTS. Słowo aktywujące wyłącznie lokalnie. Zapas lokalny: syntezator i rozpoznawanie systemowe.
 
 ## Skutki
 

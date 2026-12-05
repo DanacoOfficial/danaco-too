@@ -20,7 +20,7 @@ Własna tożsamość Too:
 
 | Element | Nexus | Too |
 |---|---|---|
-| Gradient marki | Aurora — morela → róż → iris → niebo (ciepły) | **Zorza Too** — iris `#8A72FE` → niebo `#3BA7FF` → laguna `#2EE6C8` (chłodny) |
+| Gradient marki | Aurora — morela, następnie róż, następnie iris, następnie niebo (ciepły) | **Zorza Too** — iris `#8A72FE`, następnie niebo `#3BA7FF`, następnie laguna `#2EE6C8` (chłodny) |
 | Kolor sygnatury | iris | **laguna** — słuchanie, głos, aktywny asystent (`--too-too`) |
 | Znak | łuk w gradientowym kaflu, „Nexus.” | ciemny szklany kafel ze świecącym pierścieniem „o.” |
 
@@ -42,7 +42,7 @@ Pole ochronne = 2 × średnica kropki. Minimalny rozmiar sygnetu 16 px. Napis w 
 
 ## 3. Tokeny
 
-Źródło: `contracts/schemas/design-tokens.json` (DTCG; `$value` = jasny, `$extensions.too.mode.dark` = ciemny). Generator `tools/generate-tokens.mjs` emituje `packages/typescript/design-tokens/dist/too.css` (prefiks `--too-*`) i `packages/kotlin/design-tokens/Theme.kt`. Nowe w generatorze: gradienty (`--too-g-*`, `TooGradient`), szkło i rozmycia (`--too-glass`, `--too-blur-*`), krój nagłówków (`--too-font-heading`, `--too-ff-*`), kolory z alfą w Kotlinie (`#RRGGBBAA` → `Color(0xAARRGGBB)`). Nazwy ról sprzed zmiany zostały zachowane, więc klienci (`apps/windows`, `apps/extension`) nie wymagają zmian w kodzie.
+Źródło: `contracts/schemas/design-tokens.json` (DTCG; `$value` = jasny, `$extensions.too.mode.dark` = ciemny). Generator `tools/generate-tokens.mjs` emituje `packages/typescript/design-tokens/dist/too.css` (prefiks `--too-*`) i `packages/kotlin/design-tokens/Theme.kt`. Nowe w generatorze: gradienty (`--too-g-*`, `TooGradient`), szkło i rozmycia (`--too-glass`, `--too-blur-*`), krój nagłówków (`--too-font-heading`, `--too-ff-*`), kolory z alfą w Kotlinie (`#RRGGBBAA`, następnie `Color(0xAARRGGBB)`). Nazwy ról sprzed zmiany zostały zachowane, więc klienci (`apps/windows`, `apps/extension`) nie wymagają zmian w kodzie.
 
 ### Role kolorów (jasny / ciemny)
 

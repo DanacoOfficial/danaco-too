@@ -37,7 +37,7 @@ Rdzeń z emulatorem Androida, rdzeń z maszyną `windows` oraz rozszerzenie w Pl
 
 | Plik | Zawartość |
 |---|---|
-| `scenarios/test_acceptance_scenarios.py` | scenariusze odbioru S01–S15: część rdzeniowa działa zawsze (S01, S02, S07, S11, S12, S13, S15a, S15b), części urządzeniowe są szkieletami z atrapą platformy |
+| `scenarios/test_acceptance_scenarios.py` | scenariusze odbioru: część rdzeniowa działa zawsze (rejestracja, strumień odpowiedzi, agent w tle, wstrzyknięcia w treści, drugie urządzenie, odwołanie urządzenia, odporność na SMS i kolejka offline), części urządzeniowe są szkieletami z atrapą platformy |
 | `platforms.py` | atrapy platform Android, Windows i rozszerzenie; `require()` pomija test z opisem tego, co go włączy; przy jawnie włączonej platformie (`DANACO_TOO_E2E_<P>=1`) bez zarejestrowanego adaptera test kończy się porażką |
 | `conftest.py` | ścieżki do pomocnika integracyjnego rdzenia (klaster próbny, klient podpisujący) |
 
@@ -66,7 +66,7 @@ Testy SEC01–SEC13 i uzupełniające. Rdzeniowe działają na tymczasowym klast
 | `scans.sh` | SEC11: osv-scanner, trivy fs, semgrep, gitleaks (bramka: 0 krytycznych bez wyjątku w `sec11-exceptions.txt`; brak wyniku lub błąd odczytu raportu to błąd skanu; `DANACO_TOO_SCANS_REQUIRED=1` czyni błędem także brak narzędzia) |
 | `api_staging.sh` | SEC13 i TLS: testssl.sh, nagłówki, ZAP; wymaga adresu staging |
 
-SEC09 (klucz w sprzęcie) wymaga klienta na urządzeniu; kryterium jest w `tests/e2e` (część urządzeniowa S01). Znane błędy rdzenia są oznaczone dekoratorem z `known_issues.py`: test opisuje bezpieczne zachowanie i jest oczekiwaną porażką, a po poprawce kodu unittest zgłasza „unexpected success” i znacznik należy usunąć.
+SEC09 (klucz w sprzęcie) wymaga klienta na urządzeniu; kryterium jest w `tests/e2e` (część urządzeniowa scenariusza rejestracji). Znane błędy rdzenia są oznaczone dekoratorem z `known_issues.py`: test opisuje bezpieczne zachowanie i jest oczekiwaną porażką, a po poprawce kodu unittest zgłasza „unexpected success” i znacznik należy usunąć.
 
 ## Testy wydajności (`tests/performance`)
 
@@ -74,13 +74,13 @@ Pomiary wydajności i rozmiaru: 15 metryk z celami w `targets.json`.
 
 | Plik | Metryki | Uruchomienie |
 |---|---|---|
-| `core_benchmark.py` | P09 (kolejka offline, część rdzenia), P13 (pamięć rdzenia, obciążenie 20 klientów WebSocket), P14 (TTFB API, połączenie WebSocket, narzut strumienia modelu) | `tools/test-cluster.sh python tests/performance/core_benchmark.py` (zależności: `requirements.txt`) |
-| `size_budgets.sh` | P10 APK, P11 NSIS, P12 ZIP rozszerzenia | `tests/performance/size_budgets.sh [directory]` |
-| procedury poniżej | P01–P08, P15 | pomiar na emulatorze, telefonie i maszynie `windows` z zainstalowanym klientem |
+| `core_benchmark.py` | kolejka offline (część rdzenia), pamięć rdzenia (obciążenie 20 klientów WebSocket), TTFB API (połączenie WebSocket, narzut strumienia modelu) | `tools/test-cluster.sh python tests/performance/core_benchmark.py` (zależności: `requirements.txt`) |
+| `size_budgets.sh` | rozmiar APK, rozmiar NSIS, rozmiar ZIP rozszerzenia | `tests/performance/size_budgets.sh [directory]` |
+| procedury poniżej | pozostałe metryki (od czasu do pierwszego dźwięku do jakości rozpoznawania słowa aktywującego) | pomiar na emulatorze, telefonie i maszynie `windows` z zainstalowanym klientem |
 
 Pomiar rdzenia idzie na prawdziwym procesie uvicorn bez Caddy (127.0.0.1), więc wyznacza dolne ograniczenie opóźnień; pomiar za Caddy wymaga osobnego uruchomienia na serwerze. Źródłem zdarzeń obciążenia jest `POST /api/queue` (każde wywołanie to `queue.changed` do wszystkich klientów WebSocket). Wynik: `core-performance.json` i tabela „zmierzone vs cel”; kod wyjścia różny od 0 przy niespełnionym celu (`--only-report` wyłącza).
 
-### P01 — czas do pierwszego dźwięku odpowiedzi głosowej
+### Czas do pierwszego dźwięku odpowiedzi głosowej
 
 Cel: p50 ≤ 1,5 s, p95 ≤ 2,5 s przy Wi-Fi; LTE p50 ≤ 2,0 s. Budżet etapów: VAD 300 ms + STT 250 ms + model 600 ms + TTS 250 ms + sieć 100 ms.
 
@@ -88,11 +88,11 @@ Cel: p50 ≤ 1,5 s, p95 ≤ 2,5 s przy Wi-Fi; LTE p50 ≤ 2,0 s. Budżet etapów
 2. Rdzeń zapisuje czasy etapów w audycie technicznym: `stt_ms`, `model_ttfb_ms`, `tts_first_chunk_ms` (bez treści).
 3. 30 powtórzeń; czas = `voice.first_audio − voice.eos`; zestawienie p50 i p95 oraz podział na etapy.
 
-### P15 — jakość rozpoznawania słowa aktywującego
+### Jakość rozpoznawania słowa aktywującego
 
 Cel: fałszywe wyzwolenia ≤ 1/dobę, odrzucenia ≤ 5 % w 50 próbach.
 
-Pomiar na telefonie: 50 wypowiedzi słowa aktywującego w różnych odległościach (do 5 m) i 8 h ciszy z dźwiękami otoczenia; zapis zdarzeń wyzwolenia w dzienniku aplikacji (liczby, bez nagrań). Test jednostkowy detekcji z pliku audio jest zaliczką, nie dowodem odbioru (S04: ≥ 9 z 10, 0 fałszywych w godzinie ciszy).
+Pomiar na telefonie: 50 wypowiedzi słowa aktywującego w różnych odległościach (do 5 m) i 8 h ciszy z dźwiękami otoczenia; zapis zdarzeń wyzwolenia w dzienniku aplikacji (liczby, bez nagrań). Test jednostkowy detekcji z pliku audio jest zaliczką, nie dowodem odbioru (scenariusz słowa aktywującego: co najmniej 9 z 10, 0 fałszywych w godzinie ciszy).
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
