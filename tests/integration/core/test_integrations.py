@@ -59,7 +59,7 @@ class GateStub:
         self.events = events
         self.prompts: list[str] = []
 
-    async def run(self, *, conversation_id: str, prompt: str, resume_session: str | None, owner_initiated: bool = False):
+    async def run(self, *, conversation_id: str, prompt: str, resume_session: str | None, official_initiated: bool = False):
         self.prompts.append(prompt)
         for z in self.events:
             yield z

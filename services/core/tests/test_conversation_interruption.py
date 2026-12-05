@@ -53,7 +53,7 @@ class BlockingGate:
         self.started = asyncio.Event()
         self.runs = 0
 
-    async def run(self, *, conversation_id: str, prompt: str, resume_session: str | None, owner_initiated: bool = False):
+    async def run(self, *, conversation_id: str, prompt: str, resume_session: str | None, official_initiated: bool = False):
         self.runs += 1
         yield ModelEvent("init", data={"tools": []})
         self.started.set()

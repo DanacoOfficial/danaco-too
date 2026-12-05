@@ -20,7 +20,7 @@ import type {
   MessageList,
 } from '@danaco-too/contract';
 import { collectHistory } from '../../../web/src/core/conversation.ts';
-import { call } from './bridge';
+import { call } from './tauri-call';
 import { HISTORY_PAGE_SIZE } from './config';
 
 export interface HttpResult {

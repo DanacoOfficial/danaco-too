@@ -259,7 +259,7 @@ class RotatingGate:
         self.max_attempts = max(1, max_attempts)
 
     async def run(
-        self, *, conversation_id: str, prompt: str, resume_session: str | None, owner_initiated: bool = False
+        self, *, conversation_id: str, prompt: str, resume_session: str | None, official_initiated: bool = False
     ) -> AsyncIterator[ModelEvent]:
         if not self.queue.can_invoke():
             self.queue.save_event("no_accounts", "none", 0)
@@ -270,7 +270,7 @@ class RotatingGate:
             retry: str | None = None
             buffer: list[ModelEvent] = []
             stream = self.internal.run(conversation_id=conversation_id, prompt=prompt,
-                                           resume_session=resume_session, owner_initiated=owner_initiated)  # fmt: skip
+                                           resume_session=resume_session, official_initiated=official_initiated)  # fmt: skip
             try:
                 async for event in stream:
                     if event.kind in {"delta", "final"} and event.text:

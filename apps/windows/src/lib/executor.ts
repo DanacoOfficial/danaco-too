@@ -16,7 +16,7 @@
 // do jednego polecenia Rust `device_execute`, które waliduje argumenty i dobiera implementację po nazwie narzędzia.
 // Dzięki temu lista narzędzi jest jednym źródłem w kontrakcie, a warstwa TS nie musi znać szczegółów każdego z nich.
 import type { ActionResult } from './ws';
-import { call } from './bridge';
+import { call } from './tauri-call';
 
 /** To jest prefiks narzędzi wykonywanych na tym urządzeniu (target=windows w rejestrze kontraktu). */
 const WINDOWS_TOOLS = new Set(['app.launch', 'files', 'clipboard', 'type', 'keys', 'windows']);

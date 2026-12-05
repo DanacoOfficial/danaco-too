@@ -2,8 +2,8 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           services/core/src/danaco_too/access_vault_api.py
-# Responsibility:   Implements access_vault_api.
+# Module:           services/core/src/danaco_too/credential_store_api.py
+# Responsibility:   Implements credential_store_api.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0
@@ -24,10 +24,10 @@ from starlette.requests import Request
 from starlette.routing import Route
 
 from . import policy
-from .access_vault import Vault
-from .access_vault_check import Checker
 from .api import Result, body_json, route
 from .constants import ACCESS_KIND_MAX, ACCESS_NAME_MAX
+from .credential_store import Vault
+from .credential_store_check import Checker
 from .errors import ApiError
 from .models import Device
 from .schemas import _Task, parse

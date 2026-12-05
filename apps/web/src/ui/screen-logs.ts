@@ -11,7 +11,7 @@
 // Dziennik działań (makieta too-12): oś czasu (telefon) i tabela (komputer) z wpisami audytu rdzenia (GET /api/audit), cofnięcie, eksport CSV.
 import type { AuditEntry } from '@danaco-too/contract';
 import { TEXT } from '../text/pl.ts';
-import { relativeTime, shortDate, esc, icon, badge, emptyState, skeletonState } from './html.ts';
+import { relativeTime, shortDate, escapeHtml, icon, badge, emptyState, skeletonState } from './html.ts';
 import { errorMessageFrom, titleFromError } from './text-html.ts';
 import type { App } from './types.ts';
 
@@ -57,8 +57,8 @@ export function logCsv(entries: AuditEntry[]): string {
 }
 
 function undoAction(w: AuditEntry): string {
-  if (w.undoable) return `<button class="app-action" type="button" data-undo="${w.id}">${esc(T.undo)}</button>`;
-  return `<span class="app-action app-action--none">${esc(T.withoutUndo)}</span>`;
+  if (w.undoable) return `<button class="app-action" type="button" data-undo="${w.id}">${escapeHtml(T.undo)}</button>`;
+  return `<span class="app-action app-action--none">${escapeHtml(T.withoutUndo)}</span>`;
 }
 
 /** Kto wykonał działanie, w języku użytkownika: to urządzenie, inne urządzenie, system, asystent, agent. */
@@ -78,27 +78,27 @@ function technicalRecord(w: AuditEntry): string {
 
 function axisPosition(w: AuditEntry, device?: string): string {
   const n = activityDescription(w.action);
-  return `<div class="too-timeline__item" data-entry="${w.id}" data-audit-action="${esc(w.action)}" title="${esc(technicalRecord(w))}"><span class="too-timeline__time">${esc(relativeTime(w.ts))}</span>
+  return `<div class="too-timeline__item" data-entry="${w.id}" data-audit-action="${escapeHtml(w.action)}" title="${escapeHtml(technicalRecord(w))}"><span class="too-timeline__time">${escapeHtml(relativeTime(w.ts))}</span>
     <span class="too-timeline__dot ${isError(w) ? 'too-timeline__dot--error' : 'too-timeline__dot--ok'}">${icon(n.icon, true)}</span>
-    <div><div class="app-log__title">${esc(n.description)}${undoAction(w)}</div><div class="too-list__description too-log">${esc(actorName(w.actor, device))} · ${esc(isError(w) ? T.error : T.ready)}</div></div></div>`;
+    <div><div class="app-log__title">${escapeHtml(n.description)}${undoAction(w)}</div><div class="too-list__description too-log">${escapeHtml(actorName(w.actor, device))} · ${escapeHtml(isError(w) ? T.error : T.ready)}</div></div></div>`;
 }
 
 function tableRow(w: AuditEntry, device?: string): string {
   const n = activityDescription(w.action);
-  return `<tr data-entry="${w.id}" data-audit-action="${esc(w.action)}" title="${esc(technicalRecord(w))}"><td class="too-mono">${esc(shortDate(w.ts))}</td><td>${esc(n.description)}</td><td class="too-log">${esc(actorName(w.actor, device))}</td><td>${esc(levelName(w.level))}</td>
+  return `<tr data-entry="${w.id}" data-audit-action="${escapeHtml(w.action)}" title="${escapeHtml(technicalRecord(w))}"><td class="too-mono">${escapeHtml(shortDate(w.ts))}</td><td>${escapeHtml(n.description)}</td><td class="too-log">${escapeHtml(actorName(w.actor, device))}</td><td>${escapeHtml(levelName(w.level))}</td>
     <td>${isError(w) ? badge('error', T.error) : badge('ok', T.ready)}</td><td>${undoAction(w)}</td></tr>`;
 }
 
 export function mountLog(app: App, root: HTMLElement): () => void {
   root.innerHTML = `
-    <div class="too-screen-head"><h2>${esc(T.title)}</h2><div class="too-screen-head__end">
-      <button class="too-btn too-btn--secondary too-btn--small" type="button" data-action="csv">${icon('file', true)}${esc(T.exportData)}</button>
-      <button class="too-btn too-btn--quiet too-btn--small" type="button" data-action="refresh" aria-label="${esc(T.refreshAria)}">${esc(TEXT.general.refresh)}</button></div></div>
+    <div class="too-screen-head"><h2>${escapeHtml(T.title)}</h2><div class="too-screen-head__end">
+      <button class="too-btn too-btn--secondary too-btn--small" type="button" data-action="csv">${icon('file', true)}${escapeHtml(T.exportData)}</button>
+      <button class="too-btn too-btn--quiet too-btn--small" type="button" data-action="refresh" aria-label="${escapeHtml(T.refreshAria)}">${escapeHtml(TEXT.general.refresh)}</button></div></div>
     <div class="app-content">
-      <div class="too-tabs" role="group" aria-label="${esc(T.filterAria)}">
-        <button type="button" data-filter="all" aria-pressed="true">${esc(T.all)}</button>
-        <button type="button" data-filter="undo" aria-pressed="false">${esc(T.toUndo)}</button>
-        <button type="button" data-filter="errors" aria-pressed="false">${esc(T.errors)}</button></div>
+      <div class="too-tabs" role="group" aria-label="${escapeHtml(T.filterAria)}">
+        <button type="button" data-filter="all" aria-pressed="true">${escapeHtml(T.all)}</button>
+        <button type="button" data-filter="undo" aria-pressed="false">${escapeHtml(T.toUndo)}</button>
+        <button type="button" data-filter="errors" aria-pressed="false">${escapeHtml(T.errors)}</button></div>
       <div id="content" aria-live="polite" aria-busy="true"></div></div>`;
   const content = root.querySelector<HTMLElement>('#content')!;
   let active = true;
@@ -111,7 +111,7 @@ export function mountLog(app: App, root: HTMLElement): () => void {
     content.innerHTML = list.length === 0
       ? emptyState('log', empty.title, empty.description)
       : `<div class="app-log-timeline too-timeline too-sequence">${list.map((w) => axisPosition(w, app.identity?.deviceId)).join('')}</div>
-         <div class="too-tab app-log-table" style="padding:4px 8px"><table class="app-table"><thead><tr><th>${esc(T.columns.time)}</th><th>${esc(T.columns.action)}</th><th>${esc(T.columns.source)}</th><th>${esc(T.columns.level)}</th><th>${esc(T.columns.state)}</th><th></th></tr></thead><tbody>${list.map((w) => tableRow(w, app.identity?.deviceId)).join('')}</tbody></table></div>`;
+         <div class="too-tab app-log-table" style="padding:4px 8px"><table class="app-table"><thead><tr><th>${escapeHtml(T.columns.time)}</th><th>${escapeHtml(T.columns.action)}</th><th>${escapeHtml(T.columns.source)}</th><th>${escapeHtml(T.columns.level)}</th><th>${escapeHtml(T.columns.state)}</th><th></th></tr></thead><tbody>${list.map((w) => tableRow(w, app.identity?.deviceId)).join('')}</tbody></table></div>`;
   }
 
   async function load(): Promise<void> {

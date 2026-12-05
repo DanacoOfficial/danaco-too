@@ -99,13 +99,13 @@ const MAX_RTT_CORRECTION_MS = 5_000;
 
 export type Fetcher = (address: string, options?: RequestInit) => Promise<Response>;
 
-export interface Identity2 {
+export interface ConfirmationIdentity {
   deviceId: string;
   privateKey: CryptoKey;
 }
 
 export class CoreClient {
-  private identity: Identity2 | null = null;
+  private identity: ConfirmationIdentity | null = null;
   private readonly base: string;
   private readonly fetcher: Fetcher;
   private readonly timeLimitMs: number;
@@ -120,7 +120,7 @@ export class CoreClient {
     this.silenceLimitMs = limits.silenceMs ?? SILENCE_LIMIT_MS;
   }
 
-  setIdentity(identity: Identity2 | null): void {
+  setIdentity(identity: ConfirmationIdentity | null): void {
     this.identity = identity;
   }
 
@@ -259,7 +259,7 @@ export class CoreClient {
   checkAccess = (id: string) => this.task<CredentialCheckResult>('POST', `/api/credentials/${encodeURIComponent(id)}/verify`, {});
 
   /** Metoda zwraca tożsamość do składania potwierdzeń działań krytycznych (null przed zalogowaniem). */
-  identityForConfirmations(): Identity2 | null {
+  identityForConfirmations(): ConfirmationIdentity | null {
     return this.identity;
   }
 

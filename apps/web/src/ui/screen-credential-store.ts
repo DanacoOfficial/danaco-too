@@ -2,20 +2,20 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           apps/web/src/ui/screen-access-vault.ts
-// Responsibility:   Implements screen-access-vault.
+// Module:           apps/web/src/ui/screen-credential-store.ts
+// Responsibility:   Implements screen-credential-store.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
-// Ustawienia > Dostępy (docs/architecture/access-vault.md, rozdział „Ekran Ustawienia > Dostępy”): lista według rodzaju, formularz dodania według rodzaju, „Sprawdź”, „Odwołaj”, potwierdzenie krytyczne. Teksty: TEKST.ustawienia.dostepy.
+// Ustawienia > Dostępy (docs/architecture/credential-store.md, rozdział „Ekran Ustawienia > Dostępy”): lista według rodzaju, formularz dodania według rodzaju, „Sprawdź”, „Odwołaj”, potwierdzenie krytyczne. Teksty: TEKST.ustawienia.dostepy.
 // Wartości sekretów nigdy nie są pokazywane ani odczytywalne po zapisie; pola formularza są zerowane po wysłaniu.
 import type { CredentialCheckResult, CredentialInfo, CredentialKind } from '@danaco-too/contract';
 import { CoreError } from '../core/client.ts';
 import { errorDescription } from '../text/errors.ts';
 import { NATIVE_CONFIRMATION, composeConfirmation, type Confirmation } from '../core/signature.ts';
 import { t, TEXT } from '../text/pl.ts';
-import { relativeTime, shortDate, esc, icon, badge, skeletonState } from './html.ts';
+import { relativeTime, shortDate, escapeHtml, icon, badge, skeletonState } from './html.ts';
 import { detailsBlock, errorMessageFrom, titleFromError } from './text-html.ts';
 import { aliasSsh, length, host, privateKey, accountName, attachValidation, port, required, type RuleMap, type Validator } from './validation.ts';
 import type { App } from './types.ts';
@@ -36,7 +36,7 @@ export const KINDS: KindDescription[] = [
 const MODES: Record<string, string> = T.checkOk;
 const REASONS: Record<string, string> = T.checkError;
 
-/** Funkcja zwraca komunikat po sprawdzeniu dostępu (tabela z docs/architecture/access-vault.md). */
+/** Funkcja zwraca komunikat po sprawdzeniu dostępu (tabela z docs/architecture/credential-store.md). */
 export function checkMessage(w: CredentialCheckResult): { ok: boolean; text: string } {
   if (w.ok) return { ok: true, text: MODES[w.mode] ?? T.checkOkDefault };
   return { ok: false, text: REASONS[w.reason ?? ''] ?? T.checkErrorDefault };
@@ -121,47 +121,47 @@ function accessCard(d: CredentialInfo, state: CardState | undefined, idToRevoke:
   if (state?.phase === 'checking') statusBadge = badge('accent', T.checking);
   else if (state?.phase === 'result') statusBadge = state.ok ? badge('too', T.works) : badge('error', T.error);
   const usage = d.lastUsedAt ? t(T.lastUse, { time: relativeTime(d.lastUsedAt) }) : T.unused;
-  return `<article class="app-access" data-access="${esc(d.id)}">
+  return `<article class="app-access" data-access="${escapeHtml(d.id)}">
     <div class="app-access__head"><span class="too-icon-background">${icon(r?.icon ?? 'padlock')}</span>
-      <div style="flex:1;min-width:0"><div class="too-list__title app-truncate">${esc(d.name)}</div><div class="too-list__description app-truncate">${esc(scopeDescription(d))}</div></div>${statusBadge}</div>
-    <div class="app-meta">${esc(usage)}</div>
-    ${state?.phase === 'result' ? `<div class="app-result ${state.ok ? 'app-result--ok' : 'app-result--error'}" role="status">${icon(state.ok ? 'ok' : 'warning', true)}${esc(state.text)}</div>` : ''}
-    <div class="app-buttons"><button class="too-btn too-btn--secondary too-btn--small" type="button" data-check="${esc(d.id)}"${state?.phase === 'checking' ? ' disabled' : ''}>${icon('ok', true)}${esc(T.check)}</button>
-      <button class="too-btn too-btn--remove too-btn--small" type="button" data-revoke="${esc(d.id)}">${icon('trash', true)}${esc(T.revoke)}</button></div>
-    ${idToRevoke === d.id ? `<div class="app-dialog too-glass" role="alertdialog" aria-labelledby="revoke-${esc(d.id)}"><h3 id="revoke-${esc(d.id)}">${esc(t(T.revokeTitle, { name: d.name }))}</h3>
-      <p>${esc(T.revokeDescription)}</p>
-      <div class="app-buttons"><button class="too-btn app-remove-yes" type="button" data-revoke-yes="${esc(d.id)}" style="flex:1">${esc(T.revoke)}</button><button class="too-btn too-btn--secondary" type="button" data-revoke-no style="flex:1">${esc(TEXT.general.cancel)}</button></div></div>` : ''}
+      <div style="flex:1;min-width:0"><div class="too-list__title app-truncate">${escapeHtml(d.name)}</div><div class="too-list__description app-truncate">${escapeHtml(scopeDescription(d))}</div></div>${statusBadge}</div>
+    <div class="app-meta">${escapeHtml(usage)}</div>
+    ${state?.phase === 'result' ? `<div class="app-result ${state.ok ? 'app-result--ok' : 'app-result--error'}" role="status">${icon(state.ok ? 'ok' : 'warning', true)}${escapeHtml(state.text)}</div>` : ''}
+    <div class="app-buttons"><button class="too-btn too-btn--secondary too-btn--small" type="button" data-check="${escapeHtml(d.id)}"${state?.phase === 'checking' ? ' disabled' : ''}>${icon('ok', true)}${escapeHtml(T.check)}</button>
+      <button class="too-btn too-btn--remove too-btn--small" type="button" data-revoke="${escapeHtml(d.id)}">${icon('trash', true)}${escapeHtml(T.revoke)}</button></div>
+    ${idToRevoke === d.id ? `<div class="app-dialog too-glass" role="alertdialog" aria-labelledby="revoke-${escapeHtml(d.id)}"><h3 id="revoke-${escapeHtml(d.id)}">${escapeHtml(t(T.revokeTitle, { name: d.name }))}</h3>
+      <p>${escapeHtml(T.revokeDescription)}</p>
+      <div class="app-buttons"><button class="too-btn app-remove-yes" type="button" data-revoke-yes="${escapeHtml(d.id)}" style="flex:1">${escapeHtml(T.revoke)}</button><button class="too-btn too-btn--secondary" type="button" data-revoke-no style="flex:1">${escapeHtml(TEXT.general.cancel)}</button></div></div>` : ''}
   </article>`;
 }
 
 function revokedCard(d: CredentialInfo): string {
   const r = KINDS.find((x) => x.kind === d.kind);
   return `<article class="app-access app-access--revoked"><div class="app-access__head"><span class="too-icon-background">${icon(r?.icon ?? 'padlock')}</span>
-    <div style="flex:1;min-width:0"><div class="too-list__title app-truncate">${esc(d.name)}</div><div class="too-list__description">${esc(t(T.revokedDate, { data: shortDate(d.revokedAt) }))}</div></div>${badge('', T.revoked)}</div></article>`;
+    <div style="flex:1;min-width:0"><div class="too-list__title app-truncate">${escapeHtml(d.name)}</div><div class="too-list__description">${escapeHtml(t(T.revokedDate, { data: shortDate(d.revokedAt) }))}</div></div>${badge('', T.revoked)}</div></article>`;
 }
 
 function formFields(kind: CredentialKind): string {
-  const password = (label: string): string => `<div class="too-field"><label for="f-password">${esc(label)}</label><input id="f-password" type="password" autocomplete="new-password" spellcheck="false"></div>`;
+  const password = (label: string): string => `<div class="too-field"><label for="f-password">${escapeHtml(label)}</label><input id="f-password" type="password" autocomplete="new-password" spellcheck="false"></div>`;
   switch (kind) {
     case 'mail_app_password':
-      return `<div class="too-field"><label for="f-mailbox">${esc(T.mailbox)}</label><select id="f-mailbox">${MAILBOXES.map((s) => `<option value="${s}">${s}</option>`).join('')}<option value="">${esc(T.otherMailbox)}</option></select></div>
-        <div class="too-field" id="f-other-block" hidden><label for="f-name">${esc(T.mailboxName)}</label><input id="f-name" autocomplete="off"></div>
+      return `<div class="too-field"><label for="f-mailbox">${escapeHtml(T.mailbox)}</label><select id="f-mailbox">${MAILBOXES.map((s) => `<option value="${s}">${s}</option>`).join('')}<option value="">${escapeHtml(T.otherMailbox)}</option></select></div>
+        <div class="too-field" id="f-other-block" hidden><label for="f-name">${escapeHtml(T.mailboxName)}</label><input id="f-name" autocomplete="off"></div>
         ${password(T.appPassword)}
-        <div class="too-field"><label for="f-user">${esc(T.account)}</label><input id="f-user" autocomplete="off"><span class="too-field__message">${esc(T.accountDescription)}</span></div>`;
+        <div class="too-field"><label for="f-user">${escapeHtml(T.account)}</label><input id="f-user" autocomplete="off"><span class="too-field__message">${escapeHtml(T.accountDescription)}</span></div>`;
     case 'computer_tunnel':
-      return `<div class="too-field"><label for="f-name">${esc(T.computerName)}</label><input id="f-name" autocomplete="off"></div>
-        <div class="app-form__row"><div class="too-field" style="flex:1"><label for="f-host">${esc(T.address)}</label><input id="f-host" autocomplete="off" spellcheck="false"></div>
-          <div class="too-field" style="width:96px"><label for="f-port">${esc(T.port)}</label><input id="f-port" inputmode="numeric" value="22" autocomplete="off"></div></div>
-        <div class="too-field"><label for="f-user">${esc(T.user)}</label><input id="f-user" autocomplete="off"></div>
-        <div class="too-segment" role="group" aria-label="${esc(T.loginAria)}"><button type="button" data-authentication="key" aria-pressed="true">${esc(T.sshKey)}</button><button type="button" data-authentication="password" aria-pressed="false">${esc(T.password)}</button></div>
-        <div class="too-field" id="f-key-block"><label for="f-key">${esc(T.privateKey)}</label><textarea id="f-key" rows="4" spellcheck="false" autocomplete="off" aria-describedby="f-key-description" style="height:auto;padding:10px 14px;font-family:var(--too-font-mono)"></textarea><span class="too-field__message" id="f-key-description">${esc(T.privateKeyDescription)}</span><input id="f-file" type="file" aria-label="${esc(T.keyFile)}"></div>
+      return `<div class="too-field"><label for="f-name">${escapeHtml(T.computerName)}</label><input id="f-name" autocomplete="off"></div>
+        <div class="app-form__row"><div class="too-field" style="flex:1"><label for="f-host">${escapeHtml(T.address)}</label><input id="f-host" autocomplete="off" spellcheck="false"></div>
+          <div class="too-field" style="width:96px"><label for="f-port">${escapeHtml(T.port)}</label><input id="f-port" inputmode="numeric" value="22" autocomplete="off"></div></div>
+        <div class="too-field"><label for="f-user">${escapeHtml(T.user)}</label><input id="f-user" autocomplete="off"></div>
+        <div class="too-segment" role="group" aria-label="${escapeHtml(T.loginAria)}"><button type="button" data-authentication="key" aria-pressed="true">${escapeHtml(T.sshKey)}</button><button type="button" data-authentication="password" aria-pressed="false">${escapeHtml(T.password)}</button></div>
+        <div class="too-field" id="f-key-block"><label for="f-key">${escapeHtml(T.privateKey)}</label><textarea id="f-key" rows="4" spellcheck="false" autocomplete="off" aria-describedby="f-key-description" style="height:auto;padding:10px 14px;font-family:var(--too-font-mono)"></textarea><span class="too-field__message" id="f-key-description">${escapeHtml(T.privateKeyDescription)}</span><input id="f-file" type="file" aria-label="${escapeHtml(T.keyFile)}"></div>
         <div id="f-password-block" hidden>${password(T.password)}</div>`;
     case 'server_sudo':
-      return `<div class="too-field"><label for="f-name">${esc(T.server)}</label><select id="f-name">${SERVERS.map((s) => `<option value="${s}">${s}</option>`).join('')}</select></div>
+      return `<div class="too-field"><label for="f-name">${escapeHtml(T.server)}</label><select id="f-name">${SERVERS.map((s) => `<option value="${s}">${s}</option>`).join('')}</select></div>
         ${password(T.sudoPassword)}
-        <div class="too-field"><label for="f-alias">${esc(T.aliasSsh)}</label><input id="f-alias" autocomplete="off" spellcheck="false"></div>`;
+        <div class="too-field"><label for="f-alias">${escapeHtml(T.aliasSsh)}</label><input id="f-alias" autocomplete="off" spellcheck="false"></div>`;
     default:
-      return `<div class="too-field"><label for="f-name">${esc(T.sessionName)}</label><input id="f-name" autocomplete="off"></div>${password(T.unlockPassword)}`;
+      return `<div class="too-field"><label for="f-name">${escapeHtml(T.sessionName)}</label><input id="f-name" autocomplete="off"></div>${password(T.unlockPassword)}`;
   }
 }
 
@@ -183,9 +183,9 @@ export function rulesAccess(kind: CredentialKind): RuleMap {
 
 export function mountAccesses(app: App, container: HTMLElement): () => void {
   container.innerHTML = `
-    <div class="app-row app-row--spread"><h3 class="app-settings__title">${esc(T.title)}</h3><button class="too-btn too-btn--main too-btn--small" type="button" data-action="add" id="button-add" disabled>${icon('plus', true)}${esc(T.add)}</button></div>
-    <p class="app-meta">${esc(T.description)}</p>
-    ${NATIVE_CONFIRMATION ? '' : `<div class="too-message" role="note" data-accesses-without-confirmations>${icon('padlock')}<div><div class="too-message__description">${esc(T.requiresApp)}</div></div></div>`}
+    <div class="app-row app-row--spread"><h3 class="app-settings__title">${escapeHtml(T.title)}</h3><button class="too-btn too-btn--main too-btn--small" type="button" data-action="add" id="button-add" disabled>${icon('plus', true)}${escapeHtml(T.add)}</button></div>
+    <p class="app-meta">${escapeHtml(T.description)}</p>
+    ${NATIVE_CONFIRMATION ? '' : `<div class="too-message" role="note" data-accesses-without-confirmations>${icon('padlock')}<div><div class="too-message__description">${escapeHtml(T.requiresApp)}</div></div></div>`}
     <div id="form-place"></div><div id="after-write"></div>
     <div id="list-accesses" aria-live="polite" aria-busy="true">${skeletonState()}</div>`;
   const list = container.querySelector<HTMLElement>('#list-accesses')!;
@@ -209,10 +209,10 @@ export function mountAccesses(app: App, container: HTMLElement): () => void {
     for (const r of KINDS) {
       const group = active.filter((d) => d.kind === r.kind);
       if (group.length === 0) continue;
-      html += `<section class="app-group" aria-label="${esc(r.group)}"><div class="too-eyebrow">${esc(r.group)}</div><div class="app-grid-cards">${group.map((d) => accessCard(d, states.get(d.id), idToRevoke)).join('')}</div></section>`;
+      html += `<section class="app-group" aria-label="${escapeHtml(r.group)}"><div class="too-eyebrow">${escapeHtml(r.group)}</div><div class="app-grid-cards">${group.map((d) => accessCard(d, states.get(d.id), idToRevoke)).join('')}</div></section>`;
     }
-    if (active.length === 0) html += `<div class="app-empty">${icon('padlock')}<h3>${esc(T.empty.title)}</h3><p>${esc(T.empty.description)}</p></div>`;
-    if (revoked.length > 0) html += `<details class="app-revoked"><summary>${esc(t(T.revokedCount, { n: revoked.length }))}</summary><div class="app-grid-cards">${revoked.map(revokedCard).join('')}</div></details>`;
+    if (active.length === 0) html += `<div class="app-empty">${icon('padlock')}<h3>${escapeHtml(T.empty.title)}</h3><p>${escapeHtml(T.empty.description)}</p></div>`;
+    if (revoked.length > 0) html += `<details class="app-revoked"><summary>${escapeHtml(t(T.revokedCount, { n: revoked.length }))}</summary><div class="app-grid-cards">${revoked.map(revokedCard).join('')}</div></details>`;
     list.innerHTML = html;
     list.setAttribute('aria-busy', 'false');
   }
@@ -227,7 +227,7 @@ export function mountAccesses(app: App, container: HTMLElement): () => void {
       if (!active) return;
       addButton.disabled = true;
       if (error instanceof CoreError && error.code === 'E_FORBIDDEN') {
-        list.innerHTML = `<div class="too-message" role="note" data-accesses-blocked>${icon('padlock')}<div><div class="too-message__title">${esc(T.unavailable.title)}</div><div class="too-message__description">${esc(T.unavailable.description)}</div></div></div>`;
+        list.innerHTML = `<div class="too-message" role="note" data-accesses-blocked>${icon('padlock')}<div><div class="too-message__title">${escapeHtml(T.unavailable.title)}</div><div class="too-message__description">${escapeHtml(T.unavailable.description)}</div></div></div>`;
       } else {
         list.innerHTML = errorMessageFrom(error, T.loadError, 'retry');
       }
@@ -238,13 +238,13 @@ export function mountAccesses(app: App, container: HTMLElement): () => void {
   function renderForm(): void {
     if (!formKind) { formSlot.innerHTML = ''; return; }
     formSlot.innerHTML = `
-      <form class="too-card app-form" id="form-access" novalidate autocomplete="off" aria-label="${esc(T.formAria)}">
-        <div class="too-eyebrow">${esc(T.formTitle)}</div>
-        <div class="too-segment app-segment-kind" role="group" aria-label="${esc(T.kindAria)}">${KINDS.map((r) => `<button type="button" data-kind="${r.kind}" aria-pressed="${r.kind === formKind}">${esc(r.name)}</button>`).join('')}</div>
+      <form class="too-card app-form" id="form-access" novalidate autocomplete="off" aria-label="${escapeHtml(T.formAria)}">
+        <div class="too-eyebrow">${escapeHtml(T.formTitle)}</div>
+        <div class="too-segment app-segment-kind" role="group" aria-label="${escapeHtml(T.kindAria)}">${KINDS.map((r) => `<button type="button" data-kind="${r.kind}" aria-pressed="${r.kind === formKind}">${escapeHtml(r.name)}</button>`).join('')}</div>
         ${formFields(formKind)}
         <div id="error-form" role="alert"></div>
         <div id="confirmation-access"></div>
-        <div class="app-buttons"><button class="too-btn too-btn--main" type="submit" id="save-access">${esc(TEXT.general.save)}</button><button class="too-btn too-btn--secondary" type="button" data-action="cancel-form">${esc(TEXT.general.cancel)}</button></div>
+        <div class="app-buttons"><button class="too-btn too-btn--main" type="submit" id="save-access">${escapeHtml(TEXT.general.save)}</button><button class="too-btn too-btn--secondary" type="button" data-action="cancel-form">${escapeHtml(TEXT.general.cancel)}</button></div>
       </form>`;
     if (formKind === 'computer_tunnel') setAuthentication(authentication);
     validator?.detach();
@@ -281,7 +281,7 @@ export function mountAccesses(app: App, container: HTMLElement): () => void {
 
   function showFormError(text: string, description = '', details = ''): void {
     const el = formSlot.querySelector<HTMLElement>('#error-form');
-    if (el) el.innerHTML = `<div class="too-message too-message--error">${icon('warning')}<div><div class="too-message__description" style="color:var(--too-text)">${esc(text)}</div>${description ? `<div class="too-message__description">${esc(description)}</div>` : ''}${detailsBlock(details)}</div></div>`;
+    if (el) el.innerHTML = `<div class="too-message too-message--error">${icon('warning')}<div><div class="too-message__description" style="color:var(--too-text)">${escapeHtml(text)}</div>${description ? `<div class="too-message__description">${escapeHtml(description)}</div>` : ''}${detailsBlock(details)}</div></div>`;
   }
 
   async function save(): Promise<void> {
@@ -304,8 +304,8 @@ export function mountAccesses(app: App, container: HTMLElement): () => void {
       resetForm();
       app.toast(T.wasSaved);
       await load();
-      afterSave.innerHTML = `<div class="too-message" role="status" data-after-save>${icon('ok')}<div style="flex:1"><div class="too-message__title">${esc(T.afterSaveTitle)}</div><div class="too-message__description">${esc(t(T.afterSaveDescription, { name: next.name }))}</div>
-        <div class="app-buttons" style="margin-top:10px"><button class="too-btn too-btn--main too-btn--small" type="button" data-check="${esc(next.id)}" data-from-proposal>${esc(T.checkNow)}</button><button class="too-btn too-btn--quiet too-btn--small" type="button" data-action="later">${esc(TEXT.general.later)}</button></div></div></div>`;
+      afterSave.innerHTML = `<div class="too-message" role="status" data-after-save>${icon('ok')}<div style="flex:1"><div class="too-message__title">${escapeHtml(T.afterSaveTitle)}</div><div class="too-message__description">${escapeHtml(t(T.afterSaveDescription, { name: next.name }))}</div>
+        <div class="app-buttons" style="margin-top:10px"><button class="too-btn too-btn--main too-btn--small" type="button" data-check="${escapeHtml(next.id)}" data-from-proposal>${escapeHtml(T.checkNow)}</button><button class="too-btn too-btn--quiet too-btn--small" type="button" data-action="later">${escapeHtml(TEXT.general.later)}</button></div></div></div>`;
     } catch (error) {
       button?.classList.remove('too-btn--loading');
       if (error instanceof CoreError && error.code === 'E_CONFLICT') showFormError(T.conflict.title, T.conflict.description, error.details);
@@ -369,9 +369,9 @@ export function mountAccesses(app: App, container: HTMLElement): () => void {
     const { body, missing } = buildBody(formKind, readFields(formKind));
     if (!body) { showFormError(t(missing.length === 1 ? T.fillField : T.fillFields, { fields: missing.join(', ') })); return; }
     formSlot.querySelector<HTMLElement>('#error-form')!.innerHTML = '';
-    slot.innerHTML = `<div class="app-dialog too-glass" role="alertdialog" aria-labelledby="confirmation-title"><h3 id="confirmation-title">${esc(T.confirmTitle)}</h3>
-      <p>${esc(T.confirmDescription)}</p>${detailsBlock(T.confirmDetails)}
-      <div class="app-buttons"><button class="too-btn too-btn--main" type="button" data-confirm-write style="flex:1">${esc(T.confirmButton)}</button><button class="too-btn too-btn--secondary" type="button" data-cancel-write style="flex:1">${esc(TEXT.general.cancel)}</button></div></div>`;
+    slot.innerHTML = `<div class="app-dialog too-glass" role="alertdialog" aria-labelledby="confirmation-title"><h3 id="confirmation-title">${escapeHtml(T.confirmTitle)}</h3>
+      <p>${escapeHtml(T.confirmDescription)}</p>${detailsBlock(T.confirmDetails)}
+      <div class="app-buttons"><button class="too-btn too-btn--main" type="button" data-confirm-write style="flex:1">${escapeHtml(T.confirmButton)}</button><button class="too-btn too-btn--secondary" type="button" data-cancel-write style="flex:1">${escapeHtml(TEXT.general.cancel)}</button></div></div>`;
     slot.querySelector<HTMLElement>('[data-confirm-write]')?.focus();
   });
   container.addEventListener('click', (z) => {

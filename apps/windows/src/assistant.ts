@@ -16,7 +16,7 @@ import type { ChatChunk, ChatEnd, Envelope } from '@danaco-too/contract';
 import { tooError } from './components/too-elements';
 import { emptyConversation, applyFragment, applyEnd, fromHistory, type ConversationState } from './lib/chat';
 import { el } from './lib/dom';
-import { call } from './lib/bridge';
+import { call } from './lib/tauri-call';
 import { api, fetchState, startSession } from './lib/session';
 import { buildCommand, waitFor, ACTIONS, CONNECTION_LIMIT_MS, type Action } from './lib/assistant';
 import { HelperVoice, voiceCommand, type Message, type VoiceState } from './lib/voice';

@@ -16,7 +16,7 @@ import { microphoneError, serverError, textToRead, type Message, type VoiceState
 import { selectionBlock, sanitizeText, composeMessage } from '../../../extension/src/lib/context.ts';
 import { Recorder } from '../../../extension/src/lib/recorder.ts';
 import { TEXT } from '../../../web/src/text/pl.ts';
-import { call } from './bridge';
+import { call } from './tauri-call';
 import { CoreError, unpack, type HttpResult } from './core';
 
 export type { Message, VoiceState };

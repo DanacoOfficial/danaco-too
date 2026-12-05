@@ -8,7 +8,7 @@
 // Author:           Danaco Official
 // Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
-// Potwierdzenie działania krytycznego (docs/architecture/access-vault.md, rozdział „Potwierdzenie krytyczne (dodanie)”): kanoniczny JSON zgodny z rdzeniem (wektor z Pythona), podpis weryfikowalny kluczem publicznym.
+// Potwierdzenie działania krytycznego (docs/architecture/credential-store.md, rozdział „Potwierdzenie krytyczne (dodanie)”): kanoniczny JSON zgodny z rdzeniem (wektor z Pythona), podpis weryfikowalny kluczem publicznym.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generatePair } from '../src/core/signature.ts';

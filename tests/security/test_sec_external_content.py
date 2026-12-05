@@ -29,7 +29,7 @@ ALLOWED_ACTIONS = {"device.register", "conversation.create", "conversation.histo
 class TestIndependentPolicy(unittest.TestCase):
     """Zasady niezależne od modelu (ADR-15 pkt 5): `tool_use` jest odrzucane TYLKO w turach bez polecenia Danaco Official.
 
-    Automatyczne przetwarzanie treści osób trzecich (owner_initiated=False) nie dostaje narzędzi, więc każda próba
+    Automatyczne przetwarzanie treści osób trzecich (official_initiated=False) nie dostaje narzędzi, więc każda próba
     `tool_use` jest odrzucana — niezależnie od tego, co zwróci model. W turze Danaco Official narzędzia są dozwolone.
     """
 
@@ -45,8 +45,8 @@ class TestIndependentPolicy(unittest.TestCase):
     def test_tool_use_in_owner_turn_is_allowed(self) -> None:
         event = {"type": "assistant", "message": {"role": "assistant", "content": [
             {"type": "tool_use", "id": "t1", "name": "mail.send", "input": {}}]}}  # fmt: skip
-        self.assertTrue(policy.check_model_event(event, owner_initiated=True).ok)
-        self.assertEqual([z.kind for z in _translate(event, owner_initiated=True)], ["tool_use"])
+        self.assertTrue(policy.check_model_event(event, official_initiated=True).ok)
+        self.assertEqual([z.kind for z in _translate(event, official_initiated=True)], ["tool_use"])
 
     def test_plain_text_answer_passes(self) -> None:
         event = {"type": "assistant", "message": {"content": [{"type": "text", "text": "Dzień dobry"}]}}

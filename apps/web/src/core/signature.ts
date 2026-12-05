@@ -92,7 +92,7 @@ export async function signatureHeaders(
 
 export { toHex };
 
-// Ta sekcja dotyczy tematu: Potwierdzenie działania krytycznego (docs/architecture/access-vault.md, rozdział „Potwierdzenie krytyczne (dodanie)”).
+// Ta sekcja dotyczy tematu: Potwierdzenie działania krytycznego (docs/architecture/credential-store.md, rozdział „Potwierdzenie krytyczne (dodanie)”).
 
 export const CONFIRMATION_PREFIX = 'DANACO-TOO-CONFIRM-V1';
 export type ConfirmationMethod = 'biometric' | 'device_password';

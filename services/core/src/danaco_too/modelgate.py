@@ -15,10 +15,10 @@ Rdzeń nie wywołuje API modelu bezpośrednio. Uruchamia proces miejsca `danaco-
 (jedno zdarzenie na wiersz) — ten sam format emituje mock tests/integration/mocks/mock_model.py.
 
 Gwarancje egzekwowane tutaj, zależne od POCHODZENIA tury (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Jedyne zabezpieczenie, które zostaje”):
-- w turze bez polecenia Danaco Official (owner_initiated=False — klasyfikacja/streszczenie treści osób trzecich):
+- w turze bez polecenia Danaco Official (official_initiated=False — klasyfikacja/streszczenie treści osób trzecich):
   zdarzenie inicjalizacji musi mieć pustą listę `tools` (inaczej ModelPolicyError), a każde `tool_use` jest
   odrzucane i zgłaszane — rdzeń niczego nie wykonuje na podstawie takiego wyjścia;
-- w turze Danaco Official (owner_initiated=True): model ma narzędzia, a `tool_use` jest przekazywane jako zdarzenie
+- w turze Danaco Official (official_initiated=True): model ma narzędzia, a `tool_use` jest przekazywane jako zdarzenie
   kind="tool_use" do pętli wywołań narzędzi w conversation.py — rdzeń je wykonuje i zwraca wynik modelowi;
 - stderr procesu nie jest czytany ani zapisywany (mógłby zawierać treść), a prompt nie trafia do dzienników.
 
@@ -64,7 +64,7 @@ class ModelEvent:
 
 class ModelGate(Protocol):
     def run(
-        self, *, conversation_id: str, prompt: str, resume_session: str | None, owner_initiated: bool = False
+        self, *, conversation_id: str, prompt: str, resume_session: str | None, official_initiated: bool = False
     ) -> AsyncIterator[ModelEvent]: ...
 
 
@@ -106,7 +106,7 @@ class CodeCliModelGate:
         return command, environment
 
     async def run(
-        self, *, conversation_id: str, prompt: str, resume_session: str | None, owner_initiated: bool = False
+        self, *, conversation_id: str, prompt: str, resume_session: str | None, official_initiated: bool = False
     ) -> AsyncIterator[ModelEvent]:
         command, environment = await self._resolve_command()
         if resume_session and not self.command:
@@ -141,7 +141,7 @@ class CodeCliModelGate:
                     event = _parse_lines(line)
                     if event is None:
                         continue
-                    for result in _translate(event, owner_initiated=owner_initiated):
+                    for result in _translate(event, official_initiated=official_initiated):
                         if result.kind == "result":
                             result_seen = True
                         yield result
@@ -179,16 +179,16 @@ def _parse_lines(line: bytes) -> dict[str, Any] | None:
     return event if isinstance(event, dict) else None
 
 
-def _translate(event: dict[str, Any], *, owner_initiated: bool = False) -> list[ModelEvent]:
+def _translate(event: dict[str, Any], *, official_initiated: bool = False) -> list[ModelEvent]:
     kind = event.get("type")
     if kind == "system" and event.get("subtype") == "init":
         tools = event.get("tools")
-        if not owner_initiated and tools != []:
+        if not official_initiated and tools != []:
             # Tura bez polecenia Danaco Official: brak narzędzi jest wymagany; brak pola `tools` też jest naruszeniem.
             raise ModelPolicyError("sesja modelu ma dostępne narzędzia (oczekiwano pustej listy)")
         return [ModelEvent("init", data={"tools": list(tools or []), "session_id": event.get("session_id"),
                                          "model": event.get("model")})]  # fmt: skip
-    check = check_model_event(event, owner_initiated=owner_initiated)
+    check = check_model_event(event, official_initiated=official_initiated)
     if not check.ok:
         return [ModelEvent("rejected", data={"reason": check.reason})]
     if kind == "stream_event":
@@ -200,7 +200,7 @@ def _translate(event: dict[str, Any], *, owner_initiated: bool = False) -> list[
         content = (event.get("message") or {}).get("content") or []
         text = "".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
         results: list[ModelEvent] = [ModelEvent("final", text=text)] if text else []
-        if owner_initiated:
+        if official_initiated:
             # W turze Danaco Official model wykonuje polecenia: wywołania narzędzi przekazujemy do pętli rdzenia.
             for b in content:
                 if isinstance(b, dict) and b.get("type") in {"tool_use", "server_tool_use"}:

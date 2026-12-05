@@ -13,7 +13,7 @@ import { TEXT } from '../text/pl.ts';
 
 const CHARS: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
-export function esc(text: unknown): string {
+export function escapeHtml(text: unknown): string {
   return String(text ?? '').replace(/[&<>"']/g, (z) => CHARS[z]!);
 }
 
@@ -21,7 +21,7 @@ export const ICON_SPRITE = '/too-icons.svg';
 
 /** Funkcja zwraca ikonę z zestawu (`#i-<nazwa>` w too-icons.svg), obrys 1,75 px; `small` = 16 px. */
 export function icon(name: string, small = false): string {
-  return `<too-icon nazwa="${esc(name)}"${small ? ' mala' : ''}></too-icon>`;
+  return `<too-icon nazwa="${escapeHtml(name)}"${small ? ' mala' : ''}></too-icon>`;
 }
 
 /** Rejestruje komponenty `too-*` (element <too-icon nazwa="…" [mala]>); wywoływane w przeglądarce. */
@@ -39,7 +39,7 @@ export function registerComponents(): void {
     }
     private render(): void {
       const small = this.hasAttribute('small');
-      this.innerHTML = `<svg class="too-i${small ? ' too-i--s' : ''}" aria-hidden="true"><use href="${ICON_SPRITE}#i-${esc(this.getAttribute('name') ?? '')}"/></svg>`;
+      this.innerHTML = `<svg class="too-i${small ? ' too-i--s' : ''}" aria-hidden="true"><use href="${ICON_SPRITE}#i-${escapeHtml(this.getAttribute('name') ?? '')}"/></svg>`;
     }
   }
   customElements.define('too-icon', TooIcon);
@@ -49,7 +49,7 @@ export type BadgeKind = 'ok' | 'warning' | 'error' | 'accent' | 'too' | 'decisio
 
 /** Funkcja zwraca plakietkę stanu, zawsze z tekstem (nie samym kolorem). Parametr `withoutDot` jest przeznaczony dla liczników. */
 export function badge(kind: BadgeKind, text: string, withoutDot = false): string {
-  return `<span class="too-badge${kind ? ` too-plakietka--${kind}` : ''}${withoutDot ? ' too-badge--without-dots' : ''}">${esc(text)}</span>`;
+  return `<span class="too-badge${kind ? ` too-plakietka--${kind}` : ''}${withoutDot ? ' too-badge--without-dots' : ''}">${escapeHtml(text)}</span>`;
 }
 
 export function shortDate(iso: string | undefined): string {
@@ -90,17 +90,17 @@ export function initials(name: string): string {
 }
 
 export function skeletonState(): string {
-  return `<div class="too-card app-skeleton" aria-busy="true" aria-label="${esc(TEXT.general.loading)}"><div class="too-skeleton" style="width:40%"></div><div class="too-skeleton" style="width:92%"></div><div class="too-skeleton" style="width:76%"></div></div>`;
+  return `<div class="too-card app-skeleton" aria-busy="true" aria-label="${escapeHtml(TEXT.general.loading)}"><div class="too-skeleton" style="width:40%"></div><div class="too-skeleton" style="width:92%"></div><div class="too-skeleton" style="width:76%"></div></div>`;
 }
 
 /** Komunikat błędu: co się stało, co zrobić, opcjonalny przycisk ponowienia i gotowy HTML bloku „Szczegóły”. */
 export function errorMessage(title: string, description: string, action?: string, detailsHtml = ''): string {
-  return `<div class="too-message too-message--error" role="alert">${icon('warning')}<div><div class="too-message__title">${esc(title)}</div><div class="too-message__description">${esc(description)}</div>${detailsHtml}${
-    action ? `<button class="too-btn too-btn--secondary too-btn--small" type="button" data-action="${esc(action)}" style="margin-top:10px">${esc(TEXT.general.tryAgain)}</button>` : ''}</div></div>`;
+  return `<div class="too-message too-message--error" role="alert">${icon('warning')}<div><div class="too-message__title">${escapeHtml(title)}</div><div class="too-message__description">${escapeHtml(description)}</div>${detailsHtml}${
+    action ? `<button class="too-btn too-btn--secondary too-btn--small" type="button" data-action="${escapeHtml(action)}" style="margin-top:10px">${escapeHtml(TEXT.general.tryAgain)}</button>` : ''}</div></div>`;
 }
 
 export function emptyState(iconName: string, title: string, description: string): string {
-  return `<div class="app-empty">${icon(iconName)}<h3>${esc(title)}</h3><p>${esc(description)}</p></div>`;
+  return `<div class="app-empty">${icon(iconName)}<h3>${escapeHtml(title)}</h3><p>${escapeHtml(description)}</p></div>`;
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

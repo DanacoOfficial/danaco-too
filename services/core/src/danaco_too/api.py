@@ -247,14 +247,14 @@ async def revoke_device(request: Request, s: Services, device: Device) -> Result
 @route("device.result")
 async def action_result(request: Request, s: Services, device: Device) -> Result:
     # Odesłanie wyniku narzędzia urządzenia przez kanał SSE (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”): klienci bez WebSocketu (rozszerzenie)
-    # oddają wynik tą trasą. bridge.resolve przyjmuje wynik tylko od urządzenia, do którego działanie wysłano
+    # oddają wynik tą trasą. relay.resolve przyjmuje wynik tylko od urządzenia, do którego działanie wysłano
     # (device_id z uwierzytelnionego żądania), więc obce urządzenie nie podrobi cudzego actionId.
-    if s.bridge is None:
+    if s.relay is None:
         raise ApiError("E_INTEGRATION_UNAVAILABLE", "Most działań urządzeń nie jest podłączony.")
     payload = await body_json(request)
     if not isinstance(payload, dict) or not payload.get("actionId"):
         raise ApiError("E_BAD_REQUEST", "device.result wymaga payload z actionId.")
-    s.bridge.resolve(payload, device_id=device.id)
+    s.relay.resolve(payload, device_id=device.id)
     return Result({})
 
 

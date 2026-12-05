@@ -2,8 +2,8 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           services/core/tests/test_access_vault.py
-# Responsibility:   Implements test_access_vault.
+# Module:           services/core/tests/test_credential_store.py
+# Responsibility:   Implements test_credential_store.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0
@@ -19,8 +19,8 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from danaco_too import access_vault, auth, policy
-from danaco_too.access_vault import AccessRead, Cipher
+from danaco_too import auth, credential_store, policy
+from danaco_too.credential_store import AccessRead, Cipher
 from danaco_too.errors import ApiError
 from danaco_too.executor import computer_ssh_argv, server_ssh_argv
 from danaco_too.models import Device
@@ -48,8 +48,8 @@ class TestEncryption(unittest.TestCase):
 
     def test_aad_binds_value_to_row(self) -> None:
         s = Cipher(os.urandom(32))
-        blob = s.encrypt({"password": PASSPHRASE}, access_vault.aad_data("id1", "server_sudo", "a"))
-        self.assertEqual(error_code(s.decrypt, blob, access_vault.aad_data("id2", "server_sudo", "a")), "E_CREDENTIAL_KEY_UNAVAILABLE")
+        blob = s.encrypt({"password": PASSPHRASE}, credential_store.aad_data("id1", "server_sudo", "a"))
+        self.assertEqual(error_code(s.decrypt, blob, credential_store.aad_data("id2", "server_sudo", "a")), "E_CREDENTIAL_KEY_UNAVAILABLE")
 
     def test_wrong_key_and_corrupted_blob(self) -> None:
         blob = Cipher(os.urandom(32)).encrypt({"password": PASSPHRASE}, b"x")
@@ -60,32 +60,32 @@ class TestEncryption(unittest.TestCase):
     def test_loading_key_from_file(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             file = Path(directory) / "credentials.key"
-            file.write_text(access_vault.new_key_b64() + "\n", encoding="ascii")
-            self.assertEqual(len(access_vault.load_key(file)), 32)
+            file.write_text(credential_store.new_key_b64() + "\n", encoding="ascii")
+            self.assertEqual(len(credential_store.load_key(file)), 32)
             file.write_text("to-nie-jest-klucz\n", encoding="ascii")
-            self.assertEqual(error_code(access_vault.load_key, file), "E_CREDENTIAL_KEY_UNAVAILABLE")
-            self.assertEqual(error_code(access_vault.load_key, Path(directory) / "none"), "E_CREDENTIAL_KEY_UNAVAILABLE")
+            self.assertEqual(error_code(credential_store.load_key, file), "E_CREDENTIAL_KEY_UNAVAILABLE")
+            self.assertEqual(error_code(credential_store.load_key, Path(directory) / "none"), "E_CREDENTIAL_KEY_UNAVAILABLE")
 
     def test_key_error_does_not_contain_file_content(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             file = Path(directory) / "k"
             file.write_text("SEKRETNA-ZAWARTOSC-PLIKU\n", encoding="ascii")
             with self.assertRaises(ApiError) as context:
-                access_vault.load_key(file)
+                credential_store.load_key(file)
             self.assertNotIn("SECRET", context.exception.message)
             self.assertNotIn("SECRET", repr(context.exception.__cause__))
 
 
 class TestKinds(unittest.TestCase):
     def test_all_kinds_from_order(self) -> None:
-        self.assertEqual(set(access_vault.KINDS), {"mail_app_password", "computer_tunnel", "server_sudo", "session_password"})
+        self.assertEqual(set(credential_store.KINDS), {"mail_app_password", "computer_tunnel", "server_sudo", "session_password"})
 
     def test_mail_scope_is_mailbox(self) -> None:
-        payload, scope = access_vault.KINDS["mail_app_password"].validate("dnaharnowicz-com", {"password": PASSPHRASE})
+        payload, scope = credential_store.KINDS["mail_app_password"].validate("dnaharnowicz-com", {"password": PASSPHRASE})
         self.assertEqual((scope, payload["user"]), ({"mailbox": "dnaharnowicz-com"}, "dnaharnowicz-com"))
 
     def test_tunnel_key_or_password_exactly_one(self) -> None:
-        validate = access_vault.KINDS["computer_tunnel"].validate
+        validate = credential_store.KINDS["computer_tunnel"].validate
         base = {"host": "computer.example.net", "user": "admin"}
         _, scope = validate("computer", {**base, "privateKey": SSH_KEY})
         self.assertEqual((scope["auth"], scope["port"]), ("key", 22))
@@ -95,7 +95,7 @@ class TestKinds(unittest.TestCase):
         self.assertEqual(error_code(validate, "computer", {**base, "privateKey": "nie klucz"}), "E_BAD_REQUEST")
 
     def test_tunnel_rejects_ssh_option_injection(self) -> None:
-        validate = access_vault.KINDS["computer_tunnel"].validate
+        validate = credential_store.KINDS["computer_tunnel"].validate
         for host in ("-oProxyCommand=x", "a b", "host;rm"):
             with self.subTest(host=host):
                 self.assertEqual(error_code(validate, "k", {"host": host, "user": "admin", "password": PASSPHRASE}), "E_BAD_REQUEST")
@@ -103,7 +103,7 @@ class TestKinds(unittest.TestCase):
         self.assertEqual(error_code(validate, "k", {"host": "h.example", "user": "a", "password": PASSPHRASE, "port": 70000}), "E_BAD_REQUEST")
 
     def test_sudo_server_from_name_and_ssh_target(self) -> None:
-        validate = access_vault.KINDS["server_sudo"].validate
+        validate = credential_store.KINDS["server_sudo"].validate
         self.assertEqual(validate("danaco-nexus", {"password": PASSPHRASE})[1], {"server": "danaco-nexus"})
         self.assertEqual(validate("danaco-nexus", {"password": PASSPHRASE, "sshTarget": "nexus.lan"})[1],
                          {"server": "danaco-nexus", "sshTarget": "nexus.lan"})  # fmt: skip
@@ -111,16 +111,16 @@ class TestKinds(unittest.TestCase):
 
     def test_unknown_fields_and_empty_passwords_are_rejected_without_value_in_message(self) -> None:
         with self.assertRaises(ApiError) as context:
-            access_vault.KINDS["session_password"].validate("session", {"password": PASSPHRASE, "other": PASSPHRASE})
+            credential_store.KINDS["session_password"].validate("session", {"password": PASSPHRASE, "other": PASSPHRASE})
         self.assertIn("secret.other", context.exception.message)
         self.assertNotIn(PASSPHRASE, context.exception.message)
-        self.assertEqual(error_code(access_vault.KINDS["session_password"].validate, "s", {"password": ""}), "E_BAD_REQUEST")
-        self.assertEqual(error_code(access_vault.KINDS["session_password"].validate, "s", "text"), "E_BAD_REQUEST")
+        self.assertEqual(error_code(credential_store.KINDS["session_password"].validate, "s", {"password": ""}), "E_BAD_REQUEST")
+        self.assertEqual(error_code(credential_store.KINDS["session_password"].validate, "s", "text"), "E_BAD_REQUEST")
 
     def test_access_description_has_no_values(self) -> None:
         line = {"id": "x", "kind": "server_sudo", "name": "n", "scope": {"server": "n"}, "revoked_at": None,
                   "created_at": None, "last_used_at": None, "encrypted_payload": b"SECRET"}  # fmt: skip
-        description = access_vault.access_description(line)
+        description = credential_store.access_description(line)
         self.assertNotIn("encrypted_payload", description)
         self.assertEqual((description["state"], description["scope"]), ("active", {"server": "n"}))
 

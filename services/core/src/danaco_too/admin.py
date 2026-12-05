@@ -33,9 +33,9 @@ from pathlib import Path
 
 import asyncpg
 
-from .access_vault import new_key_b64
 from .audit import AuditLog
 from .config import DEFAULTS, load_config
+from .credential_store import new_key_b64
 from .db import create_pool as _create_pool
 from .db import iso
 from .devices import DeviceService

@@ -10,7 +10,7 @@
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Wspólne dla okien: stan urządzenia i uruchomienie sesji WebSocket z podpisem z Rust.
 import type { Envelope } from '@danaco-too/contract';
-import { call } from './bridge';
+import { call } from './tauri-call';
 import { CoreApi } from './core';
 import { wsAddress, WsSession, type ConnectionState } from './ws';
 import { executeTool } from './executor';

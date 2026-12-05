@@ -11,7 +11,7 @@
 """Rozmowy: zapis wiadomości, tury z procesem modelu, strumień odpowiedzi (chat.chunk / chat.end).
 
 Jedna tura naraz na rozmowę (blokada na rozmowę). Wiadomość użytkownika jest poleceniem Danaco Official (tura
-owner_initiated): model ma narzędzia i je wywołuje, a rdzeń wykonuje je w pętli (model, następnie rdzeń wykonuje, następnie wynik, następnie
+official_initiated): model ma narzędzia i je wywołuje, a rdzeń wykonuje je w pętli (model, następnie rdzeń wykonuje, następnie wynik, następnie
 model). Narzędzia działają WYŁĄCZNIE w turach rozpoczętych poleceniem Danaco Official (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Jedyne zabezpieczenie, które zostaje”); automatyczne
 przetwarzanie treści osób trzecich odbywa się bez narzędzi w innych ścieżkach (klasyfikator, szkice).
 """
@@ -227,7 +227,7 @@ class ConversationService:
         tools_used: list[str] = []
         rejected: str | None = None
         error_code: str | None = None
-        # Tura Danaco Official: model ma narzędzia (owner_initiated=True); pętla wywołań: model, następnie rdzeń wykonuje, następnie wynik, następnie model.
+        # Tura Danaco Official: model ma narzędzia (official_initiated=True); pętla wywołań: model, następnie rdzeń wykonuje, następnie wynik, następnie model.
         model_session = conversation["model_session_id"]
         current_prompt = prompt
         try:
@@ -237,7 +237,7 @@ class ConversationService:
                 deltas_in_run = False
                 async for event in gate.run(
                     conversation_id=conversation_id, prompt=current_prompt,
-                    resume_session=model_session, owner_initiated=True,
+                    resume_session=model_session, official_initiated=True,
                 ):  # fmt: skip
                     if event.kind == "init":
                         tools_audit = list(event.data.get("tools", []))

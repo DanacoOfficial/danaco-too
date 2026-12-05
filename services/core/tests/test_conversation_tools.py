@@ -54,11 +54,11 @@ class ToolGate:
         self.prompts = []
         self.owner_flags = []
 
-    async def run(self, *, conversation_id, prompt, resume_session, owner_initiated=False):
+    async def run(self, *, conversation_id, prompt, resume_session, official_initiated=False):
         self.passes += 1
         self.prompts.append(prompt)
-        self.owner_flags.append(owner_initiated)
-        yield ModelEvent("init", data={"tools": ["memory.search"] if owner_initiated else []})
+        self.owner_flags.append(official_initiated)
+        yield ModelEvent("init", data={"tools": ["memory.search"] if official_initiated else []})
         if self.passes == 1:
             yield ModelEvent("tool_use", data={"id": "t1", "name": "memory.search", "input": {"query": "notes"}})
             yield ModelEvent("result", data={"session_id": "s1"})

@@ -2,8 +2,8 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           tests/integration/core/test_access_vault.py
-# Responsibility:   Implements test_access_vault.
+# Module:           tests/integration/core/test_credential_store.py
+# Responsibility:   Implements test_credential_store.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0
@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from danaco_too import access_vault
+from danaco_too import credential_store
 from danaco_too.executor import Executor
 from danaco_too.integrations.wiring import build_integrations
 from helpers import Environment, require_db
@@ -58,8 +58,8 @@ class TestAccessesApi(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.directory = tempfile.TemporaryDirectory()
-        cls.key_file = Path(cls.directory.name) / "access_vault.key"
-        cls.key_file.write_text(access_vault.new_key_b64() + "\n", encoding="ascii")
+        cls.key_file = Path(cls.directory.name) / "credential_store.key"
+        cls.key_file.write_text(credential_store.new_key_b64() + "\n", encoding="ascii")
         cls.s = Environment(credentials_key_file=str(cls.key_file)).start(model_mode="off")
         cls.u = cls.s.device("android")
         cls.stub = ProcessStub()
@@ -367,7 +367,7 @@ def login_check_with(integrations):
 class TestVaultWithoutKey(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.s = Environment(credentials_key_file="/nonexistent/directory/access_vault.key").start(model_mode="off")
+        cls.s = Environment(credentials_key_file="/nonexistent/directory/credential_store.key").start(model_mode="off")
         cls.u = cls.s.device("android")
 
     @classmethod

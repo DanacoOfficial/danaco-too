@@ -30,10 +30,10 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .access_vault import AccessRead, Vault
 from .audit import AuditLog
 from .config import DEFAULTS, system_environment
 from .constants import MIN_SECRET_LENGTH_FOR_MASK, OUTPUT_LIMIT
+from .credential_store import AccessRead, Vault
 from .errors import ApiError
 from .redact import MASK
 

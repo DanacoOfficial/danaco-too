@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           apps/windows/src/lib/bridge.ts
-// Responsibility:   Implements bridge.
+// Module:           apps/windows/src/lib/tauri-call.ts
+// Responsibility:   Implements tauri-call.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          1.0.0
@@ -13,7 +13,7 @@ export type Call = <T>(command: string, args?: Record<string, unknown>) => Promi
 
 let impl: Call | null = null;
 
-export function setBridge(f: Call | null): void {
+export function setTauriCall(f: Call | null): void {
   impl = f;
 }
 

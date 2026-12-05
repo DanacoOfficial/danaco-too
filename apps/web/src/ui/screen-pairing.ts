@@ -14,7 +14,7 @@
 // Rdzeń przyjmuje oba kody tą samą trasą rejestracji; tryby różnią się wyłącznie objaśnieniem, skąd wziąć kod.
 import { pairingErrorDescription, type ErrorDescription } from '../text/errors.ts';
 import { TEXT } from '../text/pl.ts';
-import { esc, icon } from './html.ts';
+import { escapeHtml, icon } from './html.ts';
 import { detailsBlock } from './text-html.ts';
 import type { App } from './types.ts';
 import { cleanPairingCode, length, pairingCode, attachValidation, required } from './validation.ts';
@@ -35,7 +35,7 @@ export class ErrorHandlers extends Error {
 }
 
 function error(b: Partial<ErrorDescription> & { title: string }): string {
-  return `<div class="too-message too-message--error" role="alert">${icon('warning')}<div><div class="too-message__title">${esc(b.title)}</div>${b.description ? `<div class="too-message__description">${esc(b.description)}</div>` : ''}${detailsBlock(b.details)}</div></div>`;
+  return `<div class="too-message too-message--error" role="alert">${icon('warning')}<div><div class="too-message__title">${escapeHtml(b.title)}</div>${b.description ? `<div class="too-message__description">${escapeHtml(b.description)}</div>` : ''}${detailsBlock(b.details)}</div></div>`;
 }
 
 export type PairingMode = 'first' | 'next';
@@ -51,34 +51,34 @@ export function mountPairing(app: App, root: HTMLElement, message?: string, mode
   const p = TEXT.pairing;
   const first = mode === 'first';
   const tab = (t: PairingMode, name: string): string =>
-    `<button type="button" data-mode="${t}" aria-pressed="${t === mode}">${esc(name)}</button>`;
+    `<button type="button" data-mode="${t}" aria-pressed="${t === mode}">${escapeHtml(name)}</button>`;
   const howToObtain = first
-    ? `<ol class="app-pairing__steps">${p.firstSteps.map((k) => `<li>${esc(k)}</li>`).join('')}</ol>${detailsBlock(p.firstDetails)}`
-    : `<p>${esc(p.codeSourceDescription)}</p><p>${esc(p.scopeDescription)}</p>${detailsBlock(p.codeSourceDetails)}`;
+    ? `<ol class="app-pairing__steps">${p.firstSteps.map((k) => `<li>${escapeHtml(k)}</li>`).join('')}</ol>${detailsBlock(p.firstDetails)}`
+    : `<p>${escapeHtml(p.codeSourceDescription)}</p><p>${escapeHtml(p.scopeDescription)}</p>${detailsBlock(p.codeSourceDetails)}`;
   root.innerHTML = `
     <div class="app-pairing__column too-pairing">
       ${message ? error({ title: message }) : ''}
-      <div class="too-tabs app-pairing__modes" role="group" aria-label="${esc(p.modesAria)}">${tab('first', p.modeFirst)}${tab('next', p.modeNext)}</div>
-      <p class="too-eyebrow">${esc(first ? p.firstOverline : p.kicker)}</p>
-      <h1 class="app-pairing__title">${esc(first ? p.firstTitle : p.title)} <span class="too-aurora-text">Danaco&nbsp;Too</span></h1>
-      <p class="app-pairing__intro">${esc(first ? p.firstIntro : p.nextIntro)}</p>
+      <div class="too-tabs app-pairing__modes" role="group" aria-label="${escapeHtml(p.modesAria)}">${tab('first', p.modeFirst)}${tab('next', p.modeNext)}</div>
+      <p class="too-eyebrow">${escapeHtml(first ? p.firstOverline : p.kicker)}</p>
+      <h1 class="app-pairing__title">${escapeHtml(first ? p.firstTitle : p.title)} <span class="too-aurora-text">Danaco&nbsp;Too</span></h1>
+      <p class="app-pairing__intro">${escapeHtml(first ? p.firstIntro : p.nextIntro)}</p>
       <div class="too-card app-pairing__card">
-        <h3>${esc(p.securityTitle)}</h3>
-        <p>${esc(p.securityDescription)}</p>
+        <h3>${escapeHtml(p.securityTitle)}</h3>
+        <p>${escapeHtml(p.securityDescription)}</p>
         ${detailsBlock(p.securityDetails)}
       </div>
       <form class="too-card app-pairing__card app-form" id="form-pairing" novalidate>
-        <div class="too-field"><label for="code">${esc(first ? p.firstCodeLabel : p.codeLabel)}</label>
-          <input class="app-field-code" id="code" name="code" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" placeholder="${esc(p.codeHint)}" aria-describedby="code-description" required>
-          <span class="too-field__message" id="code-description">${esc(p.codeDescription)}</span></div>
-        <div class="too-field"><label for="name">${esc(p.nameLabel)}</label>
-          <input id="name" name="name" autocomplete="off" maxlength="60" value="${esc(suggestedName())}" aria-describedby="name-description" required>
-          <span class="too-field__message" id="name-description">${esc(p.nameDescription)}</span></div>
+        <div class="too-field"><label for="code">${escapeHtml(first ? p.firstCodeLabel : p.codeLabel)}</label>
+          <input class="app-field-code" id="code" name="code" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" placeholder="${escapeHtml(p.codeHint)}" aria-describedby="code-description" required>
+          <span class="too-field__message" id="code-description">${escapeHtml(p.codeDescription)}</span></div>
+        <div class="too-field"><label for="name">${escapeHtml(p.nameLabel)}</label>
+          <input id="name" name="name" autocomplete="off" maxlength="60" value="${escapeHtml(suggestedName())}" aria-describedby="name-description" required>
+          <span class="too-field__message" id="name-description">${escapeHtml(p.nameDescription)}</span></div>
         <div id="error-pairing" role="alert" aria-live="assertive"></div>
-        <div><button class="too-btn too-btn--main too-btn--large" type="submit" id="button-pairing">${esc(first ? p.firstButton : p.button)}</button></div>
+        <div><button class="too-btn too-btn--main too-btn--large" type="submit" id="button-pairing">${escapeHtml(first ? p.firstButton : p.button)}</button></div>
       </form>
       <div class="too-card app-pairing__card">
-        <h3>${icon('shield', true)} ${esc(p.codeSourceTitle)}</h3>
+        <h3>${icon('shield', true)} ${escapeHtml(p.codeSourceTitle)}</h3>
         ${howToObtain}
       </div>
     </div>`;
