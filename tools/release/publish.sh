@@ -2,6 +2,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tools/release/publish.sh
+# Responsibility:   Implements publish.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 # Publikacja wydania Danaco Too: podpis minisign wytworów i latest.json, kopia do katalogu data/production/web/downloads projektu na danaco-nexus
 # (serwowanego przez Caddy pod https://too.danaco-group.pl/releases/), kontrola przez HTTPS.
 #   tools/release/publish.sh [--dry-run] [--join]
@@ -141,3 +148,7 @@ done
 cmp -s "$DOWNLOADED/latest.json" "$LATEST" || error "pobrany latest.json różni się od wysłanego"
 check_minisign "$DOWNLOADED/latest.json" "$DOWNLOADED/latest.json.minisig"
 info "wydanie $VERSION opublikowane: skróty zgodne z latest.json, podpis minisign poprawny"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

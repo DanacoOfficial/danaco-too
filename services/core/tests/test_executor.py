@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/core/tests/test_executor.py
+# Responsibility:   Implements test_executor.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Adapter wykonawczy (ustalenia „POST /api/queue przyjmuje exec.* bez zatwierdzenia i potwierdzenia”, „Wstrzyknięcie opcji ssh przez pole `server`”, „Odwołanie urządzenia nie anuluje zadań `queued`”): walidacja celu SSH, sejf także bez sudo, audyt exec.run bez treści polecenia,
 odwołany zleceniodawca nie wykonuje (atrapy sejfu, audytu, puli i uruchamiacza — bez bazy i bez sieci)."""
 
@@ -256,3 +263,7 @@ class TestRevokedRequester(ExecutorTestBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

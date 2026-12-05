@@ -2,6 +2,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           apps/android/app/src/main/res/values/strings.xml -->
+<!-- Responsibility:   Configures strings.xml. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <resources>
     <string name="app_name">Danaco Too</string>
     <string name="availability_description">Pozwala Too wykonywać Twoje polecenia w dowolnej aplikacji: klikać, wpisywać tekst i używać przycisków wstecz, ekran główny, ostatnie oraz powiadomienia. Too działa tylko na Twoje polecenie — nic nie robi samo.</string>
@@ -260,3 +267,7 @@
     <string name="guard_ok">Potwierdzono.</string>
     <string name="guard_cancelled">Anulowano.</string>
 </resources>
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

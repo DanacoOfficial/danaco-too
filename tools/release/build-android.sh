@@ -2,6 +2,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tools/release/build-android.sh
+# Responsibility:   Implements build-android.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 # Budowa wydania Androida: assembleRelease → zipalign → apksigner sign (keystore z sekretów) → apksigner verify.
 #   tools/release/build-android.sh
 # Wynik: <RESULT>/<version>/danaco-too-<version>.apk + .manifest.json (+ .sha256). Wersja: contracts/schemas/version.json
@@ -52,3 +59,7 @@ printf '%s\n' "$VERIFICATION" | grep -q 'CN=Danaco Too' || error "APK nie jest p
 write_manifest "$TARGET" "Android (APK)" true "apksigner v2+v3, keystore $ALIAS_KEYSTORE"
 write_sha256 "$TARGET"
 info "gotowe: $TARGET ($(file_size "$TARGET") B)"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/core/src/danaco_too/integrations/notify.py
+# Responsibility:   Implements notify.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Powiadomienia z procesów poza API (worker) przez tabelę outbox → zdarzenie `notify.created` w rdzeniu.
 
 Tytuły nie zawierają treści wiadomości osób trzecich (kontrakt `Notification`).
@@ -49,3 +56,7 @@ class RelayNotifications:
                 self.hub.publish("notify.created", "system", w["payload"])
                 await connection.execute("UPDATE outbox SET state = 'sent' WHERE id = $1", w["id"])
         return len(lines)
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

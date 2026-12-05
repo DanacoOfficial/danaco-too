@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/core/src/danaco_too/model_accounts.py
+# Responsibility:   Implements model_accounts.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Rotacja kont modelu w rdzeniu (uzupełnienie bramy Code CLI, decyzja „Ścieżka dostępu do modelu”).
 
 Rdzeń nie dotyka tokenów: konto wybiera brama Code CLI (`danaco-model-accounts pick`, przypięcie do sesji silnika,
@@ -299,3 +306,7 @@ class RotatingGate:
                 self.queue.save_event("exhausted", retry, attempt)
                 raise ModelUnavailable(f"konta modelu wyczerpane ({retry})")
             self.queue.save_event("switch", retry, attempt)
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

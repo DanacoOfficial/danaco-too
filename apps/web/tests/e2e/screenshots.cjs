@@ -1,3 +1,14 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/web/tests/e2e/screenshots.cjs
+// Responsibility:   Implements screenshots.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 // Zrzuty ekranów klienta wobec atrapy (narzędzie do oceny wyglądu, nie test): node screenshots.cjs <port> <katalog>
 const { chromium } = require('playwright');
 const path = require('node:path');
@@ -45,3 +56,7 @@ const [port, directory, mockScript] = [process.argv[2], process.argv[3], process
   await browser.close();
   server.stop();
 })().catch((e) => { console.error(e); process.exit(1); });
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

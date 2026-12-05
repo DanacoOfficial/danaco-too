@@ -1,6 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
+/* */
+/* Module:           apps/web/site/components/hero-section/hero-section.css */
+/* Responsibility:   Configures hero-section.css. */
+/* Dependencies:     none */
+/* Author:           Danaco Official */
+/* Version:          1.0.0, 2026-12-05 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 /* Komponent hero-section: hero strony głównej — hasło, wartość, przyciski „Pobierz” i „Otwórz w przeglądarce”, scena ze zrzutami. */
 .hero-section { position: relative; overflow: hidden; padding: var(--interval-8) 0 var(--interval-9); background-color: var(--color-background);
   box-shadow: inset 320px 260px 300px -160px var(--color-glow-violet), inset -260px 200px 300px -170px var(--color-glow-turquoise); }
@@ -27,3 +34,7 @@
   .hero-section-grid { grid-template-columns: 1fr; }
   .hero-section-phone { right: 0; width: 30%; }
 }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

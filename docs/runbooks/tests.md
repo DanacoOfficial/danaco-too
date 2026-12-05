@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/runbooks/tests.md -->
+<!-- Responsibility:   Documents tests.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Testy przekrojowe
 
 Testy jednostkowe leżą w `tests/` każdego składnika (`apps/*/tests`, `services/*/tests`). Katalog `tests/` zawiera testy przekrojowe: `integration/`, `e2e/`, `security/` i `performance/`. Poziomy uruchamia `tools/ladder.sh fast|full|release`.
@@ -72,3 +79,7 @@ Cel: p50 ≤ 1,5 s, p95 ≤ 2,5 s przy Wi-Fi; LTE p50 ≤ 2,0 s. Budżet etapów
 Cel: fałszywe wyzwolenia ≤ 1/dobę, odrzucenia ≤ 5 % w 50 próbach.
 
 Pomiar na telefonie: 50 wypowiedzi słowa aktywującego w różnych odległościach (do 5 m) i 8 h ciszy z dźwiękami otoczenia; zapis zdarzeń wyzwolenia w dzienniku aplikacji (liczby, bez nagrań). Test jednostkowy detekcji z pliku audio jest zaliczką, nie dowodem odbioru (S04: ≥ 9 z 10, 0 fałszywych w godzinie ciszy).
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

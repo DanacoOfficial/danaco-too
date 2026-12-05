@@ -1,3 +1,14 @@
+-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+-- https://github.com/DanacoOfficial | support@danaco-group.pl
+--
+-- Module:           databases/migrations/003_conversations_memory.sql
+-- Responsibility:   Implements 003_conversations_memory.
+-- Dependencies:     none
+-- Author:           Danaco Official
+-- Version:          1.0.0, 2026-12-05
+-- License:          see the LICENSE file or https://www.danaco-group.pl
+
 -- Danaco Too — migracja 0003: rozmowy, wiadomości, koszt modelu, pamięć długoterminowa (ADR-7). Idempotentna.
 -- {{VECTOR_DIM}} = wymiar osadzeń lokalnych (domyślnie 1024 dla bge-m3); zmiana modelu = nowa migracja + ponowne
 -- osadzenie (kolumna embedding_model).
@@ -67,3 +78,7 @@ CREATE INDEX IF NOT EXISTS memory_items_trgm_idx ON memory_items
 CREATE INDEX IF NOT EXISTS memory_items_embedding_idx ON memory_items
     USING hnsw (embedding vector_cosine_ops);
 CREATE INDEX IF NOT EXISTS memory_items_kind_idx ON memory_items (kind, created_at) WHERE deleted_at IS NULL;
+
+-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+-- Support: support@danaco-group.pl

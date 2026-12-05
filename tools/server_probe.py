@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tools/server_probe.py
+# Responsibility:   Implements server_probe.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Prawdziwy proces rdzenia (uvicorn) na bazie próbnej — wspólne narzędzie testów bezpieczeństwa i wydajności.
 
 Wymaga klastra PostgreSQL z `tools/test-cluster.sh` (zmienne DANACO_TOO_TEST_PG_*) oraz zależności rdzenia
@@ -166,3 +173,7 @@ class ProbeServer:
             if line.startswith("VmHWM:"):
                 return int(line.split()[1]) / 1024
         return 0.0
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

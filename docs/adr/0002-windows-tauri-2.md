@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/adr/0002-windows-tauri-2.md -->
+<!-- Responsibility:   Documents 0002-windows-tauri-2.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # ADR-2 — Windows: Tauri 2, aktualizacje, pomocnik przy kursorze
 
 Status: obowiązująca. Podpisano: Danaco Official.
@@ -19,3 +26,7 @@ Tauri 2. Komendy IPC tylko dla funkcji systemowych (skrót, zaznaczenie, zasobni
 - Testy interfejsu wymagają maszyny z WebView2.
 - Kompilacje są niepodpisane (Authenticode nie jest wykonywany); aktualizator chroni minisign.
 - Wzorzec maszyny `windows` wygasa ok. 30.12.2026 — ryzyko dla harmonogramu.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

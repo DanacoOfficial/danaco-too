@@ -2,6 +2,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tools/release/lib.sh
+# Responsibility:   Implements lib.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 # Wspólne funkcje skryptów wydań Danaco Too. Wczytywane przez `source`, nie uruchamiane.
 # Budowa i podpis wyłącznie na danaco-nexus: klucze są w /etc/danaco/secrets/danaco-too/ (decyzja „klucze podpisu tylko na danaco-nexus”) i nigdy
 # nie trafiają do repozytorium ani na inne serwery. Wartości sekretów nie są wypisywane.
@@ -83,3 +90,7 @@ write_manifest() { # plik nazwa_czytelna podpisane(true|false) sposob_podpisu
 write_sha256() { # plik -> plik.sha256 (format sha256sum)
   ( cd "$(dirname "$1")" && sha256sum "$(basename "$1")" > "$(basename "$1").sha256" )
 }
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

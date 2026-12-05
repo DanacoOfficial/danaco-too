@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/windows/tests/ws.test.ts
+// Responsibility:   Implements ws.test.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Envelope } from '@danaco-too/contract';
 import { wsAddress, defaultDelay, WsSession, type SocketLike, type ConnectionState } from '../src/lib/ws';
@@ -299,3 +306,7 @@ describe('WsSession: narzędzia urządzenia (device.action, decyzja „Model wyk
     expect(JSON.parse(u.sockets[0]!.sent.at(-1)!).payload.ok).toBe(false);
   });
 });
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

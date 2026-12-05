@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/core/src/danaco_too/decisions.py
+# Responsibility:   Implements decisions.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Integracja decyzji: odczyt eksportu work-decisions/*.json i lustro w bazie.
 
 Wersja 1 kontraktu: rdzeń tylko czyta, powiadamia i pokazuje; rozstrzygnięcie wpisuje Danaco Official w oknie sesji
@@ -264,3 +271,7 @@ async def items(pool: asyncpg.Pool, state: str | None = None, limit: int = 100) 
         " ORDER BY (state = 'pending') DESC, first_seen_at DESC LIMIT $2",
         state, max(1, min(limit, 500)),
     )  # fmt: skip
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

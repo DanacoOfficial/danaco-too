@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           README.md -->
+<!-- Responsibility:   Documents README.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="design/brand/banner/banner-dark.png">
@@ -56,11 +63,11 @@ Rdzeń lokalnie: [docs/runbooks/running-core-locally.md](docs/runbooks/running-c
 ## Zasady
 
 - Wytwory generatorów (`packages/*/contract`, `contract.rs`, `design-tokens`) nie są edytowane ręcznie.
-- Sekretów nie ma w repozytorium; hooki `pre-commit` i `pre-push` oraz kontrola PR uruchamiają gitleaks, a wzór zmiennych to `.env.example`.
+- Sekretów nie ma w repozytorium; hooki `pre-commit` i `pre-push` uruchamiają gitleaks, a wzór zmiennych to `.env.example`.
 
 ## Testy
 
-Obowiązkowe dla każdej zmiany (hak `pre-push` i kontrola PR w `.github/workflows/pr-checks.yml`):
+Obowiązkowe dla każdej zmiany (hak `pre-push` i ten sam zestaw uruchamiany lokalnie przed scaleniem):
 
 - `bash tools/ladder.sh fast`: składnia, lint, testy jednostkowe Pythona i TypeScript, zgodność tekstów interfejsu, świeżość kontraktu i tokenów;
 - `bash tools/ladder.sh full`: testy integracyjne z mock modelu i rdzenia (`tests/integration`);
@@ -72,3 +79,7 @@ Wymagające infrastruktury albo urządzeń (na danaco-nexus, przed promocją):
 - `bash tools/ladder.sh release`: bezpieczeństwo (`tests/security`), wydajność (`tests/performance`), E2E rdzenia (`tests/e2e`);
 - zestawy platform: emulator Androida (`LADDER_ANDROID=1`), maszyna Windows (`LADDER_WINDOWS=1`), rozszerzenie przeglądarki (`LADDER_EXTENSION=1`).
 - Interfejs i dokumentacja po polsku, identyfikatory kodu po angielsku.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

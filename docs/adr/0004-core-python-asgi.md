@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/adr/0004-core-python-asgi.md -->
+<!-- Responsibility:   Documents 0004-core-python-asgi.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # ADR-4 — Rdzeń: język i stos
 
 Status: obowiązująca. Podpisano: Danaco Official.
@@ -17,3 +24,7 @@ Python, ASGI: Starlette + uvicorn (WebSocket i SSE), `psycopg` 3 (pula asynchron
 
 - Nie ma drugiej implementacji agentów; dodanie konta `danaco-too` do `agents.json` jest warunkiem integracji.
 - Ryzyko: zależności natywne (gRPC Google) i wersja interpretera serwera.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/extension/tests/unit/executor.test.ts
+// Responsibility:   Implements executor.test.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { safeUrl, ErrorTools, formFields, executeAction, type AdapterBrowser } from '../../src/lib/executor.ts';
@@ -95,3 +102,7 @@ test('wyjątek adaptera → ok=false z komunikatem', async () => {
   assert.equal(w.ok, false);
   assert.equal(w.error, 'karta zniknęła');
 });
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

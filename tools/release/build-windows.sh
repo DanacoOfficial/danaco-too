@@ -2,6 +2,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tools/release/build-windows.sh
+# Responsibility:   Implements build-windows.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 # Budowa wydania Windows: instalator NSIS (Tauri 2) krzyżowo na danaco-nexus (cargo-xwin, host Linux).
 #   tools/release/build-windows.sh
 # Podpis Windows (Authenticode) nie jest wykonywany: manifest wytworu ma `signed:false`.
@@ -33,3 +40,7 @@ file -b "$TARGET" | grep -q 'PE32' || error "wytwór nie jest plikiem PE: $TARGE
 write_manifest "$TARGET" "Windows (instalator NSIS)" false "brak (bez Authenticode)"
 write_sha256 "$TARGET"
 info "gotowe: $TARGET ($(file_size "$TARGET") B), signed:false"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

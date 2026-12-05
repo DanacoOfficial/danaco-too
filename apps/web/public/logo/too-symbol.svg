@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           apps/web/public/logo/too-symbol.svg -->
+<!-- Responsibility:   Configures too-symbol.svg. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="t">
   <title id="t">Danaco Too — sygnet (ikona aplikacji, ciemne tło)</title>
   <defs>
@@ -30,3 +37,7 @@
   <path d="M752 512A240 240 0 1 1 512 272" fill="none" stroke="url(#aurora)" stroke-width="100" stroke-linecap="round"/>
   <circle cx="682" cy="342" r="62" fill="#2EE6C8"/>
 </svg>
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

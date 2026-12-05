@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/windows/src/platform/window.ts
+// Responsibility:   Implements window.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Okno bez ramy: belka klienta webowego (.app-bar) staje się paskiem tytułu Windows (przeciąganie, podwójne
 // kliknięcie = maksymalizacja) z przyciskami Minimalizuj / Maksymalizuj / Zamknij (do zasobnika).
 // Do tego: nawigacja z menu zasobnika i powiadomienia systemowe o odpowiedziach i zdarzeniach rdzenia.
@@ -111,3 +118,7 @@ export function installWindow(app: TooApp, root: HTMLElement): void {
   window.addEventListener('error', (z) => log(`błąd JS: ${z.message}`));
   window.addEventListener('unhandledrejection', (z) => log(`odrzucenie: ${String((z.reason as Error)?.message ?? z.reason).slice(0, 200)}`));
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/adr/0010-relation-to-eadmin-core.md -->
+<!-- Responsibility:   Documents 0010-relation-to-eadmin-core.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # ADR-10 — Relacja do `danaco-eadmin-core`
 
 Status: obowiązująca. Podpisano: Danaco Official.
@@ -17,3 +24,7 @@ Too powstaje obok, jako nowy projekt i konto; z `eadmin-core` przejmuje się roz
 
 - Dwa rdzenie przez okres przejściowy, rozłączne konta, bazy i porty (8790 Pilota, 18481 Too).
 - `eadmin-mobile` nie jest rozwijany.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

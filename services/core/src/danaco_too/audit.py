@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/core/src/danaco_too/audit.py
+# Responsibility:   Implements audit.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Dziennik audytowy: kto, co, kiedy, skutek — bez treści wiadomości.
 
 Tabela audit_log jest tylko do dopisywania (wyzwalacze), z łańcuchem skrótów liczonym w bazie. Do dziennika trafiają
@@ -110,3 +117,7 @@ class AuditLog:
         temporary.write_text(f"{line['last']}  entries={line['n']}  day={day.isoformat()}\n", encoding="utf-8")
         temporary.replace(file)
         return file
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

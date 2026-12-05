@@ -1,3 +1,14 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/web/tests/e2e/mock-server.mjs
+// Responsibility:   Implements mock-server.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 // Serwer testowy klienta webowego: statyczny dist/ + atrapa tras rdzenia (/api/…) z prawdziwą weryfikacją podpisów Ed25519
 // (decyzja „Uwierzytelnienie urządzeń”). Punkt zdrowia /api/health jest przekazywany do atrapy rdzenia tests/integration/mocks/mock_core.py.
 // Użycie: node mock-server.mjs --dist ../../dist --port 4599 [--mock-core 18491]
@@ -488,3 +499,7 @@ server.listen(PORT, '127.0.0.1', () => console.log(`atrapa gotowa: http://127.0.
 const finish = () => { mock?.kill(); server.close(); process.exit(0); };
 process.on('SIGTERM', finish);
 process.on('SIGINT', finish);
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

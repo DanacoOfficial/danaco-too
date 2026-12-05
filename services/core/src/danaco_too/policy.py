@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/core/src/danaco_too/policy.py
+# Responsibility:   Implements policy.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Moduł zasad: poziomy działań, macierz urządzeń, autonomia, pochodzenie tury, treść zewnętrzna = dane.
 
 Decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”: model wykonuje wyłącznie polecenia właściciela i nie podejmuje żadnych działań samodzielnie.
@@ -182,3 +189,7 @@ def check_autonomy_change(category: str, next_item: int, setting: dict[str, Any]
             "Włączenie poziomu 3 jest działaniem krytycznym i wymaga potwierdzenia biometrycznego na telefonie.",
         )
     return "autonomy.update"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

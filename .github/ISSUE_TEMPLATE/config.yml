@@ -1,9 +1,20 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .github/ISSUE_TEMPLATE/config.yml
+# Responsibility:   Configures config.yml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 # Zgłoszenia bez szablonu są wyłączone; podatności zgłasza się według SECURITY.md, bez zgłoszenia publicznego.
 blank_issues_enabled: false
 contact_links:
   - name: Zgłoszenie podatności
     url: https://github.com/DanacoOfficial/danaco-too/blob/main/SECURITY.md
     about: Podatności zgłasza się według SECURITY.md, nie przez zgłoszenie publiczne.
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

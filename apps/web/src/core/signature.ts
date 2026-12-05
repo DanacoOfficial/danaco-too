@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/web/src/core/signature.ts
+// Responsibility:   Implements signature.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Podpisy żądań i wyzwań wg decyzji „Uwierzytelnienie urządzeń” (Ed25519, WebCrypto). Klucz prywatny jest niewyeksportowywalny.
 import { coreTime } from './time.ts';
 import { toBase64, randomNonce, sha256Hex, toHex } from './encoding.ts';
@@ -130,3 +137,7 @@ export async function composeConfirmation(
   const hash = await sha256Hex(canonicalJson(bodyWithoutConfirmation));
   return { method: method, signedAt: time, signature: await sign(privateKey, confirmationText(deviceId, action, hash, time)) };
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

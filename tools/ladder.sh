@@ -2,6 +2,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tools/ladder.sh
+# Responsibility:   Implements ladder.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 # Drabina jakości Danaco Too.
 #   tools/ladder.sh fast   składnia (wszystkie *.sh), lint, testy jednostkowe Pythona i TypeScript (node --test: apps/web, apps/extension),
 #                          zgodność tekstów interfejsu, świeżość kontraktu i tokenów
@@ -332,3 +339,7 @@ fi
 
 printf '\nladder %s: OK (%s kroków zielonych)\n' "$MODE" "$STEPS_OK"
 exit 0
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

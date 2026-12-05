@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/worker/src/danaco_too_worker/scheduler.py
+# Responsibility:   Implements scheduler.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Planista: cyklicznie zakłada zadania integracji w kolejce (z kluczem deduplikacji — jedno oczekujące na rodzaj)."""
 
 from __future__ import annotations
@@ -69,3 +76,7 @@ async def loop(queue: JobQueue, settings: IntegrationsConfig) -> None:
             await asyncio.wait_for(asyncio.Event().wait(), timeout=step)
         since_cleanup += step
         since_overview += step
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

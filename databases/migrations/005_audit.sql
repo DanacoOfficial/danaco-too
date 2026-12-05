@@ -1,3 +1,14 @@
+-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+-- https://github.com/DanacoOfficial | support@danaco-group.pl
+--
+-- Module:           databases/migrations/005_audit.sql
+-- Responsibility:   Implements 005_audit.
+-- Dependencies:     none
+-- Author:           Danaco Official
+-- Version:          1.0.0, 2026-12-05
+-- License:          see the LICENSE file or https://www.danaco-group.pl
+
 -- Danaco Too — migracja 0005: dziennik audytowy (PC1 §4.6): łańcuch skrótów, brak UPDATE/DELETE/TRUNCATE.
 -- Bez treści wiadomości: tylko skróty parametrów i parametry zredagowane. Idempotentna.
 
@@ -94,3 +105,7 @@ $$;
 -- Rola aplikacji (tworzona przez wdrożenie, mapowana pg_ident): INSERT i SELECT na audit_log, bez UPDATE/DELETE.
 -- Przykład (wykonuje wdrożenie, nie migracja):
 --   GRANT SELECT, INSERT ON audit_log TO too_app;
+
+-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+-- Support: support@danaco-group.pl

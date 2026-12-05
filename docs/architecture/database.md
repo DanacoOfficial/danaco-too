@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/architecture/database.md -->
+<!-- Responsibility:   Documents database.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Baza danych rdzenia
 
 Migracje SQL w `databases/migrations` są jedynym źródłem schematu bazy rdzenia (PostgreSQL 18 + pgvector 0.8.1). Repozytorium nie zawiera danych bazy.
@@ -27,3 +34,7 @@ Migracje SQL w `databases/migrations` są jedynym źródłem schematu bazy rdzen
 | `012_access_vault` | `credentials` (sejf dostępów: AES-256-GCM w `encrypted_payload`, klucz poza bazą) |
 | `013_queue_mail_reliability` | `mail_drafts.sending_started_at`, `mail_drafts.message_id_header` (wysyłka odporna na ponowienie); uzupełnienie `jobs.finished_at` |
 | `014_no_autonomous_actions` | `autonomy_settings`: poziom i górna granica 0 dla wszystkich kategorii (bez samoczynnych działań modelu) |
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

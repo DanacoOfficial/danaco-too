@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/core/src/danaco_too/queue.py
+# Responsibility:   Implements queue.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Kolejka zadań w PostgreSQL (decyzja „Kolejka zadań: PostgreSQL `SKIP LOCKED`”): FOR UPDATE SKIP LOCKED, opóźnienie, ponowienia z narastającym odstępem.
 
 Stany: pending_approval → (zatwierdź) queued → running → done | failed | deferred (wyczerpane próby);
@@ -165,3 +172,7 @@ class JobQueue:
     async def counts(self) -> dict[str, int]:
         lines = await self.pool.fetch("SELECT state, count(*) AS n FROM jobs GROUP BY state")
         return {w["state"]: int(w["n"]) for w in lines}
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

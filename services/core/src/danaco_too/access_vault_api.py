@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/core/src/danaco_too/access_vault_api.py
+# Responsibility:   Implements access_vault_api.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Trasy HTTP modułu „Dostępy” (`/api/credentials`): lista, dodanie (z potwierdzeniem krytycznym), odwołanie, sprawdzenie.
 
 Odpowiedzi, audyt i zdarzenia nie zawierają wartości sekretnych — tylko jawny opis dostępu (rodzaj, nazwa, zakres, stan).
@@ -88,3 +95,7 @@ def routes() -> list[Route]:
         Route("/api/credentials/{id}", revoke_access, methods=["DELETE"]),
         Route("/api/credentials/{id}/verify", check_access, methods=["POST"]),
     ]
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

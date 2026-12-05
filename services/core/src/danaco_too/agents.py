@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/core/src/danaco_too/agents.py
+# Responsibility:   Implements agents.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Adapter agentów w tle: start, stop, wiadomość i stan przez moduł `agenci_w_tle`.
 
 Interfejs `AgentAdapter` pozwala podmienić implementację (mock w testach). `BackgroundAgentsAdapter` importuje
@@ -140,3 +147,7 @@ class BackgroundAgentsAdapter:
 
 def create_adapter_agents(configuration: Config) -> AgentAdapter | None:
     return BackgroundAgentsAdapter(configuration) if configuration.agents_mode == "background" else None
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

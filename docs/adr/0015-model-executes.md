@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/adr/0015-model-executes.md -->
+<!-- Responsibility:   Documents 0015-model-executes.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # ADR-15 — Model wykonuje działania (pełna autonomia na polecenie właściciela)
 
 Status: obowiązująca. Wymaganie: Danaco Official (właściciel). Uchyla zasadę „model tylko proponuje” oraz decyzję „Ścieżka dostępu do modelu” w części „pusta lista narzędzi” i decyzje „Windows: Tauri 2, aktualizacje, pomocnik przy kursorze”, „Rozszerzenie przeglądarki (Manifest V3)” i „SMS: telefon jako jedyna bramka” w częściach ograniczających działania.
@@ -30,3 +37,7 @@ Wymaganie właściciela: Too jest przedłużeniem jego ręki. Głównym sposobem
 - Zmiany: `policy.py` (check_model_event, check_model_output tylko dla tur bez polecenia właściciela), `modelgate.py` (lista narzędzi w turach właściciela), `conversation.py` (pętla wywołań narzędzi), nowy moduł rejestru i wykonawcy narzędzi, migracja autonomii i retencji, kontrakt (`tools`, `device.action`), wszystkie cztery klienty (wykonawcy narzędzi urządzeń).
 - Testy zasad niezależnych od modelu (odrzucanie `tool_use`) zmieniają znaczenie: `tool_use` jest odrzucane tylko w turach bez polecenia właściciela.
 - Aplikacja Android z usługą dostępności jest dystrybuowana jako APK z `/releases`, poza Google Play.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

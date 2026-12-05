@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/architecture/access-vault.md -->
+<!-- Responsibility:   Documents access-vault.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Dostępy — sejf poświadczeń Danaco Too
 
 Moduł „Dostępy” to sejf poświadczeń Danaco Official (jedynego użytkownika systemu). Wpisuje on poświadczenie **raz** w
@@ -163,3 +170,7 @@ Zdarzenie `access.changed` odświeża kartę na wszystkich sparowanych urządzen
 3. Nowe wydanie rdzenia i restart `danaco-too.service`; worker (`danaco-too-worker.service`) pobiera `exec.*` po restarcie.
 4. Kopie zapasowe bazy zawierają tylko zaszyfrowane wartości; klucz ma własną kopię poza bazą (inaczej odtworzenie bazy nie
    odzyska dostępów).
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

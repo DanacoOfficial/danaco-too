@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/core/src/danaco_too/integrations/jmap.py
+# Responsibility:   Implements jmap.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Adapter JMAP (RFC 8620/8621) do Stalwart: lista, odczyt, wątki, wysyłka.
 
 Jedno połączenie = jedna skrzynka (konto + hasło aplikacji). Transport httpx można podmienić (atrapa serwera
@@ -232,3 +239,7 @@ class JmapClient:
         if not createdAt or not (result["u"].get("created") or {}).get("s"):
             raise JmapError("serwer nie przyjął wiadomości do wysłania")
         return str(createdAt["id"])
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

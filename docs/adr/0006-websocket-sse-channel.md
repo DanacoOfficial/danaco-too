@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/adr/0006-websocket-sse-channel.md -->
+<!-- Responsibility:   Documents 0006-websocket-sse-channel.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # ADR-6 — Kanał: WebSocket + SSE/HTTP
 
 Status: obowiązująca. Podpisano: Danaco Official.
@@ -17,3 +24,7 @@ Dwa gniazda WebSocket na aktywnego klienta: sterowanie (koperta JSON) i audio (r
 
 - Koperta zawiera pola `type`, `id`, `sessionId`, `payload`, `status`, `timestamp`, `seq`, `correlation_id`; kanał jest opisany w kontrakcie (`contracts/schemas/contract.json`).
 - Sposób wybudzania telefonu bez gniazda (UnifiedPush albo własne odpytywanie) wymaga decyzji.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

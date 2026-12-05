@@ -2,6 +2,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           tools/generate-tokens.mjs
+// Responsibility:   Implements generate-tokens.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Generator tokenów wyglądu Danaco Too (Node ESM, bez zależności).
 //   node tools/generate-tokens.mjs [--root KATALOG]
 // Czyta contracts/schemas/design-tokens.json (format W3C DTCG, prefiks wyjścia --too-*) i emituje:
@@ -202,3 +209,7 @@ for (const copy of cssCopies) {
 }
 writeFileSync(kotlinFile, generateKotlin(), 'utf8');
 console.log(`generate-tokens.mjs: tokeny (hash ${hash}), zapisano ${2 + cssCopies.length} pliki w ${output}`);
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

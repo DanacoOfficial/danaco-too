@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .cargo/audit.toml
+# Responsibility:   Configures audit.toml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 # Konfiguracja programu cargo-audit dla Cargo.lock klienta Windows (apps/windows/src-tauri).
 # Wyjątek zostaje usunięty, gdy ed25519-dalek dopuści curve25519-dalek w wersji 5.1.0 albo nowszej.
 
@@ -9,3 +16,7 @@
 # Poprawka wymaga wersji 5.1.0, a bezpośrednia zależność klienta ed25519-dalek 2.2.0 wymaga wersji 4.x.
 # Repozytorium nie ustawia cfg curve25519_dalek_backend ani RUSTFLAGS, więc budowa używa backendu domyślnego.
 ignore = ["RUSTSEC-2026-0620"]
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

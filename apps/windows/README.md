@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           apps/windows/README.md -->
+<!-- Responsibility:   Documents README.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # apps/windows — Danaco Too na Windows (Tauri 2)
 
 Okno główne to **klient webowy `apps/web`** (te same ekrany: rozmowa ze strumieniem, kontekst, decyzje, wiadomości, pamięć,
@@ -97,3 +104,7 @@ Uzupełnienia wymagane przy budowie, poza repozytorium:
 2. Natywny host: aplikacja uruchamiana z flagą rozmowy stdio ma pośredniczyć między rozszerzeniem a rdzeniem i podpisywać żądania kluczem urządzenia z Menedżera poświadczeń; obsługa trybu hosta po stronie Rust nie jest jeszcze zaimplementowana.
 
 Dystrybucja rozszerzenia poza sklepem odbywa się przez zasady przeglądarki (`ExtensionInstallForcelist`). Instalacja działa w trybie bieżącego użytkownika, więc klucze trafiają pod `HKCU\Software\Policies\…` i nie wymagają uprawnień administratora.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

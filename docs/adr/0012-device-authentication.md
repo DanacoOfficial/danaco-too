@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/adr/0012-device-authentication.md -->
+<!-- Responsibility:   Documents 0012-device-authentication.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # ADR-12 — Uwierzytelnienie urządzeń
 
 Status: obowiązująca. Podpisano: Danaco Official.
@@ -18,3 +25,7 @@ Podpisane żądania. (1) Rejestracja kodem jednorazowym: 10 znaków, ważny 10 m
 - Algorytmy: ES256 (Keystore/StrongBox, TPM), RS256 jako zapas Windows Hello do weryfikacji.
 - Urządzenie nigdy nie otrzymuje sekretów API.
 - Typy rejestracji (`DeviceRegistration`, `DeviceRegistered`) i kody błędów są w kontrakcie 0.1.0; schemat: tabele `devices` i `pairing_codes`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

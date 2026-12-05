@@ -1,3 +1,14 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/performance/devices/start_windows.ps1
+# Responsibility:   Implements start_windows.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
 # P04: start aplikacji Windows — zimny do okna (<= 1500 ms) i z zasobnika (<= 200 ms); mediana z 10 przebiegow.
 # Uruchamiany na maszynie `windows` (PowerShell przez `maszyna-windows ssh`).
 #   powershell -File start_windows.ps1 -Exe "C:\Program Files\Danaco Too\danaco-too.exe" -Znacznik app.ready
@@ -25,3 +36,7 @@ for ($i = 0; $i -lt $Przebiegi; $i++) {
 $mediana = ($czasy | Sort-Object)[[math]::Floor($czasy.Count / 2)]
 Write-Output "start zimny: mediana $mediana ms (limit 1500 ms), przebiegi: $($czasy -join ' ')"
 if ($mediana -gt 1500) { exit 1 }
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

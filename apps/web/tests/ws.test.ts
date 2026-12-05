@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/web/tests/ws.test.ts
+// Responsibility:   Implements ws.test.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Kanał główny WebSocket: wyzwanie Ed25519, wznowienie lastEventId, pomijanie heartbeat, błędy przed gotowością (→ zapas SSE).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -153,3 +160,7 @@ test('4401 po stream.ready to zwykłe rozłączenie (bez wylogowania), 4401 prze
   const revoked = await isOpen(4403, true);
   assert.equal(channelAuthorizationError(revoked)?.code, 'E_DEVICE_REVOKED');
 });
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

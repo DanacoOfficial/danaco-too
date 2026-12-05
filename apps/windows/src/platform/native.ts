@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/windows/src/platform/native.ts
+// Responsibility:   Implements native.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Most do warstwy natywnej (Rust): konfiguracja, HTTP do rdzenia przez plugin http (bez CORS, ze strumieniem SSE),
 // gniazdo WebSocket do rdzenia, powiadomienia i dziennik techniczny.
 import { invoke } from '@tauri-apps/api/core';
@@ -73,3 +80,7 @@ export async function syncTime(coreUrl: string): Promise<void> {
     /* brak sieci — podpisy z zegarem komputera; ponowienie przy następnej synchronizacji */
   }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

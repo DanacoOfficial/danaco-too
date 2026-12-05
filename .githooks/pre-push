@@ -47,6 +47,11 @@ done
 
 [ "$ERRORS" -eq 0 ] || exit 1
 [ "$PUSHES_CODE" -eq 1 ] || exit 0
+# Standard projektu (warstwa 1): wszystkie reguły.
+python3 -I tools/standard/check-project-standard.py --root "$ROOT" --full || {
+  echo "pre-push: odmowa — kontrola standardu projektu (tools/standard/check-project-standard.py --full) zgłasza naruszenia." >&2
+  exit 1
+}
 bash tools/ladder.sh fast || {
   echo "pre-push: odmowa — tools/ladder.sh fast zakończyło się błędem." >&2
   exit 1

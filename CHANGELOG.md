@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           CHANGELOG.md -->
+<!-- Responsibility:   Documents CHANGELOG.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Historia zmian
 
 Format według Keep a Changelog; wersje według Semantic Versioning. Wydania serwera i witryny są identyfikowane
@@ -18,7 +25,17 @@ nazwą wydania (`<RRRRMMDD-GGMMSS>-<commit>`, `danaco-release status`), klienci 
 - Kontrola PR i kolejki scalania `.github/workflows/pr-checks.yml`: analiza statyczna, testy, zależności, gitleaks,
   budowa elementów; szablony PR i zgłoszeń; hak `pre-push`; wzór zmiennych `.env.example`.
 
+### Dodane (standard projektu)
+- Kontrola standardu projektu (warstwa 1) `tools/standard` z konfiguracją `.github/project-standard.json` (profil `wieloskladnikowy`, tryb `report`)
+  i wyjątkami `.github/standard-exceptions.tsv`; testy `tests/standard`; wywołania w hakach `pre-commit` (`--staged`) i `pre-push` (`--full`).
+- Nagłówki producenta i stopki w plikach źródłowych, skryptach i dokumentach (`tools/standard/add-headers.py`).
+
+### Usunięte
+- Kontrola PR `.github/workflows/pr-checks.yml` i `.github/dependabot.yml` (decyzja Danaco Official: kontrole uruchamiają hooki lokalne,
+  Dependabot jest wyłączony).
+
 ### Zmienione
+- Konfiguracja `pytest.ini` i `ruff.toml` przeniesiona do `pyproject.toml` w korzeniu (korzeń repozytorium zawiera tylko wpisy ze wzorca profilu).
 - Instalatory klientów publikuje `tools/release/publish.sh` do katalogu `data/production/web/downloads` projektu
   (adres bez zmian: https://too.danaco-group.pl/releases/).
 - Skrypty budowy i aktywacji leżą w `deploy/steps/`; `activate-server` czyta dane etapu z `data/<etap>/server`.
@@ -50,3 +67,7 @@ nazwą wydania (`<RRRRMMDD-GGMMSS>-<commit>`, `danaco-release status`), klienci 
 
 ## Klienci 0.1.1 — 2026-10-14
 - Rozszerzenie przeglądarki (Chromium i Firefox), teksty Dostępów w Androidzie; wydanie testowe.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

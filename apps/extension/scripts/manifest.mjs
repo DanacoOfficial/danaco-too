@@ -1,3 +1,14 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/extension/scripts/manifest.mjs
+// Responsibility:   Implements manifest.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 // Manifest V3 dla dwóch celów z jednego źródła: Chromium (Chrome, Edge) i Firefox.
 // Poziom `full` i uprawnienia maksymalne (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Poziom urządzeń”): <all_urls>, stały skrypt treści, tabs, scripting, sidePanel,
 // contextMenus, storage, notifications. Rozszerzenie wykonuje narzędzia modelu target=browser (nawigacja, klikanie,
@@ -58,3 +69,7 @@ export function buildManifest(target, { version, core = PRODUCTION_CORE, e2e = f
   }
   return manifest;
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

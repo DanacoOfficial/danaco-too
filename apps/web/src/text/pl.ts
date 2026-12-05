@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/web/src/text/pl.ts
+// Responsibility:   Implements pl.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Teksty interfejsu Danaco Too (język polski) — jedyne źródło tekstów widocznych dla użytkownika w kliencie web.
 // Ten sam zestaw trafia do contracts/schemas/text-pl.json (tools/export-texts.ts) dla klientów Android, Windows i rozszerzenia.
 //
@@ -833,3 +840,7 @@ export function form(n: number, forms: Forms): string {
 export function numeral(n: number, forms: Forms): string {
   return `${n} ${form(n, forms)}`;
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl
