@@ -66,7 +66,9 @@ chrome.windows.onRemoved.addListener((id) => {
   void chrome.storage.session.get(WINDOW_KEY).then((z) => { if (z[WINDOW_KEY] === id) return chrome.storage.session.remove(WINDOW_KEY); return undefined; });
 });
 
-if (E2E) {
+// Warunek na stałej kompilacji (esbuild define), nie na wyeksportowanej stałej: minifikator usuwa blok w paczce produkcyjnej razem z nazwą haczyka.
+declare const __E2E__: boolean | undefined;
+if (typeof __E2E__ !== 'undefined' && __E2E__) {
   // Haczyk wyłącznie w kompilacji testowej: natywnego menu ani skrótu Playwright nie wywoła.
   (globalThis as Record<string, unknown>)['__tooE2E'] = { onMenu, onCommand };
 }
