@@ -12,7 +12,7 @@ uwierzytelnienia: [services/core/README.md](../../services/core/README.md). Podp
   rdzenia wykonuje się na nexusie (`uv`, Python 3.13), w katalogu tymczasowym `$TMPDIR`.
 - Zależności tylko w `.venv`: starlette, uvicorn, websockets (protokół WebSocket uvicorn), asyncpg, pydantic, cryptography, httpx (+ pytest, ruff, jsonschema do testów).
 - PostgreSQL 18 z pgvector 0.8.1 (rozszerzenie `vector` i `pg_trgm`). Do prób: klaster tymczasowy
-  `tools/test-cluster.sh <polecenie>` (programy z `pg_config --bindir`, pgvector z
+  `tools/test-cluster.sh <command>` (programy z `pg_config --bindir`, pgvector z
   `/danaco-nexus/danaco-services/postgresql/extensions/pgvector`; dane połączenia w zmiennych `DANACO_TOO_TEST_PG_*`).
 
 ## Kroki
@@ -28,7 +28,7 @@ curl -s http://127.0.0.1:18481/api/health              # {"status":"ok","version
 ```
 
 Bez `PG_HOST`/`PG_DSN` rdzeń odpowiada tylko na `/api/health`, a pozostałe trasy zwracają `E_DATABASE_UNAVAILABLE` (503).
-Model: `DANACO_TOO_MODEL_MODE=cli` (proces miejsca `danaco-too/voice`) albo, do prób, `DANACO_TOO_MODEL_COMMAND='["python","tests/integration/mocks/mock_model.py","--name","powitanie"]'`.
+Model: `DANACO_TOO_MODEL_MODE=cli` (proces miejsca `danaco-too/voice`) albo, do prób, `DANACO_TOO_MODEL_COMMAND='["python","tests/integration/mocks/mock_model.py","--name","welcome"]'`.
 
 ## Testy
 
@@ -38,6 +38,6 @@ tests/run-integration.sh core # integracyjne z tymczasowym klastrem PostgreSQL (
 tools/ladder.sh full          # fast + mocki + integracyjne rdzenia
 ```
 
-Mocki ręcznie: `python tests/integration/mocks/mock_core.py --port 18491`, `python tests/integration/mocks/mock_model.py --name powitanie`.
+Mocki ręcznie: `python tests/integration/mocks/mock_core.py --port 18491`, `python tests/integration/mocks/mock_model.py --name welcome`.
 
 Przed próbą sprawdź, czy port jest wolny (`ss -ltn 'sport = :18481'`) i po próbie zakończ proces.

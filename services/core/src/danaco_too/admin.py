@@ -53,7 +53,7 @@ async def _execute(args: list[str]) -> int:
             print(f"Kod rejestracji: {code}  (ważny do {iso(expires)}, jednorazowy)")
         elif command == "devices":
             for w in await devices.list():
-                state = "odwołane" if w["revoked_at"] else "aktywne"
+                state = "odwołane" if w["revoked_at"] else "active"
                 print(f"{w['id']}  {w['type']:8} {w['level']:8} {state:9} {w['name']}")
         elif command == "revoke" and len(args) == 2:
             await devices.revoke(args[1], who)

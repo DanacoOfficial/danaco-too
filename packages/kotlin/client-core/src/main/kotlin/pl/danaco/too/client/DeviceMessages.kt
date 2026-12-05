@@ -98,7 +98,7 @@ data class SmsSend(
     val draftId: String? = null,
     val to: String,
     val body: String,
-    /** Identyfikator kategorii (np. `osobiste`, `finanse`). */
+    /** Identyfikator kategorii (np. `personal`, `finanse`). */
     val category: String,
     /** Poziom autonomii wyliczony przez rdzeń dla tej wiadomości (0–3). */
     val level: Int,

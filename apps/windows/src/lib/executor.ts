@@ -6,7 +6,7 @@
 // faktycznie wykonuje działanie na komputerze, i zwracamy wynik odsyłany rdzeniowi kopertą device.action.result.
 //
 // Wszystkie narzędzia Windows (uruchamianie programów, pliki, schowek, wpisywanie tekstu i klawisze, okna) trafiają
-// do jednego polecenia Rust `urzadzenie_wykonaj`, które waliduje argumenty i dobiera implementację po nazwie narzędzia.
+// do jednego polecenia Rust `device_execute`, które waliduje argumenty i dobiera implementację po nazwie narzędzia.
 // Dzięki temu lista narzędzi jest jednym źródłem w kontrakcie, a warstwa TS nie musi znać szczegółów każdego z nich.
 import type { ActionResult } from './ws';
 import { call } from './bridge';
@@ -22,7 +22,7 @@ export function toolWindows(tool: string): boolean {
 }
 
 /**
- * Wykonawca przekazywany do SesjaWs jako `wykonajDzialanie`. Wywołuje polecenie natywne i sprowadza odpowiedź do
+ * Wykonawca przekazywany do SesjaWs jako `executeAction`. Wywołuje polecenie natywne i sprowadza odpowiedź do
  * kształtu DeviceActionResult ({ ok, result | error }). Nieznane narzędzie kończy się błędem, nie wyjątkiem.
  */
 export async function executeTool(tool: string, args: unknown): Promise<ActionResult> {
@@ -30,7 +30,7 @@ export async function executeTool(tool: string, args: unknown): Promise<ActionRe
     return { ok: false, error: `Narzędzie ${tool} nie jest obsługiwane na tym urządzeniu` };
   }
   try {
-    const result = await call<unknown>('urzadzenie_wykonaj', { tool, args: args ?? {} });
+    const result = await call<unknown>('device_execute', { tool, args: args ?? {} });
     return { ok: true, result };
   } catch (error) {
     return { ok: false, error: String(error).slice(0, 300) };

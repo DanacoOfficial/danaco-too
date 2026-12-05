@@ -47,7 +47,7 @@ fun MemoryRoute(state: MemoryUiState, onSelectTab: (MemoryKind) -> Unit, onRetry
 
 @Composable
 fun MemoryScreen(state: MemoryUiState, onSelectTab: (MemoryKind) -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().testTag("ekran_pamieci")) {
+    Column(modifier.fillMaxSize().testTag("screen_memory")) {
         Text(
             stringResource(R.string.memory_title),
             style = MaterialTheme.typography.headlineMedium,
@@ -56,13 +56,13 @@ fun MemoryScreen(state: MemoryUiState, onSelectTab: (MemoryKind) -> Unit, onRetr
                 .semantics { heading() },
         )
         when (state) {
-            MemoryUiState.Loading -> LoadingState(stringResource(R.string.memory_loading), Modifier.testTag("stan_ladowanie"))
+            MemoryUiState.Loading -> LoadingState(stringResource(R.string.memory_loading), Modifier.testTag("state_loading"))
             is MemoryUiState.Error -> ErrorState(
                 stringResource(R.string.memory_error_title),
                 state.message,
                 stringResource(R.string.chat_retry_load),
                 onRetry,
-                Modifier.testTag("stan_blad"),
+                Modifier.testTag("state_error"),
             )
             is MemoryUiState.Ready -> {
                 PrimaryTabRow(selectedTabIndex = MemoryKind.entries.indexOf(state.tab)) {
@@ -76,10 +76,10 @@ fun MemoryScreen(state: MemoryUiState, onSelectTab: (MemoryKind) -> Unit, onRetr
                     }
                 }
                 if (state.visible.isEmpty()) {
-                    EmptyState(stringResource(R.string.memory_empty), null, Modifier.testTag("stan_pusto"))
+                    EmptyState(stringResource(R.string.memory_empty), null, Modifier.testTag("state_empty"))
                 } else {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize().testTag("lista_pamieci"),
+                        modifier = Modifier.fillMaxSize().testTag("list_memory"),
                         contentPadding = PaddingValues(TooSpacing.od4),
                         verticalArrangement = Arrangement.spacedBy(TooSpacing.od2),
                     ) {
@@ -110,7 +110,7 @@ private fun MemoryItem(entry: MemoryEntry) {
         shape = RoundedCornerShape(TooRadius.md),
         color = colors.surface,
         border = BorderStroke(1.dp, colors.line),
-        modifier = Modifier.fillMaxWidth().testTag("wpis_pamieci"),
+        modifier = Modifier.fillMaxWidth().testTag("entry_memory"),
     ) {
         Column(Modifier.padding(TooSpacing.od4)) {
             Text(entry.title, style = MaterialTheme.typography.titleMedium, color = colors.text)
@@ -121,13 +121,13 @@ private fun MemoryItem(entry: MemoryEntry) {
     }
 }
 
-@Preview(name = "Pamięć — jasny", showBackground = true)
+@Preview(name = "Pamięć — light", showBackground = true)
 @Composable
 private fun PreviewMemory() = TooTheme(darkTheme = false) {
     MemoryScreen(MemoryUiState.Ready(SampleData.memory, MemoryKind.SHORT), {}, {})
 }
 
-@Preview(name = "Pamięć — ciemny", showBackground = true, backgroundColor = 0xFF0E1524)
+@Preview(name = "Pamięć — dark", showBackground = true, backgroundColor = 0xFF0E1524)
 @Composable
 private fun PreviewMemoryDark() = TooTheme(darkTheme = true) {
     MemoryScreen(MemoryUiState.Ready(SampleData.memory, MemoryKind.LONG), {}, {})

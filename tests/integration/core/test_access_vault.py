@@ -17,9 +17,9 @@ from danaco_too.executor import Executor
 from danaco_too.integrations.wiring import build_integrations
 from helpers import Environment, require_db
 
-SUDO_PASSPHRASE = "sudo-Haslo-Testowe-9876"
-MAIL_PASSPHRASE = "poczta-Haslo-Aplikacji-5555"
-PASSWORD_SSH = "ssh-Haslo-Testowe-4242"
+SUDO_PASSPHRASE = "sudo-Password-Test-9876"
+MAIL_PASSPHRASE = "mail-Password-App-5555"
+PASSWORD_SSH = "ssh-Password-Test-4242"
 
 
 class ProcessStub:
@@ -104,7 +104,7 @@ class TestAccessesApi(unittest.TestCase):
 
     def test_confirmation_from_other_body_is_rejected(self) -> None:
         body = {"kind": "server_sudo", "name": "danaco-nexus", "secret": {"password": SUDO_PASSPHRASE}}
-        body["confirmation"] = self.u.key.confirmation(self.u.id, "access.add", {**body, "name": "inny"})
+        body["confirmation"] = self.u.key.confirmation(self.u.id, "access.add", {**body, "name": "other"})
         answer = self.u.post("/api/credentials", body)
         self.assertEqual((answer.status_code, answer.json()["code"]), (403, "E_CONFIRMATION_REQUIRED"))
 
@@ -131,14 +131,14 @@ class TestAccessesApi(unittest.TestCase):
 
     def test_duplicate_active_access_is_conflict(self) -> None:
         self.add_sudo()
-        answer = self.add("server_sudo", "danaco-nexus", {"password": "inne-haslo-1"})
+        answer = self.add("server_sudo", "danaco-nexus", {"password": "other-password-1"})
         self.assertEqual((answer.status_code, answer.json()["code"]), (409, "E_CONFLICT"))
 
     def test_bad_data_does_not_reveal_values(self) -> None:
-        answer = self.add("computer_tunnel", "komputer", {"host": "-oProxyCommand=" + PASSWORD_SSH, "user": "admin", "password": PASSWORD_SSH})
+        answer = self.add("computer_tunnel", "computer", {"host": "-oProxyCommand=" + PASSWORD_SSH, "user": "admin", "password": PASSWORD_SSH})
         self.assertEqual((answer.status_code, answer.json()["code"]), (400, "E_BAD_REQUEST"))
         self.assertNotIn(PASSWORD_SSH, answer.text)
-        unknown = self.add("sejf_czegos", "x", {"password": PASSWORD_SSH})
+        unknown = self.add("vault_czegos", "x", {"password": PASSWORD_SSH})
         self.assertEqual(unknown.status_code, 400)
 
     def test_browser_has_no_access_to_module(self) -> None:
@@ -170,14 +170,14 @@ class TestAccessesApi(unittest.TestCase):
                 await self.s.services.broker.issue("server_sudo", "danaco-nexus", target="exec.server", actor="system:test")
             except Exception as error:  # noqa: BLE001
                 return getattr(error, "code", type(error).__name__)
-            return "wydano"
+            return "issued"
 
         return self.s.w_loop(work)
 
     def test_after_revocation_same_name_can_be_added_again(self) -> None:
         description = self.add_sudo()
         self.u.delete(f"/api/credentials/{description['id']}")
-        self.add_sudo(password="nowe-haslo-sudo-2")
+        self.add_sudo(password="new-password-sudo-2")
         states = sorted(x["state"] for x in self.u.get("/api/credentials").json()["items"])
         self.assertEqual(states, ["active", "revoked"])
 
@@ -213,14 +213,14 @@ class TestAccessesApi(unittest.TestCase):
     def test_tunnel_check_with_key_via_temp_file(self) -> None:
         header = "-----BEGIN " + "OPENSSH PRIVATE" + " KEY-----"  # złożone, by nie wyglądało jak prawdziwy klucz
         key = f"{header}\nAAAAtestowyklucz1234567890\n-----END OPENSSH PRIVATE KEY-----\n"
-        answer = self.add("computer_tunnel", "komputer", {"host": "komputer.example.net", "user": "admin", "privateKey": key})
+        answer = self.add("computer_tunnel", "computer", {"host": "computer.example.net", "user": "admin", "privateKey": key})
         self.assertEqual(answer.status_code, 201, answer.text)
-        self.assertEqual(answer.json()["scope"], {"host": "komputer.example.net", "user": "admin", "port": 22, "auth": "key"})
+        self.assertEqual(answer.json()["scope"], {"host": "computer.example.net", "user": "admin", "port": 22, "auth": "key"})
         self.assertNotIn("AAAAtestowyklucz", answer.text)
         id_ = answer.json()["id"]
         self.assertEqual(self.u.post(f"/api/credentials/{id_}/verify").json()["mode"], "ssh")
         argv = self.stub.calls[0]["argv"]
-        self.assertIn("admin@komputer.example.net", argv)
+        self.assertIn("admin@computer.example.net", argv)
         self.assertNotIn("PRIVATE KEY", " ".join(argv))
         self.stub.answers += [(255, b"", b"", False)]
         self.assertEqual(self.u.post(f"/api/credentials/{id_}/verify").json()["reason"], "ssh_failed")
@@ -230,18 +230,18 @@ class TestAccessesApi(unittest.TestCase):
         self.s.services.checker.jmap_transport = jmap_stub(MAIL_PASSPHRASE)
         good_items = self.u.post(f"/api/credentials/{description['id']}/verify").json()
         self.assertEqual((good_items["ok"], good_items["mode"]), (True, "jmap"))
-        self.s.services.checker.jmap_transport = jmap_stub("inne-haslo-poczty")
+        self.s.services.checker.jmap_transport = jmap_stub("other-password-mail")
         invalid = self.u.post(f"/api/credentials/{description['id']}/verify").json()
         self.assertEqual((invalid["ok"], invalid["reason"]), (False, "auth_failed"))
         self.assertNotIn(MAIL_PASSPHRASE, str(invalid))
 
     def test_session_password_check_and_check_audit(self) -> None:
-        description = self.add("session_password", "danaco-too", {"password": "sesja-Haslo-77777"}).json()
+        description = self.add("session_password", "danaco-too", {"password": "session-Password-77777"}).json()
         self.assertEqual(self.u.post(f"/api/credentials/{description['id']}/verify").json()["mode"], "stored")
         actions = [(w["action"], w["result"]) for w in self.audit_entries()]
         self.assertIn(("access.check", "ok"), actions)
         self.assertIn(("credential.use", "ok"), actions)
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM audit_log WHERE params_redacted::text LIKE '%sesja-Haslo%'", value=True), 0)
+        self.assertEqual(self.s.base.sql("SELECT count(*) FROM audit_log WHERE params_redacted::text LIKE '%session-Password%'", value=True), 0)
 
     def test_check_of_unknown_access(self) -> None:
         self.assertEqual(self.u.post(f"/api/credentials/{uuid.uuid4()}/verify").status_code, 404)
@@ -273,7 +273,7 @@ class TestAccessesApi(unittest.TestCase):
         self.u.delete(f"/api/credentials/{description['id']}")
         integrations = build_integrations(
             self.s.services.pool, self.s.services.queue, self.s.services.audit, self.s.services.config, broker=self.s.services.broker,
-            jmap_transport=jmap_stub("cokolwiek"),
+            jmap_transport=jmap_stub("anything"),
         )
 
         async def attempt() -> str:
@@ -330,15 +330,15 @@ class TestAccessesApi(unittest.TestCase):
 
         async def missing():
             try:
-                await executor.on_computer("nieistniejacy", ["true"])
+                await executor.on_computer("nonexistent", ["true"])
             except Exception as error:  # noqa: BLE001
                 return getattr(error, "code", "?")
 
         self.assertEqual(self.s.w_loop(missing), "E_NOT_FOUND")
-        self.add("computer_tunnel", "komputer", {"host": "h.example", "user": "admin", "password": PASSWORD_SSH, "port": 2200})
+        self.add("computer_tunnel", "computer", {"host": "h.example", "user": "admin", "password": PASSWORD_SSH, "port": 2200})
 
         async def jest():
-            return await executor.on_computer("komputer", ["uptime"])
+            return await executor.on_computer("computer", ["uptime"])
 
         self.assertEqual(self.s.w_loop(jest).code, 0)
         call = self.stub.calls[-1]

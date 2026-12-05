@@ -293,7 +293,7 @@ class Vault:
         return self._decrypt(await self._active_row(kind, name))
 
     async def active_scope(self, kind: str, name: str) -> dict[str, Any]:
-        """Jawny zakres (`scope`) aktywnego dostępu bez odszyfrowywania wartości; błędy jak w `odczytaj_aktywny`."""
+        """Jawny zakres (`scope`) aktywnego dostępu bez odszyfrowywania wartości; błędy jak w `read_active`."""
         description = access_description(await self._active_row(kind, name))
         return dict(description["scope"])
 

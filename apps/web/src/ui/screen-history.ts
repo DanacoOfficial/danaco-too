@@ -10,10 +10,10 @@ import type { App } from './types.ts';
 export function mountHistory(app: App, root: HTMLElement): () => void {
   const T = TEXT.historyItems;
   root.innerHTML = `
-    <div class="too-ekran-glowa"><h2>${esc(T.title)}</h2><div class="too-ekran-glowa__koniec">
-      <button class="too-btn too-btn--cichy too-btn--maly" type="button" data-akcja="odswiez" aria-label="${esc(T.refreshAria)}">${esc(TEXT.general.refresh)}</button>
-      <button class="too-btn too-btn--glowny too-btn--maly" type="button" data-akcja="nowa">${icon('plus', true)}${esc(T.fresh)}</button></div></div>
-    <div class="app-tresc" id="zawartosc" aria-live="polite" aria-busy="true"></div>`;
+    <div class="too-screen-head"><h2>${esc(T.title)}</h2><div class="too-screen-head__end">
+      <button class="too-btn too-btn--quiet too-btn--small" type="button" data-akcja="refresh" aria-label="${esc(T.refreshAria)}">${esc(TEXT.general.refresh)}</button>
+      <button class="too-btn too-btn--main too-btn--small" type="button" data-akcja="new">${icon('plus', true)}${esc(T.fresh)}</button></div></div>
+    <div class="app-content" id="content" aria-live="polite" aria-busy="true"></div>`;
   const content = root.querySelector<HTMLElement>('#zawartosc')!;
   let active = true;
 
@@ -24,15 +24,15 @@ export function mountHistory(app: App, root: HTMLElement): () => void {
       const result = await app.client.conversations(100);
       if (!active) return;
       content.innerHTML = result.items.length === 0
-        ? emptyState('rozmowa', T.empty.title, T.empty.description)
-        : `<div class="too-karta app-karta-lista"><div class="too-lista" role="list">${result.items.map((r) => `
-          <button type="button" class="too-lista__poz app-wiersz" role="listitem" data-id="${esc(r.conversationId)}"${app.conversation.conversationId === r.conversationId ? ' aria-current="true"' : ''}>
-            <span class="too-ikona-tlo">${icon('rozmowa')}</span>
-            <span style="flex:1;min-width:0;text-align:left"><span class="too-lista__tytul app-ucinaj" style="display:block">${esc(r.title || TEXT.navigation.untitledConversation)}</span><span class="too-lista__opis">${esc(t(T.lastChange, { time: relativeTime(r.updatedAt) }))}</span></span>
-            ${icon('strzalka', true)}</button>`).join('')}</div></div>`;
+        ? emptyState('conversation', T.empty.title, T.empty.description)
+        : `<div class="too-card app-card-list"><div class="too-list" role="list">${result.items.map((r) => `
+          <button type="button" class="too-list__item app-row" role="listitem" data-id="${esc(r.conversationId)}"${app.conversation.conversationId === r.conversationId ? ' aria-current="true"' : ''}>
+            <span class="too-icon-background">${icon('conversation')}</span>
+            <span style="flex:1;min-width:0;text-align:left"><span class="too-list__title app-truncate" style="display:block">${esc(r.title || TEXT.navigation.untitledConversation)}</span><span class="too-list__description">${esc(t(T.lastChange, { time: relativeTime(r.updatedAt) }))}</span></span>
+            ${icon('arrow', true)}</button>`).join('')}</div></div>`;
     } catch (error) {
       if (!active) return;
-      content.innerHTML = errorMessageFrom(error, T.error, 'odswiez');
+      content.innerHTML = errorMessageFrom(error, T.error, 'refresh');
     } finally {
       content.setAttribute('aria-busy', 'false');
     }
@@ -42,13 +42,13 @@ export function mountHistory(app: App, root: HTMLElement): () => void {
     const target = z.target as HTMLElement;
     const line = target.closest<HTMLElement>('[data-id]');
     if (line) {
-      void app.openConversation(line.dataset['id']!).then(() => app.go('rozmowa'))
-        .catch(() => app.toast(TEXT.conversation.openError, 'blad'));
+      void app.openConversation(line.dataset['id']!).then(() => app.go('conversation'))
+        .catch(() => app.toast(TEXT.conversation.openError, 'error'));
       return;
     }
-    const action = target.closest<HTMLElement>('[data-akcja]')?.dataset['akcja'];
-    if (action === 'nowa') { app.newConversation(); app.go('rozmowa'); }
-    if (action === 'odswiez') void load();
+    const action = target.closest<HTMLElement>('[data-action]')?.dataset['action'];
+    if (action === 'new') { app.newConversation(); app.go('conversation'); }
+    if (action === 'refresh') void load();
   });
   void load();
   return () => { active = false; };

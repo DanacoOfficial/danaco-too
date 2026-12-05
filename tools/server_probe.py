@@ -6,7 +6,7 @@
 Wymaga klastra PostgreSQL z `tools/test-cluster.sh` (zmienne DANACO_TOO_TEST_PG_*) oraz zależności rdzenia
 (+ `websockets` dla gniazda /ws w uvicorn). Proces ma własną bazę (tworzoną z migracjami i usuwaną po teście).
 
-    with SerwerProba(model_scenariusz="powitanie") as serwer:
+    with SerwerProba(model_scenariusz="welcome") as serwer:
         klient = serwer.klient()           # zarejestrowane urządzenie typu full, podpisuje żądania Ed25519
         odpowiedz = klient.get("/api/status")
         print(serwer.rss_mb(), serwer.dziennik())
@@ -45,7 +45,7 @@ def free_port() -> int:
 class HttpClient:
     """Urządzenie referencyjne dla prawdziwego serwera: podpisuje żądania jak klienty."""
 
-    def __init__(self, address: str, kind: str = "windows", name: str = "proba") -> None:
+    def __init__(self, address: str, kind: str = "windows", name: str = "attempt") -> None:
         self.address = address
         self.kind = kind
         self.name = name
@@ -82,7 +82,7 @@ class HttpClient:
 
 
 class ProbeServer:
-    def __init__(self, model_scenario: str | None = "powitanie", log_level: str = "INFO", **configuration: Any) -> None:
+    def __init__(self, model_scenario: str | None = "welcome", log_level: str = "INFO", **configuration: Any) -> None:
         self.base = TestDatabase(**configuration)
         self.model_scenario = model_scenario
         self.log_level = log_level
@@ -132,7 +132,7 @@ class ProbeServer:
                 self.process.kill()
         self.base.remove()
 
-    def client(self, kind: str = "windows", name: str = "proba") -> HttpClient:
+    def client(self, kind: str = "windows", name: str = "attempt") -> HttpClient:
         code = auth.new_registration_code()
         from datetime import UTC, datetime, timedelta
 

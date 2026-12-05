@@ -155,7 +155,7 @@ class FakeCoreRepository(
                         ),
                     )
                     if (speakReply) {
-                        bus.emit(CoreEvent.Chunk("fake-${counter.incrementAndGet()}", "glowna", 0, "Kopia zakończyła się o 03:12, bez błędów."))
+                        bus.emit(CoreEvent.Chunk("fake-${counter.incrementAndGet()}", "main", 0, "Kopia zakończyła się o 03:12, bez błędów."))
                         repeat(6) { seq ->
                             val pcm = tone(frequency = if (seq % 2 == 0) 440.0 else 554.0, millis = 400)
                             bus.emit(
@@ -169,7 +169,7 @@ class FakeCoreRepository(
                             )
                             delay(350)
                         }
-                        bus.emit(CoreEvent.End("fake-${counter.incrementAndGet()}", "glowna", ChatEndReason.COMPLETE, 1))
+                        bus.emit(CoreEvent.End("fake-${counter.incrementAndGet()}", "main", ChatEndReason.COMPLETE, 1))
                         bus.emit(typed(DeviceEvents.VOICE_TTS_END, json.encodeToJsonElement(VoiceTtsEnd.serializer(), VoiceTtsEnd(utterance))))
                     }
                 }

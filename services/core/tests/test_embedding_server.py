@@ -60,7 +60,7 @@ class TestEmbeddingServer(unittest.IsolatedAsyncioTestCase):
 
     def test_old_options_rejected(self) -> None:
         module = load_script()
-        for args in (["--atrapa"], ["--mock", "--nazwa", "x"], ["--mock", "--paczka", "4"]):
+        for args in (["--stub"], ["--mock", "--name", "x"], ["--mock", "--package", "4"]):
             with self.subTest(args=args), self.assertRaises(SystemExit) as output:
                 module.main(args)
             self.assertEqual(output.exception.code, 2)

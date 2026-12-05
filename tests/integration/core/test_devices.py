@@ -135,7 +135,7 @@ class TestSignedRequests(unittest.TestCase):
         for name, call in {
             "ciało": lambda: self.s.client.post("/api/conversations", content=b'{"title":"b"}', headers=headers),
             "ścieżka": lambda: self.s.client.post("/api/conversations?x=1", content=body, headers=headers),
-            "metoda": lambda: self.s.client.put("/api/conversations", content=body, headers=headers),
+            "method": lambda: self.s.client.put("/api/conversations", content=body, headers=headers),
         }.items():
             with self.subTest(change=name):
                 answer = call()
@@ -161,17 +161,17 @@ class TestSignedRequests(unittest.TestCase):
         self.assertEqual(invalid_id.status_code, 401)
 
     def test_invalid_format_nonce_i_nonce_per_device(self) -> None:
-        self.assertEqual(self.u.get("/api/devices", nonce="krotki").status_code, 401)
+        self.assertEqual(self.u.get("/api/devices", nonce="short").status_code, 401)
         second = self.s.device()
         common = auth.new_nonce()
         self.assertEqual(self.u.get("/api/devices", nonce=common).status_code, 200)
         self.assertEqual(second.get("/api/devices", nonce=common).status_code, 200)  # nonce jest per urządzenie
 
     def test_failed_authentication_leaves_audit_entry_without_headers(self) -> None:
-        self.s.client.get("/api/devices", headers={"X-Too-Device": "x", "X-Too-Signature": "TAJNY-PODPIS"})
+        self.s.client.get("/api/devices", headers={"X-Too-Device": "x", "X-Too-Signature": "SECRET-SIGNATURE"})
         entries = self.s.base.sql("SELECT * FROM audit_log WHERE action = 'auth.failed'")
         self.assertGreaterEqual(len(entries), 1)
-        self.assertNotIn("TAJNY-PODPIS", json.dumps([str(w) for w in entries]))
+        self.assertNotIn("SECRET-SIGNATURE", json.dumps([str(w) for w in entries]))
 
 
 @require_db

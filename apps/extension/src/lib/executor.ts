@@ -42,7 +42,7 @@ export type ToolBrowser = (typeof TOOLS_BROWSER)[number];
 export class ErrorTools extends Error {
   constructor(message: string) {
     super(message);
-    this.name = 'BladNarzedzia';
+    this.name = 'ErrorTools';
   }
 }
 

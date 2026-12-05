@@ -26,9 +26,9 @@ class TestSemanticMemory(unittest.TestCase):
         cls.u = cls.s.device()
         cls.entries = {}
         for key, text in {
-            "faktury": "Faktury i płatności klientów rozliczamy do piątku",
-            "ciasto": "Przepis na ciasto drożdżowe z kruszonką",
-            "spotkanie": "Spotkanie zespołu w środę o dziewiątej w biurze",
+            "invoices": "Faktury i płatności klientów rozliczamy do piątku",
+            "cake": "Przepis na ciasto drożdżowe z kruszonką",
+            "meeting": "Spotkanie zespołu w środę o dziewiątej w biurze",
             "rower": "Przegląd roweru i wymiana łańcucha w serwisie",
         }.items():
             answer = cls.u.post("/api/memory", {"kind": "long_term", "text": text, "source": "test"})
@@ -41,28 +41,28 @@ class TestSemanticMemory(unittest.TestCase):
 
     def test_write_returns_entry_and_embedding_goes_to_vector_column(self) -> None:
         line = self.s.base.sql(
-            "SELECT embedding_model, vector_dims(embedding) AS wymiar, kind, retention_class FROM memory_items WHERE id = $1",
-            uuid.UUID(self.entries["faktury"]), one=True,
+            "SELECT embedding_model, vector_dims(embedding) AS dimension, kind, retention_class FROM memory_items WHERE id = $1",
+            uuid.UUID(self.entries["invoices"]), one=True,
         )  # fmt: skip
-        self.assertEqual((line["embedding_model"], line["wymiar"], line["kind"]), ("hash", 1024, "long_term"))
+        self.assertEqual((line["embedding_model"], line["dimension"], line["kind"]), ("hash", 1024, "long_term"))
         self.assertEqual(line["retention_class"], "memory_long_term")
 
     def test_order_hits_i_prog_distance(self) -> None:
         result = search(self.u, "faktury płatności", limit=4, maxDistance=2)
         self.assertEqual(result["mode"], "semantic")
         ids = [w["id"] for w in result["items"]]
-        self.assertEqual(ids[0], self.entries["faktury"])  # najbliższy wpis jest pierwszy
+        self.assertEqual(ids[0], self.entries["invoices"])  # najbliższy wpis jest pierwszy
         distance = [w["distance"] for w in result["items"]]
         self.assertEqual(distance, sorted(distance))
         self.assertLess(distance[0], 0.5)
         # domyślny próg (0,6) odcina wpisy niezwiązane z zapytaniem
         with_threshold = search(self.u, "faktury płatności")
-        self.assertEqual([w["id"] for w in with_threshold["items"]], [self.entries["faktury"]])
+        self.assertEqual([w["id"] for w in with_threshold["items"]], [self.entries["invoices"]])
         # ostry próg odrzuca nawet najlepsze trafienie, gdy zapytanie jest tylko częściowo zgodne
         self.assertEqual(search(self.u, "faktury rower", maxDistance="0.2")["items"], [])
 
     def test_other_queries_hit_the_right_entries(self) -> None:
-        for query, expected_item in {"ciasto drożdżowe": "ciasto", "spotkanie zespołu środę biurze": "spotkanie", "serwis roweru": "rower"}.items():
+        for query, expected_item in {"ciasto drożdżowe": "cake", "spotkanie zespołu środę biurze": "meeting", "serwis roweru": "rower"}.items():
             with self.subTest(query=query):
                 self.assertEqual(search(self.u, query)["items"][0]["id"], self.entries[expected_item])
 
@@ -140,7 +140,7 @@ class TestDeletionAndRestoration(unittest.TestCase):
         other = self.next_item("Inny wpis")
         attempts = {
             "brak potwierdzenia": self.u.hard_delete(entry, confirm=False),
-            "przeterminowane": self.u.hard_delete(entry, time=int(time.time()) - 3600),
+            "expired": self.u.hard_delete(entry, time=int(time.time()) - 3600),
             "podpis nad innym wpisem": self.u.delete(
                 f"/api/memory/{entry}?hard=1",
                 data={"confirmation": self.u.confirmation("memory.delete_hard", {"id": other, "hard": True})},
@@ -169,7 +169,7 @@ class TestDeletionAndRestoration(unittest.TestCase):
         self.assertEqual(self.u.delete(f"/api/memory/{entry}").status_code, 200)
         self.assertEqual(self.u.delete(f"/api/memory/{entry}").status_code, 404)
         self.assertEqual(self.u.delete("/api/memory/nie-uuid").status_code, 404)
-        self.assertEqual(self.u.post("/api/audit/999999/cofnij").status_code, 404)
+        self.assertEqual(self.u.post("/api/audit/999999/undo").status_code, 404)
 
     def test_undo_works_only_for_entries_with_token(self) -> None:
         self.u.get("/api/conversations")
@@ -194,7 +194,7 @@ class TestMemoryWithoutEmbeddings(unittest.TestCase):
     def test_text_mode(self) -> None:
         a = self.u.post("/api/memory", {"kind": "process", "text": "Raport tygodniowy wysyłam w poniedziałek"}).json()["id"]
         self.u.post("/api/memory", {"kind": "process", "text": "Zakupy: mleko i chleb"})
-        result = search(self.u, "raport")
+        result = search(self.u, "report")
         self.assertEqual((result["mode"], [w["id"] for w in result["items"]]), ("text", [a]))
         self.assertNotIn("distance", result["items"][0])
         self.assertIsNone(self.s.base.sql("SELECT embedding FROM memory_items WHERE id = $1", uuid.UUID(a), value=True))

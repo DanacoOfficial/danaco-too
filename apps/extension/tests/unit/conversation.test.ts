@@ -48,20 +48,20 @@ interface Layout {
   calls: { method: string; args: unknown[] }[];
 }
 
-/** Sterownik z atrapą klienta; `zalozRozmowe` odpowiada wg kolejki (Error = odrzucenie, napis = identyfikator rozmowy). */
+/** Sterownik z atrapą klienta; `createConversation` odpowiada wg kolejki (Error = odrzucenie, napis = identyfikator rozmowy). */
 async function build(assumptions: (string | Error)[] = [], executor?: ActionExecutor): Promise<Layout> {
   const pair = await generatePair();
-  const calls: Layout['wywolania'] = [];
+  const calls: Layout['calls'] = [];
   const queue = [...assumptions];
   const client = {
-    fullHistory: async (...a: unknown[]) => { calls.push({ method: 'historiaPelna', args: a }); return { conversationId: String(a[0]), items: [], hasMore: false }; },
+    fullHistory: async (...a: unknown[]) => { calls.push({ method: 'fullHistory', args: a }); return { conversationId: String(a[0]), items: [], hasMore: false }; },
     createConversation: async (...a: unknown[]) => {
-      calls.push({ method: 'zalozRozmowe', args: a });
+      calls.push({ method: 'createConversation', args: a });
       const next = queue.shift() ?? new CoreError('E_OFFLINE', undefined, 0);
       if (next instanceof Error) throw next;
       return { conversationId: next };
     },
-    send: async (...a: unknown[]) => { calls.push({ method: 'wyslij', args: a }); return { conversationId: String(a[0]), messageId: 'm', duplicate: false }; },
+    send: async (...a: unknown[]) => { calls.push({ method: 'send', args: a }); return { conversationId: String(a[0]), messageId: 'm', duplicate: false }; },
     // zapas SSE nie jest tu potrzebny: strumień kończy się od razu
     stream: async () => undefined,
   };
@@ -110,7 +110,7 @@ test('4403 (urządzenie odwołane) wylogowuje panel', async (t: TestContext) => 
   u.controller.start();
   const g = await doReadiness(u, 0);
   g.onclose?.({ code: 4403 });
-  await waitFor(() => u.logouts.length === 1, 'wylogowanie');
+  await waitFor(() => u.logouts.length === 1, 'logout');
   assert.match(u.logouts[0]!, /odwołane/);
 });
 
@@ -138,36 +138,36 @@ test('4401 przed gotowością nie wylogowuje; po trzech odmowach przy poprawnym 
 test('otwarcie rozmowy pobiera całą historię (historiaPelna), nie jedną stronę', async () => {
   const u = await build();
   await u.controller.isOpen('r1');
-  assert.deepEqual(u.calls.map((w) => w.method), ['historiaPelna']);
+  assert.deepEqual(u.calls.map((w) => w.method), ['fullHistory']);
   assert.equal(u.controller.conversation.conversationId, 'r1');
 });
 
 // --- ustalenie „Skrzynka nadawcza wysyła do złej/pustej rozmowy”: skrzynka nadawcza ---
 
 test('wpis skrzynki bez rozmowy trafia do rozmowy założonej przy wysyłce skrzynki, nigdy pod pustym identyfikatorem', async () => {
-  const u = await build([new CoreError('E_OFFLINE', undefined, 0), 'r-nowa']);
+  const u = await build([new CoreError('E_OFFLINE', undefined, 0), 'r-new']);
   assert.equal(await u.controller.send('Treść wiadomości'), false);
   assert.equal(u.controller.conversation.conversationId, null);
   handle(u, envelope('stream.ready', { resumed: true }));
-  await waitFor(() => u.calls.some((w) => w.method === 'wyslij'), 'wysyłka skrzynki');
-  const sent = u.calls.filter((w) => w.method === 'wyslij');
+  await waitFor(() => u.calls.some((w) => w.method === 'send'), 'wysyłka skrzynki');
+  const sent = u.calls.filter((w) => w.method === 'send');
   assert.equal(sent.length, 1);
-  assert.equal(sent[0]!.args[0], 'r-nowa');
+  assert.equal(sent[0]!.args[0], 'r-new');
   assert.equal(sent[0]!.args[1], 'Treść wiadomości');
-  assert.equal(u.controller.conversation.conversationId, 'r-nowa');
-  assert.ok(u.calls.every((w) => w.method !== 'wyslij' || w.args[0] !== ''));
+  assert.equal(u.controller.conversation.conversationId, 'r-new');
+  assert.ok(u.calls.every((w) => w.method !== 'send' || w.args[0] !== ''));
 });
 
 test('otwarcie innej rozmowy porzuca osierocony wpis z komunikatem i nie wysyła go do tej rozmowy', async () => {
   const u = await build([new CoreError('E_OFFLINE', undefined, 0)]);
   await u.controller.send('Wiadomość bez rozmowy');
-  await u.controller.isOpen('inna');
+  await u.controller.isOpen('other');
   assert.deepEqual(u.errors.filter((b) => b === TEXT.conversation.unsentDiscarded), [TEXT.conversation.unsentDiscarded]);
   handle(u, envelope('stream.ready', { resumed: true }));
   await immediately();
   await immediately();
-  assert.equal(u.calls.filter((w) => w.method === 'wyslij').length, 0);
-  assert.equal(u.calls.filter((w) => w.method === 'zalozRozmowe').length, 1, 'bez dodatkowego zakładania rozmowy dla porzuconego wpisu');
+  assert.equal(u.calls.filter((w) => w.method === 'send').length, 0);
+  assert.equal(u.calls.filter((w) => w.method === 'createConversation').length, 1, 'bez dodatkowego zakładania rozmowy dla porzuconego wpisu');
 });
 
 test('nowa rozmowa również porzuca osierocone wpisy', async () => {
@@ -177,7 +177,7 @@ test('nowa rozmowa również porzuca osierocone wpisy', async () => {
   assert.ok(u.errors.includes(TEXT.conversation.unsentDiscarded));
   handle(u, envelope('stream.ready', { resumed: true }));
   await immediately();
-  assert.equal(u.calls.filter((w) => w.method === 'wyslij').length, 0);
+  assert.equal(u.calls.filter((w) => w.method === 'send').length, 0);
 });
 
 test('błąd jednej pozycji skrzynki nie wstrzymuje kolejnych (continue, nie break)', async () => {
@@ -185,31 +185,31 @@ test('błąd jednej pozycji skrzynki nie wstrzymuje kolejnych (continue, nie bre
     new CoreError('E_OFFLINE', undefined, 0), new CoreError('E_OFFLINE', undefined, 0), // dwie nieudane wysyłki użytkownika
     new CoreError('E_OFFLINE', undefined, 0), 'r2', // skrzynka: pierwsza pozycja nie zakłada rozmowy, druga tak
   ]);
-  await u.controller.send('pierwsza');
-  await u.controller.send('druga');
+  await u.controller.send('first');
+  await u.controller.send('second');
   handle(u, envelope('stream.ready', { resumed: true }));
-  await waitFor(() => u.calls.some((w) => w.method === 'wyslij'), 'wysyłka drugiej pozycji');
-  const sent = u.calls.filter((w) => w.method === 'wyslij');
-  assert.deepEqual(sent.map((w) => [w.args[0], w.args[1]]), [['r2', 'druga']]);
+  await waitFor(() => u.calls.some((w) => w.method === 'send'), 'wysyłka drugiej pozycji');
+  const sent = u.calls.filter((w) => w.method === 'send');
+  assert.deepEqual(sent.map((w) => [w.args[0], w.args[1]]), [['r2', 'second']]);
 });
 
 test('dwa szybkie stream.ready nie zakładają dwóch rozmów dla jednego osieroconego wpisu (reentrancja wyslijSkrzynke)', async () => {
   // Kolejka ma dwa identyfikatory: gdyby skrzynka ruszyła dwa razy równolegle, drugi przebieg założyłby „r-druga”.
-  const u = await build([new CoreError('E_OFFLINE', undefined, 0), 'r-nowa', 'r-druga']);
+  const u = await build([new CoreError('E_OFFLINE', undefined, 0), 'r-new', 'r-second']);
   assert.equal(await u.controller.send('Treść'), false);
   assert.equal(u.controller.conversation.conversationId, null);
   // Dwa stream.ready zanim pierwsza wysyłka skrzynki zdąży założyć rozmowę (zalozRozmowe atrapy jest asynchroniczne).
   handle(u, envelope('stream.ready', { resumed: true }));
   handle(u, envelope('stream.ready', { resumed: true }));
-  await waitFor(() => u.calls.some((w) => w.method === 'wyslij'), 'wysyłka skrzynki');
+  await waitFor(() => u.calls.some((w) => w.method === 'send'), 'wysyłka skrzynki');
   await immediately();
   await immediately();
   // zalozRozmowe: raz nieudanie przy pierwszym „wyślij” (E_OFFLINE), raz przy opróżnianiu skrzynki. Bez reentrancji drugi
   // stream.ready wywołałby trzecie zalozRozmowe i założył drugą rozmowę („r-druga”) dla tego samego osieroconego wpisu.
-  assert.equal(u.calls.filter((w) => w.method === 'zalozRozmowe').length, 2, 'skrzynka założyła dokładnie jedną rozmowę mimo dwóch stream.ready');
-  assert.equal(u.controller.conversation.conversationId, 'r-nowa');
-  const sent = u.calls.filter((w) => w.method === 'wyslij');
-  assert.deepEqual(sent.map((w) => w.args[0]), ['r-nowa'], 'wysłano do jednej rozmowy, bez dubla');
+  assert.equal(u.calls.filter((w) => w.method === 'createConversation').length, 2, 'skrzynka założyła dokładnie jedną rozmowę mimo dwóch stream.ready');
+  assert.equal(u.controller.conversation.conversationId, 'r-new');
+  const sent = u.calls.filter((w) => w.method === 'send');
+  assert.deepEqual(sent.map((w) => w.args[0]), ['r-new'], 'wysłano do jednej rozmowy, bez dubla');
 });
 
 // --- decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”: wykonawca narzędzi target=browser ---
@@ -222,7 +222,7 @@ function executorStub(override: Partial<AdapterBrowser> = {}): { executor: Actio
     newTab: async () => ({ tabId: 1 }),
     click: async () => true,
     fill: async (p) => p.length,
-    read: async () => ({ title: 'T', address: 'https://x.pl/', content: 'tekst' }),
+    read: async () => ({ title: 'T', address: 'https://x.pl/', content: 'text' }),
     ...override,
   };
   return { executor: { adapter, send: async (w) => { sent.push(w); } }, sent, navigations };
@@ -257,26 +257,26 @@ test('device.action: bez wykonawcy panel ignoruje kopertę (nic nie wykonuje)', 
 const storage = (globalThis as unknown as { chrome: { storage: { local: { get: (k?: unknown) => Promise<Record<string, unknown>> } } } }).chrome.storage.local;
 
 test('dwa szybkie „wyślij” przy pustej rozmowie dzielą jedno zalozRozmowe (bez dubla rozmowy)', async () => {
-  const u = await build(['r-nowa']); // tylko jeden identyfikator w kolejce — drugi zalozRozmowe dałby E_OFFLINE
-  const [a, b] = await Promise.all([u.controller.send('jeden'), u.controller.send('dwa')]);
+  const u = await build(['r-new']); // tylko jeden identyfikator w kolejce — drugi zalozRozmowe dałby E_OFFLINE
+  const [a, b] = await Promise.all([u.controller.send('one'), u.controller.send('two')]);
   assert.deepEqual([a, b], [true, true]);
-  assert.equal(u.calls.filter((w) => w.method === 'zalozRozmowe').length, 1, 'rozmowa założona dokładnie raz');
-  assert.equal(u.controller.conversation.conversationId, 'r-nowa');
-  const sent = u.calls.filter((w) => w.method === 'wyslij');
+  assert.equal(u.calls.filter((w) => w.method === 'createConversation').length, 1, 'rozmowa założona dokładnie raz');
+  assert.equal(u.controller.conversation.conversationId, 'r-new');
+  const sent = u.calls.filter((w) => w.method === 'send');
   assert.equal(sent.length, 2);
-  assert.ok(sent.every((w) => w.args[0] === 'r-nowa'), 'obie wiadomości do tej samej rozmowy');
+  assert.ok(sent.every((w) => w.args[0] === 'r-new'), 'obie wiadomości do tej samej rozmowy');
 });
 
 test('wczytanie ostatniej rozmowy nie nadpisuje rozmowy założonej przez użytkownika w międzyczasie', async () => {
   const oldGet = storage.get;
-  storage.get = async (): Promise<Record<string, unknown>> => { await new Promise((r) => setTimeout(r, 20)); return { 'too-rozmowa': 'stara' }; };
+  storage.get = async (): Promise<Record<string, unknown>> => { await new Promise((r) => setTimeout(r, 20)); return { 'too-conversation': 'old' }; };
   try {
-    const u = await build(['r-nowa']);
+    const u = await build(['r-new']);
     u.controller.start(); // uruchamia wczytajOstatnia (opóźniony odczyt storage) i pętlę
     await u.controller.send('świeża wiadomość'); // zakłada r-nowa, zanim wróci zapis „stara”
     await new Promise((r) => setTimeout(r, 60)); // daj wczytajOstatnia dokończyć
     u.controller.stop();
-    assert.equal(u.controller.conversation.conversationId, 'r-nowa', 'świeżo założona rozmowa zachowana');
+    assert.equal(u.controller.conversation.conversationId, 'r-new', 'świeżo założona rozmowa zachowana');
     assert.ok(u.controller.conversation.bubbles.some((d) => d.text.includes('świeża wiadomość')));
   } finally {
     storage.get = oldGet;
@@ -286,13 +286,13 @@ test('wczytanie ostatniej rozmowy nie nadpisuje rozmowy założonej przez użytk
 test('stream.ready przy rozmowaId=null ponawia wczytanie ostatniej rozmowy (start offline)', async () => {
   const oldGet = storage.get;
   let attempts = 0;
-  storage.get = async (): Promise<Record<string, unknown>> => { attempts += 1; return { 'too-rozmowa': 'ostatnia' }; };
+  storage.get = async (): Promise<Record<string, unknown>> => { attempts += 1; return { 'too-conversation': 'last' }; };
   try {
     const u = await build();
     // bez start(): wczytajOstatnia nie była wołana; symulujemy gotowość kanału przy pustej rozmowie
     assert.equal(u.controller.conversation.conversationId, null);
     handle(u, envelope('stream.ready', { resumed: false }));
-    await waitFor(() => u.controller.conversation.conversationId === 'ostatnia', 'wczytanie po stream.ready');
+    await waitFor(() => u.controller.conversation.conversationId === 'last', 'wczytanie po stream.ready');
     assert.ok(attempts >= 1);
   } finally {
     storage.get = oldGet;

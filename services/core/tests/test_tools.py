@@ -69,14 +69,14 @@ class TestExecutor(unittest.IsolatedAsyncioTestCase):
 
         async def call():
             return await w.execute("sms.send", {"to": "1", "text": "cześć"}, actor="device:1",
-                                   conversation_id=None, device_id="telefon")  # fmt: skip
+                                   conversation_id=None, device_id="phone")  # fmt: skip
 
         task = asyncio.create_task(call())
         await asyncio.sleep(0.05)
         self.assertEqual(len(sent), 1)
         dev, payload = sent[0]
-        self.assertEqual(dev, "telefon")
-        self.assertEqual((payload["tool"], payload["deviceId"]), ("sms.send", "telefon"))
+        self.assertEqual(dev, "phone")
+        self.assertEqual((payload["tool"], payload["deviceId"]), ("sms.send", "phone"))
         # urządzenie odsyła wynik (device.action.result)
         self.assertTrue(most.resolve({"actionId": payload["actionId"], "ok": True, "result": {"ok": True}}))
         self.assertEqual(await task, {"ok": True})
@@ -97,7 +97,7 @@ class TestWsResultReceipt(unittest.IsolatedAsyncioTestCase):
     """Strona odbioru device.action.result w warstwie WS (ws._wynik_dzialania) — bez bazy."""
 
     class _ConnectionStub:
-        def __init__(self, most: MostEventsDevices | None, device_id: str = "telefon") -> None:
+        def __init__(self, most: MostEventsDevices | None, device_id: str = "phone") -> None:
             self.device = type("D", (), {"id": device_id})()  # urządzenie oddające wynik (kontrola pochodzenia)
             self.s = type("U", (), {"most": most})()
 
@@ -108,11 +108,11 @@ class TestWsResultReceipt(unittest.IsolatedAsyncioTestCase):
         most = MostEventsDevices(lambda dev, payload: sent.append((dev, payload)), timeout_s=2.0)
         w = ToolExecutor({}, most)
         task = asyncio.create_task(
-            w.execute("sms.send", {"to": "1", "text": "cześć"}, actor="device:1", conversation_id=None, device_id="telefon")
+            w.execute("sms.send", {"to": "1", "text": "cześć"}, actor="device:1", conversation_id=None, device_id="phone")
         )
         await asyncio.sleep(0.05)
         action_id = sent[0][1]["actionId"]
-        connection = self._ConnectionStub(most, "telefon")
+        connection = self._ConnectionStub(most, "phone")
         # klient odsyła wynik kopertą device.action.result (payload: actionId, ok, result)
         ws._action_result(connection, {"type": "device.action.result",
                                          "payload": {"actionId": action_id, "ok": True, "result": {"sent": True}}})  # fmt: skip
@@ -126,16 +126,16 @@ class TestWsResultReceipt(unittest.IsolatedAsyncioTestCase):
         most = MostEventsDevices(lambda dev, payload: sent.append((dev, payload)), timeout_s=2.0)
         w = ToolExecutor({}, most)
         task = asyncio.create_task(
-            w.execute("sms.send", {"to": "1", "text": "cześć"}, actor="device:1", conversation_id=None, device_id="telefon")
+            w.execute("sms.send", {"to": "1", "text": "cześć"}, actor="device:1", conversation_id=None, device_id="phone")
         )
         await asyncio.sleep(0.05)
         action_id = sent[0][1]["actionId"]
         # komputer podszywa się pod wynik działania wysłanego do telefonu — odrzucone (działanie nadal czeka)
-        ws._action_result(self._ConnectionStub(most, "komputer"),
+        ws._action_result(self._ConnectionStub(most, "computer"),
                             {"type": "device.action.result", "payload": {"actionId": action_id, "ok": True, "result": {"x": 1}}})  # fmt: skip
         self.assertFalse(task.done())
         # właściwe urządzenie oddaje wynik poprawnie
-        ws._action_result(self._ConnectionStub(most, "telefon"),
+        ws._action_result(self._ConnectionStub(most, "phone"),
                             {"type": "device.action.result", "payload": {"actionId": action_id, "ok": True, "result": {"sent": True}}})  # fmt: skip
         self.assertEqual(await task, {"sent": True})
 

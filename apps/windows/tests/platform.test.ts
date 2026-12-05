@@ -9,10 +9,10 @@ let identity: Record<string, unknown> | null = null;
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: async (command: string, args?: Record<string, unknown>) => {
     calls.push({ command, args });
-    if (command === 'podpisz_tekst') return `podpis(${String(args?.['tekst']).split('\n')[0]})`;
-    if (command === 'klucz_utworz') return 'KLUCZ-PUBLICZNY';
-    if (command === 'podpisz_potwierdzenie') return { method: 'biometric', signedAt: 5, signature: 'podpis(DANACO-TOO-CONFIRM-V1)' };
-    if (command === 'tozsamosc_wczytaj') return identity;
+    if (command === 'sign_text') return `podpis(${String(args?.['text']).split('\n')[0]})`;
+    if (command === 'key_create') return 'KEY-PUBLIC';
+    if (command === 'sign_confirmation') return { method: 'biometric', signedAt: 5, signature: 'podpis(DANACO-TOO-CONFIRM-V1)' };
+    if (command === 'identity_load') return identity;
     return null;
   },
 }));
@@ -32,7 +32,7 @@ describe('podpis przez Menedżer poświadczeń', () => {
     const n = await signatureHeaders(PRIVATE_HANDLE, 'post', '/api/conversations', '{}', 'dev-1', 1700000000, 'n'.repeat(32));
     expect(n['X-Too-Device']).toBe('dev-1');
     expect(n['X-Too-Signature']).toBe('podpis(DANACO-TOO-V1)');
-    const text = String(calls.find((w) => w.command === 'podpisz_tekst')?.args?.['tekst']);
+    const text = String(calls.find((w) => w.command === 'sign_text')?.args?.['text']);
     const lines = text.split('\n');
     expect(lines).toHaveLength(7);
     expect(lines[1]).toBe('POST');
@@ -46,16 +46,16 @@ describe('podpis przez Menedżer poświadczeń', () => {
 
   it('klucz tworzy Rust, a interfejs dostaje tylko uchwyty', async () => {
     const pair = await generatePair();
-    expect(calls.map((w) => w.command)).toEqual(['klucz_utworz']);
+    expect(calls.map((w) => w.command)).toEqual(['key_create']);
     expect(pair.privateKey.type).toBe('private');
-    expect(await publicKeyBase64(pair.publicKey)).toBe('KLUCZ-PUBLICZNY');
+    expect(await publicKeyBase64(pair.publicKey)).toBe('KEY-PUBLIC');
   });
 
   it('potwierdzenie działania krytycznego składa Rust po zgodzie Hello, nie podpisz_tekst', async () => {
     const p = await composeConfirmation(PRIVATE_HANDLE, 'dev-1', 'access.add', { b: 1, a: 2 }, 'device_password', 5);
     expect(p).toEqual({ method: 'biometric', signedAt: 5, signature: 'podpis(DANACO-TOO-CONFIRM-V1)' });
     // Do Rust idą tylko działanie i ciało; skrót, metodę, czas i deviceId wyznacza warstwa natywna.
-    expect(calls).toEqual([{ command: 'podpisz_potwierdzenie', args: { action: 'access.add', body: { b: 1, a: 2 } } }]);
+    expect(calls).toEqual([{ command: 'sign_confirmation', args: { action: 'access.add', body: { b: 1, a: 2 } } }]);
     expect(NATIVE_CONFIRMATION).toBe(true);
   });
 
@@ -73,7 +73,7 @@ describe('magazyn tożsamości', () => {
     const m = new WindowsStore();
     await m.remove();
     await m.invalidate();
-    expect(calls.map((w) => w.command)).toEqual(['tozsamosc_usun', 'tozsamosc_uniewaznij']);
+    expect(calls.map((w) => w.command)).toEqual(['identity_remove', 'identity_invalidate']);
   });
 
   it('mapuje tożsamość z Rust i zapisuje wynik parowania', async () => {
@@ -84,7 +84,7 @@ describe('magazyn tożsamości', () => {
     expect(t?.level).toBe('full');
     expect(t?.keys.privateKey).toBe(PRIVATE_HANDLE);
     await m.save({ ...t!, deviceId: 'dev-2' });
-    expect(calls.at(-1)).toEqual({ command: 'tozsamosc_zapisz', args: { deviceId: 'dev-2', name: 'PC', level: 'full' } });
+    expect(calls.at(-1)).toEqual({ command: 'identity_save', args: { deviceId: 'dev-2', name: 'PC', level: 'full' } });
   });
 });
 
@@ -130,7 +130,7 @@ describe('teksty rejestracji z contracts/schemas/text-pl.json', async () => {
 
   it('błąd kodu parowania: tytuł i opis z TEKST.bledy, kod w szczegółach', async () => {
     const k = client(async () => new Response(JSON.stringify({ code: 'E_PAIRING_CODE_INVALID', message: 'invalid code' }), { status: 400 }));
-    const error = await k.register('ABCDEFGHJK', 'PC', 'KLUCZ', {} as CryptoKey).then(() => { throw new Error('oczekiwano błędu'); }, (e: unknown) => e as { message: string; description: string; details: string });
+    const error = await k.register('ABCDEFGHJK', 'PC', 'KEY', {} as CryptoKey).then(() => { throw new Error('oczekiwano błędu'); }, (e: unknown) => e as { message: string; description: string; details: string });
     expect(error.message).toBe(TEXT.errors.codes.E_PAIRING_CODE_INVALID.title);
     expect(error.description).toBe(TEXT.errors.codes.E_PAIRING_CODE_INVALID.description);
     expect(error.details).toContain('E_PAIRING_CODE_INVALID');
@@ -138,7 +138,7 @@ describe('teksty rejestracji z contracts/schemas/text-pl.json', async () => {
 
   it('brak sieci: E_OFFLINE z tekstem kontraktu', async () => {
     const k = client(async () => { throw new TypeError('fetch failed'); });
-    const error = await k.register('ABCDEFGHJK', 'PC', 'KLUCZ', {} as CryptoKey).then(() => { throw new Error('oczekiwano błędu'); }, (e: unknown) => e as { message: string; offline: boolean });
+    const error = await k.register('ABCDEFGHJK', 'PC', 'KEY', {} as CryptoKey).then(() => { throw new Error('oczekiwano błędu'); }, (e: unknown) => e as { message: string; offline: boolean });
     expect(error.offline).toBe(true);
     expect(error.message).toBe(TEXT.errors.codes.E_OFFLINE.title);
   });

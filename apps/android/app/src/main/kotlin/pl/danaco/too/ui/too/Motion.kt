@@ -55,7 +55,7 @@ fun <T> ScreenTransition(state: T, modifier: Modifier = Modifier, content: @Comp
                 slideInVertically(tween(Motion.time(TooMotion.PLAIN_MS, reduced), easing = Motion.STANDARD)) { it / 40 })
                 .togetherWith(fadeOut(tween(Motion.time(TooMotion.SHORT_MS, reduced), easing = Motion.OUTPUT)))
         },
-        label = "przejscie-ekranu",
+        label = "transition-screen",
     ) { content(it) }
 }
 

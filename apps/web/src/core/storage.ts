@@ -20,8 +20,8 @@ export interface Store {
 }
 
 const DATABASE_NAME = 'danaco-too';
-const STORE_NAME = 'tozsamosc';
-const KEY = 'biezaca';
+const STORE_NAME = 'identity';
+const KEY = 'current';
 
 function isOpen(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {

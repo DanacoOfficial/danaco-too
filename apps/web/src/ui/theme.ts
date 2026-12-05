@@ -2,9 +2,9 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Motyw: ciemny (domyślny, „premium”), jasny albo systemowy; zapis w localStorage. Atrybut data-theme na <html> (tokeny --too-*).
-const KEY = 'too-motyw';
-const TEXT_KEY = 'too-tekst';
-const MOTION_KEY = 'too-ruch';
+const KEY = 'too-theme';
+const TEXT_KEY = 'too-text';
+const MOTION_KEY = 'too-motion';
 export type ThemeChoice = 'dark' | 'light' | 'system';
 export type Theme = 'light' | 'dark';
 
@@ -61,7 +61,7 @@ export function loadTextSize(): number {
 
 export function setTextSize(percent: number): void {
   const p = Math.min(200, Math.max(100, Math.round(percent)));
-  document.documentElement.style.setProperty('--app-skala', String(p / 100));
+  document.documentElement.style.setProperty('--app-scale', String(p / 100));
   try { localStorage.setItem(TEXT_KEY, String(p)); } catch { /* magazyn niedostępny */ }
 }
 
@@ -70,7 +70,7 @@ export function loadReduceMotion(): boolean {
 }
 
 export function setReduceMotion(enabled: boolean): void {
-  document.documentElement.toggleAttribute('data-ruch-ograniczony', enabled);
+  document.documentElement.toggleAttribute('data-motion-reduced', enabled);
   try { localStorage.setItem(MOTION_KEY, enabled ? '1' : '0'); } catch { /* magazyn niedostępny */ }
 }
 

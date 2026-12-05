@@ -83,7 +83,7 @@ fun DecisionsScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxSize().testTag("ekran_decyzji")) {
+    Column(modifier.fillMaxSize().testTag("screen_decisions")) {
         Text(
             stringResource(R.string.decisions_title),
             style = MaterialTheme.typography.headlineMedium,
@@ -92,23 +92,23 @@ fun DecisionsScreen(
                 .semantics { heading() },
         )
         when (state) {
-            DecisionsUiState.Loading -> LoadingState(stringResource(R.string.decisions_loading), Modifier.testTag("stan_ladowanie"))
+            DecisionsUiState.Loading -> LoadingState(stringResource(R.string.decisions_loading), Modifier.testTag("state_loading"))
             is DecisionsUiState.Error -> ErrorState(
                 stringResource(R.string.decisions_error_title),
                 state.message,
                 stringResource(R.string.decisions_retry),
                 onRetry,
-                Modifier.testTag("stan_blad"),
+                Modifier.testTag("state_error"),
             )
             is DecisionsUiState.Ready -> if (state.items.isEmpty()) {
                 EmptyState(
                     stringResource(R.string.decisions_empty_title),
                     stringResource(R.string.decisions_empty_hint),
-                    Modifier.testTag("stan_pusto"),
+                    Modifier.testTag("state_empty"),
                 )
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize().testTag("lista_decyzji"),
+                    modifier = Modifier.fillMaxSize().testTag("decision_list"),
                     contentPadding = PaddingValues(horizontal = TooSpacing.od4, vertical = TooSpacing.od2),
                     verticalArrangement = Arrangement.spacedBy(TooSpacing.od3),
                 ) {
@@ -126,7 +126,7 @@ private fun DecisionCard(decision: Decision, onShowInSession: (Decision) -> Unit
         shape = RoundedCornerShape(TooRadius.lg),
         color = colors.surface,
         border = BorderStroke(1.dp, colors.line),
-        modifier = Modifier.fillMaxWidth().testTag("karta_decyzji"),
+        modifier = Modifier.fillMaxWidth().testTag("card_decisions"),
     ) {
         Column(Modifier.padding(TooSpacing.od4)) {
             Surface(shape = RoundedCornerShape(TooRadius.full), color = colors.attentionBackground) {
@@ -155,25 +155,25 @@ private fun DecisionCard(decision: Decision, onShowInSession: (Decision) -> Unit
             Spacer(Modifier.height(TooSpacing.od3))
             Button(
                 onClick = { onShowInSession(decision) },
-                modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("przycisk_pokaz_w_sesji"),
+                modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("button_show_in_session"),
             ) { Text(stringResource(R.string.decisions_show_in_session)) }
         }
     }
 }
 
-@Preview(name = "Decyzje — jasny", showBackground = true)
+@Preview(name = "Decyzje — light", showBackground = true)
 @Composable
 private fun PreviewDecisions() = TooTheme(darkTheme = false) {
     DecisionsScreen(DecisionsUiState.Ready(SampleData.decisions), {}, {})
 }
 
-@Preview(name = "Decyzje — ciemny", showBackground = true, backgroundColor = 0xFF0E1524)
+@Preview(name = "Decyzje — dark", showBackground = true, backgroundColor = 0xFF0E1524)
 @Composable
 private fun PreviewDecisionsDark() = TooTheme(darkTheme = true) {
     DecisionsScreen(DecisionsUiState.Ready(SampleData.decisions), {}, {})
 }
 
-@Preview(name = "Decyzje — pusto", showBackground = true)
+@Preview(name = "Decyzje — empty", showBackground = true)
 @Composable
 private fun PreviewDecisionsEmpty() = TooTheme(darkTheme = false) {
     DecisionsScreen(DecisionsUiState.Ready(emptyList()), {}, {})

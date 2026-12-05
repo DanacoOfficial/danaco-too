@@ -16,7 +16,7 @@ export interface DeviceState {
   consent: string;
 }
 
-export const fetchState = (): Promise<DeviceState> => call<DeviceState>('stan_urzadzenia');
+export const fetchState = (): Promise<DeviceState> => call<DeviceState>('device_status');
 
 export function startSession(
   coreUrl: string,
@@ -26,7 +26,7 @@ export function startSession(
   const session = new WsSession({
     url: wsAddress(coreUrl),
     sign: async (nonce) => {
-      const [deviceId, signature] = await call<[string, string]>('rdzen_podpisz_wyzwanie', { nonce });
+      const [deviceId, signature] = await call<[string, string]>('core_sign_challenge', { nonce });
       return { deviceId, signature };
     },
     onEvent,

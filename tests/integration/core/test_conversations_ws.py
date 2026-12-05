@@ -43,7 +43,7 @@ class TestConversationRest(unittest.TestCase):
         return answer.json()["conversationId"]
 
     def test_model_answer_goes_to_history_with_cost(self) -> None:
-        self.s.gate.scenario = "powitanie"
+        self.s.gate.scenario = "welcome"
         conversation = self.new_conversation()
         accepted = self.u.post(f"/api/conversations/{conversation}/messages", {"text": "Dzień dobry", "clientId": "k-1"})
         self.assertEqual(accepted.status_code, 202, accepted.text)
@@ -55,7 +55,7 @@ class TestConversationRest(unittest.TestCase):
         cost = self.s.base.sql("SELECT * FROM model_usage WHERE conversation_id = $1", uuid.UUID(conversation), one=True)
         self.assertEqual((cost["input_tokens"], cost["output_tokens"], cost["model_label"]), (12, 6, "voice"))
         session = self.s.base.sql("SELECT model_session_id FROM conversations WHERE id = $1", uuid.UUID(conversation), value=True)
-        self.assertEqual(session, "mock-sesja-1")
+        self.assertEqual(session, "mock-session-1")
 
     def _history_with_answer(self, conversation: str):
         elements = self.u.get(f"/api/conversations/{conversation}/messages").json()["items"]
@@ -125,7 +125,7 @@ class TestModelPolicies(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls.s.stop()
 
-    def send(self, scenario: str, text: str = "pytanie") -> list[dict]:
+    def send(self, scenario: str, text: str = "question") -> list[dict]:
         self.s.gate.scenario = scenario
         with self.u.open_ws() as (ws, _):
             self.u.post(f"/api/conversations/{self.conversation}/messages", {"text": text, "clientId": str(uuid.uuid4())})
@@ -143,29 +143,29 @@ class TestModelPolicies(unittest.TestCase):
         self.assertEqual(audit["result"], "error:E_EXTERNAL_ORIGIN_BLOCKED")
 
     def test_session_with_tools_is_aborted(self) -> None:
-        events = self.send("narzedzia_dostepne")
+        events = self.send("tools_available")
         self.assertEqual(next(z for z in events if z["type"] == "error")["payload"]["code"], "E_MODEL_UNAVAILABLE")
         self.assertNotIn("chat.chunk", [z["type"] for z in events])
         audit = self.s.base.sql("SELECT params_redacted FROM audit_log WHERE action = 'model.call' ORDER BY id DESC LIMIT 1", one=True)
         self.assertEqual(audit["params_redacted"]["rejected"], "tools_available")
 
     def test_model_error_and_missing_result_give_unavailability(self) -> None:
-        for scenario in ("blad_modelu", "bez_wyniku"):
+        for scenario in ("error_model", "without_result"):
             with self.subTest(scenario=scenario):
                 events = self.send(scenario)
                 self.assertEqual(next(z for z in events if z["type"] == "error")["payload"]["code"], "E_MODEL_UNAVAILABLE")
                 self.assertEqual(events[-1]["payload"]["reason"], "failed")
 
     def test_model_call_audit_contains_empty_tool_list_and_no_content(self) -> None:
-        self.send("powitanie", "SEKRETNA-TRESC-PYTANIA")
+        self.send("welcome", "SECRET-CONTENT-QUESTIONS")
         line = self.s.base.sql("SELECT params_redacted, conversation_id FROM audit_log WHERE action = 'model.call' ORDER BY id DESC LIMIT 1", one=True)
         self.assertEqual(line["params_redacted"]["tools"], [])  # dowód z decyzji „Ścieżka dostępu do modelu”: zdarzenie inicjalizacji miało tools == []
         self.assertEqual(line["params_redacted"]["place"], "danaco-too/voice")
         self.assertEqual(str(line["conversation_id"]), self.conversation)
         for audit_table in self.s.base.sql("SELECT params_redacted::text AS p, result FROM audit_log"):
-            self.assertNotIn("SEKRETNA-TRESC", audit_table["p"] or "")
+            self.assertNotIn("SECRET-CONTENT", audit_table["p"] or "")
         whole = json.dumps(self.s.base.sql("SELECT actor, action, result, params_redacted::text AS p FROM audit_log"))
-        self.assertNotIn("SEKRETNA-TRESC", whole)
+        self.assertNotIn("SECRET-CONTENT", whole)
 
     def test_mode_without_model_rejects_message_and_does_not_save_it(self) -> None:
         without = Environment().start(model_mode="off")
@@ -183,7 +183,7 @@ class TestModelPolicies(unittest.TestCase):
 class TestChannelWebSocket(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.s = Environment(scenario="strumien_dlugi", heartbeat_s=0.2, reauth_interval_s=0.5, reauth_timeout_s=1.0).start()
+        cls.s = Environment(scenario="stream_long", heartbeat_s=0.2, reauth_interval_s=0.5, reauth_timeout_s=1.0).start()
         cls.u = cls.s.device()
         cls.conversation = cls.u.post("/api/conversations", {}).json()["conversationId"]
 
@@ -259,7 +259,7 @@ class TestChannelWebSocket(unittest.TestCase):
             self.assertEqual(context.exception.code, 4401)
 
     def test_resume_from_lastEventId_replays_backlog_without_duplicates(self) -> None:
-        s = Environment(scenario="strumien_dlugi", heartbeat_s=30.0).start()
+        s = Environment(scenario="stream_long", heartbeat_s=30.0).start()
         try:
             u = s.device()
             conversation = u.post("/api/conversations", {}).json()["conversationId"]
@@ -290,11 +290,11 @@ class TestChannelWebSocket(unittest.TestCase):
             self.assertLessEqual(required, set(snapshot["payload"]))
             self.assertLessEqual(set(snapshot["payload"]), required | {"modelAccounts"})  # pole opcjonalne kontraktu 0.3.0
             if "modelAccounts" in snapshot["payload"]:
-                self.assertIn(snapshot["payload"]["modelAccounts"]["mode"], {"normalny", "zdegradowany", "unknown"})
+                self.assertIn(snapshot["payload"]["modelAccounts"]["mode"], {"normal", "degraded", "unknown"})
 
     def test_agent_state_decisions_and_notifications_on_channel(self) -> None:
         with self.u.open_ws() as (ws, _):
-            self.u.post("/api/queue", {"kind": "powiadom", "title": "zatwierdź mnie", "requiresApproval": True})
+            self.u.post("/api/queue", {"kind": "notify", "title": "zatwierdź mnie", "requiresApproval": True})
             received = [z for z in receive_until(ws, "notify.created") if z["type"] != "system.heartbeat"]
         self.assertEqual(received[0]["type"], "queue.changed")
         self.assertEqual(received[0]["payload"]["state"], "pending_approval")
@@ -316,7 +316,7 @@ class TestChannelWebSocket(unittest.TestCase):
 class TestSseFallback(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.s = Environment(scenario="strumien_dlugi").start()
+        cls.s = Environment(scenario="stream_long").start()
         cls.u = cls.s.device()
         cls.conversation = cls.u.post("/api/conversations", {}).json()["conversationId"]
 

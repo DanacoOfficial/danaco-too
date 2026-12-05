@@ -49,7 +49,7 @@ export async function login(client: CoreClient, code: string, name: string): Pro
 
 export async function logout(): Promise<void> {
   await store.remove().catch(() => undefined);
-  await chrome.storage.local.remove('too-rozmowa').catch(() => undefined);
+  await chrome.storage.local.remove('too-conversation').catch(() => undefined);
   // storage.session: osierocone zlecenie „zapytaj o stronę” i sygnały głosu nie mogą przejść do następnej sesji/logowania.
   await chrome.storage.session.remove([PENDING_KEY, VOICE_START_KEY, VOICE_CONSENT_KEY]).catch(() => undefined);
 }

@@ -4,9 +4,9 @@
 """Platformy scenariuszy odbioru S01–S15: rdzeń w procesie (zawsze), emulator Androida, maszyna `windows`, rozszerzenie.
 
 Część „rdzeniowa” każdego scenariusza działa zawsze na aplikacji rdzenia z mock-model i mock-agentami (to, co rdzeń gwarantuje
-niezależnie od klienta). Część „urządzeniowa” to szkielet z atrapą: `PlatformaUrzadzenia.wymagaj()` pomija test z powodem, dopóki
+niezależnie od klienta). Część „urządzeniowa” to szkielet z atrapą: `DevicePlatform.wymagaj()` pomija test z powodem, dopóki
 odpowiedni klient nie jest dostępny; włącza się zmienną `DANACO_TOO_E2E_<PLATFORMA>=1` (ANDROID, WINDOWS, EXTENSION)
-oraz podmianą implementacji `ADAPTERY[...]` przez klienta. Gdy zmienna jest ustawiona na 1, a adaptera nie ma,
+oraz podmianą implementacji `ADAPTERS[...]` przez klienta. Gdy zmienna jest ustawiona na 1, a adaptera nie ma,
 `wymagaj()` kończy test porażką (AssertionError), a nie pominięciem — bramka wydania (`tools/ladder.sh release`, `LADDER_<PLATFORMA>=1`)
 dodatkowo liczy pominięte testy w junit i traktuje je jako błąd (tests/e2e/README.md).
 """
@@ -54,4 +54,4 @@ class DevicePlatform:
 
 ANDROID = DevicePlatform("Android (emulator `android` API 35 / telefon)", "DANACO_TOO_E2E_ANDROID", "klienta Android", "android-emulator, maestro")
 WINDOWS = DevicePlatform("Windows (maszyna `windows`)", "DANACO_TOO_E2E_WINDOWS", "klienta Windows", "maszyna-windows, tauri-driver")
-EXTENSION = DevicePlatform("rozszerzenie przeglądarki (Playwright --load-extension)", "DANACO_TOO_E2E_EXTENSION", "rozszerzenia", "playwright")
+EXTENSION = DevicePlatform("rozszerzenie przeglądarki (Playwright --load-extension)", "DANACO_TOO_E2E_EXTENSION", "extension", "playwright")

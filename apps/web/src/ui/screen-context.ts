@@ -35,7 +35,7 @@ export function contextSentence(context: ContextSnapshot, activeAgents: number, 
 }
 
 function tile(badge: string, value: string, description: string, addon = ''): string {
-  return `<div class="too-kafel">${badge}<span class="too-kafel__wartosc">${esc(value)}</span><span class="too-kafel__opis">${esc(description)}</span>${addon}</div>`;
+  return `<div class="too-tile">${badge}<span class="too-tile__value">${esc(value)}</span><span class="too-tile__description">${esc(description)}</span>${addon}</div>`;
 }
 
 function deadlineHtml(deadline: Deadline): string {
@@ -43,15 +43,15 @@ function deadlineHtml(deadline: Deadline): string {
   const now = Date.now();
   const difference = Math.round((start.getTime() - now) / 60_000);
   const when = difference <= 0 ? T.ongoing : difference < 60 ? t(T.inMinutes, { n: difference }) : difference < 1440 ? t(T.inHours, { n: Math.round(difference / 60) }) : T.tomorrow;
-  return `<div class="app-termin">${icon('kalendarz', true)}<b class="too-num">${esc(deadline.allDay ? T.wholeDay : hour(deadline.start))}</b> ${esc(deadline.summary)}<span>${esc(when)}</span></div>`;
+  return `<div class="app-deadline">${icon('calendar', true)}<b class="too-num">${esc(deadline.allDay ? T.wholeDay : hour(deadline.start))}</b> ${esc(deadline.summary)}<span>${esc(when)}</span></div>`;
 }
 
 export function mountContext(app: App, root: HTMLElement): () => void {
   root.innerHTML = `
-    <div class="too-ekran-glowa"><h2>${esc(T.title)}</h2><div class="too-ekran-glowa__koniec"><span id="plak-zywo"></span></div></div>
-    <div class="app-tresc" id="zawartosc" aria-live="polite" aria-busy="true">${skeletonState()}</div>`;
+    <div class="too-screen-head"><h2>${esc(T.title)}</h2><div class="too-screen-head__end"><span id="badge-live"></span></div></div>
+    <div class="app-content" id="content" aria-live="polite" aria-busy="true">${skeletonState()}</div>`;
   const content = root.querySelector<HTMLElement>('#zawartosc')!;
-  const badgeLive = root.querySelector<HTMLElement>('#plak-zywo')!;
+  const badgeLive = root.querySelector<HTMLElement>('#badge-live')!;
   let active = true;
   let context: ContextSnapshot | null = null;
   let cost: UsageSummary | null = null;
@@ -59,14 +59,14 @@ export function mountContext(app: App, root: HTMLElement): () => void {
   let error: string | null = null;
 
   function renderLive(): void {
-    badgeLive.innerHTML = app.connection === 'ok' ? badge('too', T.live) : badge('blad', T.disconnected);
+    badgeLive.innerHTML = app.connection === 'ok' ? badge('too', T.live) : badge('error', T.disconnected);
   }
 
   function render(): void {
     if (!active) return;
     renderLive();
     const warning = error
-      ? `<div class="too-komunikat too-komunikat--blad" role="alert">${icon('chmura-wyl')}<div><div class="too-komunikat__tytul">${esc(error)}</div><div class="too-komunikat__opis">${esc(context ? T.lastState : T.error.description)}</div><button class="too-btn too-btn--wtorny too-btn--maly" type="button" data-akcja="odswiez" style="margin-top:10px">${esc(TEXT.general.tryAgain)}</button></div></div>`
+      ? `<div class="too-message too-message--error" role="alert">${icon('cloud-off')}<div><div class="too-message__title">${esc(error)}</div><div class="too-message__description">${esc(context ? T.lastState : T.error.description)}</div><button class="too-btn too-btn--wtorny too-btn--small" type="button" data-akcja="refresh" style="margin-top:10px">${esc(TEXT.general.tryAgain)}</button></div></div>`
       : '';
     if (!context) { content.innerHTML = warning || skeletonState(); content.setAttribute('aria-busy', String(!error)); return; }
     const m = app.snapshot;
@@ -75,26 +75,26 @@ export function mountContext(app: App, root: HTMLElement): () => void {
     const agents = m?.activeAgents ?? working.length;
     const upcoming = deadlines(context);
     content.innerHTML = `${warning}
-      <div class="app-kontekst">
-        <div class="app-stos">
-          <div class="app-zdanie"><h3>${icon('gwiazdka', true)}${esc(T.header)}</h3><p>${esc(contextSentence(context, agents, app.coreVersion))}</p>
-            <div class="app-zdanie__stopka">${esc(t(T.footer, { hour: hour(context.generatedAt) }))}<button class="too-btn too-btn--cichy too-btn--maly" type="button" data-akcja="odswiez" style="margin-left:auto">${esc(TEXT.general.refresh)}</button></div></div>
-          <div class="too-kafle app-kafle too-sekwencja">
-            ${tile(context.openDecisions > 0 ? badge('decyzja', T.badgeToDecide) : badge('ok', T.badgeNone), String(context.openDecisions), T.tileDecisions)}
-            ${tile(context.pendingApprovals > 0 ? badge('uwaga', T.badgeWaiting) : badge('ok', T.badgeNone), String(context.pendingApprovals), T.tileApprovals)}
+      <div class="app-context">
+        <div class="app-stack">
+          <div class="app-sentence"><h3>${icon('star', true)}${esc(T.header)}</h3><p>${esc(contextSentence(context, agents, app.coreVersion))}</p>
+            <div class="app-sentence__footer">${esc(t(T.footer, { hour: hour(context.generatedAt) }))}<button class="too-btn too-btn--quiet too-btn--small" type="button" data-akcja="refresh" style="margin-left:auto">${esc(TEXT.general.refresh)}</button></div></div>
+          <div class="too-tiles app-tiles too-sequence">
+            ${tile(context.openDecisions > 0 ? badge('decision', T.badgeToDecide) : badge('ok', T.badgeNone), String(context.openDecisions), T.tileDecisions)}
+            ${tile(context.pendingApprovals > 0 ? badge('warning', T.badgeWaiting) : badge('ok', T.badgeNone), String(context.pendingApprovals), T.tileApprovals)}
             ${tile(agents > 0 ? badge('too', T.badgeWorking) : badge('', T.badgeNoTasks), String(agents), T.tileAgents)}
-            ${tile(n.urgentMail.length > 0 ? badge('uwaga', t(T.badgeUrgent, { n: n.urgentMail.length })) : badge('', T.badgeMail), String(n.mail), T.tileMail)}
+            ${tile(n.urgentMail.length > 0 ? badge('warning', t(T.badgeUrgent, { n: n.urgentMail.length })) : badge('', T.badgeMail), String(n.mail), T.tileMail)}
             ${tile(badge('', T.badgePhone), String(n.phone), T.tilePhone)}
-            ${tile(badge('akcent', T.badgeDay), cost ? usd(cost.costUsd) : TEXT.general.noData, t(T.tileCost, { n: cost?.calls ?? 0 }))}
+            ${tile(badge('accent', T.badgeDay), cost ? usd(cost.costUsd) : TEXT.general.noData, t(T.tileCost, { n: cost?.calls ?? 0 }))}
           </div>
-          <div class="too-nadtytul">${esc(T.nearest)}</div>
+          <div class="too-eyebrow">${esc(T.nearest)}</div>
           ${upcoming.length === 0 ? `<div class="app-meta">${esc(T.noEvents)}</div>` : upcoming.map(deadlineHtml).join('')}
         </div>
-        <div class="app-stos">
-          <div class="too-karta app-karta-mala"><div class="too-nadtytul" style="margin-bottom:8px">${esc(T.agents)}</div>
-            ${working.length === 0 ? `<div class="too-lista__opis">${esc(T.agentow0)}</div>` : `<div class="too-lista">${working.map((z) => `<div class="too-lista__poz"><span class="too-ikona-tlo too-ikona-tlo--too" style="width:30px;height:30px">${icon('agent', true)}</span><div style="flex:1;min-width:0"><div class="too-lista__tytul app-ucinaj">${esc(z.title || z.id)}</div><div class="too-lista__opis">${esc(z.role || '')}</div></div>${typeof z.costUsd === 'number' ? `<b class="too-num" style="font-size:13px">${esc(usd(z.costUsd))}</b>` : ''}</div>`).join('')}</div>`}</div>
-          <div class="too-karta app-karta-mala"><div class="too-nadtytul" style="margin-bottom:8px">${esc(T.urgent)}</div>
-            ${n.urgentMail.length === 0 ? `<div class="too-lista__opis">${esc(T.noUrgent)}</div>` : `<div class="too-lista">${n.urgentMail.map((u) => `<div class="too-lista__poz">${icon('wiadomosc', true)}<span class="too-lista__tytul app-ucinaj">${esc(u.from ?? T.unknownSender)}</span><div class="too-lista__koniec">${badge('uwaga', T.urgent)}</div></div>`).join('')}</div>`}</div>
+        <div class="app-stack">
+          <div class="too-card app-card-small"><div class="too-eyebrow" style="margin-bottom:8px">${esc(T.agents)}</div>
+            ${working.length === 0 ? `<div class="too-list__description">${esc(T.agentow0)}</div>` : `<div class="too-list">${working.map((z) => `<div class="too-list__item"><span class="too-icon-background too-icon-background--too" style="width:30px;height:30px">${icon('agent', true)}</span><div style="flex:1;min-width:0"><div class="too-list__title app-truncate">${esc(z.title || z.id)}</div><div class="too-list__description">${esc(z.role || '')}</div></div>${typeof z.costUsd === 'number' ? `<b class="too-num" style="font-size:13px">${esc(usd(z.costUsd))}</b>` : ''}</div>`).join('')}</div>`}</div>
+          <div class="too-card app-card-small"><div class="too-eyebrow" style="margin-bottom:8px">${esc(T.urgent)}</div>
+            ${n.urgentMail.length === 0 ? `<div class="too-list__description">${esc(T.noUrgent)}</div>` : `<div class="too-list">${n.urgentMail.map((u) => `<div class="too-list__item">${icon('message', true)}<span class="too-list__title app-truncate">${esc(u.from ?? T.unknownSender)}</span><div class="too-list__end">${badge('warning', T.urgent)}</div></div>`).join('')}</div>`}</div>
         </div>
       </div>`;
     content.setAttribute('aria-busy', 'false');
@@ -114,7 +114,7 @@ export function mountContext(app: App, root: HTMLElement): () => void {
     render();
   }
 
-  root.addEventListener('click', (z) => { if ((z.target as HTMLElement).closest('[data-akcja=odswiez]')) void load(); });
+  root.addEventListener('click', (z) => { if ((z.target as HTMLElement).closest('[data-action=refresh]')) void load(); });
   const listEnvelopes = app.listen((k) => { if (['decisions.pending', 'queue.changed', 'notify.created', 'agents.state'].includes(k.type)) void load(); });
   const listChanges = app.onChange(() => { renderLive(); });
   const clock = window.setInterval(() => void load(), 30_000);

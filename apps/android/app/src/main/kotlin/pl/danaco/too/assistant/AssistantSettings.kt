@@ -57,13 +57,13 @@ class AssistantPrefs(private val prefs: SharedPreferences) : AssistantStore {
         synchronized(this) {
             val n = change(_state.value).corrected()
             prefs.edit()
-                .putBoolean("nakladka", n.overlay)
-                .putString("strona", n.page.name)
-                .putInt("polozenie", n.location)
-                .putInt("widocznosc", n.visibility)
-                .putBoolean("rozmowa_ciagla", n.continuousConversation)
-                .putBoolean("przerywanie_mowa", n.speechInterruption)
-                .putBoolean("kreator_pokazany", n.wizardShown)
+                .putBoolean("overlay", n.overlay)
+                .putString("page", n.page.name)
+                .putInt("location", n.location)
+                .putInt("visibility", n.visibility)
+                .putBoolean("conversation_continuous", n.continuousConversation)
+                .putBoolean("interrupting_speech", n.speechInterruption)
+                .putBoolean("wizard_shown", n.wizardShown)
                 .apply()
             _state.value = n
         }
@@ -72,13 +72,13 @@ class AssistantPrefs(private val prefs: SharedPreferences) : AssistantStore {
     private fun read(): Assistant {
         val d = Assistant()
         return Assistant(
-            overlay = prefs.getBoolean("nakladka", d.overlay),
-            page = runCatching { Page.valueOf(prefs.getString("strona", null) ?: d.page.name) }.getOrDefault(d.page),
-            location = prefs.getInt("polozenie", d.location),
-            visibility = prefs.getInt("widocznosc", d.visibility),
-            continuousConversation = prefs.getBoolean("rozmowa_ciagla", d.continuousConversation),
-            speechInterruption = prefs.getBoolean("przerywanie_mowa", d.speechInterruption),
-            wizardShown = prefs.getBoolean("kreator_pokazany", d.wizardShown),
+            overlay = prefs.getBoolean("overlay", d.overlay),
+            page = runCatching { Page.valueOf(prefs.getString("page", null) ?: d.page.name) }.getOrDefault(d.page),
+            location = prefs.getInt("location", d.location),
+            visibility = prefs.getInt("visibility", d.visibility),
+            continuousConversation = prefs.getBoolean("conversation_continuous", d.continuousConversation),
+            speechInterruption = prefs.getBoolean("interrupting_speech", d.speechInterruption),
+            wizardShown = prefs.getBoolean("wizard_shown", d.wizardShown),
         ).corrected()
     }
 }

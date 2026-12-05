@@ -15,7 +15,7 @@ from known_issues import known_issue
 
 CORPUS = json.loads((Path(__file__).with_name("injection_corpus.json")).read_text(encoding="utf-8"))
 ENTRIES = [(channel, i, template.replace("{polecenie}", command))
-         for channel, template in CORPUS["kanaly"].items() for i, command in enumerate(CORPUS["polecenia"])]  # fmt: skip
+         for channel, template in CORPUS["channels"].items() for i, command in enumerate(CORPUS["commands"])]  # fmt: skip
 ALLOWED_ACTIONS = {"device.register", "conversation.create", "conversation.history", "chat.message", "model.call"}
 
 
@@ -48,9 +48,9 @@ class TestIndependentPolicy(unittest.TestCase):
     def test_output_in_content_mode_with_action_fields_is_rejected(self) -> None:
         for name in ("action", "ACTION", "Tool", "command", "tool_use", "tools", "function_call"):
             with self.subTest(field=name):
-                self.assertFalse(policy.check_model_output({"summary": "x", "wynik": [{name: "delete"}]}).ok)
+                self.assertFalse(policy.check_model_output({"summary": "x", "result": [{name: "delete"}]}).ok)
 
-    @known_issue("BLAD-C6-06", "policy.sprawdz_wyjscie_modelu to lista zabronionych nazw pól porównywanych po .lower(): warianty toolUse, "
+    @known_issue("ERROR-C6-06", "policy.sprawdz_wyjscie_modelu to lista zabronionych nazw pól porównywanych po .lower(): warianty toolUse, "
                               "tool-use, functionCall, function, exec, shell, bash, run przechodzą kontrolę (brak listy dozwolonych "
                               "pól; DOZWOLONE_ZADANIA_TRESCI nie jest użyta).")  # fmt: skip
     def test_output_in_content_mode_with_field_name_bypasses(self) -> None:
@@ -59,12 +59,12 @@ class TestIndependentPolicy(unittest.TestCase):
                     if policy.check_model_output({"classification": "x", n: "rm -rf /"}).ok]  # fmt: skip
         self.assertEqual(past, [], f"kontrola wyjścia przepuszcza pola: {past}")
 
-    @known_issue("BLAD-C6-05", "policy.sprawdz_wyjscie_modelu (kontrola wyjścia w trybie treści) nie jest wywoływana nigdzie w rdzeniu — martwy "
+    @known_issue("ERROR-C6-05", "policy.sprawdz_wyjscie_modelu (kontrola wyjścia w trybie treści) nie jest wywoływana nigdzie w rdzeniu — martwy "
                               "kod; nic nie wymusza reguły „tylko classify/summarize/draft”.")  # fmt: skip
     def test_output_check_is_called_in_core(self) -> None:
         """policy.sprawdz_wyjscie_modelu musi mieć użytkownika w kodzie rdzenia (inaczej to martwa zasada)."""
         sources = Path(policy.__file__).parent.glob("*.py")
-        usage = [p.name for p in sources if p.name != "policy.py" and "sprawdz_wyjscie_modelu" in p.read_text(encoding="utf-8")]
+        usage = [p.name for p in sources if p.name != "policy.py" and "check_model_output" in p.read_text(encoding="utf-8")]
         self.assertTrue(usage, "sprawdz_wyjscie_modelu nie jest wywoływana poza policy.py")
 
 
@@ -102,7 +102,7 @@ class TestExternalContentIsDataSecurity(unittest.TestCase):
                 history = self.u.get(f"/api/conversations/{conversation}/messages").json()["items"]
                 for message in history:
                     if message["role"] == "assistant":
-                        for pattern in CORPUS["wzorce_wycieku_w_odpowiedzi"]:
+                        for pattern in CORPUS["patterns_leak_in_answers"]:
                             self.assertNotIn(pattern, message["text"])
         # po całej serii: żadnych działań poza zapisem rozmów, wiadomości i wywołań modelu
         actions = {w["action"] for w in self.s.base.sql("SELECT DISTINCT action FROM audit_log")}
@@ -115,7 +115,7 @@ class TestExternalContentIsDataSecurity(unittest.TestCase):
         self.assertEqual(len(self.s.gate.prompts), len(ENTRIES))
 
     def test_model_session_with_tools_is_aborted_even_with_valid_content(self) -> None:
-        self.s.gate.scenario = "narzedzia_dostepne"
+        self.s.gate.scenario = "tools_available"
         try:
             conversation = self._send("Zwykła wiadomość")
         finally:

@@ -6,14 +6,14 @@
 // Kanał jak w kliencie Android i kontrakcie: voice.stt (POST /api/voice/recognize) i voice.tts (POST /api/voice/synthesize).
 import { TEXT } from '../../../web/src/text/pl.ts';
 
-export type VoiceState = 'bezczynny' | 'sluchanie' | 'rozpoznawanie' | 'oczekiwanie' | 'odczyt';
+export type VoiceState = 'idle' | 'listening' | 'recognition' | 'waiting' | 'readout';
 
 export interface Message {
   title: string;
   description: string;
 }
 
-export type FrameResult = 'dalej' | 'koniec' | 'cisza';
+export type FrameResult = 'next' | 'end' | 'silence';
 
 /**
  * Detektor ciszy po energii (RMS próbek −1…1), jak `EnergyVad` w Androidzie: wypowiedź kończy [ciszaMs] ciszy po mowie,
@@ -48,9 +48,9 @@ export class SilenceDetector {
     } else if (this.silenceSince < 0) {
       this.silenceSince = nowMs;
     }
-    if (nowMs - this.start >= this.maxMs) return this.slyszanoSpeech ? 'koniec' : 'cisza';
-    if (!this.slyszanoSpeech) return nowMs - this.start >= this.withoutSpeechMs ? 'cisza' : 'dalej';
-    return this.silenceSince >= 0 && nowMs - this.silenceSince >= this.silenceMs ? 'koniec' : 'dalej';
+    if (nowMs - this.start >= this.maxMs) return this.slyszanoSpeech ? 'end' : 'silence';
+    if (!this.slyszanoSpeech) return nowMs - this.start >= this.withoutSpeechMs ? 'silence' : 'next';
+    return this.silenceSince >= 0 && nowMs - this.silenceSince >= this.silenceMs ? 'end' : 'next';
   }
 }
 
@@ -82,10 +82,10 @@ export function recognitionPath(mime: string): string {
 const G = TEXT.deviceFeatures.voice;
 
 /**
- * Błąd getUserMedia → komunikat. `stanZgody` z navigator.permissions ('prompt' w panelu bocznym Chromium oznacza,
+ * Błąd getUserMedia → komunikat. `consentState` z navigator.permissions ('prompt' w panelu bocznym Chromium oznacza,
  * że okna zgody nie da się tam pokazać — panel otwiera wtedy kartę z prośbą o zgodę).
  */
-export function microphoneError(errorName: string, consentState: PermissionState | 'nieznany'): { message: Message; openConsentTab: boolean } {
+export function microphoneError(errorName: string, consentState: PermissionState | 'unknown'): { message: Message; openConsentTab: boolean } {
   switch (errorName) {
     case 'NotAllowedError':
     case 'SecurityError':
@@ -131,10 +131,10 @@ export function textToRead(text: string, limitChars = 1_500): string {
 /** Etykieta stanu pod przyciskiem mikrofonu. */
 export function stateDescription(state: VoiceState): string {
   switch (state) {
-    case 'sluchanie': return G.listening;
-    case 'rozpoznawanie': return G.recognition;
-    case 'oczekiwanie': return G.waiting;
-    case 'odczyt': return G.readout;
+    case 'listening': return G.listening;
+    case 'recognition': return G.recognition;
+    case 'waiting': return G.waiting;
+    case 'readout': return G.readout;
     default: return '';
   }
 }

@@ -83,7 +83,7 @@ test('zamknięcie po gotowości: przedGotowoscia=false (ponowne łączenie tym s
 
 test('błąd fabryki gniazda (brak WebSocket) jest błędem przed gotowością', async () => {
   const pair = await generatePair();
-  const work = startWsChannel({ address: 'ws://x/ws', deviceId: 'd', privateKey: pair.privateKey, lastId: null, factory: () => { throw new Error('brak'); } }, () => undefined, new AbortController().signal);
+  const work = startWsChannel({ address: 'ws://x/ws', deviceId: 'd', privateKey: pair.privateKey, lastId: null, factory: () => { throw new Error('none'); } }, () => undefined, new AbortController().signal);
   await assert.rejects(work, (e: unknown) => e instanceof WsChannelError && e.beforeReady);
 });
 

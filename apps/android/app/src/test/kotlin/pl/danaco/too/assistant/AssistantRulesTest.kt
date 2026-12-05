@@ -82,7 +82,7 @@ class AssistantRulesTest {
         val pattern = Regex("Teksty\\.t\\(\\s*\"([a-zA-Z.]+)\"")
         val keys = sources.flatMap { f -> pattern.findAll(f.readText()).map { it.groupValues[1] }.toList() }.toSet() +
             Problem.entries.map { it.key } +
-            listOf("asystent.gotowy", "asystent.slucha", "asystent.mysli", "asystent.mowi", "asystent.koniecWypowiedzi", "kreator.gotowe", "kreator.dalej")
+            listOf("asystent.gotowy", "asystent.slucha", "asystent.mysli", "asystent.mowi", "asystent.utteranceEnd", "kreator.gotowe", "kreator.dalej")
         assertTrue(keys.size > 30, "znaleziono ${keys.size} kluczy")
         val missing = keys.filterNot { Texts.ma(it) }
         assertTrue(missing.isEmpty(), "brak w text-pl.json: $missing")

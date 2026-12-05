@@ -58,7 +58,7 @@ function adapterStub(override: Partial<AdapterBrowser> = {}): AdapterBrowser {
     newTab: async () => ({ tabId: 1 }),
     click: async () => true,
     fill: async (p) => p.length,
-    read: async () => ({ title: 'T', address: 'https://x.pl/', content: 'tekst' }),
+    read: async () => ({ title: 'T', address: 'https://x.pl/', content: 'text' }),
     ...override,
   };
 }

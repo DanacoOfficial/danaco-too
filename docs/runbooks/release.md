@@ -15,7 +15,7 @@ Wszystkie klucze podpisu leżą tylko na danaco-nexus, w `/etc/danaco/secrets/da
 | Plik | Prawa | Do czego |
 |---|---|---|
 | `android-keystore/danaco-too-release.jks` | root 0640, ACL odczytu dla konta budowy | PKCS12, alias `danaco-too`, RSA 4096, ważność 30 lat, DN `CN=Danaco Too, O=Danaco Holding Group Sp. z o.o., C=PL` |
-| `android-keystore/android-keystore.pass` | root 0640, ACL odczytu dla konta budowy | `STOREPASS` i `KEYPASS` (te same; PKCS12), losowe 32 znaki, format `ZMIENNA=wartość` do `source` |
+| `android-keystore/android-keystore.pass` | root 0640, ACL odczytu dla konta budowy | `STOREPASS` i `KEYPASS` (te same; PKCS12), losowe 32 znaki, format `VARIABLE=wartość` do `source` |
 | `updater-signing.key` | root 0640, ACL odczytu dla konta budowy | klucz tajny minisign (rsign2) podpisu `latest.json` i wytworów |
 | `updater-signing.pass` | root 0640, ACL odczytu dla konta budowy | hasło klucza minisign (jedna linia) |
 | `updater-signing.pub` | root 0644 | klucz publiczny minisign (wbudowywany w klienty przy aktualizacjach) |
@@ -35,8 +35,8 @@ odtworzenie: `cargo install rsign2 --version 0.6.7 --locked --root /danaco-nexus
 
 ## Wersja
 
-Jedno źródło: `contracts/schemas/version.json` (`wersja` = X.Y.Z, `kodWersji` = versionCode Androida). Android czyta plik wprost; pozostałe składniki
-(Tauri, Cargo, `package.json`) muszą mieć tę samą wersję — `tools/release/version.sh sprawdz` (wywołują je skrypty budowy), `tools/release/version.sh ustaw X.Y.Z`
+Jedno źródło: `contracts/schemas/version.json` (`version` = X.Y.Z, `codeVersion` = versionCode Androida). Android czyta plik wprost; pozostałe składniki
+(Tauri, Cargo, `package.json`) muszą mieć tę samą wersję — `tools/release/version.sh check` (wywołują je skrypty budowy), `tools/release/version.sh set X.Y.Z`
 podnosi wersję wszędzie (potem `cargo build`, żeby odświeżyć `Cargo.lock`).
 
 ## Procedura
@@ -52,14 +52,14 @@ tools/release/publish.sh --sucho   # próba: weryfikacja, podpis minisign, lates
 tools/release/publish.sh           # kopia do data/production/web/downloads projektu, kontrola HTTPS
 ```
 
-Wytwory: `artifacts/release/<wersja>/` (poza repozytorium). `latest.json`:
-`{"wersja","data","pliki":[{"nazwa","wersja","plik","sha256","rozmiar","podpis","signed","sposobPodpisu"}]}`; `podpis` to treść `<plik>.minisig`
+Wytwory: `artifacts/release/<version>/` (poza repozytorium). `latest.json`:
+`{"version","data","files":[{"name","version","file","sha256","size","signature","signed","methodSignature"}]}`; `signature` to treść `<file>.minisig`
 (podpis minisign wytworu); `latest.json.minisig` podpisuje cały manifest. Weryfikacja przez klienta:
 `minisign -V -p updater-signing.pub -m latest.json` (albo `rsign verify -p updater-signing.pub -x latest.json.minisig latest.json`).
 Windows jest niepodpisany (`signed:false`; Smart App Control może blokować instalator).
 
-Zmienne `publish.sh`: `DANACO_TOO_KATALOG_WYDAN` (katalog publikacji, domyślnie `data/production/web/downloads` projektu powyżej) i `DANACO_TOO_ADRES_WYDAN` (adres kontrolny, domyślnie `https://too.danaco-group.pl/releases`).
-Próbę bez produkcji wykonuje się z własnym kluczem próbnym (`DANACO_TOO_SEKRETY`), katalogiem wytworów (`DANACO_TOO_WYDANIE_WYNIK`), katalogiem publikacji w `$TMPDIR` i lokalnym serwerem HTTP jako adresem kontrolnym.
+Zmienne `publish.sh`: `DANACO_TOO_DIRECTORY_RELEASES` (katalog publikacji, domyślnie `data/production/web/downloads` projektu powyżej) i `DANACO_TOO_ADDRESS_RELEASES` (adres kontrolny, domyślnie `https://too.danaco-group.pl/releases`).
+Próbę bez produkcji wykonuje się z własnym kluczem próbnym (`DANACO_TOO_SECRETS`), katalogiem wytworów (`DANACO_TOO_RELEASE_RESULT`), katalogiem publikacji w `$TMPDIR` i lokalnym serwerem HTTP jako adresem kontrolnym.
 
 ## Checklista wydania
 
@@ -75,7 +75,7 @@ Próbę bez produkcji wykonuje się z własnym kluczem próbnym (`DANACO_TOO_SEK
 
 ## Cofnięcie
 
-`publish.sh` zostawia poprzednie `latest.json` i `latest.json.minisig` jako `*.poprzedni` w katalogu wydań. Powrót:
+`publish.sh` zostawia poprzednie `latest.json` i `latest.json.minisig` jako `*.previous` w katalogu wydań. Powrót:
 
 ```
 cd /danaco-nexus/danaco-projects/danaco-too/data/production/web/downloads \
@@ -89,4 +89,4 @@ W katalogu zostają wytwory bieżącej i poprzedniej wersji (starsze usuwa się 
 
 - Zmiana hasła keystore'a: `keytool -storepasswd` na kopii, podmiana pliku i `.pass` przez root (`sudo install`, ACL odczytu dla konta budowy), wpis w rejestrze.
 - Wymiana klucza minisign: nowy klucz publiczny trzeba wbudować w klienty **przed** wydaniem podpisanym nowym kluczem.
-- `Brak odczytu …` w skrypcie: ACL konta budowy zginęła po odtworzeniu pliku — `sudo setfacl -m u:danaco-official:r <plik>`.
+- `Brak read …` w skrypcie: ACL konta budowy zginęła po odtworzeniu pliku — `sudo setfacl -m u:danaco-official:r <file>`.

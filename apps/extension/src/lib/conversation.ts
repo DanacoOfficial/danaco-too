@@ -18,10 +18,10 @@ import { CoreError, type CoreClient, type Identity } from './session.ts';
 import { TEXT } from '../../../web/src/text/pl.ts';
 import { wsChannelAddress } from './environment.ts';
 
-export type ConnectionState = 'laczenie' | 'ok' | 'offline';
+export type ConnectionState = 'connecting' | 'ok' | 'offline';
 export type Transport = 'ws' | 'sse' | null;
 
-const CONVERSATION_KEY = 'too-rozmowa';
+const CONVERSATION_KEY = 'too-conversation';
 const IDLE_WINDOW_MS = 35_000;
 const WS_PAUSE_MS = 60_000;
 
@@ -42,7 +42,7 @@ export interface ControllerEvents {
 }
 
 /**
- * Wykonawca narzędzi urządzeń target=browser (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): adapter wykonuje działanie w aktywnej karcie, `wyslij` odsyła
+ * Wykonawca narzędzi urządzeń target=browser (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): adapter wykonuje działanie w aktywnej karcie, `send` odsyła
  * device.action.result do rdzenia. Przekazywany opcjonalnie — bez niego sterownik ignoruje koperty device.action.
  */
 export interface ActionExecutor {
@@ -52,7 +52,7 @@ export interface ActionExecutor {
 
 export class ConversationController {
   conversation: ConversationState = emptyConversation;
-  connection: ConnectionState = 'laczenie';
+  connection: ConnectionState = 'connecting';
   transport: Transport = null;
   sending = false;
 
@@ -152,12 +152,12 @@ export class ConversationController {
         await this.cycle(control, () => { attempt = 0; refusals.reset(); this.aktywnosc = Date.now(); });
       } catch (error) {
         const reaction = errorReaction(error);
-        if (reaction === 'odwolane') {
+        if (reaction === 'revoked') {
           this.stop();
           this.events.loggedOut('To urządzenie zostało odwołane przez Danaco Official. Zaloguj się ponownie nowym kodem.');
           return;
         }
-        if (reaction === 'odmowa-podpisu') {
+        if (reaction === 'denial-signature') {
           // 401 / 4401 nie wylogowuje: najczęściej to zegar urządzenia (klient poprawia go z nagłówka Date) albo uśpienie
           // komputera. Ponawiamy z opóźnieniem; seria odmów przy skorygowanym zegarze kończy się tylko propozycją ponownego parowania.
           if (refusals.refusal(clockOffset() !== offsetAtStart)) this.events.error(TEXT.pairing.proposeRepairing);
@@ -236,7 +236,7 @@ export class ConversationController {
     const token = this.conversationToken;
     const id = (await chrome.storage.local.get(CONVERSATION_KEY).catch(() => ({} as Record<string, unknown>)))[CONVERSATION_KEY];
     if (typeof id !== 'string' || !id) return;
-    let historyItems: Awaited<ReturnType<CoreClient['historiaPelna']>>;
+    let historyItems: Awaited<ReturnType<CoreClient['fullHistory']>>;
     try {
       historyItems = await this.client.fullHistory(id);
     } catch {
@@ -256,7 +256,7 @@ export class ConversationController {
   async isOpen(id: string): Promise<void> {
     const historyItems = await this.client.fullHistory(id);
     this.discardOrphaned();
-    const unsent = this.conversation.conversationId === id ? this.conversation.bubbles.filter((d) => d.role === 'user' && (d.state === 'blad' || d.state === 'wysylanie')) : [];
+    const unsent = this.conversation.conversationId === id ? this.conversation.bubbles.filter((d) => d.role === 'user' && (d.state === 'error' || d.state === 'sending')) : [];
     const z = fromHistory(id, historyItems.items);
     this.conversation = { ...z, bubbles: [...z.bubbles, ...unsent] };
     this.conversationToken += 1; // otwarcie z inicjatywy użytkownika — startowe wczytanie nie może tego nadpisać
@@ -290,7 +290,7 @@ export class ConversationController {
     return this.creating;
   }
 
-  /** Wysyła wiadomość; `tytul` — tytuł nowej rozmowy (bez bloku danych strony). */
+  /** Wysyła wiadomość; `title` — tytuł nowej rozmowy (bez bloku danych strony). */
   async send(text: string, title?: string): Promise<boolean> {
     const clean = text.trim();
     if (!clean) return false;
@@ -356,7 +356,7 @@ export class ConversationController {
     if (!conversationId) {
       try { conversationId = await this.bindToConversation(w); } catch (error) { this.zglos(error); return; }
     }
-    this.conversation = { ...this.conversation, bubbles: this.conversation.bubbles.map((d) => (d.id === id ? { ...d, state: 'wysylanie' } : d)) };
+    this.conversation = { ...this.conversation, bubbles: this.conversation.bubbles.map((d) => (d.id === id ? { ...d, state: 'sending' } : d)) };
     this.events.change();
     await this.sendOne(id, w.text, conversationId);
   }

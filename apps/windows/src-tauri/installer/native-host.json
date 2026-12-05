@@ -2,6 +2,6 @@
   "name": "pl.danaco.too",
   "description": "Natywny host wiadomości Danaco Too — most między rozszerzeniem przeglądarki a aplikacją Windows (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedna instalacja na system”: jedno parowanie komputera).",
   "type": "stdio",
-  "path": "TODO_SCIEZKA_DO_DANACO_TOO_EXE",
-  "allowed_origins": ["chrome-extension://TODO_ID_ROZSZERZENIA_32_ZNAKI/"]
+  "path": "TODO_PATH_TO_DANACO_TOO_EXE",
+  "allowed_origins": ["chrome-extension://TODO_ID_EXTENSION_32_CHARS/"]
 }

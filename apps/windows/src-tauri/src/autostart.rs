@@ -8,7 +8,7 @@
 use auto_launch::{AutoLaunch, AutoLaunchBuilder, WindowsEnableMode};
 
 pub const NAME: &str = "Danaco Too";
-pub const HIDDEN_ARGUMENT: &str = "--ukryty";
+pub const HIDDEN_ARGUMENT: &str = "--hidden";
 
 fn command() -> Result<AutoLaunch, String> {
     let exe = std::env::current_exe().map_err(|e| format!("ścieżka programu: {e}"))?;

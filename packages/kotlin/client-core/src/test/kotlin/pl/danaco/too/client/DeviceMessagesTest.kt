@@ -36,14 +36,14 @@ class DeviceMessagesTest {
     @Test
     fun `incoming sms send command is decoded from a typed event`() {
         val text = """{"type":"sms.send","id":"e1","sessionId":"s","status":"ok","timestamp":"2026-10-14T10:00:00Z",
-            "payload":{"commandId":"c1","to":"+48500100200","body":"Będę za 10 minut.","category":"osobiste","level":2}}"""
+            "payload":{"commandId":"c1","to":"+48500100200","body":"Będę za 10 minut.","category":"personal","level":2}}"""
         val envelope = EnvelopeCodec.parse(text).getOrThrow()
         val event = EnvelopeCodec.toEvent(envelope)
         val typed = assertIs<CoreEvent.Typed>(event)
         val command = assertIs<DeviceCommand.SendSms>(DeviceCodec.decode(typed).getOrThrow())
         assertEquals("c1", command.value.commandId)
         assertEquals(2, command.value.level)
-        assertEquals("osobiste", command.value.category)
+        assertEquals("personal", command.value.category)
     }
 
     @Test

@@ -13,7 +13,7 @@ SSE: nagłówki podpisu jak w REST; `Last-Event-ID` albo `?last_event_id=`; `?mo
 zaległych zdarzeniach (odpytywanie zamiast połączenia stałego — usługa tła MV3 bywa wstrzymywana).
 
 Odwołanie urządzenia zamyka jego strumienie natychmiast (powiadomienie `too_revoke`, revocations.py), a dodatkowo pętle
-strumieni co `OKRES_SPRAWDZANIA_ODWOLAN_S` sprawdzają `devices.revoked_at` (zapas na utratę powiadomienia).
+strumieni co `REVOCATION_CHECK_PERIOD_S` sprawdzają `devices.revoked_at` (zapas na utratę powiadomienia).
 """
 
 from __future__ import annotations

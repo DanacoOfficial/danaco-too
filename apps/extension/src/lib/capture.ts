@@ -18,7 +18,7 @@ function readPage(): Partial<PageContext> {
 export class ReadError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = 'BladOdczytu';
+    this.name = 'ReadError';
   }
 }
 
@@ -26,7 +26,7 @@ const INTERNAL = /^(chrome|edge|about|moz-extension|chrome-extension|view-source
 
 export const GESTURE_HINT = 'Przejdź na stronę i naciśnij Alt+Shift+Y albo wybierz „Zapytaj Danaco Too o tę stronę” z menu kontekstowego — przeglądarka udostępni wtedy rozszerzeniu tylko tę jedną kartę.';
 
-/** Odczytuje kartę; `zapas` — dane z menu kontekstowego (zaznaczenie, adres) na wypadek strony bez dostępu. */
+/** Odczytuje kartę; `reserve` — dane z menu kontekstowego (zaznaczenie, adres) na wypadek strony bez dostępu. */
 export async function readTab(tab: chrome.tabs.Tab | undefined, margin?: Partial<PageContext>): Promise<PageContext> {
   if (!tab || tab.id === undefined) throw new ReadError('Brak aktywnej karty do odczytu.');
   if (tab.url && INTERNAL.test(tab.url)) throw new ReadError('Stron wewnętrznych przeglądarki nie można odczytać. Przejdź na zwykłą stronę.');

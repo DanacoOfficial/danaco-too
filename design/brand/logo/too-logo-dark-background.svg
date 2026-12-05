@@ -4,7 +4,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 128" role="img" aria-labelledby="t">
   <title id="t">Danaco Too — pełny znak z nazwą (ciemne tło)</title>
   <defs>
-    <linearGradient id="zorza" x1="20" y1="108" x2="108" y2="20" gradientUnits="userSpaceOnUse">
+    <linearGradient id="aurora" x1="20" y1="108" x2="108" y2="20" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#8A72FE"/>
       <stop offset=".55" stop-color="#3BA7FF"/>
       <stop offset="1" stop-color="#2EE6C8"/>

@@ -4,10 +4,10 @@ import { parseType } from './load-contract.mjs';
 function kotlinType(saved) {
   const t = parseType(saved);
   const convert = (x) => {
-    if (x.kind === 'prosty') {
+    if (x.kind === 'simple') {
       return { string: 'String', int: 'Long', number: 'Double', bool: 'Boolean', timestamp: 'String', json: 'JsonElement' }[x.name];
     }
-    if (x.kind === 'enum' || x.kind === 'typ') return x.name;
+    if (x.kind === 'enum' || x.kind === 'kind') return x.name;
     return `List<${convert(x.element)}>`;
   };
   return convert(t);

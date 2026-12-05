@@ -94,155 +94,155 @@
         "$type": "color",
         "$value": "#210C55"
       },
-      "niebo-400": {
+      "sky-400": {
         "$type": "color",
         "$value": "#54AEFD"
       },
-      "niebo-500": {
+      "sky-500": {
         "$type": "color",
         "$value": "#3BA7FF"
       },
-      "niebo-700": {
+      "sky-700": {
         "$type": "color",
         "$value": "#1F6FD1"
       },
-      "niebo-950": {
+      "sky-950": {
         "$type": "color",
         "$value": "#00223E"
       },
-      "laguna-100": {
+      "lagoon-100": {
         "$type": "color",
         "$value": "#D7FBF4"
       },
-      "laguna-200": {
+      "lagoon-200": {
         "$type": "color",
         "$value": "#A8F3E6"
       },
-      "laguna-300": {
+      "lagoon-300": {
         "$type": "color",
         "$value": "#6FE9D6"
       },
-      "laguna-400": {
+      "lagoon-400": {
         "$type": "color",
         "$value": "#2EE6C8"
       },
-      "laguna-500": {
+      "lagoon-500": {
         "$type": "color",
         "$value": "#14C2A8"
       },
-      "laguna-600": {
+      "lagoon-600": {
         "$type": "color",
         "$value": "#0B9483"
       },
-      "laguna-700": {
+      "lagoon-700": {
         "$type": "color",
         "$value": "#0A7468"
       },
-      "laguna-800": {
+      "lagoon-800": {
         "$type": "color",
         "$value": "#0B5A52"
       },
-      "laguna-950": {
+      "lagoon-950": {
         "$type": "color",
         "$value": "#032A27"
       },
-      "bursztyn-100": {
+      "amber-100": {
         "$type": "color",
         "$value": "#FFF1D6"
       },
-      "bursztyn-300": {
+      "amber-300": {
         "$type": "color",
         "$value": "#FFD27A"
       },
-      "bursztyn-400": {
+      "amber-400": {
         "$type": "color",
         "$value": "#FFBE45"
       },
-      "bursztyn-500": {
+      "amber-500": {
         "$type": "color",
         "$value": "#F5A623"
       },
-      "bursztyn-700": {
+      "amber-700": {
         "$type": "color",
         "$value": "#8A5300"
       },
-      "bursztyn-950": {
+      "amber-950": {
         "$type": "color",
         "$value": "#2E1D02"
       },
-      "zielen-50": {
+      "green-50": {
         "$type": "color",
         "$value": "#E3FFEE"
       },
-      "zielen-400": {
+      "green-400": {
         "$type": "color",
         "$value": "#44C384"
       },
-      "zielen-700": {
+      "green-700": {
         "$type": "color",
         "$value": "#037146"
       },
-      "zielen-950": {
+      "green-950": {
         "$type": "color",
         "$value": "#002816"
       },
-      "ostrzezenie-50": {
+      "warning-50": {
         "$type": "color",
         "$value": "#FFF5EA"
       },
-      "ostrzezenie-400": {
+      "warning-400": {
         "$type": "color",
         "$value": "#DF9728"
       },
-      "ostrzezenie-700": {
+      "warning-700": {
         "$type": "color",
         "$value": "#825403"
       },
-      "ostrzezenie-950": {
+      "warning-950": {
         "$type": "color",
         "$value": "#2F1C01"
       },
-      "czerwien-50": {
+      "red-50": {
         "$type": "color",
         "$value": "#FEF4F5"
       },
-      "czerwien-400": {
+      "red-400": {
         "$type": "color",
         "$value": "#FE758B"
       },
-      "czerwien-600": {
+      "red-600": {
         "$type": "color",
         "$value": "#D02A56"
       },
-      "czerwien-950": {
+      "red-950": {
         "$type": "color",
         "$value": "#430014"
       },
-      "biel": {
+      "white": {
         "$type": "color",
         "$value": "#FFFFFF"
       },
-      "szklo-ciemne": {
+      "glass-dark": {
         "$type": "color",
         "$value": "#11131DB8"
       },
-      "szklo-jasne": {
+      "glass-light": {
         "$type": "color",
         "$value": "#FFFFFFB8"
       },
-      "linia-szkla-ciemna": {
+      "line-glass-dark": {
         "$type": "color",
         "$value": "#FFFFFF14"
       },
-      "linia-szkla-jasna": {
+      "line-glass-light": {
         "$type": "color",
         "$value": "#191B251A"
       },
-      "iris-miekki-ciemny": {
+      "iris-soft-dark": {
         "$type": "color",
         "$value": "#7B5CFF29"
       },
-      "laguna-miekka-ciemna": {
+      "lagoon-soft-dark": {
         "$type": "color",
         "$value": "#2EE6C824"
       }
@@ -250,7 +250,7 @@
   },
   "semantic": {
     "color": {
-      "tlo": {
+      "background": {
         "$type": "color",
         "$value": "{primitive.color.neutral-50}",
         "$description": "tło aplikacji",
@@ -260,9 +260,9 @@
           }
         }
       },
-      "powierzchnia": {
+      "surface": {
         "$type": "color",
-        "$value": "{primitive.color.biel}",
+        "$value": "{primitive.color.white}",
         "$description": "karta, panel",
         "$extensions": {
           "too.mode": {
@@ -270,7 +270,7 @@
           }
         }
       },
-      "powierzchnia-2": {
+      "surface-2": {
         "$type": "color",
         "$value": "{primitive.color.neutral-100}",
         "$description": "powierzchnia uniesiona, dymek asystenta",
@@ -280,7 +280,7 @@
           }
         }
       },
-      "powierzchnia-wglebiona": {
+      "surface-inset": {
         "$type": "color",
         "$value": "{primitive.color.neutral-200}",
         "$description": "studnia, pole, pasek boczny",
@@ -290,27 +290,27 @@
           }
         }
       },
-      "szklo": {
+      "glass": {
         "$type": "color",
-        "$value": "{primitive.color.szklo-jasne}",
+        "$value": "{primitive.color.glass-light}",
         "$description": "powierzchnia szklana (z blur)",
         "$extensions": {
           "too.mode": {
-            "dark": "{primitive.color.szklo-ciemne}"
+            "dark": "{primitive.color.glass-dark}"
           }
         }
       },
-      "linia-szkla": {
+      "line-glass": {
         "$type": "color",
-        "$value": "{primitive.color.linia-szkla-jasna}",
+        "$value": "{primitive.color.line-glass-light}",
         "$description": "obrys wewnętrzny szkła",
         "$extensions": {
           "too.mode": {
-            "dark": "{primitive.color.linia-szkla-ciemna}"
+            "dark": "{primitive.color.line-glass-dark}"
           }
         }
       },
-      "tekst": {
+      "text": {
         "$type": "color",
         "$value": "{primitive.color.neutral-900}",
         "$description": "tekst główny",
@@ -320,7 +320,7 @@
           }
         }
       },
-      "tekst-2": {
+      "text-2": {
         "$type": "color",
         "$value": "{primitive.color.neutral-700}",
         "$description": "tekst drugorzędny",
@@ -330,7 +330,7 @@
           }
         }
       },
-      "tekst-3": {
+      "text-3": {
         "$type": "color",
         "$value": "{primitive.color.neutral-600}",
         "$description": "tekst pomocniczy",
@@ -340,7 +340,7 @@
           }
         }
       },
-      "linia": {
+      "line": {
         "$type": "color",
         "$value": "{primitive.color.neutral-200}",
         "$description": "linia podziału, obrys karty",
@@ -350,7 +350,7 @@
           }
         }
       },
-      "linia-mocna": {
+      "line-strong": {
         "$type": "color",
         "$value": "{primitive.color.neutral-500}",
         "$description": "obrys kontrolki (≥3:1)",
@@ -360,7 +360,7 @@
           }
         }
       },
-      "akcent": {
+      "accent": {
         "$type": "color",
         "$value": "{primitive.color.iris-700}",
         "$description": "link, ikona aktywna, tekst akcentu",
@@ -370,7 +370,7 @@
           }
         }
       },
-      "akcent-wyp": {
+      "accent-fill": {
         "$type": "color",
         "$value": "{primitive.color.iris-600}",
         "$description": "wypełnienie przycisku głównego",
@@ -380,57 +380,57 @@
           }
         }
       },
-      "na-akcencie": {
+      "on-accent": {
         "$type": "color",
-        "$value": "{primitive.color.biel}",
+        "$value": "{primitive.color.white}",
         "$description": "tekst na wypełnieniu akcentu",
         "$extensions": {
           "too.mode": {
-            "dark": "{primitive.color.biel}"
+            "dark": "{primitive.color.white}"
           }
         }
       },
-      "akcent-tlo": {
+      "accent-background": {
         "$type": "color",
         "$value": "{primitive.color.iris-100}",
         "$description": "tło zaznaczenia, plakietka akcentu",
         "$extensions": {
           "too.mode": {
-            "dark": "{primitive.color.iris-miekki-ciemny}"
+            "dark": "{primitive.color.iris-soft-dark}"
           }
         }
       },
       "too": {
         "$type": "color",
-        "$value": "{primitive.color.laguna-700}",
+        "$value": "{primitive.color.lagoon-700}",
         "$description": "sygnatura Too: słuchanie, głos, aktywny asystent",
         "$extensions": {
           "too.mode": {
-            "dark": "{primitive.color.laguna-400}"
+            "dark": "{primitive.color.lagoon-400}"
           }
         }
       },
-      "too-tlo": {
+      "too-background": {
         "$type": "color",
-        "$value": "{primitive.color.laguna-100}",
+        "$value": "{primitive.color.lagoon-100}",
         "$description": "tło stanu „słucham”",
         "$extensions": {
           "too.mode": {
-            "dark": "{primitive.color.laguna-miekka-ciemna}"
+            "dark": "{primitive.color.lagoon-soft-dark}"
           }
         }
       },
-      "decyzja": {
+      "decision": {
         "$type": "color",
-        "$value": "{primitive.color.bursztyn-400}",
+        "$value": "{primitive.color.amber-400}",
         "$description": "karta decyzji — wypełnienie",
         "$extensions": {
           "too.mode": {
-            "dark": "{primitive.color.bursztyn-400}"
+            "dark": "{primitive.color.amber-400}"
           }
         }
       },
-      "na-decyzji": {
+      "on-decisions": {
         "$type": "color",
         "$value": "{primitive.color.neutral-950}",
         "$description": "tekst na wypełnieniu decyzji",
@@ -440,87 +440,87 @@
           }
         }
       },
-      "decyzja-tekst": {
+      "decision-text": {
         "$type": "color",
-        "$value": "{primitive.color.bursztyn-700}",
+        "$value": "{primitive.color.amber-700}",
         "$description": "tekst w kolorze decyzji",
         "$extensions": {
           "too.mode": {
-            "dark": "{primitive.color.bursztyn-300}"
+            "dark": "{primitive.color.amber-300}"
           }
         }
       },
       "ok": {
         "$type": "color",
-        "$value": "{primitive.color.zielen-700}",
-        "$description": "sukces",
+        "$value": "{primitive.color.green-700}",
+        "$description": "success",
         "$extensions": {
           "too.mode": {
-            "dark": "{primitive.color.zielen-400}"
+            "dark": "{primitive.color.green-400}"
           }
         }
       },
-      "ok-tlo": {
+      "ok-background": {
         "$type": "color",
-        "$value": "{primitive.color.zielen-50}",
+        "$value": "{primitive.color.green-50}",
         "$description": "tło sukcesu",
         "$extensions": {
           "too.mode": {
-            "dark": "{primitive.color.zielen-950}"
+            "dark": "{primitive.color.green-950}"
           }
         }
       },
-      "uwaga": {
+      "warning": {
         "$type": "color",
-        "$value": "{primitive.color.ostrzezenie-700}",
+        "$value": "{primitive.color.warning-700}",
         "$description": "ostrzeżenie",
         "$extensions": {
           "too.mode": {
-            "dark": "{primitive.color.ostrzezenie-400}"
+            "dark": "{primitive.color.warning-400}"
           }
         }
       },
-      "uwaga-tlo": {
+      "warning-background": {
         "$type": "color",
-        "$value": "{primitive.color.ostrzezenie-50}",
+        "$value": "{primitive.color.warning-50}",
         "$description": "tło ostrzeżenia",
         "$extensions": {
           "too.mode": {
-            "dark": "{primitive.color.ostrzezenie-950}"
+            "dark": "{primitive.color.warning-950}"
           }
         }
       },
-      "blad": {
+      "error": {
         "$type": "color",
-        "$value": "{primitive.color.czerwien-600}",
+        "$value": "{primitive.color.red-600}",
         "$description": "błąd",
         "$extensions": {
           "too.mode": {
-            "dark": "{primitive.color.czerwien-400}"
+            "dark": "{primitive.color.red-400}"
           }
         }
       },
-      "blad-tlo": {
+      "error-background": {
         "$type": "color",
-        "$value": "{primitive.color.czerwien-50}",
+        "$value": "{primitive.color.red-50}",
         "$description": "tło błędu",
         "$extensions": {
           "too.mode": {
-            "dark": "{primitive.color.czerwien-950}"
+            "dark": "{primitive.color.red-950}"
           }
         }
       },
-      "ognisko": {
+      "focus": {
         "$type": "color",
         "$value": "{primitive.color.iris-600}",
         "$description": "pierścień fokusu",
         "$extensions": {
           "too.mode": {
-            "dark": "{primitive.color.laguna-400}"
+            "dark": "{primitive.color.lagoon-400}"
           }
         }
       },
-      "banka-uz": {
+      "banka-user": {
         "$type": "color",
         "$value": "{primitive.color.iris-600}",
         "$description": "bańka wiadomości użytkownika",
@@ -530,13 +530,13 @@
           }
         }
       },
-      "na-banka-uz": {
+      "on-banka-user": {
         "$type": "color",
-        "$value": "{primitive.color.biel}",
+        "$value": "{primitive.color.white}",
         "$description": "tekst w bańce użytkownika",
         "$extensions": {
           "too.mode": {
-            "dark": "{primitive.color.biel}"
+            "dark": "{primitive.color.white}"
           }
         }
       }
@@ -544,7 +544,7 @@
   },
   "gradient": {
     "$description": "Gradienty marki. css = wartość CSS; stops = przystanki dla Kotlina (Brush.linearGradient).",
-    "zorza": {
+    "aurora": {
       "$type": "gradient",
       "$description": "Sygnatura Too: typografia wystawowa, logo, pierścień głosu",
       "$value": [
@@ -565,7 +565,7 @@
         "too.css": "linear-gradient(120deg, #8A72FE 0%, #3BA7FF 55%, #2EE6C8 100%)"
       }
     },
-    "zorza-wyp": {
+    "aurora-fill": {
       "$type": "gradient",
       "$description": "Wypełnienie przycisku głównego; biały tekst ≥ 4,5:1 na całej długości",
       "$value": [
@@ -607,7 +607,7 @@
         "too.css": "linear-gradient(120deg, #FF8A5B 0%, #F2528F 38%, #7B5CFF 72%, #3BA7FF 100%)"
       }
     },
-    "poswiata": {
+    "glow": {
       "$type": "gradient",
       "$description": "Tło atmosferyczne ekranu (siatka rozmytych plam)",
       "$value": [
@@ -642,11 +642,11 @@
       "$type": "dimension",
       "$value": "48px"
     },
-    "krycie-wylaczone": {
+    "coverage-disabled": {
       "$type": "number",
       "$value": 0.4
     },
-    "krycie-oczekiwanie": {
+    "coverage-waiting": {
       "$type": "number",
       "$value": 0.6
     }
@@ -662,7 +662,7 @@
           "sans-serif"
         ]
       },
-      "naglowek": {
+      "header": {
         "$value": [
           "Figtree",
           "Inter",
@@ -681,25 +681,25 @@
       }
     },
     "weight": {
-      "normalna": {
+      "normal": {
         "$value": 400
       },
-      "srednia": {
+      "average": {
         "$value": 500
       },
-      "polgruba": {
+      "semibold": {
         "$value": 600
       },
-      "gruba": {
+      "thick": {
         "$value": 700
       },
-      "czarna": {
+      "black": {
         "$value": 800
       }
     }
   },
   "text": {
-    "etykieta": {
+    "label": {
       "$type": "typography",
       "$value": {
         "fontFamily": "{font.family.ui}",
@@ -709,13 +709,13 @@
       },
       "$extensions": {
         "too.platform": {
-          "komputer": {
+          "computer": {
             "fontSize": "12px"
           }
         }
       }
     },
-    "maly": {
+    "small": {
       "$type": "typography",
       "$value": {
         "fontFamily": "{font.family.ui}",
@@ -725,13 +725,13 @@
       },
       "$extensions": {
         "too.platform": {
-          "komputer": {
+          "computer": {
             "fontSize": "13px"
           }
         }
       }
     },
-    "baza": {
+    "database": {
       "$type": "typography",
       "$value": {
         "fontFamily": "{font.family.ui}",
@@ -741,13 +741,13 @@
       },
       "$extensions": {
         "too.platform": {
-          "komputer": {
+          "computer": {
             "fontSize": "14px"
           }
         }
       }
     },
-    "duzy": {
+    "large": {
       "$type": "typography",
       "$value": {
         "fontFamily": "{font.family.ui}",
@@ -757,39 +757,39 @@
       },
       "$extensions": {
         "too.platform": {
-          "komputer": {
+          "computer": {
             "fontSize": "16px"
           }
         }
       }
     },
-    "tytul": {
+    "title": {
       "$type": "typography",
       "$value": {
-        "fontFamily": "{font.family.naglowek}",
+        "fontFamily": "{font.family.header}",
         "fontSize": "22sp",
         "lineHeight": "28sp",
         "fontWeight": 600
       },
       "$extensions": {
         "too.platform": {
-          "komputer": {
+          "computer": {
             "fontSize": "20px"
           }
         }
       }
     },
-    "ekran": {
+    "screen": {
       "$type": "typography",
       "$value": {
-        "fontFamily": "{font.family.naglowek}",
+        "fontFamily": "{font.family.header}",
         "fontSize": "28sp",
         "lineHeight": "34sp",
         "fontWeight": 700
       },
       "$extensions": {
         "too.platform": {
-          "komputer": {
+          "computer": {
             "fontSize": "28px"
           }
         }
@@ -798,14 +798,14 @@
     "wystawa": {
       "$type": "typography",
       "$value": {
-        "fontFamily": "{font.family.naglowek}",
+        "fontFamily": "{font.family.header}",
         "fontSize": "44sp",
         "lineHeight": "48sp",
         "fontWeight": 700
       },
       "$extensions": {
         "too.platform": {
-          "komputer": {
+          "computer": {
             "fontSize": "56px"
           }
         }
@@ -821,7 +821,7 @@
       },
       "$extensions": {
         "too.platform": {
-          "komputer": {
+          "computer": {
             "fontSize": "13px"
           }
         }
@@ -879,30 +879,30 @@
     }
   },
   "size": {
-    "dotyk-min": {
+    "touch-min": {
       "$value": "48px",
       "$description": "cel dotyku, telefon (dp)"
     },
-    "wskaznik-min": {
+    "indicator-min": {
       "$value": "32px",
       "$description": "cel wskaźnika, komputer"
     },
-    "pasek-telefon": {
+    "bar-phone": {
       "$value": "64px"
     },
-    "pasek-monitor": {
+    "bar-monitor": {
       "$value": "48px"
     },
-    "panel-rozszerzenia": {
+    "panel-extension": {
       "$value": "380px"
     },
-    "dymek": {
+    "bubble": {
       "$value": "320px"
     },
-    "okno-krawedz": {
+    "window-edge": {
       "$value": "420px"
     },
-    "ikona": {
+    "icon": {
       "$value": "20px"
     }
   },
@@ -931,7 +931,7 @@
       "$type": "dimension",
       "$value": "28px"
     },
-    "pelny": {
+    "full": {
       "$type": "dimension",
       "$value": "9999px"
     }
@@ -985,7 +985,7 @@
         }
       }
     },
-    "okno": {
+    "window": {
       "$type": "shadow",
       "$value": {
         "color": "rgba(25,27,37,.10)",
@@ -1001,7 +1001,7 @@
         }
       }
     },
-    "szklo": {
+    "glass": {
       "$type": "shadow",
       "$value": {
         "color": "rgba(25,27,37,.10)",
@@ -1017,7 +1017,7 @@
         }
       }
     },
-    "poswiata": {
+    "glow": {
       "$type": "shadow",
       "$value": {
         "color": "rgba(25,27,37,.10)",
@@ -1036,25 +1036,25 @@
   },
   "motion": {
     "duration": {
-      "natychmiast": {
+      "immediately": {
         "$value": "80ms"
       },
-      "krotki": {
+      "short": {
         "$value": "140ms"
       },
-      "zwykly": {
+      "plain": {
         "$value": "200ms"
       },
       "umiarkowany": {
         "$value": "280ms"
       },
-      "dlugi": {
+      "long": {
         "$value": "420ms"
       },
-      "znak": {
+      "mark": {
         "$value": "640ms"
       },
-      "oddech": {
+      "breath": {
         "$value": "2400ms"
       }
     },
@@ -1068,7 +1068,7 @@
           1
         ]
       },
-      "wejscie": {
+      "input": {
         "$value": [
           0,
           0,
@@ -1076,7 +1076,7 @@
           1
         ]
       },
-      "wyjscie": {
+      "output": {
         "$value": [
           0.3,
           0,
@@ -1084,7 +1084,7 @@
           1
         ]
       },
-      "sprezyna": {
+      "spring": {
         "$value": [
           0.2,
           0,
@@ -1095,16 +1095,16 @@
     }
   },
   "z": {
-    "baza": {
+    "database": {
       "$value": 0
     },
-    "przyklejony": {
+    "pinned": {
       "$value": 10
     },
-    "szuflada": {
+    "drawer": {
       "$value": 20
     },
-    "nakladka": {
+    "overlay": {
       "$value": 30
     },
     "modal": {
@@ -1113,10 +1113,10 @@
     "toast": {
       "$value": 50
     },
-    "przybornik": {
+    "toolbox": {
       "$value": 60
     },
-    "pomocnik": {
+    "helper": {
       "$value": 70
     }
   }

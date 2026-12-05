@@ -38,7 +38,7 @@ export function openPanel(windowId?: number): Promise<void> {
 }
 
 /**
- * Aktywna karta okna przeglądarki. `oknoId` jest wymagane w oknie odłączonym: tam „ostatnio aktywne okno” to samo okno
+ * Aktywna karta okna przeglądarki. `windowId` jest wymagane w oknie odłączonym: tam „ostatnio aktywne okno” to samo okno
  * panelu, więc bez identyfikatora zapytanie trafiłoby w kartę rozszerzenia, a nie w stronę użytkownika.
  * W kompilacji E2E karta wskazana przez test (panel jest wtedy zwykłą kartą) — haczyk wyłącznie dla testów.
  */
@@ -52,7 +52,7 @@ export async function activeTab(windowId?: number): Promise<chrome.tabs.Tab | un
 }
 
 export type Theme = 'dark' | 'light' | 'system';
-export const THEME_KEY = 'too-motyw';
+export const THEME_KEY = 'too-theme';
 
 export async function loadTheme(): Promise<Theme> {
   const m = (await chrome.storage.local.get(THEME_KEY))[THEME_KEY];

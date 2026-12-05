@@ -60,7 +60,7 @@ class DeviceActionBridge(Protocol):
 
 
 class ToolExecutor:
-    """Dyspozytor narzędzi. `handlery` to narzędzia serwerowe; `most` obsługuje narzędzia urządzeń."""
+    """Dyspozytor narzędzi. `handlers` to narzędzia serwerowe; `most` obsługuje narzędzia urządzeń."""
 
     def __init__(self, handlers: dict[str, Handler], most: DeviceActionBridge | None = None) -> None:
         self.handlers = handlers
@@ -89,7 +89,7 @@ class ToolExecutor:
 class MostEventsDevices:
     """Most device.action/device.action.result przez centrum zdarzeń.
 
-    `publikuj` wysyła kopertę device.action do sesji urządzenia; `rozwiaz` wołane przez warstwę WS/SSE po odebraniu
+    `publish` wysyła kopertę device.action do sesji urządzenia; `resolve` wołane przez warstwę WS/SSE po odebraniu
     device.action.result. Klient (Android/Windows/przeglądarka) wykonuje narzędzie — to jest poza rdzeniem (decyzja „Model wykonuje działania”).
     """
 
@@ -139,7 +139,7 @@ def build_server_handlers(services: Any, *, integration_provider: Callable[[], A
     dostępne — brakujące pozostają niepodłączone (WykonawcaNarzedzi zgłosi E_NOT_FOUND).
 
     Integracje (poczta, kalendarz) są budowane po starcie usług (`integrations.runtime`/HTTP), więc handlery
-    `mail.list`/`calendar.list` rozwiązują je LENIWIE przez `dostawca_integracji()` w chwili wywołania — inaczej
+    `mail.list`/`calendar.list` rozwiązują je LENIWIE przez `integration_provider()` w chwili wywołania — inaczej
     pozostałyby na stałe niepodłączone, bo przy budowie wykonawcy integracji jeszcze nie ma (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Model ma narzędzia i sam je wywołuje”)."""
     from .memory import entry_description
     from .orders import load_orders

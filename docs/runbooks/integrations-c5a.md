@@ -11,8 +11,8 @@ Moduł `danaco_too.integrations` w `services/core` oraz worker `danaco_too_worke
 |---|---|---|
 | `DANACO_TOO_JMAP_URL` | adres Stalwart JMAP | `http://127.0.0.1:2580` |
 | `DANACO_TOO_MAIL_MAILBOXES` | lista JSON skrzynek | `["dnaharnowicz","dnaharnowicz-com","dnaharnowicz-nah"]` |
-| `DANACO_TOO_MAIL_PASSWORD_<SKRZYNKA>` | hasło aplikacji skrzynki (nazwa wielkimi literami, `-` → `_`) | wspólne `DANACO_TOO_MAIL_PASSWORD` |
-| `DANACO_TOO_MAIL_USER_<SKRZYNKA>` | konto JMAP | nazwa skrzynki |
+| `DANACO_TOO_MAIL_PASSWORD_<MAILBOX>` | hasło aplikacji skrzynki (nazwa wielkimi literami, `-` → `_`) | wspólne `DANACO_TOO_MAIL_PASSWORD` |
+| `DANACO_TOO_MAIL_USER_<MAILBOX>` | konto JMAP | nazwa skrzynki |
 | `DANACO_TOO_MAIL_ENV_FILE` | plik `mail.env` w formacie `EnvironmentFile` | — |
 | `DANACO_TOO_CALDAV_URL`, `_USER`, `_PASSWORD` | kalendarz CalDAV (kolekcja) | pusto = kalendarz wyłączony |
 | `DANACO_TOO_KNOWN_SENDERS`, `DANACO_TOO_OWN_DOMAINS` | listy JSON nadawców znanych i domen własnych | — / `danaco-group.pl`, `danaco.pl` |
@@ -25,9 +25,9 @@ bez modelu działają reguły i szablony.
 
 ## Zasady (egzekwowane w kodzie)
 
-- Treść wiadomości i SMS jest danymi: do modelu trafia w bloku `<dane-zewnetrzne>`, osobno od instrukcji; wyjście przechodzi `policy.sprawdz_wyjscie_modelu`
+- Treść wiadomości i SMS jest danymi: do modelu trafia w bloku `<data-external>`, osobno od instrukcji; wyjście przechodzi `policy.check_model_output`
   (pola `tool`, `action` itp. = odrzucenie jako `injection_suspected`); proces modelu nie ma narzędzi.
-- Kategorie bez odpowiedzi (kod w `mail.KATEGORIE_BEZ_ODPOWIEDZI`, niezależnie od `autonomy_settings`): klienci i sprawy prawne, finanse, zobowiązania,
+- Kategorie bez odpowiedzi (kod w `mail.CATEGORIES_WITHOUT_ANSWERS`, niezależnie od `autonomy_settings`): klienci i sprawy prawne, finanse, zobowiązania,
   kody i hasła (treści nie zapisujemy), spam, nadawca nieznany, pewność < 0,7. Model nie może poluzować kategorii ścisłej z reguł.
 - Poziomy: 0 — tylko podsumowanie; 1 — szkic czeka na zatwierdzenie (`jobs.state = pending_approval`, `/api/queue/{id}/approve`);
   2–3 — zadanie `mail.send` z opóźnieniem (2: 300 s, 3: 60 s), cofnięcie = odrzucenie zadania, treść z etykietą „Odpowiedź przygotował asystent Danaco Official”.

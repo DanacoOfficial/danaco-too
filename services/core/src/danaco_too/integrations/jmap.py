@@ -138,7 +138,7 @@ class JmapClient:
         result: dict[str, dict[str, Any]] = {}
         for name, args, id_calls in data.get("methodResponses", []):
             if name == "error":
-                raise JmapError(f"błąd JMAP: {args.get('type', 'nieznany')}")
+                raise JmapError(f"błąd JMAP: {args.get('type', 'unknown')}")
             result[id_calls] = args
         return result
 

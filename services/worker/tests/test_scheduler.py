@@ -60,7 +60,7 @@ class TestScheduleReview(unittest.IsolatedAsyncioTestCase):
     async def test_key_conflict_is_false_and_other_errors_pass_through(self) -> None:
         self.assertFalse(await schedule_review(ReviewQueue(ApiError("E_CONFLICT", "już czeka"))))
         self.assertTrue(await schedule_review(ReviewQueue({"id": 1})))
-        for error in (ApiError("E_BAD_REQUEST", "zły parametr"), ConnectionError("baza"), RuntimeError("inny")):
+        for error in (ApiError("E_BAD_REQUEST", "zły parametr"), ConnectionError("database"), RuntimeError("other")):
             with self.subTest(error=type(error).__name__), self.assertRaises(type(error)):
                 await schedule_review(ReviewQueue(error))  # zadanie memory.review przejdzie ponowienie
 

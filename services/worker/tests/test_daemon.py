@@ -84,7 +84,7 @@ class TestDemon(unittest.IsolatedAsyncioTestCase):
         worker.queue = queue
         original = daemon.build_daemon
         daemon.build_daemon = lambda *_a, **_k: (worker, SimpleNamespace(settings=IntegrationsConfig()))
-        self.addCleanup(setattr, daemon, "zbuduj_demona", original)
+        self.addCleanup(setattr, daemon, "build_daemon", original)
         self.pool = pool
 
     async def test_db_failure_in_worker_ends_daemon_with_error(self) -> None:
@@ -133,7 +133,7 @@ class TestDemon(unittest.IsolatedAsyncioTestCase):
         await asyncio.wait_for(started.wait(), 5)
         stop.set()
         await asyncio.wait_for(daemon_task, 5)
-        self.assertEqual(queue.fail_calls, [(9, "przerwane", True, "w-test", 1)], "zadanie nie może wisieć w running")
+        self.assertEqual(queue.fail_calls, [(9, "interrupted", True, "w-test", 1)], "zadanie nie może wisieć w running")
         self.assertEqual(queue.complete_calls, [])
 
     async def test_stop_without_tasks_ends_without_error(self) -> None:

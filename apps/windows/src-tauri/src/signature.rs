@@ -13,9 +13,9 @@ pub const WS_PREFIX: &str = "DANACO-TOO-WS-V1";
 pub const KEY_PREFIX: &str = "DANACO-TOO-KEY-V1";
 pub const CONFIRMATION_PREFIX: &str = "DANACO-TOO-CONFIRM-V1";
 
-/// Czy tekst jest komunikatem protokołu, który interfejs może podpisać kluczem urządzenia (`podpisz_tekst`):
+/// Czy tekst jest komunikatem protokołu, który interfejs może podpisać kluczem urządzenia (`sign_text`):
 /// żądanie HTTP (7 wierszy) albo wyzwanie WebSocket (3 wiersze). Potwierdzenia działań krytycznych (`DANACO-TOO-CONFIRM-V1`)
-/// NIE przechodzą tą drogą — podpisuje je wyłącznie `podpisz_potwierdzenie`, po zgodzie użytkownika (Windows Hello).
+/// NIE przechodzą tą drogą — podpisuje je wyłącznie `sign_confirmation`, po zgodzie użytkownika (Windows Hello).
 pub fn allowed_text(text: &str) -> bool {
     let lines: Vec<&str> = text.split('\n').collect();
     match lines.first().copied() {
@@ -64,7 +64,7 @@ fn json_string(text: &str) -> String {
     serde_json::to_string(text).unwrap_or_default()
 }
 
-/// SHA-256 (hex) kanonicznego JSON ciała bez pola `confirmation` — reguła `auth.skrot_ciala_potwierdzenia` rdzenia.
+/// SHA-256 (hex) kanonicznego JSON ciała bez pola `confirmation` — reguła `auth.confirmation_body_hash` rdzenia.
 /// Skrót liczy Rust sam, więc interfejs nie podsunie podpisu pod inną treść niż ta, którą rdzeń zweryfikuje.
 pub fn confirmation_body_hash(body: &Value) -> Result<String, String> {
     let Value::Object(fields) = body else {
@@ -76,7 +76,7 @@ pub fn confirmation_body_hash(body: &Value) -> Result<String, String> {
 }
 
 /// Klucze pól, których wartości są wrażliwe i nie trafiają do podsumowania pokazywanego w oknie zgody (Windows Hello).
-const SENSITIVE_FIELDS: [&str; 6] = ["secret", "confirmation", "privatekey", "password", "token", "haslo"];
+const SENSITIVE_FIELDS: [&str; 6] = ["secret", "confirmation", "privatekey", "password", "token", "password"];
 
 /// Krótkie, czytelne podsumowanie ciała działania do okna zgody — żeby właściciel widział, CO potwierdza (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Potwierdzenia”).
 /// Pokazuje tylko płytkie pola skalarne (napis/liczba/bool) spoza listy wrażliwej; zagnieżdżone obiekty i tablice pomija
@@ -136,7 +136,7 @@ pub struct Confirmation {
 }
 
 /// Czy odpowiedź rdzenia oznacza odwołanie urządzenia (HTTP 403, kod `E_DEVICE_REVOKED`). Tylko wtedy tożsamość
-/// wolno usunąć bez zgody użytkownika (`tozsamosc_uniewaznij`).
+/// wolno usunąć bez zgody użytkownika (`identity_invalidate`).
 pub fn response_means_revocation(status: u16, body: &str) -> bool {
     status == 403
         && serde_json::from_str::<Value>(body).ok().is_some_and(|v| {
@@ -194,7 +194,7 @@ mod tests {
     #[test]
     fn challenge_and_rotation() {
         assert_eq!(challenge_text("abc", "d1"), b"DANACO-TOO-WS-V1\nabc\nd1");
-        assert_eq!(rotation_text("d1", "KLUCZ"), b"DANACO-TOO-KEY-V1\nd1\nKLUCZ");
+        assert_eq!(rotation_text("d1", "KEY"), b"DANACO-TOO-KEY-V1\nd1\nKLUCZ");
     }
 
     #[test]
@@ -246,10 +246,10 @@ mod tests {
         assert!(!p.contains("192.168.1.5"));
         assert!(!p.contains("privateKey"));
         // potwierdzenie i pola wrażliwe są pomijane po nazwie (bez względu na wielkość liter)
-        let z = serde_json::json!({ "akcja": "x", "Password": "tajne", "token": "t", "flaga": true, "ile": 3 });
+        let z = serde_json::json!({ "action": "x", "Password": "secret", "token": "t", "flag": true, "ile": 3 });
         let s = body_summary(&z);
         assert!(s.contains("akcja: x") && s.contains("flaga: true") && s.contains("ile: 3"));
-        assert!(!s.contains("tajne") && !s.contains("token"));
+        assert!(!s.contains("secret") && !s.contains("token"));
         assert_eq!(body_summary(&serde_json::json!([1, 2])), "");
     }
 
@@ -268,8 +268,8 @@ mod tests {
         assert!(!action_valid("Access.Add"));
         assert!(!action_valid(&"a".repeat(65)));
         assert_eq!(confirmation_method("windows-hello"), "biometric");
-        assert_eq!(confirmation_method("okno-potwierdzenia"), "device_password");
-        assert_eq!(confirmation_method("atrapa"), "device_password");
+        assert_eq!(confirmation_method("window-confirmations"), "device_password");
+        assert_eq!(confirmation_method("stub"), "device_password");
     }
 
     #[test]
@@ -284,7 +284,7 @@ mod tests {
         assert!(response_means_revocation(403, r#"{"payload":{"code":"E_DEVICE_REVOKED"}}"#));
         assert!(!response_means_revocation(401, r#"{"code":"E_UNAUTHORIZED"}"#));
         assert!(!response_means_revocation(403, r#"{"code":"E_FORBIDDEN"}"#));
-        assert!(!response_means_revocation(403, "bramka"));
+        assert!(!response_means_revocation(403, "gate"));
         assert!(!response_means_revocation(200, r#"{"code":"E_DEVICE_REVOKED"}"#));
     }
 

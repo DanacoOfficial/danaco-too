@@ -10,12 +10,12 @@
 # shellcheck disable=SC2034
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export KORZEN
-SECRETS="${DANACO_TOO_SEKRETY:-/etc/danaco/secrets/danaco-too}"
+SECRETS="${DANACO_TOO_SECRETS:-/etc/danaco/secrets/danaco-too}"
 KEYSTORE="${DANACO_TOO_KEYSTORE:-$SECRETS/android-keystore/danaco-too-release.jks}"
-KEYSTORE_PASSWORD="${DANACO_TOO_KEYSTORE_HASLA:-$SECRETS/android-keystore/android-keystore.pass}"
-UPDATE_KEY="${DANACO_TOO_KLUCZ_AKTUALIZACJI:-$SECRETS/updater-signing.key}"
-UPDATE_PASSWORD="${DANACO_TOO_HASLO_AKTUALIZACJI:-$SECRETS/updater-signing.pass}"
-PUBLIC_KEY="${DANACO_TOO_KLUCZ_PUBLICZNY:-$SECRETS/updater-signing.pub}"
+KEYSTORE_PASSWORD="${DANACO_TOO_KEYSTORE_PASSWORD:-$SECRETS/android-keystore/android-keystore.pass}"
+UPDATE_KEY="${DANACO_TOO_KEY_UPDATE:-$SECRETS/updater-signing.key}"
+UPDATE_PASSWORD="${DANACO_TOO_PASSWORD_UPDATE:-$SECRETS/updater-signing.pass}"
+PUBLIC_KEY="${DANACO_TOO_KEY_PUBLIC:-$SECRETS/updater-signing.pub}"
 # `rsign` (rsign2 0.6.7) to minisign w Rust: ten sam format kluczy i podpisów. Kolejność: DANACO_TOO_RSIGN → katalog budów
 # nexusa (układ E5: /danaco-nexus/danaco-cache/build/rsign2) → rsign w PATH. Odtworzenie:
 # cargo install rsign2 --version 0.6.7 --locked --root /danaco-nexus/danaco-cache/build/rsign2
@@ -30,7 +30,7 @@ EXTENSION_ZIP_BUDGET=512000
 export BUDZET_ZIP_ROZSZERZENIA
 
 # Katalog wytworów:<WYNIK>/<wersja>/ (poza repozytorium: artifacts/ jest w .gitignore).
-RESULT="${DANACO_TOO_WYDANIE_WYNIK:-$ROOT/artifacts/release}"
+RESULT="${DANACO_TOO_RELEASE_RESULT:-$ROOT/artifacts/release}"
 
 info() { printf '[wydanie] %s\n' "$*"; }
 error() { printf '[wydanie] BŁĄD: %s\n' "$*" >&2; exit 1; }
@@ -40,9 +40,9 @@ required_items() { # polecenie...
   for p in "$@"; do command -v "$p" > /dev/null 2>&1 || error "brak polecenia: $p (wydania buduje się na danaco-nexus)"; done
 }
 
-# Jedno źródło wersji: contracts/schemas/version.json ("wersja" — nazwa, "kodWersji" — versionCode Androida).
-version() { jq -er '.wersja' "$ROOT/contracts/schemas/version.json"; }
-version_code() { jq -er '.kodWersji' "$ROOT/contracts/schemas/version.json"; }
+# Jedno źródło wersji: contracts/schemas/version.json ("version" — nazwa, "codeVersion" — versionCode Androida).
+version() { jq -er '.version' "$ROOT/contracts/schemas/version.json"; }
+version_code() { jq -er '.codeVersion' "$ROOT/contracts/schemas/version.json"; }
 
 version_directory() { local w; w="$(version)"; mkdir -p "$RESULT/$w"; printf '%s\n' "$RESULT/$w"; }
 

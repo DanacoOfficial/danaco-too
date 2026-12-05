@@ -48,7 +48,7 @@ class MissedCallsAndLogTest {
         assertEquals(listOf("wpis 4", "wpis 3", "wpis 2"), log.entries.value.map { it.title })
         assertEquals(3, store.load().size)
         assertEquals(5L, log.entries.value.first().id)
-        log.record(ActionKind.SMS_OUT, "odmowa", "powód", ActionResult.REFUSED)
+        log.record(ActionKind.SMS_OUT, "denial", "powód", ActionResult.REFUSED)
         assertEquals(ActionResult.REFUSED, ActionLog(store, { 0 }).entries.value.first().result)
         log.clear()
         assertTrue(store.load().isEmpty())

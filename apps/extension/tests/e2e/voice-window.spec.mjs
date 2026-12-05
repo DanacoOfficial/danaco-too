@@ -56,12 +56,12 @@ async function attachVoice(page) {
 /** Logowanie kodem atrapy, gdy profil jest świeży (po błędzie testu Playwright startuje nowy proces i nowy profil). */
 async function loginIfNeeded(panel) {
   const code = panel.getByLabel('Kod parowania');
-  await expect(code.or(panel.locator('#mikrofon'))).toBeVisible({ timeout: 10_000 });
+  await expect(code.or(panel.locator('#microphone'))).toBeVisible({ timeout: 10_000 });
   if (await code.isVisible()) {
     await code.fill(CODE);
     await panel.getByRole('button', { name: 'Zaloguj się' }).click();
   }
-  await expect(panel.locator('#stan')).toHaveText('Połączono', { timeout: 15_000 });
+  await expect(panel.locator('#state')).toHaveText('Połączono', { timeout: 15_000 });
 }
 
 async function openPanel(size = { width: 380, height: 760 }) {
@@ -80,7 +80,7 @@ test.beforeAll(async () => {
   const tmp = mkdtempSync(path.join(tmpdir(), 'too-glos-'));
   const wavFile = path.join(tmp, 'wypowiedz.wav');
   writeFileSync(wavFile, wav([[0.4, 0, 0], [1.4, 0.35, 220], [4, 0, 0]])); // plik w pętli: ton 1,4 s co 5,8 s
-  context = await chromium.launchPersistentContext(path.join(tmp, 'profil'), {
+  context = await chromium.launchPersistentContext(path.join(tmp, 'profile'), {
     channel: 'chromium',
     headless: true,
     locale: 'pl-PL',
@@ -102,7 +102,7 @@ test.afterAll(async () => {
 test('manifest: skrót rozmowy głosowej Alt+Shift+M, odczyt dźwięku z blob:', async () => {
   const sw = await worker();
   const hashes = await sw.evaluate(() => chrome.commands.getAll());
-  expect(Object.fromEntries(hashes.map((k) => [k.name, k.shortcut]))).toMatchObject({ 'rozmowa-glosowa': 'Alt+Shift+M' });
+  expect(Object.fromEntries(hashes.map((k) => [k.name, k.shortcut]))).toMatchObject({ 'conversation-voice': 'Alt+Shift+M' });
   const m = await sw.evaluate(() => chrome.runtime.getManifest());
   expect(m.content_security_policy.extension_pages).toContain('media-src blob:;');
 });
@@ -113,26 +113,26 @@ test('głos: mikrofon w panelu, VAD, rozpoznanie przez rdzeń, wiadomość, odcz
   panel.on('pageerror', (e) => errors.push(String(e)));
   await expect(panel.getByText('rozmowa głosowa')).toBeVisible();
 
-  const microphone = panel.locator('#mikrofon');
+  const microphone = panel.locator('#microphone');
   await expect(microphone).toHaveAttribute('aria-label', 'Rozmowa głosowa');
   await expect(microphone).toHaveAttribute('title', 'Rozmowa głosowa (Alt+Shift+M)');
-  await screenshot(panel, 'chromium-glos-gotowy');
+  await screenshot(panel, 'chromium-voice-ready');
   await microphone.click();
-  await expect(panel.locator('#stan-glosu')).toHaveText('Słucham…');
+  await expect(panel.locator('#state-voice')).toHaveText('Słucham…');
   await expect(microphone).toHaveAttribute('aria-label', 'Zakończ wypowiedź');
   await expect(microphone).toHaveAttribute('aria-pressed', 'true');
-  await screenshot(panel, 'chromium-glos-slucham');
+  await screenshot(panel, 'chromium-voice-listening');
 
   // koniec wypowiedzi sam (cisza po tonie) → rozpoznanie → wiadomość użytkownika → odpowiedź → odczyt
-  await expect(panel.locator('.wiad--uz').last()).toContainText(QUESTION, { timeout: 20_000 });
-  const answer = panel.locator('.wiad--as').last();
-  await expect(answer.locator('.wiad__tekst')).toContainText(`Rozumiem: „${QUESTION}”`, { timeout: 15_000 });
-  await expect(panel.locator('#stan-glosu')).toHaveText('Odczytuję odpowiedź…', { timeout: 10_000 });
+  await expect(panel.locator('.message--user').last()).toContainText(QUESTION, { timeout: 20_000 });
+  const answer = panel.locator('.message--assistant').last();
+  await expect(answer.locator('.message__text')).toContainText(`Rozumiem: „${QUESTION}”`, { timeout: 15_000 });
+  await expect(panel.locator('#state-voice')).toHaveText('Odczytuję odpowiedź…', { timeout: 10_000 });
   await expect(microphone).toHaveAttribute('aria-label', 'Przerwij odczyt');
-  await screenshot(panel, 'chromium-glos-odczyt');
-  await expect(panel.locator('#stan-glosu')).toBeEmpty({ timeout: 15_000 });
+  await screenshot(panel, 'chromium-voice-readout');
+  await expect(panel.locator('#state-voice')).toBeEmpty({ timeout: 15_000 });
   await expect(microphone).toHaveAttribute('aria-label', 'Rozmowa głosowa');
-  await screenshot(panel, 'chromium-glos-po-rozmowie');
+  await screenshot(panel, 'chromium-voice-after-conversation');
 
   expect(recognitionTasks).toHaveLength(1);
   const [stt] = recognitionTasks;
@@ -147,12 +147,12 @@ test('głos: mikrofon w panelu, VAD, rozpoznanie przez rdzeń, wiadomość, odcz
 
   // skrót Alt+Shift+M (komenda tła → sygnał w storage.session → panel zaczyna słuchać); klik kończy wypowiedź
   const sw = await worker();
-  await sw.evaluate(() => globalThis.__tooE2E.onCommand('rozmowa-glosowa'));
-  await expect(panel.locator('#stan-glosu')).toHaveText('Słucham…', { timeout: 10_000 });
+  await sw.evaluate(() => globalThis.__tooE2E.onCommand('conversation-voice'));
+  await expect(panel.locator('#state-voice')).toHaveText('Słucham…', { timeout: 10_000 });
   await panel.waitForTimeout(1_500); // nagranie trwa (zatrzymanie w pierwszych 250 ms daje puste nagranie — komunikat „Nie usłyszano”)
-  if ((await microphone.getAttribute('data-stan')) === 'sluchanie') await microphone.click(); // ręczny koniec wypowiedzi
-  await expect(panel.locator('.wiad--uz')).toHaveCount(2, { timeout: 20_000 });
-  await expect(panel.locator('#stan-glosu')).toBeEmpty({ timeout: 30_000 });
+  if ((await microphone.getAttribute('data-state')) === 'listening') await microphone.click(); // ręczny koniec wypowiedzi
+  await expect(panel.locator('.message--user')).toHaveCount(2, { timeout: 20_000 });
+  await expect(panel.locator('#state-voice')).toBeEmpty({ timeout: 30_000 });
   expect(recognitionTasks).toHaveLength(2);
   expect(errors).toEqual([]);
   await panel.close();
@@ -162,7 +162,7 @@ test('głos: odmowa zgody, brak mikrofonu i karta zgody w panelu bez okna pytani
   // atrapa błędów getUserMedia w panelu (prawdziwa przeglądarka z --use-fake-ui zgodę przyznaje); kolejne wywołania przechodzą
   const panel = await context.newPage();
   await panel.addInitScript(() => {
-    const errors = JSON.parse(sessionStorage.getItem('e2e-bledy') ?? '[]');
+    const errors = JSON.parse(sessionStorage.getItem('e2e-errors') ?? '[]');
     const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = (o) => {
       const b = window.__e2eErrors?.shift();
@@ -176,19 +176,19 @@ test('głos: odmowa zgody, brak mikrofonu i karta zgody w panelu bez okna pytani
   await panel.setViewportSize({ width: 380, height: 760 });
   await panel.goto(`chrome-extension://${extensionId}/panel.html`);
   await loginIfNeeded(panel);
-  const microphone = panel.locator('#mikrofon');
+  const microphone = panel.locator('#microphone');
 
   await panel.evaluate(() => { window.__e2eErrors = ['NotAllowedError']; window.__e2eConsent = 'denied'; });
   await microphone.click();
   await expect(panel.locator('#toast')).toContainText('Brak zgody na mikrofon.');
   await expect(panel.locator('#toast')).toContainText('ustawieniach witryny Danaco Too');
-  await expect(microphone).toHaveAttribute('data-stan', 'bezczynny');
-  await screenshot(panel, 'chromium-glos-brak-zgody');
+  await expect(microphone).toHaveAttribute('data-state', 'idle');
+  await screenshot(panel, 'chromium-voice-none-consents');
 
   await panel.evaluate(() => { window.__e2eErrors = ['NotFoundError']; window.__e2eConsent = 'granted'; });
   await microphone.click();
   await expect(panel.locator('#toast')).toContainText('Nie znaleziono mikrofonu.');
-  await screenshot(panel, 'chromium-glos-brak-mikrofonu');
+  await screenshot(panel, 'chromium-voice-none-microphone');
 
   // panel boczny Chromium nie pokazuje pytania (stan „prompt”) → karta zgody; po zgodzie panel sam zaczyna słuchać
   await panel.evaluate(() => { window.__e2eErrors = ['NotAllowedError']; window.__e2eConsent = 'prompt'; });
@@ -200,14 +200,14 @@ test('głos: odmowa zgody, brak mikrofonu i karta zgody w panelu bez okna pytani
   expect(consent.url()).toBe(`chrome-extension://${extensionId}/consent.html`);
   await expect(consent.getByRole('heading', { name: 'Zgoda na mikrofon' })).toBeVisible();
   await consent.setViewportSize({ width: 720, height: 520 });
-  await screenshot(consent, 'chromium-glos-karta-zgody');
+  await screenshot(consent, 'chromium-voice-card-consents');
   const closed = consent.waitForEvent('close');
   await consent.getByRole('button', { name: 'Zezwól na mikrofon' }).click();
   await expect(consent.getByText(/Zgoda udzielona/)).toBeVisible();
   await closed;
-  await expect(panel.locator('#stan-glosu')).toHaveText('Słucham…', { timeout: 10_000 });
+  await expect(panel.locator('#state-voice')).toHaveText('Słucham…', { timeout: 10_000 });
   await microphone.click(); // koniec wypowiedzi
-  await expect(panel.locator('#stan-glosu')).not.toHaveText('Słucham…');
+  await expect(panel.locator('#state-voice')).not.toHaveText('Słucham…');
   await panel.evaluate(() => globalThis.__tooPanelE2E.voice()?.cancel());
   await panel.close();
 });
@@ -223,19 +223,19 @@ test('okno odłączone: chrome.windows.create typu popup, zapamiętane położen
   expect(appWindow.url()).toBe(`chrome-extension://${extensionId}/panel.html?okno=1`);
   await expect(appWindow).toHaveTitle('Danaco Too — okno rozmowy');
   await expect(appWindow.getByRole('button', { name: 'Wróć do panelu bocznego' })).toBeVisible();
-  await expect(appWindow.locator('#stan')).toHaveText('Połączono', { timeout: 15_000 });
-  await expect(appWindow.locator('#mikrofon')).toBeVisible();
+  await expect(appWindow.locator('#state')).toHaveText('Połączono', { timeout: 15_000 });
+  await expect(appWindow.locator('#microphone')).toBeVisible();
 
-  const windowId = await sw.evaluate(async () => (await chrome.storage.session.get('too-okno-id'))['too-okno-id']);
+  const windowId = await sw.evaluate(async () => (await chrome.storage.session.get('too-window-id'))['too-window-id']);
   expect(typeof windowId).toBe('number');
   const info = await sw.evaluate((id) => chrome.windows.get(id), windowId);
   expect(info.type).toBe('popup');
 
   // przesunięcie i zmiana rozmiaru (np. na drugi monitor) → zapis położenia w storage.local
   await sw.evaluate((id) => chrome.windows.update(id, { left: 140, top: 60, width: 460, height: 700 }), windowId);
-  await expect.poll(async () => sw.evaluate(async () => (await chrome.storage.local.get('too-okno-polozenie'))['too-okno-polozenie']), { timeout: 10_000 })
+  await expect.poll(async () => sw.evaluate(async () => (await chrome.storage.local.get('too-window-location'))['too-window-location']), { timeout: 10_000 })
     .toMatchObject({ width: 460, height: 700 });
-  await screenshot(appWindow, 'chromium-okno-odlaczone');
+  await screenshot(appWindow, 'chromium-window-detached');
 
   // ponowne odłączenie przy otwartym oknie tylko je wysuwa (bez drugiego okna)
   await panel.getByRole('button', { name: 'Odłącz panel do okna' }).click();
@@ -245,8 +245,8 @@ test('okno odłączone: chrome.windows.create typu popup, zapamiętane położen
   const closed = appWindow.waitForEvent('close');
   await sw.evaluate((id) => chrome.windows.remove(id), windowId);
   await closed;
-  await expect.poll(async () => sw.evaluate(async () => (await chrome.storage.session.get('too-okno-id'))['too-okno-id'] ?? null)).toBeNull();
-  const saved = await sw.evaluate(async () => (await chrome.storage.local.get('too-okno-polozenie'))['too-okno-polozenie']);
+  await expect.poll(async () => sw.evaluate(async () => (await chrome.storage.session.get('too-window-id'))['too-window-id'] ?? null)).toBeNull();
+  const saved = await sw.evaluate(async () => (await chrome.storage.local.get('too-window-location'))['too-window-location']);
   await panel.evaluate(() => {
     const original = chrome.windows.create.bind(chrome.windows);
     chrome.windows.create = (data) => { window.__createWindow = data; return original(data); };

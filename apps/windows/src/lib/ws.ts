@@ -4,7 +4,7 @@
 // Sesja WebSocket z rdzeniem (decyzje „Kanał: WebSocket + SSE/HTTP” i „Uwierzytelnienie urządzeń”): wyzwanie → podpis → strumień, wznowienie od lastEventId, ponawianie.
 import type { Envelope } from '@danaco-too/contract';
 
-export type ConnectionState = 'niesparowane' | 'laczenie' | 'uwierzytelnianie' | 'polaczono' | 'offline' | 'odwolane';
+export type ConnectionState = 'unpaired' | 'connecting' | 'authentication' | 'connected' | 'offline' | 'revoked';
 
 export interface SocketLike {
   send(data: string): void;
@@ -147,7 +147,7 @@ export class WsSession {
     // Stare gniazdo (np. po zerwaniu przez pośrednika, które nie zgłosiło onclose) zamykamy, nim otworzymy nowe —
     // inaczej zostawałoby otwarte, a jego spóźnione ramki mieszałyby się z nowym połączeniem.
     this.closeSocket();
-    this.o.onState('laczenie');
+    this.o.onState('connecting');
     const factory = this.o.factory ?? ((u: string) => new WebSocket(u) as unknown as SocketLike);
     let g: SocketLike;
     try {
@@ -170,7 +170,7 @@ export class WsSession {
       this.authenticated = false;
       if (this.stopped) return;
       if (e.code === CODE_REVOKED) {
-        this.o.onState('odwolane');
+        this.o.onState('revoked');
         return;
       }
       this.scheduleRetry();
@@ -191,7 +191,7 @@ export class WsSession {
     }
     switch (k.type) {
       case 'auth.challenge': {
-        this.o.onState('uwierzytelnianie');
+        this.o.onState('authentication');
         const nonce = (k.payload as { nonce: string }).nonce;
         const { deviceId, signature } = await this.o.sign(nonce);
         if (this.socket !== g) return; // gniazdo zerwane w trakcie podpisywania
@@ -211,7 +211,7 @@ export class WsSession {
         this.readyClock = undefined;
         this.attempt = 0;
         this.authenticated = true;
-        this.o.onState('polaczono');
+        this.o.onState('connected');
         return;
       case 'system.heartbeat':
         return;

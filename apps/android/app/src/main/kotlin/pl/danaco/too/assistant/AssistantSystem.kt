@@ -82,7 +82,7 @@ class TooTileService : TileService() {
     }
 
     companion object {
-        const val SOURCE_TILE = "kafelek"
+        const val SOURCE_TILE = "tile"
 
         /** Prośba systemu o dodanie kafelka (Android 13+). */
         fun ask(context: Context, result: (Boolean) -> Unit) {
@@ -138,7 +138,7 @@ class NotificationAnswerReceiver : BroadcastReceiver() {
         val n = NotificationCompat.Builder(context, CoreNotifier.CHANNEL_ANSWERS)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(Texts.t("asystent.tytul"))
-            .setContentText(if (ok) Texts.t("powiadomienie.wyslano", "tekst" to text) else Texts.t("powiadomienie.nieWyslano"))
+            .setContentText(if (ok) Texts.t("powiadomienie.wyslano", "text" to text) else Texts.t("powiadomienie.notSent"))
             .setRemoteInputHistory(if (ok) arrayOf<CharSequence>(text) else null)
             .setSilent(true)
             .setTimeoutAfter(if (ok) 8_000 else 0)
@@ -147,9 +147,9 @@ class NotificationAnswerReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        const val ACTION_ANSWER = "pl.danaco.too.action.ODPOWIEDZ"
-        const val ANSWER_KEY = "odpowiedz"
-        const val EXTRA_CONVERSATION = "rozmowa"
+        const val ACTION_ANSWER = "pl.danaco.too.action.ANSWER"
+        const val ANSWER_KEY = "answer"
+        const val EXTRA_CONVERSATION = "conversation"
         private const val LIMIT_MS = 9_000L
     }
 }

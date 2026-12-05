@@ -37,7 +37,7 @@ pub struct AppState {
     path_ustawien: PathBuf,
     settings: Mutex<Settings>,
     selection: Mutex<String>,
-    /// Pomocnik ma zacząć słuchać (odbiera go raz polecenie `pomocnik_odbierz_glos`).
+    /// Pomocnik ma zacząć słuchać (odbiera go raz polecenie `helper_take_voice`).
     voice_pending: AtomicBool,
     consent: Box<dyn Consent>,
     shortcut_suspended: AtomicBool,
@@ -155,7 +155,7 @@ fn capture_selection(app: &AppHandle) -> String {
 }
 
 /// Mikrofon w oknach aplikacji: WebView2 pyta o zgodę osobnym oknem; dla stron aplikacji (dokładnie https/http://tauri.localhost,
-/// `settings::origin_aplikacji`) zgoda jest udzielana od razu — nagrywanie startuje wyłącznie na wyraźne działanie (przycisk albo skrót), a ustawienia prywatności
+/// `settings::app_origin`) zgoda jest udzielana od razu — nagrywanie startuje wyłącznie na wyraźne działanie (przycisk albo skrót), a ustawienia prywatności
 /// Windows („Zezwalaj aplikacjom klasycznym na dostęp do mikrofonu”) nadal obowiązują.
 #[cfg(windows)]
 fn allow_microphone(app: &AppHandle, window: &tauri::WebviewWindow) {
@@ -216,9 +216,9 @@ fn show_helper_from(app: &AppHandle, voice: bool) {
     *state.selection.lock().unwrap() = text.clone();
     state.voice_pending.store(voice, Ordering::SeqCst);
     let (x, y) = system::cursor_position();
-    let window = match app.get_webview_window("pomocnik") {
+    let window = match app.get_webview_window("helper") {
         Some(o) => o,
-        None => match helper_window(app, "pomocnik", "assistant.html")
+        None => match helper_window(app, "helper", "assistant.html")
             .title("Danaco Too — pomocnik")
             .inner_size(360.0, 340.0)
             .decorations(false)
@@ -260,7 +260,7 @@ const LOG_LIMIT: u64 = 512 * 1024;
 const LOG_LINE_LIMIT: usize = 1000;
 
 /// Dziennik techniczny aplikacji (bez treści zaznaczeń, wiadomości i kluczy): `%LOCALAPPDATA%\pl.danaco.too.windows\logs\too.log`.
-/// Plik rotuje po przekroczeniu `LIMIT_DZIENNIKA` (jeden plik zapasowy too.log.1), więc nie rośnie bez ograniczenia.
+/// Plik rotuje po przekroczeniu `LOG_LIMIT` (jeden plik zapasowy too.log.1), więc nie rośnie bez ograniczenia.
 fn log(app: &AppHandle, line: &str) {
     use std::io::Write;
     let Ok(directory) = app.path().app_log_dir() else { return };
@@ -307,8 +307,8 @@ fn monitor_descriptions(app: &AppHandle) -> Vec<MonitorDescription> {
         .map(|(i, m)| {
             let name = m.name().cloned().unwrap_or_else(|| format!("monitor-{}", i + 1));
             let n = (i + 1).to_string();
-            let key = if main.as_deref() == Some(name.as_str()) { "monitorGlowny" } else { "monitorNumer" };
-            MonitorDescription { label: texts::template(&["funkcjeUrzadzen", "przybornik", key], &[("n", &n)]), name }
+            let key = if main.as_deref() == Some(name.as_str()) { "monitorMain" } else { "monitorNumber" };
+            MonitorDescription { label: texts::template(&["deviceFeatures", "toolbox", key], &[("n", &n)]), name }
         })
         .collect()
 }
@@ -337,11 +337,11 @@ fn toolbox_monitor(app: &AppHandle, name: Option<&str>) -> Option<tauri::Monitor
 }
 
 fn toolbox_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
-    if let Some(o) = app.get_webview_window("przybornik") {
+    if let Some(o) = app.get_webview_window("toolbox") {
         return Some(o);
     }
-    match helper_window(app, "przybornik", "toolbox.html")
-        .title(texts::text(&["funkcjeUrzadzen", "przybornik", "nazwa"]))
+    match helper_window(app, "toolbox", "toolbox.html")
+        .title(texts::text(&["deviceFeatures", "toolbox", "name"]))
         .inner_size(6.0, 120.0)
         .decorations(false)
         .always_on_top(true)
@@ -378,7 +378,7 @@ fn hwnd(o: &tauri::WebviewWindow) -> isize {
     o.hwnd().map(|h| h.0 as isize).unwrap_or(0)
 }
 
-/// Układa przybornik w trybie `tryb` przy krawędzi wybranego monitora; z animacją, gdy okno jest już widoczne.
+/// Układa przybornik w trybie `mode` przy krawędzi wybranego monitora; z animacją, gdy okno jest już widoczne.
 /// Wołać poza wątkiem interfejsu (tworzenie okna i klatki animacji).
 fn arrange_toolbox(app: &AppHandle, mode: Mode) {
     let state = app.state::<Arc<AppState>>();
@@ -440,7 +440,7 @@ fn arrange_toolbox(app: &AppHandle, mode: Mode) {
 fn close_toolbox(app: &AppHandle) {
     let state = app.state::<Arc<AppState>>();
     state.toolbox_animation.fetch_add(1, Ordering::SeqCst);
-    if let Some(o) = app.get_webview_window("przybornik") {
+    if let Some(o) = app.get_webview_window("toolbox") {
         #[cfg(windows)]
         if state.appbar.swap(false, Ordering::SeqCst) {
             toolbox::appbar::remove(hwnd(&o));
@@ -491,7 +491,7 @@ fn toolbox_shortcut_pressed(app: &AppHandle) {
         let now = *state.toolbox_mode.lock().unwrap();
         arrange_toolbox(app, if now == Mode::Hidden { Mode::Extended } else { Mode::Hidden });
     }
-    if let Some(o) = app.get_webview_window("przybornik") {
+    if let Some(o) = app.get_webview_window("toolbox") {
         let _ = o.set_focus();
     }
 }
@@ -533,8 +533,8 @@ fn device_status(state: Common<'_>) -> DeviceState {
     }
 }
 
-// Uwaga: celowo nie ma polecenia zmiany adresu rdzenia. Adres jest przypięty do produkcyjnego rdzenia (`DOMYSLNY_RDZEN`),
-// a CSP (`connect-src`) i uprawnienie `rdzen-http` dopuszczają tylko ten host — polecenie zmiany adresu byłoby martwe
+// Uwaga: celowo nie ma polecenia zmiany adresu rdzenia. Adres jest przypięty do produkcyjnego rdzenia (`DEFAULT_CORE`),
+// a CSP (`connect-src`) i uprawnienie `core-http` dopuszczają tylko ten host — polecenie zmiany adresu byłoby martwe
 // (webview i tak nie połączyłby się z innym hostem) i tylko mnożyłoby ścieżki kodu wokół podpisanych żądań (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedna instalacja na system”).
 
 /// Tożsamość urządzenia z Menedżera poświadczeń (klucz publiczny, deviceId, nazwa, poziom) — bez klucza prywatnego.
@@ -549,10 +549,10 @@ async fn key_create(app: AppHandle, state: Common<'_>) -> Result<String, String>
     let state = Arc::clone(&state);
     tauri::async_runtime::spawn_blocking(move || {
         if !state.store.exists() {
-            let consent = state.consent.confirm(&texts::text(&["funkcjeUrzadzen", "hello", "utworzenie"]));
-            log(&app, &format!("zgoda ({}): utworzenie klucza {}", state.consent.name(), if consent { "potwierdzone" } else { "odrzucone" }));
+            let consent = state.consent.confirm(&texts::text(&["deviceFeatures", "hello", "creation"]));
+            log(&app, &format!("zgoda ({}): utworzenie klucza {}", state.consent.name(), if consent { "confirmed" } else { "rejected" }));
             if !consent {
-                return Err(texts::text(&["funkcjeUrzadzen", "hello", "odmowa"]));
+                return Err(texts::text(&["deviceFeatures", "hello", "denial"]));
             }
         }
         state.store.public_b64()
@@ -589,10 +589,10 @@ async fn identity_save(
         // Zmiana wrażliwa: jest już deviceId i nowa wartość jest inna (podmiana) albo None (wyczyszczenie).
         let sensitive_change = matches!(&current, Some(o) if Some(o) != device_id.as_ref());
         if sensitive_change {
-            let consent = state.consent.confirm(&texts::text(&["funkcjeUrzadzen", "hello", "potwierdzenie"]));
-            log(&app, &format!("zgoda ({}): zmiana tożsamości urządzenia {}", state.consent.name(), if consent { "potwierdzona" } else { "odrzucona" }));
+            let consent = state.consent.confirm(&texts::text(&["deviceFeatures", "hello", "confirmation"]));
+            log(&app, &format!("zgoda ({}): zmiana tożsamości urządzenia {}", state.consent.name(), if consent { "confirmed" } else { "rejected" }));
             if !consent {
-                return Err(texts::text(&["funkcjeUrzadzen", "hello", "odmowa"]));
+                return Err(texts::text(&["deviceFeatures", "hello", "denial"]));
             }
         }
         state.store.set_device(device_id, name, level)
@@ -606,10 +606,10 @@ async fn identity_save(
 async fn identity_remove(app: AppHandle, state: Common<'_>) -> Result<(), String> {
     let state = Arc::clone(&state);
     tauri::async_runtime::spawn_blocking(move || {
-        let consent = state.consent.confirm(&texts::text(&["funkcjeUrzadzen", "hello", "usuniecie"]));
-        log(&app, &format!("zgoda ({}): usunięcie klucza {}", state.consent.name(), if consent { "potwierdzone" } else { "odrzucone" }));
+        let consent = state.consent.confirm(&texts::text(&["deviceFeatures", "hello", "removal"]));
+        log(&app, &format!("zgoda ({}): usunięcie klucza {}", state.consent.name(), if consent { "confirmed" } else { "rejected" }));
         if !consent {
-            return Err(texts::text(&["funkcjeUrzadzen", "hello", "odmowa"]));
+            return Err(texts::text(&["deviceFeatures", "hello", "denial"]));
         }
         state.store.remove()
     })
@@ -640,7 +640,7 @@ async fn identity_invalidate(app: AppHandle, state: Common<'_>) -> Result<(), St
 }
 
 /// Podpis Ed25519 kluczem urządzenia. Dozwolone wyłącznie teksty protokołu rdzenia (decyzja „Uwierzytelnienie urządzeń”): żądanie HTTP
-/// i wyzwanie WebSocket. Potwierdzenia działań krytycznych podpisuje wyłącznie `podpisz_potwierdzenie` (po zgodzie Hello).
+/// i wyzwanie WebSocket. Potwierdzenia działań krytycznych podpisuje wyłącznie `sign_confirmation` (po zgodzie Hello).
 #[tauri::command]
 fn sign_text(state: Common<'_>, text: String) -> Result<String, String> {
     if !signature::allowed_text(&text) {
@@ -665,16 +665,16 @@ async fn sign_confirmation(app: AppHandle, state: Common<'_>, action: String, bo
     let summary = signature::body_summary(&body);
     let state = Arc::clone(&state);
     tauri::async_runtime::spawn_blocking(move || {
-        let base_reason = texts::text(&["funkcjeUrzadzen", "hello", if action == "access.add" { "potwierdzenieDostepu" } else { "potwierdzenie" }]);
+        let base_reason = texts::text(&["deviceFeatures", "hello", if action == "access.add" { "accessConfirmation" } else { "confirmation" }]);
         let reason = if summary.is_empty() {
             format!("{base_reason}\n\n[{action}]")
         } else {
             format!("{base_reason}\n\n[{action}]\n{summary}")
         };
         let consent = state.consent.confirm(&reason);
-        log(&app, &format!("zgoda ({}): potwierdzenie działania {action} {}", state.consent.name(), if consent { "potwierdzone" } else { "odrzucone" }));
+        log(&app, &format!("zgoda ({}): potwierdzenie działania {action} {}", state.consent.name(), if consent { "confirmed" } else { "rejected" }));
         if !consent {
-            return Err(texts::text(&["funkcjeUrzadzen", "hello", "odmowa"]));
+            return Err(texts::text(&["deviceFeatures", "hello", "denial"]));
         }
         let method = signature::confirmation_method(state.consent.name());
         let time = signature::unix_time().saturating_add_signed(state.clock_offset.load(Ordering::Relaxed));
@@ -756,7 +756,7 @@ fn helper_take_voice(state: Common<'_>) -> bool {
 
 #[tauri::command]
 fn close_helper_window(app: AppHandle, label: String) {
-    if label == "pomocnik" || label == "przybornik" {
+    if label == "helper" || label == "toolbox" {
         if let Some(o) = app.get_webview_window(&label) {
             let _ = o.close();
         }
@@ -873,7 +873,7 @@ async fn device_execute(app: AppHandle, state: Common<'_>, tool: String, args: s
     })
     .await
     .map_err(|e| e.to_string())?;
-    log(&app_to_log, &format!("narzędzie urządzenia: {}", if result.is_ok() { "wykonane" } else { "błąd" }));
+    log(&app_to_log, &format!("narzędzie urządzenia: {}", if result.is_ok() { "executed" } else { "błąd" }));
     result
 }
 
@@ -965,23 +965,23 @@ pub fn run() {
 
             let autostart_enabled = autostart::enabled();
             let autostart_entry = CheckMenuItem::with_id(app, "autostart", "Uruchamiaj przy logowaniu", true, autostart_enabled, None::<&str>)?;
-            let shortcut_entry = CheckMenuItem::with_id(app, "wstrzymaj", "Wstrzymaj skróty globalne", true, false, None::<&str>)?;
+            let shortcut_entry = CheckMenuItem::with_id(app, "pause", "Wstrzymaj skróty globalne", true, false, None::<&str>)?;
             let toolbox_enabled = state.settings.lock().unwrap().toolbox.enabled;
             let toolbox_position = CheckMenuItem::with_id(
                 app,
-                "przybornik",
+                "toolbox",
                 format!("{}\t{TOOLBOX_SHORTCUT_DESCRIPTION}", texts::text(&["funkcjeUrzadzen", "przybornik", "nazwa"])),
                 true,
                 toolbox_enabled,
                 None::<&str>,
             )?;
             let menu = MenuBuilder::new(app)
-                .item(&MenuItem::with_id(app, "otworz", format!("Otwórz okno\t{WINDOW_SHORTCUT_DESCRIPTION}"), true, None::<&str>)?)
-                .item(&MenuItem::with_id(app, "nowa", "Nowa rozmowa", true, None::<&str>)?)
-                .item(&MenuItem::with_id(app, "pomocnik", format!("Pomocnik przy kursorze\t{HELPER_SHORTCUT_DESCRIPTION}"), true, None::<&str>)?)
+                .item(&MenuItem::with_id(app, "open", format!("Otwórz okno\t{WINDOW_SHORTCUT_DESCRIPTION}"), true, None::<&str>)?)
+                .item(&MenuItem::with_id(app, "new", "Nowa rozmowa", true, None::<&str>)?)
+                .item(&MenuItem::with_id(app, "helper", format!("Pomocnik przy kursorze\t{HELPER_SHORTCUT_DESCRIPTION}"), true, None::<&str>)?)
                 .item(&MenuItem::with_id(
                     app,
-                    "glos",
+                    "voice",
                     format!("{}\t{VOICE_SHORTCUT_DESCRIPTION}", texts::text(&["funkcjeUrzadzen", "glos", "przycisk"])),
                     true,
                     None::<&str>,
@@ -990,31 +990,31 @@ pub fn run() {
                 .separator()
                 .item(&autostart_entry)
                 .item(&shortcut_entry)
-                .item(&MenuItem::with_id(app, "ustawienia", "Ustawienia", true, None::<&str>)?)
+                .item(&MenuItem::with_id(app, "settings", "Ustawienia", true, None::<&str>)?)
                 .separator()
-                .item(&MenuItem::with_id(app, "wylacz", "Wyłącz awaryjnie", true, None::<&str>)?)
+                .item(&MenuItem::with_id(app, "disable", "Wyłącz awaryjnie", true, None::<&str>)?)
                 .build()?;
             *state.autostart_entry.lock().unwrap() = Some(autostart_entry);
             *state.toolbox_position.lock().unwrap() = Some(toolbox_position);
-            let mut tray = TrayIconBuilder::with_id("zasobnik")
+            let mut tray = TrayIconBuilder::with_id("tray")
                 .tooltip("Danaco Too")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(move |app, event| match event.id().as_ref() {
-                    "otworz" => show_main_window(app),
-                    "nowa" => {
+                    "open" => show_main_window(app),
+                    "new" => {
                         show_main_window(app);
-                        let _ = app.emit("nawigacja", "nowa-rozmowa");
+                        let _ = app.emit("navigation", "new-conversation");
                     }
-                    "pomocnik" => {
+                    "helper" => {
                         let app = app.clone();
                         std::thread::spawn(move || show_helper(&app));
                     }
-                    "przybornik" => {
+                    "toolbox" => {
                         let app = app.clone();
                         std::thread::spawn(move || toggle_toolbox(&app));
                     }
-                    "glos" => {
+                    "voice" => {
                         let app = app.clone();
                         std::thread::spawn(move || show_helper_from(&app, true));
                     }
@@ -1024,17 +1024,17 @@ pub fn run() {
                             log(app, &format!("autostart: błąd {e}"));
                         }
                     }
-                    "wstrzymaj" => {
+                    "pause" => {
                         let state = app.state::<Arc<AppState>>();
                         let next = !state.shortcut_suspended.load(Ordering::SeqCst);
                         state.shortcut_suspended.store(next, Ordering::SeqCst);
                         let _ = shortcut_entry.set_checked(next);
                     }
-                    "ustawienia" => {
+                    "settings" => {
                         show_main_window(app);
-                        let _ = app.emit("nawigacja", "ustawienia");
+                        let _ = app.emit("navigation", "settings");
                     }
-                    "wylacz" => app.exit(0),
+                    "disable" => app.exit(0),
                     _ => {}
                 })
                 .on_tray_icon_event(|icon, event| {
@@ -1047,7 +1047,7 @@ pub fn run() {
             }
             tray.build(app)?;
 
-            // Okno startuje ukryte (bez błysku); start z autostartu (`--ukryty`) zostawia je w zasobniku.
+            // Okno startuje ukryte (bez błysku); start z autostartu (`--hidden`) zostawia je w zasobniku.
             if !std::env::args().any(|a| a == autostart::HIDDEN_ARGUMENT) {
                 show_main_window(&handle);
             }

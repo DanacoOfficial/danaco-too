@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-// Klient API rdzenia. Żądania podpisuje i wysyła Rust (polecenie `rdzen_zadanie`).
+// Klient API rdzenia. Żądania podpisuje i wysyła Rust (polecenie `core_request`).
 import type {
   AutonomyList,
   ConversationInfo,
@@ -27,14 +27,14 @@ export class CoreError extends Error {
     readonly status: number,
   ) {
     super(message);
-    this.name = 'BladRdzenia';
+    this.name = 'CoreError';
   }
 }
 
 export type RequestVector = (method: string, target: string, body?: string) => Promise<HttpResult>;
 
 const defaultRequest: RequestVector = (method, target, body) =>
-  call<HttpResult>('rdzen_zadanie', { method, target, body: body ?? null });
+  call<HttpResult>('core_request', { method, target, body: body ?? null });
 
 /** Zamienia odpowiedź HTTP na obiekt albo BladRdzenia (kształt błędu: {code, message, status:"error"}). */
 export function unpack<T>(w: HttpResult): T {

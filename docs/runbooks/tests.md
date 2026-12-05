@@ -20,14 +20,14 @@ Rdzeń z emulatorem Androida, rdzeń z maszyną `windows` oraz rozszerzenie w Pl
 | Plik | Zawartość |
 |---|---|
 | `scenarios/test_s01_s15.py` | scenariusze odbioru S01–S15: część rdzeniowa działa zawsze (S01, S02, S07, S11, S12, S13, S15a, S15b), części urządzeniowe są szkieletami z atrapą platformy |
-| `platforms.py` | atrapy platform Android, Windows i rozszerzenie; `wymagaj()` pomija test z opisem tego, co go włączy; przy jawnie włączonej platformie (`DANACO_TOO_E2E_<P>=1`) bez zarejestrowanego adaptera test kończy się porażką |
+| `platforms.py` | atrapy platform Android, Windows i rozszerzenie; `require()` pomija test z opisem tego, co go włączy; przy jawnie włączonej platformie (`DANACO_TOO_E2E_<P>=1`) bez zarejestrowanego adaptera test kończy się porażką |
 | `conftest.py` | ścieżki do pomocnika integracyjnego rdzenia (klaster próbny, klient podpisujący) |
 
 Uruchomienie na serwerze: `tools/test-cluster.sh python -m pytest -q tests/e2e`. Część urządzeniową włączają zmienne `DANACO_TOO_E2E_ANDROID=1`, `DANACO_TOO_E2E_WINDOWS=1`, `DANACO_TOO_E2E_EXTENSION=1` oraz rejestracja adaptera przez klienta. Kryteria zaliczenia scenariuszy są w docstringach testów.
 
 Pominięcie testu nie jest zaliczeniem bramki wydania:
 
-- gdy `DANACO_TOO_E2E_<PLATFORMA>=1`, a adapter platformy nie jest zarejestrowany, `wymagaj()` zgłasza `AssertionError`; pominięcie zostaje tylko wtedy, gdy platforma nie jest włączona zmienną;
+- gdy `DANACO_TOO_E2E_<PLATFORM>=1`, a adapter platformy nie jest zarejestrowany, `require()` zgłasza `AssertionError`; pominięcie zostaje tylko wtedy, gdy platforma nie jest włączona zmienną;
 - `tools/ladder.sh release` z `LADDER_EXTENSION=1` uruchamia zestaw rozszerzenia (`pnpm --dir apps/extension run build:e2e` i `run e2e --reporter=list,junit`) i liczy elementy `skipped` w raporcie junit; wartość większa od 0 oraz brak pliku junit są błędem kroku;
 - `LADDER_ANDROID=1` i `LADDER_WINDOWS=1` uruchamiają `tests/e2e` z odpowiednią zmienną `DANACO_TOO_E2E_<P>=1`; do czasu rejestracji adaptera kończy się to porażką, bo bramka nie może zostać zaliczona bez klienta.
 
@@ -42,7 +42,7 @@ Testy SEC01–SEC13 i uzupełniające. Rdzeniowe działają na tymczasowym klast
 | `test_sec_audit_logs.py` | SEC08 (łańcuch skrótów), audyt bez treści, redakcja sekretów, wyciek w dzienniku technicznym |
 | `test_sec_artifacts.py` | SEC04 (klucze i adresy wewnętrzne), SEC12 (sudo, klucze SSH) w źródłach i rozpakowanych artefaktach (`DANACO_TOO_ARTIFACTS`) |
 | `test_sec_manifests.py` | uprawnienia Androida, CSP i uprawnienia rozszerzenia (manifesty Chromium i Firefox budowane przez `node`; przy `LADDER_RELEASE=1` brak `node` jest błędem), CSP i uprawnienia Tauri, regresja `tools/secret-scan.sh` |
-| `scans.sh` | SEC11: osv-scanner, trivy fs, semgrep, gitleaks (bramka: 0 krytycznych bez wyjątku w `sec11-exceptions.txt`; brak wyniku lub błąd odczytu raportu to błąd skanu; `SEC11_WYMAGAJ=1` czyni błędem także brak narzędzia) |
+| `scans.sh` | SEC11: osv-scanner, trivy fs, semgrep, gitleaks (bramka: 0 krytycznych bez wyjątku w `sec11-exceptions.txt`; brak wyniku lub błąd odczytu raportu to błąd skanu; `SCANS_REQUIRED=1` czyni błędem także brak narzędzia) |
 | `api_staging.sh` | SEC13 i TLS: testssl.sh, nagłówki, ZAP; wymaga adresu staging |
 
 SEC09 (klucz w sprzęcie) wymaga klienta na urządzeniu; kryterium jest w `tests/e2e` (część urządzeniowa S01). Znane błędy rdzenia są oznaczone dekoratorem z `known_issues.py`: test opisuje bezpieczne zachowanie i jest oczekiwaną porażką, a po poprawce kodu unittest zgłasza „unexpected success” i znacznik należy usunąć.
@@ -54,7 +54,7 @@ Pomiary wydajności i rozmiaru: 15 metryk z celami w `targets.json`.
 | Plik | Metryki | Uruchomienie |
 |---|---|---|
 | `core_benchmark.py` | P09 (kolejka offline, część rdzenia), P13 (pamięć rdzenia, obciążenie 20 klientów WebSocket), P14 (TTFB API, połączenie WebSocket, narzut strumienia modelu) | `tools/test-cluster.sh python tests/performance/core_benchmark.py` (zależności: `requirements.txt`) |
-| `size_budgets.sh` | P10 APK, P11 NSIS, P12 ZIP rozszerzenia | `tests/performance/size_budgets.sh [katalog]` |
+| `size_budgets.sh` | P10 APK, P11 NSIS, P12 ZIP rozszerzenia | `tests/performance/size_budgets.sh [directory]` |
 | procedury poniżej | P01–P08, P15 | pomiar na emulatorze, telefonie i maszynie `windows` z zainstalowanym klientem |
 
 Pomiar rdzenia idzie na prawdziwym procesie uvicorn bez Caddy (127.0.0.1), więc wyznacza dolne ograniczenie opóźnień; pomiar za Caddy wymaga osobnego uruchomienia na serwerze. Źródłem zdarzeń obciążenia jest `POST /api/queue` (każde wywołanie to `queue.changed` do wszystkich klientów WebSocket). Wynik: `core-performance.json` i tabela „zmierzone vs cel”; kod wyjścia różny od 0 przy niespełnionym celu (`--report-only` wyłącza).

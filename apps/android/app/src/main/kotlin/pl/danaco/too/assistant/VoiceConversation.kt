@@ -17,15 +17,15 @@ import kotlinx.coroutines.selects.select
 /** Faza rozmowy głosowej asystenta. */
 enum class Phase { READY, LISTENS, THINKS, SPEAKS }
 
-/** Problem do pokazania w panelu (klucz tekstu z `teksty.android.asystent`). */
+/** Problem do pokazania w panelu (klucz tekstu z `texts.android.assistant`). */
 enum class Problem(val key: String) {
-    MICROPHONE("asystent.brakMikrofonu"),
-    MICROPHONE_ERROR("asystent.bladMikrofonu"),
-    SPEECH_DISABLED("asystent.mowaWylaczona"),
-    CONNECTION("asystent.bladPolaczenia"),
-    NOTHING_HEARD("asystent.nieUslyszano"),
-    NO_ANSWER("asystent.brakOdpowiedzi"),
-    NO_PAIRING("asystent.brakParowania"),
+    MICROPHONE("asystent.noMicrophone"),
+    MICROPHONE_ERROR("asystent.microphoneError"),
+    SPEECH_DISABLED("asystent.speechDisabled"),
+    CONNECTION("asystent.errorConnections"),
+    NOTHING_HEARD("asystent.notHeard"),
+    NO_ANSWER("asystent.noAnswer"),
+    NO_PAIRING("asystent.noPairing"),
 }
 
 /** Błąd usług głosu i rozmowy przetłumaczony na [Problem]. */

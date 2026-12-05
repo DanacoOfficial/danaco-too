@@ -169,7 +169,7 @@ async def run(command: str, configuration: Config) -> int:
             files = {version(p): p for p in migration_list(configuration.migrations_dir)}
             for name in files:
                 legacy = [] if name in registry else _legacy_versions(registry, files, name)
-                state = "zastosowana" if name in registry or legacy else "oczekuje  "
+                state = "applied" if name in registry or legacy else "oczekuje  "
                 print(f"{state}  {name}" + (f" (w ewidencji jako {legacy[0]})" if legacy else ""))
         elif command == "down":
             undone = await revert_last(connection, configuration)

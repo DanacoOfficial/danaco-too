@@ -9,7 +9,7 @@ Dokument uruchomieniowy modelu, głosu, pamięci i agentów (`services/core`). P
 
 Rdzeń nie woła API modelu. Dla miejsca `danaco-too/voice` (`model_place`) uruchamia proces Code CLI **bez narzędzi** i czyta jego strumień JSON (`CodeCliModelGate`). Połączenie z dostawcą modelu zapewnia brama API `danaco-api-gateway` (127.0.0.1:18480, jednostka `danaco-api-gateway.service`, konfiguracja w `/danaco-nexus/danaco-services/danaco-api-gateway/`): silnik sesji dostaje `ANTHROPIC_BASE_URL=http://127.0.0.1:18480` i atrapę tokenu, brama wybiera konto modelu (`danaco-model-accounts pick`, rotacja po 401/403/429). Rdzeń nie widzi ani tokenu, ani adresu dostawcy.
 
-Wzorzec wywołania (jak e-kancelaria, Lynx, eadmin-core): `danaco-code-cli command danaco-too/voice` zwraca JSON (`program`, `argumenty`, `zmienne`, `jednostka`); rdzeń dopisuje flagi strumienia (`--print --output-format stream-json --include-partial-messages --verbose`, `--resume <sesja>`) i uruchamia proces kontem rdzenia (grupa `danaco-code-cli`). Zmienne w środowisku procesu ograniczone do `PATH HOME USER LANG LC_ALL` plus zmienne miejsca; wartości zaczynające się od `<` są pomijane.
+Wzorzec wywołania (jak e-kancelaria, Lynx, eadmin-core): `danaco-code-cli command danaco-too/voice` zwraca JSON (`program`, `arguments`, `variables`, `unit`); rdzeń dopisuje flagi strumienia (`--print --output-format stream-json --include-partial-messages --verbose`, `--resume <session>`) i uruchamia proces kontem rdzenia (grupa `danaco-code-cli`). Zmienne w środowisku procesu ograniczone do `PATH HOME USER LANG LC_ALL` plus zmienne miejsca; wartości zaczynające się od `<` są pomijane.
 
 | Element | Zachowanie |
 |---|---|
@@ -24,7 +24,7 @@ Uruchomienie produkcyjne wymaga miejsca `danaco-too/voice` w `danaco-config` (te
 
 ## 2. Pamięć i osadzenia (decyzja „osadzenia liczone lokalnie na CPU, treść nie opuszcza infrastruktury”)
 
-Wektory 1024 (HNSW, `vector_cosine_ops`) liczy lokalna usługa osadzeń na CPU. Programy katalogu (`osadzenia-pl` — MMLW, `python-wiedza` — bge-m3) istnieją **tylko na danaco-nexus**, a każde wywołanie `osadzenia-pl` ładuje model ok. 10 s, więc rdzeń używa stałej usługi HTTP `tools/embedding-server.py` (protokół zgodny z OpenAI, `HttpEmbedder`).
+Wektory 1024 (HNSW, `vector_cosine_ops`) liczy lokalna usługa osadzeń na CPU. Programy katalogu (`osadzenia-pl` — MMLW, `python-knowledge` — bge-m3) istnieją **tylko na danaco-nexus**, a każde wywołanie `osadzenia-pl` ładuje model ok. 10 s, więc rdzeń używa stałej usługi HTTP `tools/embedding-server.py` (protokół zgodny z OpenAI, `HttpEmbedder`).
 
 ```bash
 # danaco-nexus: usługa z modelem bge-m3 (CPU)
@@ -43,7 +43,7 @@ Wpisy mają `embedding_model`; wyszukiwanie porównuje tylko wektory tego samego
 
 ### Przegląd pamięci długoterminowej co 90 dni
 
-Zadanie `memory.review` (worker produkcyjny `danaco_too_worker`; `python -m danaco_too.worker` służy tylko do diagnostyki i nie powinien działać równolegle z demonem, bo rodzaje zadań się nakładają): sprawdza codziennie (samo planuje następne uruchomienie za 24 h; klucze naprzemienne `memory.review.0/1`), czy są wpisy `long_term` bez zmiany od `retention_long_term_review_days` (90). Gdy są, a w ostatnich 90 dniach nie było powiadomienia: `NOTIFY too_events` → rdzeń publikuje `notify.created` (`kind=memory`) i zapisuje audyt `memory.review`. Nic nie jest usuwane. Łańcuch jest samoleczący: planista demona co dobę (i przy starcie) wywołuje `zaplanuj_przeglad`, który dodaje zadanie, gdy żadne nie czeka; błąd planowania (inny niż konflikt klucza) kończy zadanie ponowieniem, a nie cichym zgubieniem łańcucha. Klient: `GET /api/memory/review`, `POST /api/memory/{id}/confirm` (odnawia termin), `PUT`/`DELETE /api/memory/{id}`.
+Zadanie `memory.review` (worker produkcyjny `danaco_too_worker`; `python -m danaco_too.worker` służy tylko do diagnostyki i nie powinien działać równolegle z demonem, bo rodzaje zadań się nakładają): sprawdza codziennie (samo planuje następne uruchomienie za 24 h; klucze naprzemienne `memory.review.0/1`), czy są wpisy `long_term` bez zmiany od `retention_long_term_review_days` (90). Gdy są, a w ostatnich 90 dniach nie było powiadomienia: `NOTIFY too_events` → rdzeń publikuje `notify.created` (`kind=memory`) i zapisuje audyt `memory.review`. Nic nie jest usuwane. Łańcuch jest samoleczący: planista demona co dobę (i przy starcie) wywołuje `schedule_review`, który dodaje zadanie, gdy żadne nie czeka; błąd planowania (inny niż konflikt klucza) kończy zadanie ponowieniem, a nie cichym zgubieniem łańcucha. Klient: `GET /api/memory/review`, `POST /api/memory/{id}/confirm` (odnawia termin), `PUT`/`DELETE /api/memory/{id}`.
 
 ## 3. Głos (decyzja „Głos: STT/TTS Google Cloud przez rdzeń”)
 
@@ -55,7 +55,7 @@ Klucz (decyzja „istniejący klucz Google”): istniejący klucz Google (`api/g
 
 - Lista zleceń: `GET /api/work-orders` (odczyt `work-orders/*.json`), agenci sesji: `GET /api/agents?session=…`, start `POST /api/agents`, wiadomość `POST /api/agents/{session}/{number}/message`, stop `…/stop`, stan `GET /api/agents/{session}/{number}`.
 - Decyzje (decyzja „rozstrzyganie decyzji wyłącznie w sesji”, wersja 1): `GET /api/decisions` + powiadomienie `decisions.pending`; rozstrzyga Danaco Official w sesji — `POST /api/decisions/{id}/show-in-session` zwraca instrukcję „Pokaż w sesji” (bez rozstrzygania z aplikacji).
-- Adapter `BackgroundAgentsAdapter` importuje `agenci_w_tle.py` z `agents_module_dir` (domyślnie `danaco-config/danaco-mcp-programs-config`) i wywołuje `uruchom/wynik/wiadomosc/zatrzymaj/agenci_sesji`. Prawdziwe uruchomienie agenta wymaga sesji Code CLI konta, które ma wpis w `agenci.json`, i `DANACO_TOO_AGENTS_MODE=background`; bez tego rdzeń zwraca `E_AGENT_UNAVAILABLE`. Testy używają `MockAgentow`.
+- Adapter `BackgroundAgentsAdapter` importuje `agenci_w_tle.py` z `agents_module_dir` (domyślnie `danaco-config/danaco-mcp-programs-config`) i wywołuje `run/result/message/stop/agenci_sesji`. Prawdziwe uruchomienie agenta wymaga sesji Code CLI konta, które ma wpis w `agents.json`, i `DANACO_TOO_AGENTS_MODE=background`; bez tego rdzeń zwraca `E_AGENT_UNAVAILABLE`. Testy używają `MockAgents`.
 
 ## 5. Dziennik audytowy
 

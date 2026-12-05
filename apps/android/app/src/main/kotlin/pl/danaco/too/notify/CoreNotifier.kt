@@ -55,7 +55,7 @@ class CoreNotifier(private val context: Context) : SessionObserver {
                         PendingIntent.getActivity(
                             context,
                             43,
-                            AssistantActivity.intent(context, "powiadomienie-odpowiedzi"),
+                            AssistantActivity.intent(context, "notification-answers"),
                             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                         ),
                     ).build(),
@@ -66,7 +66,7 @@ class CoreNotifier(private val context: Context) : SessionObserver {
     /** „Odpowiedz” z polem tekstowym w powiadomieniu (RemoteInput) — wiadomość trafia do tej samej rozmowy. */
     private fun replyAction(conversationId: String): NotificationCompat.Action {
         val input = RemoteInput.Builder(NotificationAnswerReceiver.ANSWER_KEY)
-            .setLabel(Texts.t("powiadomienie.odpowiedzPodpowiedz"))
+            .setLabel(Texts.t("powiadomienie.answerHint"))
             .build()
         val intent = Intent(context, NotificationAnswerReceiver::class.java)
             .setAction(NotificationAnswerReceiver.ACTION_ANSWER)
@@ -126,8 +126,8 @@ class CoreNotifier(private val context: Context) : SessionObserver {
     }
 
     companion object {
-        const val CHANNEL_ANSWERS = "odpowiedzi"
-        const val CHANNEL_CORE = "z-rdzenia"
+        const val CHANNEL_ANSWERS = "answers"
+        const val CHANNEL_CORE = "from-core"
         const val ANSWER_ID = 2001
         private const val EVENT_ID_BASE = 3000
 

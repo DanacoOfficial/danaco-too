@@ -7,16 +7,16 @@ SPA w TypeScript bez frameworka (komponenty `too-*`, bundler Vite) oraz witryna 
 
 | Adres | Zawartość | Źródło |
 |---|---|---|
-| `/` | witryna produktu (strona główna: start, funkcje, platformy, bezpieczeństwo, pytania, stopka) | `site/` (komponenty `site/components/<nazwa>/`, punkty montowania `site/pages/`, arkusze `site/styles/`, zasoby `site/assets/` → `/site/`), budowa `tools/build-site.mjs` |
+| `/` | witryna produktu (strona główna: start, funkcje, platformy, bezpieczeństwo, pytania, stopka) | `site/` (komponenty `site/components/<name>/`, punkty montowania `site/pages/`, arkusze `site/styles/`, zasoby `site/assets/` → `/site/`), budowa `tools/build-site.mjs` |
 | `/app/` | aplikacja web (base `/app/`, trasy po `#`) | `src/`, `index.html`, `vite build` → `dist/app/` |
-| `/pobierz/`, `/polityka-prywatnosci/` | strony pobierania, instalacji, weryfikacji; polityka prywatności | `public/download/`, `site/pages/privacy-policy/` (katalogi źródłowe mają nazwy angielskie; budowa zapisuje je pod polskimi adresami według tabeli `ADRESY` w `tools/build-site.mjs`) |
+| `/download/`, `/policy-privacy/` | strony pobierania, instalacji, weryfikacji; polityka prywatności | `public/download/`, `site/pages/privacy-policy/` (katalogi źródłowe mają nazwy angielskie; budowa zapisuje je pod polskimi adresami według tabeli `ADDRESSES` w `tools/build-site.mjs`) |
 | `/fonts/`, `/logo/`, `/too-icons.svg`, `/icon.svg` | pliki publiczne wspólne dla witryny i aplikacji | `public/` (kopiowane przez budowę witryny; `publicDir: false` w Vite) |
 
-Stare adresy aplikacji `/#<ekran>` przekierowuje komponent `app-redirect` do `/app/#<ekran>`. Konfiguracja Caddy: `danaco-config`, `danaco-server-config/services/caddy/nexus/sites/danaco-too.caddy` (blok `handle /app/*` z zapasowym `/app/index.html`).
+Stare adresy aplikacji `/#<screen>` przekierowuje komponent `app-redirect` do `/app/#<screen>`. Konfiguracja Caddy: `danaco-config`, `danaco-server-config/services/caddy/nexus/sites/danaco-too.caddy` (blok `handle /app/*` z zapasowym `/app/index.html`).
 
 ## Pierwsze urządzenie
 
-Ekran parowania ma dwa tryby: **Pierwsze urządzenie** (domyślny dla przeglądarki bez tożsamości; adres `/app/#pierwsze-urzadzenie`) — kod rejestracji wydany na serwerze poleceniem `tools/registration-code.sh` z katalogu głównego repozytorium (uruchamia `python -m danaco_too.admin pair` w środowisku jednostki `danaco-too.service`), oraz **Kolejne urządzenie** (domyślny po odłączeniu; adres `/app/#kolejne-urzadzenie`) — kod parowania z Ustawień sparowanego urządzenia. Rdzeń przyjmuje oba kody tą samą trasą `POST /api/devices/registration`; przeglądarka dostaje poziom `browser`.
+Ekran parowania ma dwa tryby: **Pierwsze urządzenie** (domyślny dla przeglądarki bez tożsamości; adres `/app/#first-device`) — kod rejestracji wydany na serwerze poleceniem `tools/registration-code.sh` z katalogu głównego repozytorium (uruchamia `python -m danaco_too.admin pair` w środowisku jednostki `danaco-too.service`), oraz **Kolejne urządzenie** (domyślny po odłączeniu; adres `/app/#next-device`) — kod parowania z Ustawień sparowanego urządzenia. Rdzeń przyjmuje oba kody tą samą trasą `POST /api/devices/registration`; przeglądarka dostaje poziom `browser`.
 
 ## Wygląd
 
@@ -41,7 +41,7 @@ System projektowy Too (gałąź `design-too`, dawniej `design-nexus`): tokeny `-
 
 ## Teksty
 
-Wszystkie teksty widoczne dla użytkownika leżą w `src/text/pl.ts` (jedno źródło, typografia nakładana automatycznie: spacje niełamliwe po jednoliterowych wyrazach i przed jednostkami). Ten sam zestaw jest eksportowany do `contracts/schemas/text-pl.json` dla klientów Android, Windows i rozszerzenia (`node tools/export-texts.ts`; test `tests/text.test.ts` pilnuje zgodności pliku, typografii, słownictwa i długości etykiet). Błędy rdzenia są pokazywane według kodu z kontraktu (`TEKST.bledy.kody`): tytuł mówi, co się stało, opis — co zrobić; kod i komunikat serwera trafiają do rozwijanego bloku „Szczegóły” (`src/ui/text-html.ts`, styl `src/styles/text.css`).
+Wszystkie teksty widoczne dla użytkownika leżą w `src/text/pl.ts` (jedno źródło, typografia nakładana automatycznie: spacje niełamliwe po jednoliterowych wyrazach i przed jednostkami). Ten sam zestaw jest eksportowany do `contracts/schemas/text-pl.json` dla klientów Android, Windows i rozszerzenia (`node tools/export-texts.ts`; test `tests/text.test.ts` pilnuje zgodności pliku, typografii, słownictwa i długości etykiet). Błędy rdzenia są pokazywane według kodu z kontraktu (`TEXT.errors.codes`): tytuł mówi, co się stało, opis — co zrobić; kod i komunikat serwera trafiają do rozwijanego bloku „Szczegóły” (`src/ui/text-html.ts`, styl `src/styles/text.css`).
 
 ## Polecenia
 
@@ -66,12 +66,12 @@ Witryna produktu składa się z komponentów statycznych bez JavaScriptu i zdarz
 
 | Komponent | Zawartość |
 |---|---|
-| `app-redirect` | moduł bez widoku montowany na stronie głównej; aplikacja web działa pod `/app/` (trasy w części `#…` adresu), a stare odnośniki `/#rozmowa`, `/#ustawienia/dostepy` przekierowuje do `/app/#…` przez `location.replace`; kotwice sekcji witryny zostają na miejscu; ścieżki inne niż `/` obsługuje Caddy (`too.caddy`) |
+| `app-redirect` | moduł bez widoku montowany na stronie głównej; aplikacja web działa pod `/app/` (trasy w części `#…` adresu), a stare odnośniki `/#conversation`, `/#settings/accesses` przekierowuje do `/app/#…` przez `location.replace`; kotwice sekcji witryny zostają na miejscu; ścieżki inne niż `/` obsługuje Caddy (`too.caddy`) |
 | `page-header` | przyklejony pasek: sygnet i nazwa, nawigacja (Funkcje, Platformy, Bezpieczeństwo, Pytania, Pobierz, Instrukcje), przycisk „Otwórz Danaco Too” (`/app/`); `page-header.js` rozwija menu na ekranach do 960 px (`aria-expanded`, Escape zamyka) i oznacza bieżącą stronę `aria-current` |
-| `hero-section` | plakietka, hasło z gradientem zorzy, opis wartości, przyciski „Pobierz” (`/pobierz/index.html`) i „Otwórz w przeglądarce” (`/app/`), trzy fakty oraz scena: zrzut aplikacji web (Kontekst, `srcset` 720/1360, `fetchpriority="high"`) i zrzut telefonu (Pamięć) |
-| `features-section` | sekcja `#funkcje`: osiem kafli (asystent głosowy, pamięć, kontekst, decyzje do zatwierdzenia, wiadomości, dostępy i sejf, telefon w tle i z bocznego przycisku, komputer: zasobnik, panel z krawędzi, wtyczka przeglądarki); ikony ze wspólnego zestawu `/too-icons.svg` |
-| `platforms-section` | sekcja `#platformy`: karty Android, Windows, wtyczka przeglądarki i aplikacja web; zrzut WebP z `srcset` i `loading="lazy"`, opis wymagań, przycisk pobierania (kotwice kart na `/pobierz/index.html`, gdzie odnośniki do plików uzupełnia manifest wydania) i instrukcja instalacji |
-| `security-section` | sekcja `#bezpieczenstwo`: klucze urządzeń, szyfrowanie, audyt i podpisy wydań, z odnośnikiem do instrukcji weryfikacji plików |
-| `faq-section` | sekcja `#pytania`: sześć pytań (pierwsze logowanie, kolejne urządzenie, instalacja, zgoda na działania, zgubiony telefon, weryfikacja plików) na elementach `details` i `summary`; działa bez JavaScriptu i z klawiatury |
-| `legal-document` | treść i skład strony `/polityka-prywatnosci/index.html` (element `main` z artykułem) |
-| `page-footer` | stopka (`#kontakt`): marka, odnośniki produktu i pomocy, adres pomocy technicznej, polityka prywatności i dane rejestrowe Danaco Holding Group Sp. z o.o. |
+| `hero-section` | plakietka, hasło z gradientem zorzy, opis wartości, przyciski „Pobierz” (`/download/index.html`) i „Otwórz w przeglądarce” (`/app/`), trzy fakty oraz scena: zrzut aplikacji web (Kontekst, `srcset` 720/1360, `fetchpriority="high"`) i zrzut telefonu (Pamięć) |
+| `features-section` | sekcja `#features`: osiem kafli (asystent głosowy, pamięć, kontekst, decyzje do zatwierdzenia, wiadomości, dostępy i sejf, telefon w tle i z bocznego przycisku, komputer: zasobnik, panel z krawędzi, wtyczka przeglądarki); ikony ze wspólnego zestawu `/too-icons.svg` |
+| `platforms-section` | sekcja `#platforms`: karty Android, Windows, wtyczka przeglądarki i aplikacja web; zrzut WebP z `srcset` i `loading="lazy"`, opis wymagań, przycisk pobierania (kotwice kart na `/download/index.html`, gdzie odnośniki do plików uzupełnia manifest wydania) i instrukcja instalacji |
+| `security-section` | sekcja `#security`: klucze urządzeń, szyfrowanie, audyt i podpisy wydań, z odnośnikiem do instrukcji weryfikacji plików |
+| `faq-section` | sekcja `#questions`: sześć pytań (pierwsze logowanie, kolejne urządzenie, instalacja, zgoda na działania, zgubiony telefon, weryfikacja plików) na elementach `details` i `summary`; działa bez JavaScriptu i z klawiatury |
+| `legal-document` | treść i skład strony `/policy-privacy/index.html` (element `main` z artykułem) |
+| `page-footer` | stopka (`#contact`): marka, odnośniki produktu i pomocy, adres pomocy technicznej, polityka prywatności i dane rejestrowe Danaco Holding Group Sp. z o.o. |

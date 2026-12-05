@@ -35,14 +35,14 @@ mkdir "$DIRECTORY/sock"
   cat "$DIRECTORY/log.txt" >&2
   exit 4
 }
-cat >> "$DIRECTORY/data/postgresql.conf" << KONIEC
+cat >> "$DIRECTORY/data/postgresql.conf" << END
 listen_addresses = ''
 port = $PORT
 unix_socket_directories = '$DIRECTORY/sock'
 fsync = off
 extension_control_path = '$PGVECTOR/share:\$system'
 dynamic_library_path = '$PGVECTOR/lib:\$libdir'
-KONIEC
+END
 "$PG_BIN/pg_ctl" -D "$DIRECTORY/data" -l "$DIRECTORY/log.txt" -w start > /dev/null || {
   echo "test-cluster: klaster nie wystartował" >&2
   cat "$DIRECTORY/log.txt" >&2

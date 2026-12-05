@@ -37,7 +37,7 @@ ALLOWED_TARGETS: dict[str, frozenset[str]] = {
     "server_sudo": frozenset({"exec.server", "credential.check"}),
     "session_password": frozenset({"session.unlock", "credential.check"}),
 }
-FILE_MARKERS = ("{klucz_plik}", "{haslo_plik}", "{askpass}")
+FILE_MARKERS = ("{key_file}", "{password_file}", "{askpass}")
 LIMIT_OUTPUT = 4000
 MIN_SECRET_LENGTH_FOR_MASK = 4
 
@@ -169,8 +169,8 @@ class PrivilegeBroker:
         """Uruchamia proces z poświadczeniem.
 
         `argv` to lista albo funkcja (zakres dostępu) → (argv, env) — wtedy argumenty zależą od jawnego zakresu dostępu.
-        Znaczniki w argv i wartościach env: `{klucz_plik}` (klucz SSH, 0600), `{haslo_plik}` (hasło, 0600) i `{askpass}`
-        (skrypt SSH_ASKPASS 0700 czytający hasło z pliku obok). `stdin_pole` = pole payloadu podane na stdin (+ nowy wiersz).
+        Znaczniki w argv i wartościach env: `{key_file}` (klucz SSH, 0600), `{password_file}` (hasło, 0600) i `{askpass}`
+        (skrypt SSH_ASKPASS 0700 czytający hasło z pliku obok). `stdin_field` = pole payloadu podane na stdin (+ nowy wiersz).
         """
         credential = await self.issue(kind, name, target=target, actor=actor)
         if callable(argv):
@@ -184,14 +184,14 @@ class PrivilegeBroker:
             used = [z for z in FILE_MARKERS if any(z in element for element in [*argv, *(env or {}).values()])]
             if used:
                 directory = _temp_directory()
-                if "{klucz_plik}" in used:
-                    path = os.path.join(directory, "klucz")
+                if "{key_file}" in used:
+                    path = os.path.join(directory, "key")
                     _write_file_0600(path, str(payload["privateKey"]).encode())
-                    substitutions["{klucz_plik}"] = path
-                if "{haslo_plik}" in used or "{askpass}" in used:
-                    path = os.path.join(directory, "haslo")
+                    substitutions["{key_file}"] = path
+                if "{password_file}" in used or "{askpass}" in used:
+                    path = os.path.join(directory, "password")
                     _write_file_0600(path, str(payload["password"]).encode())
-                    substitutions["{haslo_plik}"] = path
+                    substitutions["{password_file}"] = path
                 if "{askpass}" in used:
                     script = os.path.join(directory, "askpass.sh")
                     _write_file_0600(script, b'#!/bin/sh\nexec cat "$(dirname "$0")/haslo"\n', 0o700)

@@ -7,10 +7,10 @@ import type { CoreClient } from '../core/client.ts';
 import type { Identity } from '../core/storage.ts';
 import type { ConversationState } from '../core/conversation.ts';
 
-export type ConnectionState = 'laczenie' | 'ok' | 'offline';
+export type ConnectionState = 'connecting' | 'ok' | 'offline';
 export type Transport = 'ws' | 'sse' | null;
 export type ScreenName =
-  | 'rozmowa' | 'historia' | 'kontekst' | 'decyzje' | 'wiadomosci' | 'pamiec' | 'dziennik' | 'aplikacje' | 'ustawienia' | 'wiecej';
+  | 'conversation' | 'history' | 'context' | 'decisions' | 'messages' | 'memory' | 'log' | 'apps' | 'settings' | 'more';
 
 export interface App {
   readonly client: CoreClient;
@@ -23,9 +23,9 @@ export interface App {
   coreVersion: string;
   firstDecision: { id: string; title: string } | null;
   recentConversations: ConversationInfo[];
-  /** Przejście do ekranu (zmienia hash adresu); `podsciezka` dla ustawień, np. „dostepy”. */
+  /** Przejście do ekranu (zmienia hash adresu); `subpath` dla ustawień, np. „dostepy”. */
   go(appScreen: ScreenName, subpath?: string): void;
-  toast(text: string, kind?: 'info' | 'blad'): void;
+  toast(text: string, kind?: 'info' | 'error'): void;
   /** Nasłuch kopert ze strumienia zdarzeń; zwraca funkcję wypisującą. */
   listen(fn: (envelope: Envelope) => void): () => void;
   /** Nasłuch zmiany stanu połączenia lub migawki. */

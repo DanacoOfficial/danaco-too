@@ -19,14 +19,14 @@ const option = (name, fallback) => args.find((a) => a.startsWith(`--${name}=`))?
 
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const e2e = flag('e2e');
-const core = option('rdzen', PRODUCTION_CORE).replace(/\/$/, '');
+const core = option('core', PRODUCTION_CORE).replace(/\/$/, '');
 if (!e2e && core !== PRODUCTION_CORE) throw new Error('Inny adres rdzenia dozwolony wyłącznie w kompilacji --e2e.');
 const base = join(root, e2e ? 'dist-e2e' : 'dist');
 const PACKAGE_LIMIT = 500 * 1024;
 
 const icons = readFileSync(join(root, 'src/appearance/icons.svg'), 'utf8')
   .replace(/<!--[\s\S]*?-->/g, '')
-  .replace('<svg xmlns="http://www.w3.org/2000/svg">', '<svg xmlns="http://www.w3.org/2000/svg" class="zestaw-ikon" aria-hidden="true" focusable="false">')
+  .replace('<svg xmlns="http://www.w3.org/2000/svg">', '<svg xmlns="http://www.w3.org/2000/svg" class="set-icons" aria-hidden="true" focusable="false">')
   .trim();
 
 rmSync(base, { recursive: true, force: true });
@@ -60,7 +60,7 @@ for (const target of ['chromium', 'firefox']) {
   for (const size of [16, 32, 48, 128]) cpSync(join(root, '../../design/brand/icons', `too-icon-${size}.png`), join(output, 'icons', `icon-${size}.png`));
   writeFileSync(join(output, 'manifest.json'), JSON.stringify(buildManifest(target, { version: pkg.version, core, e2e }), null, 2) + '\n');
 
-  if (flag('pakuj') && !e2e) {
+  if (flag('pack') && !e2e) {
     const packageDirectory = join(root, 'out');
     mkdirSync(packageDirectory, { recursive: true });
     const bundle = join(packageDirectory, `danaco-too-${target}-${pkg.version}.zip`);

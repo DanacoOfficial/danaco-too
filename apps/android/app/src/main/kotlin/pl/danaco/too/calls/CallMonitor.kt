@@ -105,6 +105,6 @@ class CallMonitor(
             }
         }
         // Bez dostępu do dziennika: zdarzenie bez numeru.
-        if (!reader.canRead()) onMissed(MissedCallRecord("nieznany", null, clock()))
+        if (!reader.canRead()) onMissed(MissedCallRecord("unknown", null, clock()))
     }
 }

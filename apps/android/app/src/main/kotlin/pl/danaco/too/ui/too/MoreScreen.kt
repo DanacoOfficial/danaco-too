@@ -43,7 +43,7 @@ import pl.danaco.too.ui.theme.LocalTooColors
 /** Cele z ekranu „Więcej”. */
 enum class MoreTarget { Access, History, PhoneSettings, Car, Sms, Log, Notifications, Security, Assistant }
 
-/** Więcej (jak `ekran-wiecej.ts` + Ustawienia → Urządzenia): dostępy, historia, urządzenie, funkcje telefonu. */
+/** Więcej (jak `screen-more.ts` + Ustawienia → Urządzenia): dostępy, historia, urządzenie, funkcje telefonu. */
 @Composable
 fun MoreScreen(session: TooSession, onOpen: (MoreTarget) -> Unit) {
     val c = LocalTooColors.current
@@ -52,39 +52,39 @@ fun MoreScreen(session: TooSession, onOpen: (MoreTarget) -> Unit) {
     val link by session.link.collectAsStateWithLifecycle()
     var confirmForget by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).testTag("ekran_wiecej")) {
+    Column(Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).testTag("screen_more")) {
         ScreenHeader("Więcej") { LinkBadge(link) }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Card {
                 Overline("Asystent")
-                Entry("Dostępy", "Sejf poświadczeń: poczta, komputer, serwery, sesje", "wiecej_dostepy") { onOpen(MoreTarget.Access) }
+                Entry("Dostępy", "Sejf poświadczeń: poczta, komputer, serwery, sesje", "more_accesses") { onOpen(MoreTarget.Access) }
                 HorizontalDivider(color = c.line)
-                Entry("Historia rozmów", "Wszystkie rozmowy z Too", "wiecej_historia") { onOpen(MoreTarget.History) }
+                Entry("Historia rozmów", "Wszystkie rozmowy z Too", "more_history") { onOpen(MoreTarget.History) }
             }
             Card {
                 Overline("Telefon")
-                Entry(Texts.t("ustawienia.tytul"), Texts.t("ustawienia.wpis"), "wiecej_asystent") { onOpen(MoreTarget.Assistant) }
+                Entry(Texts.t("ustawienia.tytul"), Texts.t("ustawienia.wpis"), "more_assistant") { onOpen(MoreTarget.Assistant) }
                 HorizontalDivider(color = c.line)
-                Entry("Tryb w samochodzie", "Głos i duże przyciski", "wiecej_samochod") { onOpen(MoreTarget.Car) }
+                Entry("Tryb w samochodzie", "Głos i duże przyciski", "more_car") { onOpen(MoreTarget.Car) }
                 HorizontalDivider(color = c.line)
-                Entry("Kolejka SMS", "Projekty odpowiedzi do zatwierdzenia", "wiecej_sms") { onOpen(MoreTarget.Sms) }
+                Entry("Kolejka SMS", "Projekty odpowiedzi do zatwierdzenia", "more_sms") { onOpen(MoreTarget.Sms) }
                 HorizontalDivider(color = c.line)
-                Entry("Powiadomienia i cisza", "Kanały, godziny ciszy, połączenie w tle", "wiecej_powiadomienia") { onOpen(MoreTarget.Notifications) }
+                Entry("Powiadomienia i cisza", "Kanały, godziny ciszy, połączenie w tle", "more_notifications") { onOpen(MoreTarget.Notifications) }
                 HorizontalDivider(color = c.line)
-                Entry("Dziennik działań telefonu", "Co telefon zrobił w Twoim imieniu", "wiecej_dziennik") { onOpen(MoreTarget.Log) }
+                Entry("Dziennik działań telefonu", "Co telefon zrobił w Twoim imieniu", "more_log") { onOpen(MoreTarget.Log) }
                 HorizontalDivider(color = c.line)
-                Entry("Bezpieczeństwo", "Klucz urządzenia, biometria", "wiecej_bezpieczenstwo") { onOpen(MoreTarget.Security) }
+                Entry("Bezpieczeństwo", "Klucz urządzenia, biometria", "more_security") { onOpen(MoreTarget.Security) }
                 HorizontalDivider(color = c.line)
-                Entry("Autonomia i ustawienia telefonu", "Poziom autonomii odpowiedzi", "wiecej_ustawienia") { onOpen(MoreTarget.PhoneSettings) }
+                Entry("Autonomia i ustawienia telefonu", "Poziom autonomii odpowiedzi", "more_settings") { onOpen(MoreTarget.PhoneSettings) }
             }
-            Card(Modifier.testTag("karta_urzadzenia")) {
+            Card(Modifier.testTag("card_devices")) {
                 Overline("To urządzenie")
                 device?.let { d ->
                     Text(d.name, style = MaterialTheme.typography.titleMedium, color = c.text)
                     Text("Poziom: ${d.level} · identyfikator ${d.deviceId.take(8)}", color = c.tekst2, fontSize = 13.sp)
                     Text("Rdzeń: ${d.coreUrl}${if (version.isNotEmpty()) " (wersja $version)" else ""}", color = c.tekst3, fontSize = 12.sp)
                 }
-                TextButton(onClick = { confirmForget = true }, modifier = Modifier.testTag("przycisk_wyloguj")) { Text("Wyloguj i zapomnij urządzenie", color = c.error) }
+                TextButton(onClick = { confirmForget = true }, modifier = Modifier.testTag("button_logout")) { Text("Wyloguj i zapomnij urządzenie", color = c.error) }
             }
             Text(
                 "Wyglądem Too steruje plik tokenów (ui/theme/TooTokens.kt) — ten sam zestaw co w kliencie web.",
@@ -120,7 +120,7 @@ private fun Entry(title: String, subtitle: String, tag: String, onClick: () -> U
     }
 }
 
-/** Historia rozmów (`ekran-historia.ts`): lista z rdzenia, otwarcie rozmowy. */
+/** Historia rozmów (`screen-history.ts`): lista z rdzenia, otwarcie rozmowy. */
 @Composable
 fun HistoryScreen(session: TooSession, onBack: () -> Unit, onOpened: () -> Unit) {
     val c = LocalTooColors.current
@@ -135,7 +135,7 @@ fun HistoryScreen(session: TooSession, onBack: () -> Unit, onOpened: () -> Unit)
             error = e.message
         }
     }
-    Column(Modifier.fillMaxSize().background(c.background).testTag("ekran_historia")) {
+    Column(Modifier.fillMaxSize().background(c.background).testTag("screen_history")) {
         Row(Modifier.padding(start = 4.dp, top = 8.dp)) { TextButton(onClick = onBack) { Text("← Wróć") } }
         ScreenHeader("Historia rozmów") {
             TextButton(onClick = { session.newConversation(); onOpened() }) { Text("Nowa") }

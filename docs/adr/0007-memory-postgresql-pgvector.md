@@ -11,7 +11,7 @@ Pamięć osobista rzędu 10⁵–10⁶ wpisów, transakcje z rejestrem, kolejką
 
 ## Decyzja
 
-PostgreSQL 18 + pgvector, osobny klaster, rola aplikacji tylko przez gniazdo (wzorzec `danaco-lex-baza`). Tabela `memory_items` (`kind`, `source`, `confidence`, `retention_class`, `embedding_model`, `embedding vector`, `deleted_at`); twarde usunięcie na polecenie z wpisem w dzienniku. Osadzenia lokalnie na CPU serwera (kandydat: polskie osadzenia i `bge-m3`). Zapas: Qdrant z własną kolekcją i kluczem JWT.
+PostgreSQL 18 + pgvector, osobny klaster, rola aplikacji tylko przez gniazdo (wzorzec `danaco-lex-database`). Tabela `memory_items` (`kind`, `source`, `confidence`, `retention_class`, `embedding_model`, `embedding vector`, `deleted_at`); twarde usunięcie na polecenie z wpisem w dzienniku. Osadzenia lokalnie na CPU serwera (kandydat: polskie osadzenia i `bge-m3`). Zapas: Qdrant z własną kolekcją i kluczem JWT.
 
 ## Skutki
 

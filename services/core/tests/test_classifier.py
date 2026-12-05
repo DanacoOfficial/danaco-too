@@ -88,11 +88,11 @@ class TestModel(unittest.IsolatedAsyncioTestCase):
             w = await classify(item, SETTINGS, ModelRzucajacy(ModelPolicyError("sesja ma narzędzia: TAJNA-TRESC")))
         self.assertEqual((w.label, w.category, w.by), (without_model.label, without_model.category, "rules"))
         self.assertIn("model: naruszenie zasad", w.reasons)
-        self.assertNotIn("TAJNA-TRESC", "\n".join(log.output), "w dzienniku nie ma treści ani komunikatu wyjątku")
+        self.assertNotIn("SECRET-CONTENT", "\n".join(log.output), "w dzienniku nie ma treści ani komunikatu wyjątku")
 
     async def test_unavailable_model_gives_rules_result(self) -> None:
         item = mail("szef@firma.test", "Projekt Danaco", "Wdrożenie")
-        w = await classify(item, SETTINGS, ModelRzucajacy(ModelUnavailable("brak")))
+        w = await classify(item, SETTINGS, ModelRzucajacy(ModelUnavailable("none")))
         self.assertEqual((w.category, w.by), ("work_admin", "rules"))
         self.assertIn("model niedostępny", w.reasons)
 
@@ -117,7 +117,7 @@ class TestModel(unittest.IsolatedAsyncioTestCase):
 
     async def test_invalid_model_output_is_ignored(self) -> None:
         item = mail("szef@firma.test", "Projekt Danaco", "Wdrożenie")
-        for invalid in ({"label": "x", "category": "y", "confidence": 3}, {"label": "info"}, "tekst", None):
+        for invalid in ({"label": "x", "category": "y", "confidence": 3}, {"label": "info"}, "text", None):
             w = await classify(item, SETTINGS, ModelFixed(invalid))
             self.assertEqual(w.category, "work_admin", invalid)
 

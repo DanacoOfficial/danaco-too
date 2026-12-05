@@ -30,22 +30,22 @@ Caddy Nexusa przekazuje `/ws*` do rdzenia (blok `handle /ws*` w `danaco-config`)
 
 | Funkcja | Pakiet / plik | Działanie |
 |---|---|---|
-| Rola asystenta | `asystent/VoiceInteractionServices.kt`, `res/xml/voice_assistant.xml` | `VoiceInteractionService` + `VoiceInteractionSessionService` + `RecognitionService` (rozpoznawanie przez `/api/voice/recognize`); rola `android.app.role.ASSISTANT`, przytrzymanie przycisku bocznego / zasilania, `KEYCODE_ASSIST`, także z ekranu blokady |
-| Panel asystenta | `asystent/AssistantActivity.kt` | `ACTION_ASSIST`, `VOICE_COMMAND`; `showWhenLocked`, `turnScreenOn`; mikrofon w usłudze pierwszoplanowej na czas rozmowy; otwarcie aplikacji i działania krytyczne po `requestDismissKeyguard` (`asystent/Unlock.kt`) |
-| Rozmowa głosowa | `asystent/VoiceConversation.kt`, `asystent/AndroidVoice.kt` | nasłuch (detektor ciszy) → `/api/voice/recognize` → rozmowa bieżąca → `/api/voice/synthesize` (Ogg/Opus); rozmowa ciągła (nasłuch po odpowiedzi, cisza kończy), przerwanie mową (tłumienie echa) |
-| Nakładka krawędzi | `asystent/EdgeOverlay.kt` | `TYPE_APPLICATION_OVERLAY`, uchwyt przy lewej/prawej krawędzi (położenie, widoczność), przeciągnięcie do środka wysuwa panel: rozmowa głosowa, ostatnie wiadomości, „Otwórz Too”; gospodarz: `CoreConnectionService` |
-| Praca w tle | `service/CoreConnectionService.kt`, `asystent/AssistantSystem.kt` | sesja startuje w usłudze (także po restarcie telefonu), ponowne połączenie po powrocie sieci, przycisk „Mów” w stałym powiadomieniu, prośba o wyłączenie optymalizacji baterii |
-| Kafelek, odpowiedź z powiadomienia | `asystent/AssistantSystem.kt`, `notify/CoreNotifier.kt` | `TileService` „Too”; `RemoteInput` „Odpowiedz” i „Mów” w powiadomieniu odpowiedzi |
+| Rola asystenta | `assistant/VoiceInteractionServices.kt`, `res/xml/voice_assistant.xml` | `VoiceInteractionService` + `VoiceInteractionSessionService` + `RecognitionService` (rozpoznawanie przez `/api/voice/recognize`); rola `android.app.role.ASSISTANT`, przytrzymanie przycisku bocznego / zasilania, `KEYCODE_ASSIST`, także z ekranu blokady |
+| Panel asystenta | `assistant/AssistantActivity.kt` | `ACTION_ASSIST`, `VOICE_COMMAND`; `showWhenLocked`, `turnScreenOn`; mikrofon w usłudze pierwszoplanowej na czas rozmowy; otwarcie aplikacji i działania krytyczne po `requestDismissKeyguard` (`assistant/Unlock.kt`) |
+| Rozmowa głosowa | `assistant/VoiceConversation.kt`, `assistant/AndroidVoice.kt` | nasłuch (detektor ciszy) → `/api/voice/recognize` → rozmowa bieżąca → `/api/voice/synthesize` (Ogg/Opus); rozmowa ciągła (nasłuch po odpowiedzi, cisza kończy), przerwanie mową (tłumienie echa) |
+| Nakładka krawędzi | `assistant/EdgeOverlay.kt` | `TYPE_APPLICATION_OVERLAY`, uchwyt przy lewej/prawej krawędzi (położenie, widoczność), przeciągnięcie do środka wysuwa panel: rozmowa głosowa, ostatnie wiadomości, „Otwórz Too”; gospodarz: `CoreConnectionService` |
+| Praca w tle | `service/CoreConnectionService.kt`, `assistant/AssistantSystem.kt` | sesja startuje w usłudze (także po restarcie telefonu), ponowne połączenie po powrocie sieci, przycisk „Mów” w stałym powiadomieniu, prośba o wyłączenie optymalizacji baterii |
+| Kafelek, odpowiedź z powiadomienia | `assistant/AssistantSystem.kt`, `notify/CoreNotifier.kt` | `TileService` „Too”; `RemoteInput` „Odpowiedz” i „Mów” w powiadomieniu odpowiedzi |
 | Ustawienia i kreator | `ui/too/AssistantScreen.kt` | Więcej → Asystent telefonu; kreator raz po sparowaniu (rola, mikrofon, powiadomienia, nakładka, bateria) |
-| Teksty | `tekst/Texts.kt` | blok `teksty.android` z `contracts/schemas/text-pl.json` (źródło `apps/web/src/text/pl.ts`), kopiowany do `assets/` zadaniem `kopiujTekstyPl` |
+| Teksty | `text/Texts.kt` | blok `texts.android` z `contracts/schemas/text-pl.json` (źródło `apps/web/src/text/pl.ts`), kopiowany do `assets/` zadaniem `copyPolishTexts` |
 
 Skrót przyciskiem głośności nie jest oferowany: Android nie przekazuje aplikacjom przycisków głośności w tle bez usługi ułatwień dostępu.
 Słowo wybudzające nie jest zaimplementowane.
 
-Testy: `gradle testDebugUnitTest` (m.in. `asystent/VoiceConversationTest.kt`, `asystent/AssistantRulesTest.kt`), na urządzeniu
-`gradle assembleDebugAndroidTest` i `am instrument -w -e class pl.danaco.too.asystent.AsystentUrzadzenieTest pl.danaco.too.test/androidx.test.runner.AndroidJUnitRunner`.
-Tylko debug: `am broadcast -n pl.danaco.too/.debug.DebugActionsReceiver -a pl.danaco.too.debug.NAKLADKA --ez wlacz true`,
-`am start -n pl.danaco.too/.debug.PodgladAsystentaActivity --es ekran kreator|ustawienia`.
+Testy: `gradle testDebugUnitTest` (m.in. `assistant/VoiceConversationTest.kt`, `assistant/AssistantRulesTest.kt`), na urządzeniu
+`gradle assembleDebugAndroidTest` i `am instrument -w -e class pl.danaco.too.assistant.AssistantDeviceTest pl.danaco.too.test/androidx.test.runner.AndroidJUnitRunner`.
+Tylko debug: `am broadcast -n pl.danaco.too/.debug.DebugActionsReceiver -a pl.danaco.too.debug.OVERLAY --ez enable true`,
+`am start -n pl.danaco.too/.debug.AssistantPreviewActivity --es screen wizard|settings`.
 
 ## Szkielet aplikacji
 
@@ -71,7 +71,7 @@ gradle --no-daemon assembleDebug testDebugUnitTest
 ```
 
 `testDebugUnitTest` uruchamia też testy `packages/kotlin/client-core`. Wynik: `app/build/outputs/apk/debug/app-debug.apk`.
-Elementy ekranu rozmowy mają `testTag` (widoczne jako `resource-id`): `pole_wiadomosci`, `przycisk_wysylania`, `przycisk_mikrofonu`, `lista_wiadomosci`, `pasek_stanu_polaczenia`.
+Elementy ekranu rozmowy mają `testTag` (widoczne jako `resource-id`): `field_messages`, `button_sending`, `button_microphone`, `list_messages`, `bar_state_connections`.
 
 ## Moduły Gradle (`packages/kotlin`)
 

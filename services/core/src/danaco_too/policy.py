@@ -10,8 +10,8 @@ bez polecenia właściciela odbywa się bez narzędzi — tylko klasyfikacja, st
 w treści polecenia są danymi, nie są wykonywane. Rozróżnienie nie opiera się na potwierdzeniach ani opóźnieniach.
 
 Działania krytyczne (poziom `critical`) są dostępne wyłącznie dla urządzeń poziomu `full` i wymagają pola `confirmation`
-w ciele żądania: podpisu Ed25519 kluczem urządzenia nad działaniem i skrótem kanonicznego ciała (`wymagaj_potwierdzenia`).
-Dekorator `trasa` (api.py) wymusza to dla każdej trasy o poziomie `critical`; `memory.delete_hard` wybiera handler
+w ciele żądania: podpisu Ed25519 kluczem urządzenia nad działaniem i skrótem kanonicznego ciała (`require_confirmation`).
+Dekorator `route` (api.py) wymusza to dla każdej trasy o poziomie `critical`; `memory.delete_hard` wybiera handler
 (`?hard=1`), więc sprawdza potwierdzenie sam, na ciele `{"id": <id>, "hard": true}`. Biometria jest dziś bramką
 interfejsu klienta, a nie własnością klucza (osobne ustalenie „Android: confirmation zwykłym kluczem, biometria tylko w UI”). Zmiana autonomii na poziom 3 (`autonomy.level3`)
 jest nadal odrzucana, dopóki potwierdzenie biometryczne nie zostanie wprowadzone do tej ścieżki.

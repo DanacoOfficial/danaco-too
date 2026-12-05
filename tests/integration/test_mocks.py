@@ -53,7 +53,7 @@ class TestMockModel(unittest.TestCase):
     def _run(self, scenario: str) -> list[dict]:
         result = subprocess.run(
             [sys.executable, str(STUB_DIRECTORY / "mock_model.py"), "--name", scenario],
-            input="pytanie",
+            input="question",
             capture_output=True,
             text=True,
             timeout=20,
@@ -62,7 +62,7 @@ class TestMockModel(unittest.TestCase):
         return [json.loads(w) for w in result.stdout.splitlines()]
 
     def test_greeting_is_json_stream_without_tools(self) -> None:
-        events = self._run("powitanie")
+        events = self._run("welcome")
         self.assertEqual(events[0]["type"], "system")
         self.assertEqual(events[0]["tools"], [])
         self.assertEqual(events[-1]["type"], "result")

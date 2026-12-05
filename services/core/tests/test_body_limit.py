@@ -31,7 +31,7 @@ def build_sample_app(events: list[str]) -> "Starlette":
 
     async def route(request: Request) -> JSONResponse:
         await request.body()
-        events.append("uwierzytelnienie")
+        events.append("authentication")
         return JSONResponse({"ok": True})
 
     return Starlette(
@@ -56,7 +56,7 @@ class TestHeaderContentLength(unittest.TestCase):
     def test_body_within_limit_passes(self) -> None:
         answer = self.client.post("/api/queue", content=b"x" * LIMIT_BODY_B)
         self.assertEqual(answer.status_code, 200)
-        self.assertEqual(self.events, ["uwierzytelnienie"])
+        self.assertEqual(self.events, ["authentication"])
 
     def test_speech_recordings_have_higher_limit(self) -> None:
         three_mb = b"x" * 3_000_000
@@ -65,7 +65,7 @@ class TestHeaderContentLength(unittest.TestCase):
         too_big = self.client.post("/api/voice/recognize", content=b"x" * (LIMIT_VOICE_B + 1))
         self.assertEqual((too_big.status_code, too_big.json()["code"]), (400, "E_BAD_REQUEST"))
         self.assertIn("10 MB", too_big.json()["message"])
-        self.assertEqual(self.events, ["uwierzytelnienie"])  # tylko nagranie 3 MB; reszta odrzucona przed handlerem
+        self.assertEqual(self.events, ["authentication"])  # tylko nagranie 3 MB; reszta odrzucona przed handlerem
 
     def test_full_app_rejects_before_authentication_and_voice_limit_comes_from_config(self) -> None:
         client = TestClient(create_app(load_config({"DANACO_TOO_SPEECH_MAX_AUDIO_BYTES": "3000000"})))
@@ -122,7 +122,7 @@ class TestStreamWithoutHeader(unittest.TestCase):
         events: list[str] = []
         sent, _ = self.call("/api/queue", [b"x" * 1_000_000, b"y" * 1_000_000], events)
         self.assertEqual(sent[0]["status"], 200)
-        self.assertEqual(events, ["uwierzytelnienie"])
+        self.assertEqual(events, ["authentication"])
 
     def test_recording_stream_has_voice_limit(self) -> None:
         events: list[str] = []

@@ -20,13 +20,13 @@ import { initials } from '../src/ui/html.ts';
 test('formularz dostępu: poczta składa secret {password, user?} i wymaga hasła', () => {
   assert.deepEqual(buildBody('mail_app_password', { name: 'dnaharnowicz', password: 'x', user: ' ' }).body, { kind: 'mail_app_password', name: 'dnaharnowicz', secret: { password: 'x' } });
   assert.deepEqual(buildBody('mail_app_password', { name: 'dnaharnowicz', password: '' }).missing, ['hasło']);
-  assert.equal(buildBody('mail_app_password', { name: 'a', password: 'x', user: 'konto' }).body?.secret['user'], 'konto');
+  assert.equal(buildBody('mail_app_password', { name: 'a', password: 'x', user: 'account' }).body?.secret['user'], 'account');
 });
 
 test('formularz dostępu: komputer — port domyślny 22, dokładnie jedno z klucz/hasło', () => {
-  const key = buildBody('computer_tunnel', { name: 'biuro', password: '', host: '10.0.0.5', user: 'admin', port: '', authentication: 'key', privateKey: 'KLUCZ' });
-  assert.deepEqual(key.body?.secret, { host: '10.0.0.5', user: 'admin', port: 22, privateKey: 'KLUCZ' });
-  const password = buildBody('computer_tunnel', { name: 'biuro', password: 'h', host: '10.0.0.5', user: 'admin', port: '2222', authentication: 'password' });
+  const key = buildBody('computer_tunnel', { name: 'office', password: '', host: '10.0.0.5', user: 'admin', port: '', authentication: 'key', privateKey: 'KLUCZ' });
+  assert.deepEqual(key.body?.secret, { host: '10.0.0.5', user: 'admin', port: 22, privateKey: 'KEY' });
+  const password = buildBody('computer_tunnel', { name: 'office', password: 'h', host: '10.0.0.5', user: 'admin', port: '2222', authentication: 'password' });
   assert.deepEqual(password.body?.secret, { host: '10.0.0.5', user: 'admin', port: 2222, password: 'h' });
   assert.deepEqual(buildBody('computer_tunnel', { name: '', password: '', host: '', user: '', authentication: 'key', privateKey: '' }).missing, ['nazwa', 'adres', 'użytkownik', 'klucz']);
   assert.ok(buildBody('computer_tunnel', { name: 'x', password: '', host: 'h', user: 'u', port: '70000', authentication: 'key', privateKey: 'k' }).missing.includes('port'));
@@ -34,7 +34,7 @@ test('formularz dostępu: komputer — port domyślny 22, dokładnie jedno z klu
 
 test('formularz dostępu: serwer sudo ma server = nazwa i opcjonalny alias SSH; sesja — samo hasło', () => {
   assert.deepEqual(buildBody('server_sudo', { name: 'danaco-nexus', password: 'p', alias: 'nexus' }).body?.secret, { password: 'p', server: 'danaco-nexus', sshTarget: 'nexus' });
-  assert.deepEqual(buildBody('session_password', { name: 'sesja-1', password: 'p' }).body, { kind: 'session_password', name: 'sesja-1', secret: { password: 'p' } });
+  assert.deepEqual(buildBody('session_password', { name: 'session-1', password: 'p' }).body, { kind: 'session_password', name: 'session-1', secret: { password: 'p' } });
 });
 
 test('komunikaty sprawdzenia dostępu zgodne z tabelą docs/architecture/access-vault.md', () => {
@@ -55,8 +55,8 @@ test('komunikaty sprawdzenia dostępu zgodne z tabelą docs/architecture/access-
 test('jawny zakres dostępu bez sekretów', () => {
   const base = { id: '1', state: 'active', createdAt: 't' } as const;
   assert.equal(scopeDescription({ ...base, kind: 'mail_app_password', name: 'dnaharnowicz', scope: { mailbox: 'dnaharnowicz' } }), 'dnaharnowicz');
-  assert.equal(scopeDescription({ ...base, kind: 'computer_tunnel', name: 'biuro', scope: { host: 'h', user: 'admin', port: 22, auth: 'key' } }), 'admin@h · klucz SSH');
-  assert.equal(scopeDescription({ ...base, kind: 'computer_tunnel', name: 'biuro', scope: { host: 'h', user: 'a', port: 2222, auth: 'password' } }), 'a@h:2222 · hasło');
+  assert.equal(scopeDescription({ ...base, kind: 'computer_tunnel', name: 'office', scope: { host: 'h', user: 'admin', port: 22, auth: 'key' } }), 'admin@h · klucz SSH');
+  assert.equal(scopeDescription({ ...base, kind: 'computer_tunnel', name: 'office', scope: { host: 'h', user: 'a', port: 2222, auth: 'password' } }), 'a@h:2222 · hasło');
   assert.equal(scopeDescription({ ...base, kind: 'server_sudo', name: 'danaco-nexus', scope: { server: 'danaco-nexus', sshTarget: 'nexus' } }), 'danaco-nexus · nexus');
 });
 
@@ -67,8 +67,8 @@ const ENTRIES: AuditEntry[] = [
 ];
 
 test('dziennik: filtry „Do cofnięcia” i „Błędy”, nazwy czynności i eksport CSV', () => {
-  assert.deepEqual(filterItems(ENTRIES, 'cofniecie').map((w) => w.id), [3]);
-  assert.deepEqual(filterItems(ENTRIES, 'bledy').map((w) => w.id), [2]);
+  assert.deepEqual(filterItems(ENTRIES, 'undo').map((w) => w.id), [3]);
+  assert.deepEqual(filterItems(ENTRIES, 'errors').map((w) => w.id), [2]);
   assert.equal(filterItems(ENTRIES, 'wszystko').length, 3);
   assert.equal(isError(ENTRIES[1]!), true);
   assert.equal(activityDescription('memory.delete').description, 'Usunięcie wpisu pamięci');
@@ -116,10 +116,10 @@ test('kontekst: terminy, nieprzeczytane i jedno zdanie podsumowania', () => {
 
 test('wiadomości: poziom autonomii kategorii (z blokadą) i wykrycie polecenia w treści', () => {
   const autonomy: AutonomyList = { defaultLevel: 1, items: [
-    { category: 'praca', level: 2, lockedMaxLevel: 2, description: '' }, { category: 'finanse', level: 2, lockedMaxLevel: 0, description: '' }] };
-  assert.equal(categoryLevel(autonomy, 'praca'), 2);
+    { category: 'work', level: 2, lockedMaxLevel: 2, description: '' }, { category: 'finanse', level: 2, lockedMaxLevel: 0, description: '' }] };
+  assert.equal(categoryLevel(autonomy, 'work'), 2);
   assert.equal(categoryLevel(autonomy, 'finanse'), 0);
-  assert.equal(categoryLevel(autonomy, 'inna'), 1);
+  assert.equal(categoryLevel(autonomy, 'other'), 1);
   assert.equal(categoryLevel(null, 'x'), 1);
   const m = (reasons: string[]): MailMessageInfo => ({ id: 1, account: 'a', sender: 's', subject: 't', receivedAt: 't', unread: true, label: 'noise', category: 'c', confidence: 1, reasons });
   assert.equal(hasCommandInContent(m(['wyjście modelu odrzucone: injection_suspected'])), true);
@@ -127,12 +127,12 @@ test('wiadomości: poziom autonomii kategorii (z blokadą) i wykrycie polecenia 
 });
 
 test('trasy hash i inicjały', () => {
-  assert.deepEqual(splitHash('#/ustawienia/dostepy'), { appScreen: 'ustawienia', subpath: 'dostepy' });
-  assert.deepEqual(splitHash('#/pamiec'), { appScreen: 'pamiec', subpath: '' });
-  assert.deepEqual(splitHash('#/nieznany'), { appScreen: 'rozmowa', subpath: '' });
+  assert.deepEqual(splitHash('#/settings/accesses'), { appScreen: 'settings', subpath: 'accesses' });
+  assert.deepEqual(splitHash('#/memory'), { appScreen: 'memory', subpath: '' });
+  assert.deepEqual(splitHash('#/unknown'), { appScreen: 'conversation', subpath: '' });
   assert.deepEqual(splitHash(''), { appScreen: 'rozmowa', subpath: '' });
-  assert.equal(groupFromSubpath('dostepy'), 'dostepy');
-  assert.equal(groupFromSubpath('cokolwiek'), 'wyglad');
+  assert.equal(groupFromSubpath('accesses'), 'accesses');
+  assert.equal(groupFromSubpath('anything'), 'appearance');
   assert.equal(initials('Kancelaria Orzeł i Wspólnicy'), 'KO');
   assert.equal(initials('serwis@example.pl'), 'SE');
 });
@@ -157,8 +157,8 @@ test('wiadomości: starsza odpowiedź (wyścig filtrów) nie nadpisuje nowszej',
     if (!g.current(mine)) return;
     result = filter;
   }
-  await Promise.all([load('wszystkie', 30), load('pilne', 5)]);
-  assert.equal(result, 'pilne');
+  await Promise.all([load('all', 30), load('urgent', 5)]);
+  assert.equal(result, 'urgent');
 });
 
 test('wiadomości: przycisk zablokowany do końca żądania, drugie kliknięcie pominięte', async () => {
@@ -168,7 +168,7 @@ test('wiadomości: przycisk zablokowany do końca żądania, drugie kliknięcie 
   const task = (): Promise<void> => new Promise((r) => { end = r; });
   const first = executeQueueTask(inProgress, 7, task, () => states.push(inProgress.has(7)));
   assert.equal(inProgress.has(7), true, 'w trakcie żądania zadanie jest zajęte (przyciski disabled + aria-busy)');
-  assert.deepEqual(await executeQueueTask(inProgress, 7, async () => { throw new Error('nie wolno'); }, () => undefined), { result: 'pominieto' });
+  assert.deepEqual(await executeQueueTask(inProgress, 7, async () => { throw new Error('nie wolno'); }, () => undefined), { result: 'skipped' });
   end();
   assert.deepEqual(await first, { result: 'ok' });
   assert.equal(inProgress.has(7), false);
@@ -178,9 +178,9 @@ test('wiadomości: przycisk zablokowany do końca żądania, drugie kliknięcie 
 test('wiadomości: E_CONFLICT to odświeżenie listy, a nie błąd; inne błędy są zgłaszane', async () => {
   const inProgress = new Set<number>();
   const conflict = await executeQueueTask(inProgress, 1, async () => { throw new CoreError('E_CONFLICT', 'już rozstrzygnięte', 409); }, () => undefined);
-  assert.deepEqual(conflict, { result: 'konflikt' });
+  assert.deepEqual(conflict, { result: 'conflict' });
   const other = await executeQueueTask(inProgress, 1, async () => { throw new CoreError('E_FORBIDDEN', undefined, 403); }, () => undefined);
-  assert.equal(other.result, 'blad');
+  assert.equal(other.result, 'error');
   assert.equal(inProgress.size, 0, 'po błędzie przycisk wraca do działania');
 });
 
@@ -197,7 +197,7 @@ class Node implements BubbleNode {
     (next as Node).parentNode = this.parentNode;
   }
   querySelector(selector: string): { textContent: string | null } | null {
-    return selector === '.app-tekst-odpowiedzi' && this.html.includes('app-tekst-odpowiedzi') ? this.text : null;
+    return selector === '.app-text-answers' && this.html.includes('app-text-answers') ? this.text : null;
   }
 }
 class Stub implements ThreadContainer {
@@ -208,19 +208,19 @@ class Stub implements ThreadContainer {
   setAttribute(n: string, v: string): void { this.attributes[n] = v; }
 }
 const create = (html: string): BubbleNode => new Node(html, { textContent: html.match(/app-tekst-odpowiedzi[^>]*>([^<]*)</)?.[1] ?? null });
-const reply = (text: string, state: Bubble['stan']): Bubble => ({ id: 'odp-1-0', role: 'assistant', text, state, time: '10:00' });
-const question: Bubble = { id: 'u1', role: 'user', text: 'Cześć', state: 'wyslano', time: '10:00' };
+const reply = (text: string, state: Bubble['state']): Bubble => ({ id: 'answer-1-0', role: 'assistant', text, state, time: '10:00' });
+const question: Bubble = { id: 'u1', role: 'user', text: 'Cześć', state: 'sent', time: '10:00' };
 
 test('rozmowa: fragment odpowiedzi zmienia tylko tekst ostatniego dymka, pozostałe węzły zostają', () => {
   const wat = new Stub();
   const state = newThreadState();
   syncBubbles(wat, [question], state, create, '<pusty>');
   const questionNode = wat.children[0]!;
-  let fresh = syncBubbles(wat, [question, reply('Dzień', 'strumien')], state, create, '<pusty>');
+  let fresh = syncBubbles(wat, [question, reply('Dzień', 'stream')], state, create, '<pusty>');
   assert.equal(fresh.length, 1, 'nowy dymek dopisany przez append');
   const answerNode = wat.children[1]!;
   assert.equal(wat.attributes['aria-busy'], 'true', 'odpowiedź w toku');
-  fresh = syncBubbles(wat, [question, reply('Dzień dobry', 'strumien')], state, create, '<pusty>');
+  fresh = syncBubbles(wat, [question, reply('Dzień dobry', 'stream')], state, create, '<pusty>');
   assert.equal(fresh.length, 0);
   assert.equal(wat.children[0], questionNode);
   assert.equal(wat.children[1], answerNode, 'węzeł odpowiedzi ten sam — zmienił się tylko textContent');
@@ -246,6 +246,6 @@ test('rozmowa: pusty wątek i zmiana rozmowy przebudowują region, ten sam stan 
   const node = wat.children[0];
   syncBubbles(wat, [question], state, create, '<pusty>');
   assert.equal(wat.children[0], node);
-  syncBubbles(wat, [{ ...question, id: 'inny' }], state, create, '<pusty>');
+  syncBubbles(wat, [{ ...question, id: 'other' }], state, create, '<pusty>');
   assert.notEqual(wat.children[0], node, 'inna rozmowa — nowe węzły');
 });

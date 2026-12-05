@@ -7,7 +7,7 @@ Migracje SQL w `databases/migrations` są jedynym źródłem schematu bazy rdzen
 
 | Zasada | Treść |
 |---|---|
-| Nazwa pliku | `NNN_opis.sql` (trzy cyfry, kolejność numeryczna, małe litery i podkreślenia w opisie); plik powrotu: `NNN_opis.down.sql` |
+| Nazwa pliku | `NNN_description.sql` (trzy cyfry, kolejność numeryczna, małe litery i podkreślenia w opisie); plik powrotu: `NNN_description.down.sql` |
 | Idempotencja | każdy plik można uruchomić ponownie bez błędu (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP TRIGGER IF EXISTS`) |
 | Znaczniki | `{{VECTOR_DIM}}` (wymiar osadzeń, domyślnie 1024 — bge-m3) i `{{DEFAULT_AUTONOMY}}` (0–3, domyślnie 1) podstawia `danaco_too.migrate` |
 | Ewidencja | tabela `schema_migrations` (`version` = nazwa pliku bez `.sql`, `checksum` = SHA-256 treści); zmiana zastosowanej migracji kończy się błędem |

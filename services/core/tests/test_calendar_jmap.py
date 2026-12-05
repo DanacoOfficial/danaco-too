@@ -34,14 +34,14 @@ WAW = "Europe/Warsaw"
 class TestSettings(unittest.TestCase):
     def test_default_mailboxes_and_passwords_from_variables(self) -> None:
         u = load_settings({
-            "DANACO_TOO_MAIL_PASSWORD": "wspolne", "DANACO_TOO_MAIL_PASSWORD_DNAHARNOWICZ_COM": "osobne",
+            "DANACO_TOO_MAIL_PASSWORD": "shared", "DANACO_TOO_MAIL_PASSWORD_DNAHARNOWICZ_COM": "separate",
             "DANACO_TOO_MAIL_USER_DNAHARNOWICZ_NAH": "nah@danaco-group.pl",
         })  # fmt: skip
         self.assertEqual([m.name for m in u.mailboxes], ["dnaharnowicz", "dnaharnowicz-com", "dnaharnowicz-nah"])
-        self.assertEqual(u.mailbox("dnaharnowicz").password, "wspolne")
-        self.assertEqual(u.mailbox("dnaharnowicz-com").password, "osobne")
+        self.assertEqual(u.mailbox("dnaharnowicz").password, "shared")
+        self.assertEqual(u.mailbox("dnaharnowicz-com").password, "separate")
         self.assertEqual(u.mailbox("dnaharnowicz-nah").user, "nah@danaco-group.pl")
-        self.assertNotIn("osobne", repr(u))
+        self.assertNotIn("separate", repr(u))
         self.assertEqual(u.jmap_url, "http://127.0.0.1:2580")
         self.assertEqual(u.assistant_label, ASSISTANT_LABEL)
 
@@ -64,9 +64,9 @@ class TestSettings(unittest.TestCase):
 
 class TestJmap(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
-        self.server = mock_jmap.JmapStub({"dnaharnowicz": "tajne-1", "dnaharnowicz-com": "tajne-2"})
+        self.server = mock_jmap.JmapStub({"dnaharnowicz": "secret-1", "dnaharnowicz-com": "secret-2"})
 
-    def client(self, name: str = "dnaharnowicz", password: str = "tajne-1") -> JmapClient:
+    def client(self, name: str = "dnaharnowicz", password: str = "secret-1") -> JmapClient:
         return JmapClient(mock_jmap.BASE, name, name, password, transport=self.server.transport())
 
     async def test_list_read_thread_and_marking(self) -> None:
@@ -84,7 +84,7 @@ class TestJmap(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(all_items[1].body, "Pierwsza")
             self.assertEqual(len(await k.list_messages(10, unread_only=True)), 2)
             self.assertEqual((await k.get_message(a)).subject, "Plan")
-            self.assertIsNone(await k.get_message("brak"))
+            self.assertIsNone(await k.get_message("none"))
             thread = await k.get_thread("w1")
             self.assertEqual([m.body for m in thread], ["Pierwsza", "Druga"])
             await k.mark_read(a)
@@ -107,16 +107,16 @@ class TestJmap(unittest.IsolatedAsyncioTestCase):
 
     async def test_mailboxes_are_separate_and_bad_password_gives_error_without_password(self) -> None:
         self.server.add_message("dnaharnowicz-com", sender="a@b.test", subject="T", content="x")
-        k = self.client("dnaharnowicz", "tajne-1")
+        k = self.client("dnaharnowicz", "secret-1")
         try:
             self.assertEqual(await k.list_messages(), [])
         finally:
             await k.close()
-        invalid = self.client("dnaharnowicz", "zle-haslo-XYZ")
+        invalid = self.client("dnaharnowicz", "invalid-password-XYZ")
         try:
             with self.assertRaises(JmapError) as context:
                 await invalid.list_messages()
-            self.assertNotIn("zle-haslo-XYZ", str(context.exception))
+            self.assertNotIn("invalid-password-XYZ", str(context.exception))
         finally:
             await invalid.close()
 
@@ -204,19 +204,19 @@ class TestFreeSlots(unittest.TestCase):
 
 class TestCalDav(unittest.IsolatedAsyncioTestCase):
     async def test_reading_events_in_window(self) -> None:
-        server = mock_caldav.CalDavStub("dnaharnowicz", "haslo-cal")
+        server = mock_caldav.CalDavStub("dnaharnowicz", "password-cal")
         t = datetime(2026, 10, 14, 8, 0, tzinfo=UTC)
         server.events = [
             mock_caldav.ical("w", t, t + timedelta(hours=1), "W oknie"),
             mock_caldav.ical("poza", t + timedelta(days=30), t + timedelta(days=30, hours=1), "Za miesiąc"),
         ]
-        k = CalDavClient(mock_caldav.CALENDAR_ADDRESS, "dnaharnowicz", "haslo-cal", transport=server.transport())
+        k = CalDavClient(mock_caldav.CALENDAR_ADDRESS, "dnaharnowicz", "password-cal", transport=server.transport())
         try:
             results = await k.events(t - timedelta(hours=1), t + timedelta(days=7))
         finally:
             await k.close()
         self.assertEqual([w.uid for w in results], ["w"])
-        invalid = CalDavClient(mock_caldav.CALENDAR_ADDRESS, "dnaharnowicz", "zle", transport=server.transport())
+        invalid = CalDavClient(mock_caldav.CALENDAR_ADDRESS, "dnaharnowicz", "invalid", transport=server.transport())
         try:
             with self.assertRaises(CalDavError):
                 await invalid.events(t, t + timedelta(days=1))

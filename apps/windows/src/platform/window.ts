@@ -19,7 +19,7 @@ const ICONS = {
 function windowControl(): HTMLElement {
   const appWindow = getCurrentWindow();
   const container = document.createElement('div');
-  container.className = 'okno-sterowanie';
+  container.className = 'window-controls';
   container.setAttribute('role', 'group');
   container.setAttribute('aria-label', 'Sterowanie oknem');
   const button = (name: keyof typeof ICONS, label: string, action: () => Promise<void>): HTMLButtonElement => {
@@ -34,9 +34,9 @@ function windowControl(): HTMLElement {
     return b;
   };
   container.append(
-    button('minimalizuj', 'Minimalizuj', () => appWindow.minimize()),
-    button('maksymalizuj', 'Maksymalizuj', () => appWindow.toggleMaximize()),
-    button('zamknij', 'Zamknij do zasobnika', () => appWindow.close()),
+    button('minimize', 'Minimalizuj', () => appWindow.minimize()),
+    button('maximize', 'Maksymalizuj', () => appWindow.toggleMaximize()),
+    button('close', 'Zamknij do zasobnika', () => appWindow.close()),
   );
   return container;
 }
@@ -44,8 +44,8 @@ function windowControl(): HTMLElement {
 /** Dodaje do każdej nowej belki obszar przeciągania i przyciski okna (belkę przebudowuje powłoka przy każdym logowaniu). */
 function handleBar(root: HTMLElement): void {
   const device = (): void => {
-    for (const bar of root.querySelectorAll<HTMLElement>('.app-belka:not([data-okno])')) {
-      bar.dataset['okno'] = '1';
+    for (const bar of root.querySelectorAll<HTMLElement>('.app-bar:not([data-window])')) {
+      bar.dataset['window'] = '1';
       bar.setAttribute('data-tauri-drag-region', '');
       bar.append(windowControl());
     }
@@ -68,7 +68,7 @@ function backgroundWindow(): boolean {
 /**
  * Powiadomienia systemowe: koniec odpowiedzi modelu, gdy okno jest w tle, oraz `notify.created` z rdzenia.
  * Powłoka klienta webowego czyści swoich słuchaczy przy każdym parowaniu, dlatego obsługę zdarzeń opakowujemy
- * na poziomie instancji (metoda `obsluz` powłoki wywoływana dla każdej koperty strumienia).
+ * na poziomie instancji (metoda `handle` powłoki wywoływana dla każdej koperty strumienia).
  */
 function attachEvents(app: TooApp): void {
   const instance = app as unknown as { handle: (k: Envelope) => void };
@@ -94,12 +94,12 @@ function attachEvents(app: TooApp): void {
 }
 
 function attachTray(app: TooApp): void {
-  void listen<string>('nawigacja', (eventValue) => {
+  void listen<string>('navigation', (eventValue) => {
     if (!app.identity) return;
-    if (eventValue.payload === 'ustawienia') app.go('ustawienia');
-    if (eventValue.payload === 'nowa-rozmowa') {
+    if (eventValue.payload === 'settings') app.go('settings');
+    if (eventValue.payload === 'new-conversation') {
       app.newConversation();
-      app.go('rozmowa');
+      app.go('conversation');
     }
   });
 }

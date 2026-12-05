@@ -73,7 +73,7 @@ test('szablony i formy liczebników', () => {
   assert.equal(numeral(1, TEXT.conversation.counter), '1 wiadomość');
   assert.equal(numeral(3, TEXT.conversation.counter), '3 wiadomości');
   assert.equal(numeral(12, TEXT.conversation.counter), '12 wiadomości');
-  assert.equal(form(22, TEXT.memory.hits), 'trafienia');
+  assert.equal(form(22, TEXT.memory.hits), 'hits');
   assert.equal(form(25, TEXT.memory.hits), 'trafień');
   assert.equal(form(112, TEXT.memory.hits), 'trafień');
 });

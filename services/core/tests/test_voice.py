@@ -26,7 +26,7 @@ try:
 except ImportError as error:  # środowisko bez zależności rdzenia
     MISSING = error
 
-PROBE_VALUE = "AIzaSy-klucz-probny-0123456789"
+PROBE_VALUE = "AIzaSy-key-trial-0123456789"
 
 
 @unittest.skipIf(MISSING is not None, f"brak zależności: {MISSING}")
@@ -43,7 +43,7 @@ class TestVoice(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(load_key(str(self.file)), PROBE_VALUE)
         self.file.write_text(f"{PROBE_VALUE}\n", encoding="utf-8")
         self.assertEqual(load_key(str(self.file)), PROBE_VALUE)
-        self.file.write_text(json.dumps({"inne": "x"}), encoding="utf-8")
+        self.file.write_text(json.dumps({"other": "x"}), encoding="utf-8")
         with self.assertRaises(ApiError) as context:
             load_key(str(self.file))
         self.assertEqual(context.exception.code, "E_VOICE_UNAVAILABLE")
@@ -99,11 +99,11 @@ class TestVoice(unittest.IsolatedAsyncioTestCase):
 
         def handling(task: httpx.Request) -> httpx.Response:
             tasks.append(task)
-            return httpx.Response(200, json={"audioContent": base64.b64encode(b"OggS-dzwiek").decode()})
+            return httpx.Response(200, json={"audioContent": base64.b64encode(b"OggS-sound").decode()})
 
         service = VoiceService(GoogleSpeech(self.configuration, httpx.MockTransport(handling)), self.configuration)
         synthesis = await service.tts("Dzień dobry", 1.1)
-        self.assertEqual((synthesis.audio, synthesis.mime_type, synthesis.codec), (b"OggS-dzwiek", "audio/ogg", "opus"))
+        self.assertEqual((synthesis.audio, synthesis.mime_type, synthesis.codec), (b"OggS-sound", "audio/ogg", "opus"))
         body = json.loads(tasks[0].content)
         self.assertEqual(body["audioConfig"]["audioEncoding"], "OGG_OPUS")
         self.assertEqual(body["voice"]["languageCode"], "pl-PL")
@@ -122,7 +122,7 @@ class TestVoice(unittest.IsolatedAsyncioTestCase):
                 await speech.synthesize("tajny tekst", "pl-PL", "", 1.0)
             self.assertEqual(context.exception.code, code)
             self.assertNotIn(PROBE_VALUE, context.exception.message)
-            self.assertNotIn("tajny", context.exception.message)
+            self.assertNotIn("secret", context.exception.message)
 
         def dropped(task: httpx.Request) -> httpx.Response:
             raise httpx.ConnectError(f"nie można połączyć z {task.url} klucz {PROBE_VALUE}")
@@ -136,7 +136,7 @@ class TestVoice(unittest.IsolatedAsyncioTestCase):
         self.assertIsInstance(create_voice(self.configuration), VoiceService)
         self.assertIsNone(create_voice(load_config({})))
         with self.assertRaises(ValueError):
-            load_config({"DANACO_TOO_SPEECH_MODE": "inny"})
+            load_config({"DANACO_TOO_SPEECH_MODE": "other"})
 
 
 if __name__ == "__main__":

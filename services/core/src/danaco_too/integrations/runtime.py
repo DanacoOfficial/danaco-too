@@ -44,7 +44,7 @@ def run(app: Starlette, services: Services | None) -> asyncio.Task[None] | None:
     """Startuje przekaźnik, gdy obserwator rdzenia jest włączony (sync_interval_s > 0)."""
     if services is None or services.config.sync_interval_s <= 0:
         return None
-    return asyncio.create_task(_loop(app, services), name="danaco-too-przekaznik-powiadomien")
+    return asyncio.create_task(_loop(app, services), name="danaco-too-relay-notifications")
 
 
 async def stop(task: asyncio.Task[None] | None) -> None:

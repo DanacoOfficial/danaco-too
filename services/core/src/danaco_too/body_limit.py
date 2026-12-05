@@ -4,7 +4,7 @@
 """Limit rozmiaru ciała żądania jako czyste middleware ASGI (ustalenie „Ciało żądania buforowane przed limitem”).
 
 Uwierzytelnienie podpisem (devices.authenticate) czyta całe ciało, żeby policzyć jego skrót, więc limit sprawdzany dopiero
-w `cialo_json` działał za późno. Middleware stoi przed routingiem i uwierzytelnieniem:
+w `body_json` działał za późno. Middleware stoi przed routingiem i uwierzytelnieniem:
 - nagłówek `Content-Length` większy od limitu = odpowiedź błędu od razu, bez czytania ciała;
 - strumień bez nagłówka (chunked) jest liczony w locie i przerywany po przekroczeniu limitu.
 Odpowiedź ma format błędów API (`E_BAD_REQUEST`, status z kontraktu), bez nowego kodu błędu. Limit ogólny to 2 MB;
@@ -71,23 +71,23 @@ class LimitBody:
             await _reject(send, limit)
             return
 
-        state: MutableMapping[str, Any] = {"odczytano": 0, "odpowiedz_rozpoczeta": False}
+        state: MutableMapping[str, Any] = {"read": 0, "answer_started": False}
 
         async def counting_receive() -> Message:
             message = await receive()
             if message["type"] == "http.request":
-                state["odczytano"] += len(message.get("body", b""))
-                if state["odczytano"] > limit:
+                state["read"] += len(message.get("body", b""))
+                if state["read"] > limit:
                     raise _LimitExceeded
             return message
 
         async def tracking_send(message: Message) -> None:
             if message["type"] == "http.response.start":
-                state["odpowiedz_rozpoczeta"] = True
+                state["answer_started"] = True
             await send(message)
 
         try:
             await self.app(scope, counting_receive, tracking_send)
         except _LimitExceeded:
-            if not state["odpowiedz_rozpoczeta"]:
+            if not state["answer_started"]:
                 await _reject(send, limit)

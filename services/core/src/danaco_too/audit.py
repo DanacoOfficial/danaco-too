@@ -98,7 +98,7 @@ class AuditLog:
         start = datetime.combine(day, datetime.min.time(), tzinfo=UTC)
         line = await self.pool.fetchrow(
             "SELECT count(*) AS n, (SELECT encode(entry_hash, 'hex') FROM audit_log WHERE ts >= $1 AND ts < $2"
-            " ORDER BY chain_seq DESC LIMIT 1) AS ostatni FROM audit_log WHERE ts >= $1 AND ts < $2",
+            " ORDER BY chain_seq DESC LIMIT 1) AS last FROM audit_log WHERE ts >= $1 AND ts < $2",
             start, start + timedelta(days=1),
         )  # fmt: skip
         if not line or not line["n"]:
@@ -107,6 +107,6 @@ class AuditLog:
         path.mkdir(parents=True, exist_ok=True)
         file = path / f"audit-{day.isoformat()}.sha256"
         temporary = file.with_suffix(".tmp")
-        temporary.write_text(f"{line['ostatni']}  wpisow={line['n']}  dzien={day.isoformat()}\n", encoding="utf-8")
+        temporary.write_text(f"{line['last']}  wpisow={line['n']}  dzien={day.isoformat()}\n", encoding="utf-8")
         temporary.replace(file)
         return file

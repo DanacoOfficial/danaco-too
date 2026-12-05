@@ -101,14 +101,14 @@ class ChatViewModelTest {
 
         vm.onInputChange("Cześć")
         vm.send()
-        assertEquals(listOf(Triple("glowna", "u1", "Cześć")), repo.sent)
+        assertEquals(listOf(Triple("main", "u1", "Cześć")), repo.sent)
         assertEquals(MessageStatus.SENT, vm.state.value.messages.single().status)
         assertEquals("", vm.state.value.input)
 
-        repo.bus.tryEmit(CoreEvent.Chunk("e1", "glowna", 0, "Dzień "))
-        repo.bus.tryEmit(CoreEvent.Chunk("e2", "glowna", 1, "dobry"))
+        repo.bus.tryEmit(CoreEvent.Chunk("e1", "main", 0, "Dzień "))
+        repo.bus.tryEmit(CoreEvent.Chunk("e2", "main", 1, "good"))
         assertTrue(vm.state.value.isStreaming)
-        repo.bus.tryEmit(CoreEvent.End("e3", "glowna", ChatEndReason.COMPLETE, 2))
+        repo.bus.tryEmit(CoreEvent.End("e3", "main", ChatEndReason.COMPLETE, 2))
         val messages = vm.state.value.messages
         assertEquals(listOf(MessageRole.USER, MessageRole.ASSISTANT), messages.map { it.role })
         assertEquals("Dzień dobry", messages.last().text)
@@ -149,7 +149,7 @@ class ChatViewModelTest {
     fun doesNotAllowSendingEmptyMessageNorBeforeLoading() {
         val repo = ScriptedRepository()
         val vm = ChatViewModel(repo, newId = ::ids)
-        vm.onInputChange("tekst")
+        vm.onInputChange("text")
         vm.send() // faza Loading
         assertTrue(repo.sent.isEmpty())
         repo.history.complete(Result.success(emptyList()))

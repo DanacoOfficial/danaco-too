@@ -28,7 +28,7 @@ class AssistantPreviewActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val container = (application as TooApplication).container
-        val wizard = intent.getStringExtra("ekran") == "kreator"
+        val wizard = intent.getStringExtra("screen") == "wizard"
         setContent {
             TooTheme {
                 Box(Modifier.fillMaxSize().systemBarsPadding().semantics { testTagsAsResourceId = true }) {

@@ -84,7 +84,7 @@ class Worker:
                 # zatrzymanie w trakcie zadania: zwolnij je do ponowienia (nie zostawiaj w `running` do reclaim_stale)
                 with contextlib.suppress(Exception):
                     await asyncio.shield(
-                        self.queue.fail(task_id, "przerwane", retry=True, worker_id=self.worker_id, attempts=attempt)
+                        self.queue.fail(task_id, "interrupted", retry=True, worker_id=self.worker_id, attempts=attempt)
                     )
                 raise
             except Exception as error:  # noqa: BLE001 - każdy błąd obsługi = ponowienie lub odłożenie zadania

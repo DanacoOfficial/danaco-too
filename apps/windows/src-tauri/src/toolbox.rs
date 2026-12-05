@@ -22,10 +22,10 @@ pub enum Edge {
 impl Edge {
     pub fn from_string(t: &str) -> Option<Self> {
         match t {
-            "lewa" => Some(Self::Left),
-            "prawa" => Some(Self::Right),
-            "gorna" => Some(Self::Top),
-            "dolna" => Some(Self::Bottom),
+            "left" => Some(Self::Left),
+            "right" => Some(Self::Right),
+            "top" => Some(Self::Top),
+            "bottom" => Some(Self::Bottom),
             _ => None,
         }
     }
@@ -45,9 +45,9 @@ pub enum Mode {
 impl Mode {
     pub fn from_string(t: &str) -> Option<Self> {
         match t {
-            "schowany" => Some(Self::Hidden),
-            "wysuniety" => Some(Self::Extended),
-            "ustawienia" => Some(Self::Settings),
+            "hidden" => Some(Self::Hidden),
+            "extended" => Some(Self::Extended),
+            "settings" => Some(Self::Settings),
             _ => None,
         }
     }
@@ -130,7 +130,7 @@ pub mod appbar {
     }
 
     /// Rejestruje okno jako AppBar przy krawędzi monitora `monitor` (pełny prostokąt monitora) i zwraca prostokąt, który
-    /// system przydzielił paskowi o grubości `grubosc`.
+    /// system przydzielił paskowi o grubości `thickness`.
     pub fn register(hwnd: isize, edge: Edge, monitor: Rect, thickness: i32) -> Result<Rect, String> {
         let mut d = data(hwnd);
         // SAFETY: APPBARDATA z poprawnym cbSize i uchwytem okna aplikacji.
@@ -209,9 +209,9 @@ mod tests {
 
     #[test]
     fn settings_from_strings_and_save() {
-        assert_eq!(Edge::from_string("gorna"), Some(Edge::Top));
-        assert_eq!(Edge::from_string("srodek"), None);
-        assert_eq!(Mode::from_string("ustawienia"), Some(Mode::Settings));
+        assert_eq!(Edge::from_string("top"), Some(Edge::Top));
+        assert_eq!(Edge::from_string("center"), None);
+        assert_eq!(Mode::from_string("settings"), Some(Mode::Settings));
         let u: ToolboxSettings = serde_json::from_str(r#"{"wlaczony":true,"krawedz":"lewa"}"#).unwrap();
         assert_eq!(u, ToolboxSettings { enabled: true, edge: Edge::Left, monitor: None, reserve: false });
         assert_eq!(serde_json::from_str::<ToolboxSettings>("{}").unwrap(), ToolboxSettings::default());

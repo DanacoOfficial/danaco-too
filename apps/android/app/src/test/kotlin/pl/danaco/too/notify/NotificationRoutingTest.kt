@@ -51,6 +51,6 @@ class NotificationRoutingTest {
         assertEquals(Delivery.SILENT, NotificationRouting.deliveryFor(NotificationClass.IMPORTANT, QuietSettings(), night, 0))
         assertEquals(Delivery.SILENT, NotificationRouting.deliveryFor(NotificationClass.INFO, QuietSettings(), day, 0))
         assertEquals(Delivery.HIDDEN, NotificationRouting.deliveryFor(NotificationClass.NOISE, QuietSettings(), day, 0))
-        assertEquals(listOf("pilne", "wazne", "informacyjne"), listOf(NotificationClass.URGENT, NotificationClass.IMPORTANT, NotificationClass.INFO).map { it.channelId })
+        assertEquals(listOf("urgent", "valid", "informational"), listOf(NotificationClass.URGENT, NotificationClass.IMPORTANT, NotificationClass.INFO).map { it.channelId })
     }
 }

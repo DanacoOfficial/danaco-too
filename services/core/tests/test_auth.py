@@ -39,15 +39,15 @@ class TestSignatures(unittest.TestCase):
 
     def test_any_change_breaks_signature(self) -> None:
         body, headers = self._headers()
-        self.assertFalse(self._check("PUT", "/api/memory?x=1", body, headers), "metoda")
-        self.assertFalse(self._check("POST", "/api/memory?x=2", body, headers), "zapytanie")
+        self.assertFalse(self._check("PUT", "/api/memory?x=1", body, headers), "method")
+        self.assertFalse(self._check("POST", "/api/memory?x=2", body, headers), "request")
         self.assertFalse(self._check("POST", "/api/memory?x=1", b'{"a":2}', headers), "ciało")
         other = dict(headers, **{"X-Too-Nonce": "b" * 20})
         self.assertFalse(self._check("POST", "/api/memory?x=1", body, other), "nonce")
         other = dict(headers, **{"X-Too-Device": "7d9a1a9e-0000-4000-8000-000000000002"})
         self.assertFalse(self._check("POST", "/api/memory?x=1", body, other), "urządzenie")
         other = dict(headers, **{"X-Too-Timestamp": str(int(headers["X-Too-Timestamp"]) + 1)})
-        self.assertFalse(self._check("POST", "/api/memory?x=1", body, other), "czas")
+        self.assertFalse(self._check("POST", "/api/memory?x=1", body, other), "time")
 
     def test_signature_with_other_key_is_rejected(self) -> None:
         body, headers = self._headers()
@@ -56,8 +56,8 @@ class TestSignatures(unittest.TestCase):
 
     def test_garbage_instead_of_signature_or_key(self) -> None:
         self.assertFalse(auth.verify_signature(self.key.public_b64, b"x", "to-nie-base64!"))
-        self.assertFalse(auth.verify_signature("zly-klucz", b"x", self.key.sign(b"x")))
-        self.assertFalse(auth.verify_signature(self.key.public_b64, b"x", base64.b64encode(b"krotki").decode()))
+        self.assertFalse(auth.verify_signature("invalid-key", b"x", self.key.sign(b"x")))
+        self.assertFalse(auth.verify_signature(self.key.public_b64, b"x", base64.b64encode(b"short").decode()))
 
     def test_public_key_must_have_32_bytes(self) -> None:
         for invalid in ("", "AAAA", base64.b64encode(b"x" * 31).decode(), base64.b64encode(b"x" * 33).decode()):
@@ -87,7 +87,7 @@ class TestSignatures(unittest.TestCase):
     def test_nonce_has_valid_format(self) -> None:
         for _ in range(20):
             self.assertRegex(auth.new_nonce(), auth.NONCE_PATTERN)
-        self.assertNotRegex("krotki", auth.NONCE_PATTERN)
+        self.assertNotRegex("short", auth.NONCE_PATTERN)
         self.assertNotRegex("zly znak!" * 3, auth.NONCE_PATTERN)
 
 

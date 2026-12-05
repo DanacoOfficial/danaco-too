@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //! Teksty interfejsu warstwy natywnej z `contracts/schemas/text-pl.json` (wspólny zestaw z klientem webowym, Androidem
-//! i rozszerzeniem) — wkompilowane w program, odczyt po ścieżce kluczy, np. `tekst(&["funkcjeUrzadzen", "hello", "odmowa"])`.
+//! i rozszerzeniem) — wkompilowane w program, odczyt po ścieżce kluczy, np. `tekst(&["deviceFeatures", "hello", "denial"])`.
 
 use serde_json::Value;
 use std::sync::OnceLock;
@@ -11,7 +11,7 @@ const SOURCE: &str = include_str!("../../../../contracts/schemas/text-pl.json");
 
 fn texts() -> &'static Value {
     static T: OnceLock<Value> = OnceLock::new();
-    T.get_or_init(|| serde_json::from_str::<Value>(SOURCE).map(|v| v["teksty"].clone()).unwrap_or(Value::Null))
+    T.get_or_init(|| serde_json::from_str::<Value>(SOURCE).map(|v| v["texts"].clone()).unwrap_or(Value::Null))
 }
 
 /// Tekst po ścieżce kluczy; brak klucza daje ostatni element ścieżki (widoczny błąd zamiast pustego napisu).
@@ -34,10 +34,10 @@ mod tests {
 
     #[test]
     fn device_feature_texts_are_in_bundle() {
-        assert!(text(&["funkcjeUrzadzen", "hello", "utworzenie"]).contains("klucza"));
-        assert_eq!(text(&["funkcjeUrzadzen", "przybornik", "krawedzie", "prawa"]), "Prawa");
+        assert!(text(&["deviceFeatures", "hello", "creation"]).contains("key"));
+        assert_eq!(text(&["deviceFeatures", "toolbox", "edges", "right"]), "Prawa");
         assert_eq!(text(&["nie", "ma"]), "ma");
-        assert!(template(&["funkcjeUrzadzen", "hello", "niedostepne"], &[("powod", "POWÓD")]).contains("POWÓD"));
-        assert_eq!(template(&["funkcjeUrzadzen", "przybornik", "monitorNumer"], &[("n", "2")]), "Monitor 2");
+        assert!(template(&["deviceFeatures", "hello", "unavailable"], &[("reason", "POWÓD")]).contains("POWÓD"));
+        assert_eq!(template(&["deviceFeatures", "toolbox", "monitorNumber"], &[("n", "2")]), "Monitor 2");
     }
 }

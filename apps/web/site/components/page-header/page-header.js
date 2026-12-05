@@ -3,12 +3,12 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Komponent page-header: rozwijanie menu na wąskim ekranie (klawiatura: Escape zamyka) i zaznaczenie bieżącej strony.
 export function mount(root) {
-  const button = root.querySelector('[data-naglowek-menu]');
-  const navigation = root.querySelector('#page-header-nawigacja');
+  const button = root.querySelector('[data-header-menu]');
+  const navigation = root.querySelector('#page-header-navigation');
   if (!button || !navigation) return;
   const set = (isOpen) => {
     button.setAttribute('aria-expanded', String(isOpen));
-    navigation.classList.toggle('page-header-otwarte', isOpen);
+    navigation.classList.toggle('page-header-open', isOpen);
   };
   button.addEventListener('click', () => set(button.getAttribute('aria-expanded') !== 'true'));
   navigation.addEventListener('click', (e) => { if (e.target.closest('a')) set(false); });

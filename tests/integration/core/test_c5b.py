@@ -55,7 +55,7 @@ class TestConversationMemoryCost(unittest.TestCase):
         return self.u.post("/api/conversations", {"title": "Rozmowa próbna"}).json()["conversationId"]
 
     def test_message_model_stream_memory_write_and_cost(self) -> None:
-        self.s.gate.scenario = "strumien_dlugi"
+        self.s.gate.scenario = "stream_long"
         conversation = self.conversation()
         with self.u.open_ws() as (ws, _ready):
             accepted = self.u.post(f"/api/conversations/{conversation}/messages", {"text": "Kiedy płatność za faktury?", "clientId": "model-1"})
@@ -70,7 +70,7 @@ class TestConversationMemoryCost(unittest.TestCase):
             "SELECT * FROM memory_items WHERE conversation_id = $1", uuid.UUID(conversation), one=True))  # fmt: skip
         self.assertEqual((entry["kind"], entry["source"], entry["embedding_model"]), ("short_term", "conversation", "hash"))
         self.assertIn("Kiedy płatność za faktury?", entry["content"])
-        result = self.u.get("/api/memory/search?q=p%C5%82atno%C5%9B%C4%87%20faktury&maxDistance=1.5").json()
+        result = self.u.get("/api/memory/search?q=p%C5%82atno%C5%9B%C4%87%20Invoices&maxDistance=1.5").json()
         self.assertEqual(result["mode"], "semantic")
         self.assertIn(str(entry["id"]), [w["id"] for w in result["items"]])
         # koszt z usage
@@ -84,7 +84,7 @@ class TestConversationMemoryCost(unittest.TestCase):
             self.assertIn(expected, actions)
 
     def test_interrupting_ongoing_answer_ends_stream_and_process(self) -> None:
-        self.s.gate.scenario = "zawieszony"  # po inicjalizacji proces czeka 5 s
+        self.s.gate.scenario = "suspended"  # po inicjalizacji proces czeka 5 s
         conversation = self.conversation()
         with self.u.open_ws() as (ws, _ready):
             before = len(self.s.gate.prompts)
@@ -104,7 +104,7 @@ class TestConversationMemoryCost(unittest.TestCase):
         self.assertEqual(self.s.base.sql("SELECT count(*) FROM memory_items WHERE conversation_id = $1", uuid.UUID(conversation), value=True), 0)
         # ponowne przerwanie nic nie robi, a po przerwaniu rozmowa przyjmuje następną wiadomość
         self.assertFalse(self.u.post(f"/api/conversations/{conversation}/cancel").json()["cancelled"])
-        self.s.gate.scenario = "powitanie"
+        self.s.gate.scenario = "welcome"
         self.assertEqual(self.u.post(f"/api/conversations/{conversation}/messages", {"text": "jeszcze raz"}).status_code, 202)
         self.s.wait(lambda: self.s.base.sql(
             "SELECT 1 FROM messages WHERE conversation_id = $1 AND status = 'complete' AND role = 'assistant'", uuid.UUID(conversation), value=True))  # fmt: skip
@@ -137,13 +137,13 @@ class TestOverviewMemory(unittest.TestCase):
 
     def test_review_every_90_days_notification_confirmation_and_rescheduling(self) -> None:
         old = self.save("Stały klient prosi o fakturę zbiorczą")
-        stary2 = self.save("Biuro zamknięte w pierwszy piątek miesiąca")
+        old2 = self.save("Biuro zamknięte w pierwszy piątek miesiąca")
         fresh = self.save("Nowy numer telefonu księgowej")
         short = self.save("Notatka krótkotrwała", kind="short_term")
         self.s.base.sql("UPDATE memory_items SET updated_at = now() - interval '100 days' WHERE id = ANY($1::uuid[])",
-                        [uuid.UUID(old), uuid.UUID(stary2), uuid.UUID(short)])  # fmt: skip
+                        [uuid.UUID(old), uuid.UUID(old2), uuid.UUID(short)])  # fmt: skip
         overview = self.u.get("/api/memory/review").json()
-        self.assertEqual(sorted(w["id"] for w in overview["items"]), sorted([old, stary2]))  # tylko długoterminowe i stare
+        self.assertEqual(sorted(w["id"] for w in overview["items"]), sorted([old, old2]))  # tylko długoterminowe i stare
         self.assertNotIn(fresh, [w["id"] for w in overview["items"]])
 
         with self.u.open_ws() as (ws, _ready):
@@ -165,12 +165,12 @@ class TestOverviewMemory(unittest.TestCase):
         confirmed = self.u.post(f"/api/memory/{old}/confirm")
         self.assertEqual(confirmed.status_code, 200, confirmed.text)
         self.assertEqual(confirmed.json()["id"], old)
-        self.assertEqual([w["id"] for w in self.u.get("/api/memory/review").json()["items"]], [stary2])
+        self.assertEqual([w["id"] for w in self.u.get("/api/memory/review").json()["items"]], [old2])
         self.assertEqual(self.u.post(f"/api/memory/{short}/confirm").status_code, 404)
         self.assertEqual(self.u.post(f"/api/memory/{uuid.uuid4()}/confirm").status_code, 404)
         self.assertEqual(self.u.post("/api/memory/nie-uuid/confirm").status_code, 404)
         # usunięcie wpisu zdejmuje go z przeglądu (zwykła trasa pamięci)
-        self.assertEqual(self.u.delete(f"/api/memory/{stary2}").status_code, 200)
+        self.assertEqual(self.u.delete(f"/api/memory/{old2}").status_code, 200)
         self.assertEqual(self.u.get("/api/memory/review").json()["items"], [])
         self.assertIsNone(self.s.base.sql("SELECT audit_log_verify()", value=True))
 
@@ -233,14 +233,14 @@ class TestVoiceAndAgents(unittest.TestCase):
 
     def test_agent_list_start_message_stop_via_stub(self) -> None:
         for number in (1, 2):
-            answer = self.u.post("/api/agents", {"agentType": "ogolny", "task": f"zadanie {number}", "sessionId": "sesja-model"})
+            answer = self.u.post("/api/agents", {"agentType": "ogolny", "task": f"zadanie {number}", "sessionId": "session-model"})
             self.assertEqual(answer.status_code, 201, answer.text)
-        items = self.u.get("/api/agents?session=sesja-model").json()["items"]
-        self.assertEqual([(a["number"], a["state"]) for a in items], [(1, "pracuje"), (2, "pracuje")])
-        self.assertEqual(self.u.post("/api/agents/sesja-model/1/wiadomosc", {"text": "kontynuuj"}).status_code, 200)
-        self.assertEqual(self.u.post("/api/agents/sesja-model/2/zatrzymaj").json()["state"], "zatrzymany")
-        self.assertEqual([a["state"] for a in self.u.get("/api/agents?session=sesja-model").json()["items"]], ["pracuje", "zatrzymany"])
-        self.assertEqual(self.u.get("/api/agents?session=inna").json()["items"], [])
+        items = self.u.get("/api/agents?session=session-model").json()["items"]
+        self.assertEqual([(a["number"], a["state"]) for a in items], [(1, "working"), (2, "working")])
+        self.assertEqual(self.u.post("/api/agents/session-model/1/message", {"text": "continue"}).status_code, 200)
+        self.assertEqual(self.u.post("/api/agents/session-model/2/stop").json()["state"], "stopped")
+        self.assertEqual([a["state"] for a in self.u.get("/api/agents?session=session-model").json()["items"]], ["working", "stopped"])
+        self.assertEqual(self.u.get("/api/agents?session=other").json()["items"], [])
         actions = audit_actions(self.s)
         for expected in ("agents.start", "agents.message", "agents.stop", "agents.list"):
             self.assertIn(expected, actions)

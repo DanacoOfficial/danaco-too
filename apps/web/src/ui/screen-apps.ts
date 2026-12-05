@@ -22,7 +22,7 @@ const DESCRIPTIONS: Record<string, string> = { android: T.android, windows: T.wi
 export function fileDescription(p: ReleaseFile): string {
   if (p.description) return p.description;
   const n = p.name.toLowerCase();
-  return n.includes('android') ? DESCRIPTIONS['android']! : n.includes('windows') ? DESCRIPTIONS['windows']! : n.includes('rozszerz') || n.includes('extension') ? DESCRIPTIONS['rozszerzenie']! : T.testVersion;
+  return n.includes('android') ? DESCRIPTIONS['android']! : n.includes('windows') ? DESCRIPTIONS['windows']! : n.includes('expand') || n.includes('extension') ? DESCRIPTIONS['extension']! : T.testVersion;
 }
 
 export function formatSize(bytes?: number): string {
@@ -39,33 +39,33 @@ export function validReleaseList(data: unknown): ReleaseFile[] {
 
 export function mountApp(_app: App, root: HTMLElement): () => void {
   root.innerHTML = `
-    <div class="too-ekran-glowa"><h2>${esc(T.title)}</h2></div>
-    <div class="app-tresc" id="aplikacje" aria-live="polite" aria-busy="true">${skeletonState()}</div>`;
+    <div class="too-screen-head"><h2>${esc(T.title)}</h2></div>
+    <div class="app-content" id="apps" aria-live="polite" aria-busy="true">${skeletonState()}</div>`;
   const container = root.querySelector<HTMLElement>('#aplikacje')!;
   let active = true;
   async function load(): Promise<void> {
     try {
       const reply = await fetch('/releases/latest.json', { cache: 'no-cache' });
-      if (!reply.ok) throw new Error(reply.status === 404 ? 'brak' : `HTTP ${reply.status}`);
+      if (!reply.ok) throw new Error(reply.status === 404 ? 'none' : `HTTP ${reply.status}`);
       const files = validReleaseList(await reply.json());
       if (!active) return;
       container.innerHTML = files.length === 0
         ? emptyState('start', T.empty.title, T.empty.description)
-        : `<p class="app-pomoc">${esc(T.intro)}</p><div class="too-siatka">${files.map((p) => `
-          <article class="too-karta app-karta-wydania"><div class="app-rzad"><h3>${esc(p.name)}</h3>${badge('akcent', p.version, true)}</div>
-            <p class="app-pomoc">${esc(fileDescription(p))}</p>
-            <div class="app-rzad"><a class="too-btn too-btn--glowny too-btn--maly" href="/releases/${encodeURIComponent(p.file)}" download>${icon('start', true)}${esc(p.size ? t(T.downloadSize, { size: formatSize(p.size) }) : T.download)}</a></div>
+        : `<p class="app-help">${esc(T.intro)}</p><div class="too-grid">${files.map((p) => `
+          <article class="too-card app-card-releases"><div class="app-row"><h3>${esc(p.name)}</h3>${badge('accent', p.version, true)}</div>
+            <p class="app-help">${esc(fileDescription(p))}</p>
+            <div class="app-row"><a class="too-btn too-btn--main too-btn--small" href="/releases/${encodeURIComponent(p.file)}" download>${icon('start', true)}${esc(p.size ? t(T.downloadSize, { size: formatSize(p.size) }) : T.download)}</a></div>
             ${detailsBlock([t(T.file, { file: p.file }), p.sha256 ? t(T.sum, { sum: p.sha256 }) : ''].filter(Boolean).join(' · '))}</article>`).join('')}</div>`;
     } catch (error) {
       if (!active) return;
-      const missing = error instanceof Error && error.message === 'brak';
+      const missing = error instanceof Error && error.message === 'none';
       const k = missing ? T.missing : T.error;
-      container.innerHTML = errorMessage(k.title, k.description, 'ponow', missing ? '' : detailsBlock(error instanceof Error ? error.message : ''));
+      container.innerHTML = errorMessage(k.title, k.description, 'retry', missing ? '' : detailsBlock(error instanceof Error ? error.message : ''));
     } finally {
       container.setAttribute('aria-busy', 'false');
     }
   }
-  root.addEventListener('click', (z) => { if ((z.target as HTMLElement).closest('[data-akcja=ponow]')) void load(); });
+  root.addEventListener('click', (z) => { if ((z.target as HTMLElement).closest('[data-action=retry]')) void load(); });
   void load();
   return () => { active = false; };
 }

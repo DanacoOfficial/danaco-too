@@ -12,10 +12,10 @@
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT" || exit 2
-RESULTS="${1:-${TMPDIR:-/tmp}/too-skany}"
+RESULTS="${1:-${TMPDIR:-/tmp}/too-scans}"
 mkdir -p "$RESULTS"
 EXCEPTIONS="tests/security/sec11-exceptions.txt"
-RULES="${SEMGREP_REGULY:-/danaco-nexus/danaco-programs/bezpieczenstwo/semgrep/reguly}"
+RULES="${SEMGREP_RULES:-/danaco-nexus/danaco-programs/bezpieczenstwo/semgrep/reguly}"
 PY="${PYTHON:-$(command -v python3)}"
 STATUS=0
 REQUIRE="${SCANS_REQUIRED:-0}"
@@ -35,7 +35,7 @@ if command -v osv-scanner > /dev/null 2>&1; then
   osv-scanner scan source -r . --allow-no-lockfiles --format json --output-file "$RESULTS/osv.json" > /dev/null 2>&1
   CODE=$?
   if [ -s "$RESULTS/osv.json" ]; then
-    "$PY" - "$RESULTS/osv.json" "$(exceptions | paste -sd,)" << 'KONIEC' || STATUS=1
+    "$PY" - "$RESULTS/osv.json" "$(exceptions | paste -sd,)" << 'END' || STATUS=1
 import json, sys
 dane = json.load(open(sys.argv[1]))
 wyjatki = {w for w in sys.argv[2].split(",") if w}
@@ -54,7 +54,7 @@ print(f"   grup podatności: {grupy}, krytycznych bez wyjątku: {len(krytyczne)}
 for line in krytyczne:
     print("   [KRYTYCZNA]", wiersz)
 sys.exit(1 if krytyczne else 0)
-KONIEC
+END
   else
     awaria "osv-scanner: brak pliku wyniku (code $CODE)"
   fi
@@ -64,17 +64,17 @@ fi
 
 printf '== osv-scanner: zależności Pythona z interpretera testowego\n'
 if command -v osv-scanner > /dev/null 2>&1 && command -v uv > /dev/null 2>&1 && [ -n "$PY" ]; then
-  "$PY" - "$RESULTS/zaleznosci-python.txt" << 'KONIEC' || failure "nie udało się wypisać zależności Pythona (uv pip freeze)"
+  "$PY" - "$RESULTS/dependencies-python.txt" << 'END' || failure "nie udało się wypisać zależności Pythona (uv pip freeze)"
 import subprocess, sys
 wyjscie = subprocess.run(["uv", "pip", "freeze", "--python", sys.executable], capture_output=True, text=True).stdout
 wiersze = [w for w in wyjscie.splitlines() if "==" in w and not w.startswith("-e")]
 open(sys.argv[1], "w", encoding="utf-8").write("\n".join(wiersze) + "\n")
 print(f"   pakietów w środowisku: {len(wiersze)}")
-KONIEC
-  if [ -s "$RESULTS/zaleznosci-python.txt" ]; then
-    osv-scanner scan source -L "requirements.txt:$RESULTS/zaleznosci-python.txt" --format json --output-file "$RESULTS/osv-python.json" > /dev/null 2>&1
+END
+  if [ -s "$RESULTS/dependencies-python.txt" ]; then
+    osv-scanner scan source -L "requirements.txt:$RESULTS/dependencies-python.txt" --format json --output-file "$RESULTS/osv-python.json" > /dev/null 2>&1
     CODE=$?
-    "$PY" - "$RESULTS/osv-python.json" "$(exceptions | paste -sd,)" << 'KONIEC' || STATUS=1
+    "$PY" - "$RESULTS/osv-python.json" "$(exceptions | paste -sd,)" << 'END' || STATUS=1
 import json, sys
 try:
     dane = json.load(open(sys.argv[1]))
@@ -94,7 +94,7 @@ print(f"   grup podatności: {grupy}, krytycznych bez wyjątku: {len(krytyczne)}
 for line in krytyczne:
     print("   [KRYTYCZNA]", wiersz)
 sys.exit(1 if krytyczne else 0)
-KONIEC
+END
   fi
 else
   pomin "osv-scanner albo uv niedostępny — zależności Pythona"
@@ -106,7 +106,7 @@ if command -v trivy > /dev/null 2>&1; then
   trivy fs -q --scanners vuln,secret --severity CRITICAL --ignore-unfixed --skip-dirs node_modules,target,.venv \
     --ignorefile "$RESULTS/trivyignore.txt" -f json --output "$RESULTS/trivy.json" . > /dev/null 2>&1
   if [ -s "$RESULTS/trivy.json" ]; then
-    "$PY" - "$RESULTS/trivy.json" "$(exceptions | paste -sd,)" << 'KONIEC' || STATUS=1
+    "$PY" - "$RESULTS/trivy.json" "$(exceptions | paste -sd,)" << 'END' || STATUS=1
 import json, sys
 dane = json.load(open(sys.argv[1]))
 wyjatki = {w for w in sys.argv[2].split(",") if w}
@@ -121,7 +121,7 @@ print(f"   krytycznych (CRITICAL, z poprawką) i sekretów: {len(krytyczne)}")
 for line in krytyczne:
     print("   [KRYTYCZNA]", wiersz)
 sys.exit(1 if krytyczne else 0)
-KONIEC
+END
   else
     awaria "trivy: brak pliku wyniku"
   fi
@@ -138,7 +138,7 @@ if command -v semgrep > /dev/null 2>&1 && [ -d "$RULES" ]; then
   if [ "${#CFG[@]}" -gt 0 ]; then
     semgrep scan --metrics off --no-git-ignore --jobs 4 -q "${CFG[@]}" --severity ERROR --json -o "$RESULTS/semgrep.json" \
       services apps packages tools contracts > /dev/null 2>&1
-    "$PY" - "$RESULTS/semgrep.json" "$(exceptions | paste -sd,)" << 'KONIEC' || STATUS=1
+    "$PY" - "$RESULTS/semgrep.json" "$(exceptions | paste -sd,)" << 'END' || STATUS=1
 import json, sys
 try:
     wyniki = json.load(open(sys.argv[1])).get("results", [])
@@ -151,7 +151,7 @@ print(f"   trafień wagi ERROR (po wyjątkach): {len(wyniki)}")
 for w in wyniki:
     print(f'   [ERROR] {w["path"]}:{w["start"]["line"]} {w["check_id"].split(".")[-1]}')
 sys.exit(1 if wyniki else 0)
-KONIEC
+END
   else
     pomin "brak zestawów reguł semgrep w $RULES"
   fi

@@ -42,11 +42,11 @@ test('podpisane żądanie niesie nagłówki X-Too-* i treść JSON', async () =>
   let ciało = '';
   const k = new CoreClient('', async (_a, o) => { headers = o?.headers as Record<string, string>; ciało = String(o?.body ?? ''); return answer(202, { conversationId: 'r', messageId: 'm', duplicate: false }); });
   k.setIdentity({ deviceId: 'dev-1', privateKey: pair.privateKey });
-  await k.send('r', 'cześć', 'klient-1');
+  await k.send('r', 'cześć', 'client-1');
   assert.equal(headers['X-Too-Device'], 'dev-1');
   assert.match(headers['X-Too-Nonce']!, /^[A-Za-z0-9_-]{16,64}$/);
   assert.ok(headers['X-Too-Signature']);
-  assert.deepEqual(JSON.parse(ciało), { text: 'cześć', clientId: 'klient-1' });
+  assert.deepEqual(JSON.parse(ciało), { text: 'cześć', clientId: 'client-1' });
 });
 
 test('strumień zdarzeń odczytuje koperty z SSE i przekazuje Last-Event-ID', async () => {
@@ -101,29 +101,29 @@ test('błąd rdzenia: komunikat dla użytkownika z pliku tekstów, komunikat ser
 // --- ustalenie „401/4401 traktowane jak odwołanie: kasowanie tożsamości”: tożsamość znika wyłącznie po odwołaniu urządzenia ---
 
 test('reakcja na błąd: kasowanie tożsamości tylko dla E_DEVICE_REVOKED, 401 to odmowa podpisu', () => {
-  assert.equal(errorReaction(new CoreError('E_DEVICE_REVOKED', undefined, 403)), 'odwolane');
-  assert.equal(errorReaction(new CoreError('E_UNAUTHORIZED', undefined, 401)), 'odmowa-podpisu');
-  assert.equal(errorReaction(new CoreError('HTTP_401', undefined, 401)), 'odmowa-podpisu');
-  assert.equal(errorReaction(new CoreError('E_FORBIDDEN', undefined, 403)), 'inny', '403 z innym kodem nie jest odwołaniem');
-  assert.equal(errorReaction(new CoreError('HTTP_403', undefined, 403)), 'inny');
-  assert.equal(errorReaction(new CoreError('E_OFFLINE', undefined, 0)), 'inny');
-  assert.equal(errorReaction(new Error('x')), 'inny');
+  assert.equal(errorReaction(new CoreError('E_DEVICE_REVOKED', undefined, 403)), 'revoked');
+  assert.equal(errorReaction(new CoreError('E_UNAUTHORIZED', undefined, 401)), 'denial-signature');
+  assert.equal(errorReaction(new CoreError('HTTP_401', undefined, 401)), 'denial-signature');
+  assert.equal(errorReaction(new CoreError('E_FORBIDDEN', undefined, 403)), 'other', '403 z innym kodem nie jest odwołaniem');
+  assert.equal(errorReaction(new CoreError('HTTP_403', undefined, 403)), 'other');
+  assert.equal(errorReaction(new CoreError('E_OFFLINE', undefined, 0)), 'other');
+  assert.equal(errorReaction(new Error('x')), 'other');
 });
 
 test('HTTP: 401 daje błąd odmowy podpisu, 403 E_DEVICE_REVOKED błąd odwołania', async () => {
   const pair = await generatePair();
   const k401 = new CoreClient('', async () => answer(401, { code: 'E_UNAUTHORIZED', message: 'x', status: 'error' }));
   k401.setIdentity({ deviceId: 'dev-1', privateKey: pair.privateKey });
-  await assert.rejects(k401.state(), (e: unknown) => errorReaction(e) === 'odmowa-podpisu');
+  await assert.rejects(k401.state(), (e: unknown) => errorReaction(e) === 'denial-signature');
   const k403 = new CoreClient('', async () => answer(403, { code: 'E_DEVICE_REVOKED', message: 'x', status: 'error' }));
   k403.setIdentity({ deviceId: 'dev-1', privateKey: pair.privateKey });
-  await assert.rejects(k403.state(), (e: unknown) => errorReaction(e) === 'odwolane');
+  await assert.rejects(k403.state(), (e: unknown) => errorReaction(e) === 'revoked');
 });
 
 test('kanał WebSocket: 4403 to odwołanie, 4401 przed gotowością odmowa podpisu, 4401 po gotowości zwykłe rozłączenie', () => {
-  assert.equal(errorReaction(channelAuthorizationError({ code: 4403, beforeReady: false })), 'odwolane');
-  assert.equal(errorReaction(channelAuthorizationError({ code: 4403, beforeReady: true })), 'odwolane');
-  assert.equal(errorReaction(channelAuthorizationError({ code: 4401, beforeReady: true })), 'odmowa-podpisu');
+  assert.equal(errorReaction(channelAuthorizationError({ code: 4403, beforeReady: false })), 'revoked');
+  assert.equal(errorReaction(channelAuthorizationError({ code: 4403, beforeReady: true })), 'revoked');
+  assert.equal(errorReaction(channelAuthorizationError({ code: 4401, beforeReady: true })), 'denial-signature');
   assert.equal(channelAuthorizationError({ code: 4401, beforeReady: false }), null, 'timeout okresowego wyzwania po uśpieniu nie jest odmową');
   assert.equal(channelAuthorizationError({ code: 1006, beforeReady: true }), null);
 });
@@ -164,7 +164,7 @@ test('historiaPelna pobiera kolejne strony z po = ostatni seq, dopóki hasMore',
   assert.deepEqual(addresses.map((a) => /after=(\d+)/.exec(a)![1]), ['0', '200', '400']);
 });
 
-test('historiaPelna trzyma koniec rozmowy: co najwyżej `maks` ostatnich wiadomości', async () => {
+test('historiaPelna trzyma koniec rozmowy: co najwyżej `max` ostatnich wiadomości', async () => {
   const pair = await generatePair();
   const k = new CoreClient('', async (a) => {
     const after = Number(/after=(\d+)/.exec(a)![1]);

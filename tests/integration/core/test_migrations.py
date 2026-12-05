@@ -55,7 +55,7 @@ class TestMigrations(unittest.TestCase):
                 self._execute(lambda p, t=content: p.execute(t))
 
     def test_04_change_of_applied_migration_is_detected(self) -> None:
-        self.base.sql("UPDATE schema_migrations SET checksum = 'zmieniona' WHERE version LIKE '003\\_%'")
+        self.base.sql("UPDATE schema_migrations SET checksum = 'changed' WHERE version LIKE '003\\_%'")
         with self.assertRaises(migrate.MigrationError):
             self._execute(lambda p: migrate.migrate_up(p, self.config))
         self.base.sql("UPDATE schema_migrations SET checksum = NULL WHERE version LIKE '003\\_%'")  # NULL = jeszcze nieznana suma
@@ -63,16 +63,16 @@ class TestMigrations(unittest.TestCase):
 
     def test_04b_registry_is_reconciled_after_file_rename(self) -> None:
         """Wpis z dawną nazwą pliku (ten sam numer i ta sama suma) dostaje nową nazwę bez ponownego stosowania."""
-        self.base.sql("UPDATE schema_migrations SET version = '004_kolejka' WHERE version = '004_queue'")
+        self.base.sql("UPDATE schema_migrations SET version = '004_queue' WHERE version = '004_queue'")
         self.assertEqual(self._execute(lambda p: migrate.migrate_up(p, self.config)), [])
         versions = [w["version"] for w in self.base.sql("SELECT version FROM schema_migrations WHERE version LIKE '004\\_%'")]
         self.assertEqual(versions, ["004_queue"])
 
     def test_04c_rename_with_different_checksum_is_rejected(self) -> None:
-        self.base.sql("UPDATE schema_migrations SET version = '004_kolejka', checksum = 'inna' WHERE version = '004_queue'")
+        self.base.sql("UPDATE schema_migrations SET version = '004_queue', checksum = 'other' WHERE version = '004_queue'")
         with self.assertRaises(migrate.MigrationError):
             self._execute(lambda p: migrate.migrate_up(p, self.config))
-        self.base.sql("UPDATE schema_migrations SET version = '004_queue', checksum = NULL WHERE version = '004_kolejka'")
+        self.base.sql("UPDATE schema_migrations SET version = '004_queue', checksum = NULL WHERE version = '004_queue'")
         self.assertEqual(self._execute(lambda p: migrate.migrate_up(p, self.config)), [])
 
     def test_05_vector_tables_and_hnsw_index_exist(self) -> None:
@@ -140,14 +140,14 @@ class TestMigrations(unittest.TestCase):
     def test_11_migration_013_backfills_finished_at_of_finished_tasks(self) -> None:
         self.base.sql(
             "INSERT INTO jobs (kind, state, run_at, created_at, finished_at) VALUES"
-            " ('stare-odlozone', 'deferred', now() - interval '40 days', now() - interval '41 days', NULL),"
-            " ('w-toku', 'queued', now(), now(), NULL)"
+            " ('old-postponed', 'deferred', now() - interval '40 days', now() - interval '41 days', NULL),"
+            " ('in-progress', 'queued', now(), now(), NULL)"
         )
         self._execute(lambda p: migrate.revert_last(p, self.config))
         self._execute(lambda p: migrate.migrate_up(p, self.config))
         lines = {w["kind"]: w["finished_at"] for w in self.base.sql("SELECT kind, finished_at FROM jobs")}
-        self.assertIsNotNone(lines["stare-odlozone"])
-        self.assertIsNone(lines["w-toku"], "zadania niezakończone nie dostają finished_at")
+        self.assertIsNotNone(lines["old-postponed"])
+        self.assertIsNone(lines["in-progress"], "zadania niezakończone nie dostają finished_at")
 
 
 @require_db

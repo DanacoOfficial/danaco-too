@@ -13,7 +13,7 @@ TEST_KEY = "sk" + "-ant-abcdefghijklmnop"  # sztuczna wartość o kształcie klu
 
 class TestRedaction(unittest.TestCase):
     def test_content_is_removed_and_only_length_remains(self) -> None:
-        result = redact.redact({"text": "TAJNA TRESC", "conversationId": "c1", "nested": {"content": "TAJNE"}})
+        result = redact.redact({"text": "TAJNA TRESC", "conversationId": "c1", "nested": {"content": "SECRET"}})
         serialization = json.dumps(result, ensure_ascii=False)
         self.assertNotIn("TAJN", serialization)
         self.assertEqual(result["conversationId"], "c1")
@@ -35,11 +35,11 @@ class TestRedaction(unittest.TestCase):
     def test_secrets_by_key_name_fragment(self) -> None:
         # nazwa klucza niosąca fragment (token/secret/key/pass/auth) maskuje wartość, nawet gdy to nie dokładna nazwa
         result = redact.redact({
-            "api_token": "jawny", "access_token": "jawny", "aws_secret_key": "jawny", "db_password": "jawny",
-            "x_auth_token": "jawny", "oauthKey": "jawny", "podpis_zadania": "jawny",
+            "api_token": "public", "access_token": "public", "aws_secret_key": "public", "db_password": "public",
+            "x_auth_token": "public", "oauthKey": "public", "signature_tasks": "public",
             "conversationId": "c1", "accountId": "a1",
         })  # fmt: skip
-        for key in ("api_token", "access_token", "aws_secret_key", "db_password", "x_auth_token", "oauthKey", "podpis_zadania"):
+        for key in ("api_token", "access_token", "aws_secret_key", "db_password", "x_auth_token", "oauthKey", "signature_tasks"):
             self.assertEqual(result[key], redact.MASK, key)
         self.assertEqual((result["conversationId"], result["accountId"]), ("c1", "a1"))  # zwykłe pola bez fragmentu zostają
 
@@ -49,9 +49,9 @@ class TestRedaction(unittest.TestCase):
         self.assertEqual(redact.mask_secrets("zwykły tekst"), "zwykły tekst")
 
     def test_long_texts_and_structures_are_limited(self) -> None:
-        result = redact.redact({"opis": "x" * 500, "lista": list(range(100))})
-        self.assertLessEqual(len(result["opis"]), redact.TEXT_LIMIT + 1)
-        self.assertEqual(len(result["lista"]), 20)
+        result = redact.redact({"description": "x" * 500, "list": list(range(100))})
+        self.assertLessEqual(len(result["description"]), redact.TEXT_LIMIT + 1)
+        self.assertEqual(len(result["list"]), 20)
 
     def test_numbers_and_booleans_pass(self) -> None:
         self.assertEqual(redact.redact({"n": 3, "b": True, "x": None, "f": 1.5}), {"n": 3, "b": True, "x": None, "f": 1.5})

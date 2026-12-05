@@ -23,9 +23,9 @@ Instalatory klientów (Windows, Android, rozszerzenie przeglądarki) nie są wyd
 ## Skrypty kroków
 | Plik | Wywołanie | Rola |
 |---|---|---|
-| `deploy/steps/build-web` | `<skrypt> ŹRÓDŁO WYJŚCIE` | budowa elementu `web` |
-| `deploy/steps/build-design` | `<skrypt> ŹRÓDŁO WYJŚCIE` | budowa elementu `design` |
-| `deploy/steps/activate-server` | `<skrypt> ETAP KATALOG_WYDANIA` | migracje bazy etapu przed restartem jednostek |
+| `deploy/steps/build-web` | `<script> ŹRÓDŁO WYJŚCIE` | budowa elementu `web` |
+| `deploy/steps/build-design` | `<script> ŹRÓDŁO WYJŚCIE` | budowa elementu `design` |
+| `deploy/steps/activate-server` | `<script> ETAP DIRECTORY_RELEASES` | migracje bazy etapu przed restartem jednostek |
 
 ## Dane i logi etapu
 Dane etapu leżą poza wydaniem, w katalogu projektu `/danaco-nexus/danaco-projects/danaco-too`:
@@ -55,8 +55,8 @@ danaco-release status                        # wskaźniki etapów i commity wyda
 | `PROJECT_GROUP` | grupa plików wydań (odczyt dla konta usług `danaco-too-embedding-api`) |
 | `ELEMENTS` | elementy projektu |
 | `PATHS_<element>` | ścieżki commita kopiowane do wydania, gdy element nie ma skryptu budowy |
-| `BUILD_<element>` | skrypt budowy: `<skrypt> ŹRÓDŁO WYJŚCIE`, uruchamiany z konta wydającego, nie z roota |
-| `ACTIVATE_<element>` | skrypt aktywacji przed restartem (`<skrypt> ETAP KATALOG_WYDANIA`, root, z katalogu wydania); przy `preview` i `promote`, nie przy cofnięciu — migracje muszą być zgodne wstecz z poprzednim wydaniem |
+| `BUILD_<element>` | skrypt budowy: `<script> ŹRÓDŁO WYJŚCIE`, uruchamiany z konta wydającego, nie z roota |
+| `ACTIVATE_<element>` | skrypt aktywacji przed restartem (`<script> ETAP DIRECTORY_RELEASES`, root, z katalogu wydania); przy `preview` i `promote`, nie przy cofnięciu — migracje muszą być zgodne wstecz z poprzednim wydaniem |
 | `READERS_<element>` | konta z odczytem wydania przez ACL (Caddy dla `web` i `design`) |
 | `UNITS_<element>_<etap>` | jednostki systemd restartowane po zmianie wskaźnika etapu |
 | `HEALTH_<element>_<etap>` | adres kontroli; odpowiedź 2xx w ciągu 60 s, połączenie z lokalnym serwerem |

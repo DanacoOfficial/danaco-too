@@ -63,11 +63,11 @@ class AppContainer(context: Context) {
      * Pamięć, Dostępy, powiadomienia i widżet.
      */
     /** Współdzielona tożsamość urządzenia (klucz Ed25519 + rejestracja) — używana przez sesję i transport urządzeń. */
-    private val identity = IdentityStore(appContext.getSharedPreferences("tozsamosc", Context.MODE_PRIVATE), KeystoreSeedWrapper())
+    private val identity = IdentityStore(appContext.getSharedPreferences("identity", Context.MODE_PRIVATE), KeystoreSeedWrapper())
 
     val session: TooSession = TooSession(
         identity = identity,
-        prefs = appContext.getSharedPreferences("sesja", Context.MODE_PRIVATE),
+        prefs = appContext.getSharedPreferences("session", Context.MODE_PRIVATE),
         scope = scope,
     ).also { it.observer = CoreNotifier(appContext) }
 
@@ -93,7 +93,7 @@ class AppContainer(context: Context) {
      * którego rdzeń jeszcze nie ma (zgłoszenia zmian kontraktu 7–10) — domyślnie działają na atrapie rdzenia.
      */
     val settings: SettingsStore = SharedPrefsSettingsStore(
-        prefs = appContext.getSharedPreferences("ustawienia", Context.MODE_PRIVATE),
+        prefs = appContext.getSharedPreferences("settings", Context.MODE_PRIVATE),
         // decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”/zad.1: domyślnie prawdziwy rdzeń (atrapa tylko po jawnym włączeniu w ustawieniach).
         defaultUseMockCore = false,
     )
@@ -172,7 +172,7 @@ class AppContainer(context: Context) {
     val deviceKeys: DeviceKeyStore = AndroidDeviceKeyStore()
 
     /** Ustawienia asystenta systemowego i nakładki krawędzi. */
-    val assistant: AssistantStore = AssistantPrefs(appContext.getSharedPreferences("asystent", Context.MODE_PRIVATE))
+    val assistant: AssistantStore = AssistantPrefs(appContext.getSharedPreferences("assistant", Context.MODE_PRIVATE))
 
     /** Rozmowa głosowa asystenta (panel z przycisku bocznego, kafelka, nakładki) z prawdziwym serwerem Too. */
     val conversation: VoiceConversation = VoiceConversation(

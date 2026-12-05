@@ -9,10 +9,10 @@ function stub(override: Partial<AdapterBrowser> = {}): { adapter: AdapterBrowser
   const calls: string[] = [];
   const adapter: AdapterBrowser = {
     navigate: async (u) => { calls.push(`nawiguj:${u}`); },
-    newTab: async (u) => { calls.push(`nowaKarta:${u}`); return { tabId: 7 }; },
+    newTab: async (u) => { calls.push(`newTab:${u}`); return { tabId: 7 }; },
     click: async (s) => { calls.push(`klik:${s}`); return true; },
     fill: async (p) => { calls.push(`wypelnij:${p.length}`); return p.length; },
-    read: async () => { calls.push('czytaj'); return { title: 'T', address: 'https://x.pl/', content: 'tekst' }; },
+    read: async () => { calls.push('read'); return { title: 'T', address: 'https://x.pl/', content: 'text' }; },
     ...override,
   };
   return { adapter, calls };
@@ -24,7 +24,7 @@ test('bezpiecznyUrl: akceptuje http(s), odrzuca inne schematy i puste', () => {
   assert.throws(() => safeUrl('file:///etc/passwd'), ErrorTools);
   assert.throws(() => safeUrl('chrome://settings'), ErrorTools);
   assert.throws(() => safeUrl(''), ErrorTools);
-  assert.throws(() => safeUrl('nie-adres'), ErrorTools);
+  assert.throws(() => safeUrl('no-address'), ErrorTools);
 });
 
 test('polaFormularza: pojedyncze pole i lista fields', () => {
@@ -32,7 +32,7 @@ test('polaFormularza: pojedyncze pole i lista fields', () => {
   assert.deepEqual(formFields({ fields: [{ selector: '#a', value: '1' }, { selector: '#b', value: 2 }] }),
     [{ selector: '#a', value: '1' }, { selector: '#b', value: '2' }]);
   assert.throws(() => formFields({ fields: [] }), ErrorTools);
-  assert.throws(() => formFields({ value: 'bez-selektora' }), ErrorTools);
+  assert.throws(() => formFields({ value: 'without-selector' }), ErrorTools);
 });
 
 test('browser.navigate: woła adapter i zwraca ok, actionId zachowany', async () => {

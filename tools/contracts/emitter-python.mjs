@@ -3,28 +3,28 @@ import { parseType } from './load-contract.mjs';
 
 function annotation(saved) {
   const convert = (x) => {
-    if (x.kind === 'prosty') {
+    if (x.kind === 'simple') {
       return { string: 'str', int: 'int', number: 'float', bool: 'bool', timestamp: 'str', json: 'Any' }[x.name];
     }
-    if (x.kind === 'enum' || x.kind === 'typ') return x.name;
+    if (x.kind === 'enum' || x.kind === 'kind') return x.name;
     return `list[${convert(x.element)}]`;
   };
   return convert(parseType(saved));
 }
 
 function decode(t, zm) {
-  if (t.kind === 'prosty') {
+  if (t.kind === 'simple') {
     return { string: `_jako_str(${zm})`, int: `_jako_int(${zm})`, number: `_jako_float(${zm})`, bool: `_jako_bool(${zm})`, timestamp: `_jako_str(${zm})`, json: zm }[t.name];
   }
   if (t.kind === 'enum') return `${t.name}(${zm})`;
-  if (t.kind === 'typ') return `${t.name}.from_dict(${zm})`;
+  if (t.kind === 'kind') return `${t.name}.from_dict(${zm})`;
   return `[${decode(t.element, 'x')} for x in _jako_lista(${zm})]`;
 }
 
 function encode(t, zm) {
-  if (t.kind === 'prosty') return zm;
+  if (t.kind === 'simple') return zm;
   if (t.kind === 'enum') return `${zm}.value`;
-  if (t.kind === 'typ') return `${zm}.to_dict()`;
+  if (t.kind === 'kind') return `${zm}.to_dict()`;
   return `[${encode(t.element, 'x')} for x in ${zm}]`;
 }
 

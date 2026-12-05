@@ -17,12 +17,12 @@ const G = TEXT.deviceFeatures.voice;
 
 test('VAD: koniec po 1,2 s ciszy następującej po mowie', () => {
   const d = new SilenceDetector();
-  assert.equal(d.frame(0.001, 0), 'dalej');
-  assert.equal(d.frame(0.2, 300), 'dalej');
-  assert.equal(d.frame(0.15, 900), 'dalej');
-  assert.equal(d.frame(0.001, 1000), 'dalej');
-  assert.equal(d.frame(0.001, 2100), 'dalej');
-  assert.equal(d.frame(0.001, 2200), 'koniec');
+  assert.equal(d.frame(0.001, 0), 'next');
+  assert.equal(d.frame(0.2, 300), 'next');
+  assert.equal(d.frame(0.15, 900), 'next');
+  assert.equal(d.frame(0.001, 1000), 'next');
+  assert.equal(d.frame(0.001, 2100), 'next');
+  assert.equal(d.frame(0.001, 2200), 'end');
   assert.equal(d.speech, true);
 });
 
@@ -30,20 +30,20 @@ test('VAD: mowa przerywa odliczanie ciszy', () => {
   const d = new SilenceDetector();
   d.frame(0.3, 0);
   d.frame(0.0, 100);
-  assert.equal(d.frame(0.3, 1000), 'dalej');
-  assert.equal(d.frame(0.0, 1100), 'dalej');
-  assert.equal(d.frame(0.0, 2250), 'dalej');
-  assert.equal(d.frame(0.0, 2300), 'koniec');
+  assert.equal(d.frame(0.3, 1000), 'next');
+  assert.equal(d.frame(0.0, 1100), 'next');
+  assert.equal(d.frame(0.0, 2250), 'next');
+  assert.equal(d.frame(0.0, 2300), 'end');
 });
 
 test('VAD: brak mowy przez 8 s daje „cisza”, twardy limit 20 s kończy wypowiedź', () => {
   const silently = new SilenceDetector();
-  assert.equal(silently.frame(0.001, 0), 'dalej');
-  assert.equal(silently.frame(0.001, 7999), 'dalej');
-  assert.equal(silently.frame(0.001, 8000), 'cisza');
+  assert.equal(silently.frame(0.001, 0), 'next');
+  assert.equal(silently.frame(0.001, 7999), 'next');
+  assert.equal(silently.frame(0.001, 8000), 'silence');
   const long = new SilenceDetector();
-  for (let t = 0; t < 20_000; t += 50) assert.equal(long.frame(0.3, t), 'dalej');
-  assert.equal(long.frame(0.3, 20_000), 'koniec');
+  for (let t = 0; t < 20_000; t += 50) assert.equal(long.frame(0.3, t), 'next');
+  assert.equal(long.frame(0.3, 20_000), 'end');
 });
 
 test('RMS próbek', () => {
@@ -64,7 +64,7 @@ test('format nagrania i kodek rdzenia: WebM/Opus w Chromium, Ogg/Opus w Firefoks
 test('błędy mikrofonu: odmowa, brak pytania w panelu, brak urządzenia, zajęty', () => {
   assert.deepEqual(microphoneError('NotAllowedError', 'denied'), { message: G.noConsent, openConsentTab: false });
   assert.deepEqual(microphoneError('NotAllowedError', 'prompt'), { message: G.consentTab, openConsentTab: true });
-  assert.deepEqual(microphoneError('NotAllowedError', 'nieznany'), { message: G.consentTab, openConsentTab: true });
+  assert.deepEqual(microphoneError('NotAllowedError', 'unknown'), { message: G.consentTab, openConsentTab: true });
   assert.equal(microphoneError('NotFoundError', 'granted').message, G.noMicrophone);
   assert.equal(microphoneError('NotReadableError', 'granted').message, G.microphoneBusy);
   assert.equal(microphoneError('NotSupportedError', 'granted').message, G.noSupport);
@@ -81,7 +81,7 @@ test('błędy serwera głosu', () => {
 });
 
 test('tekst do odczytu: bez znaczników i kodu, przycięty na granicy zdania, mieści się w limicie syntezy', () => {
-  assert.equal(textToRead('**Ważne:** zobacz [dokument](https://x.pl) i `kod`.\n\n```js\nx()\n```\nKoniec.'), 'Ważne: zobacz dokument i kod. Koniec.');
+  assert.equal(textToRead('**Ważne:** zobacz [dokument](https://x.pl) i `code`.\n\n```js\nx()\n```\nKoniec.'), 'Ważne: zobacz dokument i kod. Koniec.');
   const long = 'To jest zdanie numer jeden. '.repeat(100);
   const result = textToRead(long);
   assert.ok(result.length <= 1_500 && result.endsWith('.'));
@@ -89,8 +89,8 @@ test('tekst do odczytu: bez znaczników i kodu, przycięty na granicy zdania, mi
 });
 
 test('opisy stanów i sygnał skrótu', () => {
-  assert.equal(stateDescription('sluchanie'), G.listening);
-  assert.equal(stateDescription('bezczynny'), '');
+  assert.equal(stateDescription('listening'), G.listening);
+  assert.equal(stateDescription('idle'), '');
   assert.equal(currentSignal(1_000, 10_000), true);
   assert.equal(currentSignal(1_000, 20_000), false);
   assert.equal(currentSignal('x', 1_000), false);
@@ -124,7 +124,7 @@ test('SterownikGlosu.start: błąd po otwarciu strumienia wywołuje anuluj nagry
     });
     await g.start();
     assert.equal(path.stopped, true, 'ścieżki strumienia zatrzymane');
-    assert.equal(g.state, 'bezczynny');
+    assert.equal(g.state, 'idle');
     assert.equal(errors.length, 1, 'użytkownik dostaje komunikat o błędzie');
   } finally {
     restore();
@@ -147,7 +147,7 @@ test('SterownikGlosu: anulowanie w trakcie prośby o zgodę nie zgłasza błędu
     await start;
     assert.equal(path.stopped, true);
     assert.equal(errors.length, 0, 'anulowanie przez użytkownika to nie błąd mikrofonu');
-    assert.equal(g.state, 'bezczynny');
+    assert.equal(g.state, 'idle');
   } finally {
     restore();
   }

@@ -12,7 +12,7 @@ import { applyAppearance } from './ui/theme.ts';
 
 applyAppearance();
 registerComponents();
-const root = document.getElementById('aplikacja');
+const root = document.getElementById('app');
 if (!root) throw new Error('Brak elementu #aplikacja');
 const app = new TooApp();
 void app.start(root);

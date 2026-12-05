@@ -4,8 +4,8 @@
 """Kontrola manifestów klientów: uprawnienia Androida, CSP rozszerzenia (MV3) i CSP Tauri.
 
 Korzeń aplikacji można zmienić zmienną `DANACO_TOO_APPS` (np. kopia gałęzi z klientem); rozpakowane artefakty
-rozszerzenia wskazuje `DANACO_TOO_ARTEFAKTY` (katalogi rozdzielone dwukropkiem). Testy Androida i Tauri pomijają się, gdy
-odpowiedniego manifestu nie ma. Manifesty rozszerzenia (apps/extension, Chromium i Firefox) powstają z `zbudujManifest`
+rozszerzenia wskazuje `DANACO_TOO_ARTIFACTS` (katalogi rozdzielone dwukropkiem). Testy Androida i Tauri pomijają się, gdy
+odpowiedniego manifestu nie ma. Manifesty rozszerzenia (apps/extension, Chromium i Firefox) powstają z `buildManifest`
 przez `node` (oraz z dist/*/manifest.json, gdy istnieją); bez `node` test się pomija, a przy `LADDER_RELEASE=1` kończy błędem.
 Na końcu regresja `tools/secret-scan.sh` dla nazw plików z polskimi znakami (repozytorium tymczasowe).
 """
@@ -22,7 +22,7 @@ from typing import ClassVar
 
 ROOT = Path(__file__).resolve().parents[2]
 APPS = Path(os.environ.get("DANACO_TOO_APPS", ROOT / "apps"))
-ARTIFACTS = [Path(p) for p in os.environ.get("DANACO_TOO_ARTEFAKTY", "").split(":") if p]
+ARTIFACTS = [Path(p) for p in os.environ.get("DANACO_TOO_ARTIFACTS", "").split(":") if p]
 SKIPPED = {"node_modules", "target", "build", ".gradle", ".git"}
 
 
@@ -73,7 +73,7 @@ class TestAndroidPermissions(unittest.TestCase):
     # i RecognitionService, więc muszą być `exported` z intent-filterem i nie mogą być chronione uprawnieniem
     # (żadna aplikacja nie posiada uprawnienia systemu). Treść przychodząca tą drogą jest traktowana jak dane
     # (ochrona przed wstrzyknięciem w AsystentActivity: nie przyjmuje dowolnego EXTRA_TEKST od obcych aplikacji).
-    SYSTEM_ENTRIES: ClassVar[set[str]] = {".asystent.AsystentActivity", ".asystent.TooRozpoznawanieService"}
+    SYSTEM_ENTRIES: ClassVar[set[str]] = {".assistant.AssistantActivity", ".assistant.TooRecognitionService"}
 
     def test_externally_accessible_components_are_protected(self) -> None:
         app = self._main().find("application")
@@ -99,7 +99,7 @@ def _extension_manifests() -> dict[str, dict]:
     result: dict[str, dict] = {}
     node = shutil.which("node")
     if node and MANIFEST_MJS.exists():
-        version = json.loads((ROOT / "contracts" / "schemas" / "version.json").read_text(encoding="utf-8"))["wersja"]
+        version = json.loads((ROOT / "contracts" / "schemas" / "version.json").read_text(encoding="utf-8"))["version"]
         code = (
             f"import {{ buildManifest }} from {json.dumps(MANIFEST_MJS.as_uri())};\n"
             f"const v = {json.dumps(version)};\n"

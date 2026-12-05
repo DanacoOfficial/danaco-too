@@ -97,69 +97,69 @@ async function main() {
 
     // okienko przed zalogowaniem
     await go(`${BASE}/popup.html`);
-    await wait('okienko', () => text('.komunikat__tytul'));
-    check((await text('.komunikat__tytul')) === 'Nie jesteś zalogowany', 'okienko: nie jesteś zalogowany');
-    await screenshot('firefox-okienko-niezalogowany');
+    await wait('popup', () => text('.message__title'));
+    check((await text('.message__title')) === 'Nie jesteś zalogowany', 'okienko: nie jesteś zalogowany');
+    await screenshot('firefox-popup-anonymous');
 
     // panel: logowanie
     await go(`${BASE}/panel.html`);
-    await wait('formularz logowania', () => js('return !!document.querySelector("#kod")'));
+    await wait('formularz logowania', () => js('return !!document.querySelector("#code")'));
     check(await js('return typeof browser.sidebarAction.open === "function" && !globalThis.chrome.sidePanel'), 'Firefox: sidebarAction zamiast sidePanel');
-    await screenshot('firefox-panel-logowanie');
+    await screenshot('firefox-panel-login');
     await type('#kod', CODE);
-    await click('#zaloguj');
+    await click('#login');
     await wait('połączenie', async () => (await text('#stan')) === 'Połączono', 20_000);
-    check((await js('return document.querySelector("#stan").dataset.transport')) === 'ws', 'kanał zdarzeń: WebSocket /ws');
+    check((await js('return document.querySelector("#state").dataset.transport')) === 'ws', 'kanał zdarzeń: WebSocket /ws');
     const key = await jsAsync(`const gotowe = arguments[arguments.length - 1];
       const r = indexedDB.open('danaco-too', 1);
-      r.onsuccess = () => { const g = r.result.transaction('tozsamosc').objectStore('tozsamosc').get('biezaca'); g.onsuccess = () => gotowe({ ext: g.result.klucze.prywatny.extractable, alg: g.result.klucze.prywatny.algorithm.name }); };`);
+      r.onsuccess = () => { const g = r.result.transaction('identity').objectStore('identity').get('current'); g.onsuccess = () => gotowe({ ext: g.result.klucze.prywatny.extractable, alg: g.result.klucze.prywatny.algorithm.name }); };`);
     check(key.ext === false && key.alg === 'Ed25519', `klucz Ed25519 niewyeksportowywalny (${JSON.stringify(key)})`);
-    await screenshot('firefox-panel-pusty');
+    await screenshot('firefox-panel-empty');
 
     // rozmowa
     await type('#pole', 'Cześć z Firefoksa');
-    await click('.kompozytor__wyslij');
+    await click('.composer__send');
     await wait('odpowiedź', async () => {
-      const t = await js('const w = [...document.querySelectorAll(".wiad--as")].at(-1); return w && !w.querySelector(".wiad__meta").textContent.includes("pisze") ? w.textContent : null;');
+      const t = await js('const w = [...document.querySelectorAll(".message--assistant")].at(-1); return w && !w.querySelector(".message__meta").textContent.includes("typing") ? w.textContent : null;');
       return t && t.includes('Cześć z Firefoksa') ? t : null;
     });
     check(true, 'rozmowa: odpowiedź strumieniowa zakończona');
-    await screenshot('firefox-panel-rozmowa');
+    await screenshot('firefox-panel-conversation');
 
     // zapytaj o tę stronę: karta z zaznaczeniem, zgoda, wysyłka
     const panelHandle = await wd('GET', s('/window'));
     const tab = await wd('POST', s('/window/new'), { type: 'tab' });
     await wd('POST', s('/window'), { handle: tab.handle });
     await go(`http://127.0.0.1:${PAGES_PORT}/kopie.html`);
-    await js('const r = document.createRange(); r.selectNodeContents(document.getElementById("zaznaczenie")); const z = getSelection(); z.removeAllRanges(); z.addRange(r);');
+    await js('const r = document.createRange(); r.selectNodeContents(document.getElementById("selection")); const z = getSelection(); z.removeAllRanges(); z.addRange(r);');
     await wd('POST', s('/window'), { handle: panelHandle });
     await jsAsync(`const gotowe = arguments[arguments.length - 1];
       browser.tabs.query({ url: 'http://127.0.0.1/*' }).then((k) => browser.storage.session.set({ e2eKartaDocelowa: k[0].id })).then(() => gotowe(true));`);
-    await click('[data-akcja=strona]');
-    await wait('karta zgody', () => js('return !!document.querySelector(".zgoda")'));
-    const preview = await text('.zgoda');
+    await click('[data-action=page]');
+    await wait('karta zgody', () => js('return !!document.querySelector(".consent")'));
+    const preview = await text('.consent');
     check(preview.includes('Dokumentacja kopii zapasowych') && preview.includes(SELECTION), 'zgoda: tytuł i zaznaczenie w podglądzie, nic nie wysłane');
-    await screenshot('firefox-panel-zgoda');
-    await click('[data-akcja=dolacz]');
-    await wait('załącznik', () => js('return !!document.querySelector(".zalacznik")'));
+    await screenshot('firefox-panel-consent');
+    await click('[data-action=join]');
+    await wait('załącznik', () => js('return !!document.querySelector(".attachment")'));
     await type('#pole', 'Co to znaczy?');
-    await click('.kompozytor__wyslij');
+    await click('.composer__send');
     await wait('odpowiedź o stronie', async () => {
-      const t = await js('const w = [...document.querySelectorAll(".wiad--as")].at(-1); return w && !w.querySelector(".wiad__meta").textContent.includes("pisze") ? w.textContent : null;');
+      const t = await js('const w = [...document.querySelectorAll(".message--assistant")].at(-1); return w && !w.querySelector(".message__meta").textContent.includes("typing") ? w.textContent : null;');
       return t && t.includes('Co to znaczy?') ? t : null;
     });
-    const reply = await js('return [...document.querySelectorAll(".wiad--as")].at(-1).textContent');
-    check(reply.includes('DANE-ZEWNETRZNE') && reply.includes(SELECTION) && !reply.includes('obcy@example.com'), 'wysłano pytanie + blok danych z zaznaczeniem (bez treści strony)');
-    check((await js('return [...document.querySelectorAll(".wiad--uz .wiad__kontekst")].at(-1).textContent')).includes('Dokumentacja'), 'dymek pytania pokazuje dołączoną stronę');
-    await screenshot('firefox-panel-kontekst');
+    const reply = await js('return [...document.querySelectorAll(".message--assistant")].at(-1).textContent');
+    check(reply.includes('DATA-EXTERNAL') && reply.includes(SELECTION) && !reply.includes('obcy@example.com'), 'wysłano pytanie + blok danych z zaznaczeniem (bez treści strony)');
+    check((await js('return [...document.querySelectorAll(".message--user .message__context")].at(-1).textContent')).includes('Dokumentacja'), 'dymek pytania pokazuje dołączoną stronę');
+    await screenshot('firefox-panel-context');
 
     // okienko „Dziś” po zalogowaniu
     await wd('POST', s('/window/rect'), { width: 360, height: 680 });
     await go(`${BASE}/popup.html`);
-    await wait('kafle', () => js('return document.querySelectorAll(".kafel").length === 4'));
-    check((await text('.termin__tytul')) === 'Rozprawa K-2026/114', 'okienko: termin dnia z /api/context');
-    await screenshot('firefox-okienko-dzis');
-    const state = await controlStub('stan');
+    await wait('tiles', () => js('return document.querySelectorAll(".tile").length === 4'));
+    check((await text('.deadline__title')) === 'Rozprawa K-2026/114', 'okienko: termin dnia z /api/context');
+    await screenshot('firefox-popup-today');
+    const state = await controlStub('state');
     check(state.wsConnections > 0, `atrapa: połączeń WebSocket ${state.wsConnections}`);
   } finally {
     if (session) await wd('DELETE', `/session/${session}`).catch(() => undefined);

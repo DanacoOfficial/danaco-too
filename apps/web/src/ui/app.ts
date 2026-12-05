@@ -41,22 +41,22 @@ interface NavigationItem {
 
 /** Moduły w pasku bocznym (kolejność wg makiety too-02). */
 const MODULES: NavigationItem[] = [
-  { appScreen: 'rozmowa', name: TEXT.navigation.conversation, icon: 'rozmowa', mount: mountConversation, panel: true },
-  { appScreen: 'kontekst', name: TEXT.navigation.context, icon: 'kontekst', mount: mountContext },
-  { appScreen: 'decyzje', name: TEXT.navigation.decisions, icon: 'decyzja', mount: mountDecisions },
-  { appScreen: 'wiadomosci', name: TEXT.navigation.messages, icon: 'wiadomosc', mount: mountMessages },
-  { appScreen: 'pamiec', name: TEXT.navigation.memory, icon: 'pamiec', mount: mountMemory },
-  { appScreen: 'dziennik', name: TEXT.navigation.log, icon: 'dziennik', mount: mountLog },
+  { appScreen: 'conversation', name: TEXT.navigation.conversation, icon: 'conversation', mount: mountConversation, panel: true },
+  { appScreen: 'context', name: TEXT.navigation.context, icon: 'context', mount: mountContext },
+  { appScreen: 'decisions', name: TEXT.navigation.decisions, icon: 'decision', mount: mountDecisions },
+  { appScreen: 'messages', name: TEXT.navigation.messages, icon: 'message', mount: mountMessages },
+  { appScreen: 'memory', name: TEXT.navigation.memory, icon: 'memory', mount: mountMemory },
+  { appScreen: 'log', name: TEXT.navigation.log, icon: 'log', mount: mountLog },
 ];
 const REMAINING: NavigationItem[] = [
-  { appScreen: 'historia', name: TEXT.navigation.historyItems, icon: 'rozmowa', mount: mountHistory },
-  { appScreen: 'aplikacje', name: TEXT.navigation.apps, icon: 'start', mount: mountApp },
-  { appScreen: 'ustawienia', name: TEXT.navigation.settings, icon: 'ustawienia', mount: mountSettings },
-  { appScreen: 'wiecej', name: TEXT.navigation.more, icon: 'wiecej', mount: mountMore },
+  { appScreen: 'history', name: TEXT.navigation.historyItems, icon: 'conversation', mount: mountHistory },
+  { appScreen: 'apps', name: TEXT.navigation.apps, icon: 'start', mount: mountApp },
+  { appScreen: 'settings', name: TEXT.navigation.settings, icon: 'settings', mount: mountSettings },
+  { appScreen: 'more', name: TEXT.navigation.more, icon: 'more', mount: mountMore },
 ];
 const ALL = [...MODULES, ...REMAINING];
 
-const CONVERSATION_KEY = 'too-rozmowa';
+const CONVERSATION_KEY = 'too-conversation';
 const IDLE_WINDOW_MS = 35_000;
 const WS_PAUSE_MS = 60_000;
 
@@ -70,13 +70,13 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
 export function splitHash(hash: string): { appScreen: ScreenName; subpath: string } {
   const [name, ...rest] = hash.replace(/^#\/?/, '').split('?')[0]!.split('/');
   const known = ALL.some((p) => p.appScreen === name);
-  return { appScreen: (known ? name : 'rozmowa') as ScreenName, subpath: rest.join('/') };
+  return { appScreen: (known ? name : 'conversation') as ScreenName, subpath: rest.join('/') };
 }
 
 export class TooApp implements App {
   readonly client: CoreClient;
   identity: Identity | null = null;
-  connection: ConnectionState = 'laczenie';
+  connection: ConnectionState = 'connecting';
   transport: Transport = null;
   snapshot: SystemSnapshot | null = null;
   conversation: ConversationState = emptyConversation;
@@ -96,7 +96,7 @@ export class TooApp implements App {
   private control: AbortController | null = null;
   private lastSeq: number | null = null;
   private aktywnosc = Date.now();
-  /** Niewysłane wiadomości; `rozmowaId` pusty = rozmowa jeszcze nie założona (zakłada ją wyslijSkrzynke, nie bieżąca rozmowa). */
+  /** Niewysłane wiadomości; `conversationId` pusty = rozmowa jeszcze nie założona (zakłada ją wyslijSkrzynke, nie bieżąca rozmowa). */
   private outbox: { id: string; text: string; conversationId: string }[] = [];
   private inCycle = false;
   private outboxSend = false;
@@ -159,17 +159,17 @@ export class TooApp implements App {
     this.unmountCurrent();
     this.root.innerHTML = '';
     const appWindow = document.createElement('div');
-    appWindow.className = 'app-okno';
+    appWindow.className = 'app-window';
     appWindow.innerHTML = `
-      <header class="too-okno__belka app-belka"><img src="/logo/too-symbol.svg" width="22" height="22" alt="">${esc(TEXT.app.name)}<div class="app-belka__koniec">${this.themeToggle()}</div></header>
-      <main class="app-parowanie" id="ekran-korzen"></main>`;
+      <header class="too-window__bar app-bar"><img src="/logo/too-symbol.svg" width="22" height="22" alt="">${esc(TEXT.app.name)}<div class="app-bar__end">${this.themeToggle()}</div></header>
+      <main class="app-pairing" id="screen-root"></main>`;
     this.root.append(appWindow);
-    appWindow.querySelector('[data-akcja=motyw]')!.addEventListener('click', () => toggleTheme());
-    mountPairing(this, appWindow.querySelector<HTMLElement>('#ekran-korzen')!, message);
+    appWindow.querySelector('[data-action=theme]')!.addEventListener('click', () => toggleTheme());
+    mountPairing(this, appWindow.querySelector<HTMLElement>('#screen-root')!, message);
   }
 
   private themeToggle(): string {
-    return `<button type="button" class="too-motyw" data-akcja="motyw" aria-label="${esc(TEXT.app.themeAria)}" title="${esc(TEXT.app.themeTitle)}"><span class="too-motyw__galka"><span class="too-motyw__slonce">${icon('slonce')}</span><span class="too-motyw__ksiezyc">${icon('ksiezyc')}</span></span></button>`;
+    return `<button type="button" class="too-theme" data-akcja="theme" aria-label="${esc(TEXT.app.themeAria)}" title="${esc(TEXT.app.themeTitle)}"><span class="too-theme__knob"><span class="too-theme__sun">${icon('sun')}</span><span class="too-theme__moon">${icon('moon')}</span></span></button>`;
   }
 
   /** Generuje klucz Ed25519 (niewyeksportowywalny), rejestruje urządzenie kodem jednorazowym i zapisuje tożsamość. */
@@ -196,7 +196,7 @@ export class TooApp implements App {
       await this.store.remove();
     } catch (error) {
       const refusal = String(error instanceof Error ? error.message : error).includes(TEXT.deviceFeatures.hello.refusal);
-      this.toast(refusal ? TEXT.pairing.notDetachedNoConsent : TEXT.pairing.notDetachedError, 'blad');
+      this.toast(refusal ? TEXT.pairing.notDetachedNoConsent : TEXT.pairing.notDetachedError, 'error');
       return;
     }
     this.clearLocalState();
@@ -214,7 +214,7 @@ export class TooApp implements App {
 
   /**
    * Rdzeń odwołał urządzenie (E_DEVICE_REVOKED / WS 4403) — jedyny przypadek, w którym tożsamość znika sama. Klucz jest już
-   * bezwartościowy, więc usuwamy go bez zgody użytkownika (w Windows: osobna ścieżka bez Windows Hello, `uniewaznij`).
+   * bezwartościowy, więc usuwamy go bez zgody użytkownika (w Windows: osobna ścieżka bez Windows Hello, `invalidate`).
    */
   private async removeRevokedIdentity(): Promise<void> {
     this.stopConnection();
@@ -231,67 +231,67 @@ export class TooApp implements App {
   private buildShell(): void {
     this.root.innerHTML = '';
     const appWindow = document.createElement('div');
-    appWindow.className = 'app-okno';
+    appWindow.className = 'app-window';
     const sidePosition = (p: NavigationItem): string =>
-      `<a class="too-boczny__poz" href="#/${p.appScreen}" data-ekran="${p.appScreen}">${icon(p.icon)}${esc(p.name)}<span class="app-licznik" data-licznik="${p.appScreen}" hidden></span></a>`;
+      `<a class="too-side__item" href="#/${p.appScreen}" data-ekran="${p.appScreen}">${icon(p.icon)}${esc(p.name)}<span class="app-counter" data-licznik="${p.appScreen}" hidden></span></a>`;
     const bottomPosition = (p: NavigationItem): string =>
-      `<a href="#/${p.appScreen}" data-ekran="${p.appScreen}">${icon(p.icon)}${esc(p.name)}<span class="too-licznik" data-licznik="${p.appScreen}" hidden></span></a>`;
+      `<a href="#/${p.appScreen}" data-ekran="${p.appScreen}">${icon(p.icon)}${esc(p.name)}<span class="too-counter" data-licznik="${p.appScreen}" hidden></span></a>`;
     appWindow.innerHTML = `
-      <header class="too-okno__belka app-belka"><img src="/logo/too-symbol.svg" width="22" height="22" alt="">${esc(TEXT.app.name)}
-        <span id="belka-stan"></span>
-        <div class="app-belka__koniec">${this.themeToggle()}</div></header>
-      <div class="app-cialo">
-        <nav class="too-boczny app-boczny" aria-label="${esc(TEXT.navigation.aria)}">
+      <header class="too-window__bar app-bar"><img src="/logo/too-symbol.svg" width="22" height="22" alt="">${esc(TEXT.app.name)}
+        <span id="bar-state"></span>
+        <div class="app-bar__end">${this.themeToggle()}</div></header>
+      <div class="app-body">
+        <nav class="too-side app-side" aria-label="${esc(TEXT.navigation.aria)}">
           ${MODULES.map(sidePosition).join('')}
-          <div class="too-boczny__naglowek">${esc(TEXT.navigation.recentConversations)}</div>
-          <div id="ostatnie-rozmowy"></div>
-          <div class="app-boczny__dol">
-            <a class="too-boczny__poz" href="#/aplikacje" data-ekran="aplikacje">${icon('start')}${esc(TEXT.navigation.apps)}</a>
-            <a class="too-boczny__poz" href="#/ustawienia" data-ekran="ustawienia">${icon('ustawienia')}${esc(TEXT.navigation.settings)}</a>
+          <div class="too-side__header">${esc(TEXT.navigation.recentConversations)}</div>
+          <div id="recent-conversations"></div>
+          <div class="app-side__bottom">
+            <a class="too-side__item" href="#/apps" data-ekran="apps">${icon('start')}${esc(TEXT.navigation.apps)}</a>
+            <a class="too-side__item" href="#/settings" data-ekran="settings">${icon('settings')}${esc(TEXT.navigation.settings)}</a>
           </div>
         </nav>
-        <main class="app-glowny" id="ekran-korzen"></main>
+        <main class="app-main" id="screen-root"></main>
         <aside class="app-panel" id="panel-teraz" aria-label="${esc(TEXT.now.title)}" hidden></aside>
       </div>
-      <nav class="too-nawigacja-dol app-dol" aria-label="${esc(TEXT.navigation.ariaBottom)}">
+      <nav class="too-navigation-bottom app-bottom" aria-label="${esc(TEXT.navigation.ariaBottom)}">
         ${[MODULES[0]!, MODULES[1]!, MODULES[2]!].map(bottomPosition).join('')}
-        <a href="#/wiecej" data-ekran="wiecej">${icon('wiecej')}${esc(TEXT.navigation.more)}</a>
+        <a href="#/more" data-ekran="more">${icon('more')}${esc(TEXT.navigation.more)}</a>
       </nav>
       <div class="app-toasty" id="toasty" aria-live="polite"></div>`;
     this.root.append(appWindow);
-    appWindow.querySelector('[data-akcja=motyw]')!.addEventListener('click', () => toggleTheme());
+    appWindow.querySelector('[data-action=theme]')!.addEventListener('click', () => toggleTheme());
     this.onChange(() => { this.renderBar(); this.renderCountersAndConversations(); });
     this.renderBar();
     this.renderCountersAndConversations();
   }
 
   private renderBar(): void {
-    const el = this.root.querySelector('#belka-stan');
+    const el = this.root.querySelector('#bar-state');
     if (!el) return;
     const transportName = this.transport === 'ws' ? TEXT.connection.ws : this.transport === 'sse' ? TEXT.connection.sse : '';
     el.setAttribute('data-transport', this.transport ?? '');
     el.setAttribute('title', transportName ? t(TEXT.connection.title, { method: transportName }) : TEXT.connection.missing);
     el.innerHTML = this.connection === 'ok'
       ? badge('ok', TEXT.connection.connected)
-      : this.connection === 'laczenie' ? badge('akcent', TEXT.connection.connecting) : badge('blad', TEXT.connection.disconnected);
+      : this.connection === 'connecting' ? badge('accent', TEXT.connection.connecting) : badge('error', TEXT.connection.disconnected);
   }
 
   private renderCountersAndConversations(): void {
     const decisions = this.snapshot?.pendingDecisions ?? 0;
-    for (const el of this.root.querySelectorAll<HTMLElement>('[data-licznik=decyzje]')) {
+    for (const el of this.root.querySelectorAll<HTMLElement>('[data-counter=decyzje]')) {
       el.hidden = decisions === 0;
       el.textContent = String(decisions);
-      el.className = el.classList.contains('too-licznik') ? 'too-licznik' : 'too-plakietka too-plakietka--decyzja too-plakietka--bez-kropki app-licznik';
+      el.className = el.classList.contains('too-counter') ? 'too-counter' : 'too-plakietka too-plakietka--decyzja too-plakietka--bez-kropki app-licznik';
     }
-    const list = this.root.querySelector<HTMLElement>('#ostatnie-rozmowy');
+    const list = this.root.querySelector<HTMLElement>('#recent-conversations');
     if (list) {
       list.innerHTML = this.recentConversations.length === 0
-        ? `<span class="app-boczny__pusto">${esc(TEXT.navigation.noConversations)}</span>`
+        ? `<span class="app-side__empty">${esc(TEXT.navigation.noConversations)}</span>`
         : this.recentConversations.slice(0, 5).map((r) =>
-          `<a class="too-boczny__poz app-rozmowa-poz" href="#/rozmowa" data-rozmowa="${esc(r.conversationId)}"${this.conversation.conversationId === r.conversationId ? ' aria-current="true"' : ''}><span class="app-ucinaj">${esc(r.title || TEXT.navigation.untitledConversation)}</span></a>`).join('')
-        + `<a class="too-boczny__poz" href="#/historia" data-ekran="historia">${esc(TEXT.navigation.allConversations)}</a>`;
-      for (const a of list.querySelectorAll<HTMLElement>('[data-rozmowa]')) {
-        a.addEventListener('click', (z) => { z.preventDefault(); void this.openConversation(a.dataset['rozmowa']!).then(() => this.go('rozmowa')).catch(() => this.toast(TEXT.conversation.openError, 'blad')); });
+          `<a class="too-side__item app-conversation-item" href="#/conversation" data-rozmowa="${esc(r.conversationId)}"${this.conversation.conversationId === r.conversationId ? ' aria-current="true"' : ''}><span class="app-truncate">${esc(r.title || TEXT.navigation.untitledConversation)}</span></a>`).join('')
+        + `<a class="too-side__item" href="#/history" data-ekran="history">${esc(TEXT.navigation.allConversations)}</a>`;
+      for (const a of list.querySelectorAll<HTMLElement>('[data-conversation]')) {
+        a.addEventListener('click', (z) => { z.preventDefault(); void this.openConversation(a.dataset['conversation']!).then(() => this.go('conversation')).catch(() => this.toast(TEXT.conversation.openError, 'error')); });
       }
     }
   }
@@ -308,7 +308,7 @@ export class TooApp implements App {
     if (!this.identity) return;
     const { appScreen, subpath } = splitHash(location.hash);
     const position = ALL.find((p) => p.appScreen === appScreen) ?? MODULES[0]!;
-    const old = this.root.querySelector<HTMLElement>('#ekran-korzen');
+    const old = this.root.querySelector<HTMLElement>('#screen-root');
     if (!old) return;
     const key = `${position.appScreen}/${subpath}`;
     if (this.currentScreen === key) return;
@@ -317,9 +317,9 @@ export class TooApp implements App {
     // Świeży element na każdy ekran: słuchacze zdarzeń poprzednich ekranów nie przechodzą na kolejne (brak podwójnych działań).
     const root = old.cloneNode(false) as HTMLElement;
     old.replaceWith(root);
-    const activeSection = position.appScreen === 'historia' ? 'rozmowa' : position.appScreen;
-    for (const a of this.root.querySelectorAll<HTMLElement>('[data-ekran]')) {
-      if (a.dataset['ekran'] === activeSection || (position.appScreen === 'historia' && a.dataset['ekran'] === 'historia')) a.setAttribute('aria-current', 'page');
+    const activeSection = position.appScreen === 'history' ? 'conversation' : position.appScreen;
+    for (const a of this.root.querySelectorAll<HTMLElement>('[data-screen]')) {
+      if (a.dataset['screen'] === activeSection || (position.appScreen === 'history' && a.dataset['screen'] === 'history')) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     }
     const panel = this.root.querySelector<HTMLElement>('#panel-teraz');
@@ -339,14 +339,14 @@ export class TooApp implements App {
     else location.hash = target;
   }
 
-  toast(text: string, kind: 'info' | 'blad' = 'info'): void {
+  toast(text: string, kind: 'info' | 'error' = 'info'): void {
     const container = this.root.querySelector('#toasty');
     if (!container) return;
     const el = document.createElement('div');
-    el.className = `too-toast too-szklo app-toast${kind === 'blad' ? ' app-toast--blad' : ''}`;
-    el.setAttribute('role', kind === 'blad' ? 'alert' : 'status');
-    el.innerHTML = `<span class="too-ikona-tlo too-ikona-tlo--${kind === 'blad' ? 'blad' : 'ok'}" style="width:30px;height:30px">${icon(kind === 'blad' ? 'uwaga' : 'ok', true)}</span><div class="too-lista__tytul"></div>`;
-    el.querySelector('.too-lista__tytul')!.textContent = text;
+    el.className = `too-toast too-szklo app-toast${kind === 'error' ? ' app-toast--blad' : ''}`;
+    el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+    el.innerHTML = `<span class="too-ikona-tlo too-ikona-tlo--${kind === 'error' ? 'error' : 'ok'}" style="width:30px;height:30px">${icon(kind === 'error' ? 'warning' : 'ok', true)}</span><div class="too-list__title"></div>`;
+    el.querySelector('.too-list__title')!.textContent = text;
     container.append(el);
     notificationEntry(el);
     setTimeout(() => notificationExit(el, () => el.remove()), 6000);
@@ -430,15 +430,15 @@ export class TooApp implements App {
         await this.connectionCycle(control, () => { attempt = 0; refusals.reset(); this.aktywnosc = Date.now(); });
       } catch (error) {
         const reaction = errorReaction(error);
-        if (reaction === 'odwolane') {
+        if (reaction === 'revoked') {
           await this.removeRevokedIdentity();
           return;
         }
-        if (reaction === 'odmowa-podpisu') {
+        if (reaction === 'denial-signature') {
           // 401 / 4401 nie kasuje tożsamości: najczęściej to zegar urządzenia (klient poprawia go z nagłówka Date) albo
           // uśpienie komputera. Ponawiamy z narastającym opóźnieniem; dopiero seria odmów przy skorygowanym zegarze
           // kończy się propozycją ponownego parowania (bez automatycznego kasowania).
-          if (refusals.refusal(clockOffset() !== offsetAtStart)) this.toast(TEXT.pairing.proposeRepairing, 'blad');
+          if (refusals.refusal(clockOffset() !== offsetAtStart)) this.toast(TEXT.pairing.proposeRepairing, 'error');
         }
       } finally {
         this.inCycle = false;
@@ -565,7 +565,7 @@ export class TooApp implements App {
     if (gen !== this.openGeneration) return;
     this.openBuffer = null;
     this.discardOrphaned();
-    const unsent = this.conversation.conversationId === id ? this.conversation.bubbles.filter((d) => d.role === 'user' && (d.state === 'blad' || d.state === 'wysylanie')) : [];
+    const unsent = this.conversation.conversationId === id ? this.conversation.bubbles.filter((d) => d.role === 'user' && (d.state === 'error' || d.state === 'sending')) : [];
     this.conversation = fromHistory(id, historyItems.items);
     // Nakładamy zbuforowane fragmenty na odbudowaną historię (pominie te, które historia już zawiera — kontrola numeru fragmentu).
     for (const z of buffer.events) {
@@ -645,9 +645,9 @@ export class TooApp implements App {
   private zglosError(error: unknown): void {
     if (error instanceof CoreError) {
       if (error.offline) this.setConnection('offline');
-      else this.toast(error.message, 'blad');
+      else this.toast(error.message, 'error');
     } else {
-      this.toast(titleZError(error, TEXT.general.errorActions), 'blad');
+      this.toast(titleZError(error, TEXT.general.errorActions), 'error');
     }
   }
 
@@ -669,7 +669,7 @@ export class TooApp implements App {
   private discardOrphaned(): void {
     const before = this.outbox.length;
     this.outbox = this.outbox.filter((w) => w.conversationId);
-    if (this.outbox.length < before) this.toast(TEXT.conversation.unsentDiscarded, 'blad');
+    if (this.outbox.length < before) this.toast(TEXT.conversation.unsentDiscarded, 'error');
   }
 
   async retryMessage(id: string): Promise<void> {
@@ -679,7 +679,7 @@ export class TooApp implements App {
     if (!conversationId) {
       try { conversationId = await this.bindToConversation(w); } catch (error) { this.zglosError(error); return; }
     }
-    this.conversation = { ...this.conversation, bubbles: this.conversation.bubbles.map((d) => (d.id === id ? { ...d, state: 'wysylanie' } : d)) };
+    this.conversation = { ...this.conversation, bubbles: this.conversation.bubbles.map((d) => (d.id === id ? { ...d, state: 'sending' } : d)) };
     this.notifyUi();
     await this.sendOne(id, w.text, conversationId);
   }

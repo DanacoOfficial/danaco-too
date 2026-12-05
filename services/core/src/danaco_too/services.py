@@ -85,7 +85,7 @@ class Services:
         if self.listener is not None:
             self.listener.start()
         if self.config.sync_interval_s > 0 and not self._tasks:
-            self._tasks.append(asyncio.create_task(self._loop(), name="danaco-too-obserwator"))
+            self._tasks.append(asyncio.create_task(self._loop(), name="danaco-too-observer"))
 
     async def _watcher_step(self, name: str, step: Callable[[], Awaitable[object] | object]) -> None:
         """Jeden krok pętli w osobnym try/except: błąd decyzji nie blokuje zleceń ani odzyskiwania zadań z kolejki."""

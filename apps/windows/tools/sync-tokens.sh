@@ -20,7 +20,7 @@ elif [[ -f "$source" ]]; then
 else
   content="$(git -C "$here" show "$source:packages/typescript/design-tokens/dist/too.css" 2> /dev/null || git -C "$here" show "$source:apps/web/src/styles/too.css")"
 fi
-grep -q -- '--too-tlo' <<<"$content" || { echo "To nie wygląda na plik tokenów --too-*: ${source:-dist/too.css}" >&2; exit 1; }
+grep -q -- '--too-background' <<<"$content" || { echo "To nie wygląda na plik tokenów --too-*: ${source:-dist/too.css}" >&2; exit 1; }
 if [[ "$content" == "$(cat "$target")" ]]; then echo "Tokeny bez zmian."; exit 0; fi
 printf '%s\n' "$content" > "$target"
 echo "Podmieniono src/appearance/tokens.css ($(wc -l < "$target") wierszy). Przebuduj: pnpm --filter @danaco-too/windows build"

@@ -38,22 +38,22 @@ export function generationCounter(): { next(): number; current(g: number): boole
   return { next: () => ++g, current: (n) => n === g };
 }
 
-export type TaskResult = { result: 'ok' } | { result: 'konflikt' } | { result: 'blad'; error: unknown } | { result: 'pominieto' };
+export type TaskResult = { result: 'ok' } | { result: 'conflict' } | { result: 'error'; error: unknown } | { result: 'skipped' };
 
 /**
- * Zatwierdzenie lub odrzucenie zadania z kolejki: do końca żądania zadanie jest w `wToku` (przyciski dostają disabled
+ * Zatwierdzenie lub odrzucenie zadania z kolejki: do końca żądania zadanie jest w `inProgress` (przyciski dostają disabled
  * i aria-busy przy każdym rysowaniu), drugie kliknięcie jest pomijane. E_CONFLICT (ktoś już rozstrzygnął) to nie błąd
  * dla użytkownika — wynik „konflikt” oznacza odświeżenie listy bez komunikatu o błędzie.
  */
 export async function executeQueueTask(inProgress: Set<number>, job: number, task: () => Promise<unknown>, refresh: () => void): Promise<TaskResult> {
-  if (inProgress.has(job)) return { result: 'pominieto' };
+  if (inProgress.has(job)) return { result: 'skipped' };
   inProgress.add(job);
   refresh();
   try {
     await task();
     return { result: 'ok' };
   } catch (error) {
-    return error instanceof CoreError && error.code === 'E_CONFLICT' ? { result: 'konflikt' } : { result: 'blad', error };
+    return error instanceof CoreError && error.code === 'E_CONFLICT' ? { result: 'conflict' } : { result: 'error', error };
   } finally {
     inProgress.delete(job);
     refresh();
@@ -75,10 +75,10 @@ function messageRow(m: MailMessageInfo, level: number, selected: boolean): strin
   const sender = m.senderName || m.sender;
   const data = hasCommandInContent(m);
   return `<button type="button" class="app-wiad${data ? ' app-wiad--dane' : ''}" data-wiad="${m.id}"${selected ? ' aria-current="true"' : ''}>
-    <span class="app-wiad__awatar" style="${data ? 'background:var(--too-blad-tlo);color:var(--too-blad)' : `background:${gradient(sender)}`}">${data ? icon('tarcza', true) : esc(initials(sender))}</span>
-    <span class="app-wiad__tresc"><span class="app-wiad__nadawca"><span class="app-ucinaj">${esc(sender)}</span><span>${esc(relativeTime(m.receivedAt))}</span></span>
-      <span class="app-wiad__temat">${esc(m.subject || T.withoutSubject)}</span>
-      ${data ? badge('blad', T.blocked) : badgeLevel(level)}${m.unread ? ' ' + badge('decyzja', T.fresh, true) : ''}</span></button>`;
+    <span class="app-message__avatar" style="${data ? 'background:var(--too-blad-tlo);color:var(--too-blad)' : `background:${gradient(sender)}`}">${data ? icon('shield', true) : esc(initials(sender))}</span>
+    <span class="app-message__content"><span class="app-message__sender"><span class="app-truncate">${esc(sender)}</span><span>${esc(relativeTime(m.receivedAt))}</span></span>
+      <span class="app-message__topic">${esc(m.subject || T.withoutSubject)}</span>
+      ${data ? badge('error', T.blocked) : badgeLevel(level)}${m.unread ? ' ' + badge('decision', T.fresh, true) : ''}</span></button>`;
 }
 
 function busyAttributes(busy: boolean): string {
@@ -88,33 +88,33 @@ function busyAttributes(busy: boolean): string {
 function draftStateDescription(s: string): { text: string; kind: BadgeKind } {
   const S = T.draftStates;
   switch (s) {
-    case 'pending_approval': return { text: S.pending_approval, kind: 'decyzja' };
-    case 'scheduled': return { text: S.scheduled, kind: 'akcent' };
+    case 'pending_approval': return { text: S.pending_approval, kind: 'decision' };
+    case 'scheduled': return { text: S.scheduled, kind: 'accent' };
     case 'sent': return { text: S.sent, kind: 'ok' };
     case 'cancelled': return { text: S.cancelled, kind: '' };
-    case 'failed': return { text: S.failed, kind: 'blad' };
-    case 'blocked': return { text: S.blocked, kind: 'blad' };
+    case 'failed': return { text: S.failed, kind: 'error' };
+    case 'blocked': return { text: S.blocked, kind: 'error' };
     default: return { text: s, kind: '' };
   }
 }
 
 export function mountMessages(app: App, root: HTMLElement): () => void {
   root.innerHTML = `
-    <div class="too-ekran-glowa"><h2>${esc(T.title)}</h2><div class="too-ekran-glowa__koniec">
-      <button class="too-chip" type="button" id="tylko-nowe" aria-pressed="false">${esc(T.onlyNew)}</button>
-      <button class="too-btn too-btn--wtorny too-btn--maly" type="button" data-akcja="odswiez-poczte" aria-label="${esc(T.downloadAria)}" title="${esc(T.downloadAria)}">${esc(T.download)}</button></div></div>
-    <div class="app-tresc app-tresc--dwie" id="uklad" data-widok="lista">
-      <div class="app-kolumna-listy">
-        <div class="too-zakladki" role="group" aria-label="${esc(T.filterAria)}">${LABELS.map((e) => `<button type="button" data-etykieta="${e.key}" aria-pressed="${e.key === ''}">${esc(e.name)}</button>`).join('')}</div>
-        <div id="lista" class="app-stos" aria-live="polite" aria-busy="true"></div>
-        <div class="too-komunikat">${icon('ok')}<div><div class="too-komunikat__tytul">${esc(T.protectionTitle)}</div><div class="too-komunikat__opis">${esc(T.protectionDescription)}</div></div></div>
+    <div class="too-screen-head"><h2>${esc(T.title)}</h2><div class="too-screen-head__end">
+      <button class="too-chip" type="button" id="only-new" aria-pressed="false">${esc(T.onlyNew)}</button>
+      <button class="too-btn too-btn--wtorny too-btn--small" type="button" data-akcja="refresh-mail" aria-label="${esc(T.downloadAria)}" title="${esc(T.downloadAria)}">${esc(T.download)}</button></div></div>
+    <div class="app-content app-content--two" id="layout" data-widok="list">
+      <div class="app-column-lists">
+        <div class="too-tabs" role="group" aria-label="${esc(T.filterAria)}">${LABELS.map((e) => `<button type="button" data-etykieta="${e.key}" aria-pressed="${e.key === ''}">${esc(e.name)}</button>`).join('')}</div>
+        <div id="list" class="app-stack" aria-live="polite" aria-busy="true"></div>
+        <div class="too-message">${icon('ok')}<div><div class="too-message__title">${esc(T.protectionTitle)}</div><div class="too-message__description">${esc(T.protectionDescription)}</div></div></div>
       </div>
-      <section class="app-szczegol" id="szczegol" aria-label="${esc(T.title)}"></section>
+      <section class="app-detail" id="detail" aria-label="${esc(T.title)}"></section>
     </div>`;
   const layout = root.querySelector<HTMLElement>('#uklad')!;
   const list = root.querySelector<HTMLElement>('#lista')!;
   const detail = root.querySelector<HTMLElement>('#szczegol')!;
-  const onlyNew = root.querySelector<HTMLElement>('#tylko-nowe')!;
+  const onlyNew = root.querySelector<HTMLElement>('#only-new')!;
 
   let active = true;
   let messages: MailMessageInfo[] = [];
@@ -131,8 +131,8 @@ export function mountMessages(app: App, root: HTMLElement): () => void {
 
   function renderList(): void {
     list.innerHTML = messages.length === 0
-      ? emptyState('wiadomosc', T.empty.title, label || unread ? T.emptyFilter.description : T.empty.description)
-      : `<div class="app-stos app-stos--male">${messages.map((m) => messageRow(m, categoryLevel(autonomy, m.category), m.id === selectedId)).join('')}</div>`;
+      ? emptyState('message', T.empty.title, label || unread ? T.emptyFilter.description : T.empty.description)
+      : `<div class="app-stack app-stack--small">${messages.map((m) => messageRow(m, categoryLevel(autonomy, m.category), m.id === selectedId)).join('')}</div>`;
     list.setAttribute('aria-busy', 'false');
   }
 
@@ -142,37 +142,37 @@ export function mountMessages(app: App, root: HTMLElement): () => void {
 
   function renderDetail(): void {
     const m = messages.find((x) => x.id === selectedId);
-    layout.dataset['widok'] = m ? 'szczegol' : 'lista';
-    if (!m) { detail.innerHTML = emptyState('wiadomosc', T.choose.title, T.choose.description); return; }
+    layout.dataset['view'] = m ? 'detail' : 'list';
+    if (!m) { detail.innerHTML = emptyState('message', T.choose.title, T.choose.description); return; }
     const sender = m.senderName || m.sender;
     const level = categoryLevel(autonomy, m.category);
     const data = hasCommandInContent(m);
     const draft = draftFor(m.id);
     let draftHtml = '';
     if (data) {
-      draftHtml = `<div class="too-komunikat too-komunikat--uwaga">${icon('tarcza')}<div><div class="too-komunikat__tytul">${esc(T.ignored.title)}</div><div class="too-komunikat__opis">${esc(T.ignored.description)}</div></div></div>`;
+      draftHtml = `<div class="too-message too-message--warning">${icon('shield')}<div><div class="too-message__title">${esc(T.ignored.title)}</div><div class="too-message__description">${esc(T.ignored.description)}</div></div></div>`;
     } else if (draft && draft.state === 'summary_only') {
-      draftHtml = `<div class="too-komunikat">${icon('info')}<div><div class="too-komunikat__tytul">${esc(T.summaryOnly.title)}</div><div class="too-komunikat__opis">${esc(T.summaryOnly.description)}</div></div></div>`;
+      draftHtml = `<div class="too-message">${icon('info')}<div><div class="too-message__title">${esc(T.summaryOnly.title)}</div><div class="too-message__description">${esc(T.summaryOnly.description)}</div></div></div>`;
     } else if (draft && draft.id !== undefined) {
       const s = draftStateDescription(draft.state);
-      draftHtml = `<div class="app-rzad app-rzad--rozpiete"><span class="too-nadtytul">${esc(T.draftHeader)}</span>${badge(s.kind, s.text)}</div>
-        <div class="app-projekt" id="projekt">${esc(draft.body || '')}</div>
-        ${draft.state === 'pending_approval' && draft.jobId !== undefined ? `<div class="app-przyciski"><button class="too-btn too-btn--glowny too-btn--maly" type="button" data-akcja="wyslij" data-job="${draft.jobId}"${busyAttributes(inProgress.has(draft.jobId))}>${icon('wyslij', true)}${esc(T.send)}</button><button class="too-btn too-btn--cichy too-btn--maly" type="button" data-akcja="odrzuc" data-job="${draft.jobId}"${busyAttributes(inProgress.has(draft.jobId))}>${esc(T.reject)}</button></div>` : ''}
-        ${draft.state === 'scheduled' && draft.jobId !== undefined ? `<div class="app-kolejka" role="status">${icon('pauza')}<div style="flex:1"><div class="too-lista__tytul">${esc(T.queued)}</div><div class="too-lista__opis">${esc(T.queuedDescription)}</div></div><button class="too-btn too-btn--wtorny too-btn--maly" type="button" data-akcja="odrzuc" data-job="${draft.jobId}"${busyAttributes(inProgress.has(draft.jobId))}>${esc(TEXT.general.undo)}</button></div>` : ''}
+      draftHtml = `<div class="app-row app-row--spread"><span class="too-eyebrow">${esc(T.draftHeader)}</span>${badge(s.kind, s.text)}</div>
+        <div class="app-project" id="project">${esc(draft.body || '')}</div>
+        ${draft.state === 'pending_approval' && draft.jobId !== undefined ? `<div class="app-buttons"><button class="too-btn too-btn--main too-btn--small" type="button" data-akcja="send" data-job="${draft.jobId}"${busyAttributes(inProgress.has(draft.jobId))}>${icon('send', true)}${esc(T.send)}</button><button class="too-btn too-btn--quiet too-btn--small" type="button" data-akcja="reject" data-job="${draft.jobId}"${busyAttributes(inProgress.has(draft.jobId))}>${esc(T.reject)}</button></div>` : ''}
+        ${draft.state === 'scheduled' && draft.jobId !== undefined ? `<div class="app-queue" role="status">${icon('pause')}<div style="flex:1"><div class="too-list__title">${esc(T.queued)}</div><div class="too-list__description">${esc(T.queuedDescription)}</div></div><button class="too-btn too-btn--wtorny too-btn--small" type="button" data-akcja="reject" data-job="${draft.jobId}"${busyAttributes(inProgress.has(draft.jobId))}>${esc(TEXT.general.undo)}</button></div>` : ''}
         <p class="app-meta">${esc(T.signatureInfo)}</p>`;
     } else {
-      draftHtml = `<div class="app-rzad app-rzad--rozpiete"><span class="too-nadtytul">${esc(T.draftHeader)}</span></div>
-        <div><button class="too-btn too-btn--glowny too-btn--maly" type="button" data-akcja="szkic" data-id="${m.id}"${working ? ' disabled' : ''}>${icon('edytuj', true)}${esc(T.prepareDraft)}</button></div>`;
+      draftHtml = `<div class="app-row app-row--spread"><span class="too-eyebrow">${esc(T.draftHeader)}</span></div>
+        <div><button class="too-btn too-btn--main too-btn--small" type="button" data-akcja="draft" data-id="${m.id}"${working ? ' disabled' : ''}>${icon('edytuj', true)}${esc(T.prepareDraft)}</button></div>`;
     }
     detail.innerHTML = `
-      <button class="too-btn too-btn--cichy too-btn--maly app-wstecz" type="button" data-akcja="wstecz">${icon('strzalka', true)}${esc(TEXT.general.back)}</button>
-      <div class="app-rzad app-rzad--rozpiete"><h3 class="app-szczegol__tytul">${esc(sender)}</h3>${data ? badge('blad', T.blocked) : badgeLevel(level)}</div>
-      <div class="too-karta app-karta-mala"><div class="too-nadtytul" style="margin-bottom:6px">${esc(t(T.summary, { account: m.account, time: relativeTime(m.receivedAt) }))}</div>
+      <button class="too-btn too-btn--quiet too-btn--small app-back" type="button" data-akcja="back">${icon('arrow', true)}${esc(TEXT.general.back)}</button>
+      <div class="app-row app-row--spread"><h3 class="app-detail__title">${esc(sender)}</h3>${data ? badge('error', T.blocked) : badgeLevel(level)}</div>
+      <div class="too-card app-card-small"><div class="too-eyebrow" style="margin-bottom:6px">${esc(t(T.summary, { account: m.account, time: relativeTime(m.receivedAt) }))}</div>
         <p style="font-size:14px"><b>${esc(m.subject || T.withoutSubject)}</b></p>${m.snippet ? `<p class="app-meta" style="margin-top:6px">${esc(m.snippet)}</p>` : ''}
-        <div class="app-rzad" style="margin-top:8px">${badge(m.label === 'urgent' ? 'uwaga' : '', LABEL_NAMES[m.label] ?? m.label)}<span class="app-meta">${esc(t(T.confidence, { n: Math.round(m.confidence * 100) }))}</span></div>${m.reasons.length ? detailsBlock(t(T.reasonsDetails, { reasons: m.reasons.join('; ') })) : ''}</div>
+        <div class="app-row" style="margin-top:8px">${badge(m.label === 'urgent' ? 'warning' : '', LABEL_NAMES[m.label] ?? m.label)}<span class="app-meta">${esc(t(T.confidence, { n: Math.round(m.confidence * 100) }))}</span></div>${m.reasons.length ? detailsBlock(t(T.reasonsDetails, { reasons: m.reasons.join('; ') })) : ''}</div>
       ${draftHtml}
-      <div class="too-karta app-karta-mala"><div class="app-kategoria__glowa"><span>${esc(m.category)}</span><span class="app-meta">${esc(t(T.categoryLevel, { n: level }))}</span></div>
-        <div class="too-poziomy" role="group" aria-label="${esc(t(T.levelAria, { category: m.category }))}">${LEVELS.map((p) => `<button type="button" aria-pressed="${p.level === level}" disabled><b>${p.level}</b>${esc(p.name)}</button>`).join('')}</div>
+      <div class="too-card app-card-small"><div class="app-category__head"><span>${esc(m.category)}</span><span class="app-meta">${esc(t(T.categoryLevel, { n: level }))}</span></div>
+        <div class="too-levels" role="group" aria-label="${esc(t(T.levelAria, { category: m.category }))}">${LEVELS.map((p) => `<button type="button" aria-pressed="${p.level === level}" disabled><b>${p.level}</b>${esc(p.name)}</button>`).join('')}</div>
         ${full() ? '' : `<p class="app-meta" style="margin-top:8px">${esc(T.levelReadOnly)}</p>`}</div>`;
   }
 
@@ -190,60 +190,60 @@ export function mountMessages(app: App, root: HTMLElement): () => void {
       messages = p.items; drafts = s.items; autonomy = a;
       if (selectedId !== null && !messages.some((m) => m.id === selectedId)) selectedId = null;
       renderList();
-      listAppearance(list.querySelector('.app-stos'));
+      listAppearance(list.querySelector('.app-stack'));
       renderDetail();
     } catch (error) {
       if (!active || !generation.current(g)) return;
-      list.innerHTML = errorMessageFrom(error, T.error, 'ponow');
+      list.innerHTML = errorMessageFrom(error, T.error, 'retry');
       list.setAttribute('aria-busy', 'false');
     }
   }
 
   function error(e: unknown, fallback: string): void {
-    app.toast(titleZError(e, fallback), 'blad');
+    app.toast(titleZError(e, fallback), 'error');
   }
 
   root.addEventListener('click', (z) => {
     const target = z.target as HTMLElement;
-    const et = target.closest<HTMLElement>('[data-etykieta]');
+    const et = target.closest<HTMLElement>('[data-label]');
     if (et) {
-      label = et.dataset['etykieta'] as Label;
-      for (const b of root.querySelectorAll<HTMLElement>('[data-etykieta]')) b.setAttribute('aria-pressed', String(b === et));
+      label = et.dataset['label'] as Label;
+      for (const b of root.querySelectorAll<HTMLElement>('[data-label]')) b.setAttribute('aria-pressed', String(b === et));
       void load();
       return;
     }
-    if (target.closest('#tylko-nowe')) {
+    if (target.closest('#only-new')) {
       unread = !unread;
       onlyNew.setAttribute('aria-pressed', String(unread));
       void load();
       return;
     }
-    const message = target.closest<HTMLElement>('[data-wiad]');
-    if (message) { selectedId = Number(message.dataset['wiad']); renderList(); renderDetail(); return; }
-    const button = target.closest<HTMLElement>('[data-akcja]');
-    const action = button?.dataset['akcja'];
+    const message = target.closest<HTMLElement>('[data-message]');
+    if (message) { selectedId = Number(message.dataset['message']); renderList(); renderDetail(); return; }
+    const button = target.closest<HTMLElement>('[data-action]');
+    const action = button?.dataset['action'];
     if (!button || !action) return;
     const job = Number(button.dataset['job']);
     switch (action) {
-      case 'wstecz': selectedId = null; renderList(); renderDetail(); break;
-      case 'ponow': void load(); break;
-      case 'odswiez-poczte':
+      case 'back': selectedId = null; renderList(); renderDetail(); break;
+      case 'retry': void load(); break;
+      case 'refresh-mail':
         void app.client.refreshMail().then(() => { app.toast(T.downloading); }).catch((e) => error(e, T.downloadError));
         break;
-      case 'szkic': {
+      case 'draft': {
         working = true; renderDetail();
         void app.client.replyDraft(Number(button.dataset['id'])).then((s) => {
           drafts = [s, ...drafts.filter((x) => x.messageId !== s.messageId)];
         }).catch((e) => error(e, T.draftError)).finally(() => { working = false; if (active) renderDetail(); });
         break;
       }
-      case 'wyslij':
-      case 'odrzuc': {
-        const approve = action === 'wyslij';
+      case 'send':
+      case 'reject': {
+        const approve = action === 'send';
         void executeQueueTask(inProgress, job, () => (approve ? app.client.approveTask(job) : app.client.rejectTask(job)), () => { if (active) renderDetail(); }).then((w) => {
-          if (!active || w.result === 'pominieto') return;
+          if (!active || w.result === 'skipped') return;
           if (w.result === 'ok') app.toast(approve ? T.approved : T.rejected);
-          else if (w.result === 'blad') { error(w.error, approve ? T.approveError : T.rejectError); return; }
+          else if (w.result === 'error') { error(w.error, approve ? T.approveError : T.rejectError); return; }
           return load(); // także po E_CONFLICT: ktoś już rozstrzygnął — lista się odświeża, bez komunikatu o błędzie
         });
         break;

@@ -74,7 +74,7 @@ class TestContractRoutes(unittest.TestCase):
         self.assertEqual(set(fields), {"confirmation"})
         self.assertEqual(fields["confirmation"]["type"], "type:CredentialConfirmation")
         self.assertFalse(fields["confirmation"]["required"], "potwierdzenie dotyczy tylko usunięcia twardego (twarde=1)")
-        self.assertIn("twarde", types["MemoryDeleteRequest"]["description"])
+        self.assertIn("hard", types["MemoryDeleteRequest"]["description"])
         # device.revoke to zmiana poziomu `change` bez potwierdzenia (policy.py): kontrakt nie nazywa go krytycznym
         self.assertEqual(events["device.revoke"]["payload"], "Empty")
         self.assertNotIn("krytyczne", events["device.revoke"]["description"])

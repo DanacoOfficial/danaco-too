@@ -20,7 +20,7 @@ function withStore(start?: Pending): { restore: () => void; content: () => Pendi
 }
 
 function order(windowId?: number): Pending {
-  return { id: 'z1', source: 'menu', context: null, error: 'brak', windowId, createdAt: Date.now() };
+  return { id: 'z1', source: 'menu', context: null, error: 'none', windowId, createdAt: Date.now() };
 }
 
 test('panel odbiera zlecenie swojego okna', async () => {

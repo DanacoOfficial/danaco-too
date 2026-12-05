@@ -45,7 +45,7 @@ fun ActionLogScreen(container: AppContainer, onBack: () -> Unit) {
     var filter by remember { mutableStateOf<ActionKind?>(null) }
     val shown = entries.filter { filter == null || it.kind == filter }
 
-    SubScreenFrame(stringResource(R.string.log_title), onBack, "ekran_dziennika") {
+    SubScreenFrame(stringResource(R.string.log_title), onBack, "screen_log") {
         Column(Modifier.fillMaxSize()) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = TooSpacing.od4),
@@ -55,7 +55,7 @@ fun ActionLogScreen(container: AppContainer, onBack: () -> Unit) {
                 listOf(ActionKind.VOICE, ActionKind.SMS_OUT, ActionKind.CALL).forEach { kind ->
                     FilterChip(selected = filter == kind, onClick = { filter = kind }, label = { Text(kindLabel(kind)) })
                 }
-                TextButton(onClick = { container.actionLog.clear() }, modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("dziennik_wyczysc")) {
+                TextButton(onClick = { container.actionLog.clear() }, modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("log_clear")) {
                     Text(stringResource(R.string.log_clear))
                 }
             }
@@ -63,7 +63,7 @@ fun ActionLogScreen(container: AppContainer, onBack: () -> Unit) {
                 Text(
                     stringResource(R.string.log_empty),
                     style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(TooSpacing.od4).testTag("dziennik_pusty"),
+                    modifier = Modifier.padding(TooSpacing.od4).testTag("log_empty"),
                 )
             }
             LazyColumn(
@@ -92,7 +92,7 @@ private fun kindLabel(kind: ActionKind): String = stringResource(
 
 @Composable
 private fun LogRow(entry: ActionEntry) {
-    SectionCard(Modifier.testTag("wpis_dziennika")) {
+    SectionCard(Modifier.testTag("entry_log")) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
                 "${timeFormat.format(Instant.ofEpochMilli(entry.atEpochMs))} · ${kindLabel(entry.kind)}",

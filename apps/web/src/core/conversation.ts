@@ -4,7 +4,7 @@
 // Model rozmowy: lista dymków z odpowiedzią strumieniową (reduktor czysty, testowany jednostkowo).
 
 export type BubbleRole = 'user' | 'assistant' | 'system';
-export type BubbleState = 'wysylanie' | 'wyslano' | 'blad' | 'strumien' | 'complete' | 'interrupted' | 'failed';
+export type BubbleState = 'sending' | 'sent' | 'error' | 'stream' | 'complete' | 'interrupted' | 'failed';
 
 export interface Bubble {
   id: string;
@@ -32,18 +32,18 @@ export function shortTime(iso: string): string {
 }
 
 export function addUserMessage(state: ConversationState, id: string, text: string, time: string): ConversationState {
-  return { ...state, bubbles: [...state.bubbles, { id, role: 'user', text, state: 'wysylanie', time }] };
+  return { ...state, bubbles: [...state.bubbles, { id, role: 'user', text, state: 'sending', time }] };
 }
 
 export function markSent(state: ConversationState, id: string, sent: boolean): ConversationState {
-  return { ...state, bubbles: state.bubbles.map((d) => (d.id === id ? { ...d, state: sent ? 'wyslano' : 'blad' } : d)) };
+  return { ...state, bubbles: state.bubbles.map((d) => (d.id === id ? { ...d, state: sent ? 'sent' : 'error' } : d)) };
 }
 
 /** Indeks dymku asystenta w toku (stan „strumień”) — szukany w całej liście, bo nowa wiadomość użytkownika może trafić za odpowiedź. */
 export function inProgressAnswerIndex(state: ConversationState): number {
   for (let i = state.bubbles.length - 1; i >= 0; i -= 1) {
     const d = state.bubbles[i]!;
-    if (d.role === 'assistant' && d.state === 'strumien') return i;
+    if (d.role === 'assistant' && d.state === 'stream') return i;
   }
   return -1;
 }
@@ -68,7 +68,7 @@ export function applyFragment(state: ConversationState, conversationId: string, 
     if (index < (current.nextFragment ?? 0)) return state;
     return swap(state, i, { ...current, text: current.text + text, nextFragment: index + 1 });
   }
-  const next: Bubble = { id: `odp-${state.bubbles.length}-${index}`, role: 'assistant', text, state: 'strumien', time, nextFragment: index + 1 };
+  const next: Bubble = { id: `odp-${state.bubbles.length}-${index}`, role: 'assistant', text, state: 'stream', time, nextFragment: index + 1 };
   return { ...state, bubbles: [...state.bubbles, next] };
 }
 
@@ -78,7 +78,7 @@ export function finishAnswer(state: ConversationState, conversationId: string, r
   const i = inProgressAnswerIndex(state);
   if (i < 0) {
     if (reason === 'failed') {
-      return { ...state, bubbles: [...state.bubbles, { id: `odp-${state.bubbles.length}-blad`, role: 'assistant', text: '', state: 'failed', time }] };
+      return { ...state, bubbles: [...state.bubbles, { id: `odp-${state.bubbles.length}-error`, role: 'assistant', text: '', state: 'failed', time }] };
     }
     return state;
   }
@@ -103,7 +103,7 @@ export function fromHistory(conversationId: string, messages: HistoryMessage[]):
       ...(typeof w.seq === 'number' ? { seq: w.seq } : {}),
       role: w.role as BubbleRole,
       text: w.text,
-      state: (w.role === 'user' ? 'wyslano' : w.status === 'interrupted' || w.status === 'failed' ? w.status : 'complete') as BubbleState,
+      state: (w.role === 'user' ? 'sent' : w.status === 'interrupted' || w.status === 'failed' ? w.status : 'complete') as BubbleState,
       time: shortTime(w.createdAt),
     }));
   return { conversationId, bubbles };
@@ -126,7 +126,7 @@ export interface HistoryPage<W> {
 
 /**
  * Pobiera historię rozmowy stronami (po = seq ostatniej wiadomości poprzedniej strony), dopóki rdzeń zgłasza `hasMore`.
- * W wyniku zostaje koniec rozmowy: co najwyżej `maks` ostatnich wiadomości. `hasMore: true` w wyniku znaczy, że pobieranie
+ * W wyniku zostaje koniec rozmowy: co najwyżej `max` ostatnich wiadomości. `hasMore: true` w wyniku znaczy, że pobieranie
  * przerwał limit stron albo brak numeru `seq` (wtedy koniec rozmowy nie jest pewny).
  */
 export async function collectHistory<W extends { seq?: number }>(

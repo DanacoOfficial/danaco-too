@@ -24,9 +24,9 @@ from danaco_too.executor import (
 )
 from danaco_too.privilege_broker import PrivilegeBroker
 
-PASSPHRASE = "Tajne-Haslo-12345"
+PASSPHRASE = "Secret-Password-12345"
 DEVICE = "7d9a1a9e-0000-4000-8000-000000000001"
-COMMAND_CONTENT = "TAJNA-TRESC-POLECENIA-987"
+COMMAND_CONTENT = "SECRET-CONTENT-COMMANDS-987"
 
 
 class FakeVault:
@@ -83,7 +83,7 @@ class Launcher:
 
     async def __call__(self, argv: list[str], stdin: bytes | None, env: dict[str, str], timeout_s: float):
         self.calls.append({"argv": argv, "stdin": stdin, "env": env})
-        return self.code, b"wyjscie", b"", False
+        return self.code, b"output", b"", False
 
 
 def task(payload: dict[str, Any], requester: str | None = f"device:{DEVICE}", number: int = 42) -> dict[str, Any]:
@@ -111,7 +111,7 @@ class ExecutorTestBase(unittest.TestCase):
 
 SUDO_SERVER = {("server_sudo", "danaco-nexus"): {"scope": {"server": "danaco-nexus"}, "payload": {"password": PASSPHRASE}}}
 SERVER_WITH_TARGET = {("server_sudo", "nexus"): {"scope": {"server": "nexus", "sshTarget": "10.0.0.5"}, "payload": {"password": PASSPHRASE}}}
-COMPUTER = {("computer_tunnel", "biuro"): {"scope": {"host": "h.example", "user": "admin", "port": 2222, "auth": "key"},
+COMPUTER = {("computer_tunnel", "office"): {"scope": {"host": "h.example", "user": "admin", "port": 2222, "auth": "key"},
                                            "payload": {"privateKey": "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----\n"}}}  # fmt: skip
 
 
@@ -152,7 +152,7 @@ class TestTargetValidation(ExecutorTestBase):
 
     def test_computer_has_double_dash_before_target(self) -> None:
         self.prepare(COMPUTER)
-        self.execute("exec.computer", task({"computer": "biuro", "command": ["uptime"]}))
+        self.execute("exec.computer", task({"computer": "office", "command": ["uptime"]}))
         argv = self.launcher.calls[0]["argv"]
         self.assertEqual(argv[-4:], ["2222", "--", "admin@h.example", "uptime"])
         self.assertIn("ProxyCommand=none", argv)
@@ -169,7 +169,7 @@ class TestVaultWithoutSudo(ExecutorTestBase):
         self.prepare({})
         for sudo in (False, True):
             with self.subTest(sudo=sudo):
-                z = task({"server": "nieznany", "command": ["id"], "sudo": sudo})
+                z = task({"server": "unknown", "command": ["id"], "sudo": sudo})
                 self.assertEqual(self.error_code("exec.server", z), "E_NOT_FOUND")
         self.assertEqual(self.launcher.calls, [])
         results = [w["result"] for w in self.audit.exec_run()]
@@ -204,12 +204,12 @@ class TestExecutionAudit(ExecutorTestBase):
 
     def test_computer_and_nonzero_exit_code(self) -> None:
         self.prepare(COMPUTER, code=3)
-        z = task({"computer": "biuro", "command": ["false"]}, requester="system:planista")
+        z = task({"computer": "office", "command": ["false"]}, requester="system:planista")
         with self.assertRaises(RuntimeError):
             self.execute("exec.computer", z)
         entries = self.audit.exec_run()
         self.assertEqual([w["result"] for w in entries], ["start", "error:exit"])
-        self.assertEqual((entries[1]["actor"], entries[1]["params"]["computer"], entries[1]["params"]["exit"]), ("system:planista", "biuro", 3))
+        self.assertEqual((entries[1]["actor"], entries[1]["params"]["computer"], entries[1]["params"]["exit"]), ("system:planista", "office", 3))
         self.assertNotIn("sudo", entries[1]["params"])
         self.assertEqual(self.pool.queries, 0, "zleceniodawca systemowy nie podlega sprawdzeniu odwołania urządzenia")
 
@@ -227,7 +227,7 @@ class TestRevokedRequester(ExecutorTestBase):
         self.prepare({**SUDO_SERVER, **COMPUTER}, devices={DEVICE: datetime(2026, 10, 1, tzinfo=UTC)})
         cases = (("exec.server", {"server": "danaco-nexus", "command": [COMMAND_CONTENT]}),
                      ("exec.server", {"server": "danaco-nexus", "command": ["id"], "sudo": True}),
-                     ("exec.computer", {"computer": "biuro", "command": ["id"]}))  # fmt: skip
+                     ("exec.computer", {"computer": "office", "command": ["id"]}))  # fmt: skip
         for kind, payload in cases:
             with self.subTest(kind=kind, payload=payload):
                 self.assertEqual(self.error_code(kind, task(payload)), "E_DEVICE_REVOKED")

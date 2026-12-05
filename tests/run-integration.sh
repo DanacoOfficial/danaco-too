@@ -36,7 +36,7 @@ export PYTHONPATH="$ROOT/services/core/src:$ROOT/services/worker/src:$ROOT/packa
 export PYTHONDONTWRITEBYTECODE=1
 
 SHA="$(git rev-parse --short=12 HEAD 2> /dev/null || echo bez-gita)"
-[ -z "$(git status --porcelain 2> /dev/null)" ] || SHA="$SHA-zmiany"
+[ -z "$(git status --porcelain 2> /dev/null)" ] || SHA="$SHA-changes"
 RESULT="$ROOT/artifacts/test-runs/core"
 mkdir -p "$RESULT"
 echo "== klaster próbny: $(psql --version 2> /dev/null | head -1), gniazdo $DANACO_TOO_TEST_PG_HOST, port $DANACO_TOO_TEST_PG_PORT"

@@ -18,7 +18,7 @@ export interface Configuration {
 let configuration: Configuration | null = null;
 
 export async function loadConfiguration(): Promise<Configuration> {
-  configuration ??= await invoke<Configuration>('konfiguracja');
+  configuration ??= await invoke<Configuration>('configuration');
   return configuration;
 }
 
@@ -52,12 +52,12 @@ export function installFetch(coreUrl: string): void {
 }
 
 export function notify(title: string, content: string): void {
-  void invoke('powiadom', { title, content }).catch(() => undefined);
+  void invoke('notify', { title, content }).catch(() => undefined);
 }
 
 /** Wiersz dziennika technicznego aplikacji (%LOCALAPPDATA%\pl.danaco.too.windows\logs\too.log) — bez treści rozmów. */
 export function log(line: string): void {
-  void invoke('zapisz_w_dzienniku', { line }).catch(() => undefined);
+  void invoke('write_to_log', { line }).catch(() => undefined);
 }
 
 /** Porównuje zegar z rdzeniem (nagłówek Date z /api/health) i ustawia poprawkę czasu podpisów — w interfejsie i w Rust. */
@@ -67,7 +67,7 @@ export async function syncTime(coreUrl: string): Promise<void> {
     const answer = await fetchTauri(`${coreUrl}/api/health`, { signal: AbortSignal.timeout(5_000) });
     const received = Date.now();
     const offset = setFromHeaderDate(answer.headers.get('date'), sent, received);
-    await invoke('ustaw_przesuniecie_zegara', { seconds: offset });
+    await invoke('set_clock_offset', { seconds: offset });
     if (offset !== 0) log(`zegar: przesunięcie wobec rdzenia ${offset} s`);
   } catch {
     /* brak sieci — podpisy z zegarem komputera; ponowienie przy następnej synchronizacji */

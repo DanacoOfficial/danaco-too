@@ -3,7 +3,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 """SEC04 i SEC12: statyczna analiza wytworów klienta pod kątem kluczy, adresów wewnętrznych, sudo i kluczy SSH.
 
-Zakres: źródła klientów w repozytorium (`apps/`, `packages/`) oraz rozpakowane artefakty z `DANACO_TOO_ARTEFAKTY`
+Zakres: źródła klientów w repozytorium (`apps/`, `packages/`) oraz rozpakowane artefakty z `DANACO_TOO_ARTIFACTS`
 (katalogi rozdzielone dwukropkiem; APK po `jadx`/`apktool`, instalator NSIS po `7z x`, ZIP rozszerzenia).
 Korzeń aplikacji można zmienić zmienną `DANACO_TOO_APPS`. Wartości trafień nie są wypisywane — tylko plik i nazwa wzorca.
 Wyjątki: `tests/security/sec_allowed.txt` (globy ścieżek względem korzenia repozytorium).
@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 APPS = Path(os.environ.get("DANACO_TOO_APPS", ROOT / "apps"))
-ARTIFACTS = [Path(p) for p in os.environ.get("DANACO_TOO_ARTEFAKTY", "").split(":") if p]
+ARTIFACTS = [Path(p) for p in os.environ.get("DANACO_TOO_ARTIFACTS", "").split(":") if p]
 TEST_DIRECTORY = Path(__file__).parent
 EXTENSIONS = {".kt", ".java", ".rs", ".ts", ".tsx", ".js", ".mjs", ".json", ".xml", ".html", ".toml", ".gradle", ".kts",
                 ".properties", ".yaml", ".yml", ".txt", ".md", ".nsi", ".nsh", ".cfg", ".conf", ".smali"}  # fmt: skip

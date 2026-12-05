@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 
 # Klucze, które mogłyby nieść treść wiadomości — odrzucane z dodatkowych pól rekordu.
 FORBIDDEN_FIELDS = frozenset(
-    {"text", "tresc", "body", "message_text", "payload", "content", "transcript", "audio"}
+    {"text", "content", "body", "message_text", "payload", "transcript", "audio"}
 )
 _STANDARD = frozenset(logging.LogRecord("", 0, "", 0, "", (), None).__dict__) | {
     "message",

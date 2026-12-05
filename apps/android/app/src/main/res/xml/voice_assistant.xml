@@ -4,8 +4,8 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- Danaco Too jako asystent systemowy (rola ROLE_ASSISTANT): sesja głosowa po przytrzymaniu przycisku bocznego. -->
 <voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:sessionService="pl.danaco.too.asystent.TooSesjaService"
-    android:recognitionService="pl.danaco.too.asystent.TooRozpoznawanieService"
+    android:sessionService="pl.danaco.too.assistant.TooSessionService"
+    android:recognitionService="pl.danaco.too.assistant.TooRecognitionService"
     android:settingsActivity="pl.danaco.too.MainActivity"
     android:supportsAssist="true"
     android:supportsLaunchVoiceAssistFromKeyguard="true"

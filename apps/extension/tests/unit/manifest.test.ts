@@ -19,8 +19,8 @@ test('Chromium: poziom full — uprawnienia maksymalne, stały skrypt treści, p
   assert.equal(m.optional_host_permissions, undefined);
   assert.equal(m.side_panel.default_path, 'panel.html');
   assert.equal(m.action.default_popup, 'popup.html');
-  assert.deepEqual(Object.keys(m.commands).sort(), ['_execute_action', 'otworz-panel', 'rozmowa-glosowa', 'zapytaj-o-strone']);
-  assert.equal(m.commands['rozmowa-glosowa'].suggested_key.default, 'Alt+Shift+M');
+  assert.deepEqual(Object.keys(m.commands).sort(), ['_execute_action', 'open-panel', 'conversation-voice', 'ask-about-page']);
+  assert.equal(m.commands['conversation-voice'].suggested_key.default, 'Alt+Shift+M');
   assert.ok(Object.values(m.commands).filter((k) => (k as { suggested_key?: unknown }).suggested_key).length <= 4, 'Chromium przyjmuje najwyżej 4 sugerowane skróty');
   assert.match(m.content_security_policy.extension_pages, /media-src blob:;/);
   assert.match(m.content_security_policy.extension_pages, /script-src 'self';/);
@@ -38,7 +38,7 @@ test('Firefox: gecko.id, skrypt tła, sidebar_action, deklaracja zbierania danyc
   assert.deepEqual(m.host_permissions, ['<all_urls>']);
   assert.deepEqual(m.content_scripts, [{ matches: ['<all_urls>'], js: ['content.js'], run_at: 'document_idle', all_frames: false }]);
   assert.ok('_execute_sidebar_action' in m.commands);
-  assert.ok('rozmowa-glosowa' in m.commands);
+  assert.ok('conversation-voice' in m.commands);
 });
 
 test('E2E: host_permissions i skrypt treści ograniczone do atrapy (bez <all_urls> w teście)', () => {

@@ -23,27 +23,27 @@ applyTheme();
 window.addEventListener('storage', applyTheme);
 import type { WsSession, ConnectionState } from './lib/ws';
 
-const root = document.getElementById('too-aplikacja')!;
+const root = document.getElementById('too-app')!;
 let selection = '';
 let conversation: ConversationState = emptyConversation('');
 let session: WsSession | null = null;
 let ready = false;
-let connectionState: ConnectionState = 'niesparowane';
+let connectionState: ConnectionState = 'unpaired';
 const G = TEXT.deviceFeatures.voice;
 const voice = new HelperVoice({ state: renderVoice, error: showError, utterance: sendUtterance });
 
-const closeAction = () => void call('zamknij_okno_pomocnicze', { label: 'pomocnik' });
+const closeAction = () => void call('close_helper_window', { label: 'helper' });
 
 function resultText(): string {
   return conversation.messages.filter((w) => w.role === 'assistant').map((w) => w.text).join('\n');
 }
 
 function refreshResult(): void {
-  const slot = document.getElementById('too-pomocnik-wynik');
+  const slot = document.getElementById('too-helper-result');
   if (!slot) return;
   const t = resultText();
   slot.textContent = t || (conversation.id ? '…' : '');
-  const copy = document.getElementById('too-pomocnik-kopiuj') as HTMLButtonElement | null;
+  const copy = document.getElementById('too-helper-copy') as HTMLButtonElement | null;
   if (copy) copy.disabled = !(ready && t);
 }
 
@@ -64,12 +64,12 @@ function onEvent(k: Envelope): void {
 }
 
 function showError(k: Message | string): void {
-  const error = document.getElementById('too-pomocnik-blad');
+  const error = document.getElementById('too-helper-error');
   if (!error) return;
   error.replaceChildren(typeof k === 'string' ? tooError(k) : tooError(`${k.title} ${k.description}`));
 }
 
-const ICON: Record<VoiceState, string> = { idle: 'mikrofon', listening: 'stop', recognition: 'stop', waiting: 'stop', readout: 'glosnik' };
+const ICON: Record<VoiceState, string> = { idle: 'microphone', listening: 'stop', recognition: 'stop', waiting: 'stop', readout: 'speaker' };
 
 function icon(name: string): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -82,18 +82,18 @@ function icon(name: string): SVGSVGElement {
 }
 
 function renderVoice(st: VoiceState): void {
-  const button = document.getElementById('too-pomocnik-mikrofon');
-  const description = document.getElementById('too-pomocnik-glos-stan');
+  const button = document.getElementById('too-helper-microphone');
+  const description = document.getElementById('too-helper-voice-state');
   if (!button || !description) return;
-  const label = st === 'bezczynny' ? G.button : st === 'sluchanie' ? G.finish : st === 'odczyt' ? G.interrupt : TEXT.general.cancel;
-  button.dataset['stan'] = st;
-  button.setAttribute('aria-pressed', String(st !== 'bezczynny'));
+  const label = st === 'idle' ? G.button : st === 'listening' ? G.finish : st === 'readout' ? G.interrupt : TEXT.general.cancel;
+  button.dataset['state'] = st;
+  button.setAttribute('aria-pressed', String(st !== 'idle'));
   button.setAttribute('aria-label', label);
-  button.title = st === 'bezczynny' ? `${G.button} (Ctrl+Alt+M)` : label;
-  button.replaceChildren(icon(ICON[st]), el('span', {}, st === 'bezczynny' ? G.button : label));
+  button.title = st === 'idle' ? `${G.button} (Ctrl+Alt+M)` : label;
+  button.replaceChildren(icon(ICON[st]), el('span', {}, st === 'idle' ? G.button : label));
   description.textContent = stateDescription(st);
-  description.dataset['stan'] = st;
-  if (st === 'sluchanie') document.getElementById('too-pomocnik-blad')?.replaceChildren();
+  description.dataset['state'] = st;
+  if (st === 'listening') document.getElementById('too-helper-error')?.replaceChildren();
 }
 
 /**
@@ -102,12 +102,12 @@ function renderVoice(st: VoiceState): void {
  */
 async function ensureSession(coreUrl: string): Promise<void> {
   session ??= startSession(coreUrl, onEvent, (s) => { connectionState = s; });
-  await waitFor(() => connectionState === 'polaczono', LIMIT_CONNECTIONS_MS, { interrupt: () => connectionState === 'odwolane' });
+  await waitFor(() => connectionState === 'connected', LIMIT_CONNECTIONS_MS, { interrupt: () => connectionState === 'revoked' });
 }
 
 /** Rozpoznana wypowiedź → nowa rozmowa pomocnika (zaznaczenie jako dane), odpowiedź strumieniem i odczyt. */
 async function sendUtterance(text: string): Promise<boolean> {
-  const utterance = document.getElementById('too-pomocnik-wypowiedz');
+  const utterance = document.getElementById('too-helper-utterance');
   if (utterance) { utterance.textContent = `„${text}”`; utterance.hidden = false; }
   try {
     const state = await fetchState();
@@ -150,7 +150,7 @@ async function pullFromHistory(id: string): Promise<void> {
 }
 
 async function run(d: Action): Promise<void> {
-  const error = document.getElementById('too-pomocnik-blad')!;
+  const error = document.getElementById('too-helper-error')!;
   error.replaceChildren();
   const command = buildCommand(d, selection);
   if (!command) return void error.replaceChildren(tooError('Zaznacz tekst w dowolnej aplikacji i wywołaj pomocnika ponownie.'));
@@ -175,24 +175,24 @@ function render(): void {
     b.addEventListener('click', () => void run(d));
     return b;
   });
-  const copy = el('button', { class: 'too-przycisk too-przycisk--maly', id: 'too-pomocnik-kopiuj', type: 'button', disabled: true }, 'Kopiuj');
+  const copy = el('button', { class: 'too-przycisk too-przycisk--maly', id: 'too-helper-copy', type: 'button', disabled: true }, 'Kopiuj');
   copy.addEventListener('click', () => void navigator.clipboard.writeText(resultText()));
-  const closeAction = el('button', { class: 'too-tytul__przycisk', type: 'button', 'aria-label': 'Zamknij pomocnika' }, '×');
+  const closeAction = el('button', { class: 'too-title__button', type: 'button', 'aria-label': 'Zamknij pomocnika' }, '×');
   closeAction.addEventListener('click', () => { voice.cancel(); closeAction(); });
-  const microphone = el('button', { class: 'too-przycisk too-przycisk--maly too-mikrofon', id: 'too-pomocnik-mikrofon', type: 'button', 'data-testid': 'pomocnik-glos', 'data-stan': 'bezczynny', 'aria-pressed': 'false' });
+  const microphone = el('button', { class: 'too-przycisk too-przycisk--maly too-mikrofon', id: 'too-helper-microphone', type: 'button', 'data-testid': 'helper-voice', 'data-state': 'idle', 'aria-pressed': 'false' });
   microphone.addEventListener('click', () => voice.toggle());
   root.replaceChildren(
     el(
       'div',
-      { class: 'too-pomocnik', 'data-testid': 'pomocnik', 'data-tauri-drag-region': '' },
-      el('div', { class: 'too-pomocnik__gora', 'data-tauri-drag-region': '' }, el('strong', {}, 'Danaco Too'), closeAction),
-      el('blockquote', { class: 'too-pomocnik__cytat', 'data-testid': 'pomocnik-zaznaczenie' }, selection ? selection.slice(0, 400) : 'Brak zaznaczonego tekstu.'),
-      el('div', { class: 'too-pomocnik__akcje' }, microphone, ...buttons),
-      el('div', { class: 'too-pomocnik__glos', id: 'too-pomocnik-glos-stan', role: 'status', 'aria-live': 'polite' }),
-      el('div', { class: 'too-pomocnik__wypowiedz', id: 'too-pomocnik-wypowiedz', hidden: true }),
-      el('div', { class: 'too-pomocnik__wynik', id: 'too-pomocnik-wynik', 'aria-live': 'polite' }),
-      el('div', { id: 'too-pomocnik-blad' }),
-      el('div', { class: 'too-pomocnik__akcje' }, copy),
+      { class: 'too-helper', 'data-testid': 'helper', 'data-tauri-drag-region': '' },
+      el('div', { class: 'too-helper__top', 'data-tauri-drag-region': '' }, el('strong', {}, 'Danaco Too'), closeAction),
+      el('blockquote', { class: 'too-helper__quote', 'data-testid': 'helper-selection' }, selection ? selection.slice(0, 400) : 'Brak zaznaczonego tekstu.'),
+      el('div', { class: 'too-helper__actions' }, microphone, ...buttons),
+      el('div', { class: 'too-helper__voice', id: 'too-helper-voice-state', role: 'status', 'aria-live': 'polite' }),
+      el('div', { class: 'too-helper__utterance', id: 'too-helper-utterance', hidden: true }),
+      el('div', { class: 'too-helper__result', id: 'too-helper-result', 'aria-live': 'polite' }),
+      el('div', { id: 'too-helper-error' }),
+      el('div', { class: 'too-helper__actions' }, copy),
     ),
   );
   renderVoice(voice.state);
@@ -200,14 +200,14 @@ function render(): void {
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { voice.cancel(); closeAction(); } });
 // Utrata ognia zamyka pomocnika — chyba że trwa rozmowa głosowa (nagranie, rozpoznanie, odczyt).
-window.addEventListener('blur', () => setTimeout(() => !document.hasFocus() && voice.state === 'bezczynny' && closeAction(), 150));
+window.addEventListener('blur', () => setTimeout(() => !document.hasFocus() && voice.state === 'idle' && closeAction(), 150));
 
 /** Start rozmowy głosowej zlecony przez Rust (skrót, przybornik) — flaga odbierana raz, także gdy okno dopiero powstało. */
 async function takeVoiceStart(): Promise<void> {
-  if (await call<boolean>('pomocnik_odbierz_glos')) void voice.start();
+  if (await call<boolean>('helper_take_voice')) void voice.start();
 }
 
-void call<string>('zaznaczenie_biezace').then((t) => {
+void call<string>('current_selection').then((t) => {
   selection = t;
   render();
   void takeVoiceStart();

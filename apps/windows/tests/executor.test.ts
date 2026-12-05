@@ -24,7 +24,7 @@ describe('wykonawca narzędzi urządzenia Windows', () => {
     });
     const w = await executeTool('app.launch', { program: 'notepad' });
     expect(w).toEqual({ ok: true, result: { started: true } });
-    expect(calls).toEqual([{ command: 'urzadzenie_wykonaj', args: { tool: 'app.launch', args: { program: 'notepad' } } }]);
+    expect(calls).toEqual([{ command: 'device_execute', args: { tool: 'app.launch', args: { program: 'notepad' } } }]);
   });
 
   it('nieznane narzędzie kończy się błędem bez wołania Rust', async () => {
@@ -38,7 +38,7 @@ describe('wykonawca narzędzi urządzenia Windows', () => {
 
   it('błąd z Rust sprowadza się do ok=false z opisem', async () => {
     setBridge(async () => { throw new Error('program nieznaleziony'); });
-    const w = await executeTool('app.launch', { program: 'brak' });
+    const w = await executeTool('app.launch', { program: 'none' });
     expect(w.ok).toBe(false);
     expect(w.error).toContain('program nieznaleziony');
   });

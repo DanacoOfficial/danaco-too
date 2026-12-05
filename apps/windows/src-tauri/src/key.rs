@@ -5,7 +5,7 @@
 //! nazwa i poziom nadane przy parowaniu. Całość jest jednym poświadczeniem w Menedżerze poświadczeń Windows
 //! (`CredWriteW`, typ ogólny, trwałość „komputer lokalny” — dostępne tylko dla zalogowanego konta, szyfrowane przez system).
 //! Poza Windows magazyn jest atrapą w pamięci (testy i budowa na Linuksie). Zgoda użytkownika przed utworzeniem i usunięciem
-//! klucza to interfejs `Zgoda`: Windows Hello (`ZgodaWindows`), a bez Hello — jawne okno potwierdzenia.
+//! klucza to interfejs `Zgoda`: Windows Hello (`WindowsConsent`), a bez Hello — jawne okno potwierdzenia.
 
 use crate::signature;
 use ed25519_dalek::{Signer, SigningKey};
@@ -30,7 +30,7 @@ pub struct MemoryStore(Mutex<Option<String>>);
 
 impl Store for MemoryStore {
     fn name(&self) -> &'static str {
-        "atrapa"
+        "stub"
     }
     fn load(&self) -> Result<Option<String>, String> {
         Ok(self.0.lock().unwrap().clone())
@@ -60,7 +60,7 @@ impl ManagerCredentials {
 #[cfg(windows)]
 impl Store for ManagerCredentials {
     fn name(&self) -> &'static str {
-        "menedzer-poswiadczen"
+        "manager-credentials"
     }
 
     fn load(&self) -> Result<Option<String>, String> {
@@ -149,7 +149,7 @@ pub fn default_store() -> Box<dyn Store> {
 /// Zgoda użytkownika przed operacją na kluczu: Windows Hello (`UserConsentVerifier`), a gdy Hello nie jest skonfigurowane —
 /// jawne okno potwierdzenia systemu z komunikatem, że Hello jest niedostępne. Poza Windows — atrapa (testy na Linuksie).
 pub trait Consent: Send + Sync {
-    /// Sposób potwierdzenia: `windows-hello`, `okno-potwierdzenia` albo `atrapa`.
+    /// Sposób potwierdzenia: `windows-hello`, `window-confirmations` albo `stub`.
     fn name(&self) -> &'static str;
     /// Blokuje do decyzji użytkownika — wołać poza wątkiem interfejsu.
     fn confirm(&self, reason: &str) -> bool;
@@ -163,7 +163,7 @@ pub struct ConsentStub;
 
 impl Consent for ConsentStub {
     fn name(&self) -> &'static str {
-        "atrapa"
+        "stub"
     }
     fn confirm(&self, _reason: &str) -> bool {
         true
@@ -232,8 +232,8 @@ impl WindowsConsent {
         use windows::core::HSTRING;
         use windows::Win32::Foundation::HWND;
         use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, IDYES, MB_ICONQUESTION, MB_SETFOREGROUND, MB_TOPMOST, MB_YESNO};
-        let content = HSTRING::from(crate::texts::template(&["funkcjeUrzadzen", "hello", "niedostepne"], &[("powod", reason)]));
-        let title = HSTRING::from(crate::texts::text(&["funkcjeUrzadzen", "hello", "niedostepneTytul"]));
+        let content = HSTRING::from(crate::texts::template(&["deviceFeatures", "hello", "unavailable"], &[("reason", reason)]));
+        let title = HSTRING::from(crate::texts::text(&["deviceFeatures", "hello", "unavailableTitle"]));
         let hwnd = self.window.load(std::sync::atomic::Ordering::Relaxed);
         let parent = (hwnd != 0).then(|| HWND(hwnd as *mut core::ffi::c_void));
         // SAFETY: napisy HSTRING żyją do końca wywołania; rodzic opcjonalny.
@@ -245,7 +245,7 @@ impl WindowsConsent {
 impl Consent for WindowsConsent {
     fn name(&self) -> &'static str {
         match self.availability.load(std::sync::atomic::Ordering::Relaxed) {
-            2 => "okno-potwierdzenia",
+            2 => "window-confirmations",
             _ => "windows-hello",
         }
     }
@@ -284,7 +284,7 @@ pub fn default_consent() -> Box<dyn Consent> {
     }
 }
 
-/// Zapis w poświadczeniu (JSON). `klucz` to 32 bajty ziarna Ed25519 w Base64.
+/// Zapis w poświadczeniu (JSON). `key` to 32 bajty ziarna Ed25519 w Base64.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Persisted {
@@ -387,7 +387,7 @@ impl KeyStore {
     }
 
     /// Wczytuje klucz albo tworzy nowy (pierwsze parowanie) i zapisuje go w magazynie. Cały cykl „sprawdź → wygeneruj →
-    /// zapisz” biegnie pod jednym zamkiem `pamiec`, więc dwa równoległe wywołania nie wygenerują dwóch różnych kluczy
+    /// zapisz” biegnie pod jednym zamkiem `memory`, więc dwa równoległe wywołania nie wygenerują dwóch różnych kluczy
     /// (drugie zobaczyłoby klucz zapisany przez pierwsze dopiero po zwolnieniu zamka).
     pub fn get_or_create(&self) -> Result<SigningKey, String> {
         let mut memory = self.memory.lock().unwrap();
@@ -452,12 +452,12 @@ mod tests {
         let pub1 = store.public_b64().unwrap();
         assert!(store.exists());
         assert_eq!(pub1, store.public_b64().unwrap(), "ten sam klucz po ponownym wczytaniu");
-        let signature_b64 = store.sign(b"tekst").unwrap();
+        let signature_b64 = store.sign(b"text").unwrap();
         use base64::{engine::general_purpose::STANDARD, Engine};
         let pk = ed25519_dalek::VerifyingKey::from_bytes(&STANDARD.decode(&pub1).unwrap().try_into().unwrap()).unwrap();
         let sig = Signature::from_slice(&STANDARD.decode(signature_b64).unwrap()).unwrap();
-        assert!(pk.verify(b"tekst", &sig).is_ok());
-        assert!(pk.verify(b"inny", &sig).is_err());
+        assert!(pk.verify(b"text", &sig).is_ok());
+        assert!(pk.verify(b"other", &sig).is_err());
     }
 
     #[test]

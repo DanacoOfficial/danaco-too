@@ -62,14 +62,14 @@ class TestQueueSkipLocked(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(await self.queue.claim("w"))
 
     async def test_delay_task_is_not_fetched_before_time(self) -> None:
-        task = await self.queue.enqueue("pozniej", delay_s=3600)
+        task = await self.queue.enqueue("later", delay_s=3600)
         self.assertEqual(task["state"], "queued")
         self.assertIsNone(await self.queue.claim("w"))
         await self.pool.execute("UPDATE jobs SET run_at = now() WHERE id = $1", task["id"])
         self.assertEqual((await self.queue.claim("w"))["id"], task["id"])
 
     async def test_attempts_interval_and_deferred_list(self) -> None:
-        task = await self.queue.enqueue("zawodne", max_attempts=3)
+        task = await self.queue.enqueue("unreliable", max_attempts=3)
         states = []
         for attempt in range(3):
             taken = await self.queue.claim("w")
@@ -86,14 +86,14 @@ class TestQueueSkipLocked(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(await self.queue.claim("w"))
 
     async def test_error_without_retries_ends_failed(self) -> None:
-        task = await self.queue.enqueue("jednorazowe")
+        task = await self.queue.enqueue("onetime")
         taken = await self.queue.claim("w")
-        state = await self.queue.fail(task["id"], "fatalny", retry=False, worker_id="w", attempts=taken["attempts"])
+        state = await self.queue.fail(task["id"], "fatal", retry=False, worker_id="w", attempts=taken["attempts"])
         self.assertEqual(state, "failed")
 
     async def test_task_stuck_in_running_returns_to_queue(self) -> None:
         task = await self.queue.enqueue("utkniete", max_attempts=2)
-        await self.queue.claim("martwy-worker")
+        await self.queue.claim("dead-worker")
         self.assertEqual(await self.queue.reclaim_stale(timeout_s=600), 0)
         await self.pool.execute("UPDATE jobs SET locked_at = now() - interval '1 hour' WHERE id = $1", task["id"])
         self.assertEqual(await self.queue.reclaim_stale(timeout_s=600), 1)
@@ -103,7 +103,7 @@ class TestQueueSkipLocked(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.queue.get(task["id"]))["state"], "deferred")  # druga próba też padła
 
     async def test_late_complete_and_fail_do_not_overwrite_taken_over_task(self) -> None:
-        task = await self.queue.enqueue("przejete", max_attempts=3)
+        task = await self.queue.enqueue("takeover", max_attempts=3)
         first = await self.queue.claim("w1")
         await self.pool.execute("UPDATE jobs SET locked_at = now() - interval '1 hour' WHERE id = $1", task["id"])
         self.assertEqual(await self.queue.reclaim_stale(timeout_s=600), 1)
@@ -122,10 +122,10 @@ class TestQueueSkipLocked(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await self.queue.complete(task["id"], "w2", second["attempts"]), "zakończonego zadania nie kończy się drugi raz")
 
     async def test_heartbeat_extends_lease(self) -> None:
-        task = await self.queue.enqueue("dlugie")
+        task = await self.queue.enqueue("long")
         await self.queue.claim("w1")
         await self.pool.execute("UPDATE jobs SET locked_at = now() - interval '9 minutes' WHERE id = $1", task["id"])
-        self.assertFalse(await self.queue.heartbeat(task["id"], "inny-worker"))
+        self.assertFalse(await self.queue.heartbeat(task["id"], "other-worker"))
         self.assertTrue(await self.queue.heartbeat(task["id"], "w1"))
         age = await self.pool.fetchval("SELECT extract(epoch FROM now() - locked_at) FROM jobs WHERE id = $1", task["id"])
         self.assertLess(age, 5)
@@ -136,9 +136,9 @@ class TestQueueSkipLocked(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await self.queue.heartbeat(task["id"], "w1"), "zakończone zadanie nie ma dzierżawy")
 
     async def test_reclaim_stale_sets_finished_at_when_attempts_exhausted(self) -> None:
-        task = await self.queue.enqueue("wyczerpane", max_attempts=2)
+        task = await self.queue.enqueue("exhausted", max_attempts=2)
         for attempt in (1, 2):
-            await self.queue.claim("martwy")
+            await self.queue.claim("dead")
             await self.pool.execute("UPDATE jobs SET locked_at = now() - interval '1 hour' WHERE id = $1", task["id"])
             await self.queue.reclaim_stale(timeout_s=600)
             line = await self.queue.get(task["id"])
@@ -148,24 +148,24 @@ class TestQueueSkipLocked(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(line["finished_at"], "odłożone zadanie bez finished_at nigdy nie podlegałoby retencji")
 
     async def test_worker_releases_task_on_cancel_and_refreshes_lease(self) -> None:
-        task = await self.queue.enqueue("anulowane", max_attempts=3)
+        task = await self.queue.enqueue("cancelled", max_attempts=3)
         started = asyncio.Event()
 
         async def hangs(_: asyncpg.Record) -> None:
             started.set()
             await asyncio.Event().wait()
 
-        worker = Worker(self.pool, {"anulowane": hangs}, "w-anuluj")
+        worker = Worker(self.pool, {"cancelled": hangs}, "in-cancel")
         work = asyncio.create_task(worker.run_once())
         await asyncio.wait_for(started.wait(), 5)
         work.cancel()
         with self.assertRaises(asyncio.CancelledError):
             await work
         line = await self.queue.get(task["id"])
-        self.assertEqual((line["state"], line["last_error"], line["locked_by"]), ("queued", "przerwane", None))
+        self.assertEqual((line["state"], line["last_error"], line["locked_by"]), ("queued", "interrupted", None))
 
     async def test_worker_heartbeat_refreshes_locked_at_during_task(self) -> None:
-        task = await self.queue.enqueue("dlugie-zadanie")
+        task = await self.queue.enqueue("long-task")
         measurements: list[float] = []
 
         async def long(line: asyncpg.Record) -> None:
@@ -173,21 +173,21 @@ class TestQueueSkipLocked(unittest.IsolatedAsyncioTestCase):
             await asyncio.sleep(0.4)
             measurements.append(await self.pool.fetchval("SELECT extract(epoch FROM now() - locked_at) FROM jobs WHERE id = $1", line["id"]))
 
-        worker = Worker(self.pool, {"dlugie-zadanie": long}, "w-hb")
+        worker = Worker(self.pool, {"long-task": long}, "w-hb")
         worker.heartbeat_s = 0.05
         self.assertTrue(await worker.run_once())
         self.assertLess(measurements[0], 5, "heartbeat nie odświeżył locked_at w trakcie zadania")
         self.assertEqual((await self.queue.get(task["id"]))["state"], "done")
 
     async def test_stopped_worker_does_not_fetch_further_tasks(self) -> None:
-        task = await self.queue.enqueue("czeka")
-        worker = Worker(self.pool, {"czeka": lambda _: asyncio.sleep(0)}, "w-stop")
+        task = await self.queue.enqueue("waiting")
+        worker = Worker(self.pool, {"waiting": lambda _: asyncio.sleep(0)}, "w-stop")
         worker.stop()
         self.assertFalse(await worker.run_once())
         self.assertEqual((await self.queue.get(task["id"]))["state"], "queued")
 
     async def test_approval_and_rejection_state_machine(self) -> None:
-        a = await self.queue.enqueue("do-zatwierdzenia", requires_approval=True, delay_s=3600, created_by="device:x")
+        a = await self.queue.enqueue("to-approval", requires_approval=True, delay_s=3600, created_by="device:x")
         self.assertEqual(a["state"], "pending_approval")
         self.assertIsNone(await self.queue.claim("w"))  # niezatwierdzone nie jest pobierane
         approved = await self.queue.approve(a["id"], "device:y")
@@ -198,7 +198,7 @@ class TestQueueSkipLocked(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(context.exception.code, "E_CONFLICT")
         rejected = await self.queue.reject(a["id"], "device:y")  # cofnięcie w oknie opóźnienia
         self.assertEqual((rejected["state"], rejected["decided_by"]), ("rejected", "device:y"))
-        b = await self.queue.enqueue("juz-dziala")
+        b = await self.queue.enqueue("already-works")
         await self.queue.claim("w")
         with self.assertRaises(ApiError) as context:
             await self.queue.reject(b["id"], "device:y")
@@ -208,9 +208,9 @@ class TestQueueSkipLocked(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(context.exception.code, "E_NOT_FOUND")
 
     async def test_dedupe_and_validation(self) -> None:
-        await self.queue.enqueue("raport", dedupe_key="raport-dzienny")
+        await self.queue.enqueue("report", dedupe_key="report-daily")
         with self.assertRaises(ApiError) as context:
-            await self.queue.enqueue("raport", dedupe_key="raport-dzienny")
+            await self.queue.enqueue("report", dedupe_key="report-daily")
         self.assertEqual(context.exception.code, "E_CONFLICT")
         for name, args in {"pusty rodzaj": {"kind": ""}, "opóźnienie": {"kind": "x", "delay_s": -1},
                                  "próby": {"kind": "x", "max_attempts": 0}}.items():  # fmt: skip
@@ -218,7 +218,7 @@ class TestQueueSkipLocked(unittest.IsolatedAsyncioTestCase):
                 await self.queue.enqueue(**args)
             self.assertEqual(context.exception.code, "E_BAD_REQUEST")
         with self.assertRaises(ApiError):
-            await self.queue.list(state="nieznany")
+            await self.queue.list(state="unknown")
 
     async def test_worker_executes_handlers_retries_errors_and_skips_unknown_kinds(self) -> None:
         executed, attempts = [], {"n": 0}
@@ -228,13 +228,13 @@ class TestQueueSkipLocked(unittest.IsolatedAsyncioTestCase):
 
         async def flaky(task: asyncpg.Record) -> None:
             attempts["n"] += 1
-            raise RuntimeError("awaria")
+            raise RuntimeError("failure")
 
-        await self.queue.enqueue("dobra", {"x": 1})
-        await self.queue.enqueue("dobra", {"x": 2})
-        invalid = await self.queue.enqueue("zawodna", max_attempts=1)
-        foreign_items = await self.queue.enqueue("nieobslugiwane")
-        worker = Worker(self.pool, {"dobra": good, "zawodna": flaky}, "w-test")
+        await self.queue.enqueue("good", {"x": 1})
+        await self.queue.enqueue("good", {"x": 2})
+        invalid = await self.queue.enqueue("unreliable", max_attempts=1)
+        foreign_items = await self.queue.enqueue("unsupported")
+        worker = Worker(self.pool, {"good": good, "unreliable": flaky}, "w-test")
         self.assertEqual(await worker.run_until_empty(), 3)
         self.assertEqual(sorted(executed), [1, 2])
         self.assertEqual(attempts["n"], 1)
@@ -248,7 +248,7 @@ class TestQueueSkipLocked(unittest.IsolatedAsyncioTestCase):
 
         async with self.pool.acquire() as listener:
             await listener.add_listener("too_jobs", wake)
-            task = await self.queue.enqueue("powiadom")
+            task = await self.queue.enqueue("notify")
             await asyncio.wait_for(received.wait(), 5)
             self.assertTrue(received.is_set())
             await listener.remove_listener("too_jobs", wake)
@@ -278,11 +278,11 @@ class TestQueueApi(unittest.TestCase):
         self.assertEqual(rejected.json()["state"], "rejected")
         repeated_items = self.u.post(f"/api/queue/{b.json()['id']}/approve")
         self.assertEqual((repeated_items.status_code, repeated_items.json()["code"]), (409, "E_CONFLICT"))
-        self.assertEqual(self.u.post("/api/queue/999999/zatwierdz").status_code, 404)
+        self.assertEqual(self.u.post("/api/queue/999999/approve").status_code, 404)
         self.assertEqual(self.u.post("/api/queue/abc/reject").status_code, 404)
         delay = self.s.base.sql("SELECT extract(epoch FROM run_at - now()) AS s FROM jobs WHERE id = $1", a.json()["id"], value=True)
         self.assertGreater(delay, 100)  # 120 s liczone od zatwierdzenia
-        self.assertEqual(self.u.get("/api/queue?status=zly").status_code, 400)
+        self.assertEqual(self.u.get("/api/queue?status=invalid").status_code, 400)
 
     def test_browser_approves_but_does_not_add_tasks(self) -> None:
         browser = self.s.device("browser")

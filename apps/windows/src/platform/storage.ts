@@ -18,7 +18,7 @@ interface PublicIdentity {
 
 export class WindowsStore implements Store {
   async load(): Promise<Identity | null> {
-    const t = await invoke<PublicIdentity | null>('tozsamosc_wczytaj');
+    const t = await invoke<PublicIdentity | null>('identity_load');
     if (!t) return null;
     const result: Identity = { keys: { privateKey: PRIVATE_HANDLE, publicKey: PUBLIC_HANDLE }, publicKey: t.publicKey, createdAt: t.createdAt };
     if (t.deviceId) result.deviceId = t.deviceId;
@@ -28,19 +28,19 @@ export class WindowsStore implements Store {
   }
 
   async save(identity: Identity): Promise<void> {
-    await invoke('tozsamosc_zapisz', { deviceId: identity.deviceId ?? null, name: identity.name ?? null, level: identity.level ?? null });
+    await invoke('identity_save', { deviceId: identity.deviceId ?? null, name: identity.name ?? null, level: identity.level ?? null });
   }
 
   /** Odłączenie na życzenie użytkownika: Rust żąda zgody Windows Hello (odmowa kończy się błędem i tożsamość zostaje). */
   async remove(): Promise<void> {
-    await invoke('tozsamosc_usun');
+    await invoke('identity_remove');
   }
 
   /**
    * Usunięcie tożsamości odwołanej przez rdzeń (E_DEVICE_REVOKED): klucz jest już bezwartościowy, więc bez Windows Hello.
-   * Klient webowy używa tej metody tylko po odwołaniu urządzenia; zwykłe odłączenie zawsze idzie przez `usun`.
+   * Klient webowy używa tej metody tylko po odwołaniu urządzenia; zwykłe odłączenie zawsze idzie przez `remove`.
    */
   async invalidate(): Promise<void> {
-    await invoke('tozsamosc_uniewaznij');
+    await invoke('identity_invalidate');
   }
 }

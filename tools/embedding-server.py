@@ -9,7 +9,7 @@ Protokół zgodny z OpenAI (`HttpEmbedder` w rdzeniu): POST /v1/embeddings {"mod
 
 Tryby:
   --model KATALOG   prawdziwy model sentence-transformers (bge-m3, 1024 wymiary, wektory znormalizowane); wymaga
-                    środowiska z `sentence-transformers` i `torch` (na danaco-nexus: polecenie `python-wiedza`,
+                    środowiska z `sentence-transformers` i `torch` (na danaco-nexus: polecenie `python-knowledge`,
                     model /danaco-nexus/danaco-programs/modele/tekst/bge-m3).
   --mock            deterministyczne wektory haszujące (bez modelu i bez zależności) — testy i środowisko próbne.
 
@@ -117,12 +117,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Usługa osadzeń (zgodna z OpenAI) dla rdzenia Danaco Too")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--model", help="katalog modelu sentence-transformers (np. bge-m3)")
-    group.add_argument("--mock", dest="atrapa", action="store_true", help="wektory haszujące bez modelu (testy)")
-    parser.add_argument("--name", dest="nazwa", default="bge-m3", help="etykieta modelu w odpowiedziach")
+    group.add_argument("--mock", dest="stub", action="store_true", help="wektory haszujące bez modelu (testy)")
+    parser.add_argument("--name", dest="name", default="bge-m3", help="etykieta modelu w odpowiedziach")
     parser.add_argument("--dim", type=int, default=1024, help="wymiar wektora w trybie --mock")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=18482)
-    parser.add_argument("--batch-size", dest="paczka", type=int, default=16)
+    parser.add_argument("--batch-size", dest="package", type=int, default=16)
     args = parser.parse_args(argv)
     encoder = EncoderStub(args.dim) if args.stub else ModelEncoder(args.model, args.package)
     server = build_server(encoder, args.name, args.host, args.port)

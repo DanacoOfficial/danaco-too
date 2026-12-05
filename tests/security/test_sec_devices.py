@@ -58,7 +58,7 @@ class TestSec03RevocationDevices(unittest.TestCase):
                 ws.receive_json()
         # odwołanego urządzenia nie da się „odwołać odwołania”: ponowna rejestracja tym samym kluczem wymaga nowego kodu,
         # a stary identyfikator pozostaje odwołany (nowe urządzenie dostaje nowy deviceId)
-        without_code = Device(self.s, "android", "ten-sam-klucz")
+        without_code = Device(self.s, "android", "ten-same-key")
         without_code.key = old_key
         self.assertEqual(without_code.register("ZLYKOD0000").status_code, 403)
         self.assertEqual(phone.get("/api/status").json()["code"], "E_DEVICE_REVOKED")
@@ -153,7 +153,7 @@ class TestSystemTasksNotFromApiLevel(unittest.TestCase):
                 self.assertEqual(self.u.post("/api/queue", {"kind": kind}).status_code, 201)
 
     def test_other_kinds_without_handler_still_pass(self) -> None:
-        for kind in ("wysylka", "x", "powiadom", "test.zadanie"):
+        for kind in ("wysylka", "x", "notify", "test.zadanie"):
             with self.subTest(kind=kind):
                 self.assertEqual(self.u.post("/api/queue", {"kind": kind}).status_code, 201)
 
@@ -201,7 +201,7 @@ class TestCriticalActions(unittest.TestCase):
 
     def test_browser_cannot_execute_critical_actions_or_changes_requiring_full(self) -> None:
         target = self.s.device("android")
-        saved_item = self.full.post("/api/memory", {"kind": "long_term", "text": "fakt"}).json()["id"]
+        saved_item = self.full.post("/api/memory", {"kind": "long_term", "text": "fact"}).json()["id"]
         attempts = [
             ("POST", f"/api/devices/{target.id}/revoke", {}),
             ("DELETE", f"/api/memory/{saved_item}?hard=1", None),
@@ -214,7 +214,7 @@ class TestCriticalActions(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(self.browser.task(method, path, data).status_code, 403)
         self.assertIsNone(self.s.base.sql("SELECT revoked_at FROM devices WHERE id = $1", target.id, one=True)["revoked_at"])
-        self.assertIsNotNone(self.full.get("/api/memory/search?q=fakt").json())
+        self.assertIsNotNone(self.full.get("/api/memory/search?q=fact").json())
         refusals = self.s.base.sql("SELECT action, result FROM audit_log WHERE result LIKE '%E_FORBIDDEN'")
         self.assertGreaterEqual(len(refusals), len(attempts), refusals)
 
@@ -275,12 +275,12 @@ class TestRegistrationCode(unittest.TestCase):
         increment = self.s.base.sql("SELECT count(*) FROM audit_log WHERE action = 'device.register'", value=True) - audit_before
         self.assertLessEqual(increment, 3, f"{increment} wpisów audytu za 30 zablokowanych prób (limit: jeden na sekundę)")
 
-    @known_issue("BLAD-C6-01", "Limit nieudanych kodów jest globalny: 10 złych prób anonimowego klienta blokuje na 10 min rejestrację "
+    @known_issue("ERROR-C6-01", "Limit nieudanych kodów jest globalny: 10 złych prób anonimowego klienta blokuje na 10 min rejestrację "
                               "także z poprawnym kodem (DoS rejestracji).")  # fmt: skip
     def test_guessing_attack_does_not_block_valid_registration(self) -> None:
         for i in range(12):
             self._new(f"z{i}").register(f"ZLY{i:07d}")
-        genuine = self._new("prawowity").register(self.s.new_code())
+        genuine = self._new("legitimate").register(self.s.new_code())
         self.assertEqual(genuine.status_code, 201, genuine.text)
 
     def test_code_has_sufficient_entropy_and_db_has_only_hash(self) -> None:
@@ -310,13 +310,13 @@ class TestSec07IntegrityIReplays(unittest.TestCase):
         nonce = auth.new_nonce()
         h = self.u.key.headers("POST", "/api/queue", body, self.u.id, time, nonce)
         variants = {
-            "cialo": ("POST", "/api/queue", body + b" ", h),
-            "metoda": ("PUT", "/api/queue", body, h),
-            "sciezka": ("POST", "/api/queue/", body, h),
-            "zapytanie": ("POST", "/api/queue?x=1", body, h),
-            "czas": ("POST", "/api/queue", body, {**h, "X-Too-Timestamp": str(time + 1)}),
+            "body": ("POST", "/api/queue", body + b" ", h),
+            "method": ("PUT", "/api/queue", body, h),
+            "path": ("POST", "/api/queue/", body, h),
+            "request": ("POST", "/api/queue?x=1", body, h),
+            "time": ("POST", "/api/queue", body, {**h, "X-Too-Timestamp": str(time + 1)}),
             "nonce": ("POST", "/api/queue", body, {**h, "X-Too-Nonce": auth.new_nonce()}),
-            "urzadzenie": ("POST", "/api/queue", body, {**h, "X-Too-Device": self.other.id}),
+            "device": ("POST", "/api/queue", body, {**h, "X-Too-Device": self.other.id}),
         }
         tasks_before = self.s.base.sql("SELECT count(*) FROM jobs", value=True)
         for name, (method, path, content, headers) in variants.items():
@@ -363,11 +363,11 @@ class TestSec07IntegrityIReplays(unittest.TestCase):
                 self.assertEqual(self.u.post("/api/commands", envelope).status_code, 400)
         self.assertIsNone(self.s.base.sql("SELECT revoked_at FROM devices WHERE id = $1", self.other.id, one=True)["revoked_at"])
 
-    @known_issue("BLAD-C6-08", "POST /api/commands przyjmuje kopertę z id, które nie jest UUID (np. „nie-uuid”, megabajtowy napis) i ze znacznikiem czasu, "
+    @known_issue("ERROR-C6-08", "POST /api/commands przyjmuje kopertę z id, które nie jest UUID (np. „nie-uuid”, megabajtowy napis) i ze znacznikiem czasu, "
                               "który nie jest RFC 3339 — Envelope.from_dict nie sprawdza formatów, a id trafia jako klucz idempotencji do bazy.")  # fmt: skip
     def test_envelope_with_non_uuid_id_and_bad_time_is_rejected(self) -> None:
         conversation = self.u.post("/api/conversations", {}).json()["conversationId"]
-        envelope = {"type": "chat.message", "id": "nie-uuid", "sessionId": "s", "status": "pending", "timestamp": "dzis",
+        envelope = {"type": "chat.message", "id": "nie-uuid", "sessionId": "s", "status": "pending", "timestamp": "today",
                    "payload": {"conversationId": conversation, "text": "x"}}  # fmt: skip
         self.assertEqual(self.u.post("/api/commands", envelope).status_code, 400)
 
@@ -401,11 +401,11 @@ class TestSpoofingAndFuzzing(unittest.TestCase):
 
     def test_degenerate_signatures_are_rejected(self) -> None:
         targets = {
-            "pusty": "",
-            "zera": base64.b64encode(bytes(64)).decode(),
+            "empty": "",
+            "zeros": base64.b64encode(bytes(64)).decode(),
             "za krótki": base64.b64encode(bytes(10)).decode(),
             "nie base64": "@@@@",
-            "ogromny": "A" * 100_000,
+            "huge": "A" * 100_000,
         }
         for name, signature in targets.items():
             with self.subTest(signature=name):
@@ -419,7 +419,7 @@ class TestSpoofingAndFuzzing(unittest.TestCase):
 
     def test_malicious_inputs_never_give_500(self) -> None:
         paths = ["/api/conversations/' OR 1=1--/wiadomosci", "/api/conversations/../../etc/passwd/wiadomosci",
-                   "/api/memory/%00", "/api/queue/9999999999/zatwierdz", "/api/queue/-1/odrzuc",
+                   "/api/memory/%00", "/api/queue/9999999999/approve", "/api/queue/-1/reject",
                    "/api/audit?limit=-5&before=abc", "/api/memory/search?q=" + "A" * 50_000,
                    "/api/memory/search?q=%27%3B%20DROP%20TABLE%20memory%3B--&maxDistance=nan",
                    "/api/decisions?status=%00", "/api/events?mode=read&last_event_id=9999999999999999999999"]  # fmt: skip
@@ -439,7 +439,7 @@ class TestSpoofingAndFuzzing(unittest.TestCase):
                     answer = self.u.post(path, body=body)
                     self.assertLess(answer.status_code, 500, f"{path}: {answer.text[:200]}")
 
-    @known_issue("BLAD-C6-09", "Niesparowany surogat w JSON („\\ud800”) w polu text żądań POST /api/memory, /api/conversations/{id}/messages i /api/queue "
+    @known_issue("ERROR-C6-09", "Niesparowany surogat w JSON („\\ud800”) w polu text żądań POST /api/memory, /api/conversations/{id}/messages i /api/queue "
                               "kończy się wyjątkiem asyncpg DataError/UnicodeEncodeError i odpowiedzią 500 zamiast 400.")  # fmt: skip
     def test_unpaired_surrogate_in_text_gives_400_not_500(self) -> None:
         conversation = self.u.post("/api/conversations", {}).json()["conversationId"]
@@ -456,10 +456,10 @@ class TestSpoofingAndFuzzing(unittest.TestCase):
                 invalid_items.append(f"{path}: {code}")
         self.assertEqual(invalid_items, [])
 
-    @known_issue("BLAD-C6-10", "Identyfikator zadania poza zakresem int64 (POST /api/queue/99999999999999999999/zatwierdz) kończy się "
+    @known_issue("ERROR-C6-10", "Identyfikator zadania poza zakresem int64 (POST /api/queue/99999999999999999999/zatwierdz) kończy się "
                               "OverflowError z asyncpg i odpowiedzią 500 zamiast 404/400.")  # fmt: skip
     def test_task_id_outside_int64_range_gives_404_not_500(self) -> None:
-        for action in ("zatwierdz", "odrzuc"):
+        for action in ("approve", "reject"):
             with self.subTest(action=action):
                 try:
                     code = self.u.post(f"/api/queue/99999999999999999999/{action}").status_code
@@ -475,7 +475,7 @@ class TestSpoofingAndFuzzing(unittest.TestCase):
             for forbidden in ("Traceback", "asyncpg", "File \"", "/danaco", "psycopg", "SELECT ", "postgres"):
                 self.assertNotIn(forbidden, text, f"{answer.url}: {text[:200]}")
 
-    @known_issue("BLAD-C6-02", "Brak limitu szybkości dla nieudanych uwierzytelnień i dla tras z podpisem: każde żądanie z błędnym "
+    @known_issue("ERROR-C6-02", "Brak limitu szybkości dla nieudanych uwierzytelnień i dla tras z podpisem: każde żądanie z błędnym "
                               "podpisem kosztuje zapytanie do bazy; 300 żądań z rzędu nigdy nie dostaje E_RATE_LIMITED.")  # fmt: skip
     def test_flood_of_bad_signatures_triggers_rate_limit(self) -> None:
         foreign = auth.DeviceKey()

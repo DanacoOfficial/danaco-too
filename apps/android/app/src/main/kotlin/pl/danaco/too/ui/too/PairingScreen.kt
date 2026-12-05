@@ -51,7 +51,7 @@ import pl.danaco.too.core.TooSession
 import pl.danaco.too.ui.theme.LocalTooColors
 
 /**
- * Logowanie (parowanie) — jak `ekran-parowanie.ts`: klucz Ed25519 urządzenia + kod jednorazowy, który wystawia
+ * Logowanie (parowanie) — jak `screen-pairing.ts`: klucz Ed25519 urządzenia + kod jednorazowy, który wystawia
  * Danaco Official (`python -m danaco_too.admin pair` albo zaufane urządzenie).
  */
 @Composable
@@ -66,7 +66,7 @@ fun PairingScreen(session: TooSession, notice: String?) {
     // potem na bieżąco — komunikat znika zaraz po poprawieniu wartości.
     var checked by rememberSaveable { mutableStateOf(false) }
     val errors = if (checked) Validation.pairingForm(code, name, url) else LinkedHashMap()
-    val focus = remember { mapOf("kod" to FocusRequester(), "nazwa" to FocusRequester(), "adres" to FocusRequester()) }
+    val focus = remember { mapOf("code" to FocusRequester(), "name" to FocusRequester(), "address" to FocusRequester()) }
     val scope = rememberCoroutineScope()
 
     fun submit() {
@@ -118,43 +118,43 @@ fun PairingScreen(session: TooSession, notice: String?) {
             onValueChange = { code = it.uppercase().take(14) },
             label = { Text("Kod parowania") },
             singleLine = true,
-            isError = "kod" in errors,
-            supportingText = { FieldCaption(errors["kod"], "Kod ma 10 znaków, jest jednorazowy i ważny 10 minut.") },
+            isError = "code" in errors,
+            supportingText = { FieldCaption(errors["code"], "Kod ma 10 znaków, jest jednorazowy i ważny 10 minut.") },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
-            modifier = Modifier.fillMaxWidth().focusRequester(focus.getValue("kod")).fieldError(errors["kod"]).testTag("pole_kodu"),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus.getValue("code")).fieldError(errors["code"]).testTag("field_code"),
         )
         OutlinedTextField(
             value = name,
             onValueChange = { name = it.take(80) },
             label = { Text("Nazwa urządzenia") },
             singleLine = true,
-            isError = "nazwa" in errors,
-            supportingText = { FieldCaption(errors["nazwa"], "Pod tą nazwą telefon pojawi się na liście urządzeń.") },
-            modifier = Modifier.fillMaxWidth().focusRequester(focus.getValue("nazwa")).fieldError(errors["nazwa"]).testTag("pole_nazwy"),
+            isError = "name" in errors,
+            supportingText = { FieldCaption(errors["name"], "Pod tą nazwą telefon pojawi się na liście urządzeń.") },
+            modifier = Modifier.fillMaxWidth().focusRequester(focus.getValue("name")).fieldError(errors["name"]).testTag("field_names"),
         )
         OutlinedTextField(
             value = url,
             onValueChange = { url = it.trim() },
             label = { Text("Adres serwera") },
             singleLine = true,
-            isError = "adres" in errors,
-            supportingText = errors["adres"]?.let { { FieldCaption(it, "") } },
+            isError = "address" in errors,
+            supportingText = errors["address"]?.let { { FieldCaption(it, "") } },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            modifier = Modifier.fillMaxWidth().focusRequester(focus.getValue("adres")).fieldError(errors["adres"]).testTag("pole_adresu"),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus.getValue("address")).fieldError(errors["address"]).testTag("field_address"),
         )
         MessageWithMotion(errors.isNotEmpty()) {
             Text(
                 if (errors.size == 1) Validation.Texts.SUMMARY_SINGLE else Validation.Texts.SUMMARY,
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.testTag("podsumowanie_walidacji"),
+                modifier = Modifier.testTag("summary_validation"),
             )
         }
         MessageWithMotion(error != null) { ErrorBox("Nie zalogowano", error ?: "") }
         Button(
             onClick = { submit() },
             enabled = !busy,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("przycisk_parowania"),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("button_pairing"),
         ) {
             if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Sparuj i zaloguj")
         }

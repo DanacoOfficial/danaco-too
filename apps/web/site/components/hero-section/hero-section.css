@@ -2,28 +2,28 @@
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
 /* Komponent hero-section: hero strony głównej — hasło, wartość, przyciski „Pobierz” i „Otwórz w przeglądarce”, scena ze zrzutami. */
-.hero-section { position: relative; overflow: hidden; padding: var(--odstep-8) 0 var(--odstep-9); background-color: var(--kolor-tlo);
-  box-shadow: inset 320px 260px 300px -160px var(--kolor-blask-fiolet), inset -260px 200px 300px -170px var(--kolor-blask-turkus); }
-.hero-section-plakietka { display: inline-flex; align-items: center; gap: var(--odstep-2); padding: var(--odstep-1) var(--odstep-3); border: 1px solid var(--kolor-linia-mocna); border-radius: var(--promien-pelny); color: var(--kolor-tekst-2); font-size: 14px; background: var(--kolor-szklo); }
-.hero-section-plakietka span { width: 8px; height: 8px; border-radius: 50%; background: var(--kolor-too); box-shadow: 0 0 12px var(--kolor-too); }
-.hero-section h1 { margin-top: var(--odstep-5); font-size: clamp(40px, 6vw, 68px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.04; }
-.hero-section-zorza-1 { color: var(--kolor-akcent); }
-.hero-section-zorza-2 { color: var(--kolor-too); }
-.hero-section-opis { margin-top: var(--odstep-5); font-size: 19px; color: var(--kolor-tekst-2); max-width: 560px; }
-.hero-section-przyciski { display: flex; flex-wrap: wrap; gap: var(--odstep-3); margin-top: var(--odstep-6); }
-.hero-section-fakty { display: flex; flex-wrap: wrap; gap: var(--odstep-2) var(--odstep-5); list-style: none; padding: 0; margin: var(--odstep-6) 0 0; color: var(--kolor-tekst-3); font-size: 14px; }
-.hero-section-fakty li { display: inline-flex; align-items: center; gap: var(--odstep-2); }
-.hero-section-fakty svg { width: 16px; height: 16px; color: var(--kolor-too); }
-.hero-section-scena { position: relative; padding-bottom: var(--odstep-7); }
-.hero-section-okno { margin: 0; border-radius: var(--promien-m); overflow: hidden; border: 1px solid var(--kolor-linia-mocna); background: var(--kolor-pow); box-shadow: var(--cien-karta), 0 0 0 1px var(--kolor-linia); }
-.hero-section-okno img { width: 100%; height: auto; }
-.hero-section-okno-belka { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 var(--odstep-3); background: var(--kolor-pow-2); border-bottom: 1px solid var(--kolor-linia); }
-.hero-section-okno-belka i { width: 10px; height: 10px; border-radius: 50%; background: var(--kolor-linia-mocna); }
-.hero-section-okno-belka span { margin-left: var(--odstep-3); color: var(--kolor-tekst-3); font-size: 12px; }
-.hero-section-telefon { position: absolute; right: -12px; bottom: 0; width: 34%; max-width: 210px; margin: 0; border-radius: 26px; overflow: hidden; border: 6px solid var(--kolor-pow-2); box-shadow: var(--cien-karta); background: var(--kolor-tlo); }
-.hero-section-telefon img { width: 100%; height: auto; }
+.hero-section { position: relative; overflow: hidden; padding: var(--interval-8) 0 var(--interval-9); background-color: var(--color-background);
+  box-shadow: inset 320px 260px 300px -160px var(--color-glow-violet), inset -260px 200px 300px -170px var(--color-glow-turquoise); }
+.hero-section-badge { display: inline-flex; align-items: center; gap: var(--interval-2); padding: var(--interval-1) var(--interval-3); border: 1px solid var(--color-line-strong); border-radius: var(--radius-full); color: var(--color-text-2); font-size: 14px; background: var(--color-glass); }
+.hero-section-badge span { width: 8px; height: 8px; border-radius: 50%; background: var(--color-too); box-shadow: 0 0 12px var(--color-too); }
+.hero-section h1 { margin-top: var(--interval-5); font-size: clamp(40px, 6vw, 68px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.04; }
+.hero-section-aurora-1 { color: var(--color-accent); }
+.hero-section-aurora-2 { color: var(--color-too); }
+.hero-section-description { margin-top: var(--interval-5); font-size: 19px; color: var(--color-text-2); max-width: 560px; }
+.hero-section-buttons { display: flex; flex-wrap: wrap; gap: var(--interval-3); margin-top: var(--interval-6); }
+.hero-section-facts { display: flex; flex-wrap: wrap; gap: var(--interval-2) var(--interval-5); list-style: none; padding: 0; margin: var(--interval-6) 0 0; color: var(--color-text-3); font-size: 14px; }
+.hero-section-facts li { display: inline-flex; align-items: center; gap: var(--interval-2); }
+.hero-section-facts svg { width: 16px; height: 16px; color: var(--color-too); }
+.hero-section-scene { position: relative; padding-bottom: var(--interval-7); }
+.hero-section-window { margin: 0; border-radius: var(--radius-m); overflow: hidden; border: 1px solid var(--color-line-strong); background: var(--color-pow); box-shadow: var(--shadow-card), 0 0 0 1px var(--color-line); }
+.hero-section-window img { width: 100%; height: auto; }
+.hero-section-window-bar { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 var(--interval-3); background: var(--color-pow-2); border-bottom: 1px solid var(--color-line); }
+.hero-section-window-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--color-line-strong); }
+.hero-section-window-bar span { margin-left: var(--interval-3); color: var(--color-text-3); font-size: 12px; }
+.hero-section-phone { position: absolute; right: -12px; bottom: 0; width: 34%; max-width: 210px; margin: 0; border-radius: 26px; overflow: hidden; border: 6px solid var(--color-pow-2); box-shadow: var(--shadow-card); background: var(--color-background); }
+.hero-section-phone img { width: 100%; height: auto; }
 @media (max-width: 960px) {
-  .hero-section { padding-top: var(--odstep-7); }
-  .hero-section-siatka { grid-template-columns: 1fr; }
-  .hero-section-telefon { right: 0; width: 30%; }
+  .hero-section { padding-top: var(--interval-7); }
+  .hero-section-grid { grid-template-columns: 1fr; }
+  .hero-section-phone { right: 0; width: 30%; }
 }

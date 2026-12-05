@@ -64,7 +64,7 @@ export function when(t: Deadline, now: Date = new Date()): string {
   const end = t.end ? new Date(t.end).getTime() : start;
   const n = now.getTime();
   if (t.allDay) return 'cały dzień';
-  if (start <= n && end >= n) return 'trwa';
+  if (start <= n && end >= n) return 'ongoing';
   if (end < n) return 'minęło';
   const minutes = Math.round((start - n) / 60_000);
   return minutes < 60 ? `za ${minutes} min` : `za ${Math.round(minutes / 60)} h`;

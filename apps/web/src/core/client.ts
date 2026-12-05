@@ -16,7 +16,7 @@ import { SILENCE_LIMIT_MS, LIMIT_READINESS_MS } from './ws.ts';
 import { codeMessage, titleError } from '../text/errors.ts';
 import { t, TEXT } from '../text/pl.ts';
 
-/** Błąd rdzenia: `message` to komunikat dla użytkownika (co się stało), `opis` — co zrobić, `szczegoly` — kod i komunikat serwera. */
+/** Błąd rdzenia: `message` to komunikat dla użytkownika (co się stało), `description` — co zrobić, `details` — kod i komunikat serwera. */
 export class CoreError extends Error {
   readonly code: string;
   readonly status: number;
@@ -24,7 +24,7 @@ export class CoreError extends Error {
   readonly details: string;
   constructor(code: string, serverMessage: string | undefined, status: number) {
     super(titleError(code, serverMessage));
-    this.name = 'BladRdzenia';
+    this.name = 'CoreError';
     this.code = code;
     this.status = status;
     this.description = codeMessage(code).description;
@@ -56,13 +56,13 @@ export function channelAuthorizationError(error: { code: number; beforeReady: bo
 }
 
 /** Jak klient reaguje na błąd połączenia: kasuje tożsamość tylko po odwołaniu urządzenia. */
-export type ErrorReaction = 'odwolane' | 'odmowa-podpisu' | 'inny';
+export type ErrorReaction = 'revoked' | 'denial-signature' | 'other';
 
 export function errorReaction(error: unknown): ErrorReaction {
-  if (!(error instanceof CoreError)) return 'inny';
-  if (error.revoked) return 'odwolane';
-  if (error.unauthorized) return 'odmowa-podpisu';
-  return 'inny';
+  if (!(error instanceof CoreError)) return 'other';
+  if (error.revoked) return 'revoked';
+  if (error.unauthorized) return 'denial-signature';
+  return 'other';
 }
 
 /**
@@ -256,7 +256,7 @@ export class CoreClient {
   }
 
   /**
-   * Otwiera strumień zdarzeń SSE (GET /api/events, podpisane nagłówki) i wywołuje `naZdarzenie` dla każdej koperty.
+   * Otwiera strumień zdarzeń SSE (GET /api/events, podpisane nagłówki) i wywołuje `onEvent` dla każdej koperty.
    * Zwraca, gdy strumień się zakończy; błędy HTTP i sieci jako BladRdzenia. Nagłówki muszą dojść w ciągu 15 s, a w otwartym
    * strumieniu każda cisza dłuższa niż 35 s (rdzeń wysyła heartbeat) kończy się E_OFFLINE — wywołujący łączy się ponownie.
    */

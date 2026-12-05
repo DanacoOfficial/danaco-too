@@ -4,10 +4,10 @@ import { parseType } from './load-contract.mjs';
 function kindTs(saved) {
   const t = parseType(saved);
   const convert = (x) => {
-    if (x.kind === 'prosty') {
+    if (x.kind === 'simple') {
       return { string: 'string', int: 'number', number: 'number', bool: 'boolean', timestamp: 'string', json: 'JsonValue' }[x.name];
     }
-    if (x.kind === 'enum' || x.kind === 'typ') return x.name;
+    if (x.kind === 'enum' || x.kind === 'kind') return x.name;
     return `${convert(x.element)}[]`;
   };
   return convert(t);

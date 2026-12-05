@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Strony pobierania Danaco Too: wersje, rozmiary i sumy SHA-256 z manifestu /releases/latest.json (podpisanego minisign).
-// Elementy: [data-plik="<przedrostek>"] — odnośnik do pliku, [data-sha="<przedrostek>"], [data-rozmiar], [data-wersja], #tabela-sum.
+// Elementy: [data-plik="<prefix>"] — odnośnik do pliku, [data-sha="<prefix>"], [data-rozmiar], [data-wersja], #tabela-sum.
 // Bez JavaScriptu działają odnośniki statyczne (bieżąca wersja wpisana w HTML) i manifest pod /releases/latest.json.
 (() => {
   'use strict';
@@ -19,8 +19,8 @@
   fetch('/releases/latest.json', { cache: 'no-cache' })
     .then((o) => (o.ok ? o.json() : Promise.reject(new Error(String(o.status)))))
     .then((m) => {
-      document.querySelectorAll('[data-wersja]').forEach((el) => { el.textContent = m.version; });
-      const table = document.getElementById('tabela-sum');
+      document.querySelectorAll('[data-version]').forEach((el) => { el.textContent = m.version; });
+      const table = document.getElementById('table-sum');
       for (const p of m.files || []) {
         const key = Object.keys(PREFIXES).find((k) => PREFIXES[k].test(p.file));
         if (key) {
@@ -47,9 +47,9 @@
       }
     })
     .catch(() => {
-      document.querySelectorAll('[data-blad-manifestu]').forEach((el) => { el.hidden = false; });
+      document.querySelectorAll('[data-error-manifest]').forEach((el) => { el.hidden = false; });
     });
-  const key = document.getElementById('klucz-publiczny');
+  const key = document.getElementById('key-public');
   if (key) {
     fetch('/releases/danaco-too-minisign.pub', { cache: 'no-cache' })
       .then((o) => (o.ok ? o.text() : Promise.reject(new Error(String(o.status)))))

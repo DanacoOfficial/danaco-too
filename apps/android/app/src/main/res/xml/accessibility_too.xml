@@ -13,6 +13,6 @@
     android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows|flagReportViewIds"
     android:canPerformGestures="true"
     android:canRetrieveWindowContent="true"
-    android:description="@string/dostepnosc_opis"
+    android:description="@string/availability_description"
     android:notificationTimeout="100"
     android:settingsActivity="pl.danaco.too.MainActivity" />

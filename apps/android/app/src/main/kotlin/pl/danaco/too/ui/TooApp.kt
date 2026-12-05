@@ -62,10 +62,10 @@ import pl.danaco.too.ui.too.ScreenTransition
 
 /** Cele dolnego paska (jak nawigacja dolna klienta web: Rozmowa, Kontekst/Dzień, Pamięć, Więcej). */
 enum class Destination(val label: String, @DrawableRes val icon: Int, val tag: String, val key: String) {
-    Chat("Rozmowa", R.drawable.ic_chat, "nawigacja_rozmowa", MainActivity.SCREEN_CHAT),
-    Day("Dzień", R.drawable.ic_decisions, "nawigacja_dzien", MainActivity.SCREEN_DAY),
-    Memory("Pamięć", R.drawable.ic_memory, "nawigacja_pamiec", MainActivity.SCREEN_MEMORY),
-    More("Więcej", R.drawable.ic_settings, "nawigacja_wiecej", MainActivity.SCREEN_MORE),
+    Chat("Rozmowa", R.drawable.ic_chat, "navigation_conversation", MainActivity.SCREEN_CHAT),
+    Day("Dzień", R.drawable.ic_decisions, "navigation_day", MainActivity.SCREEN_DAY),
+    Memory("Pamięć", R.drawable.ic_memory, "navigation_memory", MainActivity.SCREEN_MEMORY),
+    More("Więcej", R.drawable.ic_settings, "navigation_more", MainActivity.SCREEN_MORE),
 }
 
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)

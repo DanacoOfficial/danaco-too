@@ -15,10 +15,10 @@ test('fragmenty odpowiedzi składają się w jeden dymek i kończą się statuse
   let s = addUserMessage(base, 'u1', 'Cześć', '10:00');
   s = markSent(s, 'u1', true);
   s = applyFragment(s, 'r1', 0, 'Dzień ', '10:00');
-  s = applyFragment(s, 'r1', 1, 'dobry', '10:00');
+  s = applyFragment(s, 'r1', 1, 'good', '10:00');
   assert.equal(s.bubbles.length, 2);
   assert.equal(s.bubbles[1]!.text, 'Dzień dobry');
-  assert.equal(s.bubbles[1]!.state, 'strumien');
+  assert.equal(s.bubbles[1]!.state, 'stream');
   s = finishAnswer(s, 'r1', 'complete', '10:01');
   assert.equal(s.bubbles[1]!.state, 'complete');
 });
@@ -32,9 +32,9 @@ test('duplikat fragmentu (ponowna dostawa po wznowieniu) jest pomijany', () => {
 });
 
 test('zdarzenia innej rozmowy są ignorowane', () => {
-  const s = applyFragment(base, 'inna', 0, 'X', '10:00');
+  const s = applyFragment(base, 'other', 0, 'X', '10:00');
   assert.equal(s.bubbles.length, 0);
-  assert.equal(finishAnswer(base, 'inna', 'failed', '10:00').bubbles.length, 0);
+  assert.equal(finishAnswer(base, 'other', 'failed', '10:00').bubbles.length, 0);
 });
 
 test('zakończenie błędem bez fragmentów tworzy dymek z błędem', () => {
@@ -45,7 +45,7 @@ test('zakończenie błędem bez fragmentów tworzy dymek z błędem', () => {
 test('nieudana wysyłka oznacza dymek użytkownika jako błąd', () => {
   let s = addUserMessage(base, 'u1', 'x', '10:00');
   s = markSent(s, 'u1', false);
-  assert.equal(s.bubbles[0]!.state, 'blad');
+  assert.equal(s.bubbles[0]!.state, 'error');
 });
 
 test('historia z rdzenia: pomija role systemowe i mapuje statusy', () => {
@@ -55,7 +55,7 @@ test('historia z rdzenia: pomija role systemowe i mapuje statusy', () => {
     { messageId: 'c', role: 'system', text: 's', status: 'complete', createdAt: '2026-10-14T10:00:06Z' },
   ]);
   assert.equal(s.bubbles.length, 2);
-  assert.equal(s.bubbles[0]!.state, 'wyslano');
+  assert.equal(s.bubbles[0]!.state, 'sent');
   assert.equal(s.bubbles[1]!.state, 'interrupted');
 });
 
@@ -69,10 +69,10 @@ test('wiadomość użytkownika w trakcie strumienia: kolejne fragmenty dopisują
   let s = addUserMessage(base, 'u1', 'Pierwsze', '10:00');
   s = applyFragment(s, 'r1', 0, 'Odpowiedź ', '10:00');
   s = addUserMessage(s, 'u2', 'Drugie, w trakcie odpowiedzi', '10:00');
-  s = applyFragment(s, 'r1', 1, 'trwa', '10:01');
+  s = applyFragment(s, 'r1', 1, 'ongoing', '10:01');
   assert.equal(s.bubbles.length, 3, 'odpowiedź nie rozpada się na dwa dymki');
   assert.equal(s.bubbles[1]!.text, 'Odpowiedź trwa');
-  assert.equal(s.bubbles[1]!.state, 'strumien');
+  assert.equal(s.bubbles[1]!.state, 'stream');
   assert.equal(s.bubbles[2]!.role, 'user');
 });
 
@@ -82,7 +82,7 @@ test('chat.end zamyka dymek odpowiedzi w toku, a nie ostatni dymek listy', () =>
   s = addUserMessage(s, 'u2', 'Drugie', '10:00');
   s = finishAnswer(s, 'r1', 'complete', '10:01');
   assert.equal(s.bubbles[1]!.state, 'complete');
-  assert.equal(s.bubbles[2]!.state, 'wysylanie', 'dymek użytkownika pozostaje nietknięty');
+  assert.equal(s.bubbles[2]!.state, 'sending', 'dymek użytkownika pozostaje nietknięty');
   assert.equal(s.bubbles.length, 3, 'chat.end nie dokłada dymku błędu, gdy odpowiedź była w toku');
   // Kolejna tura po zamknięciu pierwszej zakłada nowy dymek za wiadomością użytkownika.
   s = applyFragment(s, 'r1', 0, 'Druga odpowiedź', '10:02');

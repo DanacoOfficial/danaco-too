@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //! Wykonawca narzędzi urządzenia target=windows (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Model ma narzędzia i sam je wywołuje” i „Wykonanie narzędzi”). Rdzeń przekazuje kopertą `device.action`
 //! nazwę narzędzia z rejestru kontraktu (sekcja `tools`, `ToolTarget::WINDOWS`) i argumenty; interfejs (ws.ts)
-//! woła polecenie `urzadzenie_wykonaj`, które trafia tutaj. Dyspozytor dobiera implementację po nazwie narzędzia,
+//! woła polecenie `device_execute`, które trafia tutaj. Dyspozytor dobiera implementację po nazwie narzędzia,
 //! waliduje argumenty i zwraca wynik (kształt `result` z rejestru), odsyłany rdzeniowi kopertą `device.action.result`.
 //!
 //! ZASADA (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”): narzędzia wolno wykonywać wyłącznie na sparowanym urządzeniu, w turze właściciela. Pochodzenie
@@ -117,7 +117,7 @@ mod tests {
 
     #[test]
     fn app_launch_rejects_bad_arguments() {
-        assert!(argi_app_launch(&json!({ "program": "x", "args": "nie-tablica" })).is_err());
+        assert!(argi_app_launch(&json!({ "program": "x", "args": "no-board" })).is_err());
         assert!(argi_app_launch(&json!({ "program": "x", "args": [1, 2] })).is_err());
         let large: Vec<Value> = (0..40).map(|_| json!("x")).collect();
         assert!(argi_app_launch(&json!({ "program": "x", "args": large })).is_err());

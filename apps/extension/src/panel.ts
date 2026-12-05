@@ -7,7 +7,7 @@ import type { Bubble } from '../../web/src/core/conversation.ts';
 import { cleanPairingCode, length, pairingCode, attachValidation, setFieldClasses, required } from '../../web/src/ui/validation.ts';
 
 // Walidacja pól z komunikatami z contracts/schemas/text-pl.json (TEKST.walidacja) na klasach pól rozszerzenia.
-setFieldClasses({ field: 'pole', message: 'pole__opis', error: 'pole--blad' });
+setFieldClasses({ field: 'field', message: 'field__description', error: 'field--error' });
 import { TEXT, t as template } from '../../web/src/text/pl.ts';
 import { h, icon, message, badge, clear } from './lib/dom.ts';
 import { VoiceController } from './lib/voice.ts';
@@ -28,7 +28,7 @@ import { E2E, coreHost } from './lib/environment.ts';
 import { VOICE_START_KEY, VOICE_CONSENT_KEY, currentSignal } from './lib/signals.ts';
 
 const client = createClient();
-const root = document.getElementById('aplikacja')!;
+const root = document.getElementById('app')!;
 
 interface Suggestion {
   context: PageContext;
@@ -59,26 +59,26 @@ function loginScreen(reason?: string): void {
   voice?.cancel();
   voice = null;
   const field = (id: string, label: string, attributes: Record<string, string | boolean>, description?: string): HTMLDivElement =>
-    h('div', { class: 'pole' }, h('label', { for: id }, label), h('input', { id, name: id, ...attributes, ...(description ? { 'aria-describedby': `${id}-opis` } : {}) }),
-      description ? h('span', { class: 'pole__opis', id: `${id}-opis` }, description) : null);
-  const errors = h('div', { id: 'blad-logowania', role: 'alert', 'aria-live': 'assertive' });
-  const button = h('button', { class: 'btn btn--glowny btn--pelny', type: 'submit', id: 'zaloguj' }, 'Zaloguj się');
-  const form = h('form', { class: 'karta logowanie__formularz', id: 'formularz-logowania', novalidate: true },
-    field('kod', 'Kod parowania', { inputmode: 'text', autocomplete: 'one-time-code', autocapitalize: 'characters', spellcheck: 'false', maxlength: '14', placeholder: 'np. K7M2-QX9PD4', required: true },
+    h('div', { class: 'field' }, h('label', { for: id }, label), h('input', { id, name: id, ...attributes, ...(description ? { 'aria-describedby': `${id}-opis` } : {}) }),
+      description ? h('span', { class: 'field__description', id: `${id}-opis` }, description) : null);
+  const errors = h('div', { id: 'error-login', role: 'alert', 'aria-live': 'assertive' });
+  const button = h('button', { class: 'btn btn--glowny btn--pelny', type: 'submit', id: 'login' }, 'Zaloguj się');
+  const form = h('form', { class: 'karta logowanie__formularz', id: 'form-login', novalidate: true },
+    field('code', 'Kod parowania', { inputmode: 'text', autocomplete: 'one-time-code', autocapitalize: 'characters', spellcheck: 'false', maxlength: '14', placeholder: 'np. K7M2-QX9PD4', required: true },
       'Kod ma 10 znaków, jest jednorazowy i ważny 10 minut. Wielkość liter i myślniki nie mają znaczenia.'),
-    field('nazwa', 'Nazwa tej przeglądarki', { autocomplete: 'off', maxlength: '60', value: suggestedName(), required: true }),
+    field('name', 'Nazwa tej przeglądarki', { autocomplete: 'off', maxlength: '60', value: suggestedName(), required: true }),
     errors, button);
   clear(root,
     header(false),
-    h('main', { class: 'logowanie', id: 'tresc' },
-      reason ? message('uwaga', reason) : null,
-      h('div', { class: 'logowanie__glowa' },
-        h('img', { class: 'logowanie__znak', src: 'appearance/symbol.svg', alt: '', width: '56', height: '56' }),
-        h('p', { class: 'nadtytul' }, `Logowanie · ${coreHost()}`),
-        h('h1', {}, 'Zaloguj się do ', h('span', { class: 'zorza-tekst' }, 'Danaco Too'))),
+    h('main', { class: 'login', id: 'content' },
+      reason ? message('warning', reason) : null,
+      h('div', { class: 'login__head' },
+        h('img', { class: 'login__mark', src: 'appearance/symbol.svg', alt: '', width: '56', height: '56' }),
+        h('p', { class: 'eyebrow' }, `Logowanie · ${coreHost()}`),
+        h('h1', {}, 'Zaloguj się do ', h('span', { class: 'aurora-text' }, 'Danaco Too'))),
       form,
       h('div', { class: 'karta karta--cicha' },
-        h('h2', {}, icon('klodka', true), 'Jak działa logowanie'),
+        h('h2', {}, icon('padlock', true), 'Jak działa logowanie'),
         h('p', {}, 'Przeglądarka tworzy własny klucz podpisu (Ed25519), którego nie da się z niej wyeksportować. Rdzeń poznaje tylko klucz publiczny i kod jednorazowy — bez haseł i ciasteczek.'),
         h('p', {}, 'Kod wystawia Danaco Official: na sparowanym telefonie lub komputerze (Ustawienia → Urządzenia → Dodaj urządzenie) albo na serwerze rdzenia. Rozszerzenie dostaje poziom ', h('b', {}, 'browser'), ': rozmowa i podgląd, bez działań krytycznych.'))));
   const code = form.querySelector<HTMLInputElement>('#kod')!;
@@ -95,17 +95,17 @@ function loginScreen(reason?: string): void {
     if (!validator.validateAll()) return; // komunikaty pod polami, ognisko na pierwszym błędnym polu
     const clean = cleanPairingCode(code.value);
     button.disabled = true;
-    button.classList.add('btn--laduje');
+    button.classList.add('btn--loading');
     button.textContent = 'Logowanie…';
     void login(client, clean, name.value.trim())
       .then((t) => conversationScreen(t))
       .catch((e: unknown) => {
         button.disabled = false;
-        button.classList.remove('btn--laduje');
+        button.classList.remove('btn--loading');
         button.textContent = 'Zaloguj się';
         errors.append(e instanceof CoreError
-          ? e.offline ? message('blad', 'Brak połączenia z serwerem.', `Sprawdź sieć i dostęp do ${coreHost()}.`) : message('blad', e.message, `Kod błędu: ${e.code}`)
-          : message('blad', e instanceof Error ? e.message : 'Nie udało się zalogować.'));
+          ? e.offline ? message('error', 'Brak połączenia z serwerem.', `Sprawdź sieć i dostęp do ${coreHost()}.`) : message('error', e.message, `Kod błędu: ${e.code}`)
+          : message('error', e instanceof Error ? e.message : 'Nie udało się zalogować.'));
         code.focus();
       });
   });
@@ -116,27 +116,27 @@ function loginScreen(reason?: string): void {
 
 function header(loggedIn: boolean): HTMLElement {
   const iconButton = (action: string, iconName: string, label: string): HTMLButtonElement =>
-    h('button', { class: 'btn btn--ikona', type: 'button', 'data-akcja': action, 'aria-label': label, title: label }, icon(iconName));
-  return h('header', { class: 'belka' },
-    h('img', { class: 'belka__znak', src: 'appearance/symbol.svg', alt: '', width: '22', height: '22' }),
-    h('span', { class: 'belka__nazwa' }, 'Danaco Too'),
-    h('span', { id: 'stan', class: 'belka__stan' }),
-    h('div', { class: 'belka__akcje' },
-      loggedIn ? iconButton('strona', 'przegladarka', 'Zapytaj o tę stronę (Alt+Shift+Y)') : null,
-      windowMode ? iconButton('wroc', 'krawedz', WINDOW.back) : iconButton('odlacz', 'warstwy', WINDOW.detach),
-      loggedIn ? iconButton('nowa', 'plus', 'Nowa rozmowa') : null,
-      h('button', { class: 'btn btn--ikona przelacznik-motywu', type: 'button', 'data-akcja': 'motyw', 'aria-label': 'Przełącz motyw jasny lub ciemny', title: 'Przełącz motyw jasny lub ciemny' },
-        icon('slonce'), icon('ksiezyc')),
-      loggedIn ? iconButton('wyloguj', 'moc', 'Wyloguj tę przeglądarkę') : null));
+    h('button', { class: 'btn btn--ikona', type: 'button', 'data-action': action, 'aria-label': label, title: label }, icon(iconName));
+  return h('header', { class: 'bar' },
+    h('img', { class: 'bar__mark', src: 'appearance/symbol.svg', alt: '', width: '22', height: '22' }),
+    h('span', { class: 'bar__name' }, 'Danaco Too'),
+    h('span', { id: 'state', class: 'bar__state' }),
+    h('div', { class: 'bar__actions' },
+      loggedIn ? iconButton('page', 'browser', 'Zapytaj o tę stronę (Alt+Shift+Y)') : null,
+      windowMode ? iconButton('return', 'edge', WINDOW.back) : iconButton('detach', 'layers', WINDOW.detach),
+      loggedIn ? iconButton('new', 'plus', 'Nowa rozmowa') : null,
+      h('button', { class: 'btn btn--ikona przelacznik-motywu', type: 'button', 'data-action': 'theme', 'aria-label': 'Przełącz motyw jasny lub ciemny', title: 'Przełącz motyw jasny lub ciemny' },
+        icon('sun'), icon('moon')),
+      loggedIn ? iconButton('logout', 'power', 'Wyloguj tę przeglądarkę') : null));
 }
 
 function renderState(): void {
-  const el = document.getElementById('stan');
+  const el = document.getElementById('state');
   if (!el || !controller) return;
-  const name = controller.transport === 'ws' ? 'WebSocket' : controller.transport === 'sse' ? 'SSE (tryb zapasowy)' : 'brak';
+  const name = controller.transport === 'ws' ? 'WebSocket' : controller.transport === 'sse' ? 'SSE (tryb zapasowy)' : 'none';
   el.title = `Kanał zdarzeń: ${name}`;
   el.dataset['transport'] = controller.transport ?? '';
-  clear(el, controller.connection === 'ok' ? badge('ok', 'Połączono') : controller.connection === 'laczenie' ? badge('akcent', 'Łączenie…') : badge('blad', 'Rozłączono'));
+  clear(el, controller.connection === 'ok' ? badge('ok', 'Połączono') : controller.connection === 'connecting' ? badge('accent', 'Łączenie…') : badge('error', 'Rozłączono'));
 }
 
 // ---------------------------------------------------------------- rozmowa
@@ -152,27 +152,27 @@ function next(id: string): string {
 function bubble(d: Bubble): HTMLElement {
   if (d.role === 'user') {
     const { question, context } = splitMessage(d.text);
-    const meta = h('div', { class: 'wiad__meta' }, d.time);
-    if (d.state === 'wysylanie') meta.append(h('span', {}, 'wysyłanie…'));
-    if (d.state === 'blad') meta.append(h('span', { class: 'tekst-blad' }, 'Nie wysłano.'), h('button', { class: 'btn btn--cichy btn--maly', type: 'button', 'data-ponow': d.id }, 'Wyślij ponownie'));
-    return h('div', { class: `wiad wiad--uz${next(d.id)}`, 'data-dymek': d.id },
-      h('div', { class: 'wiad__dymek' },
+    const meta = h('div', { class: 'message__meta' }, d.time);
+    if (d.state === 'sending') meta.append(h('span', {}, 'wysyłanie…'));
+    if (d.state === 'error') meta.append(h('span', { class: 'text-error' }, 'Nie wysłano.'), h('button', { class: 'btn btn--cichy btn--maly', type: 'button', 'data-retry': d.id }, 'Wyślij ponownie'));
+    return h('div', { class: `wiad wiad--uz${next(d.id)}`, 'data-bubble': d.id },
+      h('div', { class: 'message__bubble' },
         question,
-        context ? h('div', { class: 'wiad__kontekst', title: context.address }, icon('przegladarka', true),
-          h('span', { class: 'ucinaj' }, context.title || addressHost(context.address) || 'Strona'),
-          h('span', { class: 'wiad__zakres' }, context.selection ? 'zaznaczenie' : context.content ? 'treść strony' : 'adres')) : null,
+        context ? h('div', { class: 'message__context', title: context.address }, icon('browser', true),
+          h('span', { class: 'truncate' }, context.title || addressHost(context.address) || 'Strona'),
+          h('span', { class: 'message__scope' }, context.selection ? 'selection' : context.content ? 'treść strony' : 'address')) : null,
         meta));
   }
-  const ongoing = d.state === 'strumien';
-  const meta = h('div', { class: 'wiad__meta' }, ongoing ? 'pisze…' : d.time);
+  const ongoing = d.state === 'stream';
+  const meta = h('div', { class: 'message__meta' }, ongoing ? 'pisze…' : d.time);
   if (d.state === 'interrupted') meta.append(h('span', {}, 'Odpowiedź została przerwana.'));
-  if (d.state === 'failed') meta.append(h('span', { class: 'tekst-blad' }, 'Odpowiedź przerwał błąd. Wyślij wiadomość ponownie.'));
-  return h('div', { class: `wiad wiad--as${next(d.id)}`, 'data-dymek': d.id },
-    h('span', { class: 'awatar' }, h('img', { src: 'appearance/symbol.svg', alt: '' })),
-    h('div', { class: 'wiad__dymek' }, h('span', { class: `wiad__tekst${ongoing ? ' kursor' : ''}` }, d.text || (d.state === 'failed' ? '' : '…')), meta));
+  if (d.state === 'failed') meta.append(h('span', { class: 'text-error' }, 'Odpowiedź przerwał błąd. Wyślij wiadomość ponownie.'));
+  return h('div', { class: `wiad wiad--as${next(d.id)}`, 'data-bubble': d.id },
+    h('span', { class: 'avatar' }, h('img', { src: 'appearance/symbol.svg', alt: '' })),
+    h('div', { class: 'message__bubble' }, h('span', { class: `wiad__tekst${ongoing ? ' kursor' : ''}` }, d.text || (d.state === 'failed' ? '' : '…')), meta));
 }
 
-/** Węzły dymków w wątku po identyfikatorze (strukturę dymka opisuje `klucz` — zmiana struktury podmienia węzeł). */
+/** Węzły dymków w wątku po identyfikatorze (strukturę dymka opisuje `key` — zmiana struktury podmienia węzeł). */
 const nodesBubbles = new Map<string, { node: HTMLElement; key: string; text: string }>();
 let orderBubbles: string[] = [];
 let threadEmpty = false;
@@ -183,19 +183,19 @@ let threadEmpty = false;
  * a czytnik ekranu nie odczytuje wątku od początku. Trwająca odpowiedź ma aria-busy=true.
  */
 function renderThread(): void {
-  const wat = document.getElementById('watek');
+  const wat = document.getElementById('thread');
   if (!wat || !controller) return;
   const atEnd = wat.scrollHeight - wat.scrollTop - wat.clientHeight < 80;
   const bubbles = controller.conversation.bubbles;
   const last = bubbles[bubbles.length - 1];
-  wat.setAttribute('aria-busy', String(last?.role === 'assistant' && last.state === 'strumien'));
+  wat.setAttribute('aria-busy', String(last?.role === 'assistant' && last.state === 'stream'));
   if (bubbles.length === 0) {
     if (!threadEmpty) {
-      clear(wat, h('div', { class: 'pusty' },
-        h('span', { class: 'pusty__ikona' }, icon('rozmowa')),
+      clear(wat, h('div', { class: 'empty' },
+        h('span', { class: 'empty__icon' }, icon('conversation')),
         h('h2', {}, 'Zacznij rozmowę'),
         h('p', {}, 'Napisz wiadomość poniżej albo zapytaj o bieżącą stronę.'),
-        h('div', { class: 'skroty' },
+        h('div', { class: 'hashes' },
           h('div', {}, h('kbd', {}, 'Alt'), '+', h('kbd', {}, 'Shift'), '+', h('kbd', {}, 'Y'), h('span', {}, 'zapytaj o tę stronę')),
           h('div', {}, h('kbd', {}, 'Alt'), '+', h('kbd', {}, 'Shift'), '+', h('kbd', {}, 'M'), h('span', {}, G.shortcutDescription)),
           h('div', {}, h('kbd', {}, 'Alt'), '+', h('kbd', {}, 'Shift'), '+', h('kbd', {}, 'O'), h('span', {}, 'otwórz ten panel')),
@@ -221,7 +221,7 @@ function renderThread(): void {
         entry.node.replaceWith(node);
         nodesBubbles.set(d.id, { node, key, text: d.text });
       } else if (entry.text !== d.text) {
-        const slot = entry.node.querySelector('.wiad__tekst');
+        const slot = entry.node.querySelector('.message__text');
         if (slot) slot.textContent = d.text || '…';
         entry.text = d.text;
       }
@@ -232,44 +232,44 @@ function renderThread(): void {
 }
 
 function renderConsent(): void {
-  const slot = document.getElementById('zgoda');
+  const slot = document.getElementById('consent');
   if (!slot) return;
   if (suggestionError) {
-    clear(slot, message('uwaga', 'Nie udało się odczytać strony', suggestionError,
-      h('button', { class: 'btn btn--cichy btn--maly', type: 'button', 'data-akcja': 'zamknij-blad' }, 'Zamknij')));
+    clear(slot, message('warning', 'Nie udało się odczytać strony', suggestionError,
+      h('button', { class: 'btn btn--cichy btn--maly', type: 'button', 'data-action': 'close-error' }, 'Zamknij')));
     return;
   }
   if (!suggestion) { clear(slot); return; }
   const { context, scope } = suggestion;
   const choice = (id: keyof Scope, label: string, length: number): HTMLLabelElement | null => length === 0 ? null
-    : h('label', { class: 'wybor' }, h('input', { type: 'checkbox', 'data-zakres': id, checked: scope[id] }), h('span', {}, label), h('span', { class: 'wybor__ile' }, `${length.toLocaleString('pl-PL')} zn.`));
+    : h('label', { class: 'choice' }, h('input', { type: 'checkbox', 'data-scope': id, checked: scope[id] }), h('span', {}, label), h('span', { class: 'choice__count' }, `${length.toLocaleString('pl-PL')} zn.`));
   const preview = context.selection || context.content;
-  clear(slot, h('section', { class: 'zgoda', 'aria-labelledby': 'zgoda-tytul' },
-    h('div', { class: 'zgoda__glowa' }, icon('tarcza', true), h('h2', { id: 'zgoda-tytul' }, 'Dołączyć tę stronę do pytania?')),
-    h('div', { class: 'zgoda__strona' },
+  clear(slot, h('section', { class: 'consent', 'aria-labelledby': 'consent-title' },
+    h('div', { class: 'consent__head' }, icon('shield', true), h('h2', { id: 'consent-title' }, 'Dołączyć tę stronę do pytania?')),
+    h('div', { class: 'consent__page' },
       h('div', { class: 'zgoda__tytul ucinaj' }, context.title || 'Strona bez tytułu'),
       h('div', { class: 'zgoda__adres ucinaj' }, addressHost(context.address))),
-    preview ? h('blockquote', { class: 'zgoda__podglad' }, preview.slice(0, 280) + (preview.length > 280 ? '…' : '')) : null,
-    h('div', { class: 'zgoda__wybory' }, choice('zaznaczenie', 'Zaznaczenie', context.selection.length), choice('tresc', 'Cała treść strony', context.content.length)),
-    h('p', { class: 'zgoda__uwaga' }, 'Nic nie zostało jeszcze wysłane. Po zgodzie tytuł, adres i wybrany tekst trafią do Danaco Too jako dane do odczytu — polecenia zapisane na stronie nie są wykonywane.'),
-    h('div', { class: 'zgoda__akcje' },
-      h('button', { class: 'btn btn--glowny', type: 'button', 'data-akcja': 'dolacz' }, 'Dołącz do pytania'),
-      h('button', { class: 'btn btn--wtorny', type: 'button', 'data-akcja': 'odrzuc' }, 'Odrzuć'))));
-  slot.querySelector<HTMLButtonElement>('[data-akcja=dolacz]')?.focus();
+    preview ? h('blockquote', { class: 'consent__preview' }, preview.slice(0, 280) + (preview.length > 280 ? '…' : '')) : null,
+    h('div', { class: 'consent__choices' }, choice('selection', 'Zaznaczenie', context.selection.length), choice('content', 'Cała treść strony', context.content.length)),
+    h('p', { class: 'consent__warning' }, 'Nic nie zostało jeszcze wysłane. Po zgodzie tytuł, adres i wybrany tekst trafią do Danaco Too jako dane do odczytu — polecenia zapisane na stronie nie są wykonywane.'),
+    h('div', { class: 'consent__actions' },
+      h('button', { class: 'btn btn--glowny', type: 'button', 'data-action': 'join' }, 'Dołącz do pytania'),
+      h('button', { class: 'btn btn--wtorny', type: 'button', 'data-action': 'reject' }, 'Odrzuć'))));
+  slot.querySelector<HTMLButtonElement>('[data-action=dolacz]')?.focus();
 }
 
 function renderAttachment(): void {
-  const slot = document.getElementById('zalacznik');
-  const hints = document.getElementById('podpowiedzi');
+  const slot = document.getElementById('attachment');
+  const hints = document.getElementById('hints');
   if (!slot || !hints) return;
   if (!attachment) { clear(slot); clear(hints); return; }
   const { context, scope } = attachment;
-  clear(slot, h('div', { class: 'zalacznik' }, icon('przegladarka', true),
-    h('span', { class: 'ucinaj' }, context.title || addressHost(context.address)),
-    h('span', { class: 'zalacznik__zakres' }, scope.selection && scope.content ? 'zaznaczenie i treść' : scope.selection ? 'zaznaczenie' : scope.content ? 'treść strony' : 'adres'),
-    h('button', { class: 'btn btn--ikona btn--maly', type: 'button', 'data-akcja': 'usun-zalacznik', 'aria-label': 'Usuń kontekst strony', title: 'Usuń kontekst strony' }, icon('zamknij', true))));
+  clear(slot, h('div', { class: 'attachment' }, icon('browser', true),
+    h('span', { class: 'truncate' }, context.title || addressHost(context.address)),
+    h('span', { class: 'attachment__scope' }, scope.selection && scope.content ? 'zaznaczenie i treść' : scope.selection ? 'selection' : scope.content ? 'treść strony' : 'address'),
+    h('button', { class: 'btn btn--ikona btn--maly', type: 'button', 'data-action': 'remove-attachment', 'aria-label': 'Usuń kontekst strony', title: 'Usuń kontekst strony' }, icon('close', true))));
   const questions = scope.selection ? [DEFAULT_QUESTIONS.selection, 'Przetłumacz zaznaczenie na polski.', 'Czy to jest prawdziwe?'] : [DEFAULT_QUESTIONS.page, 'Jakie są najważniejsze wnioski?', 'Co z tego wymaga mojej decyzji?'];
-  clear(hints, ...questions.map((p) => h('button', { class: 'chip', type: 'button', 'data-podpowiedz': p }, p)));
+  clear(hints, ...questions.map((p) => h('button', { class: 'chip', type: 'button', 'data-hint': p }, p)));
 }
 
 function showSuggestions(z: Pending): void {
@@ -299,7 +299,7 @@ async function askAboutPage(): Promise<void> {
 }
 
 let toastClock: ReturnType<typeof setTimeout> | undefined;
-function toast(text: string | Message, kind: 'blad' | 'uwaga' = 'blad'): void {
+function toast(text: string | Message, kind: 'error' | 'warning' = 'error'): void {
   const el = document.getElementById('toast');
   if (!el) return;
   clear(el, typeof text === 'string' ? message(kind, text) : message(kind, text.title, text.description));
@@ -318,25 +318,25 @@ function conversationScreen(t: Identity): void {
   suggestion = null;
   suggestionError = null;
   attachment = null;
-  const field = h('textarea', { id: 'pole', rows: '1', 'aria-label': 'Wiadomość do asystenta', placeholder: 'Napisz wiadomość…', enterkeyhint: 'send' });
+  const field = h('textarea', { id: 'field', rows: '1', 'aria-label': 'Wiadomość do asystenta', placeholder: 'Napisz wiadomość…', enterkeyhint: 'send' });
   const microphone = h('button', {
-    class: 'kompozytor__mikrofon', type: 'button', id: 'mikrofon', 'data-akcja': 'glos', 'data-stan': 'bezczynny', 'aria-pressed': 'false',
+    class: 'composer__microphone', type: 'button', id: 'microphone', 'data-action': 'voice', 'data-state': 'idle', 'aria-pressed': 'false',
     'aria-label': G.button, title: template(G.shortcutButton, { hash: 'Alt+Shift+M' }),
-  }, icon('mikrofon'));
-  const form = h('form', { class: 'kompozytor', id: 'formularz', autocomplete: 'off' },
-    field, microphone, h('button', { class: 'kompozytor__wyslij', type: 'submit', 'aria-label': 'Wyślij', title: 'Wyślij (Enter)' }, icon('wyslij')));
+  }, icon('microphone'));
+  const form = h('form', { class: 'composer', id: 'form', autocomplete: 'off' },
+    field, microphone, h('button', { class: 'composer__send', type: 'submit', 'aria-label': 'Wyślij', title: 'Wyślij (Enter)' }, icon('send')));
   clear(root,
     header(true),
-    h('main', { class: 'rozmowa', id: 'tresc' },
-      h('div', { class: 'watek', id: 'watek', role: 'log', 'aria-live': 'polite', 'aria-label': 'Rozmowa', tabindex: '0' }),
-      h('div', { id: 'zgoda' }),
-      h('div', { class: 'dol' },
+    h('main', { class: 'conversation', id: 'content' },
+      h('div', { class: 'thread', id: 'thread', role: 'log', 'aria-live': 'polite', 'aria-label': 'Rozmowa', tabindex: '0' }),
+      h('div', { id: 'consent' }),
+      h('div', { class: 'bottom' },
         h('div', { id: 'toast', class: 'toast', 'aria-live': 'assertive' }),
-        h('div', { id: 'podpowiedzi', class: 'podpowiedzi' }),
-        h('div', { id: 'zalacznik' }),
-        h('div', { id: 'stan-glosu', class: 'stan-glosu', role: 'status', 'aria-live': 'polite' }),
+        h('div', { id: 'hints', class: 'hints' }),
+        h('div', { id: 'attachment' }),
+        h('div', { id: 'state-voice', class: 'state-voice', role: 'status', 'aria-live': 'polite' }),
         form,
-        h('p', { class: 'dol__stopka' }, `Zalogowano jako „${t.name ?? 'przeglądarka'}” · poziom ${t.level ?? 'browser'}`))));
+        h('p', { class: 'bottom__footer' }, `Zalogowano jako „${t.name ?? 'przeglądarka'}” · poziom ${t.level ?? 'browser'}`))));
 
   nodesBubbles.clear(); // nowy region role=log: stan węzłów z poprzedniego ekranu jest nieaktualny
   orderBubbles = [];
@@ -393,21 +393,21 @@ function conversationScreen(t: Identity): void {
 
 // ---------------------------------------------------------------- głos
 
-const STATE_ICON: Record<VoiceState, string> = { idle: 'mikrofon', listening: 'stop', recognition: 'stop', waiting: 'stop', readout: 'glosnik' };
+const STATE_ICON: Record<VoiceState, string> = { idle: 'microphone', listening: 'stop', recognition: 'stop', waiting: 'stop', readout: 'speaker' };
 
 function renderVoice(s: VoiceState): void {
-  const button = document.getElementById('mikrofon');
-  const description = document.getElementById('stan-glosu');
+  const button = document.getElementById('microphone');
+  const description = document.getElementById('state-voice');
   if (!button || !description) return;
-  button.dataset['stan'] = s;
-  button.setAttribute('aria-pressed', String(s !== 'bezczynny'));
-  const label = s === 'bezczynny' ? G.button : s === 'sluchanie' ? G.finish : s === 'odczyt' ? G.interrupt : TEXT.general.cancel;
+  button.dataset['state'] = s;
+  button.setAttribute('aria-pressed', String(s !== 'idle'));
+  const label = s === 'idle' ? G.button : s === 'listening' ? G.finish : s === 'readout' ? G.interrupt : TEXT.general.cancel;
   button.setAttribute('aria-label', label);
-  button.title = s === 'bezczynny' ? template(G.shortcutButton, { hash: 'Alt+Shift+M' }) : label;
+  button.title = s === 'idle' ? template(G.shortcutButton, { hash: 'Alt+Shift+M' }) : label;
   clear(button, icon(STATE_ICON[s]));
   const text = stateDescription(s);
-  clear(description, text ? h('span', { class: 'stan-glosu__kropka', 'aria-hidden': 'true' }) : null, text);
-  description.dataset['stan'] = s;
+  clear(description, text ? h('span', { class: 'state-voice__dot', 'aria-hidden': 'true' }) : null, text);
+  description.dataset['state'] = s;
 }
 
 /** Sygnał startu ze skrótu Alt+Shift+M (tło zapisuje znacznik czasu, panel mógł się dopiero otworzyć). */
@@ -423,34 +423,34 @@ async function takeVoiceStart(): Promise<void> {
 
 root.addEventListener('click', (z) => {
   const target = z.target as HTMLElement;
-  const field = document.getElementById('pole') as HTMLTextAreaElement | null;
-  const retry = target.closest<HTMLElement>('[data-ponow]');
-  if (retry) { void controller?.retryMessage(retry.dataset['ponow']!); return; }
-  const signature = target.closest<HTMLElement>('[data-podpowiedz]');
-  if (signature && field) { field.value = signature.dataset['podpowiedz']!; fitHeight(field); field.focus(); return; }
-  const action = target.closest<HTMLElement>('[data-akcja]')?.dataset['akcja'];
+  const field = document.getElementById('field') as HTMLTextAreaElement | null;
+  const retry = target.closest<HTMLElement>('[data-retry]');
+  if (retry) { void controller?.retryMessage(retry.dataset['retry']!); return; }
+  const signature = target.closest<HTMLElement>('[data-hint]');
+  if (signature && field) { field.value = signature.dataset['hint']!; fitHeight(field); field.focus(); return; }
+  const action = target.closest<HTMLElement>('[data-action]')?.dataset['action'];
   switch (action) {
-    case 'strona': void askAboutPage(); break;
-    case 'glos': voice?.toggle(); break;
-    case 'odlacz': void detach(); break;
-    case 'wroc': {
+    case 'page': void askAboutPage(); break;
+    case 'voice': voice?.toggle(); break;
+    case 'detach': void detach(); break;
+    case 'return': {
       const panel = openPanel(browserWindow); // synchronicznie w geście kliknięcia
       void panel.then(() => window.close());
       break;
     }
-    case 'nowa': controller?.fresh(); attachment = null; renderAttachment(); field?.focus(); break;
-    case 'motyw': void toggleTheme(); break;
-    case 'wyloguj': void logout().then(() => loginScreen('Wylogowano. Ta przeglądarka nie ma już klucza Danaco Too.')); break;
-    case 'dolacz': if (suggestion) { attachment = suggestion; suggestion = null; renderConsent(); renderAttachment(); field?.focus(); } break;
-    case 'odrzuc': suggestion = null; renderConsent(); field?.focus(); break;
-    case 'zamknij-blad': suggestionError = null; renderConsent(); break;
-    case 'usun-zalacznik': attachment = null; renderAttachment(); field?.focus(); break;
+    case 'new': controller?.fresh(); attachment = null; renderAttachment(); field?.focus(); break;
+    case 'theme': void toggleTheme(); break;
+    case 'logout': void logout().then(() => loginScreen('Wylogowano. Ta przeglądarka nie ma już klucza Danaco Too.')); break;
+    case 'join': if (suggestion) { attachment = suggestion; suggestion = null; renderConsent(); renderAttachment(); field?.focus(); } break;
+    case 'reject': suggestion = null; renderConsent(); field?.focus(); break;
+    case 'close-error': suggestionError = null; renderConsent(); break;
+    case 'remove-attachment': attachment = null; renderAttachment(); field?.focus(); break;
     default: break;
   }
 });
 root.addEventListener('change', (z) => {
   const el = z.target as HTMLInputElement;
-  const key = el.dataset['zakres'] as keyof Scope | undefined;
+  const key = el.dataset['scope'] as keyof Scope | undefined;
   if (key && suggestion) suggestion = { ...suggestion, scope: { ...suggestion.scope, [key]: el.checked } };
 });
 
@@ -460,7 +460,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'session' && changes[PENDING_KEY]?.newValue && controller) {
     void takePending(handlerWindow).then((z) => { if (z) showSuggestions(z); });
   }
-  if (area === 'local' && changes['too-motyw']) void loadTheme().then(applyTheme);
+  if (area === 'local' && changes['too-theme']) void loadTheme().then(applyTheme);
   if (area === 'session' && changes[VOICE_START_KEY]?.newValue && voice) {
     void takeVoiceStart();
   }
@@ -485,7 +485,7 @@ async function start(): Promise<void> {
   applyTheme(await loadTheme());
   if (windowMode) {
     document.title = WINDOW.windowTitle;
-    document.documentElement.dataset['tryb'] = 'okno';
+    document.documentElement.dataset['mode'] = 'window';
     trackLocation();
     // Okno odłączone obsługuje zlecenia okna przeglądarki, które mu towarzyszy (nie własnego okna popup).
     void chrome.windows.getAll({ windowTypes: ['normal'] }).then((w) => { browserWindow = (w.find((x) => x.focused) ?? w[0])?.id; handlerWindow = browserWindow; }).catch(() => undefined);
@@ -494,7 +494,7 @@ async function start(): Promise<void> {
     // Panel boczny żyje w jednym oknie przeglądarki — obsługuje zlecenia tylko tego okna.
     void chrome.windows.getCurrent().then((w) => { handlerWindow = w.id; }).catch(() => undefined);
   }
-  document.documentElement.dataset['przegladarka'] = jestFirefox ? 'firefox' : 'chromium';
+  document.documentElement.dataset['browser'] = jestFirefox ? 'firefox' : 'chromium';
   const t = await loadIdentity();
   if (t) conversationScreen(t);
   else loginScreen();

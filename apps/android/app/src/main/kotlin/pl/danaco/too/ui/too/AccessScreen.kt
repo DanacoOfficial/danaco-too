@@ -58,7 +58,7 @@ import pl.danaco.too.security.CriticalActionGuard
 import pl.danaco.too.security.GuardResult
 import pl.danaco.too.ui.theme.LocalTooColors
 
-/** Logika ekranu Dostępów — przeniesiona z `ekran-dostepy.ts` (bez wartości sekretów na ekranie). */
+/** Logika ekranu Dostępów — przeniesiona z `screen-accesses.ts` (bez wartości sekretów na ekranie). */
 object AccessLogic {
     val MAILBOXES = listOf("dnaharnowicz", "dnaharnowicz-com", "dnaharnowicz-nah")
     val SERVERS = listOf("danaco-nexus", "danaco-kvm-gra2")
@@ -114,7 +114,7 @@ object AccessLogic {
     fun body(kind: CredentialKind, p: Fields): Pair<JsonObject?, List<String>> {
         val missing = mutableListOf<String>()
         val name = p.name.trim()
-        if (name.isEmpty()) missing += "nazwa"
+        if (name.isEmpty()) missing += "name"
         val secret = buildJsonObject {
             when (kind) {
                 CredentialKind.MAIL_APP_PASSWORD -> {
@@ -123,7 +123,7 @@ object AccessLogic {
                     if (p.user.isNotBlank()) put("user", p.user.trim())
                 }
                 CredentialKind.COMPUTER_TUNNEL -> {
-                    if (p.host.isBlank()) missing += "adres"
+                    if (p.host.isBlank()) missing += "address"
                     if (p.user.isBlank()) missing += "użytkownik"
                     val port = p.port.trim().ifEmpty { "22" }.toIntOrNull()
                     if (port == null || port !in 1..65535) missing += "port"
@@ -131,7 +131,7 @@ object AccessLogic {
                     put("user", p.user.trim())
                     put("port", port ?: 22)
                     if (p.useKey) {
-                        if (p.privateKey.isBlank()) missing += "klucz"
+                        if (p.privateKey.isBlank()) missing += "key"
                         put("privateKey", p.privateKey)
                     } else {
                         if (p.password.isEmpty()) missing += "hasło"
@@ -217,10 +217,10 @@ fun AccessScreen(session: TooSession, guard: CriticalActionGuard, onBack: () -> 
         }
     }
 
-    Column(Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).testTag("ekran_dostepy")) {
+    Column(Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).testTag("screen_accesses")) {
         Row(Modifier.padding(start = 4.dp, top = 8.dp)) { TextButton(onClick = onBack) { Text("← Więcej") } }
         ScreenHeader("Dostępy") {
-            Button(onClick = { formKind = CredentialKind.MAIL_APP_PASSWORD }, enabled = !forbidden && error == null, modifier = Modifier.testTag("przycisk_dodaj_dostep")) {
+            Button(onClick = { formKind = CredentialKind.MAIL_APP_PASSWORD }, enabled = !forbidden && error == null, modifier = Modifier.testTag("button_add_access")) {
                 Text("Dodaj dostęp")
             }
         }
@@ -316,7 +316,7 @@ fun AccessScreen(session: TooSession, guard: CriticalActionGuard, onBack: () -> 
 @Composable
 private fun AccessCard(d: CredentialInfo, state: CardState?, onCheck: () -> Unit, onRevoke: () -> Unit) {
     val c = LocalTooColors.current
-    Card(Modifier.testTag("karta_dostepu")) {
+    Card(Modifier.testTag("card_access")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(d.name, color = c.text, style = MaterialTheme.typography.titleSmall)
@@ -385,7 +385,7 @@ private fun AccessForm(
         }
     }
 
-    Card(Modifier.testTag("formularz_dostepu")) {
+    Card(Modifier.testTag("form_access")) {
         Overline("Nowy dostęp")
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScrollRow()) {
             AccessLogic.KINDS.forEach { k ->
@@ -434,7 +434,7 @@ private fun AccessForm(
         }
         if (formError != null) ErrorBox("Nie zapisano", formError)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { start() }, enabled = !saving, modifier = Modifier.testTag("przycisk_zapisz_dostep")) { Text(if (saving) "Zapisywanie…" else "Zapisz") }
+            Button(onClick = { start() }, enabled = !saving, modifier = Modifier.testTag("button_save_access")) { Text(if (saving) "Zapisywanie…" else "Zapisz") }
             OutlinedButton(onClick = { f = AccessLogic.Fields(); onCancel() }) { Text("Anuluj") }
         }
     }

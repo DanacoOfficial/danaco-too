@@ -80,9 +80,9 @@ class CodeCliModelGate:
             )  # fmt: skip
             output, _ = await asyncio.wait_for(process.communicate(), timeout=30)
             data = json.loads(output)
-            command = [data["program"], *data["argumenty"], *STREAM_FLAGS]
+            command = [data["program"], *data["arguments"], *STREAM_FLAGS]
             config_directory = os.path.join(self.configuration.data_dir or os.environ.get("HOME", ""), ".claude")
-            for key, value in (data.get("zmienne") or {}).items():
+            for key, value in (data.get("variables") or {}).items():
                 if not str(value).startswith("<"):
                     environment[key] = str(value)
                 elif key == "CLAUDE_CONFIG_DIR":
@@ -92,8 +92,8 @@ class CodeCliModelGate:
             # Brama Code CLI: silnik dostaje adres lokalny bramy i atrapę tokenu zamiast tokenu konta modelu.
             gate = _gate_settings()
             if gate:
-                environment["ANTHROPIC_BASE_URL"] = gate["adres"]
-                environment["CLAUDE_CODE_OAUTH_TOKEN"] = gate["atrapa"]
+                environment["ANTHROPIC_BASE_URL"] = gate["address"]
+                environment["CLAUDE_CODE_OAUTH_TOKEN"] = gate["stub"]
         except (OSError, TimeoutError, ValueError, KeyError) as error:
             raise ModelUnavailable("nie udało się rozwiązać polecenia miejsca modelu") from error
         return command, environment
@@ -157,13 +157,13 @@ GATE_FILE = "/danaco-nexus/danaco-services/danaco-api-gateway/config/brama.json"
 def _gate_settings() -> dict[str, str] | None:
     """Adres i atrapa tokenu bramy API Code CLI z pliku konfiguracji bramy (zmienna DANACO_TOO_BRAMA_PLIK zastępuje domyślną ścieżkę); brak pliku albo brama wyłączona → None."""
     try:
-        with open(os.environ.get("DANACO_TOO_BRAMA_PLIK", GATE_FILE), encoding="utf-8") as file:
+        with open(os.environ.get("DANACO_TOO_GATE_FILE", GATE_FILE), encoding="utf-8") as file:
             data = json.load(file)
     except (OSError, ValueError):
         return None
-    if not isinstance(data, dict) or not data.get("wlaczona") or not data.get("adres") or not data.get("atrapa"):
+    if not isinstance(data, dict) or not data.get("enabled") or not data.get("address") or not data.get("stub"):
         return None
-    return {"adres": str(data["adres"]), "atrapa": str(data["atrapa"])}
+    return {"address": str(data["address"]), "stub": str(data["stub"])}
 
 
 def _parse_lines(line: bytes) -> dict[str, Any] | None:

@@ -135,29 +135,29 @@ fun ChatScreen(
     modifier: Modifier = Modifier,
     onOpenCar: (() -> Unit)? = null,
 ) {
-    Column(modifier.fillMaxSize().testTag("ekran_rozmowy")) {
+    Column(modifier.fillMaxSize().testTag("screen_conversations")) {
         ConnectionBar(state.connection, state.pending)
         if (onOpenCar != null) {
             TextButton(
                 onClick = onOpenCar,
-                modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).padding(horizontal = TooSpacing.od2).testTag("przycisk_tryb_samochodowy"),
+                modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).padding(horizontal = TooSpacing.od2).testTag("button_mode_car"),
             ) { Text(stringResource(R.string.chat_car_mode)) }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (val phase = state.phase) {
-                ChatPhase.Loading -> LoadingState(stringResource(R.string.chat_loading), Modifier.testTag("stan_ladowanie"))
+                ChatPhase.Loading -> LoadingState(stringResource(R.string.chat_loading), Modifier.testTag("state_loading"))
                 is ChatPhase.Error -> ErrorState(
                     title = stringResource(R.string.chat_error_title),
                     detail = phase.message,
                     retryLabel = stringResource(R.string.chat_retry_load),
                     onRetry = onRetryLoad,
-                    modifier = Modifier.testTag("stan_blad"),
+                    modifier = Modifier.testTag("state_error"),
                 )
                 ChatPhase.Ready -> if (state.isEmpty) {
                     EmptyState(
                         stringResource(R.string.chat_empty_title),
                         stringResource(R.string.chat_empty_hint),
-                        Modifier.testTag("stan_pusto"),
+                        Modifier.testTag("state_empty"),
                     )
                 } else {
                     MessageList(state.messages, onRetrySend)
@@ -184,7 +184,7 @@ private fun ConnectionBar(connection: ConnectionState, pending: Int) {
         color = background,
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("pasek_stanu_polaczenia")
+            .testTag("bar_state_connections")
             .semantics { liveRegion = LiveRegionMode.Polite },
     ) {
         Text(
@@ -208,7 +208,7 @@ private fun MessageList(messages: List<ChatMessage>, onRetrySend: (String) -> Un
         state = listState,
         modifier = Modifier
             .fillMaxSize()
-            .testTag("lista_wiadomosci")
+            .testTag("list_messages")
             .semantics { contentDescription = description },
         contentPadding = androidx.compose.foundation.layout.PaddingValues(TooSpacing.od4),
         verticalArrangement = Arrangement.spacedBy(TooSpacing.od3),
@@ -231,7 +231,7 @@ private fun MessageBubble(message: ChatMessage, onRetrySend: (String) -> Unit) {
             shape = RoundedCornerShape(TooRadius.lg),
             color = if (mine) colors.accentBackground else colors.surface,
             border = if (mine) null else BorderStroke(1.dp, colors.line),
-            modifier = Modifier.widthIn(max = 340.dp).testTag("wiadomosc"),
+            modifier = Modifier.widthIn(max = 340.dp).testTag("message"),
         ) {
             Text(
                 message.text,
@@ -274,7 +274,7 @@ private fun MessageStatusLine(message: ChatMessage, onRetrySend: (String) -> Uni
 @Composable
 private fun ProblemBanner(message: String, onDismiss: () -> Unit) {
     val colors = TooThemeAccess.colors
-    Surface(color = colors.errorBackground, modifier = Modifier.fillMaxWidth().testTag("komunikat_bledu")) {
+    Surface(color = colors.errorBackground, modifier = Modifier.fillMaxWidth().testTag("message_error")) {
         Row(Modifier.padding(start = TooSpacing.od4), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 message,
@@ -306,7 +306,7 @@ private fun MessageInput(
             OutlinedTextField(
                 value = input,
                 onValueChange = onInputChange,
-                modifier = Modifier.weight(1f).testTag("pole_wiadomosci"),
+                modifier = Modifier.weight(1f).testTag("field_messages"),
                 placeholder = { Text(stringResource(R.string.chat_input_hint)) },
                 maxLines = 5,
                 shape = RoundedCornerShape(TooRadius.lg),
@@ -314,14 +314,14 @@ private fun MessageInput(
             )
             IconButton(
                 onClick = onMic,
-                modifier = Modifier.size(TooSize.minTouch).testTag("przycisk_mikrofonu"),
+                modifier = Modifier.size(TooSize.minTouch).testTag("button_microphone"),
             ) {
                 Icon(painterResource(R.drawable.ic_mic), contentDescription = stringResource(R.string.chat_mic))
             }
             IconButton(
                 onClick = onSend,
                 enabled = canSend,
-                modifier = Modifier.size(TooSize.minTouch).testTag("przycisk_wysylania"),
+                modifier = Modifier.size(TooSize.minTouch).testTag("button_sending"),
                 colors = IconButtonDefaults.filledIconButtonColors(),
             ) {
                 Icon(painterResource(R.drawable.ic_send), contentDescription = stringResource(R.string.chat_send))
@@ -332,19 +332,19 @@ private fun MessageInput(
 
 // ---- Podglądy (atrapa danych z SampleData) ----
 
-@Preview(name = "Rozmowa — jasny", showBackground = true)
+@Preview(name = "Rozmowa — light", showBackground = true)
 @Composable
 private fun PreviewChatLight() = TooTheme(darkTheme = false) {
     ChatScreen(previewState(), {}, {}, {}, {}, {}, {})
 }
 
-@Preview(name = "Rozmowa — ciemny", showBackground = true, backgroundColor = 0xFF0E1524)
+@Preview(name = "Rozmowa — dark", showBackground = true, backgroundColor = 0xFF0E1524)
 @Composable
 private fun PreviewChatDark() = TooTheme(darkTheme = true) {
     ChatScreen(previewState(), {}, {}, {}, {}, {}, {})
 }
 
-@Preview(name = "Rozmowa — pusto", showBackground = true)
+@Preview(name = "Rozmowa — empty", showBackground = true)
 @Composable
 private fun PreviewChatEmpty() = TooTheme(darkTheme = false) {
     ChatScreen(ChatUiState(phase = ChatPhase.Ready, connection = ConnectionState.Connected), {}, {}, {}, {}, {}, {})

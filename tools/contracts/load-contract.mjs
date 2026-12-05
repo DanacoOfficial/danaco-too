@@ -13,12 +13,12 @@ export function loadContract(path) {
 
 /** Rozbiera zapis typu pola: string | int | number | bool | timestamp | json | enum:X | type:X | array:<typ>. */
 export function parseType(saved) {
-  if (SIMPLE.has(saved)) return { kind: 'prosty', name: saved };
+  if (SIMPLE.has(saved)) return { kind: 'simple', name: saved };
   const [prefix, ...rest] = saved.split(':');
   const value = rest.join(':');
   if (prefix === 'enum' && value) return { kind: 'enum', name: value };
-  if (prefix === 'type' && value) return { kind: 'typ', name: value };
-  if (prefix === 'array' && value) return { kind: 'tablica', element: parseType(value) };
+  if (prefix === 'type' && value) return { kind: 'kind', name: value };
+  if (prefix === 'array' && value) return { kind: 'board', element: parseType(value) };
   throw new Error(`Nieznany zapis typu pola: ${saved}`);
 }
 
@@ -32,8 +32,8 @@ export function verifyContract(contract) {
       const t = parseType(saved);
       const check = (x) => {
         if (x.kind === 'enum' && !enumNames.has(x.name)) problems.push(`${slot}: brak enum ${x.name}`);
-        if (x.kind === 'typ' && !typeNames.has(x.name)) problems.push(`${slot}: brak typu ${x.name}`);
-        if (x.kind === 'tablica') check(x.element);
+        if (x.kind === 'kind' && !typeNames.has(x.name)) problems.push(`${slot}: brak typu ${x.name}`);
+        if (x.kind === 'board') check(x.element);
       };
       check(t);
     } catch (e) {

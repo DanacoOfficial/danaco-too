@@ -26,7 +26,7 @@ def exportData(**changes) -> dict:
         "version": 1,
         "updated_at": "2026-10-14T10:00:00Z",
         "session": {"id": "09ee9d16-0000-4000-8000-000000000001", "account": "admin", "place": "danaco-official/admin",
-                    "title": "Decyzja próbna", "status": "czeka-na-decyzje"},
+                    "title": "Decyzja próbna", "status": "waiting-on-decisions"},
         "pending": [
             {"id": "p3", "kind": "point-acceptance", "point_nr": 3, "title": "Punkt 3", "summary": "Streszczenie",
              "irreversible": False, "options": ["accept", "reject"], "created_at": "2026-10-14T09:00:00Z"},
@@ -60,13 +60,13 @@ class TestDecisionReader(unittest.TestCase):
 
     def test_unknown_fields_and_unknown_kinds_are_tolerated(self) -> None:
         data = exportData()
-        data["nowe_pole_v1_1"] = {"x": 1}
-        data["pending"][0]["kind"] = "rodzaj-z-przyszlosci"
+        data["new_field_v1_1"] = {"x": 1}
+        data["pending"][0]["kind"] = "kind-from-future"
         data["pending"][0]["extra"] = True
         self.save("admin-aaaaaaaa.json", data)
         result, rejected = decisions.load_exports(self.directory)
         self.assertEqual((len(result), rejected), (1, 0))
-        self.assertEqual(result[0][1].pending[0].kind, "rodzaj-z-przyszlosci")
+        self.assertEqual(result[0][1].pending[0].kind, "kind-from-future")
 
     def test_corrupted_files_are_skipped_and_counted(self) -> None:
         self.save("admin-11111111.json", "{to nie jest json")

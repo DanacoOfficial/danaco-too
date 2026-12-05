@@ -42,11 +42,11 @@ function voiceConversation(windowId?: number): Promise<void> {
 }
 
 export function onCommand(command: string, tab?: chrome.tabs.Tab): Promise<void> {
-  if (command === 'otworz-panel') return openPanel(tab?.windowId);
-  if (command === 'rozmowa-glosowa') return voiceConversation(tab?.windowId);
-  if (command === 'zapytaj-o-strone') {
+  if (command === 'open-panel') return openPanel(tab?.windowId);
+  if (command === 'conversation-voice') return voiceConversation(tab?.windowId);
+  if (command === 'ask-about-page') {
     void openPanel(tab?.windowId);
-    return submitQuery(tab, 'skrot');
+    return submitQuery(tab, 'hash');
   }
   return Promise.resolve();
 }

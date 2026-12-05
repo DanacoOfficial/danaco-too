@@ -35,7 +35,7 @@ test('kod parowania: 10 znaków po usunięciu myślników i spacji, wielkość l
 });
 
 test('host, port, konto, alias, klucz i hasło', () => {
-  for (const ok of ['serwer.example.pl', 'komputer', '192.168.1.10', 'fe80::1']) assert.equal(host(ok), null, ok);
+  for (const ok of ['server.example.pl', 'computer', '192.168.1.10', 'fe80::1']) assert.equal(host(ok), null, ok);
   for (const invalid of ['serwer_.pl', '-zly.pl', '1.2.3', 'a b']) assert.equal(host(invalid), W.host, invalid);
   assert.equal(port('22'), null);
   assert.equal(port('0'), W.port);
@@ -52,8 +52,8 @@ test('host, port, konto, alias, klucz i hasło', () => {
 });
 
 test('reguły formularza dostępu zależą od rodzaju', () => {
-  assert.deepEqual(Object.keys(rulesAccess('computer_tunnel')).sort(), ['f-haslo', 'f-host', 'f-klucz', 'f-nazwa', 'f-port', 'f-uzytkownik']);
-  assert.deepEqual(Object.keys(rulesAccess('server_sudo')).sort(), ['f-alias', 'f-haslo']);
+  assert.deepEqual(Object.keys(rulesAccess('computer_tunnel')).sort(), ['f-password', 'f-host', 'f-key', 'f-name', 'f-port', 'f-user']);
+  assert.deepEqual(Object.keys(rulesAccess('server_sudo')).sort(), ['f-alias', 'f-password']);
 });
 
 test('komunikaty walidacji: polskie zdania zakończone kropką, bez nazw technicznych', () => {

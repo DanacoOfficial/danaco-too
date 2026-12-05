@@ -46,7 +46,7 @@ class TestProbeInstance(unittest.TestCase):
             "DANACO_TOO_PG_USER": cls.config.pg_user, "DANACO_TOO_PG_DATABASE": cls.base.name,
             "DANACO_TOO_EMBEDDER": "hash", "DANACO_TOO_SYNC_INTERVAL_S": "0",
             "DANACO_TOO_MODEL_MODE": "cli",
-            "DANACO_TOO_MODEL_COMMAND": json.dumps([sys.executable, str(MODEL_MOCK), "--name", "strumien_dlugi"]),
+            "DANACO_TOO_MODEL_COMMAND": json.dumps([sys.executable, str(MODEL_MOCK), "--name", "stream_long"]),
         }  # fmt: skip
         # Wyjście serwera trafia do pliku tymczasowego, a nie do rury: nieczytana rura zapełniłaby bufor i zablokowała serwer (ustalenie „Nieczytany stdout=PIPE serwera”).
         cls.log = tempfile.TemporaryFile(mode="w+", encoding="utf-8")  # noqa: SIM115 - zamykany w tearDownClass
@@ -148,7 +148,7 @@ class TestProbeInstance(unittest.TestCase):
         try:
             self.assertEqual(next_event()[0], "stream.ready")
             status, accepted = self.task(key, id_devices, "POST", f"/api/conversations/{conversation_id}/messages",
-                                            {"text": "TAJNA-TRESC-SERWER-PROBNY", "clientId": "p-1"})  # fmt: skip
+                                            {"text": "SECRET-CONTENT-SERVER-TRIAL", "clientId": "p-1"})  # fmt: skip
             self.assertEqual(status, 202, accepted)
             fragments = []
             while True:
@@ -175,7 +175,7 @@ class TestProbeInstance(unittest.TestCase):
         self.assertIn(code, (0, -signal.SIGTERM))
         output = self.server_output()
         self.assertIn("Application shutdown complete", output)  # wyłączenie aplikacji (zamknięcie puli bazy) wykonane
-        self.assertNotIn("TAJNA-TRESC-SERWER-PROBNY", output)
+        self.assertNotIn("SECRET-CONTENT-SERVER-TRIAL", output)
         lines = [w for w in output.splitlines() if w.strip()]
         self.assertTrue(lines)
         for line in lines:

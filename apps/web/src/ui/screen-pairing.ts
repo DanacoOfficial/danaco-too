@@ -23,64 +23,64 @@ function suggestedName(): string {
 export class ErrorHandlers extends Error {
   constructor() {
     super(TEXT.pairing.noSupport.details);
-    this.name = 'BladObslugi';
+    this.name = 'ErrorHandlers';
   }
 }
 
 function error(b: Partial<ErrorDescription> & { title: string }): string {
-  return `<div class="too-komunikat too-komunikat--blad" role="alert">${icon('uwaga')}<div><div class="too-komunikat__tytul">${esc(b.title)}</div>${b.description ? `<div class="too-komunikat__opis">${esc(b.description)}</div>` : ''}${detailsBlock(b.details)}</div></div>`;
+  return `<div class="too-message too-message--error" role="alert">${icon('warning')}<div><div class="too-message__title">${esc(b.title)}</div>${b.description ? `<div class="too-message__description">${esc(b.description)}</div>` : ''}${detailsBlock(b.details)}</div></div>`;
 }
 
-export type PairingMode = 'pierwsze' | 'kolejne';
+export type PairingMode = 'first' | 'next';
 
 /** Tryb początkowy: ponowne parowanie (jest komunikat o odłączeniu) — „Kolejne urządzenie”, w pozostałych przypadkach „Pierwsze urządzenie”. */
 export function initialMode(message: string | undefined, hash: string): PairingMode {
-  if (/^#\/?pierwsze-urzadzenie$/.test(hash)) return 'pierwsze';
-  if (/^#\/?kolejne-urzadzenie$/.test(hash)) return 'kolejne';
-  return message ? 'kolejne' : 'pierwsze';
+  if (/^#\/?pierwsze-urzadzenie$/.test(hash)) return 'first';
+  if (/^#\/?kolejne-urzadzenie$/.test(hash)) return 'next';
+  return message ? 'next' : 'first';
 }
 
 export function mountPairing(app: App, root: HTMLElement, message?: string, mode: PairingMode = initialMode(message, location.hash)): void {
   const p = TEXT.pairing;
-  const first = mode === 'pierwsze';
+  const first = mode === 'first';
   const tab = (t: PairingMode, name: string): string =>
     `<button type="button" data-tryb="${t}" aria-pressed="${t === mode}">${esc(name)}</button>`;
   const howToObtain = first
-    ? `<ol class="app-parowanie__kroki">${p.firstSteps.map((k) => `<li>${esc(k)}</li>`).join('')}</ol>${detailsBlock(p.firstDetails)}`
+    ? `<ol class="app-pairing__steps">${p.firstSteps.map((k) => `<li>${esc(k)}</li>`).join('')}</ol>${detailsBlock(p.firstDetails)}`
     : `<p>${esc(p.codeSourceDescription)}</p><p>${esc(p.scopeDescription)}</p>${detailsBlock(p.codeSourceDetails)}`;
   root.innerHTML = `
-    <div class="app-parowanie__kolumna too-parowanie">
+    <div class="app-pairing__column too-pairing">
       ${message ? error({ title: message }) : ''}
-      <div class="too-zakladki app-parowanie__tryby" role="group" aria-label="${esc(p.modesAria)}">${tab('pierwsze', p.modeFirst)}${tab('kolejne', p.modeNext)}</div>
-      <p class="too-nadtytul">${esc(first ? p.firstOverline : p.kicker)}</p>
-      <h1 class="app-parowanie__tytul">${esc(first ? p.firstTitle : p.title)} <span class="too-zorza-tekst">Danaco&nbsp;Too</span></h1>
-      <p class="app-parowanie__wstep">${esc(first ? p.firstIntro : p.nextIntro)}</p>
-      <div class="too-karta app-parowanie__karta">
+      <div class="too-tabs app-pairing__modes" role="group" aria-label="${esc(p.modesAria)}">${tab('first', p.modeFirst)}${tab('next', p.modeNext)}</div>
+      <p class="too-eyebrow">${esc(first ? p.firstOverline : p.kicker)}</p>
+      <h1 class="app-pairing__title">${esc(first ? p.firstTitle : p.title)} <span class="too-aurora-text">Danaco&nbsp;Too</span></h1>
+      <p class="app-pairing__intro">${esc(first ? p.firstIntro : p.nextIntro)}</p>
+      <div class="too-card app-pairing__card">
         <h3>${esc(p.securityTitle)}</h3>
         <p>${esc(p.securityDescription)}</p>
         ${detailsBlock(p.securityDetails)}
       </div>
-      <form class="too-karta app-parowanie__karta app-formularz" id="formularz-parowania" novalidate>
-        <div class="too-pole"><label for="kod">${esc(first ? p.firstCodeLabel : p.codeLabel)}</label>
-          <input class="app-pole-kod" id="kod" name="kod" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" placeholder="${esc(p.codeHint)}" aria-describedby="kod-opis" required>
-          <span class="too-pole__komunikat" id="kod-opis">${esc(p.codeDescription)}</span></div>
-        <div class="too-pole"><label for="nazwa">${esc(p.nameLabel)}</label>
-          <input id="nazwa" name="nazwa" autocomplete="off" maxlength="60" value="${esc(suggestedName())}" aria-describedby="nazwa-opis" required>
-          <span class="too-pole__komunikat" id="nazwa-opis">${esc(p.nameDescription)}</span></div>
-        <div id="blad-parowania" role="alert" aria-live="assertive"></div>
-        <div><button class="too-btn too-btn--glowny too-btn--duzy" type="submit" id="przycisk-parowania">${esc(first ? p.firstButton : p.button)}</button></div>
+      <form class="too-card app-pairing__card app-form" id="form-pairing" novalidate>
+        <div class="too-field"><label for="code">${esc(first ? p.firstCodeLabel : p.codeLabel)}</label>
+          <input class="app-field-code" id="code" name="code" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" placeholder="${esc(p.codeHint)}" aria-describedby="code-description" required>
+          <span class="too-field__message" id="code-description">${esc(p.codeDescription)}</span></div>
+        <div class="too-field"><label for="name">${esc(p.nameLabel)}</label>
+          <input id="name" name="name" autocomplete="off" maxlength="60" value="${esc(suggestedName())}" aria-describedby="name-description" required>
+          <span class="too-field__message" id="name-description">${esc(p.nameDescription)}</span></div>
+        <div id="error-pairing" role="alert" aria-live="assertive"></div>
+        <div><button class="too-btn too-btn--main too-btn--large" type="submit" id="button-pairing">${esc(first ? p.firstButton : p.button)}</button></div>
       </form>
-      <div class="too-karta app-parowanie__karta">
-        <h3>${icon('tarcza', true)} ${esc(p.codeSourceTitle)}</h3>
+      <div class="too-card app-pairing__card">
+        <h3>${icon('shield', true)} ${esc(p.codeSourceTitle)}</h3>
         ${howToObtain}
       </div>
     </div>`;
-  const form = root.querySelector<HTMLFormElement>('#formularz-parowania')!;
+  const form = root.querySelector<HTMLFormElement>('#form-pairing')!;
   const code = root.querySelector<HTMLInputElement>('#kod')!;
   const name = root.querySelector<HTMLInputElement>('#nazwa')!;
-  const errorMessage = root.querySelector<HTMLElement>('#blad-parowania')!;
-  const button = root.querySelector<HTMLButtonElement>('#przycisk-parowania')!;
-  for (const modeTab of root.querySelectorAll<HTMLButtonElement>('[data-tryb]')) {
+  const errorMessage = root.querySelector<HTMLElement>('#error-pairing')!;
+  const button = root.querySelector<HTMLButtonElement>('#button-pairing')!;
+  for (const modeTab of root.querySelectorAll<HTMLButtonElement>('[data-mode]')) {
     modeTab.addEventListener('click', () => {
       const next = modeTab.dataset.mode as PairingMode;
       if (next === mode) return;
@@ -99,12 +99,12 @@ export function mountPairing(app: App, root: HTMLElement, message?: string, mode
     errorMessage.innerHTML = '';
     if (!validator.validateAll()) return; // komunikaty pod polami, ognisko na pierwszym błędnym polu
     const cleanCode = cleanPairingCode(code.value);
-    button.classList.add('too-btn--laduje');
+    button.classList.add('too-btn--loading');
     button.disabled = true;
     try {
       await app.pair(cleanCode, name.value.trim());
     } catch (e) {
-      button.classList.remove('too-btn--laduje');
+      button.classList.remove('too-btn--loading');
       button.disabled = false;
       errorMessage.innerHTML = error(e instanceof ErrorHandlers ? p.noSupport : pairingErrorDescription(e, p.errorGeneral));
       code.focus();

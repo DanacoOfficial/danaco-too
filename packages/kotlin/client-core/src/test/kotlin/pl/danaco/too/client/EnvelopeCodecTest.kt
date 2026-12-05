@@ -19,7 +19,7 @@ class EnvelopeCodecTest {
     private val chunkJson = """
         {"type":"chat.chunk","id":"3b9c1d0e-0000-4000-8000-000000000001","sessionId":"s1",
          "payload":{"conversationId":"r1","index":2,"text":"dobry, "},
-         "status":"ok","timestamp":"2026-10-14T10:00:00.123Z","pole_przyszle":true}
+         "status":"ok","timestamp":"2026-10-14T10:00:00.123Z","field_future":true}
     """.trimIndent()
 
     @Test

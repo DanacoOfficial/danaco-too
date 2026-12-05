@@ -100,12 +100,12 @@ class VoiceConversationTest {
     @Test
     fun continuousConversationListensAfterAnswerAndSilenceEndsWithoutMessage() = runTest(StandardTestDispatcher()) {
         val m = FakeMicrophone().apply { recordings += speech; recordings += speech; recordings += ByteArray(0) }
-        val s = FakeServer().apply { recognitions += "pierwsze"; recognitions += "drugie" }
+        val s = FakeServer().apply { recognitions += "first"; recognitions += "second" }
         val g = FakeSpeaker()
         val r = conversation(m, s, g, Assistant(continuousConversation = true, speechInterruption = false))
         r.mow()
         advanceUntilIdle()
-        assertEquals(listOf("pierwsze", "drugie"), s.questions)
+        assertEquals(listOf("first", "second"), s.questions)
         assertEquals(3, m.listeners)
         assertEquals(2, r.turns)
         assertEquals(Phase.READY, r.phase.value)

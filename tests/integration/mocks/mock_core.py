@@ -157,7 +157,7 @@ class Handling(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache")
         self.send_header("Connection", "close")
         self.end_headers()
-        for event in answer_events("mock", "mock-rozmowa"):
+        for event in answer_events("mock", "mock-conversation"):
             line = f"event: {event['type']}\ndata: {json.dumps(event, ensure_ascii=False)}\n\n"
             self.wfile.write(line.encode("utf-8"))
             self.wfile.flush()
@@ -193,7 +193,7 @@ class Handling(BaseHTTPRequestHandler):
                     self.wfile.write(text_frame(json.dumps(error_envelope("E_BAD_REQUEST", "Nieprawidłowe żądanie: zły format JSON."))))
                     continue
                 if message.get("type") == "chat.message":
-                    conversation = message.get("payload", {}).get("conversationId", "mock-rozmowa")
+                    conversation = message.get("payload", {}).get("conversationId", "mock-conversation")
                     for event in answer_events(message.get("sessionId", "mock"), conversation):
                         self.wfile.write(text_frame(json.dumps(event, ensure_ascii=False)))
                 else:

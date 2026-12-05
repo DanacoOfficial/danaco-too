@@ -32,13 +32,13 @@ class ValidationTest {
         assertNull(Validation.serverAddress("https://too.danaco-group.pl"))
         assertNull(Validation.serverAddress("http://10.0.2.2:18481"))
         assertEquals(Validation.Texts.SERVER_ADDRESS, Validation.serverAddress("http://too.danaco-group.pl"))
-        assertEquals(listOf("kod", "adres"), Validation.pairingForm("ABC", "Telefon", "ftp://x").keys.toList())
+        assertEquals(listOf("code", "address"), Validation.pairingForm("ABC", "Telefon", "ftp://x").keys.toList())
     }
 
     @Test
     fun numeralForms() {
-        assertEquals("znak", Validation.form(1, Validation.Texts.CHARS))
-        assertEquals("znaki", Validation.form(22, Validation.Texts.CHARS))
+        assertEquals("mark", Validation.form(1, Validation.Texts.CHARS))
+        assertEquals("chars", Validation.form(22, Validation.Texts.CHARS))
         assertEquals("znaków", Validation.form(12, Validation.Texts.CHARS))
     }
 

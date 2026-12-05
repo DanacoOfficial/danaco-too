@@ -14,7 +14,7 @@
 <script src="/pobierz/download.js" defer></script>
 </head>
 <body>
-<header class="s-belka">
+<header class="s-bar">
   <img src="/logo/too-symbol.svg" alt="">
   <b>Danaco Too</b>
   <nav aria-label="Strony Danaco Too">
@@ -30,10 +30,10 @@
 <main>
 
   <h1>Weryfikacja <span>pobranych plików</span></h1>
-  <p class="s-wstep">Każdy plik wydania ma sumę SHA-256 (plik <code>&lt;nazwa&gt;.sha256</code>) i&nbsp;podpis minisign (plik <code>&lt;nazwa&gt;.minisig</code>). Podpisany jest też manifest <a href="/releases/latest.json">latest.json</a>, z&nbsp;którego aplikacje biorą informacje o&nbsp;aktualizacjach.</p>
+  <p class="s-intro">Każdy plik wydania ma sumę SHA-256 (plik <code>&lt;nazwa&gt;.sha256</code>) i&nbsp;podpis minisign (plik <code>&lt;nazwa&gt;.minisig</code>). Podpisany jest też manifest <a href="/releases/latest.json">latest.json</a>, z&nbsp;którego aplikacje biorą informacje o&nbsp;aktualizacjach.</p>
   <h2>Klucz publiczny</h2>
   <p>Plik klucza: <a href="/releases/danaco-too-minisign.pub">danaco-too-minisign.pub</a></p>
-  <pre id="klucz-publiczny">Pobierz plik klucza z&nbsp;odnośnika powyżej.</pre>
+  <pre id="key-public">Pobierz plik klucza z&nbsp;odnośnika powyżej.</pre>
   <h2>Suma SHA-256</h2>
   <p>Linux i&nbsp;macOS: <code>sha256sum -c danaco-too-0.1.4.apk.sha256</code> (w katalogu z&nbsp;pobranym plikiem). Windows (PowerShell): <code>Get-FileHash .\Danaco-Too_0.1.4_x64-setup.exe</code> i&nbsp;porównanie z&nbsp;tabelą poniżej.</p>
   <h2>Podpis minisign</h2>
@@ -42,7 +42,7 @@
   <h2>Pliki bieżącego wydania</h2>
   <table>
     <thead><tr><th scope="col">Plik</th><th scope="col">Rodzaj</th><th scope="col">Rozmiar</th><th scope="col">SHA-256</th><th scope="col">Podpis</th></tr></thead>
-    <tbody id="tabela-sum"></tbody>
+    <tbody id="table-sum"></tbody>
   </table>
   <h2>Podpisy platform</h2>
   <ul>

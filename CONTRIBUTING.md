@@ -6,13 +6,13 @@
 ## Gałęzie i zmiany
 - `main` jest gałęzią chronioną; zmiany trafiają przez pull request i kolejkę scaleń.
 - Gałąź robocza powstaje jako drzewo robocze w `/danaco-nexus/danaco-projects/danaco-too/worktrees/<gałąź>`.
-- Komunikaty commitów według Conventional Commits: `<typ>(<zakres>): <opis>` (typy `feat`, `fix`, `docs`,
+- Komunikaty commitów według Conventional Commits: `<kind>(<scope>): <description>` (typy `feat`, `fix`, `docs`,
   `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`).
-- Nazwa gałęzi: `<typ>/<opis>`, typ jak w commitach.
+- Nazwa gałęzi: `<kind>/<description>`, typ jak w commitach.
 - Po scaleniu gałąź i drzewo robocze są usuwane; na GitHubie zostaje `main` i gałęzie otwartych PR.
 - Hooki: `git config core.hooksPath .githooks`. Hak `pre-commit` sprawdza białe znaki, wykonuje analizę statyczną
   (ruff, shellcheck) i gitleaks; hak `pre-push` uruchamia gitleaks i `tools/ladder.sh fast`.
-- Scalanie wyłącznie przez kolejkę scalania: `gh pr merge <numer> --merge`.
+- Scalanie wyłącznie przez kolejkę scalania: `gh pr merge <number> --merge`.
 
 ## Kontrole przed pull requestem
 ```sh

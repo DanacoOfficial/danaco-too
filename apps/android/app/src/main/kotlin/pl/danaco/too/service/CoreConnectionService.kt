@@ -111,7 +111,7 @@ class CoreConnectionService : Service() {
                     PendingIntent.getActivity(
                         this,
                         40,
-                        AssistantActivity.intent(this, "powiadomienie-stale"),
+                        AssistantActivity.intent(this, "notification-stale"),
                         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                     ),
                 ).build(),
@@ -146,7 +146,7 @@ class CoreConnectionService : Service() {
         const val NOTIFICATION_ID = 10
         const val ACTION_VOICE_ON = "pl.danaco.too.action.VOICE_ON"
         const val ACTION_VOICE_OFF = "pl.danaco.too.action.VOICE_OFF"
-        const val ACTION_OVERLAY = "pl.danaco.too.action.NAKLADKA"
+        const val ACTION_OVERLAY = "pl.danaco.too.action.OVERLAY"
 
         /** Czy usługa ma działać: połączenie w tle albo nakładka krawędzi (jej gospodarzem jest ta usługa). */
         fun required(context: Context): Boolean {

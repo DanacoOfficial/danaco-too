@@ -4,7 +4,7 @@
 /* Ustawia motyw i rozmiar tekstu przed pierwszym malowaniem (bez błysku jasnego tła). Domyślnie ciemny. */
 (function () {
   var choice = null;
-  try { choice = localStorage.getItem('too-motyw'); } catch (e) { /* brak magazynu */ }
+  try { choice = localStorage.getItem('too-theme'); } catch (e) { /* brak magazynu */ }
   var theme = 'dark';
   if (choice === 'light') theme = 'light';
   else if (choice === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) theme = 'light';

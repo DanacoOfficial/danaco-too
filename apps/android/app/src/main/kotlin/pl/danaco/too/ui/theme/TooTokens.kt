@@ -82,7 +82,7 @@ object TooTokens {
         onUserBubble = Color(0xFFFFFFFF),
     )
 
-    /** Gradient „zorza” (`--too-g-zorza`): fiolet → błękit → morska zieleń. */
+    /** Gradient „zorza” (`--too-g-aurora`): fiolet → błękit → morska zieleń. */
     val aurora = listOf(Color(0xFF8A72FE), Color(0xFF3BA7FF), Color(0xFF2EE6C8))
 
     /** Skala tekstu (`--too-fs-*` / `--too-lh-*` / `--too-fw-text-*`), w sp. */

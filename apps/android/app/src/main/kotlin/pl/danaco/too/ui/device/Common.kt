@@ -34,7 +34,7 @@ import pl.danaco.too.designtokens.TooSpacing
 fun SubScreenFrame(title: String, onBack: () -> Unit, tag: String, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize().testTag(tag)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = TooSpacing.od2, vertical = TooSpacing.od1), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack, modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("przycisk_wstecz")) {
+            TextButton(onClick = onBack, modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("button_back")) {
                 Text(stringResource(R.string.common_back))
             }
             Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })

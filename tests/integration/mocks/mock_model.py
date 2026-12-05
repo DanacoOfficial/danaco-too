@@ -7,10 +7,10 @@ w trybie strumienia — bez żadnego wywołania modelu. Scenariusze pochodzą z 
 
 Użycie:
     python mock_model.py --scenario scenarios/defaults.json --name powitanie [--delay-ms 0]
-    echo "pytanie" | python mock_model.py --name powitanie     # standardowe wejście jest czytane i ignorowane
+    echo "question" | python mock_model.py --name powitanie     # standardowe wejście jest czytane i ignorowane
 
 Format pliku scenariuszy:
-    {"scenariusze": {"nazwa": {"opis": "...", "zdarzenia": [ {...}, {...} ]}}}
+    {"scenarios": {"name": {"description": "...", "events": [ {...}, {...} ]}}}
 Zdarzenie może mieć pole "_opoznienie_ms" (usuwane przed wypisaniem) — pauza przed zdarzeniem.
 Lista narzędzi w zdarzeniu inicjalizacji jest pusta (decyzja „Ścieżka dostępu do modelu”: model nie ma narzędzi).
 """
@@ -28,10 +28,10 @@ DEFAULT_FILE = Path(__file__).resolve().parent / "scenarios" / "defaults.json"
 
 def load_scenario(file: Path, name: str) -> list[dict]:
     data = json.loads(file.read_text(encoding="utf-8"))
-    scenarios = data["scenariusze"]
+    scenarios = data["scenarios"]
     if name not in scenarios:
         raise SystemExit(f"mock-model: brak scenariusza „{name}” (dostępne: {', '.join(scenarios)})")
-    return scenarios[name]["zdarzenia"]
+    return scenarios[name]["events"]
 
 
 def print_events(events: list[dict], delay_ms: int, output=None) -> int:
@@ -49,7 +49,7 @@ def print_events(events: list[dict], delay_ms: int, output=None) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Atrapa procesu Code CLI (strumień JSON)")
     parser.add_argument("--scenario", type=Path, default=DEFAULT_FILE, help="plik scenariuszy JSON")
-    parser.add_argument("--name", default="powitanie", help="nazwa scenariusza")
+    parser.add_argument("--name", default="welcome", help="nazwa scenariusza")
     parser.add_argument("--delay-ms", type=int, default=0, help="domyślna pauza między zdarzeniami")
     args = parser.parse_args(argv)
 

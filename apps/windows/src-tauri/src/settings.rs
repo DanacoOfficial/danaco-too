@@ -13,7 +13,7 @@ pub const DEFAULT_CORE: &str = "https://too.danaco-group.pl";
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
-    #[serde(default = "domyslny_rdzen")]
+    #[serde(default = "default_core")]
     pub core_url: String,
     #[serde(default)]
     pub toolbox: ToolboxSettings,
@@ -99,7 +99,7 @@ pub fn save(path: &Path, u: &Settings) -> Result<(), String> {
     }
     let text = serde_json::to_string_pretty(u).map_err(|e| e.to_string())?;
     // Zapis atomowy: najpierw plik tymczasowy, potem rename na docelowy. Przerwanie w trakcie (zanik zasilania, wyjątek)
-    // nie zostawia wtedy obciętego `ustawienia.json`, który `wczytaj` odrzuciłby i wrócił do adresu domyślnego.
+    // nie zostawia wtedy obciętego `ustawienia.json`, który `load` odrzuciłby i wrócił do adresu domyślnego.
     let temporary = path.with_extension("json.tmp");
     std::fs::write(&temporary, text).map_err(|e| format!("zapis ustawień: {e}"))?;
     std::fs::rename(&temporary, path).map_err(|e| {

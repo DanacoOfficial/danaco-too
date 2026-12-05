@@ -10,15 +10,15 @@ import { listAppearance } from './motion.ts';
 import { generationCounter } from './screen-messages.ts';
 import type { App } from './types.ts';
 
-type Tab = 'oczekujace' | 'rozstrzygniete' | 'agenci';
+type Tab = 'pending' | 'resolved' | 'agents';
 
 const T = TEXT.decisions;
 const ORDER_STATES: Record<string, { text: string; kind: BadgeKind }> = {
   running: { text: T.orderStates.running, kind: 'too' },
   queued: { text: T.orderStates.queued, kind: '' },
-  awaiting_decision: { text: T.orderStates.awaiting_decision, kind: 'decyzja' },
+  awaiting_decision: { text: T.orderStates.awaiting_decision, kind: 'decision' },
   completed: { text: T.orderStates.completed, kind: 'ok' },
-  failed: { text: T.orderStates.failed, kind: 'blad' },
+  failed: { text: T.orderStates.failed, kind: 'error' },
   cancelled: { text: T.orderStates.cancelled, kind: '' },
 };
 
@@ -26,42 +26,42 @@ function decisionCard(d: DecisionInfo, wasShown?: DecisionShown): string {
   const pending = d.state === 'pending';
   const meta = [d.account, d.place, d.pointNr ? t(T.point, { n: d.pointNr }) : ''].filter(Boolean).join(' · ');
   return `<article class="too-decyzja${d.irreversible ? ' app-krytyczna' : ''}" data-decyzja="${esc(d.id)}">
-    <div class="too-decyzja__glowa"><div style="flex:1"><div class="too-nadtytul" style="color:${d.irreversible ? 'var(--too-blad)' : 'var(--too-decyzja-tekst)'}">${esc(d.irreversible ? T.critical : T.decision)}</div>
-      <div class="too-decyzja__tytul">${esc(d.title)}</div></div>
-      ${pending ? badge('decyzja', T.pendingStatus, true) : d.state === 'withdrawn' ? badge('', T.withdrawn, true) : badge('ok', T.resolvedStatus, true)}</div>
-    <p class="too-decyzja__opis">${esc(d.summary)}</p>
+    <div class="too-decision__head"><div style="flex:1"><div class="too-eyebrow" style="color:${d.irreversible ? 'var(--too-error)' : 'var(--too-decision-text)'}">${esc(d.irreversible ? T.critical : T.decision)}</div>
+      <div class="too-decision__title">${esc(d.title)}</div></div>
+      ${pending ? badge('decision', T.pendingStatus, true) : d.state === 'withdrawn' ? badge('', T.withdrawn, true) : badge('ok', T.resolvedStatus, true)}</div>
+    <p class="too-decision__description">${esc(d.summary)}</p>
     <div class="app-meta">${esc(meta)}${meta ? ' · ' : ''}${esc(shortDate(d.firstSeenAt))}</div>
-    ${d.irreversible ? `<div class="app-odcisk">${icon('klodka')}${esc(T.irreversibleDescription)}</div>` : ''}
-    ${pending ? `<div class="too-decyzja__akcje"><button class="too-btn too-btn--decyzja too-btn--maly" type="button" data-pokaz="${esc(d.id)}">${icon('decyzja', true)}${esc(T.howToResolve)}</button></div>` : ''}
-    ${wasShown ? `<div class="too-komunikat" role="status" style="margin-top:12px">${icon('info')}<div style="flex:1;min-width:0"><div class="too-komunikat__tytul">${esc(T.inSessionTitle)}</div>
-      <div class="too-komunikat__opis">${esc(wasShown.place ? t(T.inSessionDescription, { slot: wasShown.place }) : T.inSessionDescriptionNoPlace)}</div>
-      <code class="too-mono app-polecenie" id="polecenie-${esc(d.id)}">${esc(wasShown.instruction)}</code>
-      <button class="too-btn too-btn--wtorny too-btn--maly" type="button" data-kopiuj="polecenie-${esc(d.id)}" style="margin-top:8px">${icon('kopiuj', true)}${esc(T.copy)}</button></div></div>` : ''}
+    ${d.irreversible ? `<div class="app-fingerprint">${icon('padlock')}${esc(T.irreversibleDescription)}</div>` : ''}
+    ${pending ? `<div class="too-decision__actions"><button class="too-btn too-btn--decision too-btn--small" type="button" data-pokaz="${esc(d.id)}">${icon('decision', true)}${esc(T.howToResolve)}</button></div>` : ''}
+    ${wasShown ? `<div class="too-message" role="status" style="margin-top:12px">${icon('info')}<div style="flex:1;min-width:0"><div class="too-message__title">${esc(T.inSessionTitle)}</div>
+      <div class="too-message__description">${esc(wasShown.place ? t(T.inSessionDescription, { slot: wasShown.place }) : T.inSessionDescriptionNoPlace)}</div>
+      <code class="too-mono app-command" id="command-${esc(d.id)}">${esc(wasShown.instruction)}</code>
+      <button class="too-btn too-btn--wtorny too-btn--small" type="button" data-kopiuj="command-${esc(d.id)}" style="margin-top:8px">${icon('copy', true)}${esc(T.copy)}</button></div></div>` : ''}
   </article>`;
 }
 
 function orderCard(z: OrderInfo): string {
   const state = ORDER_STATES[z.state] ?? { text: z.state, kind: '' as BadgeKind };
   const working = z.state === 'running';
-  return `<article class="app-agent${working ? ' app-agent--pracuje' : ''}"><div class="app-agent__glowa">
-      <span class="too-ikona-tlo ${working ? 'too-ikona-tlo--too' : z.state === 'awaiting_decision' ? 'too-ikona-tlo--decyzja' : ''}">${icon('agent')}</span>
-      <div style="flex:1;min-width:0"><div class="too-lista__tytul app-ucinaj">${esc(z.title || z.id)}</div><div class="too-lista__opis">${esc(z.role || '–')}</div></div>
+  return `<article class="app-agent${working ? ' app-agent--pracuje' : ''}"><div class="app-agent__head">
+      <span class="too-ikona-tlo ${working ? 'too-icon-background--too' : z.state === 'awaiting_decision' ? 'too-icon-background--decision' : ''}">${icon('agent')}</span>
+      <div style="flex:1;min-width:0"><div class="too-list__title app-truncate">${esc(z.title || z.id)}</div><div class="too-list__description">${esc(z.role || '–')}</div></div>
       ${badge(state.kind, state.text)}</div>
     ${typeof z.costUsd === 'number' ? `<span class="too-num app-meta">${esc(t(T.cost, { amount: usd(z.costUsd) }))}</span>` : ''}</article>`;
 }
 
 export function mountDecisions(app: App, root: HTMLElement): () => void {
   root.innerHTML = `
-    <div class="too-ekran-glowa"><h2>${esc(T.title)}</h2><div class="too-ekran-glowa__koniec">
-      <button class="too-btn too-btn--cichy too-btn--maly" type="button" data-akcja="odswiez" aria-label="${esc(T.refreshAria)}" title="${esc(T.refreshAria)}">${esc(TEXT.general.refresh)}</button></div></div>
-    <div class="app-tresc">
-      <div class="too-zakladki" role="tablist" aria-label="${esc(T.tabsAria)}">
-        <button role="tab" id="tab-oczekujace" aria-selected="true" aria-pressed="true" data-tab="oczekujace">${esc(T.pending)}</button>
-        <button role="tab" id="tab-rozstrzygniete" aria-selected="false" aria-pressed="false" data-tab="rozstrzygniete" tabindex="-1">${esc(T.resolved)}</button>
-        <button role="tab" id="tab-agenci" aria-selected="false" aria-pressed="false" data-tab="agenci" tabindex="-1">${esc(T.agents)}</button></div>
-      <div id="panel" role="tabpanel" aria-live="polite" aria-busy="true" class="app-stos"></div></div>`;
+    <div class="too-screen-head"><h2>${esc(T.title)}</h2><div class="too-screen-head__end">
+      <button class="too-btn too-btn--quiet too-btn--small" type="button" data-akcja="refresh" aria-label="${esc(T.refreshAria)}" title="${esc(T.refreshAria)}">${esc(TEXT.general.refresh)}</button></div></div>
+    <div class="app-content">
+      <div class="too-tabs" role="tablist" aria-label="${esc(T.tabsAria)}">
+        <button role="tab" id="tab-pending" aria-selected="true" aria-pressed="true" data-tab="pending">${esc(T.pending)}</button>
+        <button role="tab" id="tab-resolved" aria-selected="false" aria-pressed="false" data-tab="resolved" tabindex="-1">${esc(T.resolved)}</button>
+        <button role="tab" id="tab-agents" aria-selected="false" aria-pressed="false" data-tab="agents" tabindex="-1">${esc(T.agents)}</button></div>
+      <div id="panel" role="tabpanel" aria-live="polite" aria-busy="true" class="app-stack"></div></div>`;
   const panel = root.querySelector<HTMLElement>('#panel')!;
-  let tab: Tab = 'oczekujace';
+  let tab: Tab = 'pending';
   let decisions: DecisionInfo[] = [];
   let orders: OrderInfo[] = [];
   const shown = new Map<string, DecisionShown>();
@@ -71,16 +71,16 @@ export function mountDecisions(app: App, root: HTMLElement): () => void {
 
   function render(): void {
     if (!active) return;
-    if (tab === 'agenci') {
+    if (tab === 'agents') {
       panel.innerHTML = orders.length === 0
         ? emptyState('agent', T.emptyAgents.title, T.emptyAgents.description)
         : orders.map(orderCard).join('');
       return;
     }
-    const list = decisions.filter((d) => (tab === 'oczekujace' ? d.state === 'pending' : d.state !== 'pending'));
-    const empty = tab === 'oczekujace' ? T.emptyPending : T.emptyResolved;
+    const list = decisions.filter((d) => (tab === 'pending' ? d.state === 'pending' : d.state !== 'pending'));
+    const empty = tab === 'pending' ? T.emptyPending : T.emptyResolved;
     panel.innerHTML = list.length === 0
-      ? emptyState('decyzja', empty.title, empty.description)
+      ? emptyState('decision', empty.title, empty.description)
       : list.map((d) => decisionCard(d, shown.get(d.id))).join('');
   }
 
@@ -100,7 +100,7 @@ export function mountDecisions(app: App, root: HTMLElement): () => void {
       listAppearance(panel);
     } catch (error) {
       if (!active || !generation.current(g)) return;
-      panel.innerHTML = errorMessageFrom(error, T.error, 'odswiez');
+      panel.innerHTML = errorMessageFrom(error, T.error, 'refresh');
     } finally {
       if (generation.current(g)) panel.setAttribute('aria-busy', 'false');
     }
@@ -120,20 +120,20 @@ export function mountDecisions(app: App, root: HTMLElement): () => void {
       render();
       return;
     }
-    const show = target.closest<HTMLElement>('[data-pokaz]');
+    const show = target.closest<HTMLElement>('[data-show]');
     if (show) {
-      const id = show.dataset['pokaz']!;
+      const id = show.dataset['show']!;
       void app.client.showInSession(id).then((w) => { shown.set(id, w); render(); })
-        .catch((e) => app.toast(titleZError(e, T.commandsError), 'blad'));
+        .catch((e) => app.toast(titleZError(e, T.commandsError), 'error'));
       return;
     }
-    const copy = target.closest<HTMLElement>('[data-kopiuj]');
+    const copy = target.closest<HTMLElement>('[data-copy]');
     if (copy) {
-      const text = document.getElementById(copy.dataset['kopiuj']!)?.textContent ?? '';
-      void navigator.clipboard?.writeText(text).then(() => app.toast(T.copied), () => app.toast(T.copyError, 'blad'));
+      const text = document.getElementById(copy.dataset['copy']!)?.textContent ?? '';
+      void navigator.clipboard?.writeText(text).then(() => app.toast(T.copied), () => app.toast(T.copyError, 'error'));
       return;
     }
-    if (target.closest('[data-akcja=odswiez]')) void load(true);
+    if (target.closest('[data-action=refresh]')) void load(true);
   });
   root.addEventListener('keydown', (z) => {
     const t = z.target as HTMLElement;

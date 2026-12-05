@@ -13,10 +13,10 @@ import type { App } from './types.ts';
 
 const U = TEXT.settings;
 const GROUPS = [
-  { key: 'wyglad', name: U.groups.appearance.name, icon: 'ksiezyc', description: U.groups.appearance.description },
-  { key: 'autonomia', name: U.groups.autonomy.name, icon: 'decyzja', description: U.groups.autonomy.description },
-  { key: 'dostepy', name: U.groups.accesses.name, icon: 'klodka', description: U.groups.accesses.description },
-  { key: 'urzadzenia', name: U.groups.devices.name, icon: 'telefon', description: U.groups.devices.description },
+  { key: 'appearance', name: U.groups.appearance.name, icon: 'moon', description: U.groups.appearance.description },
+  { key: 'autonomy', name: U.groups.autonomy.name, icon: 'decision', description: U.groups.autonomy.description },
+  { key: 'accesses', name: U.groups.accesses.name, icon: 'padlock', description: U.groups.accesses.description },
+  { key: 'devices', name: U.groups.devices.name, icon: 'phone', description: U.groups.devices.description },
 ] as const;
 type Group = (typeof GROUPS)[number]['key'];
 
@@ -30,7 +30,7 @@ const THEMES: { choice: ThemeChoice; name: string; background: string; line: str
 
 export function groupFromSubpath(subpath: string): Group {
   const k = subpath.split('/')[0];
-  return (GROUPS.find((g) => g.key === k)?.key ?? 'wyglad') as Group;
+  return (GROUPS.find((g) => g.key === k)?.key ?? 'appearance') as Group;
 }
 
 /** Grupa radiowa (WAI-ARIA): indeks opcji po klawiszu z zawijaniem; `null`, gdy klawisz nie porusza fokusu. */
@@ -48,11 +48,11 @@ export function indexByKey(keyName: string, current: number, count: number): num
 export function mountSettings(app: App, root: HTMLElement, subpath = ''): () => void {
   const group = groupFromSubpath(subpath);
   root.innerHTML = `
-    <div class="too-ekran-glowa"><h2>${esc(U.title)}</h2></div>
-    <div class="app-ustawienia">
-      <nav class="app-ustawienia__nav" aria-label="${esc(U.groupsAria)}">${GROUPS.map((g) =>
-        `<a class="too-boczny__poz" href="#/ustawienia/${g.key}"${g.key === group ? ' aria-current="page"' : ''}>${icon(g.icon)}${esc(g.name)}</a>`).join('')}</nav>
-      <div class="app-ustawienia__tresc app-tresc" id="grupa" aria-live="polite"></div>
+    <div class="too-screen-head"><h2>${esc(U.title)}</h2></div>
+    <div class="app-settings">
+      <nav class="app-settings__nav" aria-label="${esc(U.groupsAria)}">${GROUPS.map((g) =>
+        `<a class="too-side__item" href="#/settings/${g.key}"${g.key === group ? ' aria-current="page"' : ''}>${icon(g.icon)}${esc(g.name)}</a>`).join('')}</nav>
+      <div class="app-settings__content app-content" id="group" aria-live="polite"></div>
     </div>`;
   const container = root.querySelector<HTMLElement>('#grupa')!;
   let active = true;
@@ -64,43 +64,43 @@ export function mountSettings(app: App, root: HTMLElement, subpath = ''): () => 
   function renderAppearance(): void {
     const choice = loadChoice();
     container.innerHTML = `
-      <h3 class="app-ustawienia__tytul">${esc(U.appearance.title)}</h3>
-      <div><div class="too-nadtytul" style="margin-bottom:8px">${esc(U.appearance.theme)}</div>
-        <div class="app-motywy" role="radiogroup" aria-label="${esc(U.appearance.theme)}">${THEMES.map((m) => `
-          <button type="button" class="app-motyw" role="radio" aria-checked="${m.choice === choice}" data-motyw="${m.choice}" tabindex="${m.choice === choice ? 0 : -1}">
-            <span class="app-motyw__mini" style="background:${m.background}"><i style="background:${m.line};width:60%"></i><i style="background:#754DF7;width:40%;margin-left:auto"></i><i style="background:${m.line};width:70%"></i></span>${esc(m.name)}</button>`).join('')}</div></div>
-      <div class="too-karta app-karta-mala">
-        <div class="too-wiersz-ustawien"><div class="too-wiersz-ustawien__tekst"><div class="too-lista__tytul">${esc(U.appearance.textSize)}</div><div class="too-lista__opis">${esc(U.appearance.sizeDescription)}</div></div>
-          <input class="app-suwak" id="rozmiar-tekstu" type="range" min="100" max="200" step="10" value="${loadTextSize()}" aria-label="${esc(U.appearance.textSize)}" style="width:200px"></div>
-        <div class="too-wiersz-ustawien"><div class="too-wiersz-ustawien__tekst"><div class="too-lista__tytul">${esc(U.appearance.reduceMotion)}</div><div class="too-lista__opis">${esc(U.appearance.reduceMotionDescription)}</div></div>
-          <button class="too-przelacznik" type="button" role="switch" aria-checked="${loadReduceMotion()}" aria-label="${esc(U.appearance.reduceMotion)}" data-akcja="ruch"></button></div>
+      <h3 class="app-settings__title">${esc(U.appearance.title)}</h3>
+      <div><div class="too-eyebrow" style="margin-bottom:8px">${esc(U.appearance.theme)}</div>
+        <div class="app-themes" role="radiogroup" aria-label="${esc(U.appearance.theme)}">${THEMES.map((m) => `
+          <button type="button" class="app-theme" role="radio" aria-checked="${m.choice === choice}" data-motyw="${m.choice}" tabindex="${m.choice === choice ? 0 : -1}">
+            <span class="app-theme__mini" style="background:${m.background}"><i style="background:${m.line};width:60%"></i><i style="background:#754DF7;width:40%;margin-left:auto"></i><i style="background:${m.line};width:70%"></i></span>${esc(m.name)}</button>`).join('')}</div></div>
+      <div class="too-card app-card-small">
+        <div class="too-row-settings"><div class="too-row-settings__text"><div class="too-list__title">${esc(U.appearance.textSize)}</div><div class="too-list__description">${esc(U.appearance.sizeDescription)}</div></div>
+          <input class="app-slider" id="size-text" type="range" min="100" max="200" step="10" value="${loadTextSize()}" aria-label="${esc(U.appearance.textSize)}" style="width:200px"></div>
+        <div class="too-row-settings"><div class="too-row-settings__text"><div class="too-list__title">${esc(U.appearance.reduceMotion)}</div><div class="too-list__description">${esc(U.appearance.reduceMotionDescription)}</div></div>
+          <button class="too-switch" type="button" role="switch" aria-checked="${loadReduceMotion()}" aria-label="${esc(U.appearance.reduceMotion)}" data-akcja="motion"></button></div>
       </div>`;
   }
 
   // --- Autonomia ---
   function autonomyRow(u: { category: string; level: number; lockedMaxLevel: number; description: string }, fallback: boolean): string {
-    const id = `aut-${u.category === '*' ? 'domyslna' : u.category}`;
-    return `<div class="app-kategoria">
-      <div class="app-kategoria__glowa"><label for="${esc(id)}">${esc(fallback ? U.autonomy.defaultLevel : u.category)}</label><span>${u.lockedMaxLevel === 0 ? `${icon('klodka', true)} ${esc(U.autonomy.blocked)}` : esc(u.description)}</span></div>
-      <div class="too-poziomy" role="group" id="${esc(id)}" aria-label="${esc(t(U.autonomy.aria, { category: fallback ? U.autonomy.defaultLevel : u.category }))}">
+    const id = `aut-${u.category === '*' ? 'default' : u.category}`;
+    return `<div class="app-category">
+      <div class="app-category__head"><label for="${esc(id)}">${esc(fallback ? U.autonomy.defaultLevel : u.category)}</label><span>${u.lockedMaxLevel === 0 ? `${icon('padlock', true)} ${esc(U.autonomy.blocked)}` : esc(u.description)}</span></div>
+      <div class="too-levels" role="group" id="${esc(id)}" aria-label="${esc(t(U.autonomy.aria, { category: fallback ? U.autonomy.defaultLevel : u.category }))}">
         ${LEVELS.map((p) => `<button type="button" data-kategoria="${esc(u.category)}" data-poziom="${p.level}" aria-pressed="${u.level === p.level}" title="${esc(p.description)}"${!full() || p.level > u.lockedMaxLevel || p.level === 3 ? ' disabled' : ''}><b>${p.level}</b>${esc(p.name)}</button>`).join('')}
       </div></div>`;
   }
 
   async function renderAutonomy(): Promise<void> {
-    container.innerHTML = `<h3 class="app-ustawienia__tytul">${esc(U.autonomy.title)}</h3>
+    container.innerHTML = `<h3 class="app-settings__title">${esc(U.autonomy.title)}</h3>
       <p class="app-meta">${esc(U.autonomy.description)}</p>
-      ${full() ? '' : `<div class="too-komunikat" role="note">${icon('info')}<div><div class="too-komunikat__tytul">${esc(U.autonomy.previewOnly.title)}</div><div class="too-komunikat__opis">${esc(U.autonomy.previewOnly.description)}</div></div></div>`}
-      <div id="autonomia" aria-live="polite" aria-busy="true">${skeletonState()}</div>`;
+      ${full() ? '' : `<div class="too-message" role="note">${icon('info')}<div><div class="too-message__title">${esc(U.autonomy.previewOnly.title)}</div><div class="too-message__description">${esc(U.autonomy.previewOnly.description)}</div></div></div>`}
+      <div id="autonomy" aria-live="polite" aria-busy="true">${skeletonState()}</div>`;
     const block = container.querySelector<HTMLElement>('#autonomia')!;
     try {
       const a: AutonomyList = await app.client.autonomy();
       if (!active || !block.isConnected) return;
-      block.innerHTML = `<div class="too-karta app-karta-mala">${autonomyRow({ category: '*', level: a.defaultLevel, lockedMaxLevel: 3, description: U.autonomy.defaultLevelDescription }, true)}${a.items.map((u) => autonomyRow(u, false)).join('')}</div>
+      block.innerHTML = `<div class="too-card app-card-small">${autonomyRow({ category: '*', level: a.defaultLevel, lockedMaxLevel: 3, description: U.autonomy.defaultLevelDescription }, true)}${a.items.map((u) => autonomyRow(u, false)).join('')}</div>
         <p class="app-meta" style="margin-top:8px">${esc(U.autonomy.poziom3)}</p>`;
     } catch (error) {
       if (!active || !block.isConnected) return;
-      block.innerHTML = errorMessageFrom(error, U.autonomy.loadError, 'ponow-autonomia');
+      block.innerHTML = errorMessageFrom(error, U.autonomy.loadError, 'retry-autonomy');
     }
     block.setAttribute('aria-busy', 'false');
   }
@@ -109,30 +109,30 @@ export function mountSettings(app: App, root: HTMLElement, subpath = ''): () => 
   async function renderDevices(): Promise<void> {
     const D = U.devices;
     const level = (p: string | undefined): string => (p ? (D.levels as Record<string, string>)[p] ?? p : TEXT.general.noData);
-    container.innerHTML = `<h3 class="app-ustawienia__tytul">${esc(D.title)}</h3>
-      <div id="lista-urzadzen" aria-busy="true">${skeletonState()}</div>
-      <div class="too-karta app-karta-mala"><div class="too-nadtytul" style="margin-bottom:8px">${esc(D.toDevice)}</div>
-        <div class="too-wiersz-ustawien"><div class="too-wiersz-ustawien__tekst"><div class="too-lista__tytul">${esc(D.name)}</div></div><b>${esc(app.identity?.name ?? TEXT.general.noData)}</b></div>
-        <div class="too-wiersz-ustawien"><div class="too-wiersz-ustawien__tekst"><div class="too-lista__tytul">${esc(D.access)}</div></div><b id="poziom-urzadzenia">${esc(level(app.identity?.level))}</b></div>
-        <div class="too-wiersz-ustawien"><div class="too-wiersz-ustawien__tekst"><div class="too-lista__tytul">${esc(D.fingerprint)}</div><div class="too-lista__opis">${esc(D.fingerprintDescription)}</div></div><b class="too-mono" id="odcisk">…</b></div>
-        <div style="margin-top:8px"><button class="too-btn too-btn--usun too-btn--maly" type="button" data-akcja="zapomnij">${icon('kosz', true)}${esc(D.detach)}</button></div>
-        <div class="too-szklo app-dialog" id="potwierdzenie" hidden role="alertdialog" aria-labelledby="zap-t"><h3 id="zap-t">${esc(D.detachTitle)}</h3>
+    container.innerHTML = `<h3 class="app-settings__title">${esc(D.title)}</h3>
+      <div id="list-devices" aria-busy="true">${skeletonState()}</div>
+      <div class="too-card app-card-small"><div class="too-eyebrow" style="margin-bottom:8px">${esc(D.toDevice)}</div>
+        <div class="too-row-settings"><div class="too-row-settings__text"><div class="too-list__title">${esc(D.name)}</div></div><b>${esc(app.identity?.name ?? TEXT.general.noData)}</b></div>
+        <div class="too-row-settings"><div class="too-row-settings__text"><div class="too-list__title">${esc(D.access)}</div></div><b id="level-devices">${esc(level(app.identity?.level))}</b></div>
+        <div class="too-row-settings"><div class="too-row-settings__text"><div class="too-list__title">${esc(D.fingerprint)}</div><div class="too-list__description">${esc(D.fingerprintDescription)}</div></div><b class="too-mono" id="fingerprint">…</b></div>
+        <div style="margin-top:8px"><button class="too-btn too-btn--remove too-btn--small" type="button" data-akcja="forget">${icon('trash', true)}${esc(D.detach)}</button></div>
+        <div class="too-glass app-dialog" id="confirmation" hidden role="alertdialog" aria-labelledby="zap-t"><h3 id="zap-t">${esc(D.detachTitle)}</h3>
           <p>${esc(D.detachDescription)}</p>
-          <div class="app-przyciski"><button class="too-btn app-usun-tak" type="button" data-akcja="zapomnij-tak" style="flex:1">${esc(D.detachYes)}</button><button class="too-btn too-btn--wtorny" type="button" data-akcja="zapomnij-nie" style="flex:1">${esc(TEXT.general.cancel)}</button></div></div></div>`;
-    void fingerprint(app.identity?.publicKey ?? '').then((o) => { const el = container.querySelector('#odcisk'); if (el) el.textContent = o || TEXT.general.noData; }).catch(() => undefined);
-    const block = container.querySelector<HTMLElement>('#lista-urzadzen')!;
+          <div class="app-buttons"><button class="too-btn app-remove-yes" type="button" data-akcja="forget-yes" style="flex:1">${esc(D.detachYes)}</button><button class="too-btn too-btn--wtorny" type="button" data-akcja="forget-no" style="flex:1">${esc(TEXT.general.cancel)}</button></div></div></div>`;
+    void fingerprint(app.identity?.publicKey ?? '').then((o) => { const el = container.querySelector('#fingerprint'); if (el) el.textContent = o || TEXT.general.noData; }).catch(() => undefined);
+    const block = container.querySelector<HTMLElement>('#list-devices')!;
     try {
       const result = await app.client.devices();
       if (!active || !block.isConnected) return;
-      const typeIcon = (d: DeviceInfo): string => (d.deviceType === 'android' ? 'telefon' : d.deviceType === 'windows' ? 'monitor' : 'przegladarka');
-      block.innerHTML = `<div class="too-karta app-karta-lista"><div class="too-lista">${result.items.map((d) => `
-        <div class="too-lista__poz"><span class="too-ikona-tlo${d.deviceId === app.identity?.deviceId ? ' too-ikona-tlo--too' : ''}">${icon(typeIcon(d))}</span>
-          <div><div class="too-lista__tytul">${esc(d.name)}</div><div class="too-lista__opis">${esc(d.revokedAt ? D.revoked : t(D.recentlyActive, { time: relativeTime(d.lastSeen ?? d.createdAt) }))} · ${esc((D.levelsSmall as Record<string, string>)[d.level] ?? d.level)}</div></div>
-          <div class="too-lista__koniec">${d.deviceId === app.identity?.deviceId ? badge('too', D.taBrowser) : d.revokedAt ? badge('', D.revoked) : badge('ok', D.active)}</div></div>`).join('')}</div></div>
+      const typeIcon = (d: DeviceInfo): string => (d.deviceType === 'android' ? 'phone' : d.deviceType === 'windows' ? 'monitor' : 'browser');
+      block.innerHTML = `<div class="too-card app-card-list"><div class="too-list">${result.items.map((d) => `
+        <div class="too-list__item"><span class="too-ikona-tlo${d.deviceId === app.identity?.deviceId ? ' too-ikona-tlo--too' : ''}">${icon(typeIcon(d))}</span>
+          <div><div class="too-list__title">${esc(d.name)}</div><div class="too-list__description">${esc(d.revokedAt ? D.revoked : t(D.recentlyActive, { time: relativeTime(d.lastSeen ?? d.createdAt) }))} · ${esc((D.levelsSmall as Record<string, string>)[d.level] ?? d.level)}</div></div>
+          <div class="too-list__end">${d.deviceId === app.identity?.deviceId ? badge('too', D.taBrowser) : d.revokedAt ? badge('', D.revoked) : badge('ok', D.active)}</div></div>`).join('')}</div></div>
         <p class="app-meta">${esc(D.revocationDescription)}</p>${detailsBlock(D.revocationDetails)}`;
     } catch (error) {
       if (!active || !block.isConnected) return;
-      block.innerHTML = errorMessageFrom(error, D.loadError, 'ponow-urzadzenia');
+      block.innerHTML = errorMessageFrom(error, D.loadError, 'retry-devices');
     }
     block.setAttribute('aria-busy', 'false');
   }
@@ -141,17 +141,17 @@ export function mountSettings(app: App, root: HTMLElement, subpath = ''): () => 
     unmountChild?.();
     unmountChild = undefined;
     switch (group) {
-      case 'wyglad': renderAppearance(); break;
-      case 'autonomia': void renderAutonomy(); break;
-      case 'dostepy': unmountChild = mountAccesses(app, container); break;
-      case 'urzadzenia': void renderDevices(); break;
+      case 'appearance': renderAppearance(); break;
+      case 'autonomy': void renderAutonomy(); break;
+      case 'accesses': unmountChild = mountAccesses(app, container); break;
+      case 'devices': void renderDevices(); break;
     }
   }
 
   /** Wybór motywu: aria-checked i roving tabindex (tabIndex=0 tylko wybranej opcji). */
   function chooseTheme(theme: HTMLElement): void {
-    setChoice(theme.dataset['motyw'] as ThemeChoice);
-    for (const b of root.querySelectorAll<HTMLElement>('[data-motyw]')) {
+    setChoice(theme.dataset['theme'] as ThemeChoice);
+    for (const b of root.querySelectorAll<HTMLElement>('[data-theme]')) {
       const selected = b === theme;
       b.setAttribute('aria-checked', String(selected));
       b.tabIndex = selected ? 0 : -1;
@@ -162,7 +162,7 @@ export function mountSettings(app: App, root: HTMLElement, subpath = ''): () => 
   root.addEventListener('keydown', (z) => {
     const themeGroup = (z.target as HTMLElement).closest('[role=radiogroup]');
     if (!themeGroup) return;
-    const options = [...themeGroup.querySelectorAll<HTMLElement>('[data-motyw]')];
+    const options = [...themeGroup.querySelectorAll<HTMLElement>('[data-theme]')];
     if (options.length === 0) return;
     const current = Math.max(0, options.findIndex((o) => o === z.target || o.contains(z.target as Node)));
     const next = indexByKey(z.key, current, options.length);
@@ -175,33 +175,33 @@ export function mountSettings(app: App, root: HTMLElement, subpath = ''): () => 
 
   root.addEventListener('click', (z) => {
     const target = z.target as HTMLElement;
-    const button = target.closest<HTMLButtonElement>('[data-kategoria]');
+    const button = target.closest<HTMLButtonElement>('[data-category]');
     if (button && !button.disabled) {
-      const category = button.dataset['kategoria']!;
-      const level = Number(button.dataset['poziom']);
+      const category = button.dataset['category']!;
+      const level = Number(button.dataset['level']);
       void app.client.setAutonomy(category, level).then(() => { app.toast(U.autonomy.wasSaved); return renderAutonomy(); })
-        .catch((e) => { app.toast(titleZError(e, U.autonomy.saveError), 'blad'); void renderAutonomy(); });
+        .catch((e) => { app.toast(titleZError(e, U.autonomy.saveError), 'error'); void renderAutonomy(); });
       return;
     }
-    const theme = target.closest<HTMLElement>('[data-motyw]');
+    const theme = target.closest<HTMLElement>('[data-theme]');
     if (theme) { chooseTheme(theme); return; }
-    const action = target.closest<HTMLElement>('[data-akcja]')?.dataset['akcja'];
+    const action = target.closest<HTMLElement>('[data-action]')?.dataset['action'];
     const potw = container.querySelector<HTMLElement>('#potwierdzenie');
-    if (action === 'ruch') {
-      const el = target.closest<HTMLElement>('[data-akcja=ruch]')!;
+    if (action === 'motion') {
+      const el = target.closest<HTMLElement>('[data-action=ruch]')!;
       const next = el.getAttribute('aria-checked') !== 'true';
       el.setAttribute('aria-checked', String(next));
       setReduceMotion(next);
     }
-    if (action === 'zapomnij' && potw) potw.hidden = false;
-    if (action === 'zapomnij-nie' && potw) potw.hidden = true;
-    if (action === 'zapomnij-tak') void app.forgetDevice();
-    if (action === 'ponow-autonomia') void renderAutonomy();
-    if (action === 'ponow-urzadzenia') void renderDevices();
+    if (action === 'forget' && potw) potw.hidden = false;
+    if (action === 'forget-no' && potw) potw.hidden = true;
+    if (action === 'forget-yes') void app.forgetDevice();
+    if (action === 'retry-autonomy') void renderAutonomy();
+    if (action === 'retry-devices') void renderDevices();
   });
   root.addEventListener('input', (z) => {
     const el = z.target as HTMLInputElement;
-    if (el.id === 'rozmiar-tekstu') setTextSize(Number(el.value));
+    if (el.id === 'size-text') setTextSize(Number(el.value));
   });
 
   render();

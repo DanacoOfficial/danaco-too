@@ -11,7 +11,7 @@ import type { FormField } from './lib/executor.ts';
 
 interface Message {
   too?: 'device';
-  kind?: 'klik' | 'wypelnij' | 'czytaj';
+  kind?: 'click' | 'fill' | 'read';
   selector?: string;
   fields?: FormField[];
 }
@@ -47,9 +47,9 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, answer) => {
   if (message?.too !== 'device') return undefined;
   try {
     switch (message.kind) {
-      case 'klik': answer({ ok: true, result: click(message.selector ?? '') }); break;
-      case 'wypelnij': answer({ ok: true, result: fill(message.fields ?? []) }); break;
-      case 'czytaj': answer({ ok: true, result: read() }); break;
+      case 'click': answer({ ok: true, result: click(message.selector ?? '') }); break;
+      case 'fill': answer({ ok: true, result: fill(message.fields ?? []) }); break;
+      case 'read': answer({ ok: true, result: read() }); break;
       default: answer({ ok: false, error: 'Nieznane działanie treści.' });
     }
   } catch (e) {

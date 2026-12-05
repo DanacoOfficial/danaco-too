@@ -17,11 +17,11 @@ Jedno źródło oczekiwanych wartości dla wszystkich implementacji podpisów. L
 
 Sekcje pliku:
 
-- `zadania` — tekst podpisywanego żądania `DANACO-TOO-V1` (7 wierszy: prefiks, metoda wielkimi literami, cel z zapytaniem, SHA-256 ciała w hex, czas, nonce, `deviceId`; przy rejestracji `deviceId` = `register`).
+- `tasks` — tekst podpisywanego żądania `DANACO-TOO-V1` (7 wierszy: prefiks, metoda wielkimi literami, cel z zapytaniem, SHA-256 ciała w hex, czas, nonce, `deviceId`; przy rejestracji `deviceId` = `register`).
 - `wyzwania` — wyzwanie WebSocket `DANACO-TOO-WS-V1` (prefiks, nonce, `deviceId`).
 - `rotacje` — rotacja klucza `DANACO-TOO-KEY-V1` (prefiks, `deviceId`, nowy klucz publiczny w Base64). Interfejs klienta jej nie podpisuje, ale rdzeń ją weryfikuje.
-- `potwierdzenia` — potwierdzenie działania krytycznego `DANACO-TOO-CONFIRM-V1` (prefiks, `deviceId`, działanie, SHA-256 kanonicznego ciała bez pola `confirmation`, czas): wejście → `kanonicznyJson` → `skrotCiala` → `tekst`.
-- `podpisy` — prawdziwe podpisy Ed25519 nad powyższymi tekstami (klucz publiczny i podpis w Base64); weryfikacja musi się powieść, a po zmianie choćby jednego znaku tekstu — nie. Klucz testowy pochodzi z ziarna SHA-256 napisu zapisanego w pliku i służy wyłącznie testom. Wpisy z polem `zrodlo` wyemitował prawdziwy kod rozszerzenia przeglądarki (wektor crosscheck przeniesiony ze starszego, usuniętego duplikatu rozszerzenia).
+- `confirmations` — potwierdzenie działania krytycznego `DANACO-TOO-CONFIRM-V1` (prefiks, `deviceId`, działanie, SHA-256 kanonicznego ciała bez pola `confirmation`, czas): wejście → `canonicalJson` → `hashBody` → `text`.
+- `podpisy` — prawdziwe podpisy Ed25519 nad powyższymi tekstami (klucz publiczny i podpis w Base64); weryfikacja musi się powieść, a po zmianie choćby jednego znaku tekstu — nie. Klucz testowy pochodzi z ziarna SHA-256 napisu zapisanego w pliku i służy wyłącznie testom. Wpisy z polem `source` wyemitował prawdziwy kod rozszerzenia przeglądarki (wektor crosscheck przeniesiony ze starszego, usuniętego duplikatu rozszerzenia).
 
 ### Reguła kanonizacji ciała potwierdzenia
 

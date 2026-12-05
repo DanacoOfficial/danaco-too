@@ -45,7 +45,7 @@ class TestAuditLog(unittest.TestCase):
         before = self.s.base.sql("SELECT coalesce(max(id), 0) FROM audit_log", value=True)
         self.u.post("/api/conversations", {"title": "Tytuł rozmowy"})
         self.u.get("/api/conversations")
-        self.u.post("/api/memory", {"kind": "long_term", "text": "TAJNA-TRESC-PAMIECI"})
+        self.u.post("/api/memory", {"kind": "long_term", "text": "SECRET-CONTENT-MEMORY"})
         self.u.put("/api/autonomy/finance", {"level": 2})  # odmowa
         fresh = self.s.base.sql("SELECT * FROM audit_log WHERE id > $1 ORDER BY id", before)
         self.assertEqual([(w["action"], w["result"]) for w in fresh],
@@ -58,16 +58,16 @@ class TestAuditLog(unittest.TestCase):
         self.assertEqual([w["level"] for w in fresh], ["change", "read", "change", "change"])
 
     def test_log_contains_no_content_or_secrets(self) -> None:
-        self.u.post("/api/memory", {"kind": "long_term", "text": "TAJNA-TRESC-PAMIECI-2"})
-        conversation = self.u.post("/api/conversations", {"title": "TAJNY-TYTUL"}).json()["conversationId"]
-        self.u.post(f"/api/conversations/{conversation}/messages", {"text": "TAJNA-WIADOMOSC", "clientId": "a-1"})
+        self.u.post("/api/memory", {"kind": "long_term", "text": "SECRET-CONTENT-MEMORY-2"})
+        conversation = self.u.post("/api/conversations", {"title": "SECRET-TITLE"}).json()["conversationId"]
+        self.u.post(f"/api/conversations/{conversation}/messages", {"text": "SECRET-MESSAGE", "clientId": "a-1"})
         self.s.wait(lambda: len(self.u.get(f"/api/conversations/{conversation}/messages").json()["items"]) >= 2)
-        self.u.post("/api/agents", {"agentType": "ogolny", "task": "TAJNE-ZADANIE", "sessionId": "a"})
+        self.u.post("/api/agents", {"agentType": "ogolny", "task": "SECRET-TASK", "sessionId": "a"})
         screenshot = json.dumps(self.s.base.sql("SELECT actor, plane, action, level, params_redacted::text AS p, approval_id, result, undo_token FROM audit_log"))
-        for secret_items in ("TAJNA-TRESC", "TAJNY-TYTUL", "TAJNA-WIADOMOSC", "TAJNE-ZADANIE", "BEGIN PRIVATE", "X-Too-Signature"):
+        for secret_items in ("SECRET-CONTENT", "SECRET-TITLE", "SECRET-MESSAGE", "SECRET-TASK", "BEGIN PRIVATE", "X-Too-Signature"):
             self.assertNotIn(secret_items, screenshot)
         message_entry = self.s.base.sql("SELECT params_redacted, params_hash FROM audit_log WHERE action = 'chat.message' ORDER BY id DESC LIMIT 1", one=True)
-        self.assertEqual(message_entry["params_redacted"]["length"], len("TAJNA-WIADOMOSC"))  # tylko długość
+        self.assertEqual(message_entry["params_redacted"]["length"], len("SECRET-MESSAGE"))  # tylko długość
         self.assertEqual(len(message_entry["params_hash"]), 32)  # tylko skrót
 
     def test_hash_chain_is_valid_after_many_concurrent_writes(self) -> None:
@@ -131,23 +131,23 @@ class TestRetention(unittest.TestCase):
             sql("INSERT INTO messages (conversation_id, role, content, retention_class, created_at) VALUES ($1,'user','x',$2, now() - $3 * interval '1 day')",
                 conversation, className, days)  # fmt: skip
         memory = {}
-        for name, kind, creation_days, deleted_days in (("stara_krotkoterminowa", "short_term", 45, None), ("swieza_krotkoterminowa", "short_term", 1, None),
-                                                            ("usunieta_dawno", "long_term", 30, 9), ("usunieta_niedawno", "long_term", 30, 2),
-                                                            ("dlugoterminowa_do_przegladu", "long_term", 200, None)):  # fmt: skip
+        for name, kind, creation_days, deleted_days in (("old_shortterm", "short_term", 45, None), ("fresh_shortterm", "short_term", 1, None),
+                                                            ("removed_old", "long_term", 30, 9), ("removed_recently", "long_term", 30, 2),
+                                                            ("longterm_to_overview", "long_term", 200, None)):  # fmt: skip
             memory[name] = sql(
                 "INSERT INTO memory_items (kind, source, retention_class, content, created_at, updated_at, deleted_at)"
                 " VALUES ($1,'t','c','x', now() - $2 * interval '1 day', now() - $2 * interval '1 day',"
                 " CASE WHEN $3::int IS NULL THEN NULL ELSE now() - $3 * interval '1 day' END) RETURNING id",
                 kind, creation_days, deleted_days, value=True,
             )  # fmt: skip
-        sql("INSERT INTO request_nonces VALUES ($1, 'stary-nonce-0123456789', now() - interval '1 hour')", uuid.UUID(self.u.id))
+        sql("INSERT INTO request_nonces VALUES ($1, 'old-nonce-0123456789', now() - interval '1 hour')", uuid.UUID(self.u.id))
         sql("INSERT INTO request_nonces VALUES ($1, 'zywy-nonce-01234567890', now() + interval '1 hour')", uuid.UUID(self.u.id))
         sql("INSERT INTO pairing_codes (code_hash, expires_at) VALUES ('\\x01', now() - interval '3 days')")
         sql("INSERT INTO pairing_codes (code_hash, expires_at) VALUES ('\\x02', now() + interval '3 minutes')")
-        sql("INSERT INTO jobs (kind, state, finished_at) VALUES ('stare', 'done', now() - interval '60 days'), ('nowe', 'done', now() - interval '1 day'), ('wisi', 'queued', NULL)")
+        sql("INSERT INTO jobs (kind, state, finished_at) VALUES ('old', 'done', now() - interval '60 days'), ('new', 'done', now() - interval '1 day'), ('hangs', 'queued', NULL)")
         # odłożone przez reclaim_stale sprzed poprawki: bez finished_at, retencja liczy od run_at (ustalenie „reclaim_stale → deferred bez finished_at”)
-        sql("INSERT INTO jobs (kind, state, run_at, created_at) VALUES ('odlozone-stare', 'deferred', now() - interval '60 days', now() - interval '61 days'),"
-            " ('odlozone-swieze', 'deferred', now() - interval '1 day', now() - interval '2 days')")  # fmt: skip
+        sql("INSERT INTO jobs (kind, state, run_at, created_at) VALUES ('postponed-old', 'deferred', now() - interval '60 days', now() - interval '61 days'),"
+            " ('postponed-fresh', 'deferred', now() - interval '1 day', now() - interval '2 days')")  # fmt: skip
         # outbox: zakończone wpisy starsze niż 7 dni są usuwane, oczekujące i świeże zostają (ustalenie „outbox i conversations bez retencji”)
         sql("INSERT INTO outbox (channel, payload, send_at, expires_at, state) VALUES"
             " ('notify', '{}', now() - interval '10 days', now() - interval '10 days', 'sent'),"
@@ -156,9 +156,9 @@ class TestRetention(unittest.TestCase):
             " ('notify', '{}', now() - interval '1 day', now() + interval '1 hour', 'sent'),"
             " ('notify', '{}', now() - interval '10 days', now() + interval '1 hour', 'pending')")  # fmt: skip
         # rozmowy: pusta i stara jest usuwana; stara z kosztem w model_usage (CASCADE skasowałby historię), świeża pusta i z wiadomością zostają
-        sql("INSERT INTO conversations (device_id, title, updated_at) VALUES ($1, 'pusta-stara', now() - interval '120 days'),"
-            " ($1, 'pusta-swieza', now() - interval '1 day'), ($1, 'z-kosztem', now() - interval '120 days')", uuid.UUID(self.u.id))  # fmt: skip
-        sql("INSERT INTO model_usage (conversation_id, model_label) SELECT id, 'm' FROM conversations WHERE title = 'z-kosztem'")
+        sql("INSERT INTO conversations (device_id, title, updated_at) VALUES ($1, 'empty-old', now() - interval '120 days'),"
+            " ($1, 'empty-fresh', now() - interval '1 day'), ($1, 'from-cost', now() - interval '120 days')", uuid.UUID(self.u.id))  # fmt: skip
+        sql("INSERT INTO model_usage (conversation_id, model_label) SELECT id, 'm' FROM conversations WHERE title = 'from-cost'")
         return memory
 
     def test_retention_module_deletes_after_periods_and_keeps_fresh_data(self) -> None:
@@ -183,17 +183,17 @@ class TestRetention(unittest.TestCase):
         remaining = self.s.base.sql("SELECT retention_class, count(*) AS n FROM messages WHERE content = 'x' GROUP BY 1 ORDER BY 1")
         self.assertEqual({w["retention_class"]: w["n"] for w in remaining}, {"assistant_conversation": 1, "third_party_content": 1})
         alive = {w["id"] for w in self.s.base.sql("SELECT id FROM memory_items")}
-        self.assertNotIn(memory["stara_krotkoterminowa"], alive)
-        self.assertNotIn(memory["usunieta_dawno"], alive)
-        for name in ("swieza_krotkoterminowa", "usunieta_niedawno", "dlugoterminowa_do_przegladu"):
+        self.assertNotIn(memory["old_shortterm"], alive)
+        self.assertNotIn(memory["removed_old"], alive)
+        for name in ("fresh_shortterm", "removed_recently", "longterm_to_overview"):
             self.assertIn(memory[name], alive, name)  # pamięć długoterminowa tylko do przeglądu, nie kasowana
         self.assertEqual(self.s.base.sql("SELECT nonce FROM request_nonces WHERE nonce LIKE '%-nonce-%'")[0]["nonce"], "zywy-nonce-01234567890")
         tasks = {w["kind"] for w in self.s.base.sql("SELECT kind FROM jobs")}
-        self.assertEqual(tasks, {"nowe", "wisi", "odlozone-swieze"})
-        outbox = {(w["state"], w["wiek"]) for w in self.s.base.sql("SELECT state, extract(day FROM now() - send_at)::int AS wiek FROM outbox")}
+        self.assertEqual(tasks, {"new", "hangs", "postponed-fresh"})
+        outbox = {(w["state"], w["age"]) for w in self.s.base.sql("SELECT state, extract(day FROM now() - send_at)::int AS age FROM outbox")}
         self.assertEqual(outbox, {("sent", 1), ("pending", 10)})
         conversations = {w["title"] for w in self.s.base.sql("SELECT title FROM conversations WHERE title IS NOT NULL")}
-        self.assertEqual(conversations, {"pusta-swieza", "z-kosztem"})
+        self.assertEqual(conversations, {"empty-fresh", "from-cost"})
         self.assertEqual(self.s.base.sql("SELECT count(*) FROM model_usage WHERE model_label = 'm'", value=True), 1, "historia kosztów zostaje")
 
     def test_retention_writes_audit_entry_with_counts_and_daily_hash(self) -> None:
@@ -208,7 +208,7 @@ class TestRetention(unittest.TestCase):
         self.assertIsNone(self.s.base.sql("SELECT audit_log_verify()", value=True))
 
     def test_usage_error_and_missing_db(self) -> None:
-        self.assertEqual(run_module(self.s, "danaco_too.retention", "--zle").returncode, 2)
+        self.assertEqual(run_module(self.s, "danaco_too.retention", "--invalid").returncode, 2)
         without_db = subprocess.run(
             [sys.executable, "-m", "danaco_too.retention"], capture_output=True, text=True, timeout=60, check=False,
             env={**BASE_PROCESS_ENVIRONMENT, "PYTHONPATH": f"{ROOT / 'services/core/src'}:{ROOT / 'packages/python'}"},
@@ -249,8 +249,8 @@ class TestAdminConsole(unittest.TestCase):
         self.assertEqual(revocation.returncode, 0, revocation.stderr)
         self.assertEqual(u.get("/api/devices").status_code, 403)
         check = run_module(self.s, "danaco_too.admin", "audit-verify")
-        self.assertEqual((check.returncode, "poprawny" in check.stdout), (0, True))
-        self.assertEqual(run_module(self.s, "danaco_too.admin", "nieznane").returncode, 2)
+        self.assertEqual((check.returncode, "valid" in check.stdout), (0, True))
+        self.assertEqual(run_module(self.s, "danaco_too.admin", "unknown").returncode, 2)
         self.assertEqual(run_module(self.s, "danaco_too.admin", "revoke", str(uuid.uuid4())).returncode, 1)
 
     def test_code_does_not_reach_audit_log(self) -> None:

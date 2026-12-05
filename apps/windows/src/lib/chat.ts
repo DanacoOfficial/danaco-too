@@ -8,7 +8,7 @@ export interface MessageUi {
   id: string;
   role: 'user' | 'assistant' | 'system';
   text: string;
-  status: 'trwa' | 'complete' | 'interrupted' | 'failed';
+  status: 'ongoing' | 'complete' | 'interrupted' | 'failed';
   /** Indeksy fragmentów już dołączonych (odporność na powtórzenia po wznowieniu). */
   indexes: number[];
 }
@@ -25,7 +25,7 @@ export function fromHistory(id: string, items: MessageInfo[]): ConversationState
     id,
     messages: items.map((m) => ({
       id: m.messageId,
-      role: (m.role === 'user' || m.role === 'assistant' ? m.role : 'system') as MessageUi['rola'],
+      role: (m.role === 'user' || m.role === 'assistant' ? m.role : 'system') as MessageUi['role'],
       text: m.text,
       status: m.status === 'interrupted' || m.status === 'failed' ? m.status : 'complete',
       indexes: [],
@@ -44,7 +44,7 @@ export function applyFragment(s: ConversationState, c: ChatChunk): ConversationS
   if (c.conversationId !== s.id) return s;
   const id = streamId(c.conversationId);
   const list = [...s.messages];
-  let i = list.findIndex((w) => w.id === id && w.status === 'trwa');
+  let i = list.findIndex((w) => w.id === id && w.status === 'ongoing');
   if (i < 0) {
     list.push({ id, role: 'assistant', text: '', status: 'trwa', indexes: [] });
     i = list.length - 1;
@@ -58,11 +58,11 @@ export function applyFragment(s: ConversationState, c: ChatChunk): ConversationS
 export function applyEnd(s: ConversationState, e: ChatEnd): ConversationState {
   if (e.conversationId !== s.id) return s;
   const id = streamId(e.conversationId);
-  const n = s.messages.findIndex((w) => w.id === id && w.status === 'trwa');
+  const n = s.messages.findIndex((w) => w.id === id && w.status === 'ongoing');
   if (n < 0) return s;
   const list = [...s.messages];
   list[n] = { ...list[n]!, id: `${id}:${n}`, status: e.reason };
   return { ...s, messages: list };
 }
 
-export const answerOngoing = (s: ConversationState): boolean => s.messages.some((w) => w.status === 'trwa');
+export const answerOngoing = (s: ConversationState): boolean => s.messages.some((w) => w.status === 'ongoing');

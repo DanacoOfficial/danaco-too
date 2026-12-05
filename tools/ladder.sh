@@ -113,7 +113,7 @@ else
 fi
 
 if [ -n "$PY" ] && [ -x "$PY" ]; then
-  "$PY" - << 'KONIEC' || error "składnia Pythona"
+  "$PY" - << 'END' || error "składnia Pythona"
 import pathlib
 import sys
 
@@ -127,7 +127,7 @@ for directory in katalogi:
         liczba += 1
 print(f"   sprawdzono plików .py: {liczba}")
 sys.exit(0)
-KONIEC
+END
   ok "Python (compile)"
 else
   blad "brak interpretera Pythona (ustaw PYTHON albo zainstaluj python3)"
@@ -225,7 +225,7 @@ fi
 # --- 7–12. Bramka wydania (tylko release) ------------------------------
 if [ "$MODE" = release ]; then
   SHA="$(git rev-parse --short=12 HEAD 2> /dev/null || echo bez-gita)"
-  [ -z "$(git status --porcelain 2> /dev/null)" ] || SHA="$SHA-zmiany"
+  [ -z "$(git status --porcelain 2> /dev/null)" ] || SHA="$SHA-changes"
   RELEASE_RESULT="$ROOT/artifacts/test-runs/release"
   mkdir -p "$RELEASE_RESULT"
   # Wymagania wydania: klaster próbny i zależności rdzenia (tylko danaco-nexus) — ich brak to błąd, nie pominięcie.
@@ -248,10 +248,10 @@ if [ "$MODE" = release ]; then
 
   pokaz "8. bezpieczeństwo: SEC01–SEC13 na klastrze próbnym"
   krok_logowany bezpieczenstwo-testy bash tools/test-cluster.sh "$PY" -m pytest -q -p no:cacheprovider \
-    --junitxml="$RELEASE_RESULT/$SHA-bezpieczenstwo.xml" tests/security || error "testy bezpieczeństwa (tests/security)"
+    --junitxml="$RELEASE_RESULT/$SHA-security.xml" tests/security || error "testy bezpieczeństwa (tests/security)"
   ok "testy: tests/security (SEC01–SEC08, SEC10, SEC12 + manifesty)"
   # PIPESTATUS w krok_logowany przekazuje kod skryptu; „ok” dla skanów tylko przy kodzie 0 (błąd skanera = błąd kroku)
-  krok_logowany bezpieczenstwo-skany bash tests/security/scans.sh "$RELEASE_RESULT/$SHA-skany" || error "skany zależności i kodu (tests/security/scans.sh)"
+  krok_logowany bezpieczenstwo-skany bash tests/security/scans.sh "$RELEASE_RESULT/$SHA-scans" || error "skany zależności i kodu (tests/security/scans.sh)"
   ok "SEC11: skany zależności i kodu, sekrety w historii"
   if [ -n "${DANACO_TOO_STAGING_URL:-}" ]; then
     krok_logowany staging bash tests/security/api_staging.sh "$DANACO_TOO_STAGING_URL" "$RELEASE_RESULT/$SHA-staging" \
@@ -273,7 +273,7 @@ if [ "$MODE" = release ]; then
 
   pokaz "10. wydajność rdzenia (kolejka offline, pamięć rdzenia, TTFB API)"
   krok_logowany wydajnosc bash tools/test-cluster.sh "$PY" tests/performance/core_benchmark.py \
-    --wyniki "$RELEASE_RESULT/$SHA-wydajnosc" || error "wydajność rdzenia (tests/performance/core_benchmark.py)"
+    --wyniki "$RELEASE_RESULT/$SHA-performance" || error "wydajność rdzenia (tests/performance/core_benchmark.py)"
   ok "wydajność rdzenia: cele z targets.json spełnione"
 
   pokaz "11. zestawy platform (emulator Androida, maszyna windows, rozszerzenie)"
@@ -297,20 +297,20 @@ if [ "$MODE" = release ]; then
     # Zestaw Playwright rozszerzenia (apps/extension/tests/e2e) na atrapie rdzenia; wynik junit — każde pominięcie to błąd (ustalenie „E2E platform przechodzą pozornie (brak adaptera)”),
     # bo pominięty test rozszerzenia oznacza, że przepływ nie został sprawdzony.
     command -v pnpm > /dev/null 2>&1 || error "release z LADDER_EXTENSION=1 wymaga pnpm"
-    JUNIT_EXTENSION="$RELEASE_RESULT/$SHA-rozszerzenie.xml"
+    JUNIT_EXTENSION="$RELEASE_RESULT/$SHA-extension.xml"
     rm -f "$JUNIT_EXTENSION"
     krok_logowany rozszerzenie bash -c 'pnpm --dir apps/extension install --frozen-lockfile \
       && pnpm --dir apps/extension run build:e2e \
       && PLAYWRIGHT_JUNIT_OUTPUT_FILE="$1" pnpm --dir apps/extension run e2e --reporter=list,junit' _ "$JUNIT_EXTENSION" \
       || error "zestaw rozszerzenia (pnpm --dir apps/extension run build:e2e && run e2e)"
     [ -s "$JUNIT_EXTENSION" ] || error "brak wyniku junit zestawu rozszerzenia: $JUNIT_EXTENSION"
-    SKIPPED="$("$PY" - "$JUNIT_EXTENSION" << 'KONIEC'
+    SKIPPED="$("$PY" - "$JUNIT_EXTENSION" << 'END'
 import sys
 import xml.etree.ElementTree as ET
 
 korzen = ET.parse(sys.argv[1]).getroot()
 print(sum(1 for _ in korzen.iter("skipped")))
-KONIEC
+END
 )" || error "nie udało się odczytać wyniku junit: $JUNIT_EXTENSION"
     [ "$SKIPPED" = 0 ] || error "zestaw rozszerzenia: pominięte testy ($SKIPPED) w $JUNIT_EXTENSION"
     ok "rozszerzenie: przepływy E2E (Playwright, 0 pominiętych)"

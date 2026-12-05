@@ -26,13 +26,13 @@ def gate(scenario: str, **configuration) -> CodeCliModelGate:
     return CodeCliModelGate(load_config(variables), command=[sys.executable, str(MODEL_MOCK), "--name", scenario])
 
 
-async def collect(gate_: CodeCliModelGate, prompt: str = "pytanie") -> list:
+async def collect(gate_: CodeCliModelGate, prompt: str = "question") -> list:
     return [z async for z in gate_.run(conversation_id="c1", prompt=prompt, resume_session=None)]
 
 
 class TestModelGate(unittest.IsolatedAsyncioTestCase):
     async def test_stream_greeting_init_fragments_result(self) -> None:
-        events = await collect(gate("powitanie"))
+        events = await collect(gate("welcome"))
         kinds = [z.kind for z in events]
         self.assertEqual(kinds[0], "init")
         self.assertEqual(events[0].data["tools"], [])  # dowód z decyzji „Ścieżka dostępu do modelu”: pusta lista narzędzi
@@ -44,7 +44,7 @@ class TestModelGate(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(events[-1].data["is_error"])
 
     async def test_cost_and_cache_from_result_event(self) -> None:
-        result = (await collect(gate("strumien_dlugi")))[-1]
+        result = (await collect(gate("stream_long")))[-1]
         self.assertAlmostEqual(result.data["cost_usd"], 0.0123)
         self.assertEqual((result.data["cache_read_tokens"], result.data["cache_write_tokens"]), (5, 3))
 
@@ -57,19 +57,19 @@ class TestModelGate(unittest.IsolatedAsyncioTestCase):
 
     async def test_available_tools_abort_session(self) -> None:
         with self.assertRaises(ModelPolicyError):
-            await collect(gate("narzedzia_dostepne"))
+            await collect(gate("tools_available"))
 
     async def test_missing_result_is_model_unavailability(self) -> None:
         with self.assertRaises(ModelUnavailable):
-            await collect(gate("bez_wyniku"))
+            await collect(gate("without_result"))
 
     async def test_timeout_kills_process(self) -> None:
         with self.assertRaises(ModelUnavailable) as context:
-            await collect(gate("zawieszony", model_timeout_s=0.5))
-        self.assertIn("czas", str(context.exception))
+            await collect(gate("suspended", model_timeout_s=0.5))
+        self.assertIn("time", str(context.exception))
 
     async def test_model_error_passes_as_result_with_flag(self) -> None:
-        result = (await collect(gate("blad_modelu")))[-1]
+        result = (await collect(gate("error_model")))[-1]
         self.assertEqual(result.kind, "result")
         self.assertTrue(result.data["is_error"])
 
@@ -80,9 +80,9 @@ class TestModelGate(unittest.IsolatedAsyncioTestCase):
 
     async def test_prompt_goes_to_input_not_arguments(self) -> None:
         """Mock ignoruje wejście, ale polecenie nie może zawierać promptu (treść w wierszu poleceń widać w ps)."""
-        b = gate("powitanie")
-        self.assertNotIn("TAJNY-PROMPT", " ".join(b.command))
-        await collect(b, prompt="TAJNY-PROMPT")
+        b = gate("welcome")
+        self.assertNotIn("SECRET-PROMPT", " ".join(b.command))
+        await collect(b, prompt="SECRET-PROMPT")
 
 
 def gate_with_line(length: int) -> CodeCliModelGate:
@@ -109,7 +109,7 @@ class TestLongLine(unittest.IsolatedAsyncioTestCase):
     async def test_line_above_limit_is_model_unavailability(self) -> None:
         with self.assertRaises(ModelUnavailable) as context:
             await collect(gate_with_line(LINE_LIMIT_B + 1024))
-        self.assertIn("rozmiar", str(context.exception))
+        self.assertIn("size", str(context.exception))
 
 
 def gate_with_tool() -> CodeCliModelGate:

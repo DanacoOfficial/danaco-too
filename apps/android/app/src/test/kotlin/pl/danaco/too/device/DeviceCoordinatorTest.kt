@@ -66,7 +66,7 @@ class DeviceCoordinatorTest {
         fun types() = repo.sentEnvelopes.map { it.type }
     }
 
-    private fun sendCommand(level: Int, category: String = "osobiste") = CoreEvent.Typed(
+    private fun sendCommand(level: Int, category: String = "personal") = CoreEvent.Typed(
         "e1",
         DeviceEvents.SMS_SEND,
         kotlinx.serialization.json.Json.parseToJsonElement(

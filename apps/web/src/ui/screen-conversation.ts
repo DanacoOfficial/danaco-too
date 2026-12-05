@@ -40,7 +40,7 @@ export const newThreadState = (): ThreadState => ({ entries: new Map(), order: [
  */
 export function syncBubbles(wat: ThreadContainer, bubbles: Bubble[], state: ThreadState, create: (html: string) => BubbleNode, emptyHtml: string): BubbleNode[] {
   const last = bubbles[bubbles.length - 1];
-  wat.setAttribute('aria-busy', String(last?.role === 'assistant' && last.state === 'strumien'));
+  wat.setAttribute('aria-busy', String(last?.role === 'assistant' && last.state === 'stream'));
   if (bubbles.length === 0) {
     if (!state.empty) wat.replaceChildren(create(emptyHtml));
     state.entries.clear();
@@ -63,7 +63,7 @@ export function syncBubbles(wat: ThreadContainer, bubbles: Bubble[], state: Thre
       state.entries.set(d.id, { node, html, skeleton });
       fresh.push(node);
     } else if (entry.html !== html) {
-      const slot = d.role === 'assistant' && entry.skeleton === skeleton ? entry.node.querySelector('.app-tekst-odpowiedzi') : null;
+      const slot = d.role === 'assistant' && entry.skeleton === skeleton ? entry.node.querySelector('.app-text-answers') : null;
       if (slot) {
         slot.textContent = answerContent(d);
       } else {
@@ -88,31 +88,31 @@ function createNode(html: string): BubbleNode {
 function bubbleHtml(d: Bubble): string {
   if (d.role === 'user') {
     let status = '';
-    if (d.state === 'wysylanie') status = `<span>${esc(T.sending)}</span>`;
-    if (d.state === 'blad') status = `<span>${esc(T.unsent)}</span><button type="button" class="too-btn too-btn--cichy too-btn--maly app-ponow" data-ponow="${esc(d.id)}">${esc(T.sendAgain)}</button>`;
-    return `<div class="too-wiad too-wiad--uz" data-dymek="${esc(d.id)}"><div class="too-wiad__dymek">${esc(d.text)}<div class="too-wiad__meta">${esc(d.time)}${status}</div></div></div>`;
+    if (d.state === 'sending') status = `<span>${esc(T.sending)}</span>`;
+    if (d.state === 'error') status = `<span>${esc(T.unsent)}</span><button type="button" class="too-btn too-btn--quiet too-btn--small app-retry" data-ponow="${esc(d.id)}">${esc(T.sendAgain)}</button>`;
+    return `<div class="too-message too-message--user" data-dymek="${esc(d.id)}"><div class="too-message__bubble">${esc(d.text)}<div class="too-message__meta">${esc(d.time)}${status}</div></div></div>`;
   }
-  const ongoing = d.state === 'strumien';
+  const ongoing = d.state === 'stream';
   let attention = '';
   if (d.state === 'interrupted') attention = `<span>${esc(T.interrupted)}</span>`;
-  if (d.state === 'failed') attention = `<span class="app-blad-tekst">${icon('uwaga', true)} ${esc(T.interruptedByError)}</span>`;
+  if (d.state === 'failed') attention = `<span class="app-error-text">${icon('warning', true)} ${esc(T.interruptedByError)}</span>`;
   const content = answerContent(d);
-  return `<div class="too-wiad too-wiad--as" data-dymek="${esc(d.id)}"><span class="too-awatar"><img src="/logo/too-symbol.svg" alt=""></span><div class="too-wiad__dymek"><span class="app-tekst-odpowiedzi${ongoing ? ' too-kursor' : ''}">${esc(content)}</span><div class="too-wiad__meta"><span>${esc(ongoing ? T.typing : d.time)}</span>${attention}</div></div></div>`;
+  return `<div class="too-message too-message--assistant" data-dymek="${esc(d.id)}"><span class="too-avatar"><img src="/logo/too-symbol.svg" alt=""></span><div class="too-message__bubble"><span class="app-tekst-odpowiedzi${ongoing ? ' too-kursor' : ''}">${esc(content)}</span><div class="too-message__meta"><span>${esc(ongoing ? T.typing : d.time)}</span>${attention}</div></div></div>`;
 }
 
 export function mountConversation(app: App, root: HTMLElement): () => void {
   const last = app.recentConversations.find((r) => r.conversationId === app.conversation.conversationId);
   root.innerHTML = `
-    <section class="app-rozmowa" aria-label="${esc(T.aria)}">
-      <div class="app-rozmowa__glowa"><div><h2 id="tytul-rozmowy">${esc(last?.title || T.fresh)}</h2><p id="opis-rozmowy"></p></div>
-        <div class="app-rozmowa__akcje"><button class="too-btn too-btn--cichy too-btn--ikona too-btn--maly" type="button" data-akcja="nowa" aria-label="${esc(T.fresh)}" title="${esc(T.fresh)}">${icon('plus', true)}</button></div></div>
-      <div id="ostrzezenie"></div>
-      <div class="app-watek too-watek" role="log" aria-live="polite" aria-label="${esc(T.aria)}" id="wat" tabindex="0"></div>
-      <div class="app-kompozytor">
-        <div class="app-podpowiedzi">${HINTS.map((p) => `<button class="too-chip" type="button" data-podpowiedz="${esc(p)}">${esc(p)}</button>`).join('')}</div>
-        <form class="too-kompozytor" id="formularz" autocomplete="off">
-          <input id="pole" aria-label="${esc(T.fieldAria)}" placeholder="${esc(T.fieldHint)}" autocomplete="off" enterkeyhint="send">
-          <button class="too-mikrofon" type="submit" aria-label="${esc(T.send)}" id="wyslij">${icon('wyslij')}</button>
+    <section class="app-conversation" aria-label="${esc(T.aria)}">
+      <div class="app-conversation__head"><div><h2 id="title-conversations">${esc(last?.title || T.fresh)}</h2><p id="description-conversations"></p></div>
+        <div class="app-conversation__actions"><button class="too-btn too-btn--quiet too-btn--icon too-btn--small" type="button" data-akcja="new" aria-label="${esc(T.fresh)}" title="${esc(T.fresh)}">${icon('plus', true)}</button></div></div>
+      <div id="warning"></div>
+      <div class="app-thread too-thread" role="log" aria-live="polite" aria-label="${esc(T.aria)}" id="wat" tabindex="0"></div>
+      <div class="app-composer">
+        <div class="app-hints">${HINTS.map((p) => `<button class="too-chip" type="button" data-podpowiedz="${esc(p)}">${esc(p)}</button>`).join('')}</div>
+        <form class="too-composer" id="form" autocomplete="off">
+          <input id="field" aria-label="${esc(T.fieldAria)}" placeholder="${esc(T.fieldHint)}" autocomplete="off" enterkeyhint="send">
+          <button class="too-microphone" type="submit" aria-label="${esc(T.send)}" id="send">${icon('send')}</button>
         </form>
       </div>
     </section>`;
@@ -120,12 +120,12 @@ export function mountConversation(app: App, root: HTMLElement): () => void {
   const field = root.querySelector<HTMLInputElement>('#pole')!;
   const form = root.querySelector<HTMLFormElement>('#formularz')!;
   const warning = root.querySelector<HTMLElement>('#ostrzezenie')!;
-  const description = root.querySelector<HTMLElement>('#opis-rozmowy')!;
-  const title = root.querySelector<HTMLElement>('#tytul-rozmowy')!;
+  const description = root.querySelector<HTMLElement>('#description-conversations')!;
+  const title = root.querySelector<HTMLElement>('#title-conversations')!;
 
   function renderState(): void {
     warning.innerHTML = app.connection === 'offline'
-      ? `<div class="app-ostrzezenie"><div class="too-komunikat too-komunikat--blad" role="alert">${icon('chmura-wyl')}<div><div class="too-komunikat__tytul">${esc(T.offline.title)}</div><div class="too-komunikat__opis">${esc(T.offline.description)}</div></div></div></div>`
+      ? `<div class="app-warning"><div class="too-message too-message--error" role="alert">${icon('cloud-off')}<div><div class="too-message__title">${esc(T.offline.title)}</div><div class="too-message__description">${esc(T.offline.description)}</div></div></div></div>`
       : '';
     const current = app.recentConversations.find((r) => r.conversationId === app.conversation.conversationId);
     title.textContent = current?.title || (app.conversation.conversationId ? T.titleDefault : T.fresh);
@@ -134,7 +134,7 @@ export function mountConversation(app: App, root: HTMLElement): () => void {
   }
 
   const threadState = newThreadState();
-  const EMPTY = `<div class="app-pusty">${icon('rozmowa')}<h3>${esc(T.emptyTitle)}</h3><p>${esc(T.emptyDescription)}</p></div>`;
+  const EMPTY = `<div class="app-empty">${icon('conversation')}<h3>${esc(T.emptyTitle)}</h3><p>${esc(T.emptyDescription)}</p></div>`;
 
   function renderBubbles(): void {
     const at = wat.scrollHeight - wat.scrollTop - wat.clientHeight < 80;
@@ -165,11 +165,11 @@ export function mountConversation(app: App, root: HTMLElement): () => void {
   });
   root.addEventListener('click', (z) => {
     const target = z.target as HTMLElement;
-    const retry = target.closest<HTMLElement>('[data-ponow]');
-    if (retry) { void app.retryMessage(retry.dataset['ponow']!); return; }
-    const hint = target.closest<HTMLElement>('[data-podpowiedz]');
-    if (hint) { field.value = hint.dataset['podpowiedz']!; field.focus(); return; }
-    if (target.closest('[data-akcja=nowa]')) { app.newConversation(); field.focus(); }
+    const retry = target.closest<HTMLElement>('[data-retry]');
+    if (retry) { void app.retryMessage(retry.dataset['retry']!); return; }
+    const hint = target.closest<HTMLElement>('[data-hint]');
+    if (hint) { field.value = hint.dataset['hint']!; field.focus(); return; }
+    if (target.closest('[data-action=new]')) { app.newConversation(); field.focus(); }
   });
   field.focus();
   return () => { listEnvelopes(); listChanges(); };
@@ -186,21 +186,21 @@ export function mountNowPanel(app: App, panel: HTMLElement): () => void {
     const m = app.snapshot;
     const working = orders.filter((z) => z.state === 'running' || z.state === 'awaiting_decision').slice(0, 4);
     const agents = working.length === 0
-      ? `<div class="too-lista__opis" style="padding:8px 2px">${esc(P.noAgents)}</div>`
-      : working.map((z) => `<div class="too-lista__poz"><span class="too-ikona-tlo${z.state === 'running' ? ' too-ikona-tlo--too' : ''}" style="width:30px;height:30px">${icon('agent', true)}</span><div style="flex:1;min-width:0"><div class="too-lista__tytul app-ucinaj">${esc(z.title || z.id)}</div><div class="too-lista__opis">${esc(z.role || '')}</div></div>${z.state === 'awaiting_decision' ? badge('decyzja', P.waits) : badge('too', P.working)}</div>`).join('');
+      ? `<div class="too-list__description" style="padding:8px 2px">${esc(P.noAgents)}</div>`
+      : working.map((z) => `<div class="too-list__item"><span class="too-ikona-tlo${z.state === 'running' ? ' too-ikona-tlo--too' : ''}" style="width:30px;height:30px">${icon('agent', true)}</span><div style="flex:1;min-width:0"><div class="too-list__title app-truncate">${esc(z.title || z.id)}</div><div class="too-list__description">${esc(z.role || '')}</div></div>${z.state === 'awaiting_decision' ? badge('decyzja', P.waits) : badge('too', P.working)}</div>`).join('');
     const decision = m && m.pendingDecisions > 0
-      ? `<div class="too-decyzja"><div class="too-nadtytul" style="color:var(--too-decyzja-tekst)">${esc(P.decision)}</div><div class="too-decyzja__tytul" style="margin:4px 0 10px">${esc(app.firstDecision?.title ?? t(P.pending, { n: m.pendingDecisions }))}</div><button class="too-btn too-btn--decyzja too-btn--maly" type="button" data-akcja="decyzje">${esc(P.isOpen)}</button></div>`
+      ? `<div class="too-decision"><div class="too-eyebrow" style="color:var(--too-decision-text)">${esc(P.decision)}</div><div class="too-decision__title" style="margin:4px 0 10px">${esc(app.firstDecision?.title ?? t(P.pending, { n: m.pendingDecisions }))}</div><button class="too-btn too-btn--decision too-btn--small" type="button" data-akcja="decisions">${esc(P.isOpen)}</button></div>`
       : '';
     panel.innerHTML = `
-      <h3 class="app-panel__tytul">${icon('too', true)}${esc(P.title)}</h3>
-      <div class="app-mini too-sekwencja"><div class="too-nadtytul">${esc(P.agents)}</div><div class="too-lista">${agents}</div></div>
-      <div class="app-mini"><div class="too-nadtytul" style="margin-bottom:6px">${esc(P.server)}</div><div class="too-lista">
-        <div class="too-lista__poz">${icon('serwer', true)}<span class="too-lista__tytul">${esc(P.connection)}</span><div class="too-lista__koniec">${app.connection === 'ok' ? badge('ok', P.active) : app.connection === 'laczenie' ? badge('akcent', P.connecting) : badge('blad', P.disconnected)}</div></div>
-        <div class="too-lista__poz"><span class="too-lista__tytul">${esc(P.version)}</span><div class="too-lista__koniec too-num">${esc(app.coreVersion || '–')}</div></div>
-        <div class="too-lista__poz"><span class="too-lista__tytul">${esc(P.conversations)}</span><div class="too-lista__koniec too-num">${m ? m.conversations : '–'}</div></div></div></div>
+      <h3 class="app-panel__title">${icon('too', true)}${esc(P.title)}</h3>
+      <div class="app-mini too-sequence"><div class="too-eyebrow">${esc(P.agents)}</div><div class="too-list">${agents}</div></div>
+      <div class="app-mini"><div class="too-eyebrow" style="margin-bottom:6px">${esc(P.server)}</div><div class="too-list">
+        <div class="too-list__item">${icon('server', true)}<span class="too-list__title">${esc(P.connection)}</span><div class="too-list__end">${app.connection === 'ok' ? badge('ok', P.active) : app.connection === 'connecting' ? badge('accent', P.connecting) : badge('error', P.disconnected)}</div></div>
+        <div class="too-list__item"><span class="too-list__title">${esc(P.version)}</span><div class="too-list__end too-num">${esc(app.coreVersion || '–')}</div></div>
+        <div class="too-list__item"><span class="too-list__title">${esc(P.conversations)}</span><div class="too-list__end too-num">${m ? m.conversations : '–'}</div></div></div></div>
       ${decision}`;
-    panel.querySelector('[data-akcja=decyzje]')?.addEventListener('click', () => app.go('decyzje'));
-    const tab = panel.querySelector('.too-decyzja');
+    panel.querySelector('[data-action=decisions]')?.addEventListener('click', () => app.go('decisions'));
+    const tab = panel.querySelector('.too-decision');
     if (tab && !hadDecision) cardAppearance(tab); // karta decyzji: sprężyste pojawienie tylko przy pierwszym pokazaniu
     hadDecision = tab !== null;
   }

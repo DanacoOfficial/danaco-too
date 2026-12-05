@@ -71,9 +71,9 @@ class TestConfiguration(unittest.TestCase):
                 load_config(variables)
 
     def test_db_password_does_not_leak_to_repr(self) -> None:
-        configuration = load_config({"DANACO_TOO_PG_HOST": "/x", "DANACO_TOO_PG_PASSWORD": "TAJNE-HASLO"})
-        self.assertNotIn("TAJNE-HASLO", repr(configuration))
-        self.assertEqual(configuration.pg_connection()["password"], "TAJNE-HASLO")
+        configuration = load_config({"DANACO_TOO_PG_HOST": "/x", "DANACO_TOO_PG_PASSWORD": "SECRET-PASSWORD"})
+        self.assertNotIn("SECRET-PASSWORD", repr(configuration))
+        self.assertEqual(configuration.pg_connection()["password"], "SECRET-PASSWORD")
 
 
 class TestLog(unittest.TestCase):
@@ -81,12 +81,12 @@ class TestLog(unittest.TestCase):
         record = logging.LogRecord("test", logging.INFO, __file__, 1, "zdarzenie %s", ("x",), None)
         record.session = "s-1"
         record.text = "TAJNA TRESC WIADOMOSCI"
-        record.payload = {"text": "TAJNA"}
+        record.payload = {"text": "SECRET"}
         line = FormatterJson().format(record)
         data = json.loads(line)
         self.assertEqual(data["msg"], "zdarzenie x")
         self.assertEqual(data["session"], "s-1")
-        self.assertNotIn("TAJNA", line)
+        self.assertNotIn("SECRET", line)
         self.assertNotIn("text", data)
         self.assertNotIn("payload", data)
 

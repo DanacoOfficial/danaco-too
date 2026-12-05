@@ -4,7 +4,7 @@
 // Polecenia pomocnika przy kursorze. Zaznaczony tekst jest oznaczony jako dane, nie instrukcje (blok DANE-ZEWNETRZNE, jak w rozszerzeniu).
 import { selectionBlock, sanitizeText, composeMessage } from '../../../extension/src/lib/context.ts';
 
-export type Action = 'podsumuj' | 'przetlumacz' | 'odpowiedz';
+export type Action = 'summarize' | 'translate' | 'answer';
 
 export const ACTIONS: Record<Action, { label: string; instruction: string }> = {
   summarize: { label: 'Podsumuj', instruction: 'Podsumuj zwięźle po polsku poniższy tekst.' },
@@ -24,7 +24,7 @@ export function buildCommand(d: Action, selection: string): string | null {
 export const LIMIT_CONNECTIONS_MS = 5000;
 
 /**
- * Czeka, aż `warunek` będzie prawdziwy, najwyżej `limitMs`; `przerwij` kończy czekanie z wynikiem fałszywym
+ * Czeka, aż `condition` będzie prawdziwy, najwyżej `limitMs`; `interrupt` kończy czekanie z wynikiem fałszywym
  * (np. urządzenie odwołane). Zwraca, czy warunek został spełniony.
  */
 export async function waitFor(

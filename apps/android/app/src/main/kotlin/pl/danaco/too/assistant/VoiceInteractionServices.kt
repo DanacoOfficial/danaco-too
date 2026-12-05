@@ -53,7 +53,7 @@ class TooSession(context: Context) : VoiceInteractionSession(context) {
     }
 
     companion object {
-        const val SOURCE_SESSION = "sesja-asystenta"
+        const val SOURCE_SESSION = "session-assistant"
     }
 }
 

@@ -5,10 +5,10 @@
 // stroną panelu (panel.html?okno=1). Położenie i rozmiar okna są zapamiętywane w chrome.storage.local i przywracane
 // przy kolejnym odłączeniu — także na innym monitorze (współrzędne ekranu wirtualnego).
 
-export const POSITION_KEY = 'too-okno-polozenie';
+export const POSITION_KEY = 'too-window-location';
 /** Identyfikator otwartego okna (storage.session — znika z sesją przeglądarki). */
-export const WINDOW_KEY = 'too-okno-id';
-export const WINDOW_PARAM = 'okno';
+export const WINDOW_KEY = 'too-window-id';
+export const WINDOW_PARAM = 'window';
 
 export interface Location {
   left: number;

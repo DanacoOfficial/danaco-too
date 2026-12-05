@@ -20,7 +20,7 @@ class DeviceInterfacesTest {
     fun keyStubSignsAndSignatureVerifiesWithPublicKey() = runTest {
         val store: DeviceKeyStore = FakeDeviceKeyStore()
         assertFalse(store.hasKey())
-        val info = store.createKey("wyzwanie".toByteArray())
+        val info = store.createKey("challenge".toByteArray())
         assertTrue(store.hasKey())
         assertEquals(KeySecurityLevel.SOFTWARE, info.securityLevel)
 
@@ -55,7 +55,7 @@ class DeviceInterfacesTest {
     fun voiceDefaultsToUnavailableAndStubsWork() = runTest {
         assertFalse(UnavailableVoiceInput.isAvailable)
         assertEquals(VoiceResult.Unavailable, UnavailableVoiceInput.listenOnce())
-        assertEquals("tekst", assertIs<VoiceResult.Transcript>(FakeVoiceInput("tekst").listenOnce()).text)
+        assertEquals("text", assertIs<VoiceResult.Transcript>(FakeVoiceInput("text").listenOnce()).text)
 
         assertFalse(UnavailableSmsGateway.canSend)
         assertEquals(SmsSendResult.Unavailable, UnavailableSmsGateway.send("+48500100200", "x"))

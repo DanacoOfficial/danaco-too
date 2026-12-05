@@ -68,18 +68,18 @@ class AssistantDeviceTest {
         }
 
         ctx.startActivity(AssistantActivity.intent(ctx, "test", listener = false))
-        assertNotNull(device.wait(Until.findObject(By.res("panel_asystenta")), 10_000), "panel asystenta")
-        assertNotNull(device.findObject(By.res("asystent_mow")))
-        assertNotNull(device.findObject(By.text(Texts.t("asystent.otworzAplikacje"))))
-        device.findObject(By.res("asystent_zamknij")).click()
-        assertTrue(device.wait(Until.gone(By.res("panel_asystenta")), 5_000))
+        assertNotNull(device.wait(Until.findObject(By.res("panel_assistant")), 10_000), "panel asystenta")
+        assertNotNull(device.findObject(By.res("assistant_speak")))
+        assertNotNull(device.findObject(By.text(Texts.t("asystent.openApp"))))
+        device.findObject(By.res("assistant_close")).click()
+        assertTrue(device.wait(Until.gone(By.res("panel_assistant")), 5_000))
     }
 
     @Test
     fun texts_from_contracts_are_in_apk() {
         assertTrue(Texts.ma("asystent.mow"))
         assertEquals("Mów", Texts.t("asystent.mow"))
-        assertTrue(Texts.t("ustawienia.nakladka.zgoda").startsWith("Wyświetlanie nad innymi"))
+        assertTrue(Texts.t("settings.overlay.consent").startsWith("Wyświetlanie nad innymi"))
     }
 
     @Test
@@ -89,14 +89,14 @@ class AssistantDeviceTest {
         container.assistant.change { it.copy(overlay = true, page = Page.RIGHT, location = 40, visibility = 90) }
         CoreConnectionService.sync(ctx, true, CoreConnectionService.ACTION_OVERLAY)
         device.pressHome()
-        val handle = device.wait(Until.findObject(By.res("nakladka_uchwyt")), 10_000)
+        val handle = device.wait(Until.findObject(By.res("overlay_handle")), 10_000)
         assertNotNull(handle, "uchwyt przy krawędzi")
         val b = handle.visibleBounds
         assertTrue(b.right >= device.displayWidth - 2, "uchwyt przy prawej krawędzi: $b")
         device.swipe(b.centerX(), b.centerY(), b.centerX() - 300, b.centerY(), 30)
-        assertNotNull(device.wait(Until.findObject(By.res("nakladka_panel")), 5_000), "panel wysunięty")
-        assertNotNull(device.findObject(By.res("nakladka_rozmowa")))
-        device.findObject(By.res("nakladka_zwin")).click()
-        assertNotNull(device.wait(Until.findObject(By.res("nakladka_uchwyt")), 5_000), "panel zwinięty do uchwytu")
+        assertNotNull(device.wait(Until.findObject(By.res("overlay_panel")), 5_000), "panel wysunięty")
+        assertNotNull(device.findObject(By.res("overlay_conversation")))
+        device.findObject(By.res("overlay_collapse")).click()
+        assertNotNull(device.wait(Until.findObject(By.res("overlay_handle")), 5_000), "panel zwinięty do uchwytu")
     }
 }

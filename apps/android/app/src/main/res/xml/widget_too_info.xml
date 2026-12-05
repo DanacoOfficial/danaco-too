@@ -3,7 +3,7 @@
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:description="@string/widget_opis"
+    android:description="@string/widget_description"
     android:initialLayout="@layout/widget_too"
     android:previewLayout="@layout/widget_too"
     android:minWidth="250dp"

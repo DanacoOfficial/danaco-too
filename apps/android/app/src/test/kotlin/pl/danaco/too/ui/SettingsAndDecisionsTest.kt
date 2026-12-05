@@ -79,7 +79,7 @@ class SettingsAndDecisionsTest {
     fun badAddressIsNotSaved() {
         val store = InMemorySettingsStore()
         val vm = SettingsViewModel(store)
-        vm.onUrlChange("to-nie-adres")
+        vm.onUrlChange("to-no-address")
         vm.saveUrl()
         assertTrue(vm.state.value.urlInvalid)
         assertEquals(AppSettings.DEFAULT_CORE_URL, store.settings.value.coreUrl)
@@ -116,7 +116,7 @@ class SettingsAndDecisionsTest {
             {"decisions":[
               {"id":"d1","title":"Wybór bazy","summary":"Dwie opcje.","state":"awaiting_decision",
                "options":[{"label":"Jedna baza","note":"0 zł"},{"label":"Osobny magazyn"}]},
-              {"id":"d2","title":"Wydanie","nieznane":1}
+              {"id":"d2","title":"Wydanie","unknown":1}
             ]}
         """.trimIndent()
         val list = DecisionExport.parse(text).getOrThrow()

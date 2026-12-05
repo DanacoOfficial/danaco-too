@@ -76,7 +76,7 @@ fun SmsQueueScreen(container: AppContainer, onBack: () -> Unit) {
         }
     }
 
-    SubScreenFrame(stringResource(R.string.sms_title), onBack, "ekran_sms") {
+    SubScreenFrame(stringResource(R.string.sms_title), onBack, "screen_sms") {
         LazyColumn(
             Modifier.fillMaxSize().padding(horizontal = TooSpacing.od4),
             verticalArrangement = Arrangement.spacedBy(TooSpacing.od3),
@@ -88,7 +88,7 @@ fun SmsQueueScreen(container: AppContainer, onBack: () -> Unit) {
                         stringResource(R.string.sms_gateway),
                         stringResource(R.string.sms_gateway_desc),
                         settings.smsGatewayEnabled,
-                        "przelacznik_brama_sms",
+                        "switch_gate_sms",
                     ) { value -> container.settings.update { it.copy(smsGatewayEnabled = value) } }
                     Text(stringResource(R.string.sms_consent_title), style = MaterialTheme.typography.titleSmall)
                     SmsCategory.entries.filter { it.needsConsent }.forEach { category ->
@@ -108,7 +108,7 @@ fun SmsQueueScreen(container: AppContainer, onBack: () -> Unit) {
             }
             if (items.isEmpty()) {
                 item {
-                    Text(stringResource(R.string.sms_empty), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("sms_pusto"))
+                    Text(stringResource(R.string.sms_empty), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("sms_empty"))
                 }
             }
             items(items, key = { it.commandId }) { item ->
@@ -152,16 +152,16 @@ private fun SmsCard(item: OutgoingSms, now: Long, onApprove: () -> Unit, onRejec
         )
         if (item.state == OutState.PENDING_APPROVAL) {
             Row(horizontalArrangement = Arrangement.spacedBy(TooSpacing.od2)) {
-                Button(onClick = onApprove, modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("sms_zatwierdz")) {
+                Button(onClick = onApprove, modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("sms_approve")) {
                     Text(stringResource(R.string.sms_approve))
                 }
-                OutlinedButton(onClick = onReject, modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("sms_odrzuc")) {
+                OutlinedButton(onClick = onReject, modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("sms_reject")) {
                     Text(stringResource(R.string.sms_reject))
                 }
             }
         }
         if (item.state == OutState.SCHEDULED) {
-            OutlinedButton(onClick = onUndo, modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("sms_cofnij")) {
+            OutlinedButton(onClick = onUndo, modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("sms_undo")) {
                 Text(stringResource(R.string.sms_undo))
             }
         }

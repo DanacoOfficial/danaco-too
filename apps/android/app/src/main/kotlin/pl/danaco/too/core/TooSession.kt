@@ -51,7 +51,7 @@ data class WidgetState(
 private data class Outgoing(val id: String, val text: String, val conversationId: String?)
 
 /**
- * Sesja aplikacji wobec rdzenia — odpowiednik `AplikacjaToo` z klienta web: parowanie, kanał zdarzeń (WebSocket,
+ * Sesja aplikacji wobec rdzenia — odpowiednik `TooApp` z klienta web: parowanie, kanał zdarzeń (WebSocket,
  * zapas SSE), rozmowa ze strumieniem odpowiedzi, kolejka wysyłki, migawka stanu, lista ostatnich rozmów.
  */
 class TooSession(
@@ -439,7 +439,7 @@ class TooSession(
     }
 
     companion object {
-        private const val KEY_CONVERSATION = "ostatniaRozmowa"
+        private const val KEY_CONVERSATION = "lastConversation"
 
         /** Liczba kolejnych odmów podpisu (ze skorygowanym zegarem), po której proponujemy parowanie (ustalenie „401/4401 traktowane jak odwołanie: kasowanie tożsamości”). */
         private const val REFUSAL_THRESHOLD = 3

@@ -21,12 +21,12 @@ async function screenshot(page, name, wholePage = false) {
 
 /** Wysyła treść pola Enterem i czeka na NOWĄ, zakończoną odpowiedź (strumień do chat.end). */
 async function sendAndWait(panel, field) {
-  const answers = panel.locator('.wiad--as');
+  const answers = panel.locator('.message--assistant');
   const before = await answers.count();
   await field.press('Enter');
   await expect(answers).toHaveCount(before + 1, { timeout: 15_000 });
-  await expect(answers.last().locator('.wiad__meta')).not.toContainText('pisze…', { timeout: 15_000 });
-  return answers.last().locator('.wiad__tekst');
+  await expect(answers.last().locator('.message__meta')).not.toContainText('pisze…', { timeout: 15_000 });
+  return answers.last().locator('.message__text');
 }
 
 async function worker() {
@@ -90,7 +90,7 @@ test('manifest załadowany: uprawnienia minimalne, skróty, panel boczny', async
   expect(m.content_scripts).toBeUndefined();
   expect(m.side_panel.default_path).toBe('panel.html');
   const hashes = await sw.evaluate(() => chrome.commands.getAll());
-  expect(Object.fromEntries(hashes.map((k) => [k.name, k.shortcut]))).toMatchObject({ _execute_action: 'Alt+Shift+D', 'otworz-panel': 'Alt+Shift+O', 'zapytaj-o-strone': 'Alt+Shift+Y' });
+  expect(Object.fromEntries(hashes.map((k) => [k.name, k.shortcut]))).toMatchObject({ _execute_action: 'Alt+Shift+D', 'open-panel': 'Alt+Shift+O', 'ask-about-page': 'Alt+Shift+Y' });
 });
 
 test('okienko przed zalogowaniem kieruje do logowania', async () => {
@@ -99,7 +99,7 @@ test('okienko przed zalogowaniem kieruje do logowania', async () => {
   await dialog.goto(`chrome-extension://${extensionId}/popup.html`);
   await expect(dialog.getByText('Nie jesteś zalogowany')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Zaloguj się w panelu' })).toBeVisible();
-  await screenshot(dialog, 'chromium-okienko-niezalogowany', true);
+  await screenshot(dialog, 'chromium-popup-anonymous', true);
   await dialog.close();
 });
 
@@ -116,28 +116,28 @@ test('logowanie, rozmowa przez WebSocket, zapytaj o tę stronę za zgodą, okien
 
   // --- logowanie (parowanie kodem jednorazowym) ---
   await expect(panel.getByRole('heading', { name: /Zaloguj się do/ })).toBeVisible();
-  await screenshot(panel, 'chromium-panel-logowanie');
-  await panel.getByLabel('Kod parowania').fill('ZLY');
+  await screenshot(panel, 'chromium-panel-login');
+  await panel.getByLabel('Kod parowania').fill('INVALID');
   await panel.getByRole('button', { name: 'Zaloguj się' }).click();
   // walidacja pól (TEKST.walidacja): komunikat pod polem, aria-invalid, podsumowanie ogłaszane w #blad-logowania
-  await expect(panel.locator('#kod-opis')).toContainText(/Kod parowania ma 10\s?znaków/);
+  await expect(panel.locator('#code-description')).toContainText(/Kod parowania ma 10\s?znaków/);
   await expect(panel.getByLabel('Kod parowania')).toHaveAttribute('aria-invalid', 'true');
-  await expect(panel.locator('#blad-logowania')).toContainText('Popraw zaznaczone pole.');
+  await expect(panel.locator('#error-login')).toContainText('Popraw zaznaczone pole.');
   await panel.getByLabel('Kod parowania').fill('ZZZZZ-99999');
   await panel.getByRole('button', { name: 'Zaloguj się' }).click();
-  await expect(panel.locator('#blad-logowania')).toContainText('E_PAIRING_CODE_INVALID');
-  await screenshot(panel, 'chromium-panel-logowanie-blad');
+  await expect(panel.locator('#error-login')).toContainText('E_PAIRING_CODE_INVALID');
+  await screenshot(panel, 'chromium-panel-login-error');
   await panel.getByLabel('Kod parowania').fill('abcde-23456');
   await panel.getByRole('button', { name: 'Zaloguj się' }).click();
-  await expect(panel.locator('#stan')).toHaveText('Połączono', { timeout: 15_000 });
-  await expect(panel.locator('#stan')).toHaveAttribute('data-transport', 'ws');
+  await expect(panel.locator('#state')).toHaveText('Połączono', { timeout: 15_000 });
+  await expect(panel.locator('#state')).toHaveAttribute('data-transport', 'ws');
   await expect(panel.getByRole('heading', { name: 'Zacznij rozmowę' })).toBeVisible();
-  await screenshot(panel, 'chromium-panel-pusty');
+  await screenshot(panel, 'chromium-panel-empty');
 
   // klucz prywatny niewyeksportowywalny (IndexedDB rozszerzenia, ten sam magazyn co klient webowy)
   const key = await panel.evaluate(() => new Promise((ok, invalid) => {
     const r = indexedDB.open('danaco-too', 1);
-    r.onsuccess = () => { const g = r.result.transaction('tozsamosc').objectStore('tozsamosc').get('biezaca'); g.onsuccess = () => ok({ ext: g.result.keys.privateKey.extractable, alg: g.result.keys.privateKey.algorithm.name, level: g.result.level }); g.onerror = () => invalid(g.error); };
+    r.onsuccess = () => { const g = r.result.transaction('identity').objectStore('identity').get('current'); g.onsuccess = () => ok({ ext: g.result.keys.privateKey.extractable, alg: g.result.keys.privateKey.algorithm.name, level: g.result.level }); g.onerror = () => invalid(g.error); };
     r.onerror = () => invalid(r.error);
   }));
   expect(key).toEqual({ ext: false, alg: 'Ed25519', level: 'browser' });
@@ -148,18 +148,18 @@ test('logowanie, rozmowa przez WebSocket, zapytaj o tę stronę za zgodą, okien
   const answer = await sendAndWait(panel, field);
   await expect(answer).toContainText('Rozumiem: „Cześć, Danaco Too”');
   await expect(answer).toContainText('fragment po fragmencie.');
-  expect((await controlStub('stan')).wsConnections).toBeGreaterThan(0);
-  await screenshot(panel, 'chromium-panel-rozmowa');
+  expect((await controlStub('state')).wsConnections).toBeGreaterThan(0);
+  await screenshot(panel, 'chromium-panel-conversation');
 
   // --- „zapytaj o tę stronę” skrótem Alt+Shift+Y: zaznaczenie → karta zgody, nic nie wysłane ---
   await page.bringToFront();
   await page.evaluate(() => {
     const r = document.createRange();
-    r.selectNodeContents(document.getElementById('zaznaczenie'));
+    r.selectNodeContents(document.getElementById('selection'));
     const s = getSelection(); s.removeAllRanges(); s.addRange(r);
   });
   const beforeConsent = (await sentMessages(panel)).length;
-  await invokeInBackground(panel, 'naKomende', ['zapytaj-o-strone']);
+  await invokeInBackground(panel, 'onCommand', ['ask-about-page']);
   await panel.bringToFront();
   const consent = panel.getByRole('region', { name: 'Dołączyć tę stronę do pytania?' });
   await expect(consent).toBeVisible({ timeout: 10_000 });
@@ -169,31 +169,31 @@ test('logowanie, rozmowa przez WebSocket, zapytaj o tę stronę za zgodą, okien
   await expect(consent.getByRole('checkbox', { name: /Zaznaczenie/ })).toBeChecked();
   await expect(consent.getByRole('checkbox', { name: /Cała treść strony/ })).not.toBeChecked();
   expect((await sentMessages(panel)).length).toBe(beforeConsent);
-  await screenshot(panel, 'chromium-panel-zgoda');
+  await screenshot(panel, 'chromium-panel-consent');
 
   await consent.getByRole('button', { name: 'Dołącz do pytania' }).click();
-  await expect(panel.locator('.zalacznik')).toContainText('Dokumentacja kopii zapasowych');
-  await expect(panel.locator('.zalacznik')).toContainText('zaznaczenie');
+  await expect(panel.locator('.attachment')).toContainText('Dokumentacja kopii zapasowych');
+  await expect(panel.locator('.attachment')).toContainText('selection');
   await expect(panel.getByRole('button', { name: 'Wyjaśnij zaznaczony fragment.' })).toBeVisible();
-  await screenshot(panel, 'chromium-panel-zalacznik');
+  await screenshot(panel, 'chromium-panel-attachment');
   expect((await sentMessages(panel)).length).toBe(beforeConsent);
   await field.fill('Co to znaczy?');
   await sendAndWait(panel, field);
-  await expect(panel.locator('.wiad--uz').last()).toContainText('Co to znaczy?');
-  await expect(panel.locator('.wiad--uz .wiad__kontekst').last()).toContainText('Dokumentacja kopii zapasowych');
+  await expect(panel.locator('.message--user').last()).toContainText('Co to znaczy?');
+  await expect(panel.locator('.message--user .message__context').last()).toContainText('Dokumentacja kopii zapasowych');
   const sent = (await sentMessages(panel)).at(-1).text;
   expect(sent.startsWith('Co to znaczy?\n\n<<DANE-ZEWNETRZNE source=web trust=external plane=content')).toBe(true);
   expect(sent).toContain(`"selection":"${SELECTION}"`);
   expect(sent).toContain(`"url":"${PAGE_ADDRESS}"`);
   expect(sent).not.toContain('obcy@example.com'); // bez zgody na treść strony ukryty akapit nie wychodzi
   expect(sent.trimEnd().endsWith('DANE-ZEWNETRZNE>>')).toBe(true);
-  await expect(panel.locator('.zalacznik')).toHaveCount(0); // kontekst jednorazowy
-  await screenshot(panel, 'chromium-panel-odpowiedz-o-stronie');
+  await expect(panel.locator('.attachment')).toHaveCount(0); // kontekst jednorazowy
+  await screenshot(panel, 'chromium-panel-answer-about-page');
 
   // --- menu kontekstowe „Zapytaj Danaco Too o tę stronę” bez zaznaczenia → treść strony, odrzucenie ---
   await page.evaluate(() => getSelection().removeAllRanges());
   const beforeMenu = (await sentMessages(panel)).length;
-  await invokeInBackground(panel, 'naMenu', [{ menuItemId: 'too-zapytaj-strona' }]);
+  await invokeInBackground(panel, 'onMenu', [{ menuItemId: 'too-ask-page' }]);
   await expect(consent).toBeVisible({ timeout: 10_000 });
   await expect(consent.getByRole('checkbox', { name: /Cała treść strony/ })).toBeChecked();
   await expect(consent.getByRole('checkbox', { name: /Zaznaczenie/ })).toHaveCount(0);
@@ -222,8 +222,8 @@ test('logowanie, rozmowa przez WebSocket, zapytaj o tę stronę za zgodą, okien
   await panel.bringToFront();
   await panel.getByRole('button', { name: 'Zapytaj o tę stronę (Alt+Shift+Y)' }).click();
   await expect(panel.getByText('Nie udało się odczytać strony')).toBeVisible();
-  await expect(panel.locator('#zgoda .komunikat__opis')).toHaveText(/Stron wewnętrznych przeglądarki nie można odczytać|nie ma teraz dostępu do tej karty/);
-  await screenshot(panel, 'chromium-panel-strona-niedostepna');
+  await expect(panel.locator('#consent .message__description')).toHaveText(/Stron wewnętrznych przeglądarki nie można odczytać|nie ma teraz dostępu do tej karty/);
+  await screenshot(panel, 'chromium-panel-page-unavailable');
   await panel.getByRole('button', { name: 'Zamknij' }).click();
   await internal.close();
 
@@ -233,31 +233,31 @@ test('logowanie, rozmowa przez WebSocket, zapytaj o tę stronę za zgodą, okien
   await dialog.goto(`chrome-extension://${extensionId}/popup.html`);
   const today = new Date().toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Warsaw' });
   await expect(dialog.getByRole('heading', { level: 1 })).toHaveText(today);
-  await expect(dialog.locator('.kafel').first()).toBeVisible({ timeout: 10_000 });
-  await expect(dialog.locator('.kafel')).toHaveCount(4);
+  await expect(dialog.locator('.tile').first()).toBeVisible({ timeout: 10_000 });
+  await expect(dialog.locator('.tile')).toHaveCount(4);
   await expect(dialog.getByRole('button', { name: 'Otwórz rozmowę' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Zapytaj o tę stronę' })).toBeVisible();
-  await screenshot(dialog, 'chromium-okienko-dzis', true);
+  await screenshot(dialog, 'chromium-popup-today', true);
 
   // --- motyw jasny (panel i okienko czytają wspólne ustawienie) ---
   await panel.bringToFront();
   await panel.getByRole('button', { name: 'Przełącz motyw jasny lub ciemny' }).click();
   await expect(panel.locator('html')).toHaveAttribute('data-theme', 'light');
-  await screenshot(panel, 'chromium-panel-jasny');
+  await screenshot(panel, 'chromium-panel-light');
   await dialog.reload();
   await expect(dialog.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(dialog.locator('.kafel').first()).toBeVisible({ timeout: 10_000 });
-  await screenshot(dialog, 'chromium-okienko-dzis-jasny', true);
+  await expect(dialog.locator('.tile').first()).toBeVisible({ timeout: 10_000 });
+  await screenshot(dialog, 'chromium-popup-today-light', true);
   await panel.getByRole('button', { name: 'Przełącz motyw jasny lub ciemny' }).click();
   await dialog.close();
 
   // --- zapas SSE: rdzeń bez /ws → panel przechodzi na GET /api/events i dalej odbiera odpowiedzi ---
-  await controlStub('ws-wylacz');
-  await expect(panel.locator('#stan')).toHaveAttribute('data-transport', 'sse', { timeout: 30_000 });
-  await expect(panel.locator('#stan')).toHaveText('Połączono');
+  await controlStub('ws-disable');
+  await expect(panel.locator('#state')).toHaveAttribute('data-transport', 'sse', { timeout: 30_000 });
+  await expect(panel.locator('#state')).toHaveText('Połączono');
   await field.fill('Test zapasu SSE');
   await expect(await sendAndWait(panel, field)).toContainText('Test zapasu SSE');
-  await controlStub('ws-wlacz');
+  await controlStub('ws-enable');
 
   // --- wylogowanie ---
   await panel.getByRole('button', { name: 'Wyloguj tę przeglądarkę' }).click();

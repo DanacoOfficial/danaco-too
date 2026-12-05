@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-// Wstawianie tekstów z zestawu do HTML: fragmenty `kodu` jako <code>, rozwijany blok „Szczegóły”.
+// Wstawianie tekstów z zestawu do HTML: fragmenty `code` jako <code>, rozwijany blok „Szczegóły”.
 import { TEXT } from '../text/pl.ts';
 import { errorDescription, type Message } from '../text/errors.ts';
 import { esc, errorMessage } from './html.ts';
@@ -14,7 +14,7 @@ export function withCode(text: string): string {
 /** Rozwijany blok „Szczegóły” dla informacji technicznych; pusty tekst — brak bloku. */
 export function detailsBlock(text: string | undefined): string {
   if (!text) return '';
-  return `<details class="app-szczegoly"><summary>${esc(TEXT.general.details)}</summary><p>${withCode(text)}</p></details>`;
+  return `<details class="app-details"><summary>${esc(TEXT.general.details)}</summary><p>${withCode(text)}</p></details>`;
 }
 
 /** Komunikat błędu z dowolnego wyjątku: tytuł i opis dla użytkownika, szczegóły techniczne w bloku „Szczegóły”. */

@@ -207,7 +207,7 @@ class OverlayEdge(
     }
 
     companion object {
-        const val SOURCE_OVERLAY = "nakladka-krawedzi"
+        const val SOURCE_OVERLAY = "overlay-edge"
     }
 }
 
@@ -248,7 +248,7 @@ private fun ContentOverlay(
                     }
                     .clickable { onExpand(true) }
                     .semantics { contentDescription = description }
-                    .testTag("nakladka_uchwyt"),
+                    .testTag("overlay_handle"),
             )
         } else {
             val conversation by session.conversation.collectAsStateWithLifecycle()
@@ -269,7 +269,7 @@ private fun ContentOverlay(
                         )
                     }
                     .padding(16.dp)
-                    .testTag("nakladka_panel"),
+                    .testTag("overlay_panel"),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -278,9 +278,9 @@ private fun ContentOverlay(
                     }
                     Spacer(Modifier.width(8.dp))
                     Text(Texts.t("asystent.tytul"), color = c.text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { onExpand(false) }, modifier = Modifier.testTag("nakladka_zwin")) { Text(Texts.t("nakladka.zwin"), color = c.tekst2, fontSize = 12.sp) }
+                    TextButton(onClick = { onExpand(false) }, modifier = Modifier.testTag("overlay_collapse")) { Text(Texts.t("nakladka.zwin"), color = c.tekst2, fontSize = 12.sp) }
                 }
-                Button(onClick = onConversation, modifier = Modifier.fillMaxWidth().testTag("nakladka_rozmowa")) {
+                Button(onClick = onConversation, modifier = Modifier.fillMaxWidth().testTag("overlay_conversation")) {
                     Icon(painterResource(R.drawable.ic_mic), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(Texts.t("nakladka.rozmowa"))
@@ -301,10 +301,10 @@ private fun ContentOverlay(
                             .fillMaxWidth()
                             .background(if (user) c.userBubble else c.powierzchnia2, RoundedCornerShape(TooTokens.Radius.md))
                             .padding(horizontal = 10.dp, vertical = 6.dp)
-                            .testTag(if (user) "nakladka_wiadomosc_uzytkownika" else "nakladka_wiadomosc_too"),
+                            .testTag(if (user) "overlay_message_user" else "overlay_message_too"),
                     )
                 }
-                TextButton(onClick = onOpen, modifier = Modifier.testTag("nakladka_otworz")) { Text(Texts.t("nakladka.otworz"), color = c.accent) }
+                TextButton(onClick = onOpen, modifier = Modifier.testTag("overlay_open")) { Text(Texts.t("nakladka.otworz"), color = c.accent) }
             }
         }
     }

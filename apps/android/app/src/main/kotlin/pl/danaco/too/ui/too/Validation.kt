@@ -5,7 +5,7 @@ package pl.danaco.too.ui.too
 
 /**
  * Walidacja pól (jak `apps/web/src/ui/validation.ts`). Komunikaty = `contracts/schemas/text-pl.json` → `teksty.walidacja`
- * (spacje niełamliwe z eksportu zastąpione zwykłymi; zgodność pilnuje test `WalidacjaTest`).
+ * (spacje niełamliwe z eksportu zastąpione zwykłymi; zgodność pilnuje test `ValidationTest`).
  * Reguła zwraca komunikat błędu albo `null`, gdy wartość jest poprawna.
  */
 object Validation {
@@ -19,7 +19,7 @@ object Validation {
         const val SERVER_ADDRESS = "Adres serwera zaczyna się od https://, np. https://too.danaco-group.pl."
         const val SUMMARY = "Popraw zaznaczone pola."
         const val SUMMARY_SINGLE = "Popraw zaznaczone pole."
-        val CHARS = listOf("znak", "znaki", "znaków")
+        val CHARS = listOf("mark", "chars", "znaków")
     }
 
     /** Forma rzeczownika dla liczby (1 znak, 2 znaki, 5 znaków, 22 znaki) — jak `forma()` w kliencie web. */
@@ -73,9 +73,9 @@ object Validation {
     /** Błędy formularza parowania: pole → komunikat (tylko pola błędne), w kolejności pól na ekranie. */
     fun pairingForm(code: String, name: String, address: String): LinkedHashMap<String, String> {
         val result = LinkedHashMap<String, String>()
-        pairingCode(code)?.let { result["kod"] = it }
-        deviceName(name)?.let { result["nazwa"] = it }
-        serverAddress(address)?.let { result["adres"] = it }
+        pairingCode(code)?.let { result["code"] = it }
+        deviceName(name)?.let { result["name"] = it }
+        serverAddress(address)?.let { result["address"] = it }
         return result
     }
 }

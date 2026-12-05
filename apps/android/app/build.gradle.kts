@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-// Jedno źródło wersji wydań: contracts/schemas/version.json ("wersja" → versionName, "kodWersji" → versionCode); zob. tools/release/version.sh.
+// Jedno źródło wersji wydań: contracts/schemas/version.json ("version" → versionName, "codeVersion" → versionCode); zob. tools/release/version.sh.
 val releaseVersion: String = providers.fileContents(rootProject.layout.projectDirectory.file("../../contracts/schemas/version.json"))
     .asText.get()
 val tooVersionName: String = Regex("\"wersja\"\\s*:\\s*\"([^\"]+)\"").find(releaseVersion)!!.groupValues[1]
@@ -107,7 +107,7 @@ abstract class CopyPolishTexts : DefaultTask() {
     }
 }
 
-val copyPolishTexts = tasks.register<CopyPolishTexts>("kopiujTekstyPl") {
+val copyPolishTexts = tasks.register<CopyPolishTexts>("copyPolishTexts") {
     source.set(rootProject.layout.projectDirectory.file("../../contracts/schemas/text-pl.json"))
     directory.set(layout.buildDirectory.dir("generated/teksty"))
 }

@@ -28,7 +28,7 @@ class TestCoreScenarios(unittest.TestCase):
     """Części rdzeniowe scenariuszy: S01, S02, S07, S11, S12, S13, S15."""
 
     def setUp(self) -> None:
-        self.s = Environment(scenario="powitanie").start()
+        self.s = Environment(scenario="welcome").start()
 
     def tearDown(self) -> None:
         self.s.stop()
@@ -36,13 +36,13 @@ class TestCoreScenarios(unittest.TestCase):
     def test_core_registration_and_second_code_use(self) -> None:
         """S01: pierwsza rejestracja OK, drugie użycie kodu odrzucone; urządzenie aktywne, drugi kod: 0 skutków."""
         code = self.s.new_code()
-        first = Device(self.s, "android", "telefon")
+        first = Device(self.s, "android", "phone")
         self.assertEqual(first.register(code).status_code, 201)
-        second = Device(self.s, "android", "atakujacy")
+        second = Device(self.s, "android", "attacker")
         refusal = second.register(code)
         self.assertEqual((refusal.status_code, refusal.json()["code"]), (403, "E_PAIRING_CODE_INVALID"))
         active = [d for d in first.get("/api/devices").json()["items"] if d["revokedAt"] is None]
-        self.assertEqual([d["name"] for d in active], ["telefon"])
+        self.assertEqual([d["name"] for d in active], ["phone"])
 
     def test_core_text_conversation_stream_and_first_char_time(self) -> None:
         """S02: strumień odpowiedzi; zapisać czas pierwszego znaku (część rdzenia: czas od wysłania do pierwszego chat.chunk)."""
@@ -181,8 +181,8 @@ class TestDeviceScenarios(unittest.TestCase):
 
     def test_device_handoff_phone_computer(self) -> None:
         """S12: rozmowa zaczęta na telefonie widoczna na DANACO-OFFICIAL z historią w ≤ 5 s (zrzuty obu urządzeń)."""
-        ANDROID.require("S12", "telefon")
-        WINDOWS.require("S12", "komputer")
+        ANDROID.require("S12", "phone")
+        WINDOWS.require("S12", "computer")
 
     def test_device_revocation_in_panel_app_loses_access(self) -> None:
         """S13: panel „Odwołaj urządzenie” → WS zamknięty ≤ 5 s; aplikacja odrzucona; dane lokalne niedostępne."""

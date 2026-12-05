@@ -53,7 +53,7 @@ class ToolGate:
         self.owner_flags.append(owner_initiated)
         yield ModelEvent("init", data={"tools": ["memory.search"] if owner_initiated else []})
         if self.passes == 1:
-            yield ModelEvent("tool_use", data={"id": "t1", "name": "memory.search", "input": {"query": "notatki"}})
+            yield ModelEvent("tool_use", data={"id": "t1", "name": "memory.search", "input": {"query": "notes"}})
             yield ModelEvent("result", data={"session_id": "s1"})
         else:
             yield ModelEvent("delta", text="Znalazłem notatki.")
@@ -80,7 +80,7 @@ class TestLoopTools(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(gate.passes, 2)  # model wywołał narzędzie, dostał wynik, odpowiedział
         self.assertTrue(all(gate.owner_flags))  # tura właściciela
         self.assertEqual(len(executed), 1)
-        self.assertEqual(executed[0][0], {"query": "notatki"})
+        self.assertEqual(executed[0][0], {"query": "notes"})
         self.assertEqual(executed[0][1], f"device:{DEVICE}")
         # wynik narzędzia trafił do modelu w drugim promptcie
         self.assertIn("notatka 1", gate.prompts[1])

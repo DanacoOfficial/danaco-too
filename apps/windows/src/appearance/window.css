@@ -3,25 +3,25 @@
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
 /* Okno Windows bez ramy: belka klienta webowego jako pasek tytułu i przyciski sterowania oknem.
    Wyłącznie zmienne --too-* z tokens.css — po podmianie tokenów wygląd idzie za nimi. */
-html[data-platforma='windows'], html[data-platforma='windows'] body { height: 100%; overflow: hidden; }
-.app-belka { user-select: none; -webkit-user-select: none; padding-right: 0; }
+html[data-platform='windows'], html[data-platform='windows'] body { height: 100%; overflow: hidden; }
+.app-bar { user-select: none; -webkit-user-select: none; padding-right: 0; }
 /* Obszar przeciągania to sama belka: elementy dekoracyjne przepuszczają mysz do niej. */
-.app-belka > img, .app-belka #belka-stan { pointer-events: none; }
-.okno-sterowanie { display: flex; align-self: stretch; margin-left: 4px; }
-.app-belka__koniec + .okno-sterowanie { margin-left: 8px; }
-.okno-sterowanie__przycisk {
+.app-bar > img, .app-bar #bar-state { pointer-events: none; }
+.window-controls { display: flex; align-self: stretch; margin-left: 4px; }
+.app-bar__end + .window-controls { margin-left: 8px; }
+.window-controls__button {
   width: 46px; align-self: stretch; display: grid; place-items: center; padding: 0; border: 0; border-radius: 0;
-  background: transparent; color: var(--too-tekst-2); cursor: default;
-  transition: background-color var(--too-t-krotki) var(--too-ease-standard), color var(--too-t-krotki) var(--too-ease-standard);
+  background: transparent; color: var(--too-text-2); cursor: default;
+  transition: background-color var(--too-t-short) var(--too-ease-standard), color var(--too-t-short) var(--too-ease-standard);
 }
-.okno-sterowanie__przycisk svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; shape-rendering: crispEdges; }
-.okno-sterowanie__przycisk:hover { background: var(--too-powierzchnia-2); color: var(--too-tekst); }
-.okno-sterowanie__przycisk--zamknij:hover { background: #C42B1C; color: #FFFFFF; }
-.okno-sterowanie__przycisk:focus-visible { outline: 2px solid var(--too-ognisko); outline-offset: -2px; }
+.window-controls__button svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; shape-rendering: crispEdges; }
+.window-controls__button:hover { background: var(--too-surface-2); color: var(--too-text); }
+.window-controls__button--close:hover { background: #C42B1C; color: #FFFFFF; }
+.window-controls__button:focus-visible { outline: 2px solid var(--too-focus); outline-offset: -2px; }
 
 /* pierwsze uruchomienie (ekran parowania) */
-.app-pierwsze__wybor { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; }
-.app-pierwsze__wybor input { margin-top: 4px; }
-.app-pierwsze__opis { display: block; color: var(--too-tekst-2); font-size: var(--too-fs-maly); }
-.app-pierwsze { border: 0; margin: 4px 0 0; padding: 12px 0 0; min-width: 0; border-top: 1px solid var(--too-linia); display: grid; gap: 2px; }
-.app-pierwsze legend { float: left; width: 100%; padding: 0; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--too-tekst-2); }
+.app-first__choice { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; }
+.app-first__choice input { margin-top: 4px; }
+.app-first__description { display: block; color: var(--too-text-2); font-size: var(--too-fs-small); }
+.app-first { border: 0; margin: 4px 0 0; padding: 12px 0 0; min-width: 0; border-top: 1px solid var(--too-line); display: grid; gap: 2px; }
+.app-first legend { float: left; width: 100%; padding: 0; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--too-text-2); }

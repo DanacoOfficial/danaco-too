@@ -37,7 +37,7 @@ class TestEnvelopeMatchesContract(unittest.TestCase):
         self.assertEqual({field.name for field in fields(Envelope)}, set(ENVELOPE_FIELDS))
 
     def test_new_envelope_contains_all_required_fields(self) -> None:
-        envelope = new_envelope("chat.message", "sesja-1", {"conversationId": "c", "text": "x"})
+        envelope = new_envelope("chat.message", "session-1", {"conversationId": "c", "text": "x"})
         self.assertEqual(list(envelope), REQUIRED_FIELDS)
         self.assertIn(envelope["status"], [w["value"] for w in self._enum("EnvelopeStatus")])
 
@@ -47,7 +47,7 @@ class TestEnvelopeMatchesContract(unittest.TestCase):
 
     def test_unknown_status_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
-            new_envelope("chat.message", "s", {}, status="niezdefiniowany")
+            new_envelope("chat.message", "s", {}, status="undefined")
 
     def test_enums_match_contract(self) -> None:
         self.assertEqual([int(p) for p in AutonomyLevel], [0, 1, 2, 3])

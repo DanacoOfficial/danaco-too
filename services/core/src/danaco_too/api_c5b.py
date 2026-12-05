@@ -4,7 +4,7 @@
 """Trasy modelu, głosu i pamięci: przerwanie odpowiedzi modelu, koszt, przegląd pamięci, lista agentów, głos (STT/TTS).
 
 Osobny moduł (rozdzielone od `api.py`), żeby równoległe prace nad rozmowami i kalendarzem nie zmieniały tych samych
-plików; trasy dołącza `api.trasy()`. Każda trasa przechodzi ten sam dekorator `trasa` (podpis, zasady, audyt).
+plików; trasy dołącza `api.trasy()`. Każda trasa przechodzi ten sam dekorator `route` (podpis, zasady, audyt).
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ async def interrupt_answer(request: Request, s: Services, device: Device) -> Res
 
 @route("usage.summary")
 async def model_cost(request: Request, s: Services, device: Device) -> Result:
-    days = max(1, min(_int_from_query(request, "dni", 30), 366))
+    days = max(1, min(_int_from_query(request, "days", 30), 366))
     w = await s.pool.fetchrow(
         "SELECT count(*) AS calls, coalesce(sum(input_tokens), 0) AS i, coalesce(sum(output_tokens), 0) AS o,"
         " coalesce(sum(cache_read_tokens), 0) AS cr, coalesce(sum(cache_write_tokens), 0) AS cw,"

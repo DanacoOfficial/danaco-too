@@ -117,7 +117,7 @@ class TestAuditWithoutContent(unittest.TestCase):
         self.u.post(f"/api/conversations/{conversation}/messages", {"text": PRIVATE_CONTENT + " " + SECRETS[0], "clientId": "c1"})
         self.u.post("/api/memory", {"kind": "long_term", "text": PRIVATE_CONTENT, "source": SECRETS[1]})
         self.u.post("/api/queue", {"kind": "test.zadanie", "title": PRIVATE_CONTENT, "payload": {"text": PRIVATE_CONTENT,
-                    "token": SECRETS[3], "klucz": SECRETS[2], "nota": SECRETS[4]}})  # fmt: skip
+                    "token": SECRETS[3], "key": SECRETS[2], "note": SECRETS[4]}})  # fmt: skip
         self.u.post("/api/agents", {"agentType": "rozpoznanie", "task": PRIVATE_CONTENT + SECRETS[0], "description": SECRETS[3]})
         self.s.w_loop(self.s.services.conversations.wait_idle)
         entries = self.s.base.sql("SELECT actor, action, result, params_redacted::text AS p, params_hash FROM audit_log")
@@ -155,9 +155,9 @@ class TestAuditWithoutContent(unittest.TestCase):
         candidates = {p for p in names if re.fullmatch(r"(?i)(text|transcript|audio|summary|body|content|message|prompt|task)", p)}
         missing = {p for p in candidates if p.lower() not in CONTENT_KEYS}
         self.assertEqual(missing, set(), f"pola kontraktu z treścią bez redakcji: {missing}")
-        self.assertEqual(redact({"Text": "tajne"})["Text"], "[treść: 5]")
+        self.assertEqual(redact({"Text": "secret"})["Text"], "[treść: 5]")
 
-    @known_issue("BLAD-C6-03", "Redakcja audytu nie zna kluczy `draft`, `reply`, `subject`, `snippet`, `query`, `q`: wartość z tych pól "
+    @known_issue("ERROR-C6-03", "Redakcja audytu nie zna kluczy `draft`, `reply`, `subject`, `snippet`, `query`, `q`: wartość z tych pól "
                               "(szkic odpowiedzi, temat, fraza wyszukiwania) trafiłaby do params_redacted bez maski.")  # fmt: skip
     def test_redaction_covers_channel_fields(self) -> None:
         from danaco_too.redact import redact
@@ -173,7 +173,7 @@ class TestAuditWithoutContent(unittest.TestCase):
             with self.subTest(secret=secret[:12]):
                 self.assertNotIn(secret[8:], mask_secrets(f"klucz: {secret} koniec"))
 
-    @known_issue("BLAD-C6-04", "maskuj_sekrety nie zna wzorców: tokeny Stripe (sk_live_), Slack (xox*-), JWT, Google (AIza…), "
+    @known_issue("ERROR-C6-04", "maskuj_sekrety nie zna wzorców: tokeny Stripe (sk_live_), Slack (xox*-), JWT, Google (AIza…), "
                               "hasła w URL (user:pass@host) — trafiłyby do dziennika bez maski.")  # fmt: skip
     def test_redaction_masks_additional_secret_kinds(self) -> None:
         from danaco_too.redact import mask_secrets
@@ -196,7 +196,7 @@ class TestSecretLeakInLogs(unittest.TestCase):
         from server_probe import HttpClient, ProbeServer
 
         code = "ZLYKOD0000"
-        with ProbeServer(model_scenario="powitanie", log_level="DEBUG") as server:
+        with ProbeServer(model_scenario="welcome", log_level="DEBUG") as server:
             client = server.client("android")
             conversation = client.post("/api/conversations", {"title": "x"}).json()["conversationId"]
             client.post(f"/api/conversations/{conversation}/messages", {"text": PRIVATE_CONTENT + " " + SECRETS[0], "clientId": "c1"})
@@ -205,7 +205,7 @@ class TestSecretLeakInLogs(unittest.TestCase):
             invalid = client.http.get("/api/status", headers={"X-Too-Device": client.id, "X-Too-Timestamp": "1", "X-Too-Nonce": "n" * 20,
                                                        "X-Too-Signature": "SEKRETNYPODPIS0123456789"})  # fmt: skip
             self.assertEqual(invalid.status_code, 401)
-            HttpClient(server.address, "android", "obcy").register(code)
+            HttpClient(server.address, "android", "foreign").register(code)
             for _ in range(60):
                 if server.base.sql("SELECT 1 FROM audit_log WHERE action = 'model.call'"):
                     break
@@ -220,7 +220,7 @@ class TestSecretLeakInLogs(unittest.TestCase):
                 self.assertIsInstance(json.loads(line), dict, f"wiersz dziennika nie jest JSON: {line[:80]}")
         self.assertEqual(uuid.UUID(client.id).version, 4)
 
-    @known_issue("BLAD-C6-11", "ws.py:191-192: zwykłe zamknięcie gniazda przez klienta (WebSocketDisconnect) trafia do dziennika jako ERROR "
+    @known_issue("ERROR-C6-11", "ws.py:191-192: zwykłe zamknięcie gniazda przez klienta (WebSocketDisconnect) trafia do dziennika jako ERROR "
                               "(„błąd gniazda WebSocket”) — szum alarmowy: 70 wpisów ERROR na ~70 normalnych rozłączeń w pomiarze.")  # fmt: skip
     def test_normal_socket_disconnect_is_not_an_error_in_log(self) -> None:
         import sys

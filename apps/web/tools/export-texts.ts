@@ -14,7 +14,7 @@ export function textJson(): string {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  if (process.argv.includes('--sprawdz')) {
+  if (process.argv.includes('--check')) {
     const consistent = readFileSync(PATH_JSON, 'utf8') === textJson();
     console.log(consistent ? 'contracts/schemas/text-pl.json zgodny z src/text/pl.ts' : 'contracts/schemas/text-pl.json nieaktualny: uruchom node tools/export-texts.ts');
     process.exit(consistent ? 0 : 1);

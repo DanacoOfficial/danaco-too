@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-// Budowa DOM bez innerHTML (lint AMO, brak wstrzyknięć): h('div', { class: 'x' }, 'tekst', dziecko).
+// Budowa DOM bez innerHTML (lint AMO, brak wstrzyknięć): h('div', { class: 'x' }, 'text', dziecko).
 type Child = Node | string | number | null | undefined | false;
 type Attributes = Record<string, string | number | boolean | null | undefined | ((z: Event) => void)>;
 
@@ -43,15 +43,15 @@ export function icon(name: string, small = false): SVGSVGElement {
   return svg;
 }
 
-export type BadgeKind = 'ok' | 'uwaga' | 'blad' | 'akcent' | 'too' | 'decyzja' | '';
+export type BadgeKind = 'ok' | 'warning' | 'error' | 'accent' | 'too' | 'decision' | '';
 
 /** Plakietka stanu — zawsze z tekstem, nie samym kolorem. */
 export function badge(kind: BadgeKind, text: string): HTMLSpanElement {
   return h('span', { class: `plakietka${kind ? ` plakietka--${kind}` : ''}` }, text);
 }
 
-export function message(kind: 'blad' | 'uwaga' | 'info', title: string, description?: string | Node, ...actions: Node[]): HTMLDivElement {
-  const ik = kind === 'blad' ? 'uwaga' : kind === 'uwaga' ? 'uwaga' : 'info';
+export function message(kind: 'error' | 'warning' | 'info', title: string, description?: string | Node, ...actions: Node[]): HTMLDivElement {
+  const ik = kind === 'error' ? 'warning' : kind === 'warning' ? 'warning' : 'info';
   return h('div', { class: `komunikat komunikat--${kind}`, role: kind === 'info' ? 'status' : 'alert' },
-    icon(ik), h('div', { class: 'komunikat__tresc' }, h('div', { class: 'komunikat__tytul' }, title), description ? h('div', { class: 'komunikat__opis' }, description) : null, ...actions));
+    icon(ik), h('div', { class: 'message__content' }, h('div', { class: 'message__title' }, title), description ? h('div', { class: 'message__description' }, description) : null, ...actions));
 }

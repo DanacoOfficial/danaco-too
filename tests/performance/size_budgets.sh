@@ -22,7 +22,7 @@ for argument in "$@"; do
     *) SEARCH+=("$argument") ;;
   esac
 done
-WER="$(sed -n 's/.*"wersja"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$ROOT/contracts/schemas/version.json" | head -n1)"
+WER="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$ROOT/contracts/schemas/version.json" | head -n1)"
 [ -n "$WER" ] || { echo "[BŁĄD] brak wersji w contracts/schemas/version.json" >&2; exit 2; }
 [ "${#SEARCH[@]}" -gt 0 ] || SEARCH=("$ROOT/apps" "$ROOT/artifacts/release/$WER")
 ROOTS=()

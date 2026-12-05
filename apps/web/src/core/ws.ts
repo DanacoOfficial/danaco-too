@@ -44,7 +44,7 @@ export class WsChannelError extends Error {
   readonly code: number;
   constructor(message: string, beforeReady: boolean, code: number) {
     super(message);
-    this.name = 'BladKanaluWs';
+    this.name = 'WsChannelError';
     this.beforeReady = beforeReady;
     this.code = code;
   }
@@ -61,7 +61,7 @@ export function answerEnvelope(deviceId: string, signature: string, lastId: numb
 }
 
 /**
- * Otwiera kanał i działa do zamknięcia gniazda. `naZdarzenie` dostaje koperty biznesowe (bez auth.challenge i heartbeat).
+ * Otwiera kanał i działa do zamknięcia gniazda. `onEvent` dostaje koperty biznesowe (bez auth.challenge i heartbeat).
  * Zwraca normalnie po zamknięciu przez serwer lub sygnał; błąd BladKanaluWs, gdy gniazdo padło.
  */
 export function startWsChannel(options: WsChannelOptions, onEvent: (k: Envelope) => void, signal: AbortSignal, onReady?: () => void): Promise<void> {

@@ -40,7 +40,7 @@ fun NotificationSettingsScreen(container: AppContainer, onBack: () -> Unit) {
     val context = LocalContext.current
     val update = container.settings::update
 
-    SubScreenFrame(stringResource(R.string.notif_settings_title), onBack, "ekran_powiadomien") {
+    SubScreenFrame(stringResource(R.string.notif_settings_title), onBack, "screen_notifications") {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = TooSpacing.od4),
             verticalArrangement = Arrangement.spacedBy(TooSpacing.od3),
@@ -51,7 +51,7 @@ fun NotificationSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                     stringResource(R.string.notif_keep_connected),
                     stringResource(R.string.notif_keep_connected_desc),
                     s.keepConnected,
-                    "przelacznik_usluga",
+                    "switch_service",
                 ) { value ->
                     update { it.copy(keepConnected = value) }
                     CoreConnectionService.sync(context, CoreConnectionService.required(context))
@@ -63,23 +63,23 @@ fun NotificationSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                     stringResource(R.string.notif_dnd),
                     stringResource(R.string.notif_dnd_desc),
                     s.doNotDisturb,
-                    "przelacznik_nie_przeszkadzac",
+                    "switch_no_disturb",
                 ) { value -> update { it.copy(doNotDisturb = value) } }
                 SwitchRow(
                     stringResource(R.string.notif_quiet_hours),
                     stringResource(R.string.notif_quiet_hours_desc, minutesText(s.quietStartMinutes), minutesText(s.quietEndMinutes)),
                     s.quietHoursEnabled,
-                    "przelacznik_godziny_ciszy",
+                    "switch_hours_silence",
                 ) { value -> update { it.copy(quietHoursEnabled = value) } }
                 if (s.quietHoursEnabled) {
-                    TimeStepper(stringResource(R.string.notif_quiet_from), s.quietStartMinutes, "cisza_od") { v -> update { it.copy(quietStartMinutes = v) } }
-                    TimeStepper(stringResource(R.string.notif_quiet_to), s.quietEndMinutes, "cisza_do") { v -> update { it.copy(quietEndMinutes = v) } }
+                    TimeStepper(stringResource(R.string.notif_quiet_from), s.quietStartMinutes, "silence_from") { v -> update { it.copy(quietStartMinutes = v) } }
+                    TimeStepper(stringResource(R.string.notif_quiet_to), s.quietEndMinutes, "silence_to") { v -> update { it.copy(quietEndMinutes = v) } }
                 }
                 SwitchRow(
                     stringResource(R.string.notif_urgent_passes),
                     stringResource(R.string.notif_urgent_passes_desc),
                     s.urgentPassesQuiet,
-                    "przelacznik_pilne_przechodza",
+                    "switch_urgent_pass",
                 ) { value -> update { it.copy(urgentPassesQuiet = value) } }
                 Text(stringResource(R.string.notif_quick_quiet), style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(TooSpacing.od2)) {
@@ -115,7 +115,7 @@ fun NotificationSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                     stringResource(R.string.notif_speak),
                     stringResource(R.string.notif_speak_desc),
                     s.speakReminders,
-                    "przelacznik_glos_przypomnien",
+                    "switch_voice_reminders",
                 ) { value -> update { it.copy(speakReminders = value) } }
             }
             SectionCard {
@@ -132,7 +132,7 @@ fun NotificationSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                         )
                     },
-                    modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("otworz_ustawienia_kanalow"),
+                    modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("open_settings_channels"),
                 ) { Text(stringResource(R.string.notif_open_system)) }
             }
         }

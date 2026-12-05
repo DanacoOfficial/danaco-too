@@ -151,7 +151,7 @@ def unix_time() -> int:
 
 
 class RateLimiter:
-    """Okno przesuwne w pamięci procesu: najwyżej `limit` zdarzeń na `okno_s` sekund."""
+    """Okno przesuwne w pamięci procesu: najwyżej `limit` zdarzeń na `window_s` sekund."""
 
     def __init__(self, limit: int, window_s: float) -> None:
         self.limit = limit

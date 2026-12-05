@@ -22,7 +22,7 @@ class OutgoingSmsQueueTest {
     private fun queue(gw: SmsGateway = gateway, store: OutgoingSmsStore = InMemoryOutgoingSmsStore()) =
         OutgoingSmsQueue(gw, store, { policy }, { now }, { item, _ -> changes += item.commandId to item.state })
 
-    private fun send(id: String = "c1", category: String = "osobiste", level: Int = 1, body: String = "Dzień dobry") =
+    private fun send(id: String = "c1", category: String = "personal", level: Int = 1, body: String = "Dzień dobry") =
         SmsSend(id, null, "+48500100200", body, category, level)
 
     @Test
@@ -87,7 +87,7 @@ class OutgoingSmsQueueTest {
     fun `disabled categories are refused and nothing is sent`() = runTest {
         policy = SmsPolicySettings(AutonomyLevel.RULES)
         val q = queue()
-        for ((i, category) in listOf("kody", "finanse", "prawne", "zobowiazania", "spam", "nieznany").withIndex()) {
+        for ((i, category) in listOf("codes", "finanse", "legal", "commitments", "spam", "unknown").withIndex()) {
             assertEquals(OutState.REFUSED, q.submit(send("x$i", category, 2)).state, category)
         }
         now += 10 * 60_000
@@ -140,7 +140,7 @@ class OutgoingSmsQueueTest {
         val store = InMemoryOutgoingSmsStore(
             listOf(
                 OutgoingSms(
-                    commandId = "c9", to = "+48500100200", body = "x", category = "osobiste",
+                    commandId = "c9", to = "+48500100200", body = "x", category = "personal",
                     level = 2, state = OutState.SENDING, createdAt = now, sendAt = now,
                 ),
             ),

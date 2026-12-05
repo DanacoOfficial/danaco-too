@@ -179,7 +179,7 @@ function generateKotlin() {
   w.push('/** Promienie (radius). */');
   w.push('object TooRadius {');
   for (const [n, t] of entries(tokens.radius)) {
-    w.push(n === 'pelny' ? `    val ${camel(n)}: Dp = 9999.dp` : `    val ${camel(n)}: Dp = ${count(t.$value)}.dp`);
+    w.push(n === 'full' ? `    val ${camel(n)}: Dp = 9999.dp` : `    val ${camel(n)}: Dp = ${count(t.$value)}.dp`);
   }
   w.push('}\n');
 

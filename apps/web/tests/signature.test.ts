@@ -28,9 +28,9 @@ test('podpis żądania weryfikuje się kluczem publicznym; klucz prywatny jest n
   assert.equal(pair.privateKey.extractable, false);
   await assert.rejects(() => crypto.subtle.exportKey('pkcs8', pair.privateKey));
   const body = '{"text":"cześć"}';
-  const h = await signatureHeaders(pair.privateKey, 'POST', '/api/conversations/1/wiadomosci', body, 'urzadzenie-1', 1700000000, 'abcdefghijklmnop');
-  assert.equal(h['X-Too-Device'], 'urzadzenie-1');
-  const text = requestText('POST', '/api/conversations/1/wiadomosci', await sha256Hex(body), 1700000000, 'abcdefghijklmnop', 'urzadzenie-1');
+  const h = await signatureHeaders(pair.privateKey, 'POST', '/api/conversations/1/messages', body, 'device-1', 1700000000, 'abcdefghijklmnop');
+  assert.equal(h['X-Too-Device'], 'device-1');
+  const text = requestText('POST', '/api/conversations/1/messages', await sha256Hex(body), 1700000000, 'abcdefghijklmnop', 'device-1');
   const signature = Uint8Array.from(atob(h['X-Too-Signature']), (c) => c.charCodeAt(0));
   assert.equal(signature.length, 64);
   assert.equal(await crypto.subtle.verify({ name: 'Ed25519' }, pair.publicKey, signature, new TextEncoder().encode(text)), true);

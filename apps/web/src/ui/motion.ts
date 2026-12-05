@@ -19,7 +19,7 @@ export const EASING = {
 
 /** Ruch ograniczony: preferencja systemu albo ustawienie aplikacji (atrybut data-ruch-ograniczony na <html>). */
 export function reducedMotion(): boolean {
-  if (typeof document !== 'undefined' && document.documentElement.hasAttribute('data-ruch-ograniczony')) return true;
+  if (typeof document !== 'undefined' && document.documentElement.hasAttribute('data-motion-reduced')) return true;
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
@@ -38,7 +38,7 @@ export function screenEntry(el: Element | null | undefined): Animation | null {
     { duration: DURATION.plain, easing: EASING.standard });
 }
 
-/** Pojawienie się elementu listy lub wiadomości; `indeks` daje krótkie, ograniczone opóźnienie kolejnych pozycji. */
+/** Pojawienie się elementu listy lub wiadomości; `index` daje krótkie, ograniczone opóźnienie kolejnych pozycji. */
 export function appearance(el: Element | null | undefined, index = 0): Animation | null {
   return animate(el, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }],
     { duration: DURATION.short + 60, delay: Math.min(index, 6) * 30, easing: EASING.standard });
@@ -56,7 +56,7 @@ export function cardAppearance(el: Element | null | undefined): Animation | null
     { duration: DURATION.long, easing: EASING.spring });
 }
 
-/** Powiadomienie (toast): wejście z dołu, wyjście przez przenikanie; `koniec` wywoływane po wyjściu (albo od razu bez ruchu). */
+/** Powiadomienie (toast): wejście z dołu, wyjście przez przenikanie; `end` wywoływane po wyjściu (albo od razu bez ruchu). */
 export function notificationEntry(el: Element | null | undefined): Animation | null {
   return animate(el, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }],
     { duration: DURATION.plain, easing: EASING.output });

@@ -16,8 +16,8 @@ export class Recorder {
   private generation = 0;
   mime = '';
 
-  /** Otwiera mikrofon i zaczyna nagrywać; `naKoniec` dostaje „koniec” (cisza po mowie) albo „cisza” (brak mowy). */
-  async start(onEnd: (reason: 'koniec' | 'cisza') => void): Promise<void> {
+  /** Otwiera mikrofon i zaczyna nagrywać; `onEnd` dostaje „koniec” (cisza po mowie) albo „cisza” (brak mowy). */
+  async start(onEnd: (reason: 'end' | 'silence') => void): Promise<void> {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       throw new DOMException('Brak MediaRecorder', 'NotSupportedError');
     }
@@ -56,14 +56,14 @@ export class Recorder {
         const start = performance.now();
         this.clock = setInterval(() => {
           const now = performance.now();
-          if (!active) { if (now - start > 15_000) onEnd('koniec'); return; }
+          if (!active) { if (now - start > 15_000) onEnd('end'); return; }
           analyser.getFloatTimeDomainData(buffer);
           const result = detector.frame(rms(buffer), now);
-          if (result !== 'dalej') onEnd(result);
+          if (result !== 'next') onEnd(result);
         }, 50);
       } catch (e) {
         if (e instanceof DOMException && e.name === 'AbortError') throw e;
-        this.clock = setTimeout(() => onEnd('koniec'), 15_000) as unknown as ReturnType<typeof setInterval>;
+        this.clock = setTimeout(() => onEnd('end'), 15_000) as unknown as ReturnType<typeof setInterval>;
       }
     } catch (e) {
       this.release();

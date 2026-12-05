@@ -20,46 +20,46 @@
     ['13', 'too-13-notifications.html', 'Powiadomienia'],
   ];
   const html = document.documentElement;
-  const saved = localStorage.getItem('too-motyw');
-  const param = new URLSearchParams(location.search).get('motyw');
-  const theme = param || saved || 'ciemny';
-  if (theme === 'jasny') html.removeAttribute('data-theme'); else html.setAttribute('data-theme', 'dark');
+  const saved = localStorage.getItem('too-theme');
+  const param = new URLSearchParams(location.search).get('theme');
+  const theme = param || saved || 'dark';
+  if (theme === 'light') html.removeAttribute('data-theme'); else html.setAttribute('data-theme', 'dark');
 
   const icon = (id, className = 'too-i') => `<svg class="${className}" aria-hidden="true"><use href="too-icons.svg#${id}"/></svg>`;
   window.tooIcon = icon;
 
   document.addEventListener('DOMContentLoaded', () => {
-    const bar = document.querySelector('[data-too-pasek]');
+    const bar = document.querySelector('[data-too-bar]');
     if (bar) {
       const current = location.pathname.split('/').pop();
-      bar.className = 'too-makieta-pasek';
+      bar.className = 'too-mockup-bar';
       bar.innerHTML = `
-        <a class="too-makieta-pasek__marka" href="too-00-system.html" aria-label="Danaco Too — system projektowy">
+        <a class="too-mockup-bar__brand" href="too-00-system.html" aria-label="Danaco Too — system projektowy">
           <img src="logo/too-symbol.svg" width="28" height="28" alt=""><span>danaco</span><b>too</b>
         </a>
-        <nav class="too-makieta-pasek__ekrany" aria-label="Ekrany makiet">
+        <nav class="too-mockup-bar__screens" aria-label="Ekrany makiet">
           ${SCREENS.map(([n, file, title]) => `<a href="${file}" title="${title}"${file === current ? ' aria-current="page"' : ''}>${n}</a>`).join('')}
         </nav>
-        <button class="too-motyw" type="button" aria-label="Przełącz motyw jasny lub ciemny">
-          <span class="too-motyw__galka">${icon('i-slonce', 'too-i too-motyw__slonce')}${icon('i-ksiezyc', 'too-i too-motyw__ksiezyc')}</span>
+        <button class="too-theme" type="button" aria-label="Przełącz motyw jasny lub ciemny">
+          <span class="too-theme__knob">${icon('i-sun', 'too-i too-motyw__slonce')}${icon('i-moon', 'too-i too-motyw__ksiezyc')}</span>
         </button>`;
-      bar.querySelector('.too-motyw').addEventListener('click', () => {
+      bar.querySelector('.too-theme').addEventListener('click', () => {
         const dark = html.getAttribute('data-theme') === 'dark';
         if (dark) html.removeAttribute('data-theme'); else html.setAttribute('data-theme', 'dark');
-        localStorage.setItem('too-motyw', dark ? 'jasny' : 'ciemny');
+        localStorage.setItem('too-theme', dark ? 'light' : 'dark');
       });
     }
     // Przełączniki, segmenty i chipy działają na makiecie.
-    document.querySelectorAll('.too-przelacznik').forEach((p) => p.addEventListener('click', () => p.setAttribute('aria-checked', String(p.getAttribute('aria-checked') !== 'true'))));
+    document.querySelectorAll('.too-switch').forEach((p) => p.addEventListener('click', () => p.setAttribute('aria-checked', String(p.getAttribute('aria-checked') !== 'true'))));
     document.querySelectorAll('.too-segment').forEach((s) => s.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       s.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     }));
     document.querySelectorAll('.too-chip[aria-pressed]').forEach((c) => c.addEventListener('click', () => c.setAttribute('aria-pressed', String(c.getAttribute('aria-pressed') !== 'true'))));
-    document.querySelectorAll('[data-too-mikrofon]').forEach((m) => m.addEventListener('click', () => {
-      m.classList.toggle('too-mikrofon--aktywny');
+    document.querySelectorAll('[data-too-microphone]').forEach((m) => m.addEventListener('click', () => {
+      m.classList.toggle('too-microphone--active');
       const wave = document.querySelector(m.dataset.tooMicrophone);
-      if (wave) wave.classList.toggle('too-fala--cicha');
+      if (wave) wave.classList.toggle('too-wave--quiet');
     }));
   });
 })();

@@ -20,7 +20,7 @@ from danaco_too.models import Device
 from danaco_too.privilege_broker import PrivilegeBroker, clean_output, secret_values
 from danaco_too.redact import redact
 
-PASSPHRASE = "Tajne-Haslo-12345"
+PASSPHRASE = "Secret-Password-12345"
 KEY_HEADER = "-----BEGIN " + "OPENSSH PRIVATE" + " KEY-----"  # złożone, by nie wyglądało jak prawdziwy klucz
 SSH_KEY = f"{KEY_HEADER}\nAAAAB3NzaC1yc2EAAAADAQABAAABAQ\n-----END OPENSSH PRIVATE KEY-----\n"
 
@@ -57,7 +57,7 @@ class TestEncryption(unittest.TestCase):
             self.assertEqual(len(access_vault.load_key(file)), 32)
             file.write_text("to-nie-jest-klucz\n", encoding="ascii")
             self.assertEqual(error_code(access_vault.load_key, file), "E_CREDENTIAL_KEY_UNAVAILABLE")
-            self.assertEqual(error_code(access_vault.load_key, Path(directory) / "brak"), "E_CREDENTIAL_KEY_UNAVAILABLE")
+            self.assertEqual(error_code(access_vault.load_key, Path(directory) / "none"), "E_CREDENTIAL_KEY_UNAVAILABLE")
 
     def test_key_error_does_not_contain_file_content(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -65,8 +65,8 @@ class TestEncryption(unittest.TestCase):
             file.write_text("SEKRETNA-ZAWARTOSC-PLIKU\n", encoding="ascii")
             with self.assertRaises(ApiError) as context:
                 access_vault.load_key(file)
-            self.assertNotIn("SEKRETNA", context.exception.message)
-            self.assertNotIn("SEKRETNA", repr(context.exception.__cause__))
+            self.assertNotIn("SECRET", context.exception.message)
+            self.assertNotIn("SECRET", repr(context.exception.__cause__))
 
 
 class TestKinds(unittest.TestCase):
@@ -79,13 +79,13 @@ class TestKinds(unittest.TestCase):
 
     def test_tunnel_key_or_password_exactly_one(self) -> None:
         validate = access_vault.KINDS["computer_tunnel"].validate
-        base = {"host": "komputer.example.net", "user": "admin"}
-        _, scope = validate("komputer", {**base, "privateKey": SSH_KEY})
+        base = {"host": "computer.example.net", "user": "admin"}
+        _, scope = validate("computer", {**base, "privateKey": SSH_KEY})
         self.assertEqual((scope["auth"], scope["port"]), ("key", 22))
-        self.assertEqual(validate("komputer", {**base, "password": PASSPHRASE, "port": 2222})[1]["auth"], "password")
-        self.assertEqual(error_code(validate, "komputer", base), "E_BAD_REQUEST")
-        self.assertEqual(error_code(validate, "komputer", {**base, "password": PASSPHRASE, "privateKey": SSH_KEY}), "E_BAD_REQUEST")
-        self.assertEqual(error_code(validate, "komputer", {**base, "privateKey": "nie klucz"}), "E_BAD_REQUEST")
+        self.assertEqual(validate("computer", {**base, "password": PASSPHRASE, "port": 2222})[1]["auth"], "password")
+        self.assertEqual(error_code(validate, "computer", base), "E_BAD_REQUEST")
+        self.assertEqual(error_code(validate, "computer", {**base, "password": PASSPHRASE, "privateKey": SSH_KEY}), "E_BAD_REQUEST")
+        self.assertEqual(error_code(validate, "computer", {**base, "privateKey": "nie klucz"}), "E_BAD_REQUEST")
 
     def test_tunnel_rejects_ssh_option_injection(self) -> None:
         validate = access_vault.KINDS["computer_tunnel"].validate
@@ -100,19 +100,19 @@ class TestKinds(unittest.TestCase):
         self.assertEqual(validate("danaco-nexus", {"password": PASSPHRASE})[1], {"server": "danaco-nexus"})
         self.assertEqual(validate("danaco-nexus", {"password": PASSPHRASE, "sshTarget": "nexus.lan"})[1],
                          {"server": "danaco-nexus", "sshTarget": "nexus.lan"})  # fmt: skip
-        self.assertEqual(error_code(validate, "danaco-nexus", {"password": PASSPHRASE, "server": "inny"}), "E_BAD_REQUEST")
+        self.assertEqual(error_code(validate, "danaco-nexus", {"password": PASSPHRASE, "server": "other"}), "E_BAD_REQUEST")
 
     def test_unknown_fields_and_empty_passwords_are_rejected_without_value_in_message(self) -> None:
         with self.assertRaises(ApiError) as context:
-            access_vault.KINDS["session_password"].validate("sesja", {"password": PASSPHRASE, "inne": PASSPHRASE})
+            access_vault.KINDS["session_password"].validate("session", {"password": PASSPHRASE, "other": PASSPHRASE})
         self.assertIn("secret.inne", context.exception.message)
         self.assertNotIn(PASSPHRASE, context.exception.message)
         self.assertEqual(error_code(access_vault.KINDS["session_password"].validate, "s", {"password": ""}), "E_BAD_REQUEST")
-        self.assertEqual(error_code(access_vault.KINDS["session_password"].validate, "s", "tekst"), "E_BAD_REQUEST")
+        self.assertEqual(error_code(access_vault.KINDS["session_password"].validate, "s", "text"), "E_BAD_REQUEST")
 
     def test_access_description_has_no_values(self) -> None:
         line = {"id": "x", "kind": "server_sudo", "name": "n", "scope": {"server": "n"}, "revoked_at": None,
-                  "created_at": None, "last_used_at": None, "encrypted_payload": b"SEKRET"}  # fmt: skip
+                  "created_at": None, "last_used_at": None, "encrypted_payload": b"SECRET"}  # fmt: skip
         description = access_vault.access_description(line)
         self.assertNotIn("encrypted_payload", description)
         self.assertEqual((description["state"], description["scope"]), ("active", {"server": "n"}))
@@ -154,11 +154,11 @@ class TestCriticalConfirmation(unittest.TestCase):
 
     def test_confirmation_does_not_work_for_other_content_or_other_action(self) -> None:
         body = self.signed()
-        body["secret"] = {"password": "inne"}
+        body["secret"] = {"password": "other"}
         self.assertEqual(error_code(policy.require_confirmation, self.device, "access.add", body), "E_CONFIRMATION_REQUIRED")
         self.assertEqual(error_code(auth.verify_confirmation, self.key.public_b64, self.device.id, "access.revoke",
                                    self.signed(), 120), "E_CONFIRMATION_REQUIRED")  # fmt: skip
-        self.assertEqual(error_code(auth.verify_confirmation, self.key.public_b64, "inne-urzadzenie", "access.add",
+        self.assertEqual(error_code(auth.verify_confirmation, self.key.public_b64, "other-device", "access.add",
                                    self.signed(), 120), "E_CONFIRMATION_REQUIRED")  # fmt: skip
 
     def test_stale_and_foreign_confirmation(self) -> None:
@@ -240,7 +240,7 @@ class TestBroker(unittest.TestCase):
 
     def test_missing_and_revoked_access(self) -> None:
         broker, _, audit = self.broker({("session_password", "x"): "E_CREDENTIAL_REVOKED"}, None)
-        for name, code in (("x", "E_CREDENTIAL_REVOKED"), ("brak", "E_NOT_FOUND")):
+        for name, code in (("x", "E_CREDENTIAL_REVOKED"), ("none", "E_NOT_FOUND")):
             with self.subTest(name=name), self.assertRaises(ApiError) as context:
                 asyncio.run(broker.issue("session_password", name, target="session.unlock", actor="a"))
             self.assertEqual(context.exception.code, code)
@@ -266,10 +266,10 @@ class TestBroker(unittest.TestCase):
 
         async def launcher(argv, stdin, env, timeout_s):
             path = argv[argv.index("-i") + 1]
-            state["sciezka"] = path
-            state["tryb"] = stat.S_IMODE(os.stat(path).st_mode)
-            state["katalog_tryb"] = stat.S_IMODE(os.stat(os.path.dirname(path)).st_mode)
-            state["tresc"] = Path(path).read_text()
+            state["path"] = path
+            state["mode"] = stat.S_IMODE(os.stat(path).st_mode)
+            state["directory_mode"] = stat.S_IMODE(os.stat(os.path.dirname(path)).st_mode)
+            state["content"] = Path(path).read_text()
             state["argv"], state["env"] = argv, env
             return 255, b"", b"Permission denied: " + SSH_KEY.encode(), False
 
@@ -278,9 +278,9 @@ class TestBroker(unittest.TestCase):
                                    launcher)  # fmt: skip
         result = asyncio.run(broker.execute("computer_tunnel", "k", lambda z: computer_ssh_argv("ssh", z, ["true"]),
                                            target="credential.check", actor="a"))  # fmt: skip
-        self.assertEqual((state["tryb"], state["katalog_tryb"], state["tresc"]), (0o600, 0o700, SSH_KEY))
-        self.assertFalse(os.path.exists(state["sciezka"]))
-        self.assertFalse(os.path.exists(os.path.dirname(state["sciezka"])))
+        self.assertEqual((state["mode"], state["directory_mode"], state["content"]), (0o600, 0o700, SSH_KEY))
+        self.assertFalse(os.path.exists(state["path"]))
+        self.assertFalse(os.path.exists(os.path.dirname(state["path"])))
         self.assertNotIn("PRIVATE KEY", " ".join(state["argv"]))
         self.assertNotIn("AAAAB3NzaC1yc2EAAAADAQABAAABAQ", result.stderr)  # wyjście oczyszczone
         self.assertIn("[ukryto]", result.stderr)
@@ -290,20 +290,20 @@ class TestBroker(unittest.TestCase):
 
         async def launcher(argv, stdin, env, timeout_s):
             askpass = env["SSH_ASKPASS"]
-            state["askpass_tryb"] = stat.S_IMODE(os.stat(askpass).st_mode)
-            state["haslo_tryb"] = stat.S_IMODE(os.stat(os.path.join(os.path.dirname(askpass), "haslo")).st_mode)
-            state["haslo"] = Path(os.path.dirname(askpass), "haslo").read_text()
-            state["env"], state["sciezka"] = env, askpass
+            state["askpass_mode"] = stat.S_IMODE(os.stat(askpass).st_mode)
+            state["password_mode"] = stat.S_IMODE(os.stat(os.path.join(os.path.dirname(askpass), "password")).st_mode)
+            state["password"] = Path(os.path.dirname(askpass), "password").read_text()
+            state["env"], state["path"] = env, askpass
             return 0, b"", b"", False
 
         scope = {"host": "h.example", "user": "admin", "port": 2222, "auth": "password"}
         broker, _, _ = self.broker({("computer_tunnel", "k"): readout("computer_tunnel", "k", {"password": PASSPHRASE}, scope)}, launcher)
         asyncio.run(broker.execute("computer_tunnel", "k", lambda z: computer_ssh_argv("ssh", z, ["true"]),
                                    target="exec.computer", actor="a"))  # fmt: skip
-        self.assertEqual((state["askpass_tryb"], state["haslo_tryb"], state["haslo"]), (0o700, 0o600, PASSPHRASE))
+        self.assertEqual((state["askpass_mode"], state["password_mode"], state["password"]), (0o700, 0o600, PASSPHRASE))
         self.assertNotIn(PASSPHRASE, "".join(state["env"].values()))
         self.assertEqual(state["env"]["SSH_ASKPASS_REQUIRE"], "force")
-        self.assertFalse(os.path.exists(state["sciezka"]))
+        self.assertFalse(os.path.exists(state["path"]))
 
     def test_temp_file_is_deleted_also_after_process_error(self) -> None:
         paths: list[str] = []

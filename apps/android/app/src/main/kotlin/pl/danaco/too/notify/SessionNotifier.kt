@@ -63,7 +63,7 @@ class AndroidSessionNotifier(private val context: Context) : SessionNotifier {
     }
 
     private companion object {
-        const val CHANNEL_ID = "decyzje"
+        const val CHANNEL_ID = "decisions"
     }
 }
 

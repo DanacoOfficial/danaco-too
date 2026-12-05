@@ -10,8 +10,8 @@ pokazują tylko ekran „Ustawienia → Dostępy”.
 
 ## 1. Rodzaje dostępów
 
-Schemat jest rozszerzalny: `kind` to tekst, a rodzaje i ich pola waliduje kod (`danaco_too.dostepy.RODZAJE`). Nowy rodzaj =
-nowy walidator + wpis w `CELE_DOZWOLONE` brokera + procedura w `Sprawdzacz`; migracja nie jest potrzebna.
+Schemat jest rozszerzalny: `kind` to tekst, a rodzaje i ich pola waliduje kod (`danaco_too.accesses.KINDS`). Nowy rodzaj =
+nowy walidator + wpis w `ALLOWED_TARGETS` brokera + procedura w `Sprawdzacz`; migracja nie jest potrzebna.
 
 | `kind` | `name` | `secret` (tylko przy dodaniu) | Jawny `scope` w odpowiedziach | „Sprawdź” |
 |---|---|---|---|---|
@@ -54,10 +54,10 @@ podpisywany tekst (UTF-8, znaki nowego wiersza):
   <signedAt>
 ```
 
-Wymóg dotyczy każdego działania poziomu `critical`. Dekorator `trasa` (api.py) wymusza `confirmation` dla każdej trasy
+Wymóg dotyczy każdego działania poziomu `critical`. Dekorator `route` (api.py) wymusza `confirmation` dla każdej trasy
 o tym poziomie (dziś `access.add`), a `memory.delete_hard` sprawdza je w handlerze `DELETE /api/memory/{id}?hard=1`, bo
 działanie twarde wybiera dopiero parametr zapytania. Dla usunięcia twardego `confirmation` jest w ciele JSON żądania DELETE
-(typ `MemoryDeleteRequest`), a podpis obejmuje działanie `memory.delete_hard` i kanoniczne ciało `{"id": "<id wpisu>", "hard": true}`.
+(typ `MemoryDeleteRequest`), a podpis obejmuje działanie `memory.delete_hard` i kanoniczne ciało `{"id": "<id entry>", "hard": true}`.
 Działanie systemowe `exec.run` (wykonanie polecenia na serwerze albo komputerze) jest `critical`, ale nie ma trasy HTTP:
 zadania `exec.*` zakłada tylko rdzeń, a klient nie może ich zlecić przez `POST /api/queue` (`E_FORBIDDEN`); każde wykonanie
 zostawia w audycie wpisy `exec.run` (start i koniec, skrót SHA-256 polecenia, bez jego treści).
@@ -113,7 +113,7 @@ nie wykona się (`E_DEVICE_REVOKED`, wpis audytu `exec.run` z wynikiem `denied`)
 Wspólny dla Androida i Windowsa (rozszerzenie przeglądarki ekranu nie pokazuje — poziom `browser`).
 
 **Lista.** Karty pogrupowane wg rodzaju (Poczta, Komputer, Serwery, Sesje). Karta: nazwa, ikona rodzaju, jawny zakres
-(np. `admin@komputer`, `danaco-nexus`), stan, „Ostatnie użycie: …” albo „Jeszcze nie użyto”. Wartości sekretów nigdy nie są
+(np. `admin@computer`, `danaco-nexus`), stan, „Ostatnie użycie: …” albo „Jeszcze nie użyto”. Wartości sekretów nigdy nie są
 pokazywane ani odczytywalne — po dodaniu nie ma „pokaż hasło”. Odwołane dostępy: szara karta „Odwołany <data>”, bez akcji, na
 końcu listy, zwijane.
 

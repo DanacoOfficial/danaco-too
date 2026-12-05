@@ -26,8 +26,8 @@ for arg in "$@"; do
   esac
 done
 
-TARGET_DIRECTORY="${DANACO_TOO_KATALOG_WYDAN:-/danaco-nexus/danaco-projects/danaco-too/data/production/web/downloads}"
-ADDRESS="${DANACO_TOO_ADRES_WYDAN:-https://too.danaco-group.pl/releases}"
+TARGET_DIRECTORY="${DANACO_TOO_DIRECTORY_RELEASES:-/danaco-nexus/danaco-projects/danaco-too/data/production/web/downloads}"
+ADDRESS="${DANACO_TOO_ADDRESS_RELEASES:-https://too.danaco-group.pl/releases}"
 
 required_items jq sha256sum python3 curl
 bash "$ROOT/tools/release/version.sh" sprawdz > /dev/null

@@ -15,7 +15,7 @@ def exportData(pending: list[dict], resolved: list[dict] | None = None, **sessio
     return {
         "version": 1, "updated_at": "2026-10-14T10:00:00Z",
         "session": {"id": "09ee9d16-0000-4000-8000-000000000001", "account": "admin", "place": "danaco-official/admin",
-                    "title": "Decyzja próbna", "status": "czeka-na-decyzje", **session},
+                    "title": "Decyzja próbna", "status": "waiting-on-decisions", **session},
         "pending": pending, "resolved_recent": resolved or [],
     }
 
@@ -100,7 +100,7 @@ class TestDecisionsIntegration(unittest.TestCase):
         self.u.post("/api/decisions/refresh")
         self.assertIn("admin-abababab:p21", self.items(), "ucięty plik nie wycofuje swoich decyzji")
         # brak katalogu eksportu: nic nie jest wycofywane (nie dubluje się też powiadomień po powrocie katalogu)
-        shifted = self.directory.with_name(self.directory.name + "-przesuniety")
+        shifted = self.directory.with_name(self.directory.name + "-shifted")
         self.directory.rename(shifted)
         try:
             self.assertEqual(self.u.post("/api/decisions/refresh").status_code, 200)
@@ -132,19 +132,19 @@ class TestDecisionsIntegration(unittest.TestCase):
     def test_show_in_session_gives_command_and_saves_marker(self) -> None:
         self.save("admin-11111111.json", exportData([decision(7), {"id": "e1", "kind": "supervisor-escalation", "title": "Eskalacja"}]))
         self.u.post("/api/decisions/refresh")
-        p7 = self.u.post("/api/decisions/admin-11111111:p7/pokaz-w-sesji")
+        p7 = self.u.post("/api/decisions/admin-11111111:p7/show-in-session")
         self.assertEqual(p7.status_code, 200, p7.text)
         self.assertEqual(p7.json()["instruction"], "nadzor-akceptuj 7  albo  nadzor-odrzuc 7 <uwaga>")
         self.assertEqual((p7.json()["account"], p7.json()["pointNr"]), ("admin", 7))
-        e1 = self.u.post("/api/decisions/admin-11111111:e1/pokaz-w-sesji")
+        e1 = self.u.post("/api/decisions/admin-11111111:e1/show-in-session")
         self.assertIn("e1", e1.json()["instruction"])
         self.assertIsNotNone(self.s.base.sql("SELECT shown_at FROM decisions WHERE id = 'admin-11111111:p7'", value=True))
-        self.assertEqual(self.u.post("/api/decisions/nie-ma:p1/pokaz-w-sesji").status_code, 404)
+        self.assertEqual(self.u.post("/api/decisions/nie-ma:p1/show-in-session").status_code, 404)
 
     def test_core_only_reads_and_does_not_create_reply_mailbox(self) -> None:
         self.u.post("/api/decisions/refresh")
         self.assertFalse((self.directory / "replies").exists())
-        self.assertEqual(self.u.get("/api/decisions?status=zly").status_code, 400)
+        self.assertEqual(self.u.get("/api/decisions?status=invalid").status_code, 400)
 
     def test_background_watcher_loads_exports_itself(self) -> None:
         with tempfile.TemporaryDirectory() as d:
@@ -207,13 +207,13 @@ class TestBackgroundAgents(unittest.TestCase):
 
     def test_start_passes_one_param_list_and_does_not_audit_task(self) -> None:
         answer = self.u.post("/api/agents", {
-            "sessionId": "sesja-a", "agentType": "wykonawca", "task": "TAJNE ZADANIE DLA AGENTA", "role": "wykonawca",
+            "sessionId": "session-a", "agentType": "wykonawca", "task": "TAJNE ZADANIE DLA AGENTA", "role": "wykonawca",
             "effort": "medium", "maxTurns": 120, "budgetUsd": 8, "writeScope": ["/repo/services/core"], "worktree": "wt-1",
         })  # fmt: skip
         self.assertEqual(answer.status_code, 201, answer.text)
-        self.assertEqual((answer.json()["sessionId"], answer.json()["number"], answer.json()["state"]), ("sesja-a", 1, "pracuje"))
+        self.assertEqual((answer.json()["sessionId"], answer.json()["number"], answer.json()["state"]), ("session-a", 1, "working"))
         name, args, additional = self.s.agents.calls[-1]
-        self.assertEqual((name, args), ("start", ("sesja-a", "wykonawca")))
+        self.assertEqual((name, args), ("start", ("session-a", "wykonawca")))
         self.assertEqual(additional["params"], {"role": "wykonawca", "effort": "medium", "max_turns": 120, "budget_usd": 8.0,
                                                "write_scope": ["/repo/services/core"], "worktree": "wt-1"})  # fmt: skip
         entries = json.dumps(self.s.base.sql("SELECT action, params_redacted::text AS p FROM audit_log WHERE action LIKE 'agents.%'"))
@@ -221,29 +221,29 @@ class TestBackgroundAgents(unittest.TestCase):
         self.assertIn("agents.start", entries)
 
     def test_state_message_stop(self) -> None:
-        self.u.post("/api/agents", {"sessionId": "sesja-b", "agentType": "ogolny", "task": "zadanie"})
-        state = self.u.get("/api/agents/sesja-b/1")
-        self.assertEqual((state.status_code, state.json()["state"]), (200, "pracuje"))
-        self.assertEqual(self.u.post("/api/agents/sesja-b/1/wiadomosc", {"text": "dopisz test"}).status_code, 200)
-        stopped = self.u.post("/api/agents/sesja-b/1/zatrzymaj")
-        self.assertEqual(stopped.json()["state"], "zatrzymany")
-        self.assertEqual([w[0] for w in self.s.agents.calls if w[1] == ("sesja-b", 1)], ["message", "stop"])
+        self.u.post("/api/agents", {"sessionId": "session-b", "agentType": "ogolny", "task": "task"})
+        state = self.u.get("/api/agents/session-b/1")
+        self.assertEqual((state.status_code, state.json()["state"]), (200, "working"))
+        self.assertEqual(self.u.post("/api/agents/session-b/1/message", {"text": "dopisz test"}).status_code, 200)
+        stopped = self.u.post("/api/agents/session-b/1/stop")
+        self.assertEqual(stopped.json()["state"], "stopped")
+        self.assertEqual([w[0] for w in self.s.agents.calls if w[1] == ("session-b", 1)], ["message", "stop"])
 
     def test_limit_of_eight_agents_per_session(self) -> None:
         for _ in range(8):
-            self.assertEqual(self.u.post("/api/agents", {"sessionId": "sesja-c", "agentType": "ogolny", "task": "z"}).status_code, 201)
-        ninth = self.u.post("/api/agents", {"sessionId": "sesja-c", "agentType": "ogolny", "task": "z"})
+            self.assertEqual(self.u.post("/api/agents", {"sessionId": "session-c", "agentType": "ogolny", "task": "z"}).status_code, 201)
+        ninth = self.u.post("/api/agents", {"sessionId": "session-c", "agentType": "ogolny", "task": "z"})
         self.assertEqual((ninth.status_code, ninth.json()["code"]), (409, "E_CONFLICT"))
-        self.u.post("/api/agents/sesja-c/3/zatrzymaj")
-        self.assertEqual(self.u.post("/api/agents", {"sessionId": "sesja-c", "agentType": "ogolny", "task": "z"}).status_code, 201)
+        self.u.post("/api/agents/session-c/3/stop")
+        self.assertEqual(self.u.post("/api/agents", {"sessionId": "session-c", "agentType": "ogolny", "task": "z"}).status_code, 201)
 
     def test_validation_and_permissions(self) -> None:
         self.assertEqual(self.u.post("/api/agents", {"agentType": "ogolny"}).status_code, 400)
         self.assertEqual(self.u.post("/api/agents", {"agentType": "ogolny", "task": "z", "maxTurns": 0}).status_code, 400)
         browser = self.s.device("browser")
         self.assertEqual(browser.post("/api/agents", {"agentType": "ogolny", "task": "z"}).status_code, 403)
-        self.assertEqual(browser.post("/api/agents/sesja-b/1/wiadomosc", {"text": "x"}).status_code, 403)  # wiadomość: tylko full
-        self.assertEqual(browser.post("/api/agents/sesja-b/1/zatrzymaj").status_code, 200)  # zatrzymanie wolno
+        self.assertEqual(browser.post("/api/agents/session-b/1/message", {"text": "x"}).status_code, 403)  # wiadomość: tylko full
+        self.assertEqual(browser.post("/api/agents/session-b/1/stop").status_code, 200)  # zatrzymanie wolno
 
     def test_agents_disabled_is_503(self) -> None:
         without = Environment(agents=False).start()

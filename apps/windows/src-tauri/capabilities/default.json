@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
-  "identifier": "domyslna",
+  "identifier": "default",
   "description": "Minimalne uprawnienia okien: zdarzenia i sterowanie oknem bez ramy. Polecenia aplikacji (klucz w Menedżerze poświadczeń, podpis, autostart, powiadomienia) są własne i walidowane w Rust.",
-  "windows": ["main", "pomocnik", "przybornik"],
+  "windows": ["main", "helper", "toolbox"],
   "permissions": [
     "core:event:default",
     "core:window:allow-start-dragging",

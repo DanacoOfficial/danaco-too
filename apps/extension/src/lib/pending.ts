@@ -4,11 +4,11 @@
 // Zlecenie „zapytaj o tę stronę” przekazywane z tła lub okienka do panelu przez chrome.storage.session (nie opuszcza przeglądarki).
 import type { PageContext } from './context.ts';
 
-export const PENDING_KEY = 'too-oczekujace';
-export const MENU_PAGE = 'too-zapytaj-strona';
-export const MENU_SELECTION = 'too-zapytaj-zaznaczenie';
+export const PENDING_KEY = 'too-pending';
+export const MENU_PAGE = 'too-ask-page';
+export const MENU_SELECTION = 'too-ask-selection';
 
-export type OrderSource = 'menu' | 'skrot' | 'okienko' | 'panel';
+export type OrderSource = 'menu' | 'hash' | 'popup' | 'panel';
 
 export interface Pending {
   id: string;
@@ -26,7 +26,7 @@ export async function savePending(z: Pending): Promise<void> {
 }
 
 /**
- * Odbiera i usuwa zlecenie (jednorazowe); starsze niż 5 minut są pomijane. `oknoId` to okno panelu odbierającego — zlecenie
+ * Odbiera i usuwa zlecenie (jednorazowe); starsze niż 5 minut są pomijane. `windowId` to okno panelu odbierającego — zlecenie
  * z innego okna zostaje nietknięte (zabierze je panel właściwego okna). Zlecenia bez windowId (zgodność wstecz) pasują zawsze.
  */
 export async function takePending(windowId?: number): Promise<Pending | null> {

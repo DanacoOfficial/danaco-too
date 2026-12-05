@@ -11,10 +11,10 @@ describe('przybornik krawędzi', () => {
   });
 
   it('chowanie po odejściu kursora tylko z paska wysuniętego bez rezerwacji miejsca', () => {
-    expect(hideDelay({ mode: 'wysuniety', reserve: false })).toBe(700);
-    expect(hideDelay({ mode: 'wysuniety', reserve: true })).toBeNull();
-    expect(hideDelay({ mode: 'ustawienia', reserve: false })).toBeNull();
-    expect(hideDelay({ mode: 'schowany', reserve: false })).toBeNull();
+    expect(hideDelay({ mode: 'extended', reserve: false })).toBe(700);
+    expect(hideDelay({ mode: 'extended', reserve: true })).toBeNull();
+    expect(hideDelay({ mode: 'settings', reserve: false })).toBeNull();
+    expect(hideDelay({ mode: 'hidden', reserve: false })).toBeNull();
   });
 });
 
@@ -52,28 +52,28 @@ describe('oczekiwanie na odpowiedź (limit i koperta error)', () => {
 
   it('po upływie limitu stan „oczekiwanie” wraca do „bezczynny”', async () => {
     const { g, states } = voice();
-    g.state = 'oczekiwanie';
+    g.state = 'waiting';
     g.awaitAnswer(20);
     await pause(60);
-    expect(g.state).toBe('bezczynny');
-    expect(states).toEqual(['bezczynny']);
+    expect(g.state).toBe('idle');
+    expect(states).toEqual(['idle']);
   });
 
   it('anulowanie zatrzymuje licznik limitu', async () => {
     const { g, states } = voice();
-    g.state = 'oczekiwanie';
+    g.state = 'waiting';
     g.awaitAnswer(20);
     g.cancel();
     await pause(60);
-    expect(states).toEqual(['bezczynny']); // jedno przejście, z anuluj()
+    expect(states).toEqual(['idle']); // jedno przejście, z anuluj()
   });
 
   it('koperta error w trakcie oczekiwania kończy je komunikatem', () => {
     const { g, errors } = voice();
-    g.state = 'oczekiwanie';
+    g.state = 'waiting';
     g.awaitAnswer(60_000);
     g.onError('E_VOICE_UNAVAILABLE');
-    expect(g.state).toBe('bezczynny');
+    expect(g.state).toBe('idle');
     expect(errors).toHaveLength(1);
     g.cancel();
   });
@@ -82,6 +82,6 @@ describe('oczekiwanie na odpowiedź (limit i koperta error)', () => {
     const { g, errors } = voice();
     g.onError('E_INTERNAL');
     expect(errors).toHaveLength(0);
-    expect(g.state).toBe('bezczynny');
+    expect(g.state).toBe('idle');
   });
 });

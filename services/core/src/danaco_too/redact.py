@@ -13,18 +13,18 @@ from typing import Any
 # Klucze niosące treść użytkownika — wartość nigdy nie trafia do dziennika.
 CONTENT_KEYS = frozenset(
     {
-        "text", "tresc", "content", "body", "message", "message_text", "payload", "transcript",
-        "audio", "summary", "task", "zadanie", "note", "uwaga", "prompt", "result",
+        "text", "content", "body", "message", "message_text", "payload", "transcript",
+        "audio", "summary", "task", "note", "warning", "prompt", "result",
     }
 )  # fmt: skip
 SECRET_KEYS = frozenset(
-    {"password", "haslo", "token", "secret", "sekret", "signature", "private_key", "authorization", "publickey",
+    {"password", "token", "secret", "signature", "private_key", "authorization", "publickey",
      "public_key", "code", "pairingcode", "privatekey", "passphrase", "confirmation"}
 )  # fmt: skip
 # Fragmenty nazwy klucza: wystarczy, że znormalizowana nazwa je zawiera (np. api_token, access_token, aws_secret_key,
 # db_password, x_auth_token, oauth_key) — redakcja woli zamaskować za dużo niż przepuścić sekret.
 SECRET_FRAGMENTS = (
-    "token", "secret", "sekret", "key", "klucz", "pass", "haslo", "auth", "signature", "podpis", "credential",
+    "token", "secret", "secret", "key", "key", "pass", "password", "auth", "signature", "signature", "credential",
 )
 SECRET_PATTERNS = (
     re.compile(r"sk-ant[-][A-Za-z0-9_\-]{8,}"),

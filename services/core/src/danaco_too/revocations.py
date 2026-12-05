@@ -37,7 +37,7 @@ class ListenerRevocations:
 
     def start(self) -> None:
         if self._task is None:
-            self._task = asyncio.create_task(self._loop(), name="danaco-too-nasluch-odwolan")
+            self._task = asyncio.create_task(self._loop(), name="danaco-too-listener-revocations")
 
     async def stop(self) -> None:
         if self._task is not None:

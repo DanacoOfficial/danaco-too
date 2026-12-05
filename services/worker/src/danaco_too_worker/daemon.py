@@ -40,7 +40,7 @@ class DaemonFailure(RuntimeError):
 
 async def _stop_gracefully(worker: Worker, worker_task: asyncio.Task[None], other: list[asyncio.Task[None]],
                               stop_time_s: float) -> None:  # fmt: skip
-    """Planista jest przerywany od razu; worker kończy bieżące zadanie (do `czas_zatrzymania_s`), potem jest anulowany."""
+    """Planista jest przerywany od razu; worker kończy bieżące zadanie (do `stop_time_s`), potem jest anulowany."""
     for task in other:
         task.cancel()
     worker.stop()
@@ -56,25 +56,25 @@ async def _stop_gracefully(worker: Worker, worker_task: asyncio.Task[None], othe
 
 async def run(pool: asyncpg.Pool, configuration: Config, stop: asyncio.Event, *, poll_s: float = 5.0,
                   integrations: Integrations | None = None, stop_time_s: float = STOP_TIME_S) -> None:  # fmt: skip
-    """Działa do ustawienia zdarzenia `zatrzymaj` albo do awarii zadania roboczego.
+    """Działa do ustawienia zdarzenia `stop` albo do awarii zadania roboczego.
 
-    Zatrzymanie (sygnał): worker nie pobiera nowych zadań i czeka na bieżące najwyżej `czas_zatrzymania_s` (domyślnie
+    Zatrzymanie (sygnał): worker nie pobiera nowych zadań i czeka na bieżące najwyżej `stop_time_s` (domyślnie
     30 s; jednostka systemd potrzebuje TimeoutStopSec większego, ≥ 40 s). Zadanie niedokończone w tym czasie jest
     przerywane i zwalniane do ponowienia (`fail`, retry), nie zostaje w `running`.
     Awaria: jeśli worker albo planista zakończy się sam (np. wyjątek po utracie bazy), demon zatrzymuje drugie
-    zadanie i zgłasza `AwariaDemona`, żeby proces wyszedł z kodem ≠ 0 i systemd (Restart=on-failure) go wznowił.
+    zadanie i zgłasza `DaemonFailure`, żeby proces wyszedł z kodem ≠ 0 i systemd (Restart=on-failure) go wznowił.
     """
     worker, integrations = build_daemon(pool, configuration, integrations)
     worker_task = asyncio.create_task(worker.run_forever(pool, poll_s), name="worker")
-    scheduler_task = asyncio.create_task(scheduler.loop(worker.queue, integrations.settings), name="planista")
-    waiting = asyncio.create_task(stop.wait(), name="zatrzymanie")
+    scheduler_task = asyncio.create_task(scheduler.loop(worker.queue, integrations.settings), name="scheduler")
+    waiting = asyncio.create_task(stop.wait(), name="stop")
     working = {worker_task, scheduler_task}
     failures: list[str] = []
     try:
         ready, _ = await asyncio.wait({*working, waiting}, return_when=asyncio.FIRST_COMPLETED)
         for task in ready & working:
             error = None if task.cancelled() else task.exception()
-            reason = type(error).__name__ if error is not None else ("CancelledError" if task.cancelled() else "zakonczone")
+            reason = type(error).__name__ if error is not None else ("CancelledError" if task.cancelled() else "finished")
             log.error("zadanie demona zakończyło się przed zatrzymaniem", extra={"task": task.get_name(), "error": reason})
             failures.append(f"{task.get_name()}: {reason}")
     finally:

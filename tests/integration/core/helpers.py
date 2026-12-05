@@ -116,7 +116,7 @@ class TestDatabase:
 class SwitchableGate:
     """Brama modelu na mocku procesu Code CLI; scenariusz można zmienić w trakcie testów."""
 
-    def __init__(self, config: Config, scenario: str = "powitanie") -> None:
+    def __init__(self, config: Config, scenario: str = "welcome") -> None:
         self.config = config
         self.scenario = scenario
         self.prompts: list[str] = []
@@ -140,7 +140,7 @@ class MockAgents:
                     params: dict[str, Any] | None = None) -> dict[str, Any]:  # fmt: skip
         self.calls.append(("start", (session, agent_type), {"params": params, "model": model}))
         number = len([k for k in self.agents if k[0] == session]) + 1
-        info = {"sessionId": session, "number": number, "state": "pracuje", "agentType": agent_type, "costUsd": 0.0}
+        info = {"sessionId": session, "number": number, "state": "working", "agentType": agent_type, "costUsd": 0.0}
         self.agents[(session, number)] = info
         return dict(info)
 
@@ -153,20 +153,20 @@ class MockAgents:
 
     async def stop(self, session: str, number: int) -> dict[str, Any]:
         self.calls.append(("stop", (session, number), {}))
-        self.agents[(session, number)]["state"] = "zatrzymany"
+        self.agents[(session, number)]["state"] = "stopped"
         return dict(self.agents[(session, number)])
 
     async def list(self, session: str) -> list[dict[str, Any]]:
         return [dict(a) for (s, _), a in sorted(self.agents.items()) if s == session]
 
     async def active_count(self, session: str) -> int:
-        return sum(1 for (s, _), a in self.agents.items() if s == session and a["state"] == "pracuje")
+        return sum(1 for (s, _), a in self.agents.items() if s == session and a["state"] == "working")
 
 
 class Environment:
     """Pełna aplikacja z bazą próbną, mockiem modelu i mockiem agentów, obsługiwana klientem testowym Starlette."""
 
-    def __init__(self, scenario: str = "powitanie", embedder: str = "hash", agents: bool = True, speech: Any = None,
+    def __init__(self, scenario: str = "welcome", embedder: str = "hash", agents: bool = True, speech: Any = None,
                  **changes: Any) -> None:  # fmt: skip
         self.speech = speech
         self.base = TestDatabase(embedder=embedder, **changes)
@@ -303,7 +303,7 @@ class Device:
                 "status": "ok", "timestamp": "2026-10-14T00:00:00.000Z"}  # fmt: skip
 
     def sse_in_background(self, path: str = "/api/events") -> StreamSse:
-        """Otwiera strumień SSE w wątku tła (żywy strumień nie kończy żądania); `koniec` ustawia się, gdy rdzeń go zamknie."""
+        """Otwiera strumień SSE w wątku tła (żywy strumień nie kończy żądania); `end` ustawia się, gdy rdzeń go zamknie."""
         return StreamSse(self, path)
 
     def open_ws(self, last_event_id: int | None = None):

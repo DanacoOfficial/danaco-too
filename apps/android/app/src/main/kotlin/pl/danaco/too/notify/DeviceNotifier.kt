@@ -54,12 +54,12 @@ class AndroidLocalSpeaker(private val context: Context) : LocalSpeaker {
             if (ready) {
                 val result = tts?.setLanguage(Locale.forLanguageTag("pl-PL"))
                 ready = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
-                if (ready) tts?.speak(pending, TextToSpeech.QUEUE_FLUSH, null, "przypomnienie")
+                if (ready) tts?.speak(pending, TextToSpeech.QUEUE_FLUSH, null, "reminder")
             }
         }.also { tts = it }
         pending = text
         return if (ready) {
-            engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "przypomnienie") == TextToSpeech.SUCCESS
+            engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "reminder") == TextToSpeech.SUCCESS
         } else {
             true
         }
@@ -200,10 +200,10 @@ class AndroidDeviceNotifier(private val context: Context) : DeviceNotifier {
 
 /** Kanały powiadomień: pilne, ważne, informacyjne (makieta too-13) oraz usługa i sprawy do decyzji. */
 object Channels {
-    const val URGENT = "pilne"
-    const val IMPORTANT = "wazne"
-    const val INFO = "informacyjne"
-    const val SERVICE = "usluga"
+    const val URGENT = "urgent"
+    const val IMPORTANT = "valid"
+    const val INFO = "informational"
+    const val SERVICE = "service"
 
     fun create(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)

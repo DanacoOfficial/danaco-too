@@ -3,7 +3,7 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Danaco Too — karta systemu projektowego (rodzina Danaco Nexus)
 
-Podgląd na żywo: https://too.danaco-group.pl/makiety/too-00-system.html (przełącznik motywu w prawym górnym rogu; `?motyw=jasny` wymusza motyw jasny).
+Podgląd na żywo: https://too.danaco-group.pl/makiety/too-00-system.html (przełącznik motywu w prawym górnym rogu; `?theme=light` wymusza motyw jasny).
 
 ## 1. Zasada rodziny
 
@@ -35,52 +35,52 @@ Pole ochronne = 2 × średnica kropki. Minimalny rozmiar sygnetu 16 px. Napis w 
 
 ## 3. Tokeny
 
-Źródło: `contracts/schemas/design-tokens.json` (DTCG; `$value` = jasny, `$extensions.too.mode.dark` = ciemny). Generator `tools/generate-tokens.mjs` emituje `packages/typescript/design-tokens/dist/too.css` (prefiks `--too-*`) i `packages/kotlin/design-tokens/Theme.kt`. Nowe w generatorze: gradienty (`--too-g-*`, `TooGradient`), szkło i rozmycia (`--too-szklo`, `--too-blur-*`), krój nagłówków (`--too-font-naglowek`, `--too-ff-*`), kolory z alfą w Kotlinie (`#RRGGBBAA` → `Color(0xAARRGGBB)`). Nazwy ról sprzed zmiany zostały zachowane, więc klienci (`apps/windows`, `apps/extension`) nie wymagają zmian w kodzie.
+Źródło: `contracts/schemas/design-tokens.json` (DTCG; `$value` = jasny, `$extensions.too.mode.dark` = ciemny). Generator `tools/generate-tokens.mjs` emituje `packages/typescript/design-tokens/dist/too.css` (prefiks `--too-*`) i `packages/kotlin/design-tokens/Theme.kt`. Nowe w generatorze: gradienty (`--too-g-*`, `TooGradient`), szkło i rozmycia (`--too-glass`, `--too-blur-*`), krój nagłówków (`--too-font-header`, `--too-ff-*`), kolory z alfą w Kotlinie (`#RRGGBBAA` → `Color(0xAARRGGBB)`). Nazwy ról sprzed zmiany zostały zachowane, więc klienci (`apps/windows`, `apps/extension`) nie wymagają zmian w kodzie.
 
 ### Role kolorów (jasny / ciemny)
 
 | Rola | Jasny | Ciemny | Użycie |
 |---|---|---|---|
-| `tlo` | `#F9FAFE` | `#0D0F17` | tło aplikacji |
-| `powierzchnia` | `#FFFFFF` | `#191B25` | karta, panel |
-| `powierzchnia-2` | `#EFF2FB` | `#1F2230` | dymek asystenta, uniesienie |
-| `powierzchnia-wglebiona` | `#E0E3EC` | `#08090F` | pole, pasek boczny |
-| `szklo` | `#FFFFFFB8` | `#11131DB8` | szkło (z blur) |
-| `tekst` / `tekst-2` / `tekst-3` | `#191B25` / `#3F4350` / `#595D69` | `#F9FAFE` / `#C8CCD6` / `#9A9EA9` | tekst |
-| `linia` / `linia-mocna` | `#E0E3EC` / `#787B87` | `#292C37` / `#787B87` | obrysy (mocna ≥ 3 : 1) |
-| `akcent` | `#5F3ACD` | `#A298FE` | link, ikona aktywna |
-| `akcent-wyp` | `#754DF7` | `#754DF7` | przycisk główny (z gradientem `zorza-wyp`) |
-| `too` / `too-tlo` | `#0A7468` / `#D7FBF4` | `#2EE6C8` / `#2EE6C824` | sygnatura: słucham, głos |
-| `decyzja` / `decyzja-tekst` | `#FFBE45` / `#8A5300` | `#FFBE45` / `#FFD27A` | karty decyzji |
-| `ok`, `uwaga`, `blad` | `#037146`, `#825403`, `#D02A56` | `#44C384`, `#DF9728`, `#FE758B` | stany |
-| `ognisko` | `#754DF7` | `#2EE6C8` | pierścień fokusu |
+| `background` | `#F9FAFE` | `#0D0F17` | tło aplikacji |
+| `surface` | `#FFFFFF` | `#191B25` | karta, panel |
+| `surface-2` | `#EFF2FB` | `#1F2230` | dymek asystenta, uniesienie |
+| `surface-inset` | `#E0E3EC` | `#08090F` | pole, pasek boczny |
+| `glass` | `#FFFFFFB8` | `#11131DB8` | szkło (z blur) |
+| `text` / `text-2` / `text-3` | `#191B25` / `#3F4350` / `#595D69` | `#F9FAFE` / `#C8CCD6` / `#9A9EA9` | tekst |
+| `line` / `line-strong` | `#E0E3EC` / `#787B87` | `#292C37` / `#787B87` | obrysy (mocna ≥ 3 : 1) |
+| `accent` | `#5F3ACD` | `#A298FE` | link, ikona aktywna |
+| `accent-fill` | `#754DF7` | `#754DF7` | przycisk główny (z gradientem `aurora-fill`) |
+| `too` / `too-background` | `#0A7468` / `#D7FBF4` | `#2EE6C8` / `#2EE6C824` | sygnatura: słucham, głos |
+| `decision` / `decision-text` | `#FFBE45` / `#8A5300` | `#FFBE45` / `#FFD27A` | karty decyzji |
+| `ok`, `warning`, `error` | `#037146`, `#825403`, `#D02A56` | `#44C384`, `#DF9728`, `#FE758B` | stany |
+| `focus` | `#754DF7` | `#2EE6C8` | pierścień fokusu |
 
 ### Typografia
 
 | Token | Komputer | Telefon | Krój |
 |---|---|---|---|
 | `wystawa` | 56 px / 700 | 44 sp | Figtree, gradient Zorzy |
-| `ekran` | 28 px / 700 | 28 sp | Figtree |
-| `tytul` | 20 px / 600 | 22 sp | Figtree |
-| `duzy` · `baza` · `maly` | 16 · 14 · 13 px | 18 · 16 · 14 sp | Inter |
-| `etykieta` | 12 px / 600, wersaliki +8 % | 12 sp | Inter |
+| `screen` | 28 px / 700 | 28 sp | Figtree |
+| `title` | 20 px / 600 | 22 sp | Figtree |
+| `large` · `database` · `small` | 16 · 14 · 13 px | 18 · 16 · 14 sp | Inter |
+| `label` | 12 px / 600, wersaliki +8 % | 12 sp | Inter |
 | `mono` | 13 px | 13 sp | Cascadia Code |
 
 Kwoty i godziny: `font-variant-numeric: tabular-nums`. Kroje w makietach z plików woff2 Nexusa (`design/mockups/fonts/`).
 
 ### Promienie, cienie, ruch
 
-Promienie `xs 4 · sm 6 · md 10 · lg 14 · xl 20 · xxl 28 · pelny` (zagnieżdżenie: wewnętrzny = zewnętrzny − odstęp). Cienie `1, 2, 3, okno, szklo, poswiata` — w ciemnym głębię buduje jaśniejsza powierzchnia i obrys 1 px. Ruch: `natychmiast 80 · krotki 140 · zwykly 200 · umiarkowany 280 · dlugi 420 · znak 640 · oddech 2400 ms`; krzywe `standard`, `wejscie`, `wyjscie`, `sprezyna` (jak Nexus). Przy `prefers-reduced-motion` czasy spadają do 0.
+Promienie `xs 4 · sm 6 · md 10 · lg 14 · xl 20 · xxl 28 · full` (zagnieżdżenie: wewnętrzny = zewnętrzny − odstęp). Cienie `1, 2, 3, window, glass, glow` — w ciemnym głębię buduje jaśniejsza powierzchnia i obrys 1 px. Ruch: `immediately 80 · short 140 · plain 200 · umiarkowany 280 · long 420 · mark 640 · breath 2400 ms`; krzywe `standard`, `input`, `output`, `spring` (jak Nexus). Przy `prefers-reduced-motion` czasy spadają do 0.
 
 ## 4. Komponenty (`design/mockups/too-kit.css`, przedrostek `too-`)
 
-Przyciski `too-btn` (`--glowny` gradient Zorzy z poświatą, `--wtorny`, `--cichy`, `--decyzja`, `--usun`; rozmiary `--maly`, `--duzy`, `--ikona`; stany wskazanie, wciśnięcie 0,97, fokus, nieaktywny 40 %, ładowanie), pola `too-pole` (z błędem `--blad`), `too-przelacznik` (role=switch), `too-segment`, `too-zakladki`, `too-poziomy` (autonomia 0–3), `too-plakietka` (ok, uwaga, blad, akcent, too, decyzja — zawsze z tekstem), `too-chip`, `too-kbd`, `too-postep`, `too-miernik`, `too-karta`, `too-szklo`, `too-kafel`, `too-lista`, `too-wiersz-ustawien`, `too-os-czasu`, `too-komunikat`, `too-szkielet`, `too-toast`, rozmowa (`too-watek`, `too-wiad--uz/--as`, `too-zrodlo`, `too-pisanie`, `too-kursor`), `too-decyzja`, `too-kompozytor`, `too-mikrofon`, głos (`too-fala`, `too-kula`, `too-pulsar`), ramki (`too-telefon`, `too-okno`, `too-boczny`, `too-nawigacja-dol`), pasek makiet `too-makieta-pasek` z przełącznikiem `too-motyw`.
+Przyciski `too-btn` (`--main` gradient Zorzy z poświatą, `--wtorny`, `--quiet`, `--decision`, `--remove`; rozmiary `--small`, `--large`, `--icon`; stany wskazanie, wciśnięcie 0,97, fokus, nieaktywny 40 %, ładowanie), pola `too-field` (z błędem `--error`), `too-switch` (role=switch), `too-segment`, `too-tabs`, `too-levels` (autonomia 0–3), `too-badge` (ok, uwaga, blad, akcent, too, decyzja — zawsze z tekstem), `too-chip`, `too-kbd`, `too-progress`, `too-gauge`, `too-card`, `too-glass`, `too-tile`, `too-list`, `too-row-settings`, `too-timeline`, `too-message`, `too-skeleton`, `too-toast`, rozmowa (`too-thread`, `too-message--user/--as`, `too-source`, `too-typing`, `too-cursor`), `too-decision`, `too-composer`, `too-microphone`, głos (`too-wave`, `too-orb`, `too-pulsar`), ramki (`too-phone`, `too-window`, `too-side`, `too-navigation-bottom`), pasek makiet `too-mockup-bar` z przełącznikiem `too-theme`.
 
 ## 5. Biblioteka animacji
 
-CSS (`too-kit.css`): `too-wejscie`, `too-pojawienie`, `too-wjazd`, `too-obrot`, `too-oddech`, `too-fala`, `too-fala-pierscien`, `too-puls`, `too-kropki`, `too-mrugniecie`, `too-polysk`, `too-przeplyw`, `too-rysowanie`; sekwencja `too-sekwencja` (krok 80 ms, jak `stagger` Nexusa). Stany głosu: **słucham** — kula oddycha + pulsar + fala; **myślę** — obracający się łuk Zorzy; **mówię** — fala w gradiencie + transkrypcja z kursorem laguny; **przerwano** — przerywana obwódka bez ruchu.
+CSS (`too-kit.css`): `too-input`, `too-appearance`, `too-wjazd`, `too-obrot`, `too-breath`, `too-wave`, `too-wave-ring`, `too-puls`, `too-dots`, `too-mrugniecie`, `too-polysk`, `too-przeplyw`, `too-rysowanie`; sekwencja `too-sequence` (krok 80 ms, jak `stagger` Nexusa). Stany głosu: **słucham** — kula oddycha + pulsar + fala; **myślę** — obracający się łuk Zorzy; **mówię** — fala w gradiencie + transkrypcja z kursorem laguny; **przerwano** — przerywana obwódka bez ruchu.
 
-Lottie (`design/brand/animations/`, python-lottie): `too-mark-drawing.json` (ekran startowy, 2,4 s, 60 kl./s) i `too-mark-pulse.json` (pętla „mówię”, 2 s; różnica pierwszej i ostatniej klatki 0,49 %). Źródło: `too-mark-animation-source.svg` (grupy `sygnet`, `kropka`).
+Lottie (`design/brand/animations/`, python-lottie): `too-mark-drawing.json` (ekran startowy, 2,4 s, 60 kl./s) i `too-mark-pulse.json` (pętla „mówię”, 2 s; różnica pierwszej i ostatniej klatki 0,49 %). Źródło: `too-mark-animation-source.svg` (grupy `signet`, `dot`).
 
 ## 6. Dostępność (WCAG 2.2 AA, oba motywy)
 

@@ -92,14 +92,14 @@ async def _sender_asynchronously(address: str, device_id: str, key_hex: str, eve
                 next_item = now  # nie nadrabiamy zaległości seriami
             await asyncio.sleep(0.001)
         await asyncio.gather(*tasks, return_exceptions=True)
-    return {"wyslane": sent, "bledy": errors, "opoznienia_ms": delay[:: max(1, len(delay) // 2000)], "cpu_s": time.process_time()}
+    return {"sent": sent, "errors": errors, "delay_ms": delay[:: max(1, len(delay) // 2000)], "cpu_s": time.process_time()}
 
 
 def sender_process(address: str, device_id: str, key_hex: str, events_s: float, time_s: float, results: Any) -> None:
     results.put(asyncio.run(_sender_asynchronously(address, device_id, key_hex, events_s, time_s)))
 
 
-async def new_client(server: ProbeServer, kind: str = "windows", name: str = "proba") -> Any:
+async def new_client(server: ProbeServer, kind: str = "windows", name: str = "attempt") -> Any:
     """Rejestracja urządzenia w wątku (pomocnik bazy używa asyncio.run, niedozwolonego w działającej pętli)."""
     return await asyncio.to_thread(server.client, kind, name)
 
@@ -171,7 +171,7 @@ async def ttfb_measurement(server: ProbeServer, attempts: int = 200) -> dict[str
             times.append((time.perf_counter() - start) * 1000)  # czas do nagłówków odpowiedzi (jak %{time_starttransfer})
             assert answer.status_code == 200
             answer.read()
-    return {"p50_ms": percentile(times, 50), "p95_ms": percentile(times, 95), "max_ms": max(times), "proby": attempts}
+    return {"p50_ms": percentile(times, 50), "p95_ms": percentile(times, 95), "max_ms": max(times), "attempts": attempts}
 
 
 async def ws_connection_measurement(server: ProbeServer, attempts: int = 30) -> dict[str, float]:
@@ -181,7 +181,7 @@ async def ws_connection_measurement(server: ProbeServer, attempts: int = 30) -> 
         ws = WsClient(server, client)
         times.append(await ws.connect())
         await ws.close()
-    return {"p50_ms": percentile(times, 50), "p95_ms": percentile(times, 95), "proby": attempts}
+    return {"p50_ms": percentile(times, 50), "p95_ms": percentile(times, 95), "attempts": attempts}
 
 
 def mock_base_ms() -> float:
@@ -189,7 +189,7 @@ def mock_base_ms() -> float:
     times = []
     for _ in range(10):
         start = time.perf_counter()
-        process = subprocess.Popen([sys.executable, str(MODEL_MOCK), "--name", "powitanie"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        process = subprocess.Popen([sys.executable, str(MODEL_MOCK), "--name", "welcome"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         process.stdin.close()
         process.stdout.readline()
         times.append((time.perf_counter() - start) * 1000)
@@ -199,7 +199,7 @@ def mock_base_ms() -> float:
 
 async def stream_overhead_measurement(server: ProbeServer, attempts: int = 20) -> dict[str, float]:
     client = await new_client(server)
-    conversation = client.post("/api/conversations", {"title": "narzut"}).json()["conversationId"]
+    conversation = client.post("/api/conversations", {"title": "overhead"}).json()["conversationId"]
     overheads = []
     for i in range(attempts):
         ws = WsClient(server, client)
@@ -218,8 +218,8 @@ async def stream_overhead_measurement(server: ProbeServer, attempts: int = 20) -
         await ws.close()
     base = mock_base_ms()
     net = [max(0.0, n - base) for n in overheads]
-    return {"p50_ms": percentile(net, 50), "p95_ms": percentile(net, 95), "brutto_p50_ms": percentile(overheads, 50),
-            "baza_mocka_ms": base, "proby": attempts}  # fmt: skip
+    return {"p50_ms": percentile(net, 50), "p95_ms": percentile(net, 95), "gross_p50_ms": percentile(overheads, 50),
+            "mock_base_ms": base, "attempts": attempts}  # fmt: skip
 
 
 async def load(server: ProbeServer, clients: int, event_target_s: int, time_s: float) -> dict[str, Any]:
@@ -253,9 +253,9 @@ async def load(server: ProbeServer, clients: int, event_target_s: int, time_s: f
     sums = [await asyncio.to_thread(sender_results.get, True, 60) for _ in processes]
     for process in processes:
         process.join(30)
-    sent = sum(s["wyslane"] for s in sums)
-    errors = sum(s["bledy"] for s in sums)
-    delay = [o for s in sums for o in s["opoznienia_ms"]]
+    sent = sum(s["sent"] for s in sums)
+    errors = sum(s["errors"] for s in sums)
+    delay = [o for s in sums for o in s["delay_ms"]]
     generator_cpu = (cpu_recipients + sum(s["cpu_s"] for s in sums) / actual_time)
     await asyncio.sleep(2)
     peak_rss = max(peak_rss, server.rss_mb(), server.peak_rss_mb())
@@ -264,14 +264,14 @@ async def load(server: ProbeServer, clients: int, event_target_s: int, time_s: f
     for o in receivers:
         await o.close()
     return {
-        "klienci": clients, "cel_zdarzen_s": event_target_s, "czas_s": round(actual_time, 1),
-        "wyslane_ok": sent, "bledy_http": errors, "osiagniete_zdarzen_s": round(sent / actual_time, 1),
+        "clients": clients, "event_target_s": event_target_s, "time_s": round(actual_time, 1),
+        "sent_ok": sent, "errors_http": errors, "reached_events_s": round(sent / actual_time, 1),
         "api_p50_ms": percentile(delay, 50), "api_p95_ms": percentile(delay, 95),
-        "odebrane_min": min(received), "odebrane_max": max(received),
-        "klienci_z_utrata": sum(1 for o in received if o < sent), "zamkniete_gniazda": closed,
-        "rss_start_mb": round(rss_start, 1), "rss_szczyt_mb": round(peak_rss, 1),
-        "nadawcy_procesy": SENDERS, "cpu_rdzenia_rdzenie": round(core_cpu, 2),
-        "cpu_generatora_rdzenie": round(generator_cpu, 2), "cpu_odbiorcow_rdzenie": round(cpu_recipients, 2),
+        "received_min": min(received), "received_max": max(received),
+        "clients_from_loss": sum(1 for o in received if o < sent), "closed_sockets": closed,
+        "rss_start_mb": round(rss_start, 1), "rss_peak_mb": round(peak_rss, 1),
+        "senders_processes": SENDERS, "cpu_core_cores": round(core_cpu, 2),
+        "cpu_generator_cores": round(generator_cpu, 2), "cpu_recipients_cores": round(cpu_recipients, 2),
     }  # fmt: skip
 
 
@@ -293,7 +293,7 @@ def k6_measurement_without_signature(server: ProbeServer) -> dict[str, Any]:
     import tempfile
 
     if shutil.which("k6") is None:
-        return {"pominieto": "k6 niedostępne"}
+        return {"skipped": "k6 niedostępne"}
     directory = Path(tempfile.mkdtemp(prefix="too-k6-"))
     (directory / "zdrowie.js").write_text(K6_SCRIPT, encoding="utf-8")
     # nosemgrep: dangerous-subprocess-use-audit -- stała lista argumentów, bez powłoki
@@ -302,10 +302,10 @@ def k6_measurement_without_signature(server: ProbeServer) -> dict[str, Any]:
     try:
         summary = json.loads((directory / "wynik.json").read_text(encoding="utf-8"))["metrics"]
     except (OSError, ValueError, KeyError):
-        return {"blad": f"k6 kod {result.returncode}", "stderr": result.stderr[-300:]}
+        return {"error": f"k6 kod {result.returncode}", "stderr": result.stderr[-300:]}
     times = summary["http_req_duration"]
-    return {"zadan_s": round(summary["http_reqs"]["rate"], 1), "p95_ms": round(times["p(95)"], 2), "sprawdzenia_ok": summary["checks"].get("passes", 0),
-            "sprawdzenia_bledne": summary["checks"].get("fails", 0)}  # fmt: skip
+    return {"tasks_s": round(summary["http_reqs"]["rate"], 1), "p95_ms": round(times["p(95)"], 2), "checks_ok": summary["checks"].get("passes", 0),
+            "checks_invalid": summary["checks"].get("fails", 0)}  # fmt: skip
 
 
 async def offline_queue(server: ProbeServer) -> dict[str, Any]:
@@ -323,79 +323,79 @@ async def offline_queue(server: ProbeServer) -> dict[str, Any]:
     await asyncio.sleep(1.5)
     history = client.get(f"/api/conversations/{conversation}/messages?limit=100").json()["items"]
     user = [m["text"] for m in history if m["role"] == "user"]
-    return {"dostarczone": len(user), "duplikaty": len(user) - len(set(user)),
-            "kolejnosc_zachowana": user == [f"wiadomość {i}" for i in range(5)], "czas_s": round(time_s, 2)}  # fmt: skip
+    return {"delivered": len(user), "duplicates": len(user) - len(set(user)),
+            "order_preserved": user == [f"wiadomość {i}" for i in range(5)], "time_s": round(time_s, 2)}  # fmt: skip
 
 
 def rating(results: dict[str, Any], targets: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
-    obc = results["obciazenie"]
+    obc = results["load"]
     lines = [
         ("P14", "TTFB GET /api/status p95", results["ttfb"]["p95_ms"], targets["P14"]["p95_max"], "ms"),
         ("P14", "połączenie WS p95", results["ws"]["p95_ms"], targets["P14"]["ws_max"], "ms"),
-        ("P14", "narzut rdzenia na strumień modelu p95 (netto)", results["narzut"]["p95_ms"], targets["P14"]["narzut_max"], "ms"),
-        ("P13", "RSS w spoczynku", results["rss_spoczynek_mb"], targets["P13"]["max"], "MB"),
-        ("P13", f"RSS pod obciążeniem ({obc['klienci']} WS)", obc["rss_szczyt_mb"], targets["P13"]["max_obciazenie"], "MB"),
-        ("P09", "kolejka offline: utracone", 5 - results["offline"]["dostarczone"], 0, "szt."),
-        ("P09", "kolejka offline: zdublowane", results["offline"]["duplikaty"], 0, "szt."),
-        ("P09", "kolejka offline: czas opróżnienia", results["offline"]["czas_s"], targets["P09"]["max"], "s"),
-        ("P13", f"przepustowość: osiągnięte zdarzenia/s (cel {obc['cel_zdarzen_s']})", obc["osiagniete_zdarzen_s"], None, "zdarz./s"),
-        ("P13", "klienci WS z utratą zdarzeń / zamknięte gniazda", len(obc["zamkniete_gniazda"]) + obc["klienci_z_utrata"], 0, "szt."),
+        ("P14", "narzut rdzenia na strumień modelu p95 (netto)", results["overhead"]["p95_ms"], targets["P14"]["overhead_max"], "ms"),
+        ("P13", "RSS w spoczynku", results["rss_resting_mb"], targets["P13"]["max"], "MB"),
+        ("P13", f"RSS pod obciążeniem ({obc['clients']} WS)", obc["rss_szczyt_mb"], targets["P13"]["max_obciazenie"], "MB"),
+        ("P09", "kolejka offline: utracone", 5 - results["offline"]["delivered"], 0, "szt."),
+        ("P09", "kolejka offline: zdublowane", results["offline"]["duplicates"], 0, "szt."),
+        ("P09", "kolejka offline: czas opróżnienia", results["offline"]["time_s"], targets["P09"]["max"], "s"),
+        ("P13", f"przepustowość: osiągnięte zdarzenia/s (cel {obc['event_target_s']})", obc["osiagniete_zdarzen_s"], None, "zdarz./s"),
+        ("P13", "klienci WS z utratą zdarzeń / zamknięte gniazda", len(obc["closed_sockets"]) + obc["clients_from_loss"], 0, "szt."),
     ]
     result = []
     for id_, name, measured_items, target, unit in lines:
         if target is None:
-            passed_items = measured_items >= 0.9 * obc["cel_zdarzen_s"]
-            text_target = f"≥ {int(0.9 * obc['cel_zdarzen_s'])}"
+            passed_items = measured_items >= 0.9 * obc["event_target_s"]
+            text_target = f"≥ {int(0.9 * obc['event_target_s'])}"
         else:
             passed_items = measured_items <= target
             text_target = f"≤ {target}"
-        result.append({"id": id_, "metryka": name, "zmierzone": round(float(measured_items), 2), "cel": text_target, "jednostka": unit,
-                      "wynik": "PASS" if passed_items else "FAIL"})  # fmt: skip
+        result.append({"id": id_, "metric": name, "measured": round(float(measured_items), 2), "target": text_target, "unit": unit,
+                      "result": "PASS" if passed_items else "FAIL"})  # fmt: skip
     return result
 
 
 async def run_benchmark(args: argparse.Namespace) -> int:
-    targets = {m["id"]: m for m in json.loads((Path(__file__).with_name("targets.json")).read_text(encoding="utf-8"))["metryki"]}
+    targets = {m["id"]: m for m in json.loads((Path(__file__).with_name("targets.json")).read_text(encoding="utf-8"))["metrics"]}
     results: dict[str, Any] = {}
-    server = ProbeServer(model_scenario="powitanie")
+    server = ProbeServer(model_scenario="welcome")
     await asyncio.to_thread(server.__enter__)
     try:
-        results["start_rdzenia_s"] = round(server.start_time_s, 2)
+        results["start_core_s"] = round(server.start_time_s, 2)
         await asyncio.sleep(1)
-        results["rss_spoczynek_mb"] = round(server.rss_mb(), 1)
+        results["rss_resting_mb"] = round(server.rss_mb(), 1)
         results["ttfb"] = await ttfb_measurement(server)
         results["ws"] = await ws_connection_measurement(server)
-        results["narzut"] = await stream_overhead_measurement(server)
+        results["overhead"] = await stream_overhead_measurement(server)
         results["offline"] = await offline_queue(server)
-        results["obciazenie"] = await load(server, args.clients, args.event_target, args.load_s)
-        results["k6_bez_podpisu"] = await asyncio.to_thread(k6_measurement_without_signature, server)
-        results["dziennik_bledow_serwera"] = sum(1 for w in server.log().splitlines() if '"level": "ERROR"' in w)
+        results["load"] = await load(server, args.clients, args.event_target, args.load_s)
+        results["k6_without_signature"] = await asyncio.to_thread(k6_measurement_without_signature, server)
+        results["log_errors_server"] = sum(1 for w in server.log().splitlines() if '"level": "ERROR"' in w)
     finally:
         await asyncio.to_thread(server.__exit__, None, None, None)
     table = rating(results, targets)
-    results["tabela"] = table
+    results["table"] = table
     directory = Path(args.results)
     directory.mkdir(parents=True, exist_ok=True)
-    (directory / "wydajnosc-rdzenia.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"{'ID':4} {'metryka':62} {'zmierzone':>10} {'cel':>10} wynik")
+    (directory / "performance-core.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"{'ID':4} {'metric':62} {'measured':>10} {'target':>10} wynik")
     for w in table:
-        print(f"{w['id']:4} {w['metryka']:62} {w['zmierzone']:>10} {w['cel']:>10} {w['wynik']}")
-    print(f"start rdzenia: {results['start_rdzenia_s']} s; błędy ERROR w dzienniku serwera: {results['dziennik_bledow_serwera']}")
-    obc = results["obciazenie"]
-    print(f"obciążenie: {obc['wyslane_ok']} zdarzeń w {obc['czas_s']} s, API p50/p95 = {obc['api_p50_ms']:.0f}/{obc['api_p95_ms']:.0f} ms, "
-          f"CPU rdzenia {obc['cpu_rdzenia_rdzenie']} rdzenia, generator {obc['cpu_generatora_rdzenie']} rdzenia")  # fmt: skip
-    print(f"k6 (bez podpisu): {results['k6_bez_podpisu']}")
-    failed_items = [w for w in table if w["wynik"] != "PASS"]
+        print(f"{w['id']:4} {w['metric']:62} {w['measured']:>10} {w['target']:>10} {w['result']}")
+    print(f"start rdzenia: {results['start_core_s']} s; błędy ERROR w dzienniku serwera: {results['log_errors_server']}")
+    obc = results["load"]
+    print(f"obciążenie: {obc['sent_ok']} zdarzeń w {obc['time_s']} s, API p50/p95 = {obc['api_p50_ms']:.0f}/{obc['api_p95_ms']:.0f} ms, "
+          f"CPU rdzenia {obc['cpu_core_cores']} rdzenia, generator {obc['cpu_generator_cores']} rdzenia")  # fmt: skip
+    print(f"k6 (bez podpisu): {results['k6_without_signature']}")
+    failed_items = [w for w in table if w["result"] != "PASS"]
     return 0 if args.report_only or not failed_items else 1
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--obciazenie-s", type=float, default=120, help="czas obciążenia w sekundach (domyślnie 2 min)")
-    parser.add_argument("--klienci", type=int, default=20)
-    parser.add_argument("--cel-zdarzen", type=int, default=1000, help="docelowa liczba zdarzeń na sekundę")
-    parser.add_argument("--wyniki", default=str(Path(__import__("os").environ.get("TMPDIR", "/tmp")) / "too-wydajnosc"))
-    parser.add_argument("--tylko-raport", action="store_true", help="nie zwracaj kodu ≠ 0 przy niespełnionych celach")
+    parser.add_argument("--load-s", type=float, default=120, help="czas obciążenia w sekundach (domyślnie 2 min)")
+    parser.add_argument("--clients", type=int, default=20)
+    parser.add_argument("--target-events", type=int, default=1000, help="docelowa liczba zdarzeń na sekundę")
+    parser.add_argument("--results", default=str(Path(__import__("os").environ.get("TMPDIR", "/tmp")) / "too-performance"))
+    parser.add_argument("--only-report", action="store_true", help="nie zwracaj kodu ≠ 0 przy niespełnionych celach")
     return asyncio.run(run_benchmark(parser.parse_args()))
 
 

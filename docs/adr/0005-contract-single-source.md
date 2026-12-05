@@ -7,11 +7,11 @@ Status: obowiązująca. Podpisano: Danaco Official.
 
 ## Kontekst
 
-Pięć światów (Kotlin, Rust, TypeScript ×2, Python) bez wspólnego kompilatora. Wzór: `contract.json` Console z generatorem i skill `kontrakt-zrodlo-prawdy`.
+Pięć światów (Kotlin, Rust, TypeScript ×2, Python) bez wspólnego kompilatora. Wzór: `contract.json` Console z generatorem i skill `contract-source-truth`.
 
 ## Decyzja
 
-`contracts/schemas/contract.json` jest jedynym źródłem komend (`obszar.czynnosc`), zdarzeń, kodów błędów, enumów i typów. Generator Node ESM (`tools/contracts/generate.mjs`, bez zależności) emituje typy do `packages/typescript/contract`, `packages/kotlin/contract` (kotlinx.serialization), `packages/python/danaco_too_contract` i `apps/windows/src-tauri/src/contract.rs`. Wersjonowanie: `contractVersion` SemVer + `contractHash` przy powitaniu; zmiana dodająca = MINOR, łamiąca = MAJOR z okresem przejściowym (dodaj nowe → oznacz stare jako wycofywane → usuń po dwóch wydaniach); rdzeń obsługuje klientów o jedną wersję MAJOR wstecz.
+`contracts/schemas/contract.json` jest jedynym źródłem komend (`area.action`), zdarzeń, kodów błędów, enumów i typów. Generator Node ESM (`tools/contracts/generate.mjs`, bez zależności) emituje typy do `packages/typescript/contract`, `packages/kotlin/contract` (kotlinx.serialization), `packages/python/danaco_too_contract` i `apps/windows/src-tauri/src/contract.rs`. Wersjonowanie: `contractVersion` SemVer + `contractHash` przy powitaniu; zmiana dodająca = MINOR, łamiąca = MAJOR z okresem przejściowym (dodaj nowe → oznacz stare jako wycofywane → usuń po dwóch wydaniach); rdzeń obsługuje klientów o jedną wersję MAJOR wstecz.
 
 ## Skutki
 

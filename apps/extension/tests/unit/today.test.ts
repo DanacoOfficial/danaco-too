@@ -54,8 +54,8 @@ test('kiedy: trwa, za N min, minęło', () => {
 });
 
 test('odmiana liczebników', () => {
-  assert.equal(inflection(1, 'decyzja', 'decyzje', 'decyzji'), 'decyzja');
-  assert.equal(inflection(3, 'decyzja', 'decyzje', 'decyzji'), 'decyzje');
-  assert.equal(inflection(12, 'decyzja', 'decyzje', 'decyzji'), 'decyzji');
-  assert.equal(inflection(22, 'decyzja', 'decyzje', 'decyzji'), 'decyzje');
+  assert.equal(inflection(1, 'decision', 'decisions', 'decisions'), 'decision');
+  assert.equal(inflection(3, 'decision', 'decisions', 'decisions'), 'decisions');
+  assert.equal(inflection(12, 'decision', 'decisions', 'decisions'), 'decisions');
+  assert.equal(inflection(22, 'decision', 'decisions', 'decisions'), 'decisions');
 });

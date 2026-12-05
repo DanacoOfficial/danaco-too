@@ -20,7 +20,7 @@ test('wyloguj usuwa tożsamość, rozmowę i czyści storage.session (oczekując
   try {
     const { logout } = await import('../../src/lib/session.ts'); // magazyn (IndexedDB) nieobecny — usun() jest łapane
     await logout();
-    assert.deepEqual(removedLocal, ['too-rozmowa']);
+    assert.deepEqual(removedLocal, ['too-conversation']);
     assert.equal(removedSession.length, 1);
     assert.deepEqual(removedSession[0], [PENDING_KEY, VOICE_START_KEY, VOICE_CONSENT_KEY]);
   } finally {

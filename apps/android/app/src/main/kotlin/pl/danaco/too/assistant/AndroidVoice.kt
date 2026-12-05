@@ -54,7 +54,7 @@ class SpeakerAndroid(private val context: Context) : Speaker {
 
     override suspend fun play(audio: ByteArray) {
         val file = withContext(Dispatchers.IO) {
-            File(context.cacheDir, "odpowiedz-too.ogg").apply { writeBytes(audio) }
+            File(context.cacheDir, "answer-too.ogg").apply { writeBytes(audio) }
         }
         suspendCancellableCoroutine { k ->
             val mp = MediaPlayer()

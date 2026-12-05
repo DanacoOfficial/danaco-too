@@ -28,7 +28,7 @@ urządzenie poziomu `full` (`POST /api/devices/pairing`).
 ## Konfiguracja
 
 Kolejność: wartości domyślne ← plik JSON (`DANACO_TOO_CONFIG`) ← plik `environment.env` (`DANACO_TOO_ENV_FILE`) ← zmienne
-środowiska `DANACO_TOO_<POLE>` (jednostka systemd czyta `environment.env` przez `EnvironmentFile`). Pola: `src/danaco_too/config.py`.
+środowiska `DANACO_TOO_<FIELD>` (jednostka systemd czyta `environment.env` przez `EnvironmentFile`). Pola: `src/danaco_too/config.py`.
 
 | Zmienna | Znaczenie | Domyślnie |
 |---|---|---|
@@ -52,8 +52,8 @@ Klucz Ed25519 (32 bajty, Base64). Każde żądanie niesie nagłówki `X-Too-Devi
 `DANACO-TOO-V1`, METODA, cel żądania (ścieżka z zapytaniem dokładnie jak w linii żądania), SHA-256 ciała (hex), czas, nonce, deviceId.
 Rejestracja podpisuje w polu deviceId wartość `register` kluczem z ciała (dowód posiadania). Gniazdo WebSocket: wyzwanie
 `auth.challenge` → odpowiedź `auth.response` (podpis `DANACO-TOO-WS-V1\n<nonce>\n<deviceId>`), ponawiane co 15 minut.
-Odświeżenie klucza: `POST /api/devices/key` z dowodem posiadania nowego klucza (`DANACO-TOO-KEY-V1\n<deviceId>\n<nowy klucz>`).
-Klient referencyjny: `danaco_too.auth.KluczUrzadzenia`.
+Odświeżenie klucza: `POST /api/devices/key` z dowodem posiadania nowego klucza (`DANACO-TOO-KEY-V1\n<deviceId>\n<new key>`).
+Klient referencyjny: `danaco_too.auth.DeviceKey`.
 
 ## Trasy HTTP
 
@@ -64,13 +64,13 @@ Klient referencyjny: `danaco_too.auth.KluczUrzadzenia`.
 | zdrowie | `GET /api/health` (bez podpisu) |
 | urządzenia | `POST /api/devices/registration` (kod + dowód klucza), `POST …/pairing`, `GET /api/devices`, `POST …/key`, `POST …/{id}/revoke` |
 | rozmowy | `POST /api/conversations`, `GET /api/conversations`, `POST`/`GET /api/conversations/{id}/messages` (`po`, `limit`), `POST /api/commands` (koperta `chat.message`, id = klucz idempotencji) |
-| pamięć | `POST /api/memory`, `PUT`/`DELETE /api/memory/{id}` (`twarde=1` = usunięcie twarde), `GET /api/memory/search` (`q`, `limit`, `maxDistance`) |
+| pamięć | `POST /api/memory`, `PUT`/`DELETE /api/memory/{id}` (`hard=1` = usunięcie twarde), `GET /api/memory/search` (`q`, `limit`, `maxDistance`) |
 | kolejka | `GET`/`POST /api/queue`, `POST /api/queue/{id}/approve`, `…/reject` |
-| decyzje, zlecenia | `GET /api/decisions` (`stan`), `POST /api/decisions/refresh`, `POST /api/decisions/{id}/show-in-session`, `GET /api/work-orders` |
+| decyzje, zlecenia | `GET /api/decisions` (`state`), `POST /api/decisions/refresh`, `POST /api/decisions/{id}/show-in-session`, `GET /api/work-orders` |
 | agenci | `POST /api/agents`, `GET /api/agents/{session}/{number}`, `POST …/message`, `POST …/stop` |
 | autonomia | `GET /api/autonomy`, `PUT /api/autonomy/{category}` (poziom 3 odrzucany do czasu potwierdzenia biometrycznego) |
-| audyt, stan | `GET /api/audit` (`limit`, `przed`, `akcja`), `POST /api/audit/{id}/undo`, `GET /api/status` |
-| zdarzenia | `GET /api/events` (SSE; `Last-Event-ID`/`last_event_id`; `tryb=odczyt` kończy po zaległych), `WS /ws` |
+| audyt, stan | `GET /api/audit` (`limit`, `before`, `action`), `POST /api/audit/{id}/undo`, `GET /api/status` |
+| zdarzenia | `GET /api/events` (SSE; `Last-Event-ID`/`last_event_id`; `mode=readout` kończy po zaległych), `WS /ws` |
 
 ### Kolejka: dzierżawa zadań i retencja
 
@@ -96,7 +96,7 @@ subskrybenta (256) zamyka gniazdo kodem 4408 — klient wznawia od `lastEventId`
 ## Dziennik audytowy
 
 Tabela `audit_log` tylko do dopisywania (wyzwalacze), łańcuch skrótów liczony w bazie, kontrola `audit_log_verify()`. Wpis: aktor
-(`device:<id>`, `admin:<nazwa>`, `system`), płaszczyzna, działanie `obszar.czynnosc`, poziom (read/change/critical), skrót i zredagowane
+(`device:<id>`, `admin:<name>`, `system`), płaszczyzna, działanie `area.action`, poziom (read/change/critical), skrót i zredagowane
 parametry (`redact.py`: bez treści i sekretów), skutek (`ok`, `denied:E_…`, `error:E_…`), token cofnięcia. Każda trasa zostawia wpis.
 
 ## Testy

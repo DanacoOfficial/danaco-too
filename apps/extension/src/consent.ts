@@ -11,21 +11,21 @@ import { loadTheme, applyTheme } from './lib/browser.ts';
 import { VOICE_CONSENT_KEY } from './lib/signals.ts';
 
 const G = TEXT.deviceFeatures.voice;
-const root = document.getElementById('aplikacja')!;
+const root = document.getElementById('app')!;
 
 function render(state?: HTMLElement): void {
-  const button = h('button', { class: 'btn btn--glowny', type: 'button', id: 'zezwol' }, icon('mikrofon', true), G.consentButton);
+  const button = h('button', { class: 'btn btn--glowny', type: 'button', id: 'allow' }, icon('microphone', true), G.consentButton);
   button.addEventListener('click', () => { void ask(button); });
   clear(root, h('main', { class: 'karta zgoda-mikrofonu__karta' },
-    h('div', { class: 'zgoda-mikrofonu__glowa' }, h('img', { src: 'appearance/symbol.svg', alt: '', width: '40', height: '40' }), h('h1', {}, G.consentTitle)),
+    h('div', { class: 'consent-microphone__head' }, h('img', { src: 'appearance/symbol.svg', alt: '', width: '40', height: '40' }), h('h1', {}, G.consentTitle)),
     h('p', {}, G.consentDescription),
-    h('div', { id: 'wynik', 'aria-live': 'polite' }, state ?? null),
+    h('div', { id: 'result', 'aria-live': 'polite' }, state ?? null),
     button));
   button.focus();
 }
 
 async function ask(button: HTMLButtonElement): Promise<void> {
-  const result = document.getElementById('wynik')!;
+  const result = document.getElementById('result')!;
   button.disabled = true;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -36,11 +36,11 @@ async function ask(button: HTMLButtonElement): Promise<void> {
     setTimeout(() => window.close(), 1_500);
   } catch (e) {
     button.disabled = false;
-    let state: PermissionState | 'nieznany' = 'nieznany';
+    let state: PermissionState | 'unknown' = 'unknown';
     try { state = (await navigator.permissions.query({ name: 'microphone' as PermissionName })).state; } catch { /* Firefox */ }
     // tu przeglądarka pokazała pytanie — odmowa jest ostateczna, nie odsyłamy do kolejnej karty
-    const { message: k } = microphoneError(e instanceof DOMException ? e.name : 'Error', state === 'prompt' ? 'denied' : state === 'nieznany' ? 'denied' : state);
-    clear(result, message('blad', k.title, k.description));
+    const { message: k } = microphoneError(e instanceof DOMException ? e.name : 'Error', state === 'prompt' ? 'denied' : state === 'unknown' ? 'denied' : state);
+    clear(result, message('error', k.title, k.description));
   }
 }
 

@@ -21,7 +21,7 @@ const SUBSTITUTIONS: Record<string, string> = {
 
 function webModuleSubstitution(): Plugin {
   return {
-    name: 'podmiana-modulow-web',
+    name: 'substitution-modules-web',
     enforce: 'pre',
     async resolveId(source, importing, options) {
       if (!importing || !path.normalize(importing).startsWith(sourcesWeb + path.sep)) return null;

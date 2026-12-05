@@ -28,8 +28,8 @@ export function activeTabAdapter(windowId?: number): AdapterBrowser {
   return {
     navigate: async (url) => { await chrome.tabs.update(await tabId(windowId), { url }); },
     newTab: async (url) => { const k = await chrome.tabs.create({ url }); return { tabId: k.id }; },
-    click: (selector) => doContent<boolean>(windowId, { kind: 'klik', selector }),
-    fill: (fields: FormField[]) => doContent<number>(windowId, { kind: 'wypelnij', fields }),
-    read: () => doContent<Partial<PageContext>>(windowId, { kind: 'czytaj' }),
+    click: (selector) => doContent<boolean>(windowId, { kind: 'click', selector }),
+    fill: (fields: FormField[]) => doContent<number>(windowId, { kind: 'fill', fields }),
+    read: () => doContent<Partial<PageContext>>(windowId, { kind: 'read' }),
   };
 }

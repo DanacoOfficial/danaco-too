@@ -89,7 +89,7 @@ const server = http.createServer(async (req, res) => {
     return void answer(m[1], c.text);
   }
   if (p === '/api/decisions') return json(res, 200, { items: [{ id: 'k-1', kind: 'plan', title: 'Wybór bazy dla modułu pamięci', summary: 'PostgreSQL z pgvector albo osobny magazyn wektorów.', state: 'pending', irreversible: false, firstSeenAt: now() }] });
-  if (p === '/api/autonomy' && req.method === 'GET') return json(res, 200, { defaultLevel: 1, items: [{ category: 'poczta', level: 1, lockedMaxLevel: 2, description: 'Odpowiedzi na wiadomości' }] });
+  if (p === '/api/autonomy' && req.method === 'GET') return json(res, 200, { defaultLevel: 1, items: [{ category: 'mail', level: 1, lockedMaxLevel: 2, description: 'Odpowiedzi na wiadomości' }] });
   if (p.startsWith('/api/autonomy/')) return json(res, 200, { category: decodeURIComponent(p.split('/').pop()), level: (await read(req)).level, lockedMaxLevel: 2, description: '' });
   json(res, 404, { code: 'E_NOT_FOUND', message: 'Nie znaleziono żądanego zasobu.', status: 'error' });
 });

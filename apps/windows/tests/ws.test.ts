@@ -37,7 +37,7 @@ function layout() {
   return { session, sockets, states, events, plan };
 }
 
-describe('SesjaWs', () => {
+describe('WsSession', () => {
   it('odpowiada na wyzwanie podpisem i przechodzi w stan połączono', async () => {
     const u = layout();
     u.session.start();
@@ -47,7 +47,7 @@ describe('SesjaWs', () => {
     expect(reply.type).toBe('auth.response');
     expect(reply.payload).toEqual({ deviceId: 'dev-1', signature: 'podpis(N1)' });
     u.sockets[0]!.receive({ type: 'stream.ready', payload: { deviceId: 'dev-1', contractVersion: '0.2.0', lastSeq: 0, resumed: false } });
-    expect(u.states).toEqual(['laczenie', 'uwierzytelnianie', 'polaczono']);
+    expect(u.states).toEqual(['connecting', 'authentication', 'connected']);
   });
 
   it('po rozłączeniu wznawia od ostatniego seq', async () => {
@@ -68,7 +68,7 @@ describe('SesjaWs', () => {
     const u = layout();
     u.session.start();
     u.sockets[0]!.onclose?.({ code: 4403 });
-    expect(u.states.at(-1)).toBe('odwolane');
+    expect(u.states.at(-1)).toBe('revoked');
     expect(u.plan).toHaveLength(0);
   });
 
@@ -90,7 +90,7 @@ describe('SesjaWs', () => {
     });
     s.start();
     g[0]!.receive({ type: 'system.heartbeat', payload: { time: 't' } });
-    g[0]!.receive({ type: 'error', status: 'error', payload: { code: 'E_RESUME_GAP', message: 'luka' } });
+    g[0]!.receive({ type: 'error', status: 'error', payload: { code: 'E_RESUME_GAP', message: 'gap' } });
     expect(gap).toBe(1);
     expect(zd.map((e) => e.type)).toEqual(['error']);
   });
@@ -119,7 +119,7 @@ describe('SesjaWs: limity czasu (ustalenie „Brak watchdogu i limitu gotowości
     expect(u.plan[0]!.ms).toBe(1000);
     u.plan[0]!.f();
     expect(u.sockets).toHaveLength(2);
-    expect(u.states.at(-1)).toBe('laczenie');
+    expect(u.states.at(-1)).toBe('connecting');
   });
 
   it('stream.ready odwołuje limit gotowości; cisza 35 s po gotowości zrywa połączenie', () => {
@@ -128,7 +128,7 @@ describe('SesjaWs: limity czasu (ustalenie „Brak watchdogu i limitu gotowości
     u.session.start();
     vi.advanceTimersByTime(10_000);
     u.sockets[0]!.receive({ type: 'stream.ready', payload: { deviceId: 'dev-1', resumed: false } });
-    expect(u.states.at(-1)).toBe('polaczono');
+    expect(u.states.at(-1)).toBe('connected');
     vi.advanceTimersByTime(34_999);
     expect(u.sockets[0]!.closed).toBe(0);
     vi.advanceTimersByTime(1);
@@ -147,7 +147,7 @@ describe('SesjaWs: limity czasu (ustalenie „Brak watchdogu i limitu gotowości
       u.sockets[0]!.receive({ type: 'system.heartbeat', payload: { time: 't' } });
     }
     expect(u.sockets[0]!.closed).toBe(0);
-    expect(u.states.at(-1)).toBe('polaczono');
+    expect(u.states.at(-1)).toBe('connected');
     vi.advanceTimersByTime(35_000);
     expect(u.sockets[0]!.closed).toBe(1);
   });
@@ -216,7 +216,7 @@ describe('SesjaWs: limity czasu (ustalenie „Brak watchdogu i limitu gotowości
       schedule: (f, ms) => { plan.push({ f, ms }); },
     });
     s.start();
-    expect(states).toEqual(['laczenie', 'offline']);
+    expect(states).toEqual(['connecting', 'offline']);
     expect(plan).toHaveLength(1);
     throws = false;
     plan[0]!.f();
@@ -280,12 +280,12 @@ describe('SesjaWs: narzędzia urządzenia (device.action, decyzja „Model wykon
     u.session.start();
     ready(u.sockets[0]!);
     // id koperty (koperta-5) celowo różni się od actionId (wlasciwy-id): rdzeń dopasowuje po payload.actionId, nie po id/correlationId.
-    u.sockets[0]!.receive({ type: 'device.action', id: 'koperta-5', sessionId: 's1', payload: { actionId: 'wlasciwy-id', tool: 'app.launch', args: {} } });
+    u.sockets[0]!.receive({ type: 'device.action', id: 'envelope-5', sessionId: 's1', payload: { actionId: 'proper-id', tool: 'app.launch', args: {} } });
     await wait();
     const reply = JSON.parse(u.sockets[0]!.sent.at(-1)!);
     expect(reply.type).toBe('device.action.result');
-    expect(reply.payload.actionId).toBe('wlasciwy-id');
-    expect(reply.correlationId).toBe('koperta-5');
+    expect(reply.payload.actionId).toBe('proper-id');
+    expect(reply.correlationId).toBe('envelope-5');
   });
 
   it('niekompletna koperta (brak tool) kończy się błędem bez wywołania wykonawcy', async () => {

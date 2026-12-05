@@ -1448,7 +1448,7 @@ pub struct CredentialConfirmation {
     pub signature: String,
 }
 
-/// Ciało żądania DELETE /api/memory/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr twarde=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {"id": <id wpisu>, "twarde": true} (działanie podpisu: memory.delete_hard).
+/// Ciało żądania DELETE /api/memory/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr twarde=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {"id": <id wpisu>, "hard": true} (działanie podpisu: memory.delete_hard).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MemoryDeleteRequest {
     /// Wymagane przy twarde=1; podpis nad {id, hard:true}.

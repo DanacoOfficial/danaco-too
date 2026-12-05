@@ -12,7 +12,7 @@ import kotlinx.serialization.json.jsonObject
 
 /**
  * Teksty klienta Android z jednego źródła: `contracts/schemas/text-pl.json` (eksport `apps/web/src/text/pl.ts`), blok
- * `teksty.android`. Plik trafia do APK jako `assets/text-pl.json` (zadanie Gradle `kopiujTekstyPl`).
+ * `teksty.android`. Plik trafia do APK jako `assets/text-pl.json` (zadanie Gradle `copyPolishTexts`).
  * Klucz to ścieżka z kropkami względem `teksty.android`, np. `asystent.mow`. Typografię (spacje niełamliwe) nakłada
  * eksport; parametry `{nazwa}` podstawia [t].
  */
@@ -29,7 +29,7 @@ object Texts {
     /** Ustawia zestaw z treści pliku text-pl.json (także w testach jednostkowych). */
     fun set(json: String) {
         val whole = Json.parseToJsonElement(json).jsonObject
-        android = (whole["teksty"] as? JsonObject)?.get("android") as? JsonObject ?: JsonObject(emptyMap())
+        android = (whole["texts"] as? JsonObject)?.get("android") as? JsonObject ?: JsonObject(emptyMap())
     }
 
     /** Czy klucz istnieje (testy). */

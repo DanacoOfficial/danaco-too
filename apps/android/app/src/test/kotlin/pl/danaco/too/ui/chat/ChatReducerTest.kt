@@ -19,7 +19,7 @@ import pl.danaco.too.domain.SendResult
 
 class ChatReducerTest {
 
-    private val conv = "glowna"
+    private val conv = "main"
     private fun chunk(id: String, index: Long, text: String, conversation: String = conv) =
         CoreEvent.Chunk(id, conversation, index, text)
 
@@ -57,7 +57,7 @@ class ChatReducerTest {
     @Test
     fun historyKeepsMessagesAddedBeforeItIsLoaded() {
         val sentEarly = ChatReducer.userSent(ChatUiState(), "u1", "cześć")
-        val history = listOf(ChatMessage("h1", MessageRole.ASSISTANT, "stara", MessageStatus.COMPLETE))
+        val history = listOf(ChatMessage("h1", MessageRole.ASSISTANT, "old", MessageStatus.COMPLETE))
         val state = ChatReducer.historyLoaded(sentEarly, Result.success(history))
         assertEquals(listOf("h1", "u1"), state.messages.map { it.id })
     }
@@ -105,7 +105,7 @@ class ChatReducerTest {
         state = ChatReducer.event(state, chunk("e1", 0, "Dzień "), conv)
         assertTrue(state.isStreaming)
         assertEquals(MessageStatus.STREAMING, state.messages.single().status)
-        state = ChatReducer.event(state, chunk("e2", 1, "dobry"), conv)
+        state = ChatReducer.event(state, chunk("e2", 1, "good"), conv)
         assertEquals("Dzień dobry", state.messages.single().text)
         state = ChatReducer.event(state, end("e3"), conv)
         assertFalse(state.isStreaming)
@@ -126,7 +126,7 @@ class ChatReducerTest {
     @Test
     fun fragmentFromWrongConversationAndStartWithoutIndexZeroAreSkipped() {
         val base = ChatUiState(phase = ChatPhase.Ready)
-        assertTrue(ChatReducer.event(base, chunk("e1", 0, "x", conversation = "inna"), conv).messages.isEmpty())
+        assertTrue(ChatReducer.event(base, chunk("e1", 0, "x", conversation = "other"), conv).messages.isEmpty())
         assertTrue(ChatReducer.event(base, chunk("e2", 3, "x"), conv).messages.isEmpty())
     }
 

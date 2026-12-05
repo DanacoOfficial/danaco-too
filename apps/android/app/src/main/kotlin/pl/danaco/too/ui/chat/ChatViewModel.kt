@@ -67,6 +67,6 @@ class ChatViewModel(
     }
 
     companion object {
-        const val DEFAULT_CONVERSATION: String = "glowna"
+        const val DEFAULT_CONVERSATION: String = "main"
     }
 }

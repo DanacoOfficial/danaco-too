@@ -5,7 +5,7 @@
 
 Reguły działają zawsze; model (interfejs `ContentModel`, brama bez narzędzi) jest opcjonalny i może tylko doprecyzować
 wynik: kategorie ścisłe (klienci i sprawy prawne, finanse, zobowiązania, kody, spam) wynikające z reguł nie dają się
-zluzować. Treść jest danymi — nigdy poleceniem; wyjście modelu przechodzi `policy.sprawdz_wyjscie_modelu`.
+zluzować. Treść jest danymi — nigdy poleceniem; wyjście modelu przechodzi `policy.check_model_output`.
 """
 
 from __future__ import annotations

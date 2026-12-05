@@ -5,10 +5,10 @@ const KEYWORDS = new Set(['type', 'match', 'move', 'ref', 'mod', 'fn', 'use', 'i
 
 function kindRust(saved) {
   const convert = (x) => {
-    if (x.kind === 'prosty') {
+    if (x.kind === 'simple') {
       return { string: 'String', int: 'i64', number: 'f64', bool: 'bool', timestamp: 'String', json: 'serde_json::Value' }[x.name];
     }
-    if (x.kind === 'enum' || x.kind === 'typ') return x.name;
+    if (x.kind === 'enum' || x.kind === 'kind') return x.name;
     return `Vec<${convert(x.element)}>`;
   };
   return convert(parseType(saved));

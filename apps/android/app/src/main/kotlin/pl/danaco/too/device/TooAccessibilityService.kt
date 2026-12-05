@@ -41,10 +41,10 @@ class TooAccessibilityService : AccessibilityService() {
 
     /** Wykonuje jedno polecenie dostępności. Wołane z [AndroidDeviceToolkit.accessibility]. */
     fun perform(action: String, args: ToolArgs): ToolResult = when (action) {
-        "back" -> globalOrFail(GLOBAL_ACTION_BACK, "wstecz")
+        "back" -> globalOrFail(GLOBAL_ACTION_BACK, "back")
         "home" -> globalOrFail(GLOBAL_ACTION_HOME, "ekran główny")
-        "recents" -> globalOrFail(GLOBAL_ACTION_RECENTS, "ostatnie")
-        "notifications" -> globalOrFail(GLOBAL_ACTION_NOTIFICATIONS, "powiadomienia")
+        "recents" -> globalOrFail(GLOBAL_ACTION_RECENTS, "recent")
+        "notifications" -> globalOrFail(GLOBAL_ACTION_NOTIFICATIONS, "notifications")
         "click" -> clickByText(args.req("text"))
         "type" -> typeIntoFocused(args.req("text"))
         else -> ToolResult.fail("Nieznana akcja dostępności: $action")

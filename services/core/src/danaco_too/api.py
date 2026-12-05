@@ -74,7 +74,7 @@ def services(request: Any) -> Services:
 
 
 async def body_json(request: Request) -> Any:
-    """Ciało żądania jako JSON; czytane strumieniowo z licznikiem (limit pilnuje też middleware `limit_ciala`)."""
+    """Ciało żądania jako JSON; czytane strumieniowo z licznikiem (limit pilnuje też middleware `limit_body`)."""
     if hasattr(request, "_body"):  # już przeczytane (np. przez uwierzytelnienie), a limit sprawdziło middleware
         raw = request._body
         if len(raw) > LIMIT_BODY_B:
@@ -586,15 +586,15 @@ async def core_state(request: Request, s: Services, device: Device) -> Result:
 async def snapshot(s: Services) -> dict[str, Any]:
     """Stan rdzenia (system.snapshot): po E_RESUME_GAP klient pobiera go zamiast ciągłego ogona zdarzeń."""
     numbers = await s.pool.fetchrow(
-        "SELECT (SELECT count(*) FROM decisions WHERE state = 'pending') AS decyzje,"
-        " (SELECT count(*) FROM jobs WHERE state = 'pending_approval') AS zadania,"
-        " (SELECT count(*) FROM conversations) AS rozmowy"
+        "SELECT (SELECT count(*) FROM decisions WHERE state = 'pending') AS decisions,"
+        " (SELECT count(*) FROM jobs WHERE state = 'pending_approval') AS tasks,"
+        " (SELECT count(*) FROM conversations) AS conversations"
     )
     orders = await asyncio.to_thread(load_orders, s.config.orders_dir)
-    working = sum(1 for z in orders if z.get("state") in {"running", "queued", "pracuje", "uruchamianie"})
+    working = sum(1 for z in orders if z.get("state") in {"running", "queued", "working", "starting"})
     result: dict[str, Any] = {
-        "lastSeq": s.hub.last_seq, "pendingDecisions": int(numbers["decyzje"]), "pendingJobs": int(numbers["zadania"]),
-        "activeAgents": working, "conversations": int(numbers["rozmowy"]),
+        "lastSeq": s.hub.last_seq, "pendingDecisions": int(numbers["decisions"]), "pendingJobs": int(numbers["tasks"]),
+        "activeAgents": working, "conversations": int(numbers["conversations"]),
     }  # fmt: skip
     if s.model_accounts is not None:
         result["modelAccounts"] = await asyncio.to_thread(s.model_accounts.snapshot)
@@ -603,7 +603,7 @@ async def snapshot(s: Services) -> dict[str, Any]:
 
 def routes() -> list[Route]:
     from .api_c5b import (
-        routes_c5b,  # import w funkcji: moduł korzysta z dekoratora `trasa` z tego pliku
+        routes_c5b,  # import w funkcji: moduł korzysta z dekoratora `route` z tego pliku
     )
 
     return [

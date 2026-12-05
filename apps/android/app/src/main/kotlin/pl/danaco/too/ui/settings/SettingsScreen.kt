@@ -126,7 +126,7 @@ fun SettingsScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(TooSpacing.od4)
-            .testTag("ekran_ustawien"),
+            .testTag("screen_settings"),
     ) {
         Text(
             stringResource(R.string.settings_title),
@@ -147,13 +147,13 @@ fun SettingsScreen(
             },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            modifier = Modifier.fillMaxWidth().testTag("pole_adresu_rdzenia"),
+            modifier = Modifier.fillMaxWidth().testTag("field_address_core"),
         )
         Spacer(Modifier.height(TooSpacing.od2))
         Button(
             onClick = onSaveUrl,
             enabled = state.urlDirty,
-            modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("przycisk_zapisz_adres"),
+            modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("button_save_address"),
         ) { Text(stringResource(R.string.settings_core_url_save)) }
 
         SectionTitle(R.string.settings_section_autonomy)
@@ -178,11 +178,11 @@ fun SettingsScreen(
 
         SectionTitle(R.string.settings_section_phone)
         listOf(
-            Triple(SubScreen.Car, R.string.settings_open_car, "otworz_samochod"),
-            Triple(SubScreen.Sms, R.string.settings_open_sms, "otworz_sms"),
-            Triple(SubScreen.Log, R.string.settings_open_log, "otworz_dziennik"),
-            Triple(SubScreen.Notifications, R.string.settings_open_notifications, "otworz_powiadomienia"),
-            Triple(SubScreen.Security, R.string.settings_open_security, "otworz_bezpieczenstwo"),
+            Triple(SubScreen.Car, R.string.settings_open_car, "open_car"),
+            Triple(SubScreen.Sms, R.string.settings_open_sms, "open_sms"),
+            Triple(SubScreen.Log, R.string.settings_open_log, "open_log"),
+            Triple(SubScreen.Notifications, R.string.settings_open_notifications, "open_notifications"),
+            Triple(SubScreen.Security, R.string.settings_open_security, "open_security"),
         ).forEach { (screen, label, tag) ->
             OutlinedButton(
                 onClick = { onOpen(screen) },
@@ -196,7 +196,7 @@ fun SettingsScreen(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = TooSize.minTouch)
                 .toggleable(value = state.saved.useMockCore, role = Role.Switch, onValueChange = onMockChange)
-                .testTag("przelacznik_atrapa"),
+                .testTag("switch_stub"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -250,13 +250,13 @@ private fun SectionTitle(text: Int) {
     )
 }
 
-@Preview(name = "Ustawienia — jasny", showBackground = true)
+@Preview(name = "Ustawienia — light", showBackground = true)
 @Composable
 private fun PreviewSettings() = TooTheme(darkTheme = false) {
     SettingsScreen(SettingsUiState(AppSettings(), AppSettings().coreUrl), {}, {}, {}, {}, {})
 }
 
-@Preview(name = "Ustawienia — ciemny", showBackground = true, backgroundColor = 0xFF0E1524)
+@Preview(name = "Ustawienia — dark", showBackground = true, backgroundColor = 0xFF0E1524)
 @Composable
 private fun PreviewSettingsDark() = TooTheme(darkTheme = true) {
     SettingsScreen(SettingsUiState(AppSettings(), AppSettings().coreUrl, criticalConfirmationNeeded = false), {}, {}, {}, {}, {})

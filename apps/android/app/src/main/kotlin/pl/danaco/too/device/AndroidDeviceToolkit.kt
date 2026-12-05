@@ -103,13 +103,13 @@ class AndroidDeviceToolkit(
 
     override suspend fun setting(name: String, value: String?): ToolResult = withContext(Dispatchers.Main) {
         when (name) {
-            "flashlight", "latarka" -> toggleTorch(value.toBooleanOn())
-            "sound", "dzwiek", "ringer" -> setRinger(value)
+            "flashlight", "flashlight" -> toggleTorch(value.toBooleanOn())
+            "sound", "sound", "ringer" -> setRinger(value)
             "wifi" -> startExternal(
                 Intent(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Settings.Panel.ACTION_WIFI else Settings.ACTION_WIFI_SETTINGS),
                 "Nie udało się otworzyć ustawień Wi-Fi",
             )
-            "brightness", "jasnosc" -> setBrightness(value)
+            "brightness", "brightness" -> setBrightness(value)
             else -> ToolResult.fail("Nieznane ustawienie: $name")
         }
     }
@@ -121,7 +121,7 @@ class AndroidDeviceToolkit(
     private fun ok(): ToolResult = ToolResult(ok = true, result = buildJsonObject { put("ok", true) })
 
     private fun String?.toBooleanOn(): Boolean =
-        this?.lowercase() in setOf("on", "true", "wlacz", "włącz", "1", "tak")
+        this?.lowercase() in setOf("on", "true", "enable", "włącz", "1", "tak")
 
     private fun toggleTorch(on: Boolean): ToolResult {
         val cm = context.getSystemService(CameraManager::class.java) ?: return ToolResult.fail("Brak dostępu do aparatu.")
@@ -137,9 +137,9 @@ class AndroidDeviceToolkit(
     private fun setRinger(value: String?): ToolResult {
         val am = context.getSystemService(AudioManager::class.java) ?: return ToolResult.fail("Brak usługi dźwięku.")
         val mode = when (value?.lowercase()) {
-            "silent", "cisza", "mute" -> AudioManager.RINGER_MODE_SILENT
-            "vibrate", "wibracja" -> AudioManager.RINGER_MODE_VIBRATE
-            "normal", "dzwiek", "on" -> AudioManager.RINGER_MODE_NORMAL
+            "silent", "silence", "mute" -> AudioManager.RINGER_MODE_SILENT
+            "vibrate", "vibration" -> AudioManager.RINGER_MODE_VIBRATE
+            "normal", "sound", "on" -> AudioManager.RINGER_MODE_NORMAL
             else -> return ToolResult.fail("Nieznany tryb dźwięku: $value")
         }
         return runCatching { am.ringerMode = mode; ok() }

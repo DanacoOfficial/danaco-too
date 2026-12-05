@@ -12,44 +12,44 @@ import { coreHost } from './lib/environment.ts';
 import { submitQuery } from './lib/task.ts';
 
 const client = createClient();
-const root = document.getElementById('aplikacja')!;
+const root = document.getElementById('app')!;
 let windowId: number | undefined;
 
 function head(): HTMLElement {
   const now = new Date();
-  return h('header', { class: 'dzis__glowa' },
-    h('div', { class: 'dzis__znak' }, h('img', { src: 'appearance/symbol.svg', alt: '', width: '28', height: '28' }), h('span', {}, 'Danaco Too')),
-    h('p', { class: 'nadtytul' }, `${greeting(now)} · dziś`),
-    h('h1', { class: 'dzis__data' }, dataWords(now)));
+  return h('header', { class: 'today__head' },
+    h('div', { class: 'today__mark' }, h('img', { src: 'appearance/symbol.svg', alt: '', width: '28', height: '28' }), h('span', {}, 'Danaco Too')),
+    h('p', { class: 'eyebrow' }, `${greeting(now)} · dziś`),
+    h('h1', { class: 'today__data' }, dataWords(now)));
 }
 
 function actions(loggedIn: boolean): HTMLElement {
-  const isOpen = h('button', { class: 'btn btn--glowny btn--pelny', type: 'button', id: 'otworz-rozmowe' }, icon('rozmowa', true), loggedIn ? 'Otwórz rozmowę' : 'Zaloguj się w panelu');
+  const isOpen = h('button', { class: 'btn btn--glowny btn--pelny', type: 'button', id: 'open-conversation' }, icon('conversation', true), loggedIn ? 'Otwórz rozmowę' : 'Zaloguj się w panelu');
   isOpen.addEventListener('click', () => { void openPanel(windowId).then(() => window.close()); });
-  if (!loggedIn) return h('div', { class: 'dzis__akcje' }, isOpen);
-  const page = h('button', { class: 'btn btn--wtorny btn--pelny', type: 'button', id: 'zapytaj-strone' }, icon('przegladarka', true), 'Zapytaj o tę stronę');
+  if (!loggedIn) return h('div', { class: 'today__actions' }, isOpen);
+  const page = h('button', { class: 'btn btn--wtorny btn--pelny', type: 'button', id: 'ask-page' }, icon('browser', true), 'Zapytaj o tę stronę');
   page.addEventListener('click', () => {
     const panel = openPanel(windowId); // synchronicznie w geście kliknięcia
-    void activeTab().then((tab) => submitQuery(tab, 'okienko')).then(() => panel).then(() => window.close());
+    void activeTab().then((tab) => submitQuery(tab, 'popup')).then(() => panel).then(() => window.close());
   });
-  return h('div', { class: 'dzis__akcje' }, isOpen, page,
-    h('p', { class: 'dzis__skroty' }, h('kbd', {}, 'Alt+Shift+O'), ' panel · ', h('kbd', {}, 'Alt+Shift+Y'), ' ta strona'));
+  return h('div', { class: 'today__actions' }, isOpen, page,
+    h('p', { class: 'today__hashes' }, h('kbd', {}, 'Alt+Shift+O'), ' panel · ', h('kbd', {}, 'Alt+Shift+Y'), ' ta strona'));
 }
 
 function tile(value: number | string, description: string, badge: HTMLElement): HTMLElement {
-  return h('div', { class: 'kafel' }, badge, h('span', { class: 'kafel__wartosc' }, String(value)), h('span', { class: 'kafel__opis' }, description));
+  return h('div', { class: 'tile' }, badge, h('span', { class: 'tile__value' }, String(value)), h('span', { class: 'tile__description' }, description));
 }
 
 function deadlineHtml(t: Deadline): HTMLElement {
   const k = when(t);
-  return h('li', { class: `termin${k === 'trwa' ? ' termin--teraz' : k === 'minęło' ? ' termin--minelo' : ''}` },
+  return h('li', { class: `termin${k === 'ongoing' ? ' termin--teraz' : k === 'minęło' ? ' termin--minelo' : ''}` },
     h('span', { class: 'termin__godz num' }, t.allDay ? 'cały dzień' : hour(t.start)),
     h('span', { class: 'termin__tytul ucinaj' }, t.summary || 'Wydarzenie bez tytułu'),
-    h('span', { class: 'termin__kiedy' }, k));
+    h('span', { class: 'deadline__when' }, k));
 }
 
 function skeleton(): HTMLElement {
-  return h('div', { class: 'szkielet', 'aria-hidden': 'true' }, h('span', {}), h('span', {}), h('span', {}));
+  return h('div', { class: 'skeleton', 'aria-hidden': 'true' }, h('span', {}), h('span', {}), h('span', {}));
 }
 
 async function loadDay(body: HTMLElement): Promise<void> {
@@ -69,22 +69,22 @@ async function loadDay(body: HTMLElement): Promise<void> {
     const remaining = deadlines.filter((t) => when(t, now) !== 'minęło').length;
     const sentence = deadlines.length === 0
       ? 'Dziś nie masz nic w kalendarzu.'
-      : `Dziś ${deadlines.length} ${inflection(deadlines.length, 'termin', 'terminy', 'terminów')}${remaining < deadlines.length ? `, przed Tobą ${remaining}` : ''}.`;
+      : `Dziś ${deadlines.length} ${inflection(deadlines.length, 'deadline', 'deadlines', 'terminów')}${remaining < deadlines.length ? `, przed Tobą ${remaining}` : ''}.`;
     clear(body,
-      h('p', { class: 'dzis__zdanie' }, sentence),
-      h('section', { 'aria-labelledby': 'kal-tytul', class: 'dzis__sekcja' },
-        h('h2', { id: 'kal-tytul' }, icon('kalendarz', true), 'Kalendarz'),
-        deadlines.length ? h('ul', { class: 'terminy' }, ...deadlines.slice(0, 6).map(deadlineHtml)) : h('p', { class: 'dzis__pusto' }, 'Brak wydarzeń na dziś.')),
-      h('div', { class: 'kafle' },
-        tile(context.openDecisions, inflection(context.openDecisions, 'decyzja', 'decyzje', 'decyzji'), context.openDecisions > 0 ? badge('decyzja', 'Czeka') : badge('ok', 'Brak')),
-        tile(context.pendingApprovals, 'do zatwierdzenia', context.pendingApprovals > 0 ? badge('uwaga', 'Czeka') : badge('ok', 'Brak')),
-        tile(Number(unread.mail ?? 0), 'poczta nieprzeczytana', urgent > 0 ? badge('uwaga', `${urgent} ${inflection(urgent, 'pilna', 'pilne', 'pilnych')}`) : badge('', 'Poczta')),
+      h('p', { class: 'today__sentence' }, sentence),
+      h('section', { 'aria-labelledby': 'calendar-title', class: 'today__section' },
+        h('h2', { id: 'calendar-title' }, icon('calendar', true), 'Kalendarz'),
+        deadlines.length ? h('ul', { class: 'deadlines' }, ...deadlines.slice(0, 6).map(deadlineHtml)) : h('p', { class: 'today__empty' }, 'Brak wydarzeń na dziś.')),
+      h('div', { class: 'tiles' },
+        tile(context.openDecisions, inflection(context.openDecisions, 'decision', 'decisions', 'decisions'), context.openDecisions > 0 ? badge('decision', 'Czeka') : badge('ok', 'Brak')),
+        tile(context.pendingApprovals, 'do zatwierdzenia', context.pendingApprovals > 0 ? badge('warning', 'Czeka') : badge('ok', 'Brak')),
+        tile(Number(unread.mail ?? 0), 'poczta nieprzeczytana', urgent > 0 ? badge('warning', `${urgent} ${inflection(urgent, 'urgent', 'urgent', 'urgent')}`) : badge('', 'Poczta')),
         tile(agents, inflection(agents, 'agent w tle', 'agentów w tle', 'agentów w tle'), agents > 0 ? badge('too', 'W pracy') : badge('', 'Bez zadań'))),
-      h('p', { class: 'dzis__stopka' }, `Stan z ${hour(context.generatedAt)} · ${coreHost()}`));
+      h('p', { class: 'today__footer' }, `Stan z ${hour(context.generatedAt)} · ${coreHost()}`));
   } catch (e) {
     clear(body, e instanceof CoreError && !e.offline
-      ? message('blad', 'Rdzeń odrzucił żądanie', `${e.message} (${e.code})`)
-      : message('blad', 'Brak połączenia z serwerem', `Nie można pobrać dzisiejszego dnia z ${coreHost()}.`));
+      ? message('error', 'Rdzeń odrzucił żądanie', `${e.message} (${e.code})`)
+      : message('error', 'Brak połączenia z serwerem', `Nie można pobrać dzisiejszego dnia z ${coreHost()}.`));
   }
 }
 
@@ -94,12 +94,12 @@ async function start(): Promise<void> {
   const t = await loadIdentity();
   if (!t) {
     clear(root, head(),
-      h('div', { class: 'dzis__cialo' }, message('info', 'Nie jesteś zalogowany', 'Zaloguj się w panelu bocznym kodem jednorazowym, aby zobaczyć kalendarz, decyzje i pocztę z dzisiejszego dnia.')),
+      h('div', { class: 'today__body' }, message('info', 'Nie jesteś zalogowany', 'Zaloguj się w panelu bocznym kodem jednorazowym, aby zobaczyć kalendarz, decyzje i pocztę z dzisiejszego dnia.')),
       actions(false));
     return;
   }
   setIdentity(client, t);
-  const body = h('div', { class: 'dzis__cialo', 'aria-live': 'polite' }, skeleton());
+  const body = h('div', { class: 'today__body', 'aria-live': 'polite' }, skeleton());
   clear(root, head(), body, actions(true));
   await loadDay(body);
 }

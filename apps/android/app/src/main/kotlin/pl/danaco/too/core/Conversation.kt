@@ -83,7 +83,7 @@ object ConversationReducer {
         val at = streamingIndex(state)
         if (at < 0) {
             return if (target == BubbleState.AnswerFailed) {
-                state.copy(bubbles = state.bubbles + Bubble("odp-${state.bubbles.size}-blad", Role.Assistant, "", BubbleState.AnswerFailed, time))
+                state.copy(bubbles = state.bubbles + Bubble("odp-${state.bubbles.size}-error", Role.Assistant, "", BubbleState.AnswerFailed, time))
             } else {
                 state
             }

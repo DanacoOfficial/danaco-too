@@ -39,7 +39,7 @@ async function errorFromAnswer(reply: Response): Promise<CoreError> {
  * voice.stt: nagranie jako ciało binarne, podpis urządzenia nad skrótem SHA-256 bajtów (decyzja „Uwierzytelnienie urządzeń”). Znacznik czasu bierze
  * ze skorygowanego zegara rdzenia (czasRdzenia) — nie Date.now() — bo zegar urządzenia bywa przesunięty poza okno ±120 s.
  * Gdy mimo to rdzeń odrzuci podpis (401), a z nagłówka Date wynika nowa korekta, ponawia raz z poprawionym znacznikiem.
- * `sygnal` (opcjonalny) pozwala przerwać wysyłkę nagrania (anulowanie przez użytkownika).
+ * `signal` (opcjonalny) pozwala przerwać wysyłkę nagrania (anulowanie przez użytkownika).
  */
 export async function recognizeSpeech(t: Identity, recording: Blob, mime: string, core: string = CORE, signal?: AbortSignal): Promise<string> {
   const bytes = new Uint8Array(await recording.arrayBuffer());
@@ -88,16 +88,16 @@ export interface VoiceEvents {
   openConsentTab: () => void;
 }
 
-async function microphoneConsentState(): Promise<PermissionState | 'nieznany'> {
+async function microphoneConsentState(): Promise<PermissionState | 'unknown'> {
   try {
     return (await navigator.permissions.query({ name: 'microphone' as PermissionName })).state;
   } catch {
-    return 'nieznany'; // Firefox nie zna „microphone” w Permissions API
+    return 'unknown'; // Firefox nie zna „microphone” w Permissions API
   }
 }
 
 export class VoiceController {
-  state: VoiceState = 'bezczynny';
+  state: VoiceState = 'idle';
   private recorder: Recorder | null = null;
   private player: HTMLAudioElement | null = null;
   private audioAddress: string | null = null;
@@ -129,20 +129,20 @@ export class VoiceController {
   /** Przycisk mikrofonu: start → koniec wypowiedzi → (w trakcie rozpoznania i oczekiwania) anulowanie → przerwanie odczytu. */
   toggle(): void {
     switch (this.state) {
-      case 'bezczynny': void this.start(); break;
-      case 'sluchanie': void this.finishUtterance(); break;
-      case 'odczyt': this.interruptReadout(); break;
+      case 'idle': void this.start(); break;
+      case 'listening': void this.finishUtterance(); break;
+      case 'readout': this.interruptReadout(); break;
       default: this.cancel(); break;
     }
   }
 
   async start(): Promise<void> {
-    if (this.state === 'odczyt') this.interruptReadout();
-    if (this.state !== 'bezczynny') return;
+    if (this.state === 'readout') this.interruptReadout();
+    if (this.state !== 'idle') return;
     const n = new Recorder();
     this.recorder = n;
     this.finishing = false;
-    this.set('sluchanie');
+    this.set('listening');
     try {
       await n.start((reason) => { void this.finishUtterance(reason); });
     } catch (e) {
@@ -150,7 +150,7 @@ export class VoiceController {
       // Anulowano w trakcie prośby o zgodę (lub zaczęła się nowsza wypowiedź): nie nadpisuj stanu ani nie zgłaszaj błędu.
       if (this.recorder !== n) return;
       this.recorder = null;
-      this.set('bezczynny');
+      this.set('idle');
       const name = e instanceof DOMException ? e.name : e instanceof Error ? e.name : 'Error';
       const { message, openConsentTab } = microphoneError(name, await microphoneConsentState());
       this.events.error(message);
@@ -158,50 +158,50 @@ export class VoiceController {
     }
   }
 
-  async finishUtterance(reason: 'koniec' | 'cisza' = 'koniec'): Promise<void> {
+  async finishUtterance(reason: 'end' | 'silence' = 'end'): Promise<void> {
     const n = this.recorder;
-    if (!n || this.state !== 'sluchanie' || this.finishing) return;
+    if (!n || this.state !== 'listening' || this.finishing) return;
     this.finishing = true;
-    if (reason === 'cisza') {
+    if (reason === 'silence') {
       n.cancel();
       this.recorder = null;
-      this.set('bezczynny');
+      this.set('idle');
       this.events.error(SILENCE_TEXT);
       return;
     }
-    this.set('rozpoznawanie');
+    this.set('recognition');
     const recording = await n.stop();
     this.recorder = null;
-    if (!recording) { this.set('bezczynny'); this.events.error(SILENCE_TEXT); return; }
+    if (!recording) { this.set('idle'); this.events.error(SILENCE_TEXT); return; }
     const control = new AbortController();
     this.recognitionControl = control;
     let text: string;
     try {
       text = await recognizeSpeech(this.identity, recording, n.mime, CORE, control.signal);
     } catch (e) {
-      if (this.current() !== 'rozpoznawanie' || control.signal.aborted) return; // anulowano
-      this.set('bezczynny');
+      if (this.current() !== 'recognition' || control.signal.aborted) return; // anulowano
+      this.set('idle');
       this.events.error(e instanceof CoreError ? serverError(e.code, e.offline, false) : serverError('', false, false));
       return;
     }
-    if (this.current() !== 'rozpoznawanie') return;
-    if (!text) { this.set('bezczynny'); this.events.error(SILENCE_TEXT); return; }
-    this.set('oczekiwanie');
+    if (this.current() !== 'recognition') return;
+    if (!text) { this.set('idle'); this.events.error(SILENCE_TEXT); return; }
+    this.set('waiting');
     const sent = await this.events.send(text);
-    if (!sent) { this.set('bezczynny'); return; }
-    this.waitClock = setTimeout(() => { if (this.state === 'oczekiwanie') this.set('bezczynny'); }, ANSWER_WAIT_MS);
+    if (!sent) { this.set('idle'); return; }
+    this.waitClock = setTimeout(() => { if (this.state === 'waiting') this.set('idle'); }, ANSWER_WAIT_MS);
   }
 
   /** Koniec odpowiedzi asystenta w rozmowie — odczyt na głos, jeśli pytanie zadano głosem. */
   async onAnswer(text: string, finished: boolean): Promise<void> {
-    if (this.state !== 'oczekiwanie') return;
+    if (this.state !== 'waiting') return;
     if (this.waitClock) clearTimeout(this.waitClock);
     const toRead = textToRead(text);
-    if (!finished || !toRead) { this.set('bezczynny'); return; }
-    this.set('odczyt');
+    if (!finished || !toRead) { this.set('idle'); return; }
+    this.set('readout');
     try {
       const w = await this.client.task<SynthesisResult>('POST', '/api/voice/synthesize', { text: toRead });
-      if (this.current() !== 'odczyt') return;
+      if (this.current() !== 'readout') return;
       this.audioAddress = URL.createObjectURL(new Blob([zBase64(w.audio) as BlobPart], { type: w.mimeType || 'audio/ogg' }));
       const a = new Audio(this.audioAddress);
       this.player = a;
@@ -209,7 +209,7 @@ export class VoiceController {
       a.addEventListener('error', () => { this.readoutEnd(); this.events.error(serverError('', false, true)); }, { once: true });
       await a.play();
     } catch (e) {
-      if (this.current() !== 'odczyt') return;
+      if (this.current() !== 'readout') return;
       this.readoutEnd();
       this.events.error(e instanceof CoreError ? serverError(e.code, e.offline, true) : serverError('', false, true));
     }
@@ -224,7 +224,7 @@ export class VoiceController {
     this.player = null;
     if (this.audioAddress) URL.revokeObjectURL(this.audioAddress);
     this.audioAddress = null;
-    if (this.state === 'odczyt') this.set('bezczynny');
+    if (this.state === 'readout') this.set('idle');
   }
 
   cancel(): void {
@@ -234,7 +234,7 @@ export class VoiceController {
     this.recognitionControl?.abort(); // przerwij trwającą wysyłkę nagrania (voice.stt)
     this.recognitionControl = null;
     this.interruptReadout();
-    if (this.state !== 'bezczynny') this.set('bezczynny');
+    if (this.state !== 'idle') this.set('idle');
   }
 }
 

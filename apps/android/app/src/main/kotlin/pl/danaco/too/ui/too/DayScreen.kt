@@ -81,7 +81,7 @@ object DayLogic {
         return Unread(u["mail"]?.jsonPrimitive?.longOrNull ?: 0, u["phone"]?.jsonPrimitive?.longOrNull ?: 0, urgent)
     }
 
-    /** Jedno zdanie podsumowania (jak `zdanieKontekstu` w web). */
+    /** Jedno zdanie podsumowania (jak `contextSentence` w web). */
     fun sentence(ctx: ContextSnapshot, agents: Long, version: String): String {
         val n = unread(ctx)
         val parts = mutableListOf(if (version.isNotEmpty()) "Rdzeń działa (wersja $version)." else "Rdzeń działa.")
@@ -100,10 +100,10 @@ object DayLogic {
         val start = runCatching { Instant.parse(startIso) }.getOrNull() ?: return ""
         val minutes = Duration.between(now, start).toMinutes()
         return when {
-            minutes <= 0 -> "trwa"
+            minutes <= 0 -> "ongoing"
             minutes < 60 -> "za $minutes min"
             minutes < 1440 -> "za ${Math.round(minutes / 60.0)} h"
-            else -> "jutro"
+            else -> "tomorrow"
         }
     }
 }
@@ -140,7 +140,7 @@ fun DayScreen(session: TooSession) {
         session.events.collect { if (it.type in setOf("decisions.pending", "queue.changed", "notify.created", "agents.state")) reload++ }
     }
 
-    Column(Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).testTag("ekran_dzien")) {
+    Column(Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).testTag("screen_day")) {
         ScreenHeader("Dzień") { if (link is LinkState.Online) Badge("Na żywo", BadgeKind.Too) else Badge("Rozłączono", BadgeKind.Error) }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (error != null) ErrorBox("Rdzeń niedostępny", error + if (ctx != null) " Pokazuję ostatni znany stan." else "")
@@ -169,7 +169,7 @@ private fun DayContent(
             val running = orders.filter { it.state == "running" }
             val agents = activeAgents ?: running.size.toLong()
             val unread = DayLogic.unread(k)
-            AuroraFrame(Modifier.testTag("zdanie_dnia")) {
+            AuroraFrame(Modifier.testTag("sentence_day")) {
                 Overline("Co się dzieje w systemie")
                 Text(DayLogic.sentence(k, agents, version), color = c.text, style = MaterialTheme.typography.titleMedium)
                 Row(verticalAlignment = Alignment.CenterVertically) {

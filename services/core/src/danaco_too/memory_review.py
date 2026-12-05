@@ -9,7 +9,7 @@ potwierdza (`POST /api/memory/{id}/confirm`, odnawia termin), zmienia albo usuwa
 `memory.review` powstają co najwyżej raz na okres przeglądu i tylko, gdy są wpisy do przeglądu.
 
 Worker jest osobnym procesem, więc powiadomienie dla klientów idzie przez PostgreSQL (`NOTIFY too_events`); rdzeń
-nasłuchuje kanału (`NasluchPowiadomien`) i publikuje `notify.created` w centrum zdarzeń.
+nasłuchuje kanału (`ListenerNotifications`) i publikuje `notify.created` w centrum zdarzeń.
 """
 
 from __future__ import annotations
@@ -138,7 +138,7 @@ class ListenerNotifications:
 
     def start(self) -> None:
         if self._task is None:
-            self._task = asyncio.create_task(self._loop(), name="danaco-too-nasluch")
+            self._task = asyncio.create_task(self._loop(), name="danaco-too-listener")
 
     async def stop(self) -> None:
         if self._task is not None:

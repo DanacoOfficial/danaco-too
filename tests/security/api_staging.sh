@@ -24,7 +24,7 @@ printf '== TLS (testssl.sh)\n'
 if command -v testssl.sh > /dev/null 2>&1; then
   testssl.sh --quiet --warnings off --protocols --headers --vulnerable --jsonfile "$RESULTS/testssl.json" "$HOST" > "$RESULTS/testssl.txt" 2>&1
   if [ -s "$RESULTS/testssl.json" ]; then
-    python3 - "$RESULTS/testssl.json" << 'KONIEC' || STATUS=1
+    python3 - "$RESULTS/testssl.json" << 'END' || STATUS=1
 import json, sys
 dane = json.load(open(sys.argv[1]))
 zle = []
@@ -40,7 +40,7 @@ print(f"   problemów TLS: {len(zle)}")
 for line in zle:
     print("   [BŁĄD]", wiersz)
 sys.exit(1 if zle else 0)
-KONIEC
+END
   else
     blad "testssl.sh nie zwrócił wyniku ($RESULTS/testssl.txt)"
   fi

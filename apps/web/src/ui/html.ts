@@ -12,17 +12,17 @@ export function esc(text: unknown): string {
 
 export const ICON_SPRITE = '/too-icons.svg';
 
-/** Ikona z zestawu (`#i-<nazwa>` w too-icons.svg), obrys 1,75 px; `mala` = 16 px. */
+/** Ikona z zestawu (`#i-<nazwa>` w too-icons.svg), obrys 1,75 px; `small` = 16 px. */
 export function icon(name: string, small = false): string {
   return `<too-ikona nazwa="${esc(name)}"${small ? ' mala' : ''}></too-ikona>`;
 }
 
 /** Rejestruje komponenty `too-*` (element <too-ikona nazwa="…" [mala]>); wywoływane w przeglądarce. */
 export function registerComponents(): void {
-  if (customElements.get('too-ikona')) return;
+  if (customElements.get('too-icon')) return;
   class TooIcon extends HTMLElement {
     static get observedAttributes(): string[] {
-      return ['nazwa', 'mala'];
+      return ['name', 'small'];
     }
     connectedCallback(): void {
       this.render();
@@ -31,16 +31,16 @@ export function registerComponents(): void {
       this.render();
     }
     private render(): void {
-      const small = this.hasAttribute('mala');
-      this.innerHTML = `<svg class="too-i${small ? ' too-i--s' : ''}" aria-hidden="true"><use href="${ICON_SPRITE}#i-${esc(this.getAttribute('nazwa') ?? '')}"/></svg>`;
+      const small = this.hasAttribute('small');
+      this.innerHTML = `<svg class="too-i${small ? ' too-i--s' : ''}" aria-hidden="true"><use href="${ICON_SPRITE}#i-${esc(this.getAttribute('name') ?? '')}"/></svg>`;
     }
   }
-  customElements.define('too-ikona', TooIcon);
+  customElements.define('too-icon', TooIcon);
 }
 
-export type BadgeKind = 'ok' | 'uwaga' | 'blad' | 'akcent' | 'too' | 'decyzja' | '';
+export type BadgeKind = 'ok' | 'warning' | 'error' | 'accent' | 'too' | 'decision' | '';
 
-/** Plakietka stanu — zawsze z tekstem (nie samym kolorem). `bezKropki` dla liczników. */
+/** Plakietka stanu — zawsze z tekstem (nie samym kolorem). `withoutDot` dla liczników. */
 export function badge(kind: BadgeKind, text: string, withoutDot = false): string {
   return `<span class="too-plakietka${kind ? ` too-plakietka--${kind}` : ''}${withoutDot ? ' too-plakietka--bez-kropki' : ''}">${esc(text)}</span>`;
 }
@@ -83,15 +83,15 @@ export function initials(name: string): string {
 }
 
 export function skeletonState(): string {
-  return `<div class="too-karta app-szkielet" aria-busy="true" aria-label="${esc(TEXT.general.loading)}"><div class="too-szkielet" style="width:40%"></div><div class="too-szkielet" style="width:92%"></div><div class="too-szkielet" style="width:76%"></div></div>`;
+  return `<div class="too-card app-skeleton" aria-busy="true" aria-label="${esc(TEXT.general.loading)}"><div class="too-skeleton" style="width:40%"></div><div class="too-skeleton" style="width:92%"></div><div class="too-skeleton" style="width:76%"></div></div>`;
 }
 
 /** Komunikat błędu: co się stało, co zrobić, opcjonalny przycisk ponowienia i gotowy HTML bloku „Szczegóły”. */
 export function errorMessage(title: string, description: string, action?: string, detailsHtml = ''): string {
-  return `<div class="too-komunikat too-komunikat--blad" role="alert">${icon('uwaga')}<div><div class="too-komunikat__tytul">${esc(title)}</div><div class="too-komunikat__opis">${esc(description)}</div>${detailsHtml}${
-    action ? `<button class="too-btn too-btn--wtorny too-btn--maly" type="button" data-akcja="${esc(action)}" style="margin-top:10px">${esc(TEXT.general.tryAgain)}</button>` : ''}</div></div>`;
+  return `<div class="too-message too-message--error" role="alert">${icon('warning')}<div><div class="too-message__title">${esc(title)}</div><div class="too-message__description">${esc(description)}</div>${detailsHtml}${
+    action ? `<button class="too-btn too-btn--wtorny too-btn--small" type="button" data-akcja="${esc(action)}" style="margin-top:10px">${esc(TEXT.general.tryAgain)}</button>` : ''}</div></div>`;
 }
 
 export function emptyState(iconName: string, title: string, description: string): string {
-  return `<div class="app-pusty">${icon(iconName)}<h3>${esc(title)}</h3><p>${esc(description)}</p></div>`;
+  return `<div class="app-empty">${icon(iconName)}<h3>${esc(title)}</h3><p>${esc(description)}</p></div>`;
 }

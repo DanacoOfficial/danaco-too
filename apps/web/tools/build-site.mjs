@@ -4,7 +4,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Budowa witryny Danaco Too (strona główna, polityka prywatności, SEO) z komponentów site/components/<nazwa>/.
 // Strony źródłowe (site/pages/**/index.html) są punktami montowania: zawierają wyłącznie metadane i wpisy
-// <div data-komponent="nazwa"></div>. Budowa wstawia HTML komponentów (treść w HTML — SEO i szybkie pierwsze malowanie),
+// <div data-komponent="name"></div>. Budowa wstawia HTML komponentów (treść w HTML — SEO i szybkie pierwsze malowanie),
 // skleja arkusze w kolejności motyw → podstawa → układ → komponenty w jeden plik z odciskiem i dołącza moduły JS komponentów.
 // Przed zapisem sprawdza reguły standardu interfejsu: klasy z przedrostkiem komponentu, brak kolorów wpisanych wprost
 // poza theme.css, brak !important, brak powtórzonych selektorów.
@@ -19,16 +19,16 @@ const DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const W = join(DIR, 'site');
 // Katalogi źródłowe mają nazwy angielskie, a publiczne adresy stron pozostają polskie (/pobierz/, /polityka-prywatnosci/).
 const ADDRESSES = {
-  download: 'pobierz',
-  installation: 'instalacja',
-  extension: 'rozszerzenie',
-  verification: 'weryfikacja',
-  'privacy-policy': 'polityka-prywatnosci',
+  download: 'download',
+  installation: 'installation',
+  extension: 'extension',
+  verification: 'verification',
+  'privacy-policy': 'policy-privacy',
 };
 const address = (path) => path.split(/[\\/]/).map((s) => ADDRESSES[s] ?? s).join('/');
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
-const TARGET = resolve(DIR, arg('--cel', 'dist'));
-const MAIN_AS = arg('--strona-glowna-jako', 'index.html');
+const TARGET = resolve(DIR, arg('--target', 'dist'));
+const MAIN_AS = arg('--page-main-as', 'index.html');
 const hash = (t) => createHash('sha256').update(t).digest('hex').slice(0, 10);
 const read = (p) => readFileSync(p, 'utf8');
 
@@ -120,4 +120,4 @@ function copyPublic(source, target) {
 }
 copyPublic(join(DIR, 'public'), TARGET);
 for (const p of ['robots.txt', 'sitemap.xml']) cpSync(join(W, 'seo', p), join(TARGET, p));
-console.log(`arkusz ${cssFile} (${css.length} B), moduły: ${[...jsFiles.values()].join(', ') || 'brak'}, komponenty: ${used.length}`);
+console.log(`arkusz ${cssFile} (${css.length} B), moduły: ${[...jsFiles.values()].join(', ') || 'none'}, komponenty: ${used.length}`);

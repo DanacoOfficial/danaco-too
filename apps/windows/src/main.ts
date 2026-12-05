@@ -19,10 +19,10 @@ import { coreWsAddress, log, coreFetch, loadConfiguration, installFetch, syncTim
 import { installWindow } from './platform/window.ts';
 
 async function start(): Promise<void> {
-  const root = document.getElementById('aplikacja');
+  const root = document.getElementById('app');
   if (!root) throw new Error('Brak elementu #aplikacja');
   const configuration = await loadConfiguration();
-  document.documentElement.dataset['platforma'] = 'windows';
+  document.documentElement.dataset['platform'] = 'windows';
   installFetch(configuration.coreUrl);
   // Poprawka zegara przed pierwszym podpisanym żądaniem (rdzeń odrzuca znaczniki czasu spoza okna), potem co 10 minut.
   await syncTime(configuration.coreUrl);
@@ -42,6 +42,6 @@ async function start(): Promise<void> {
 
 void start().catch((error: unknown) => {
   log(`interfejs: błąd startu ${String(error).slice(0, 200)}`);
-  const root = document.getElementById('aplikacja');
+  const root = document.getElementById('app');
   if (root) root.textContent = `Nie udało się uruchomić Danaco Too: ${String(error)}`;
 });

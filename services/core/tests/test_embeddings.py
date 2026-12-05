@@ -93,7 +93,7 @@ class TestHttpEmbedder(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(vectors, [[1.0, 0.0], [0.0, 1.0]])
 
     async def test_unusual_shape_is_unavailability(self) -> None:
-        for data in ({"wrong": 1}, {"data": "nie-lista"}, {"data": [{"index": 0}]}, {"data": [123]}):
+        for data in ({"wrong": 1}, {"data": "no-list"}, {"data": [{"index": 0}]}, {"data": [123]}):
             with self.subTest(data=data), _client_stub(data), self.assertRaises(ApiError) as k:
                 await HttpEmbedder("http://x/v1/embeddings", 2, "bge-m3").embed(["a"])
             self.assertEqual(k.exception.code, "E_MODEL_UNAVAILABLE")

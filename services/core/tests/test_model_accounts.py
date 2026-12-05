@@ -75,22 +75,22 @@ class Base(unittest.IsolatedAsyncioTestCase):
             self.state_file.write_text(json.dumps(data), encoding="utf-8")
         if rules is not None:
             self.rules_file.write_text(json.dumps(rules), encoding="utf-8")
-        return AccountQueue(str(self.state_file), str(self.k / "dane"), path_rules=str(self.rules_file), now=lambda: NOW)
+        return AccountQueue(str(self.state_file), str(self.k / "data"), path_rules=str(self.rules_file), now=lambda: NOW)
 
     async def collect(self, gate: RotatingGate) -> list:
-        return [z async for z in gate.run(conversation_id="c1", prompt="pytanie", resume_session="s1")]
+        return [z async for z in gate.run(conversation_id="c1", prompt="question", resume_session="s1")]
 
 
 class TestClassification(unittest.TestCase):
     def test_status_code(self) -> None:
         self.assertEqual(classify_error({"api_error_status": 429}), "limit")
-        self.assertEqual(classify_error({"api_error_status": "401"}), "uwierzytelnienie")
+        self.assertEqual(classify_error({"api_error_status": "401"}), "authentication")
         self.assertEqual(classify_error({"api_error_status": 529}), "limit")
 
     def test_content(self) -> None:
         self.assertEqual(classify_error({}, "Claude usage limit reached"), "limit")
-        self.assertEqual(classify_error({}, "Invalid bearer token"), "uwierzytelnienie")
-        self.assertEqual(classify_error({}, "OAuth token has expired"), "uwierzytelnienie")
+        self.assertEqual(classify_error({}, "Invalid bearer token"), "authentication")
+        self.assertEqual(classify_error({}, "OAuth token has expired"), "authentication")
         self.assertIsNone(classify_error({}, "Przekroczono czas"))
         self.assertIsNone(classify_error(None))
 
@@ -137,17 +137,17 @@ class TestRotation(Base):
         self.assertEqual(internal.closed, 2)  # przerwana próba zamknięta (proces modelu zabity)
         snapshot = k.snapshot()
         self.assertEqual(snapshot["switches24h"], 1)
-        self.assertEqual(snapshot["recent"][0]["klasa"], "limit")
-        saved = json.loads((self.k / "dane" / "konta-modelu" / "rotacja.json").read_text(encoding="utf-8"))
-        self.assertEqual(saved["przelaczenia"][0]["rodzaj"], "przelaczenie")
-        self.assertEqual(oct((self.k / "dane" / "konta-modelu" / "rotacja.json").stat().st_mode & 0o777), "0o640")
+        self.assertEqual(snapshot["recent"][0]["class"], "limit")
+        saved = json.loads((self.k / "data" / "accounts-model" / "rotacja.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["toggle"][0]["kind"], "przelaczenie")
+        self.assertEqual(oct((self.k / "data" / "accounts-model" / "rotacja.json").stat().st_mode & 0o777), "0o640")
 
     async def test_switch_after_authentication_error(self) -> None:
         k = self.queue(state({"account-1": account(), "account-2": account()}))
         internal = TestGate([authentication(), succeeded()])
         events = await self.collect(RotatingGate(internal, k, 3))
         self.assertEqual(events[-1].kind, "result")
-        self.assertEqual(k.snapshot()["recent"][0]["klasa"], "uwierzytelnienie")
+        self.assertEqual(k.snapshot()["recent"][0]["class"], "authentication")
 
     async def test_account_exhaustion_gives_degraded_mode(self) -> None:
         k = self.queue(state({"account-1": account(), "account-2": account()}))
@@ -155,7 +155,7 @@ class TestRotation(Base):
         with self.assertRaises(ModelUnavailable):
             await self.collect(RotatingGate(internal, k, 5))
         self.assertEqual(internal.calls, 2)  # tyle prób, ile dostępnych kont
-        self.assertEqual(k.snapshot()["mode"], "zdegradowany")
+        self.assertEqual(k.snapshot()["mode"], "degraded")
 
     async def test_no_available_accounts_without_call(self) -> None:
         k = self.queue(state({"account-1": account("limited", 1, 1), "account-2": account("invalid")}))
@@ -169,7 +169,7 @@ class TestRotation(Base):
         with self.assertRaises(ModelUnavailable):
             await self.collect(RotatingGate(TestGate([limit(), limit()]), k, 2))
         await self.collect(RotatingGate(TestGate([succeeded()]), k, 2))
-        self.assertEqual(k.snapshot()["mode"], "normalny")
+        self.assertEqual(k.snapshot()["mode"], "normal")
 
     async def test_no_retry_after_text_sent(self) -> None:
         k = self.queue(state({"account-1": account(), "account-2": account()}))
@@ -190,10 +190,10 @@ class TestRotation(Base):
 
     async def test_process_crash_before_text_is_retried(self) -> None:
         k = self.queue(state({"account-1": account(), "account-2": account()}))
-        internal = TestGate([ModelUnavailable("proces"), succeeded()])
+        internal = TestGate([ModelUnavailable("process"), succeeded()])
         events = await self.collect(RotatingGate(internal, k, 3))
         self.assertEqual(events[-1].kind, "result")
-        self.assertEqual(k.snapshot()["recent"][0]["klasa"], "proces")
+        self.assertEqual(k.snapshot()["recent"][0]["class"], "process")
 
 
 if __name__ == "__main__":

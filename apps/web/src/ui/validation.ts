@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Walidacja pól i stanów formularzy klienta web. Komunikaty: TEKST.walidacja (eksport do contracts/schemas/text-pl.json).
-// Stan błędu korzysta z istniejących klas zestawu (`too-pole--blad`, `too-pole__komunikat`) — bez nowych stylów.
+// Stan błędu korzysta z istniejących klas zestawu (`too-field--error`, `too-field__message`) — bez nowych stylów.
 // Zasady: błąd pokazywany po opuszczeniu pola albo po próbie wysłania (nie w trakcie pierwszego wpisywania);
 // po poprawieniu błąd znika na bieżąco; pole błędne ma aria-invalid i komunikat w aria-describedby;
 // przy wysyłce ognisko trafia na pierwsze błędne pole, a podsumowanie jest ogłaszane (role="alert").
@@ -79,9 +79,9 @@ export function check(value: string, rules: readonly Rule[]): string | null {
 }
 
 // --- stan pola w DOM ---
-/** Klasy pola: domyślnie zestaw klienta web; rozszerzenie przeglądarki ma własne (`pole`, `pole__opis`, `pole--blad`). */
+/** Klasy pola: domyślnie zestaw klienta web; rozszerzenie przeglądarki ma własne (`field`, `field__description`, `field--error`). */
 export interface FieldClasses { field: string; message: string; error: string }
-export const WEB_CLASSES: FieldClasses = { field: 'too-pole', message: 'too-pole__komunikat', error: 'too-pole--blad' };
+export const WEB_CLASSES: FieldClasses = { field: 'too-field', message: 'too-field__message', error: 'too-field--error' };
 let classes: FieldClasses = WEB_CLASSES;
 /** Ustawia klasy pól dla całego klienta (wywołanie raz przy starcie, np. w rozszerzeniu). */
 export function setFieldClasses(k: FieldClasses): void { classes = k; }
@@ -107,11 +107,11 @@ function fieldMessage(field: Field): HTMLElement | null {
   if (!el) {
     el = document.createElement('span');
     el.className = classes.message;
-    el.id = `${field.id || 'pole'}-walidacja`;
+    el.id = `${field.id || 'field'}-walidacja`;
     el.hidden = true;
     block.append(el);
   }
-  if (!el.id) el.id = `${field.id || 'pole'}-opis`;
+  if (!el.id) el.id = `${field.id || 'field'}-opis`;
   const descriptions = new Set((field.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean));
   descriptions.add(el.id);
   field.setAttribute('aria-describedby', [...descriptions].join(' '));
@@ -157,8 +157,8 @@ export interface Validator {
 }
 
 /**
- * Podłącza walidację do formularza: `mapa` — identyfikator pola → reguły. Pola nieobecne albo ukryte (`hidden` u przodka)
- * są pomijane. `podsumowanie` — element z role="alert" na komunikat zbiorczy (opcjonalnie).
+ * Podłącza walidację do formularza: `map` — identyfikator pola → reguły. Pola nieobecne albo ukryte (`hidden` u przodka)
+ * są pomijane. `summary` — element z role="alert" na komunikat zbiorczy (opcjonalnie).
  */
 export function attachValidation(form: HTMLElement, map: RuleMap | (() => RuleMap), summary?: HTMLElement | null): Validator {
   const rules = (): RuleMap => (typeof map === 'function' ? map() : map);
@@ -198,12 +198,12 @@ export function attachValidation(form: HTMLElement, map: RuleMap | (() => RuleMa
         if (invalid.length) {
           const o = invalid.length === 1 ? W.summarySingle : W.summary;
           const div = document.createElement('div');
-          div.className = 'too-komunikat too-komunikat--blad';
+          div.className = 'too-message too-message--error';
           const title = document.createElement('div');
-          title.className = 'too-komunikat__tytul';
+          title.className = 'too-message__title';
           title.textContent = o.title;
           const description = document.createElement('div');
-          description.className = 'too-komunikat__opis';
+          description.className = 'too-message__description';
           description.textContent = o.description;
           const content = document.createElement('div');
           content.append(title, description);

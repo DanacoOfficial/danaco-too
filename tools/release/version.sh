@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
-# Wersja wydań Danaco Too — jedno źródło: contracts/schemas/version.json ("wersja", "kodWersji").
+# Wersja wydań Danaco Too — jedno źródło: contracts/schemas/version.json ("version", "codeVersion").
 #   tools/release/version.sh                 wypisuje wersję
 #   tools/release/version.sh sprawdz         sprawdza zgodność z plikami składników (Tauri, Cargo, package.json); kod ≠ 0 przy rozbieżności
 #   tools/release/version.sh ustaw X.Y.Z [kodWersji]   zapisuje wersję w version.json i we wszystkich składnikach
@@ -17,10 +17,10 @@ cargo_version() { sed -n '/^\[workspace.package\]/,/^\[/{s/^version *= *"\([^"]*
 
 case "${1:-}" in
   "")
-    jq -er '.wersja' "$V"
+    jq -er '.version' "$V"
     ;;
   sprawdz)
-    W="$(jq -er '.wersja' "$V")"
+    W="$(jq -er '.version' "$V")"
     jq -e '.kodWersji | type == "number" and . >= 1' "$V" > /dev/null || { echo "kodWersji musi być liczbą ≥ 1" >&2; exit 1; }
     [[ "$W" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "wersja '$W' nie ma postaci X.Y.Z" >&2; exit 1; }
     status=0
@@ -34,7 +34,7 @@ case "${1:-}" in
   ustaw)
     N="${2:?podaj wersję X.Y.Z}"
     [[ "$N" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "wersja musi mieć postać X.Y.Z" >&2; exit 2; }
-    K="${3:-$(($(jq -er '.kodWersji' "$V") + 1))}"
+    K="${3:-$(($(jq -er '.codeVersion' "$V") + 1))}"
     jq -n --arg w "$N" --argjson k "$K" '{wersja:$w, kodWersji:$k}' > "$V"
     for p in "${JSON_FILES[@]}"; do
       t="$(mktemp)"; jq --arg w "$N" '.version = $w' "$ROOT/$p" > "$t" && cat "$t" > "$ROOT/$p"; rm -f "$t"

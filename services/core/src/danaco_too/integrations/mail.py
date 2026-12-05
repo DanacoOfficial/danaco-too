@@ -123,7 +123,7 @@ class MailService:
     async def sync_mailbox(self, name: str, *, max_age_days: int | None = None) -> dict[str, int]:
         """Pobiera skrzynkę, klasyfikuje nowe wiadomości, zapisuje metadane i zgłasza powiadomienia.
 
-        Nowe wiadomości starsze niż `max_wiek_dni` (retencja treści osób trzecich) są pomijane: bez zapisu, klasyfikacji
+        Nowe wiadomości starsze niż `max_age_days` (retencja treści osób trzecich) są pomijane: bez zapisu, klasyfikacji
         i powiadomienia — inaczej każdy cykl retencji kasowałby je, a synchronizacja pobierałaby je i zgłaszała od nowa.
         """
         client = await self._client(name)

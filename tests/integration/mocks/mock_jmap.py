@@ -4,7 +4,7 @@
 """Atrapa serwera JMAP (Stalwart) dla testów: sesja, Mailbox/Email/Thread/Identity/EmailSubmission w pamięci.
 
 Każde konto (Basic auth) ma własną skrzynkę. Aplikacja ASGI jest podpinana do klienta httpx przez ASGITransport —
-bez sieci i bez portów. Pomocnik `dodaj_wiadomosc` buduje wiadomości w formacie JMAP.
+bez sieci i bez portów. Pomocnik `add_message` buduje wiadomości w formacie JMAP.
 """
 
 from __future__ import annotations

@@ -59,11 +59,11 @@
 
         <!-- Panel asystenta: ACTION_ASSIST, VOICE_COMMAND, sesja asystenta systemowego; nad ekranem blokady. -->
         <activity
-            android:name=".asystent.AsystentActivity"
+            android:name=".assistant.AssistantActivity"
             android:exported="true"
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
-            android:taskAffinity="pl.danaco.too.asystent"
+            android:taskAffinity="pl.danaco.too.assistant"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:resizeableActivity="true"
@@ -84,7 +84,7 @@
 
         <!-- Asystent systemowy (rola android.app.role.ASSISTANT): przycisk boczny, KEYCODE_ASSIST, ekran blokady. -->
         <service
-            android:name=".asystent.TooAsystentService"
+            android:name=".assistant.TooAssistantService"
             android:exported="true"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_VOICE_INTERACTION">
@@ -97,12 +97,12 @@
         </service>
 
         <service
-            android:name=".asystent.TooSesjaService"
+            android:name=".assistant.TooSessionService"
             android:exported="true"
             android:permission="android.permission.BIND_VOICE_INTERACTION" />
 
         <service
-            android:name=".asystent.TooRozpoznawanieService"
+            android:name=".assistant.TooRecognitionService"
             android:exported="true"
             android:label="@string/app_name">
             <intent-filter>
@@ -116,7 +116,7 @@
 
         <!-- Kafelek szybkich ustawień „Too”. -->
         <service
-            android:name=".asystent.TooKafelekService"
+            android:name=".assistant.TooTileService"
             android:exported="true"
             android:icon="@drawable/ic_mic"
             android:label="Too"
@@ -127,7 +127,7 @@
         </service>
 
         <receiver
-            android:name=".asystent.OdpowiedzZPowiadomieniaReceiver"
+            android:name=".assistant.NotificationAnswerReceiver"
             android:exported="false" />
 
         <service

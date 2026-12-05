@@ -84,7 +84,7 @@ data class Signer(val deviceId: String, val key: Ed25519Key)
 
 /**
  * Klient HTTP rdzenia Danaco Too: podpisane żądania `X-Too-*` (decyzja „Uwierzytelnienie urządzeń”) do tras `/api/…` — odpowiednik
- * `KlientRdzenia` z klienta web.
+ * `CoreClient` z klienta web.
  */
 class CoreApi(
     private val baseUrl: () -> String,

@@ -3,8 +3,8 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Rozmowa głosowa w pomocniku (skrót Ctrl+Alt+M, przycisk „Mów” pomocnika i przybornika): nagranie w WebView2
 // (Nagrywarka wspólna z rozszerzeniem — getUserMedia, MediaRecorder Opus, VAD), rozpoznanie i synteza przez rdzeń tym samym
-// kanałem co Android i rozszerzenie: voice.stt (polecenie Rust `rdzen_glos_rozpoznaj` — podpis nad bajtami nagrania)
-// i voice.tts (`POST /api/voice/synthesize` przez `rdzen_zadanie`). Rozpoznany tekst idzie zwykłą wiadomością rozmowy.
+// kanałem co Android i rozszerzenie: voice.stt (polecenie Rust `core_voice_recognize` — podpis nad bajtami nagrania)
+// i voice.tts (`POST /api/voice/synthesize` przez `core_request`). Rozpoznany tekst idzie zwykłą wiadomością rozmowy.
 import { microphoneError, serverError, textToRead, type Message, type VoiceState } from '../../../extension/src/lib/voice-logic.ts';
 import { selectionBlock, sanitizeText, composeMessage } from '../../../extension/src/lib/context.ts';
 import { Recorder } from '../../../extension/src/lib/recorder.ts';
@@ -53,7 +53,7 @@ export interface VoiceEvents {
 }
 
 export class HelperVoice {
-  state: VoiceState = 'bezczynny';
+  state: VoiceState = 'idle';
   private recorder: Recorder | null = null;
   private player: HTMLAudioElement | null = null;
   private address: string | null = null;
@@ -72,77 +72,77 @@ export class HelperVoice {
   }
 
   toggle(): void {
-    if (this.state === 'bezczynny') void this.start();
-    else if (this.state === 'sluchanie') void this.finish();
-    else if (this.state === 'odczyt') this.interruptReadout();
+    if (this.state === 'idle') void this.start();
+    else if (this.state === 'listening') void this.finish();
+    else if (this.state === 'readout') this.interruptReadout();
     else this.cancel();
   }
 
   async start(): Promise<void> {
-    if (this.state === 'odczyt') this.interruptReadout();
-    if (this.state !== 'bezczynny') return;
+    if (this.state === 'readout') this.interruptReadout();
+    if (this.state !== 'idle') return;
     const n = new Recorder();
     this.recorder = n;
     this.finishing = false;
-    this.set('sluchanie');
+    this.set('listening');
     try {
       await n.start((reason) => void this.finish(reason));
     } catch (e) {
       n.cancel(); // zwolnienie mikrofonu także wtedy, gdy start zawiódł po otwarciu strumienia
       if (this.recorder !== n) return; // anulowano w trakcie prośby o zgodę (lub zaczęła się nowsza wypowiedź)
       this.recorder = null;
-      this.set('bezczynny');
+      this.set('idle');
       // WebView2 aplikacji nie pokazuje pytania (zgoda udzielana w Rust) — odmowa pochodzi z ustawień prywatności Windows.
       this.events.error(microphoneError(e instanceof DOMException ? e.name : 'Error', 'denied').message);
     }
   }
 
-  async finish(reason: 'koniec' | 'cisza' = 'koniec'): Promise<void> {
+  async finish(reason: 'end' | 'silence' = 'end'): Promise<void> {
     const n = this.recorder;
-    if (!n || this.state !== 'sluchanie' || this.finishing) return;
+    if (!n || this.state !== 'listening' || this.finishing) return;
     this.finishing = true;
-    if (reason === 'cisza') {
+    if (reason === 'silence') {
       n.cancel();
       this.recorder = null;
-      this.set('bezczynny');
+      this.set('idle');
       this.events.error(G.silence);
       return;
     }
-    this.set('rozpoznawanie');
+    this.set('recognition');
     const recording = await n.stop();
     this.recorder = null;
-    if (!recording) { this.set('bezczynny'); this.events.error(G.silence); return; }
+    if (!recording) { this.set('idle'); this.events.error(G.silence); return; }
     let text = '';
     try {
       const audio = doBase64(new Uint8Array(await recording.arrayBuffer()));
-      const w = await call<HttpResult>('rdzen_glos_rozpoznaj', { mime: n.mime, audio });
+      const w = await call<HttpResult>('core_voice_recognize', { mime: n.mime, audio });
       text = (unpack<{ text?: string }>(w).text ?? '').trim();
     } catch (e) {
-      if (this.current() !== 'rozpoznawanie') return;
-      this.set('bezczynny');
+      if (this.current() !== 'recognition') return;
+      this.set('idle');
       this.events.error(errorZCalls(e, false));
       return;
     }
-    if (this.current() !== 'rozpoznawanie') return;
-    if (!text) { this.set('bezczynny'); this.events.error(G.silence); return; }
-    this.set('oczekiwanie');
+    if (this.current() !== 'recognition') return;
+    if (!text) { this.set('idle'); this.events.error(G.silence); return; }
+    this.set('waiting');
     const sent = await this.events.utterance(text);
-    if (!sent) { this.set('bezczynny'); return; }
-    if (this.current() !== 'oczekiwanie') return; // odpowiedź lub anulowanie wyprzedziły powrót z wysyłki
+    if (!sent) { this.set('idle'); return; }
+    if (this.current() !== 'waiting') return; // odpowiedź lub anulowanie wyprzedziły powrót z wysyłki
     this.awaitAnswer();
   }
 
   /** Limit czasu stanu „oczekiwanie”: bez odpowiedzi w tym czasie przycisk wraca do „bezczynny”. */
   awaitAnswer(limitMs: number = ANSWER_WAIT_MS): void {
     this.clearClock();
-    this.waitClock = setTimeout(() => { if (this.state === 'oczekiwanie') this.set('bezczynny'); }, limitMs);
+    this.waitClock = setTimeout(() => { if (this.state === 'waiting') this.set('idle'); }, limitMs);
   }
 
   /** Koperta `error` z rdzenia w trakcie oczekiwania na odpowiedź — koniec oczekiwania z komunikatem. */
   onError(code = ''): void {
-    if (this.state !== 'oczekiwanie') return;
+    if (this.state !== 'waiting') return;
     this.clearClock();
-    this.set('bezczynny');
+    this.set('idle');
     this.events.error(serverError(code, false, false));
   }
 
@@ -153,15 +153,15 @@ export class HelperVoice {
 
   /** Koniec odpowiedzi w rozmowie — odczyt na głos, gdy pytanie zadano głosem. */
   async onAnswer(text: string, finished: boolean): Promise<void> {
-    if (this.state !== 'oczekiwanie') return;
+    if (this.state !== 'waiting') return;
     this.clearClock();
     const toRead = textToRead(text);
-    if (!finished || !toRead) { this.set('bezczynny'); return; }
-    this.set('odczyt');
+    if (!finished || !toRead) { this.set('idle'); return; }
+    this.set('readout');
     try {
-      const w = await call<HttpResult>('rdzen_zadanie', { method: 'POST', target: '/api/voice/synthesize', body: JSON.stringify({ text: toRead }) });
+      const w = await call<HttpResult>('core_request', { method: 'POST', target: '/api/voice/synthesize', body: JSON.stringify({ text: toRead }) });
       const d = unpack<{ audio: string; mimeType: string }>(w);
-      if (this.current() !== 'odczyt') return;
+      if (this.current() !== 'readout') return;
       this.address = URL.createObjectURL(new Blob([zBase64(d.audio) as BlobPart], { type: d.mimeType || 'audio/ogg' }));
       const a = new Audio(this.address);
       this.player = a;
@@ -169,7 +169,7 @@ export class HelperVoice {
       a.addEventListener('error', () => { this.readoutEnd(); this.events.error(G.readError); }, { once: true });
       await a.play();
     } catch (e) {
-      if (this.current() !== 'odczyt') return;
+      if (this.current() !== 'readout') return;
       this.readoutEnd();
       this.events.error(errorZCalls(e, true));
     }
@@ -184,7 +184,7 @@ export class HelperVoice {
     this.player = null;
     if (this.address) URL.revokeObjectURL(this.address);
     this.address = null;
-    if (this.state === 'odczyt') this.set('bezczynny');
+    if (this.state === 'readout') this.set('idle');
   }
 
   cancel(): void {
@@ -192,6 +192,6 @@ export class HelperVoice {
     this.recorder?.cancel();
     this.recorder = null;
     this.interruptReadout();
-    if (this.state !== 'bezczynny') this.set('bezczynny');
+    if (this.state !== 'idle') this.set('idle');
   }
 }

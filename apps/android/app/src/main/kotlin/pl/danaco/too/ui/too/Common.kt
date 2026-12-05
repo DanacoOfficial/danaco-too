@@ -63,7 +63,7 @@ fun Badge(text: String, kind: BadgeKind = BadgeKind.Neutral, modifier: Modifier 
     }
 }
 
-/** Karta powierzchni (`too-karta`). */
+/** Karta powierzchni (`too-card`). */
 @Composable
 fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalTooColors.current
@@ -78,7 +78,7 @@ fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> U
     )
 }
 
-/** Nagłówek ekranu (`too-ekran-glowa`). */
+/** Nagłówek ekranu (`too-screen-head`). */
 @Composable
 fun ScreenHeader(title: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
     Row(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -92,7 +92,7 @@ fun ScreenHeader(title: String, modifier: Modifier = Modifier, trailing: @Compos
     }
 }
 
-/** Nadtytuł sekcji (`too-nadtytul`). */
+/** Nadtytuł sekcji (`too-eyebrow`). */
 @Composable
 fun Overline(text: String, modifier: Modifier = Modifier) {
     Text(
@@ -105,7 +105,7 @@ fun Overline(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Ramka „zorzy” wokół najważniejszego zdania (`app-zdanie`). */
+/** Ramka „zorzy” wokół najważniejszego zdania (`app-sentence`). */
 @Composable
 fun AuroraFrame(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalTooColors.current
@@ -159,7 +159,7 @@ fun relative(iso: String?): String {
         minutes < 1 -> "przed chwilą"
         minutes < 60 -> "$minutes min temu"
         minutes < 24 * 60 -> "${minutes / 60} h temu"
-        minutes < 48 * 60 -> "wczoraj"
+        minutes < 48 * 60 -> "yesterday"
         else -> "${minutes / (24 * 60)} dni temu"
     }
 }

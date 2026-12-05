@@ -503,7 +503,7 @@
         { "name": "ts", "type": "timestamp", "required": true, "description": "Czas." },
         { "name": "actor", "type": "string", "required": true, "description": "device:id, admin:nazwa, rule:id lub system." },
         { "name": "plane", "type": "string", "required": true, "description": "command, content lub system." },
-        { "name": "action", "type": "string", "required": true, "description": "obszar.czynnosc." },
+        { "name": "action", "type": "string", "required": true, "description": "area.action." },
         { "name": "level", "type": "string", "required": true, "description": "read, change lub critical." },
         { "name": "result", "type": "string", "required": true, "description": "Skutek działania." },
         { "name": "conversationId", "type": "string", "required": false, "description": "Rozmowa, której dotyczy wpis." },

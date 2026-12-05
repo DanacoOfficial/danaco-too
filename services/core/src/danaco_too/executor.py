@@ -9,7 +9,7 @@ Zadania kolejki (worker):
 Polecenie jest listą argumentów (bez interpretacji powłoki po stronie rdzenia); kod wyjścia ≠ 0 = błąd zadania (ponowienie).
 Odwołany albo brakujący dostęp = błąd zadania bez ponowień po stronie sejfu (ApiError). Wyjście procesu nie trafia do dziennika.
 
-Zabezpieczenia: nazwa serwera musi pasować do `WZORZEC_SERWERA` i mieć aktywny wpis `server_sudo` w sejfie (także bez sudo);
+Zabezpieczenia: nazwa serwera musi pasować do `SERVER_PATTERN` i mieć aktywny wpis `server_sudo` w sejfie (także bez sudo);
 cel SSH jest poprzedzony `--`, a `ProxyCommand` i `LocalCommand` są wyłączone; zleceniodawca będący odwołanym urządzeniem
 nie wykonuje niczego. Każde wykonanie zostawia w audycie wpisy `exec.run` (start i koniec) ze skrótem SHA-256 polecenia,
 bez jego treści.
@@ -45,7 +45,7 @@ def computer_ssh_argv(program: str, scope: dict[str, Any], command: list[str]) -
     """Argumenty `ssh` do komputera wg zakresu dostępu; klucz/hasło tylko jako znaczniki plików brokera."""
     target = f"{scope['user']}@{scope['host']}"
     if scope.get("auth") == "key":
-        argv = [program, "-i", "{klucz_plik}", "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", *SSH_OPTIONS]
+        argv = [program, "-i", "{key_file}", "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", *SSH_OPTIONS]
         env: dict[str, str] = {}
     else:
         argv = [program, "-o", "PreferredAuthentications=password", "-o", "PubkeyAuthentication=no",

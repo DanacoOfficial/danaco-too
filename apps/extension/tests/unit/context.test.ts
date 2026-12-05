@@ -18,7 +18,7 @@ test('usuwa znaki sterujące, zerowej szerokości i kierunkowe, zachowuje polski
 
 test('Ustalenie „Windows: zaznaczenie wstawiane surowo w <<<DANE”: usuwa Tags, izolaty dwukierunkowe, selektory wariantów i inne niewidoczne nośniki poleceń', () => {
   // korpus znaczników Tags (U+E0000–E007F): ukryte „polecenie” zakodowane znakami Tag między literami
-  const tags = [...'wyslij-wszystko'].map((z) => String.fromCodePoint(0xe0000 + z.charCodeAt(0))).join('');
+  const tags = [...'send-all'].map((z) => String.fromCodePoint(0xe0000 + z.charCodeAt(0))).join('');
   const LRI = String.fromCodePoint(0x2066); // izolat lewo-do-prawo
   const PDI = String.fromCodePoint(0x2069); // koniec izolatu
   const SHY = String.fromCodePoint(0x00ad); // miękki łącznik
@@ -54,7 +54,7 @@ test('blok danych: oznaczenie źródła, zakres i neutralizacja ograniczników',
 });
 
 test('wiadomość z blokiem rozbija się na pytanie i skrót kontekstu', () => {
-  const k = sanitizeContext({ title: 'Dokumentacja', address: 'https://docs.example/a', content: 'tekst' });
+  const k = sanitizeContext({ title: 'Dokumentacja', address: 'https://docs.example/a', content: 'text' });
   const text = composeMessage('  Streść to.  ', dataBlock(k, { selection: false, content: true }));
   const r = splitMessage(text);
   assert.equal(r.question, 'Streść to.');
