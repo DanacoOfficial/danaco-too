@@ -58,7 +58,7 @@ fun ErrorState(title: String, detail: String?, retryLabel: String, onRetry: () -
             Text(detail, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
         }
         Spacer(Modifier.height(TooSpacing.od4))
-        Button(onClick = onRetry, modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin)) { Text(retryLabel) }
+        Button(onClick = onRetry, modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch)) { Text(retryLabel) }
     }
 }
 

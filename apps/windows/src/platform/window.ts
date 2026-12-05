@@ -7,61 +7,61 @@
 import type { Envelope } from '@danaco-too/contract';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import type { AplikacjaToo } from '../../../web/src/ui/app.ts';
-import { dziennik, powiadom } from './native.ts';
+import type { TooApp } from '../../../web/src/ui/app.ts';
+import { log, notify } from './native.ts';
 
-const IKONY = {
-  minimalizuj: '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 5h8" /></svg>',
-  maksymalizuj: '<svg viewBox="0 0 10 10" aria-hidden="true"><rect x="1.5" y="1.5" width="7" height="7" /></svg>',
-  zamknij: '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" /></svg>',
+const ICONS = {
+  minimize: '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 5h8" /></svg>',
+  maximize: '<svg viewBox="0 0 10 10" aria-hidden="true"><rect x="1.5" y="1.5" width="7" height="7" /></svg>',
+  closeAction: '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" /></svg>',
 };
 
-function sterowanieOkna(): HTMLElement {
-  const okno = getCurrentWindow();
-  const kontener = document.createElement('div');
-  kontener.className = 'okno-sterowanie';
-  kontener.setAttribute('role', 'group');
-  kontener.setAttribute('aria-label', 'Sterowanie oknem');
-  const przycisk = (nazwa: keyof typeof IKONY, etykieta: string, dzialanie: () => Promise<void>): HTMLButtonElement => {
+function windowControl(): HTMLElement {
+  const appWindow = getCurrentWindow();
+  const container = document.createElement('div');
+  container.className = 'okno-sterowanie';
+  container.setAttribute('role', 'group');
+  container.setAttribute('aria-label', 'Sterowanie oknem');
+  const button = (name: keyof typeof ICONS, label: string, action: () => Promise<void>): HTMLButtonElement => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = `okno-sterowanie__przycisk okno-sterowanie__przycisk--${nazwa}`;
-    b.title = etykieta;
-    b.setAttribute('aria-label', etykieta);
-    b.dataset['testid'] = `okno-${nazwa}`;
-    b.innerHTML = IKONY[nazwa];
-    b.addEventListener('click', () => void dzialanie().catch(() => undefined));
+    b.className = `okno-sterowanie__przycisk okno-sterowanie__przycisk--${name}`;
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.dataset['testid'] = `okno-${name}`;
+    b.innerHTML = ICONS[name];
+    b.addEventListener('click', () => void action().catch(() => undefined));
     return b;
   };
-  kontener.append(
-    przycisk('minimalizuj', 'Minimalizuj', () => okno.minimize()),
-    przycisk('maksymalizuj', 'Maksymalizuj', () => okno.toggleMaximize()),
-    przycisk('zamknij', 'Zamknij do zasobnika', () => okno.close()),
+  container.append(
+    button('minimalizuj', 'Minimalizuj', () => appWindow.minimize()),
+    button('maksymalizuj', 'Maksymalizuj', () => appWindow.toggleMaximize()),
+    button('zamknij', 'Zamknij do zasobnika', () => appWindow.close()),
   );
-  return kontener;
+  return container;
 }
 
 /** Dodaje do każdej nowej belki obszar przeciągania i przyciski okna (belkę przebudowuje powłoka przy każdym logowaniu). */
-function obsluzBelki(korzen: HTMLElement): void {
-  const urzadz = (): void => {
-    for (const belka of korzen.querySelectorAll<HTMLElement>('.app-belka:not([data-okno])')) {
-      belka.dataset['okno'] = '1';
-      belka.setAttribute('data-tauri-drag-region', '');
-      belka.append(sterowanieOkna());
+function handleBar(root: HTMLElement): void {
+  const device = (): void => {
+    for (const bar of root.querySelectorAll<HTMLElement>('.app-belka:not([data-okno])')) {
+      bar.dataset['okno'] = '1';
+      bar.setAttribute('data-tauri-drag-region', '');
+      bar.append(windowControl());
     }
   };
-  new MutationObserver(urzadz).observe(korzen, { childList: true, subtree: true });
-  urzadz();
+  new MutationObserver(device).observe(root, { childList: true, subtree: true });
+  device();
 }
 
-function ostatniaOdpowiedz(aplikacja: AplikacjaToo): string {
-  const dymki = aplikacja.rozmowa.dymki;
-  for (let i = dymki.length - 1; i >= 0; i--) if (dymki[i]!.rola === 'assistant') return dymki[i]!.tekst;
+function lastAnswer(app: TooApp): string {
+  const bubbles = app.conversation.bubbles;
+  for (let i = bubbles.length - 1; i >= 0; i--) if (bubbles[i]!.role === 'assistant') return bubbles[i]!.text;
   return '';
 }
 
 /** Okno nie jest przed użytkownikiem (ukryte w zasobniku, zminimalizowane albo w tle). */
-function oknoWTle(): boolean {
+function backgroundWindow(): boolean {
   return document.hidden || !document.hasFocus();
 }
 
@@ -70,22 +70,22 @@ function oknoWTle(): boolean {
  * Powłoka klienta webowego czyści swoich słuchaczy przy każdym parowaniu, dlatego obsługę zdarzeń opakowujemy
  * na poziomie instancji (metoda `obsluz` powłoki wywoływana dla każdej koperty strumienia).
  */
-function podlaczZdarzenia(aplikacja: AplikacjaToo): void {
-  const instancja = aplikacja as unknown as { obsluz: (k: Envelope) => void };
-  const oryginalna = instancja.obsluz.bind(aplikacja);
-  instancja.obsluz = (koperta: Envelope): void => {
-    oryginalna(koperta);
-    const ladunek = (koperta.payload ?? {}) as Record<string, unknown>;
-    switch (koperta.type) {
+function attachEvents(app: TooApp): void {
+  const instance = app as unknown as { handle: (k: Envelope) => void };
+  const original = instance.handle.bind(app);
+  instance.handle = (envelope: Envelope): void => {
+    original(envelope);
+    const payload = (envelope.payload ?? {}) as Record<string, unknown>;
+    switch (envelope.type) {
       case 'stream.ready':
-        dziennik('strumień zdarzeń: gotowy');
+        log('strumień zdarzeń: gotowy');
         break;
       case 'chat.end':
-        dziennik(`odpowiedź: koniec (${String(ladunek['reason'] ?? '')})`);
-        if (oknoWTle()) powiadom('Danaco Too — odpowiedź gotowa', ostatniaOdpowiedz(aplikacja).replace(/\s+/g, ' ').slice(0, 200) || 'Asystent odpowiedział.');
+        log(`odpowiedź: koniec (${String(payload['reason'] ?? '')})`);
+        if (backgroundWindow()) notify('Danaco Too — odpowiedź gotowa', lastAnswer(app).replace(/\s+/g, ' ').slice(0, 200) || 'Asystent odpowiedział.');
         break;
       case 'notify.created':
-        powiadom(String(ladunek['title'] ?? 'Danaco Too'), String(ladunek['body'] ?? ladunek['text'] ?? ''));
+        notify(String(payload['title'] ?? 'Danaco Too'), String(payload['body'] ?? payload['text'] ?? ''));
         break;
       default:
         break;
@@ -93,21 +93,21 @@ function podlaczZdarzenia(aplikacja: AplikacjaToo): void {
   };
 }
 
-function podlaczZasobnik(aplikacja: AplikacjaToo): void {
-  void listen<string>('nawigacja', (zdarzenie) => {
-    if (!aplikacja.tozsamosc) return;
-    if (zdarzenie.payload === 'ustawienia') aplikacja.idz('ustawienia');
-    if (zdarzenie.payload === 'nowa-rozmowa') {
-      aplikacja.nowaRozmowa();
-      aplikacja.idz('rozmowa');
+function attachTray(app: TooApp): void {
+  void listen<string>('nawigacja', (eventValue) => {
+    if (!app.identity) return;
+    if (eventValue.payload === 'ustawienia') app.go('ustawienia');
+    if (eventValue.payload === 'nowa-rozmowa') {
+      app.newConversation();
+      app.go('rozmowa');
     }
   });
 }
 
-export function zainstalujOkno(aplikacja: AplikacjaToo, korzen: HTMLElement): void {
-  obsluzBelki(korzen);
-  podlaczZdarzenia(aplikacja);
-  podlaczZasobnik(aplikacja);
-  window.addEventListener('error', (z) => dziennik(`błąd JS: ${z.message}`));
-  window.addEventListener('unhandledrejection', (z) => dziennik(`odrzucenie: ${String((z.reason as Error)?.message ?? z.reason).slice(0, 200)}`));
+export function installWindow(app: TooApp, root: HTMLElement): void {
+  handleBar(root);
+  attachEvents(app);
+  attachTray(app);
+  window.addEventListener('error', (z) => log(`błąd JS: ${z.message}`));
+  window.addEventListener('unhandledrejection', (z) => log(`odrzucenie: ${String((z.reason as Error)?.message ?? z.reason).slice(0, 200)}`));
 }

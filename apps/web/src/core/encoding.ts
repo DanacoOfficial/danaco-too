@@ -3,36 +3,36 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Kodowanie i skróty pomocnicze (WebCrypto, bez zależności).
 
-export function doBase64(dane: ArrayBuffer | Uint8Array): string {
-  const bajty = dane instanceof Uint8Array ? dane : new Uint8Array(dane);
-  let tekst = '';
-  for (const b of bajty) tekst += String.fromCharCode(b);
-  return btoa(tekst);
+export function doBase64(data: ArrayBuffer | Uint8Array): string {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  let text = '';
+  for (const b of bytes) text += String.fromCharCode(b);
+  return btoa(text);
 }
 
-export function zBase64(tekst: string): Uint8Array {
-  const surowy = atob(tekst);
-  const wynik = new Uint8Array(surowy.length);
-  for (let i = 0; i < surowy.length; i++) wynik[i] = surowy.charCodeAt(i);
-  return wynik;
+export function zBase64(text: string): Uint8Array {
+  const raw = atob(text);
+  const result = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) result[i] = raw.charCodeAt(i);
+  return result;
 }
 
-export function naHex(dane: ArrayBuffer | Uint8Array): string {
-  const bajty = dane instanceof Uint8Array ? dane : new Uint8Array(dane);
-  return Array.from(bajty, (b) => b.toString(16).padStart(2, '0')).join('');
+export function toHex(data: ArrayBuffer | Uint8Array): string {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-export async function sha256Hex(dane: string | Uint8Array): Promise<string> {
-  const bajty = typeof dane === 'string' ? new TextEncoder().encode(dane) : dane;
-  return naHex(await crypto.subtle.digest('SHA-256', bajty as BufferSource));
+export async function sha256Hex(data: string | Uint8Array): Promise<string> {
+  const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data;
+  return toHex(await crypto.subtle.digest('SHA-256', bytes as BufferSource));
 }
 
 /** Jednorazowa wartość 32 znaków [A-Za-z0-9_-] (wzorzec nonce rdzenia: 16–64 znaków). */
-export function losowyNonce(): string {
-  const bajty = crypto.getRandomValues(new Uint8Array(24));
-  return doBase64(bajty).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export function randomNonce(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return doBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-export function losowyId(): string {
+export function randomId(): string {
   return crypto.randomUUID();
 }

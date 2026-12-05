@@ -6,46 +6,46 @@
 import unittest
 
 try:
-    from danaco_too.application import utworz_aplikacje
+    from danaco_too.application import create_app
     from starlette.testclient import TestClient
 
-    BRAK_STARLETTE = None
-except (ImportError, RuntimeError) as blad:  # np. brak starlette, httpx, asyncpg albo cryptography
-    BRAK_STARLETTE = blad
+    NO_STARLETTE = None
+except (ImportError, RuntimeError) as error:  # np. brak starlette, httpx, asyncpg albo cryptography
+    NO_STARLETTE = error
 
 
-@unittest.skipIf(BRAK_STARLETTE is not None, f"brak zależności rdzenia: {BRAK_STARLETTE}")
-class TestZdrowie(unittest.TestCase):
+@unittest.skipIf(NO_STARLETTE is not None, f"brak zależności rdzenia: {NO_STARLETTE}")
+class TestHealth(unittest.TestCase):
     def setUp(self) -> None:
-        self.klient = TestClient(utworz_aplikacje())
+        self.client = TestClient(create_app())
 
-    def test_zdrowie_zwraca_status_ok(self) -> None:
-        odpowiedz = self.klient.get("/api/health")
-        self.assertEqual(odpowiedz.status_code, 200)
-        dane = odpowiedz.json()
-        self.assertEqual(dane["status"], "ok")
-        self.assertEqual(set(dane), {"status", "version", "sha"})
-        self.assertIsInstance(dane["sha"], str)
-        self.assertTrue(dane["sha"])
+    def test_health_returns_status_ok(self) -> None:
+        answer = self.client.get("/api/health")
+        self.assertEqual(answer.status_code, 200)
+        data = answer.json()
+        self.assertEqual(data["status"], "ok")
+        self.assertEqual(set(data), {"status", "version", "sha"})
+        self.assertIsInstance(data["sha"], str)
+        self.assertTrue(data["sha"])
 
-    def test_zdrowie_zwraca_wersje(self) -> None:
-        dane = self.klient.get("/api/health").json()
-        self.assertEqual(dane["version"], "0.2.0")
+    def test_health_returns_version(self) -> None:
+        data = self.client.get("/api/health").json()
+        self.assertEqual(data["version"], "0.2.0")
 
-    def test_nieznana_sciezka_zwraca_404_w_formacie_bledu(self) -> None:
-        odpowiedz = self.klient.get("/api/nie-ma")
-        self.assertEqual(odpowiedz.status_code, 404)
-        self.assertEqual(odpowiedz.json()["code"], "E_NOT_FOUND")
+    def test_unknown_path_returns_404_in_error_format(self) -> None:
+        answer = self.client.get("/api/nie-ma")
+        self.assertEqual(answer.status_code, 404)
+        self.assertEqual(answer.json()["code"], "E_NOT_FOUND")
 
-    def test_zdrowie_tylko_get(self) -> None:
-        self.assertEqual(self.klient.post("/api/health").status_code, 405)
+    def test_health_get_only(self) -> None:
+        self.assertEqual(self.client.post("/api/health").status_code, 405)
 
-    def test_bez_bazy_trasy_api_zwracaja_503(self) -> None:
+    def test_without_db_api_routes_return_503(self) -> None:
         """Bez skonfigurowanej bazy rdzeń odpowiada na zdrowie, a trasy domenowe zgłaszają brak bazy."""
-        with self.klient as klient:
-            odpowiedz = klient.get("/api/conversations")
-        self.assertEqual(odpowiedz.status_code, 503)
-        self.assertEqual(odpowiedz.json()["code"], "E_DATABASE_UNAVAILABLE")
+        with self.client as client:
+            answer = client.get("/api/conversations")
+        self.assertEqual(answer.status_code, 503)
+        self.assertEqual(answer.json()["code"], "E_DATABASE_UNAVAILABLE")
 
 
 if __name__ == "__main__":

@@ -11,120 +11,120 @@ try:
     from danaco_too import auth
     from danaco_too.errors import ApiError
 
-    BRAK = None
-except ImportError as blad:  # brak pakietu cryptography
-    BRAK = blad
+    MISSING = None
+except ImportError as error:  # brak pakietu cryptography
+    MISSING = error
 
 
-@unittest.skipIf(BRAK is not None, f"brak zależności: {BRAK}")
-class TestPodpisy(unittest.TestCase):
+@unittest.skipIf(MISSING is not None, f"brak zależności: {MISSING}")
+class TestSignatures(unittest.TestCase):
     def setUp(self) -> None:
-        self.klucz = auth.KluczUrzadzenia()
+        self.key = auth.DeviceKey()
         self.id = "7d9a1a9e-0000-4000-8000-000000000001"
 
-    def _naglowki(self, **zmiany):
-        cialo = b'{"a":1}'
-        naglowki = self.klucz.naglowki("POST", "/api/memory?x=1", cialo, self.id, **zmiany)
-        return cialo, naglowki
+    def _headers(self, **changes):
+        body = b'{"a":1}'
+        headers = self.key.headers("POST", "/api/memory?x=1", body, self.id, **changes)
+        return body, headers
 
-    def _sprawdz(self, metoda, cel, cialo, naglowki, klucz=None) -> bool:
-        tekst = auth.tekst_zadania(
-            metoda, cel, cialo, int(naglowki["X-Too-Timestamp"]), naglowki["X-Too-Nonce"], naglowki["X-Too-Device"]
+    def _check(self, method, target, body, headers, key=None) -> bool:
+        text = auth.request_text(
+            method, target, body, int(headers["X-Too-Timestamp"]), headers["X-Too-Nonce"], headers["X-Too-Device"]
         )
-        return auth.sprawdz_podpis(klucz or self.klucz.publiczny_b64, tekst, naglowki["X-Too-Signature"])
+        return auth.verify_signature(key or self.key.public_b64, text, headers["X-Too-Signature"])
 
-    def test_poprawny_podpis(self) -> None:
-        cialo, naglowki = self._naglowki()
-        self.assertTrue(self._sprawdz("POST", "/api/memory?x=1", cialo, naglowki))
+    def test_valid_signature(self) -> None:
+        body, headers = self._headers()
+        self.assertTrue(self._check("POST", "/api/memory?x=1", body, headers))
 
-    def test_zmiana_czegokolwiek_niszczy_podpis(self) -> None:
-        cialo, naglowki = self._naglowki()
-        self.assertFalse(self._sprawdz("PUT", "/api/memory?x=1", cialo, naglowki), "metoda")
-        self.assertFalse(self._sprawdz("POST", "/api/memory?x=2", cialo, naglowki), "zapytanie")
-        self.assertFalse(self._sprawdz("POST", "/api/memory?x=1", b'{"a":2}', naglowki), "ciało")
-        inny = dict(naglowki, **{"X-Too-Nonce": "b" * 20})
-        self.assertFalse(self._sprawdz("POST", "/api/memory?x=1", cialo, inny), "nonce")
-        inny = dict(naglowki, **{"X-Too-Device": "7d9a1a9e-0000-4000-8000-000000000002"})
-        self.assertFalse(self._sprawdz("POST", "/api/memory?x=1", cialo, inny), "urządzenie")
-        inny = dict(naglowki, **{"X-Too-Timestamp": str(int(naglowki["X-Too-Timestamp"]) + 1)})
-        self.assertFalse(self._sprawdz("POST", "/api/memory?x=1", cialo, inny), "czas")
+    def test_any_change_breaks_signature(self) -> None:
+        body, headers = self._headers()
+        self.assertFalse(self._check("PUT", "/api/memory?x=1", body, headers), "metoda")
+        self.assertFalse(self._check("POST", "/api/memory?x=2", body, headers), "zapytanie")
+        self.assertFalse(self._check("POST", "/api/memory?x=1", b'{"a":2}', headers), "ciało")
+        other = dict(headers, **{"X-Too-Nonce": "b" * 20})
+        self.assertFalse(self._check("POST", "/api/memory?x=1", body, other), "nonce")
+        other = dict(headers, **{"X-Too-Device": "7d9a1a9e-0000-4000-8000-000000000002"})
+        self.assertFalse(self._check("POST", "/api/memory?x=1", body, other), "urządzenie")
+        other = dict(headers, **{"X-Too-Timestamp": str(int(headers["X-Too-Timestamp"]) + 1)})
+        self.assertFalse(self._check("POST", "/api/memory?x=1", body, other), "czas")
 
-    def test_podpis_innym_kluczem_jest_odrzucony(self) -> None:
-        cialo, naglowki = self._naglowki()
-        obcy = auth.KluczUrzadzenia()
-        self.assertFalse(self._sprawdz("POST", "/api/memory?x=1", cialo, naglowki, klucz=obcy.publiczny_b64))
+    def test_signature_with_other_key_is_rejected(self) -> None:
+        body, headers = self._headers()
+        foreign = auth.DeviceKey()
+        self.assertFalse(self._check("POST", "/api/memory?x=1", body, headers, key=foreign.public_b64))
 
-    def test_smieci_zamiast_podpisu_lub_klucza(self) -> None:
-        self.assertFalse(auth.sprawdz_podpis(self.klucz.publiczny_b64, b"x", "to-nie-base64!"))
-        self.assertFalse(auth.sprawdz_podpis("zly-klucz", b"x", self.klucz.podpisz(b"x")))
-        self.assertFalse(auth.sprawdz_podpis(self.klucz.publiczny_b64, b"x", base64.b64encode(b"krotki").decode()))
+    def test_garbage_instead_of_signature_or_key(self) -> None:
+        self.assertFalse(auth.verify_signature(self.key.public_b64, b"x", "to-nie-base64!"))
+        self.assertFalse(auth.verify_signature("zly-klucz", b"x", self.key.sign(b"x")))
+        self.assertFalse(auth.verify_signature(self.key.public_b64, b"x", base64.b64encode(b"krotki").decode()))
 
-    def test_klucz_publiczny_musi_miec_32_bajty(self) -> None:
-        for zly in ("", "AAAA", base64.b64encode(b"x" * 31).decode(), base64.b64encode(b"x" * 33).decode()):
-            with self.subTest(zly=zly), self.assertRaises(ApiError) as kontekst:
-                auth.dekoduj_klucz_publiczny(zly)
-            self.assertEqual(kontekst.exception.code, "E_BAD_REQUEST")
-        auth.dekoduj_klucz_publiczny(self.klucz.publiczny_b64)
+    def test_public_key_must_have_32_bytes(self) -> None:
+        for invalid in ("", "AAAA", base64.b64encode(b"x" * 31).decode(), base64.b64encode(b"x" * 33).decode()):
+            with self.subTest(invalid=invalid), self.assertRaises(ApiError) as context:
+                auth.decode_public_key(invalid)
+            self.assertEqual(context.exception.code, "E_BAD_REQUEST")
+        auth.decode_public_key(self.key.public_b64)
 
-    def test_klucz_publiczny_musi_byc_kanoniczny(self) -> None:
+    def test_public_key_must_be_canonical(self) -> None:
         # niekanoniczny zapis (niezerowe bity końcowe) dekoduje się do tych samych 32 bajtów, ale musi być odrzucony,
         # żeby jedno urządzenie nie dało się zapisać pod wieloma tożsamościami
         raw = bytes(range(32))
-        kanon = base64.b64encode(raw).decode()
-        niekanon = kanon[:-2] + chr(ord(kanon[-2]) + 1) + kanon[-1]
+        canon = base64.b64encode(raw).decode()
+        niekanon = canon[:-2] + chr(ord(canon[-2]) + 1) + canon[-1]
         self.assertEqual(base64.b64decode(niekanon, validate=True), raw)  # te same bajty
-        self.assertNotEqual(niekanon, kanon)
-        auth.dekoduj_klucz_publiczny(kanon)  # kanoniczny przechodzi
-        with self.assertRaises(ApiError) as kontekst:
-            auth.dekoduj_klucz_publiczny(niekanon)
-        self.assertEqual(kontekst.exception.code, "E_BAD_REQUEST")
+        self.assertNotEqual(niekanon, canon)
+        auth.decode_public_key(canon)  # kanoniczny przechodzi
+        with self.assertRaises(ApiError) as context:
+            auth.decode_public_key(niekanon)
+        self.assertEqual(context.exception.code, "E_BAD_REQUEST")
 
-    def test_teksty_wyzwania_i_rotacji_maja_osobne_przedrostki(self) -> None:
-        self.assertNotEqual(auth.tekst_wyzwania("n" * 20, self.id), auth.tekst_rotacji(self.id, "n" * 20))
-        podpis = self.klucz.podpisz(auth.tekst_wyzwania("n" * 20, self.id))
-        self.assertFalse(auth.sprawdz_podpis(self.klucz.publiczny_b64, auth.tekst_rotacji(self.id, "n" * 20), podpis))
+    def test_challenge_and_rotation_texts_have_separate_prefixes(self) -> None:
+        self.assertNotEqual(auth.challenge_text("n" * 20, self.id), auth.rotation_text(self.id, "n" * 20))
+        signature = self.key.sign(auth.challenge_text("n" * 20, self.id))
+        self.assertFalse(auth.verify_signature(self.key.public_b64, auth.rotation_text(self.id, "n" * 20), signature))
 
-    def test_nonce_ma_poprawny_format(self) -> None:
+    def test_nonce_has_valid_format(self) -> None:
         for _ in range(20):
-            self.assertRegex(auth.nowy_nonce(), auth.WZORZEC_NONCE)
-        self.assertNotRegex("krotki", auth.WZORZEC_NONCE)
-        self.assertNotRegex("zly znak!" * 3, auth.WZORZEC_NONCE)
+            self.assertRegex(auth.new_nonce(), auth.NONCE_PATTERN)
+        self.assertNotRegex("krotki", auth.NONCE_PATTERN)
+        self.assertNotRegex("zly znak!" * 3, auth.NONCE_PATTERN)
 
 
-@unittest.skipIf(BRAK is not None, f"brak zależności: {BRAK}")
-class TestKodyRejestracji(unittest.TestCase):
-    def test_kod_ma_10_znakow_bez_mylacych(self) -> None:
-        kody = {auth.nowy_kod_rejestracji() for _ in range(200)}
-        self.assertGreater(len(kody), 190)
-        for kod in kody:
-            self.assertEqual(len(kod), 10)
-            self.assertTrue(set(kod) <= set(auth.ALFABET_KODU))
-            self.assertFalse(set(kod) & set("IO01"))
+@unittest.skipIf(MISSING is not None, f"brak zależności: {MISSING}")
+class TestRegistrationCodes(unittest.TestCase):
+    def test_code_has_10_chars_without_ambiguous(self) -> None:
+        codes = {auth.new_registration_code() for _ in range(200)}
+        self.assertGreater(len(codes), 190)
+        for code in codes:
+            self.assertEqual(len(code), 10)
+            self.assertTrue(set(code) <= set(auth.CODE_ALPHABET))
+            self.assertFalse(set(code) & set("IO01"))
 
-    def test_skrot_ignoruje_wielkosc_liter_spacje_i_myslniki(self) -> None:
-        self.assertEqual(auth.skrot_kodu("abcde-fghjk"), auth.skrot_kodu("ABCDE FGHJK"))
-        self.assertEqual(len(auth.skrot_kodu("ABCDEFGHJK")), 32)
-        self.assertNotEqual(auth.skrot_kodu("ABCDEFGHJK"), auth.skrot_kodu("ABCDEFGHJL"))
+    def test_hash_ignores_case_spaces_and_hyphens(self) -> None:
+        self.assertEqual(auth.code_hash("abcde-fghjk"), auth.code_hash("ABCDE FGHJK"))
+        self.assertEqual(len(auth.code_hash("ABCDEFGHJK")), 32)
+        self.assertNotEqual(auth.code_hash("ABCDEFGHJK"), auth.code_hash("ABCDEFGHJL"))
 
     def test_porownanie_stale(self) -> None:
-        self.assertTrue(auth.porownaj_stale("abc", "abc"))
-        self.assertFalse(auth.porownaj_stale("abc", "abd"))
+        self.assertTrue(auth.compare_stale("abc", "abc"))
+        self.assertFalse(auth.compare_stale("abc", "abd"))
 
-    def test_nonce_rejestracji_zalezy_od_klucza(self) -> None:
-        self.assertEqual(auth.identyfikator_nonce_rejestracji("k1"), auth.identyfikator_nonce_rejestracji("k1"))
-        self.assertNotEqual(auth.identyfikator_nonce_rejestracji("k1"), auth.identyfikator_nonce_rejestracji("k2"))
+    def test_registration_nonce_depends_on_key(self) -> None:
+        self.assertEqual(auth.registration_nonce_identifier("k1"), auth.registration_nonce_identifier("k1"))
+        self.assertNotEqual(auth.registration_nonce_identifier("k1"), auth.registration_nonce_identifier("k2"))
 
 
-@unittest.skipIf(BRAK is not None, f"brak zależności: {BRAK}")
-class TestOgranicznik(unittest.TestCase):
-    def test_blokuje_po_przekroczeniu_limitu_i_odblokowuje_po_oknie(self) -> None:
-        ogranicznik = auth.RateLimiter(limit=3, okno_s=0.15)
+@unittest.skipIf(MISSING is not None, f"brak zależności: {MISSING}")
+class TestLimiter(unittest.TestCase):
+    def test_blocks_after_exceeding_limit_and_unblocks_after_window(self) -> None:
+        limiter = auth.RateLimiter(limit=3, window_s=0.15)
         for _ in range(3):
-            self.assertFalse(ogranicznik.zablokowany())
-            ogranicznik.zapisz()
-        self.assertTrue(ogranicznik.zablokowany())
+            self.assertFalse(limiter.locked())
+            limiter.save()
+        self.assertTrue(limiter.locked())
         time.sleep(0.2)
-        self.assertFalse(ogranicznik.zablokowany())
+        self.assertFalse(limiter.locked())
 
 
 if __name__ == "__main__":

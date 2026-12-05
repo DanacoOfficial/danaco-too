@@ -30,156 +30,156 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from .db import iso
 from .errors import ApiError
 
-WERSJA_FORMATU = b"\x01"
-DLUGOSC_KLUCZA = 32
-DLUGOSC_NONCE = 12
-WZORZEC_NAZWY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@\-]{0,119}$")
-WZORZEC_HOSTA = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.\-:]{0,252}$")
-WZORZEC_UZYTKOWNIKA = re.compile(r"^[A-Za-z_][A-Za-z0-9_.\-]{0,63}$")
-LIMIT_HASLA = 512
-LIMIT_KLUCZA_SSH = 16_000
+FORMAT_VERSION = b"\x01"
+KEY_LENGTH = 32
+LENGTH_NONCE = 12
+NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@\-]{0,119}$")
+HOST_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.\-:]{0,252}$")
+USER_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_.\-]{0,63}$")
+LIMIT_PASSWORD = 512
+SSH_KEY_LIMIT = 16_000
 
 
 # --- szyfrowanie ------------------------------------------------------------------------------------------------------
 
 
-def nowy_klucz_b64() -> str:
+def new_key_b64() -> str:
     """Nowy klucz 256 bitów w Base64 (do pliku credentials.key)."""
-    return base64.b64encode(secrets.token_bytes(DLUGOSC_KLUCZA)).decode("ascii")
+    return base64.b64encode(secrets.token_bytes(KEY_LENGTH)).decode("ascii")
 
 
-def wczytaj_klucz(sciezka: str | Path) -> bytes:
+def load_key(path: str | Path) -> bytes:
     """Klucz z pliku (Base64, 32 bajty); brak, brak uprawnień albo zły format = E_CREDENTIAL_KEY_UNAVAILABLE."""
     try:
-        surowy = base64.b64decode(Path(sciezka).read_text(encoding="ascii").strip(), validate=True)
-    except (OSError, ValueError, binascii.Error) as blad:  # w komunikacie ani w dzienniku nie ma zawartości pliku
-        raise ApiError("E_CREDENTIAL_KEY_UNAVAILABLE") from blad
-    if len(surowy) != DLUGOSC_KLUCZA:
+        raw = base64.b64decode(Path(path).read_text(encoding="ascii").strip(), validate=True)
+    except (OSError, ValueError, binascii.Error) as error:  # w komunikacie ani w dzienniku nie ma zawartości pliku
+        raise ApiError("E_CREDENTIAL_KEY_UNAVAILABLE") from error
+    if len(raw) != KEY_LENGTH:
         raise ApiError("E_CREDENTIAL_KEY_UNAVAILABLE")
-    return surowy
+    return raw
 
 
-def dane_aad(id_dostepu: str, rodzaj: str, nazwa: str) -> bytes:
-    return f"{id_dostepu}|{rodzaj}|{nazwa}".encode()
+def aad_data(id_access: str, kind: str, name: str) -> bytes:
+    return f"{id_access}|{kind}|{name}".encode()
 
 
-class Szyfrator:
+class Cipher:
     """AES-256-GCM: wersja formatu (1 B) ‖ nonce (12 B) ‖ szyfrogram z tagiem."""
 
-    def __init__(self, klucz: bytes) -> None:
-        if len(klucz) != DLUGOSC_KLUCZA:
+    def __init__(self, key: bytes) -> None:
+        if len(key) != KEY_LENGTH:
             raise ValueError("klucz musi mieć 32 bajty")
-        self._aes = AESGCM(klucz)
+        self._aes = AESGCM(key)
 
-    def zaszyfruj(self, wartosc: dict[str, Any], aad: bytes) -> bytes:
-        nonce = os.urandom(DLUGOSC_NONCE)
-        tekst = json.dumps(wartosc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        return WERSJA_FORMATU + nonce + self._aes.encrypt(nonce, tekst, aad)
+    def encrypt(self, value: dict[str, Any], aad: bytes) -> bytes:
+        nonce = os.urandom(LENGTH_NONCE)
+        text = json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        return FORMAT_VERSION + nonce + self._aes.encrypt(nonce, text, aad)
 
-    def odszyfruj(self, blob: bytes, aad: bytes) -> dict[str, Any]:
-        if len(blob) < 1 + DLUGOSC_NONCE + 16 or blob[:1] != WERSJA_FORMATU:
+    def decrypt(self, blob: bytes, aad: bytes) -> dict[str, Any]:
+        if len(blob) < 1 + LENGTH_NONCE + 16 or blob[:1] != FORMAT_VERSION:
             raise ApiError("E_CREDENTIAL_KEY_UNAVAILABLE", "Zaszyfrowana wartość dostępu jest nieczytelna.")
         try:
-            tekst = self._aes.decrypt(blob[1 : 1 + DLUGOSC_NONCE], blob[1 + DLUGOSC_NONCE :], aad)
-        except Exception as blad:  # zły klucz albo naruszona wartość; bez szczegółów
-            raise ApiError("E_CREDENTIAL_KEY_UNAVAILABLE", "Zaszyfrowana wartość dostępu jest nieczytelna.") from blad
-        return json.loads(tekst)
+            text = self._aes.decrypt(blob[1 : 1 + LENGTH_NONCE], blob[1 + LENGTH_NONCE :], aad)
+        except Exception as error:  # zły klucz albo naruszona wartość; bez szczegółów
+            raise ApiError("E_CREDENTIAL_KEY_UNAVAILABLE", "Zaszyfrowana wartość dostępu jest nieczytelna.") from error
+        return json.loads(text)
 
 
 # --- rodzaje dostępów -------------------------------------------------------------------------------------------------
 
 
-def _niepoprawne(*pola: str) -> ApiError:
-    return ApiError("E_BAD_REQUEST", "Nieprawidłowe pola: " + ", ".join(sorted(pola)))
+def _invalid(*fields: str) -> ApiError:
+    return ApiError("E_BAD_REQUEST", "Nieprawidłowe pola: " + ", ".join(sorted(fields)))
 
 
-def _tekst(secret: dict[str, Any], pole: str, *, maks: int = LIMIT_HASLA, wymagane: bool = True) -> str | None:
-    wartosc = secret.get(pole)
-    if wartosc is None:
-        if wymagane:
-            raise _niepoprawne(f"secret.{pole}")
+def _text(secret: dict[str, Any], field: str, *, maximum: int = LIMIT_PASSWORD, required: bool = True) -> str | None:
+    value = secret.get(field)
+    if value is None:
+        if required:
+            raise _invalid(f"secret.{field}")
         return None
-    if not isinstance(wartosc, str) or not 1 <= len(wartosc) <= maks or "\x00" in wartosc:
-        raise _niepoprawne(f"secret.{pole}")
-    return wartosc
+    if not isinstance(value, str) or not 1 <= len(value) <= maximum or "\x00" in value:
+        raise _invalid(f"secret.{field}")
+    return value
 
 
-def _tylko(secret: Any, dozwolone: set[str]) -> dict[str, Any]:
+def _only(secret: Any, allowed: set[str]) -> dict[str, Any]:
     if not isinstance(secret, dict):
-        raise _niepoprawne("secret")
-    obce = set(secret) - dozwolone
-    if obce:
-        raise _niepoprawne(*(f"secret.{k}" for k in obce))
+        raise _invalid("secret")
+    foreign_items = set(secret) - allowed
+    if foreign_items:
+        raise _invalid(*(f"secret.{k}" for k in foreign_items))
     return secret
 
 
-Walidator = Callable[[str, Any], tuple[dict[str, Any], dict[str, Any]]]  # (nazwa, secret) -> (payload, scope)
+Validator = Callable[[str, Any], tuple[dict[str, Any], dict[str, Any]]]  # (nazwa, secret) -> (payload, scope)
 
 
-def _mail(nazwa: str, secret: Any) -> tuple[dict[str, Any], dict[str, Any]]:
-    secret = _tylko(secret, {"password", "user"})
-    haslo = _tekst(secret, "password")
-    uzytkownik = _tekst(secret, "user", maks=200, wymagane=False) or nazwa
-    return {"password": haslo, "user": uzytkownik}, {"mailbox": nazwa}
+def _mail(name: str, secret: Any) -> tuple[dict[str, Any], dict[str, Any]]:
+    secret = _only(secret, {"password", "user"})
+    password = _text(secret, "password")
+    user = _text(secret, "user", maximum=200, required=False) or name
+    return {"password": password, "user": user}, {"mailbox": name}
 
 
-def _komputer(nazwa: str, secret: Any) -> tuple[dict[str, Any], dict[str, Any]]:
-    secret = _tylko(secret, {"host", "user", "port", "privateKey", "password"})
-    host, uzytkownik = _tekst(secret, "host", maks=253), _tekst(secret, "user", maks=64)
-    if not WZORZEC_HOSTA.match(host or ""):
-        raise _niepoprawne("secret.host")
-    if not WZORZEC_UZYTKOWNIKA.match(uzytkownik or ""):
-        raise _niepoprawne("secret.user")
+def _computer(name: str, secret: Any) -> tuple[dict[str, Any], dict[str, Any]]:
+    secret = _only(secret, {"host", "user", "port", "privateKey", "password"})
+    host, user = _text(secret, "host", maximum=253), _text(secret, "user", maximum=64)
+    if not HOST_PATTERN.match(host or ""):
+        raise _invalid("secret.host")
+    if not USER_PATTERN.match(user or ""):
+        raise _invalid("secret.user")
     port = secret.get("port", 22)
     if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
-        raise _niepoprawne("secret.port")
-    klucz = _tekst(secret, "privateKey", maks=LIMIT_KLUCZA_SSH, wymagane=False)
-    haslo = _tekst(secret, "password", wymagane=False)
-    if (klucz is None) == (haslo is None):
-        raise _niepoprawne("secret.privateKey", "secret.password")  # dokładnie jedno z dwóch
-    payload: dict[str, Any] = {"host": host, "user": uzytkownik, "port": port}
-    if klucz is not None:
-        if "PRIVATE KEY" not in klucz:
-            raise _niepoprawne("secret.privateKey")
-        payload["privateKey"] = klucz.replace("\r\n", "\n").rstrip("\n") + "\n"
+        raise _invalid("secret.port")
+    key = _text(secret, "privateKey", maximum=SSH_KEY_LIMIT, required=False)
+    password = _text(secret, "password", required=False)
+    if (key is None) == (password is None):
+        raise _invalid("secret.privateKey", "secret.password")  # dokładnie jedno z dwóch
+    payload: dict[str, Any] = {"host": host, "user": user, "port": port}
+    if key is not None:
+        if "PRIVATE KEY" not in key:
+            raise _invalid("secret.privateKey")
+        payload["privateKey"] = key.replace("\r\n", "\n").rstrip("\n") + "\n"
     else:
-        payload["password"] = haslo
-    return payload, {"host": host, "user": uzytkownik, "port": port, "auth": "key" if klucz is not None else "password"}
+        payload["password"] = password
+    return payload, {"host": host, "user": user, "port": port, "auth": "key" if key is not None else "password"}
 
 
-def _sudo(nazwa: str, secret: Any) -> tuple[dict[str, Any], dict[str, Any]]:
-    secret = _tylko(secret, {"server", "password", "sshTarget"})
-    serwer = _tekst(secret, "server", maks=120, wymagane=False) or nazwa
-    if serwer != nazwa:
-        raise _niepoprawne("secret.server")
-    cel = _tekst(secret, "sshTarget", maks=253, wymagane=False) or serwer
-    if not WZORZEC_HOSTA.match(cel):
-        raise _niepoprawne("secret.sshTarget")
-    zakres: dict[str, Any] = {"server": serwer}
-    if cel != serwer:
-        zakres["sshTarget"] = cel
-    return {"server": serwer, "password": _tekst(secret, "password")}, zakres
+def _sudo(name: str, secret: Any) -> tuple[dict[str, Any], dict[str, Any]]:
+    secret = _only(secret, {"server", "password", "sshTarget"})
+    server = _text(secret, "server", maximum=120, required=False) or name
+    if server != name:
+        raise _invalid("secret.server")
+    target = _text(secret, "sshTarget", maximum=253, required=False) or server
+    if not HOST_PATTERN.match(target):
+        raise _invalid("secret.sshTarget")
+    scope: dict[str, Any] = {"server": server}
+    if target != server:
+        scope["sshTarget"] = target
+    return {"server": server, "password": _text(secret, "password")}, scope
 
 
-def _sesja(nazwa: str, secret: Any) -> tuple[dict[str, Any], dict[str, Any]]:
-    secret = _tylko(secret, {"password"})
-    return {"password": _tekst(secret, "password")}, {}
+def _session(name: str, secret: Any) -> tuple[dict[str, Any], dict[str, Any]]:
+    secret = _only(secret, {"password"})
+    return {"password": _text(secret, "password")}, {}
 
 
 @dataclass(frozen=True)
-class RodzajDostepu:
-    nazwa: str
-    opis: str
-    waliduj: Walidator = field(repr=False)
+class AccessKind:
+    name: str
+    description: str
+    validate: Validator = field(repr=False)
 
 
-RODZAJE: dict[str, RodzajDostepu] = {
-    r.nazwa: r
+KINDS: dict[str, AccessKind] = {
+    r.name: r
     for r in (
-        RodzajDostepu("mail_app_password", "Hasło aplikacji skrzynki Stalwart (JMAP)", _mail),
-        RodzajDostepu("computer_tunnel", "Tunel SSH do komputera (adres, użytkownik, klucz albo hasło)", _komputer),
-        RodzajDostepu("server_sudo", "Hasło sudo na serwerze", _sudo),
-        RodzajDostepu("session_password", "Hasło odblokowujące sesję Code CLI", _sesja),
+        AccessKind("mail_app_password", "Hasło aplikacji skrzynki Stalwart (JMAP)", _mail),
+        AccessKind("computer_tunnel", "Tunel SSH do komputera (adres, użytkownik, klucz albo hasło)", _computer),
+        AccessKind("server_sudo", "Hasło sudo na serwerze", _sudo),
+        AccessKind("session_password", "Hasło odblokowujące sesję Code CLI", _session),
     )
 }
 
@@ -187,24 +187,24 @@ RODZAJE: dict[str, RodzajDostepu] = {
 # --- sejf -------------------------------------------------------------------------------------------------------------
 
 
-def opis_dostepu(w: asyncpg.Record | dict[str, Any]) -> dict[str, Any]:
+def access_description(w: asyncpg.Record | dict[str, Any]) -> dict[str, Any]:
     """Jawny opis dostępu (bez wartości sekretnych)."""
     scope = w["scope"]
     if isinstance(scope, str):
         scope = json.loads(scope)
-    opis: dict[str, Any] = {
+    description: dict[str, Any] = {
         "id": str(w["id"]), "kind": w["kind"], "name": w["name"], "scope": scope or {},
         "state": "revoked" if w["revoked_at"] is not None else "active", "createdAt": iso(w["created_at"]),
     }  # fmt: skip
     if w["revoked_at"] is not None:
-        opis["revokedAt"] = iso(w["revoked_at"])
+        description["revokedAt"] = iso(w["revoked_at"])
     if w["last_used_at"] is not None:
-        opis["lastUsedAt"] = iso(w["last_used_at"])
-    return opis
+        description["lastUsedAt"] = iso(w["last_used_at"])
+    return description
 
 
 @dataclass(frozen=True)
-class OdczytDostepu:
+class AccessRead:
     """Odszyfrowany dostęp — tylko dla brokera; repr nie pokazuje wartości."""
 
     id: str
@@ -214,99 +214,99 @@ class OdczytDostepu:
     payload: dict[str, Any] = field(repr=False)
 
 
-class Sejf:
-    def __init__(self, pula: asyncpg.Pool, sciezka_klucza: str = "", *, szyfrator: Szyfrator | None = None) -> None:
-        self.pula = pula
-        self.sciezka_klucza = sciezka_klucza
-        self._szyfrator = szyfrator
+class Vault:
+    def __init__(self, pool: asyncpg.Pool, key_path: str = "", *, cipher: Cipher | None = None) -> None:
+        self.pool = pool
+        self.key_path = key_path
+        self._cipher = cipher
 
-    def szyfrator(self) -> Szyfrator:
+    def cipher(self) -> Cipher:
         """Klucz wczytywany przy pierwszym użyciu (usługa startuje także bez klucza; wtedy sejf zwraca 503)."""
-        if self._szyfrator is None:
-            self._szyfrator = Szyfrator(wczytaj_klucz(self.sciezka_klucza))
-        return self._szyfrator
+        if self._cipher is None:
+            self._cipher = Cipher(load_key(self.key_path))
+        return self._cipher
 
-    async def lista(self) -> list[dict[str, Any]]:
-        wiersze = await self.pula.fetch("SELECT * FROM credentials ORDER BY created_at DESC, id")
-        return [opis_dostepu(w) for w in wiersze]
+    async def items(self) -> list[dict[str, Any]]:
+        lines = await self.pool.fetch("SELECT * FROM credentials ORDER BY created_at DESC, id")
+        return [access_description(w) for w in lines]
 
-    async def opis(self, id_dostepu: str) -> dict[str, Any]:
-        return opis_dostepu(await self._wiersz(id_dostepu))
+    async def description(self, id_access: str) -> dict[str, Any]:
+        return access_description(await self._row(id_access))
 
-    async def _wiersz(self, id_dostepu: str) -> asyncpg.Record:
+    async def _row(self, id_access: str) -> asyncpg.Record:
         try:
-            identyfikator = uuid.UUID(id_dostepu)
-        except ValueError as blad:
-            raise ApiError("E_NOT_FOUND") from blad
-        wiersz = await self.pula.fetchrow("SELECT * FROM credentials WHERE id = $1", identyfikator)
-        if wiersz is None:
+            identifier = uuid.UUID(id_access)
+        except ValueError as error:
+            raise ApiError("E_NOT_FOUND") from error
+        line = await self.pool.fetchrow("SELECT * FROM credentials WHERE id = $1", identifier)
+        if line is None:
             raise ApiError("E_NOT_FOUND")
-        return wiersz
+        return line
 
-    async def dodaj(self, rodzaj: str, nazwa: str, secret: Any, actor: str) -> dict[str, Any]:
-        definicja = RODZAJE.get(rodzaj)
-        if definicja is None:
-            raise _niepoprawne("kind")
-        if not WZORZEC_NAZWY.match(nazwa or ""):
-            raise _niepoprawne("name")
-        payload, zakres = definicja.waliduj(nazwa, secret)
-        szyfrator = self.szyfrator()  # brak klucza = E_CREDENTIAL_KEY_UNAVAILABLE, zanim cokolwiek trafi do bazy
-        identyfikator = uuid.uuid4()
-        blob = szyfrator.zaszyfruj(payload, dane_aad(str(identyfikator), rodzaj, nazwa))
+    async def add(self, kind: str, name: str, secret: Any, actor: str) -> dict[str, Any]:
+        definition = KINDS.get(kind)
+        if definition is None:
+            raise _invalid("kind")
+        if not NAME_PATTERN.match(name or ""):
+            raise _invalid("name")
+        payload, scope = definition.validate(name, secret)
+        cipher = self.cipher()  # brak klucza = E_CREDENTIAL_KEY_UNAVAILABLE, zanim cokolwiek trafi do bazy
+        identifier = uuid.uuid4()
+        blob = cipher.encrypt(payload, aad_data(str(identifier), kind, name))
         try:
-            wiersz = await self.pula.fetchrow(
+            line = await self.pool.fetchrow(
                 "INSERT INTO credentials (id, kind, name, scope, encrypted_payload, created_by)"
                 " VALUES ($1,$2,$3,$4,$5,$6) RETURNING *",
-                identyfikator, rodzaj, nazwa, zakres, blob, actor[:200],
+                identifier, kind, name, scope, blob, actor[:200],
             )  # fmt: skip
-        except asyncpg.UniqueViolationError as blad:
-            raise ApiError("E_CONFLICT", "Dostęp tego rodzaju o tej nazwie już istnieje. Najpierw odwołaj istniejący dostęp.") from blad
-        return opis_dostepu(wiersz)
+        except asyncpg.UniqueViolationError as error:
+            raise ApiError("E_CONFLICT", "Dostęp tego rodzaju o tej nazwie już istnieje. Najpierw odwołaj istniejący dostęp.") from error
+        return access_description(line)
 
-    async def odwolaj(self, id_dostepu: str) -> tuple[dict[str, Any], bool]:
+    async def revoke(self, id_access: str) -> tuple[dict[str, Any], bool]:
         """Odwołanie natychmiastowe: wartość jest nadpisywana pustą (nieodwracalnie). Zwraca (opis, czy_zmieniono)."""
-        wiersz = await self._wiersz(id_dostepu)
-        zmieniony = await self.pula.fetchrow(
+        line = await self._row(id_access)
+        changed = await self.pool.fetchrow(
             "UPDATE credentials SET revoked_at = now(), encrypted_payload = '\\x'::bytea"
             " WHERE id = $1 AND revoked_at IS NULL RETURNING *",
-            wiersz["id"],
+            line["id"],
         )  # fmt: skip
-        if zmieniony is None:
-            return opis_dostepu(await self._wiersz(id_dostepu)), False
-        return opis_dostepu(zmieniony), True
+        if changed is None:
+            return access_description(await self._row(id_access)), False
+        return access_description(changed), True
 
-    async def _wiersz_aktywny(self, rodzaj: str, nazwa: str) -> asyncpg.Record:
-        wiersz = await self.pula.fetchrow(
-            "SELECT * FROM credentials WHERE kind = $1 AND name = $2 AND revoked_at IS NULL", rodzaj, nazwa
+    async def _active_row(self, kind: str, name: str) -> asyncpg.Record:
+        line = await self.pool.fetchrow(
+            "SELECT * FROM credentials WHERE kind = $1 AND name = $2 AND revoked_at IS NULL", kind, name
         )
-        if wiersz is None:
-            odwolany = await self.pula.fetchval(
-                "SELECT 1 FROM credentials WHERE kind = $1 AND name = $2 AND revoked_at IS NOT NULL LIMIT 1", rodzaj, nazwa
+        if line is None:
+            revoked = await self.pool.fetchval(
+                "SELECT 1 FROM credentials WHERE kind = $1 AND name = $2 AND revoked_at IS NOT NULL LIMIT 1", kind, name
             )
-            if odwolany:
+            if revoked:
                 raise ApiError("E_CREDENTIAL_REVOKED")
             raise ApiError("E_NOT_FOUND", "Brak aktywnego dostępu o tej nazwie w sejfie.")
-        return wiersz
+        return line
 
-    async def odczytaj_aktywny(self, rodzaj: str, nazwa: str) -> OdczytDostepu:
+    async def read_active(self, kind: str, name: str) -> AccessRead:
         """Odszyfrowany aktywny dostęp (tylko broker). Brak = E_NOT_FOUND; wyłącznie odwołane = E_CREDENTIAL_REVOKED."""
-        return self._odszyfruj(await self._wiersz_aktywny(rodzaj, nazwa))
+        return self._decrypt(await self._active_row(kind, name))
 
-    async def zakres_aktywnego(self, rodzaj: str, nazwa: str) -> dict[str, Any]:
+    async def active_scope(self, kind: str, name: str) -> dict[str, Any]:
         """Jawny zakres (`scope`) aktywnego dostępu bez odszyfrowywania wartości; błędy jak w `odczytaj_aktywny`."""
-        opis = opis_dostepu(await self._wiersz_aktywny(rodzaj, nazwa))
-        return dict(opis["scope"])
+        description = access_description(await self._active_row(kind, name))
+        return dict(description["scope"])
 
-    async def odczytaj_po_id(self, id_dostepu: str) -> OdczytDostepu:
-        wiersz = await self._wiersz(id_dostepu)
-        if wiersz["revoked_at"] is not None:
+    async def read_by_id(self, id_access: str) -> AccessRead:
+        line = await self._row(id_access)
+        if line["revoked_at"] is not None:
             raise ApiError("E_CREDENTIAL_REVOKED")
-        return self._odszyfruj(wiersz)
+        return self._decrypt(line)
 
-    def _odszyfruj(self, wiersz: asyncpg.Record) -> OdczytDostepu:
-        opis = opis_dostepu(wiersz)
-        wartosc = self.szyfrator().odszyfruj(bytes(wiersz["encrypted_payload"]), dane_aad(opis["id"], wiersz["kind"], wiersz["name"]))
-        return OdczytDostepu(opis["id"], wiersz["kind"], wiersz["name"], opis["scope"], wartosc)
+    def _decrypt(self, line: asyncpg.Record) -> AccessRead:
+        description = access_description(line)
+        value = self.cipher().decrypt(bytes(line["encrypted_payload"]), aad_data(description["id"], line["kind"], line["name"]))
+        return AccessRead(description["id"], line["kind"], line["name"], description["scope"], value)
 
-    async def oznacz_uzycie(self, id_dostepu: str) -> None:
-        await self.pula.execute("UPDATE credentials SET last_used_at = now() WHERE id = $1", uuid.UUID(id_dostepu))
+    async def mark_used(self, id_access: str) -> None:
+        await self.pool.execute("UPDATE credentials SET last_used_at = now() WHERE id = $1", uuid.UUID(id_access))

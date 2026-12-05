@@ -12,12 +12,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import pl.danaco.too.asystent.GlosnikAndroid
-import pl.danaco.too.asystent.MagazynAsystenta
-import pl.danaco.too.asystent.MikrofonAndroid
-import pl.danaco.too.asystent.PrefsAsystenta
-import pl.danaco.too.asystent.RozmowaGlosowa
-import pl.danaco.too.asystent.SerwerToo
+import pl.danaco.too.assistant.SpeakerAndroid
+import pl.danaco.too.assistant.AssistantStore
+import pl.danaco.too.assistant.AndroidMicrophone
+import pl.danaco.too.assistant.AssistantPrefs
+import pl.danaco.too.assistant.VoiceConversation
+import pl.danaco.too.assistant.TooServer
 import pl.danaco.too.audit.ActionLog
 import pl.danaco.too.core.IdentityStore
 import pl.danaco.too.core.KeystoreSeedWrapper
@@ -172,15 +172,15 @@ class AppContainer(context: Context) {
     val deviceKeys: DeviceKeyStore = AndroidDeviceKeyStore()
 
     /** Ustawienia asystenta systemowego i nakładki krawędzi. */
-    val asystent: MagazynAsystenta = PrefsAsystenta(appContext.getSharedPreferences("asystent", Context.MODE_PRIVATE))
+    val assistant: AssistantStore = AssistantPrefs(appContext.getSharedPreferences("asystent", Context.MODE_PRIVATE))
 
     /** Rozmowa głosowa asystenta (panel z przycisku bocznego, kafelka, nakładki) z prawdziwym serwerem Too. */
-    val rozmowa: RozmowaGlosowa = RozmowaGlosowa(
+    val conversation: VoiceConversation = VoiceConversation(
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
-        mikrofon = MikrofonAndroid(capture),
-        serwer = SerwerToo(session),
-        glosnik = GlosnikAndroid(appContext),
-        ustawienia = { asystent.stan.value },
+        microphone = AndroidMicrophone(capture),
+        server = TooServer(session),
+        speaker = SpeakerAndroid(appContext),
+        settings = { assistant.state.value },
     )
 
     private var activityRef: WeakReference<FragmentActivity>? = null

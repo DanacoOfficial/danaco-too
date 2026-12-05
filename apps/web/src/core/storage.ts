@@ -2,71 +2,71 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Trwały magazyn tożsamości urządzenia w IndexedDB. CryptoKey (niewyeksportowywalny) zapisuje się przez klonowanie strukturalne.
-import type { ParaKluczy } from './signature.ts';
+import type { KeyPair } from './signature.ts';
 
-export interface Tozsamosc {
-  klucze: ParaKluczy;
-  kluczPubliczny: string;
+export interface Identity {
+  keys: KeyPair;
+  publicKey: string;
   deviceId?: string;
-  nazwa?: string;
-  poziom?: string;
-  utworzono: string;
+  name?: string;
+  level?: string;
+  createdAt: string;
 }
 
-export interface Magazyn {
-  wczytaj(): Promise<Tozsamosc | null>;
-  zapisz(tozsamosc: Tozsamosc): Promise<void>;
-  usun(): Promise<void>;
+export interface Store {
+  load(): Promise<Identity | null>;
+  save(identity: Identity): Promise<void>;
+  remove(): Promise<void>;
 }
 
-const NAZWA_BAZY = 'danaco-too';
-const NAZWA_SKLEPU = 'tozsamosc';
-const KLUCZ = 'biezaca';
+const DATABASE_NAME = 'danaco-too';
+const STORE_NAME = 'tozsamosc';
+const KEY = 'biezaca';
 
-function otworz(): Promise<IDBDatabase> {
-  return new Promise((rozwiaz, odrzuc) => {
-    const zadanie = indexedDB.open(NAZWA_BAZY, 1);
-    zadanie.onupgradeneeded = () => zadanie.result.createObjectStore(NAZWA_SKLEPU);
-    zadanie.onsuccess = () => rozwiaz(zadanie.result);
-    zadanie.onerror = () => odrzuc(zadanie.error ?? new Error('Nie można otworzyć IndexedDB'));
+function isOpen(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const task = indexedDB.open(DATABASE_NAME, 1);
+    task.onupgradeneeded = () => task.result.createObjectStore(STORE_NAME);
+    task.onsuccess = () => resolve(task.result);
+    task.onerror = () => reject(task.error ?? new Error('Nie można otworzyć IndexedDB'));
   });
 }
 
-async function wTransakcji<T>(tryb: IDBTransactionMode, praca: (sklep: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const baza = await otworz();
+async function inTransaction<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const base = await isOpen();
   try {
-    return await new Promise<T>((rozwiaz, odrzuc) => {
-      const zadanie = praca(baza.transaction(NAZWA_SKLEPU, tryb).objectStore(NAZWA_SKLEPU));
-      zadanie.onsuccess = () => rozwiaz(zadanie.result);
-      zadanie.onerror = () => odrzuc(zadanie.error ?? new Error('Błąd IndexedDB'));
+    return await new Promise<T>((resolve, reject) => {
+      const task = work(base.transaction(STORE_NAME, mode).objectStore(STORE_NAME));
+      task.onsuccess = () => resolve(task.result);
+      task.onerror = () => reject(task.error ?? new Error('Błąd IndexedDB'));
     });
   } finally {
-    baza.close();
+    base.close();
   }
 }
 
-export class MagazynIndexedDb implements Magazyn {
-  async wczytaj(): Promise<Tozsamosc | null> {
-    return ((await wTransakcji('readonly', (s) => s.get(KLUCZ))) as Tozsamosc | undefined) ?? null;
+export class IndexedDbStore implements Store {
+  async load(): Promise<Identity | null> {
+    return ((await inTransaction('readonly', (s) => s.get(KEY))) as Identity | undefined) ?? null;
   }
-  async zapisz(tozsamosc: Tozsamosc): Promise<void> {
-    await wTransakcji('readwrite', (s) => s.put(tozsamosc, KLUCZ));
+  async save(identity: Identity): Promise<void> {
+    await inTransaction('readwrite', (s) => s.put(identity, KEY));
   }
-  async usun(): Promise<void> {
-    await wTransakcji('readwrite', (s) => s.delete(KLUCZ));
+  async remove(): Promise<void> {
+    await inTransaction('readwrite', (s) => s.delete(KEY));
   }
 }
 
 /** Magazyn w pamięci — do testów jednostkowych. */
-export class MagazynPamieciowy implements Magazyn {
-  private wartosc: Tozsamosc | null = null;
-  async wczytaj(): Promise<Tozsamosc | null> {
-    return this.wartosc;
+export class MemoryStore implements Store {
+  private value: Identity | null = null;
+  async load(): Promise<Identity | null> {
+    return this.value;
   }
-  async zapisz(tozsamosc: Tozsamosc): Promise<void> {
-    this.wartosc = tozsamosc;
+  async save(identity: Identity): Promise<void> {
+    this.value = identity;
   }
-  async usun(): Promise<void> {
-    this.wartosc = null;
+  async remove(): Promise<void> {
+    this.value = null;
   }
 }

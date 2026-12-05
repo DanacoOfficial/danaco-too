@@ -2,34 +2,34 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Przybornik krawędzi — typy stanu z Rust (polecenie `przybornik_stan`, zdarzenie `przybornik:tryb`) i czyste funkcje.
-import { TEKST } from '../../../web/src/text/pl.ts';
+import { TEXT } from '../../../web/src/text/pl.ts';
 
-export type Krawedz = 'lewa' | 'prawa' | 'gorna' | 'dolna';
-export type TrybPrzybornika = 'schowany' | 'wysuniety' | 'ustawienia';
+export type Edge = 'lewa' | 'prawa' | 'gorna' | 'dolna';
+export type ToolboxMode = 'schowany' | 'wysuniety' | 'ustawienia';
 
-export interface OpisMonitora {
-  nazwa: string;
-  etykieta: string;
+export interface MonitorDescription {
+  name: string;
+  label: string;
 }
 
-export interface StanPrzybornika {
-  wlaczony: boolean;
-  krawedz: Krawedz;
+export interface ToolboxState {
+  enabled: boolean;
+  edge: Edge;
   monitor: string | null;
-  rezerwuj: boolean;
-  tryb: TrybPrzybornika;
-  monitory: OpisMonitora[];
-  rezerwacjaDostepna: boolean;
+  reserve: boolean;
+  mode: ToolboxMode;
+  monitors: MonitorDescription[];
+  reservationAvailable: boolean;
 }
 
-export const KRAWEDZIE: readonly Krawedz[] = ['lewa', 'prawa', 'gorna', 'dolna'];
+export const EDGES: readonly Edge[] = ['lewa', 'prawa', 'gorna', 'dolna'];
 
-export function etykietaKrawedzi(k: Krawedz): string {
-  return TEKST.funkcjeUrzadzen.przybornik.krawedzie[k];
+export function edgeLabel(k: Edge): string {
+  return TEXT.deviceFeatures.toolbox.edges[k];
 }
 
 /** Opóźnienie schowania po odejściu kursora; null — pasek zostaje (schowany, ustawienia albo rezerwacja miejsca). */
-export function opoznienieChowania(s: Pick<StanPrzybornika, 'tryb' | 'rezerwuj'>): number | null {
-  if (s.tryb !== 'wysuniety' || s.rezerwuj) return null;
+export function hideDelay(s: Pick<ToolboxState, 'tryb' | 'rezerwuj'>): number | null {
+  if (s.mode !== 'wysuniety' || s.reserve) return null;
   return 700;
 }

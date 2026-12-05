@@ -18,40 +18,40 @@ import unittest
 from typing import Any, Protocol
 
 
-class AdapterUrzadzenia(Protocol):
+class AdapterDevices(Protocol):
     """Co scenariusze urządzeniowe oczekują od klienta (implementują klienty)."""
 
-    nazwa: str
+    name: str
 
-    def zainstaluj(self, artefakt: str) -> None: ...
-    def uruchom(self) -> None: ...
-    def zarejestruj(self, kod: str) -> dict[str, Any]: ...
-    def wyslij_tekst(self, tekst: str) -> None: ...
-    def ekran(self, nazwa: str) -> bytes: ...
-    def drzewo_ui(self) -> list[dict[str, Any]]: ...
-    def zdarzenia(self) -> list[dict[str, Any]]: ...
+    def install(self, artifact: str) -> None: ...
+    def run(self) -> None: ...
+    def register(self, code: str) -> dict[str, Any]: ...
+    def send_text(self, text: str) -> None: ...
+    def screen(self, name: str) -> bytes: ...
+    def ui_tree(self) -> list[dict[str, Any]]: ...
+    def events(self) -> list[dict[str, Any]]: ...
 
 
-class PlatformaUrzadzenia:
+class DevicePlatform:
     """Atrapa platformy: do czasu scalenia klienta każdy scenariusz urządzeniowy jest pomijany z opisem, co go włączy."""
 
-    def __init__(self, nazwa: str, zmienna: str, faza: str, narzedzie: str) -> None:
-        self.nazwa = nazwa
-        self.zmienna = zmienna
-        self.faza = faza
-        self.narzedzie = narzedzie
-        self.adapter: AdapterUrzadzenia | None = None
+    def __init__(self, name: str, variable: str, phase: str, tool: str) -> None:
+        self.name = name
+        self.variable = variable
+        self.phase = phase
+        self.tool = tool
+        self.adapter: AdapterDevices | None = None
 
-    def wymagaj(self, scenariusz: str, krok: str) -> AdapterUrzadzenia:
-        if os.environ.get(self.zmienna) != "1":
-            raise unittest.SkipTest(f"{scenariusz} ({krok}): wymaga platformy {self.nazwa} — włącza się po udostępnieniu {self.faza}, "
-                                    f"{self.zmienna}=1, narzędzie: {self.narzedzie}")  # fmt: skip
+    def require(self, scenario: str, step: str) -> AdapterDevices:
+        if os.environ.get(self.variable) != "1":
+            raise unittest.SkipTest(f"{scenario} ({step}): wymaga platformy {self.name} — włącza się po udostępnieniu {self.phase}, "
+                                    f"{self.variable}=1, narzędzie: {self.tool}")  # fmt: skip
         if self.adapter is None:
             # Jawne włączenie platformy bez adaptera to porażka, nie pominięcie: inaczej zestaw „przechodzi” bez uruchomienia klienta (ustalenie „E2E platform przechodzą pozornie (brak adaptera)”).
-            raise AssertionError(f"{scenariusz}: {self.zmienna}=1, ale adapter platformy {self.nazwa} nie jest zarejestrowany ({self.faza})")
+            raise AssertionError(f"{scenario}: {self.variable}=1, ale adapter platformy {self.name} nie jest zarejestrowany ({self.phase})")
         return self.adapter
 
 
-ANDROID = PlatformaUrzadzenia("Android (emulator `android` API 35 / telefon)", "DANACO_TOO_E2E_ANDROID", "klienta Android", "android-emulator, maestro")
-WINDOWS = PlatformaUrzadzenia("Windows (maszyna `windows`)", "DANACO_TOO_E2E_WINDOWS", "klienta Windows", "maszyna-windows, tauri-driver")
-EXTENSION = PlatformaUrzadzenia("rozszerzenie przeglądarki (Playwright --load-extension)", "DANACO_TOO_E2E_EXTENSION", "rozszerzenia", "playwright")
+ANDROID = DevicePlatform("Android (emulator `android` API 35 / telefon)", "DANACO_TOO_E2E_ANDROID", "klienta Android", "android-emulator, maestro")
+WINDOWS = DevicePlatform("Windows (maszyna `windows`)", "DANACO_TOO_E2E_WINDOWS", "klienta Windows", "maszyna-windows, tauri-driver")
+EXTENSION = DevicePlatform("rozszerzenie przeglądarki (Playwright --load-extension)", "DANACO_TOO_E2E_EXTENSION", "rozszerzenia", "playwright")

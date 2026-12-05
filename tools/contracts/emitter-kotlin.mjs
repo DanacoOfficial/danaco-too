@@ -1,24 +1,24 @@
 // Emiter Kotlin (kotlinx.serialization) → packages/kotlin/contract/
-import { rozbierzTyp } from './load-contract.mjs';
+import { parseType } from './load-contract.mjs';
 
-function typKotlin(zapis) {
-  const t = rozbierzTyp(zapis);
-  const mapuj = (x) => {
-    if (x.rodzaj === 'prosty') {
-      return { string: 'String', int: 'Long', number: 'Double', bool: 'Boolean', timestamp: 'String', json: 'JsonElement' }[x.nazwa];
+function kotlinType(saved) {
+  const t = parseType(saved);
+  const convert = (x) => {
+    if (x.kind === 'prosty') {
+      return { string: 'String', int: 'Long', number: 'Double', bool: 'Boolean', timestamp: 'String', json: 'JsonElement' }[x.name];
     }
-    if (x.rodzaj === 'enum' || x.rodzaj === 'typ') return x.nazwa;
-    return `List<${mapuj(x.element)}>`;
+    if (x.kind === 'enum' || x.kind === 'typ') return x.name;
+    return `List<${convert(x.element)}>`;
   };
-  return mapuj(t);
+  return convert(t);
 }
 
-const kdoc = (tekst, wciecie = '') => `${wciecie}/** ${tekst} */`;
+const kdoc = (text, indent = '') => `${indent}/** ${text} */`;
 
-export function emitujKotlin(kontrakt, hash) {
+export function emitKotlin(contract, hash) {
   const w = [];
   w.push('// WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/schemas/contract.json i generate.mjs).');
-  w.push(`// Źródło: contracts/schemas/contract.json, contractVersion ${kontrakt.contractVersion}, hash ${hash}.`);
+  w.push(`// Źródło: contracts/schemas/contract.json, contractVersion ${contract.contractVersion}, hash ${hash}.`);
   w.push('package pl.danaco.too.contract\n');
   w.push('import kotlinx.serialization.KSerializer');
   w.push('import kotlinx.serialization.SerialName');
@@ -29,10 +29,10 @@ export function emitujKotlin(kontrakt, hash) {
   w.push('import kotlinx.serialization.encoding.Decoder');
   w.push('import kotlinx.serialization.encoding.Encoder');
   w.push('import kotlinx.serialization.json.JsonElement\n');
-  w.push(`const val CONTRACT_VERSION: String = "${kontrakt.contractVersion}"`);
+  w.push(`const val CONTRACT_VERSION: String = "${contract.contractVersion}"`);
   w.push(`const val CONTRACT_HASH: String = "${hash}"\n`);
 
-  for (const e of kontrakt.enums) {
+  for (const e of contract.enums) {
     w.push(kdoc(e.description));
     if (e.base === 'int') {
       w.push(`@Serializable(with = ${e.name}Serializer::class)`);
@@ -60,34 +60,34 @@ export function emitujKotlin(kontrakt, hash) {
     }
   }
 
-  const klasa = (nazwa, opis, pola) => {
-    w.push(kdoc(opis));
+  const className = (name, description, fields) => {
+    w.push(kdoc(description));
     w.push('@Serializable');
-    if (pola.length === 0) {
+    if (fields.length === 0) {
       // data class wymaga co najmniej jednego parametru — typ pusty jest zwykłą klasą
-      w.push(`class ${nazwa}\n`);
+      w.push(`class ${name}\n`);
       return;
     }
-    w.push(`data class ${nazwa}(`);
+    w.push(`data class ${name}(`);
     w.push(
-      pola
+      fields
         .map((p) => {
-          const typ = typKotlin(p.type);
-          const reszta = p.required ? `val ${p.name}: ${typ}` : `val ${p.name}: ${typ}? = null`;
-          return `${kdoc(p.description, '    ')}\n    ${reszta}`;
+          const kind = kotlinType(p.type);
+          const rest = p.required ? `val ${p.name}: ${kind}` : `val ${p.name}: ${kind}? = null`;
+          return `${kdoc(p.description, '    ')}\n    ${rest}`;
         })
         .join(',\n'),
     );
     w.push(')\n');
   };
-  klasa(kontrakt.envelope.name, kontrakt.envelope.description, kontrakt.envelope.fields);
-  for (const t of kontrakt.types) klasa(t.name, t.description, t.fields);
+  className(contract.envelope.name, contract.envelope.description, contract.envelope.fields);
+  for (const t of contract.types) className(t.name, t.description, t.fields);
 
   w.push('/** Zdarzenia kontraktu: typ → (kierunek, nazwa typu ładunku). */');
   w.push('object ContractEvents {');
-  for (const z of kontrakt.events) {
-    const stala = z.type.toUpperCase().replace(/[^A-Z0-9]/g, '_');
-    w.push(`    const val ${stala}: String = "${z.type}"`);
+  for (const z of contract.events) {
+    const constant = z.type.toUpperCase().replace(/[^A-Z0-9]/g, '_');
+    w.push(`    const val ${constant}: String = "${z.type}"`);
   }
   w.push('}\n');
 
@@ -96,7 +96,7 @@ export function emitujKotlin(kontrakt, hash) {
   w.push('object ContractErrors {');
   w.push('    val all: List<ContractError> = listOf(');
   w.push(
-    kontrakt.errors
+    contract.errors
       .map((b) => `        ContractError("${b.code}", ${b.httpStatus}, ${JSON.stringify(b.message).replace(/\$/g, '\\$')})`)
       .join(',\n'),
   );

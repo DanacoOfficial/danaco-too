@@ -9,9 +9,9 @@ import unittest
 from typing import Any
 
 try:
-    from danaco_too.application import utworz_aplikacje
-    from danaco_too.body_limit import LIMIT_CIALA_B, LimitCiala
-    from danaco_too.config import wczytaj_konfiguracje
+    from danaco_too.application import create_app
+    from danaco_too.body_limit import LIMIT_BODY_B, LimitBody
+    from danaco_too.config import load_config
     from starlette.applications import Starlette
     from starlette.middleware import Middleware
     from starlette.requests import Request
@@ -19,134 +19,134 @@ try:
     from starlette.routing import Route
     from starlette.testclient import TestClient
 
-    BRAK = None
-except (ImportError, RuntimeError) as blad:  # np. brak starlette albo zależności rdzenia
-    BRAK = blad
+    MISSING = None
+except (ImportError, RuntimeError) as error:  # np. brak starlette albo zależności rdzenia
+    MISSING = error
 
-LIMIT_GLOSU_B = 10_000_000
+LIMIT_VOICE_B = 10_000_000
 
 
-def zbuduj_aplikacje_probna(zdarzenia: list[str]) -> "Starlette":
+def build_sample_app(events: list[str]) -> "Starlette":
     """Atrapa trasy: „uwierzytelnienie” czyta całe ciało (jak devices.authenticate), dopiero potem wchodzi do handlera."""
 
-    async def trasa(request: Request) -> JSONResponse:
+    async def route(request: Request) -> JSONResponse:
         await request.body()
-        zdarzenia.append("uwierzytelnienie")
+        events.append("uwierzytelnienie")
         return JSONResponse({"ok": True})
 
     return Starlette(
-        routes=[Route("/api/queue", trasa, methods=["POST"]), Route("/api/voice/recognize", trasa, methods=["POST"])],
-        middleware=[Middleware(LimitCiala, limit_b=LIMIT_CIALA_B, limity_sciezek={"/api/voice/recognize": LIMIT_GLOSU_B})],
+        routes=[Route("/api/queue", route, methods=["POST"]), Route("/api/voice/recognize", route, methods=["POST"])],
+        middleware=[Middleware(LimitBody, limit_b=LIMIT_BODY_B, path_limits={"/api/voice/recognize": LIMIT_VOICE_B})],
     )
 
 
-@unittest.skipIf(BRAK is not None, f"brak zależności rdzenia: {BRAK}")
-class TestNaglowekContentLength(unittest.TestCase):
+@unittest.skipIf(MISSING is not None, f"brak zależności rdzenia: {MISSING}")
+class TestHeaderContentLength(unittest.TestCase):
     def setUp(self) -> None:
-        self.zdarzenia: list[str] = []
-        self.klient = TestClient(zbuduj_aplikacje_probna(self.zdarzenia))
+        self.events: list[str] = []
+        self.client = TestClient(build_sample_app(self.events))
 
-    def test_cialo_ponad_limit_jest_odrzucone_przed_uwierzytelnieniem(self) -> None:
-        odpowiedz = self.klient.post("/api/queue", content=b"x" * (LIMIT_CIALA_B + 1))
-        self.assertEqual(odpowiedz.status_code, 400)
-        self.assertEqual(odpowiedz.json(), {"code": "E_BAD_REQUEST", "message": "Ciało żądania jest zbyt duże (limit 2 MB).", "status": "error"})
-        self.assertEqual(self.zdarzenia, [], "handler (uwierzytelnienie) nie powinien się wykonać")
-        self.assertEqual(odpowiedz.headers["content-type"], "application/json")
+    def test_body_over_limit_is_rejected_before_authentication(self) -> None:
+        answer = self.client.post("/api/queue", content=b"x" * (LIMIT_BODY_B + 1))
+        self.assertEqual(answer.status_code, 400)
+        self.assertEqual(answer.json(), {"code": "E_BAD_REQUEST", "message": "Ciało żądania jest zbyt duże (limit 2 MB).", "status": "error"})
+        self.assertEqual(self.events, [], "handler (uwierzytelnienie) nie powinien się wykonać")
+        self.assertEqual(answer.headers["content-type"], "application/json")
 
-    def test_cialo_w_limicie_przechodzi(self) -> None:
-        odpowiedz = self.klient.post("/api/queue", content=b"x" * LIMIT_CIALA_B)
-        self.assertEqual(odpowiedz.status_code, 200)
-        self.assertEqual(self.zdarzenia, ["uwierzytelnienie"])
+    def test_body_within_limit_passes(self) -> None:
+        answer = self.client.post("/api/queue", content=b"x" * LIMIT_BODY_B)
+        self.assertEqual(answer.status_code, 200)
+        self.assertEqual(self.events, ["uwierzytelnienie"])
 
-    def test_nagrania_mowy_maja_wyzszy_limit(self) -> None:
-        trzy_mb = b"x" * 3_000_000
-        self.assertEqual(self.klient.post("/api/voice/recognize", content=trzy_mb).status_code, 200)
-        self.assertEqual(self.klient.post("/api/queue", content=trzy_mb).status_code, 400)
-        za_duze = self.klient.post("/api/voice/recognize", content=b"x" * (LIMIT_GLOSU_B + 1))
-        self.assertEqual((za_duze.status_code, za_duze.json()["code"]), (400, "E_BAD_REQUEST"))
-        self.assertIn("10 MB", za_duze.json()["message"])
-        self.assertEqual(self.zdarzenia, ["uwierzytelnienie"])  # tylko nagranie 3 MB; reszta odrzucona przed handlerem
+    def test_speech_recordings_have_higher_limit(self) -> None:
+        three_mb = b"x" * 3_000_000
+        self.assertEqual(self.client.post("/api/voice/recognize", content=three_mb).status_code, 200)
+        self.assertEqual(self.client.post("/api/queue", content=three_mb).status_code, 400)
+        too_big = self.client.post("/api/voice/recognize", content=b"x" * (LIMIT_VOICE_B + 1))
+        self.assertEqual((too_big.status_code, too_big.json()["code"]), (400, "E_BAD_REQUEST"))
+        self.assertIn("10 MB", too_big.json()["message"])
+        self.assertEqual(self.events, ["uwierzytelnienie"])  # tylko nagranie 3 MB; reszta odrzucona przed handlerem
 
-    def test_pelna_aplikacja_odrzuca_przed_uwierzytelnieniem_a_limit_glosu_pochodzi_z_konfiguracji(self) -> None:
-        klient = TestClient(utworz_aplikacje(wczytaj_konfiguracje({"DANACO_TOO_SPEECH_MAX_AUDIO_BYTES": "3000000"})))
-        duze = klient.post("/api/queue", content=b"x" * (LIMIT_CIALA_B + 1))
-        self.assertEqual((duze.status_code, duze.json()["code"]), (400, "E_BAD_REQUEST"))  # a nie 503 braku bazy
-        male = klient.post("/api/queue", json={"kind": "x"})
+    def test_full_app_rejects_before_authentication_and_voice_limit_comes_from_config(self) -> None:
+        client = TestClient(create_app(load_config({"DANACO_TOO_SPEECH_MAX_AUDIO_BYTES": "3000000"})))
+        large = client.post("/api/queue", content=b"x" * (LIMIT_BODY_B + 1))
+        self.assertEqual((large.status_code, large.json()["code"]), (400, "E_BAD_REQUEST"))  # a nie 503 braku bazy
+        male = client.post("/api/queue", json={"kind": "x"})
         self.assertEqual((male.status_code, male.json()["code"]), (503, "E_DATABASE_UNAVAILABLE"))
-        glos = klient.post("/api/voice/recognize", content=b"x" * 3_000_001)
-        self.assertEqual((glos.status_code, glos.json()["code"]), (400, "E_BAD_REQUEST"))
-        glos_ok = klient.post("/api/voice/recognize", content=b"x" * 2_500_000)
-        self.assertEqual((glos_ok.status_code, glos_ok.json()["code"]), (503, "E_DATABASE_UNAVAILABLE"))
+        voice = client.post("/api/voice/recognize", content=b"x" * 3_000_001)
+        self.assertEqual((voice.status_code, voice.json()["code"]), (400, "E_BAD_REQUEST"))
+        voice_ok = client.post("/api/voice/recognize", content=b"x" * 2_500_000)
+        self.assertEqual((voice_ok.status_code, voice_ok.json()["code"]), (503, "E_DATABASE_UNAVAILABLE"))
 
 
-@unittest.skipIf(BRAK is not None, f"brak zależności rdzenia: {BRAK}")
-class TestStrumienBezNaglowka(unittest.TestCase):
+@unittest.skipIf(MISSING is not None, f"brak zależności rdzenia: {MISSING}")
+class TestStreamWithoutHeader(unittest.TestCase):
     """Wywołania ASGI wprost: chunked bez Content-Length, liczenie bajtów i przerwanie po przekroczeniu limitu."""
 
-    def wywolaj(self, sciezka: str, kawalki: list[bytes], zdarzenia: list[str]) -> tuple[list[dict[str, Any]], int]:
-        aplikacja = zbuduj_aplikacje_probna(zdarzenia)
-        wyslane: list[dict[str, Any]] = []
-        odczytane = 0
-        kolejka = [{"type": "http.request", "body": k, "more_body": True} for k in kawalki]
-        kolejka[-1]["more_body"] = False
+    def call(self, path: str, chunks: list[bytes], events: list[str]) -> tuple[list[dict[str, Any]], int]:
+        app = build_sample_app(events)
+        sent: list[dict[str, Any]] = []
+        read_items = 0
+        queue = [{"type": "http.request", "body": k, "more_body": True} for k in chunks]
+        queue[-1]["more_body"] = False
 
-        async def odbierz() -> dict[str, Any]:
-            nonlocal odczytane
-            if not kolejka:
+        async def receive() -> dict[str, Any]:
+            nonlocal read_items
+            if not queue:
                 await asyncio.sleep(3600)  # klient czeka na odpowiedź
-            odczytane += 1
-            return kolejka.pop(0)
+            read_items += 1
+            return queue.pop(0)
 
-        async def wyslij(wiadomosc: dict[str, Any]) -> None:
-            wyslane.append(wiadomosc)
+        async def send(message: dict[str, Any]) -> None:
+            sent.append(message)
 
         scope = {
-            "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST", "path": sciezka,
-            "raw_path": sciezka.encode(), "query_string": b"", "root_path": "", "scheme": "http",
+            "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST", "path": path,
+            "raw_path": path.encode(), "query_string": b"", "root_path": "", "scheme": "http",
             "headers": [(b"transfer-encoding", b"chunked")], "client": ("127.0.0.1", 1), "server": ("testserver", 80),
         }  # fmt: skip
-        asyncio.run(aplikacja(scope, odbierz, wyslij))
-        return wyslane, odczytane
+        asyncio.run(app(scope, receive, send))
+        return sent, read_items
 
-    def test_strumien_ponad_limit_jest_przerwany_przed_uwierzytelnieniem(self) -> None:
-        zdarzenia: list[str] = []
-        kawalki = [b"x" * 1_000_000] * 6
-        wyslane, odczytane = self.wywolaj("/api/queue", kawalki, zdarzenia)
-        self.assertEqual(wyslane[0]["status"], 400)
-        tresc = json.loads(wyslane[1]["body"])
-        self.assertEqual((tresc["code"], tresc["status"]), ("E_BAD_REQUEST", "error"))
-        self.assertEqual(zdarzenia, [])
-        self.assertEqual(odczytane, 3, "odczyt powinien stanąć na kawałku przekraczającym limit, a nie czytać całości")
+    def test_stream_over_limit_is_aborted_before_authentication(self) -> None:
+        events: list[str] = []
+        chunks = [b"x" * 1_000_000] * 6
+        sent, read_items = self.call("/api/queue", chunks, events)
+        self.assertEqual(sent[0]["status"], 400)
+        content = json.loads(sent[1]["body"])
+        self.assertEqual((content["code"], content["status"]), ("E_BAD_REQUEST", "error"))
+        self.assertEqual(events, [])
+        self.assertEqual(read_items, 3, "odczyt powinien stanąć na kawałku przekraczającym limit, a nie czytać całości")
 
-    def test_strumien_w_limicie_przechodzi(self) -> None:
-        zdarzenia: list[str] = []
-        wyslane, _ = self.wywolaj("/api/queue", [b"x" * 1_000_000, b"y" * 1_000_000], zdarzenia)
-        self.assertEqual(wyslane[0]["status"], 200)
-        self.assertEqual(zdarzenia, ["uwierzytelnienie"])
+    def test_stream_within_limit_passes(self) -> None:
+        events: list[str] = []
+        sent, _ = self.call("/api/queue", [b"x" * 1_000_000, b"y" * 1_000_000], events)
+        self.assertEqual(sent[0]["status"], 200)
+        self.assertEqual(events, ["uwierzytelnienie"])
 
-    def test_strumien_nagrania_ma_limit_glosu(self) -> None:
-        zdarzenia: list[str] = []
-        wyslane, _ = self.wywolaj("/api/voice/recognize", [b"x" * 1_000_000] * 5, zdarzenia)
-        self.assertEqual(wyslane[0]["status"], 200)
-        wyslane, odczytane = self.wywolaj("/api/voice/recognize", [b"x" * 1_000_000] * 12, [])
-        self.assertEqual(wyslane[0]["status"], 400)
-        self.assertEqual(odczytane, 11)
+    def test_recording_stream_has_voice_limit(self) -> None:
+        events: list[str] = []
+        sent, _ = self.call("/api/voice/recognize", [b"x" * 1_000_000] * 5, events)
+        self.assertEqual(sent[0]["status"], 200)
+        sent, read_items = self.call("/api/voice/recognize", [b"x" * 1_000_000] * 12, [])
+        self.assertEqual(sent[0]["status"], 400)
+        self.assertEqual(read_items, 11)
 
-    def test_inne_typy_zakresu_nie_sa_dotykane(self) -> None:
-        wywolania: list[str] = []
+    def test_other_scope_types_are_untouched(self) -> None:
+        calls: list[str] = []
 
-        async def aplikacja(scope: Any, receive: Any, send: Any) -> None:
-            wywolania.append(scope["type"])
+        async def app(scope: Any, receive: Any, send: Any) -> None:
+            calls.append(scope["type"])
 
-        async def nic() -> dict[str, Any]:
+        async def nothing() -> dict[str, Any]:
             return {}
 
-        async def wyslij(_: dict[str, Any]) -> None:
+        async def send(_: dict[str, Any]) -> None:
             return None
 
-        asyncio.run(LimitCiala(aplikacja)({"type": "websocket", "path": "/ws"}, nic, wyslij))
-        asyncio.run(LimitCiala(aplikacja)({"type": "lifespan"}, nic, wyslij))
-        self.assertEqual(wywolania, ["websocket", "lifespan"])
+        asyncio.run(LimitBody(app)({"type": "websocket", "path": "/ws"}, nothing, send))
+        asyncio.run(LimitBody(app)({"type": "lifespan"}, nothing, send))
+        self.assertEqual(calls, ["websocket", "lifespan"])
 
 
 if __name__ == "__main__":

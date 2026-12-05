@@ -124,30 +124,30 @@ private fun DecisionCard(decision: Decision, onShowInSession: (Decision) -> Unit
     val colors = TooThemeAccess.colors
     Surface(
         shape = RoundedCornerShape(TooRadius.lg),
-        color = colors.powierzchnia,
-        border = BorderStroke(1.dp, colors.linia),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.line),
         modifier = Modifier.fillMaxWidth().testTag("karta_decyzji"),
     ) {
         Column(Modifier.padding(TooSpacing.od4)) {
-            Surface(shape = RoundedCornerShape(TooRadius.pelny), color = colors.uwagaTlo) {
+            Surface(shape = RoundedCornerShape(TooRadius.full), color = colors.attentionBackground) {
                 Text(
                     stringResource(
                         if (decision.state == OrderState.AWAITING_DECISION) R.string.decisions_state_awaiting else R.string.decisions_state_other,
                     ),
                     style = MaterialTheme.typography.labelMedium,
-                    color = colors.decyzjaTekst,
+                    color = colors.decisionText,
                     modifier = Modifier.padding(horizontal = TooSpacing.od3, vertical = TooSpacing.od1),
                 )
             }
             Spacer(Modifier.height(TooSpacing.od2))
-            Text(decision.title, style = MaterialTheme.typography.titleMedium, color = colors.tekst)
+            Text(decision.title, style = MaterialTheme.typography.titleMedium, color = colors.text)
             if (decision.summary.isNotBlank()) {
                 Spacer(Modifier.height(TooSpacing.od1))
                 Text(decision.summary, style = MaterialTheme.typography.bodyMedium, color = colors.tekst2)
             }
             decision.options.forEach { option ->
                 Spacer(Modifier.height(TooSpacing.od2))
-                Text(option.label, style = MaterialTheme.typography.labelLarge, color = colors.tekst)
+                Text(option.label, style = MaterialTheme.typography.labelLarge, color = colors.text)
                 if (option.note.isNotBlank()) {
                     Text(option.note, style = MaterialTheme.typography.bodySmall, color = colors.tekst3)
                 }
@@ -155,7 +155,7 @@ private fun DecisionCard(decision: Decision, onShowInSession: (Decision) -> Unit
             Spacer(Modifier.height(TooSpacing.od3))
             Button(
                 onClick = { onShowInSession(decision) },
-                modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin).testTag("przycisk_pokaz_w_sesji"),
+                modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("przycisk_pokaz_w_sesji"),
             ) { Text(stringResource(R.string.decisions_show_in_session)) }
         }
     }

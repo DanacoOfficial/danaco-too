@@ -4,140 +4,140 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  dodajWiadomoscUzytkownika, indeksOdpowiedziWToku, MAKS_STRON_HISTORII, opoznieniePonowienMs, oznaczWyslana, pustaRozmowa, zbierzHistorie, zHistorii,
-  zakonczOdpowiedz, zastosujFragment,
-  type StanRozmowy,
+  addUserMessage, inProgressAnswerIndex, MAX_HISTORY_PAGES, delayPonowienMs, markSent, emptyConversation, collectHistory, fromHistory,
+  finishAnswer, applyFragment,
+  type ConversationState,
 } from '../src/core/conversation.ts';
 
-const baza: StanRozmowy = { ...pustaRozmowa, rozmowaId: 'r1' };
+const base: ConversationState = { ...emptyConversation, conversationId: 'r1' };
 
 test('fragmenty odpowiedzi składają się w jeden dymek i kończą się statusem', () => {
-  let s = dodajWiadomoscUzytkownika(baza, 'u1', 'Cześć', '10:00');
-  s = oznaczWyslana(s, 'u1', true);
-  s = zastosujFragment(s, 'r1', 0, 'Dzień ', '10:00');
-  s = zastosujFragment(s, 'r1', 1, 'dobry', '10:00');
-  assert.equal(s.dymki.length, 2);
-  assert.equal(s.dymki[1]!.tekst, 'Dzień dobry');
-  assert.equal(s.dymki[1]!.stan, 'strumien');
-  s = zakonczOdpowiedz(s, 'r1', 'complete', '10:01');
-  assert.equal(s.dymki[1]!.stan, 'complete');
+  let s = addUserMessage(base, 'u1', 'Cześć', '10:00');
+  s = markSent(s, 'u1', true);
+  s = applyFragment(s, 'r1', 0, 'Dzień ', '10:00');
+  s = applyFragment(s, 'r1', 1, 'dobry', '10:00');
+  assert.equal(s.bubbles.length, 2);
+  assert.equal(s.bubbles[1]!.text, 'Dzień dobry');
+  assert.equal(s.bubbles[1]!.state, 'strumien');
+  s = finishAnswer(s, 'r1', 'complete', '10:01');
+  assert.equal(s.bubbles[1]!.state, 'complete');
 });
 
 test('duplikat fragmentu (ponowna dostawa po wznowieniu) jest pomijany', () => {
-  let s = zastosujFragment(baza, 'r1', 0, 'A', '10:00');
-  s = zastosujFragment(s, 'r1', 1, 'B', '10:00');
-  s = zastosujFragment(s, 'r1', 1, 'B', '10:00');
-  s = zastosujFragment(s, 'r1', 0, 'A', '10:00');
-  assert.equal(s.dymki[0]!.tekst, 'AB');
+  let s = applyFragment(base, 'r1', 0, 'A', '10:00');
+  s = applyFragment(s, 'r1', 1, 'B', '10:00');
+  s = applyFragment(s, 'r1', 1, 'B', '10:00');
+  s = applyFragment(s, 'r1', 0, 'A', '10:00');
+  assert.equal(s.bubbles[0]!.text, 'AB');
 });
 
 test('zdarzenia innej rozmowy są ignorowane', () => {
-  const s = zastosujFragment(baza, 'inna', 0, 'X', '10:00');
-  assert.equal(s.dymki.length, 0);
-  assert.equal(zakonczOdpowiedz(baza, 'inna', 'failed', '10:00').dymki.length, 0);
+  const s = applyFragment(base, 'inna', 0, 'X', '10:00');
+  assert.equal(s.bubbles.length, 0);
+  assert.equal(finishAnswer(base, 'inna', 'failed', '10:00').bubbles.length, 0);
 });
 
 test('zakończenie błędem bez fragmentów tworzy dymek z błędem', () => {
-  const s = zakonczOdpowiedz(baza, 'r1', 'failed', '10:00');
-  assert.equal(s.dymki[0]!.stan, 'failed');
+  const s = finishAnswer(base, 'r1', 'failed', '10:00');
+  assert.equal(s.bubbles[0]!.state, 'failed');
 });
 
 test('nieudana wysyłka oznacza dymek użytkownika jako błąd', () => {
-  let s = dodajWiadomoscUzytkownika(baza, 'u1', 'x', '10:00');
-  s = oznaczWyslana(s, 'u1', false);
-  assert.equal(s.dymki[0]!.stan, 'blad');
+  let s = addUserMessage(base, 'u1', 'x', '10:00');
+  s = markSent(s, 'u1', false);
+  assert.equal(s.bubbles[0]!.state, 'blad');
 });
 
 test('historia z rdzenia: pomija role systemowe i mapuje statusy', () => {
-  const s = zHistorii('r1', [
+  const s = fromHistory('r1', [
     { messageId: 'a', role: 'user', text: 'p', status: 'complete', createdAt: '2026-10-14T10:00:00Z' },
     { messageId: 'b', role: 'assistant', text: 'o', status: 'interrupted', createdAt: '2026-10-14T10:00:05Z' },
     { messageId: 'c', role: 'system', text: 's', status: 'complete', createdAt: '2026-10-14T10:00:06Z' },
   ]);
-  assert.equal(s.dymki.length, 2);
-  assert.equal(s.dymki[0]!.stan, 'wyslano');
-  assert.equal(s.dymki[1]!.stan, 'interrupted');
+  assert.equal(s.bubbles.length, 2);
+  assert.equal(s.bubbles[0]!.state, 'wyslano');
+  assert.equal(s.bubbles[1]!.state, 'interrupted');
 });
 
 test('opóźnienie ponowień rośnie wykładniczo do 30 s', () => {
-  assert.deepEqual([0, 1, 2, 3, 10].map(opoznieniePonowienMs), [1000, 2000, 4000, 8000, 30000]);
+  assert.deepEqual([0, 1, 2, 3, 10].map(delayPonowienMs), [1000, 2000, 4000, 8000, 30000]);
 });
 
 // --- ustalenie „Wysłanie w trakcie strumienia rozbija odpowiedź”: wiadomość użytkownika w trakcie strumienia nie dzieli odpowiedzi ---
 
 test('wiadomość użytkownika w trakcie strumienia: kolejne fragmenty dopisują się do właściwego dymku asystenta', () => {
-  let s = dodajWiadomoscUzytkownika(baza, 'u1', 'Pierwsze', '10:00');
-  s = zastosujFragment(s, 'r1', 0, 'Odpowiedź ', '10:00');
-  s = dodajWiadomoscUzytkownika(s, 'u2', 'Drugie, w trakcie odpowiedzi', '10:00');
-  s = zastosujFragment(s, 'r1', 1, 'trwa', '10:01');
-  assert.equal(s.dymki.length, 3, 'odpowiedź nie rozpada się na dwa dymki');
-  assert.equal(s.dymki[1]!.tekst, 'Odpowiedź trwa');
-  assert.equal(s.dymki[1]!.stan, 'strumien');
-  assert.equal(s.dymki[2]!.rola, 'user');
+  let s = addUserMessage(base, 'u1', 'Pierwsze', '10:00');
+  s = applyFragment(s, 'r1', 0, 'Odpowiedź ', '10:00');
+  s = addUserMessage(s, 'u2', 'Drugie, w trakcie odpowiedzi', '10:00');
+  s = applyFragment(s, 'r1', 1, 'trwa', '10:01');
+  assert.equal(s.bubbles.length, 3, 'odpowiedź nie rozpada się na dwa dymki');
+  assert.equal(s.bubbles[1]!.text, 'Odpowiedź trwa');
+  assert.equal(s.bubbles[1]!.state, 'strumien');
+  assert.equal(s.bubbles[2]!.role, 'user');
 });
 
 test('chat.end zamyka dymek odpowiedzi w toku, a nie ostatni dymek listy', () => {
-  let s = dodajWiadomoscUzytkownika(baza, 'u1', 'Pierwsze', '10:00');
-  s = zastosujFragment(s, 'r1', 0, 'Odpowiedź', '10:00');
-  s = dodajWiadomoscUzytkownika(s, 'u2', 'Drugie', '10:00');
-  s = zakonczOdpowiedz(s, 'r1', 'complete', '10:01');
-  assert.equal(s.dymki[1]!.stan, 'complete');
-  assert.equal(s.dymki[2]!.stan, 'wysylanie', 'dymek użytkownika pozostaje nietknięty');
-  assert.equal(s.dymki.length, 3, 'chat.end nie dokłada dymku błędu, gdy odpowiedź była w toku');
+  let s = addUserMessage(base, 'u1', 'Pierwsze', '10:00');
+  s = applyFragment(s, 'r1', 0, 'Odpowiedź', '10:00');
+  s = addUserMessage(s, 'u2', 'Drugie', '10:00');
+  s = finishAnswer(s, 'r1', 'complete', '10:01');
+  assert.equal(s.bubbles[1]!.state, 'complete');
+  assert.equal(s.bubbles[2]!.state, 'wysylanie', 'dymek użytkownika pozostaje nietknięty');
+  assert.equal(s.bubbles.length, 3, 'chat.end nie dokłada dymku błędu, gdy odpowiedź była w toku');
   // Kolejna tura po zamknięciu pierwszej zakłada nowy dymek za wiadomością użytkownika.
-  s = zastosujFragment(s, 'r1', 0, 'Druga odpowiedź', '10:02');
-  assert.equal(s.dymki.length, 4);
-  assert.equal(s.dymki[3]!.tekst, 'Druga odpowiedź');
-  assert.equal(s.dymki[1]!.tekst, 'Odpowiedź');
+  s = applyFragment(s, 'r1', 0, 'Druga odpowiedź', '10:02');
+  assert.equal(s.bubbles.length, 4);
+  assert.equal(s.bubbles[3]!.text, 'Druga odpowiedź');
+  assert.equal(s.bubbles[1]!.text, 'Odpowiedź');
 });
 
 test('przerwanie i błąd odpowiedzi w toku dotyczą właściwego dymku', () => {
-  let s = zastosujFragment(dodajWiadomoscUzytkownika(baza, 'u1', 'A', '10:00'), 'r1', 0, 'x', '10:00');
-  s = dodajWiadomoscUzytkownika(s, 'u2', 'B', '10:00');
-  assert.equal(zakonczOdpowiedz(s, 'r1', 'interrupted', '10:01').dymki[1]!.stan, 'interrupted');
-  assert.equal(zakonczOdpowiedz(s, 'r1', 'failed', '10:01').dymki[1]!.stan, 'failed');
-  assert.equal(indeksOdpowiedziWToku(s), 1);
+  let s = applyFragment(addUserMessage(base, 'u1', 'A', '10:00'), 'r1', 0, 'x', '10:00');
+  s = addUserMessage(s, 'u2', 'B', '10:00');
+  assert.equal(finishAnswer(s, 'r1', 'interrupted', '10:01').bubbles[1]!.state, 'interrupted');
+  assert.equal(finishAnswer(s, 'r1', 'failed', '10:01').bubbles[1]!.state, 'failed');
+  assert.equal(inProgressAnswerIndex(s), 1);
 });
 
 test('duplikat fragmentu po wznowieniu jest pomijany także, gdy za odpowiedzią jest wiadomość użytkownika', () => {
-  let s = zastosujFragment(baza, 'r1', 0, 'A', '10:00');
-  s = zastosujFragment(s, 'r1', 1, 'B', '10:00');
-  s = dodajWiadomoscUzytkownika(s, 'u2', 'x', '10:00');
-  s = zastosujFragment(s, 'r1', 1, 'B', '10:00');
-  assert.equal(s.dymki[0]!.tekst, 'AB');
-  assert.equal(s.dymki.length, 2);
+  let s = applyFragment(base, 'r1', 0, 'A', '10:00');
+  s = applyFragment(s, 'r1', 1, 'B', '10:00');
+  s = addUserMessage(s, 'u2', 'x', '10:00');
+  s = applyFragment(s, 'r1', 1, 'B', '10:00');
+  assert.equal(s.bubbles[0]!.text, 'AB');
+  assert.equal(s.bubbles.length, 2);
 });
 
 // --- ustalenie „Historia ładuje tylko pierwszą stronę”: seq w modelu i stronicowanie historii ---
 
 test('historia z rdzenia zachowuje seq wiadomości w dymkach', () => {
-  const s = zHistorii('r1', [
+  const s = fromHistory('r1', [
     { messageId: 'a', seq: 4, role: 'user', text: 'p', status: 'complete', createdAt: '2026-10-14T10:00:00Z' },
     { messageId: 'b', role: 'assistant', text: 'o', status: 'complete', createdAt: '2026-10-14T10:00:05Z' },
   ]);
-  assert.equal(s.dymki[0]!.seq, 4);
-  assert.equal('seq' in s.dymki[1]!, false);
+  assert.equal(s.bubbles[0]!.seq, 4);
+  assert.equal('seq' in s.bubbles[1]!, false);
 });
 
 test('zbierzHistorie: strony do braku hasMore, po = seq ostatniej wiadomości, w wyniku koniec rozmowy', async () => {
-  const wywolania: number[] = [];
-  const wynik = await zbierzHistorie<{ seq: number }>(async (po) => {
-    wywolania.push(po);
-    const od = po + 1;
-    return { items: Array.from({ length: 5 }, (_, i) => ({ seq: od + i })), hasMore: po < 10 };
+  const calls: number[] = [];
+  const result = await collectHistory<{ seq: number }>(async (after) => {
+    calls.push(after);
+    const od = after + 1;
+    return { items: Array.from({ length: 5 }, (_, i) => ({ seq: od + i })), hasMore: after < 10 };
   }, 8);
-  assert.deepEqual(wywolania, [0, 5, 10]);
-  assert.deepEqual(wynik.items.map((w) => w.seq), [8, 9, 10, 11, 12, 13, 14, 15]);
-  assert.equal(wynik.hasMore, false);
+  assert.deepEqual(calls, [0, 5, 10]);
+  assert.deepEqual(result.items.map((w) => w.seq), [8, 9, 10, 11, 12, 13, 14, 15]);
+  assert.equal(result.hasMore, false);
 });
 
 test('zbierzHistorie: bezwzględny limit stron chroni przed pętlą, a brak seq przerywa pobieranie', async () => {
-  let strony = 0;
-  const bezKonca = await zbierzHistorie<{ seq: number }>(async (po) => { strony += 1; return { items: [{ seq: po + 1 }], hasMore: true }; });
-  assert.equal(strony, MAKS_STRON_HISTORII);
-  assert.equal(bezKonca.hasMore, true);
-  let wywolania = 0;
-  const bezSeq = await zbierzHistorie<{ seq?: number }>(async () => { wywolania += 1; return { items: [{}], hasMore: true }; });
-  assert.equal(wywolania, 1);
-  assert.equal(bezSeq.hasMore, true);
+  let pages = 0;
+  const withoutEnd = await collectHistory<{ seq: number }>(async (after) => { pages += 1; return { items: [{ seq: after + 1 }], hasMore: true }; });
+  assert.equal(pages, MAX_HISTORY_PAGES);
+  assert.equal(withoutEnd.hasMore, true);
+  let calls = 0;
+  const withoutSeq = await collectHistory<{ seq?: number }>(async () => { calls += 1; return { items: [{}], hasMore: true }; });
+  assert.equal(calls, 1);
+  assert.equal(withoutSeq.hasMore, true);
 });

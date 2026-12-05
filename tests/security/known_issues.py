@@ -11,12 +11,12 @@ import unittest
 from collections.abc import Callable
 from typing import Any
 
-ZNANE_BLEDY: dict[str, str] = {}
+KNOWN_ISSUES: dict[str, str] = {}
 
 
-def znany_blad(identyfikator: str, opis: str = "") -> Callable[[Any], Any]:
-    def dekorator(funkcja: Any) -> Any:
-        ZNANE_BLEDY[identyfikator] = opis or (funkcja.__doc__ or "").strip()
-        return unittest.expectedFailure(funkcja)
+def known_issue(identifier: str, description: str = "") -> Callable[[Any], Any]:
+    def decorator(fn: Any) -> Any:
+        KNOWN_ISSUES[identifier] = description or (fn.__doc__ or "").strip()
+        return unittest.expectedFailure(fn)
 
-    return dekorator
+    return decorator

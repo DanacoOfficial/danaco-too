@@ -20,55 +20,55 @@ from typing import Any
 import asyncpg
 
 from .config import Config
-from .devices import KANAL_ODWOLAN
+from .devices import CHANNEL_REVOCATIONS
 from .hub import EventHub
 
-dziennik = logging.getLogger("danaco_too.revocations")
-ODSTEP_PONOWIENIA_S = 5.0
+log = logging.getLogger("danaco_too.revocations")
+RETRY_INTERVAL_S = 5.0
 
 
-class NasluchOdwolan:
-    def __init__(self, konfiguracja: Config, hub: EventHub, *, ponowienie_s: float = ODSTEP_PONOWIENIA_S) -> None:
-        self.konfiguracja = konfiguracja
+class ListenerRevocations:
+    def __init__(self, configuration: Config, hub: EventHub, *, retry_s: float = RETRY_INTERVAL_S) -> None:
+        self.configuration = configuration
         self.hub = hub
-        self.ponowienie_s = ponowienie_s
-        self._zadanie: asyncio.Task[None] | None = None
-        self.gotowy = asyncio.Event()
+        self.retry_s = retry_s
+        self._task: asyncio.Task[None] | None = None
+        self.ready = asyncio.Event()
 
     def start(self) -> None:
-        if self._zadanie is None:
-            self._zadanie = asyncio.create_task(self._petla(), name="danaco-too-nasluch-odwolan")
+        if self._task is None:
+            self._task = asyncio.create_task(self._loop(), name="danaco-too-nasluch-odwolan")
 
-    async def zatrzymaj(self) -> None:
-        if self._zadanie is not None:
-            self._zadanie.cancel()
+    async def stop(self) -> None:
+        if self._task is not None:
+            self._task.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
-                await self._zadanie
-            self._zadanie = None
+                await self._task
+            self._task = None
 
-    def _odbierz(self, _polaczenie: Any, _pid: int, _kanal: str, tresc: str) -> None:
+    def _receive(self, _connection: Any, _pid: int, _channel: str, content: str) -> None:
         try:
-            identyfikator = str(uuid.UUID(tresc.strip()))
+            identifier = str(uuid.UUID(content.strip()))
         except ValueError:
             return
-        self.hub.disconnect_device(identyfikator)
+        self.hub.disconnect_device(identifier)
 
-    async def _petla(self) -> None:
+    async def _loop(self) -> None:
         while True:
-            polaczenie = None
+            connection = None
             try:
-                polaczenie = await asyncpg.connect(**self.konfiguracja.pg_polaczenie())
-                await polaczenie.add_listener(KANAL_ODWOLAN, self._odbierz)
-                self.gotowy.set()
-                while not polaczenie.is_closed():
+                connection = await asyncpg.connect(**self.configuration.pg_connection())
+                await connection.add_listener(CHANNEL_REVOCATIONS, self._receive)
+                self.ready.set()
+                while not connection.is_closed():
                     await asyncio.sleep(1.0)
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 - utrata połączenia = ponowna próba
-                dziennik.warning("nasłuch odwołań przerwany, ponawiam")
+                log.warning("nasłuch odwołań przerwany, ponawiam")
             finally:
-                self.gotowy.clear()
-                if polaczenie is not None:
+                self.ready.clear()
+                if connection is not None:
                     with contextlib.suppress(Exception):
-                        await polaczenie.close()
-            await asyncio.sleep(self.ponowienie_s)
+                        await connection.close()
+            await asyncio.sleep(self.retry_s)

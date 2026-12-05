@@ -140,7 +140,7 @@ fun ChatScreen(
         if (onOpenCar != null) {
             TextButton(
                 onClick = onOpenCar,
-                modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin).padding(horizontal = TooSpacing.od2).testTag("przycisk_tryb_samochodowy"),
+                modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).padding(horizontal = TooSpacing.od2).testTag("przycisk_tryb_samochodowy"),
             ) { Text(stringResource(R.string.chat_car_mode)) }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -173,10 +173,10 @@ fun ChatScreen(
 private fun ConnectionBar(connection: ConnectionState, pending: Int) {
     val colors = TooThemeAccess.colors
     val (background, text) = when (connection) {
-        ConnectionState.Connected -> colors.okTlo to stringResource(R.string.link_connected)
+        ConnectionState.Connected -> colors.okBackground to stringResource(R.string.link_connected)
         ConnectionState.Connecting -> colors.powierzchnia2 to stringResource(R.string.link_connecting)
         is ConnectionState.Reconnecting ->
-            colors.uwagaTlo to stringResource(R.string.link_reconnecting, (connection.delayMs + 999) / 1000, connection.attempt)
+            colors.attentionBackground to stringResource(R.string.link_reconnecting, (connection.delayMs + 999) / 1000, connection.attempt)
         ConnectionState.Disconnected -> colors.powierzchnia2 to stringResource(R.string.link_disconnected)
     }
     val full = if (pending > 0) "$text · ${stringResource(R.string.link_pending, pending)}" else text
@@ -190,7 +190,7 @@ private fun ConnectionBar(connection: ConnectionState, pending: Int) {
         Text(
             full,
             style = MaterialTheme.typography.labelMedium,
-            color = colors.tekst,
+            color = colors.text,
             modifier = Modifier.padding(horizontal = TooSpacing.od4, vertical = TooSpacing.od2),
         )
     }
@@ -229,14 +229,14 @@ private fun MessageBubble(message: ChatMessage, onRetrySend: (String) -> Unit) {
         Text(author, style = MaterialTheme.typography.labelMedium, color = colors.tekst3)
         Surface(
             shape = RoundedCornerShape(TooRadius.lg),
-            color = if (mine) colors.akcentTlo else colors.powierzchnia,
-            border = if (mine) null else BorderStroke(1.dp, colors.linia),
+            color = if (mine) colors.accentBackground else colors.surface,
+            border = if (mine) null else BorderStroke(1.dp, colors.line),
             modifier = Modifier.widthIn(max = 340.dp).testTag("wiadomosc"),
         ) {
             Text(
                 message.text,
                 style = MaterialTheme.typography.bodyLarge,
-                color = colors.tekst,
+                color = colors.text,
                 modifier = Modifier.padding(horizontal = TooSpacing.od4, vertical = TooSpacing.od3),
             )
         }
@@ -260,12 +260,12 @@ private fun MessageStatusLine(message: ChatMessage, onRetrySend: (String) -> Uni
         Text(
             label,
             style = MaterialTheme.typography.labelMedium,
-            color = if (message.status == MessageStatus.FAILED) colors.blad else colors.tekst3,
+            color = if (message.status == MessageStatus.FAILED) colors.error else colors.tekst3,
         )
         if (message.status == MessageStatus.FAILED && message.role == MessageRole.USER) {
             TextButton(
                 onClick = { onRetrySend(message.id) },
-                modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin),
+                modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch),
             ) { Text(stringResource(R.string.chat_retry_send)) }
         }
     }
@@ -274,15 +274,15 @@ private fun MessageStatusLine(message: ChatMessage, onRetrySend: (String) -> Uni
 @Composable
 private fun ProblemBanner(message: String, onDismiss: () -> Unit) {
     val colors = TooThemeAccess.colors
-    Surface(color = colors.bladTlo, modifier = Modifier.fillMaxWidth().testTag("komunikat_bledu")) {
+    Surface(color = colors.errorBackground, modifier = Modifier.fillMaxWidth().testTag("komunikat_bledu")) {
         Row(Modifier.padding(start = TooSpacing.od4), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 message,
                 style = MaterialTheme.typography.bodyMedium,
-                color = colors.tekst,
+                color = colors.text,
                 modifier = Modifier.weight(1f).padding(vertical = TooSpacing.od2),
             )
-            TextButton(onClick = onDismiss, modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin)) {
+            TextButton(onClick = onDismiss, modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch)) {
                 Text(stringResource(R.string.chat_problem_dismiss))
             }
         }
@@ -314,14 +314,14 @@ private fun MessageInput(
             )
             IconButton(
                 onClick = onMic,
-                modifier = Modifier.size(TooSize.dotykMin).testTag("przycisk_mikrofonu"),
+                modifier = Modifier.size(TooSize.minTouch).testTag("przycisk_mikrofonu"),
             ) {
                 Icon(painterResource(R.drawable.ic_mic), contentDescription = stringResource(R.string.chat_mic))
             }
             IconButton(
                 onClick = onSend,
                 enabled = canSend,
-                modifier = Modifier.size(TooSize.dotykMin).testTag("przycisk_wysylania"),
+                modifier = Modifier.size(TooSize.minTouch).testTag("przycisk_wysylania"),
                 colors = IconButtonDefaults.filledIconButtonColors(),
             ) {
                 Icon(painterResource(R.drawable.ic_send), contentDescription = stringResource(R.string.chat_send))

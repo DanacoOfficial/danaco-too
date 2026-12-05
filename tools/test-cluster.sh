@@ -18,38 +18,38 @@ PGVECTOR="${DANACO_TOO_PGVECTOR:-/danaco-nexus/danaco-services/postgresql/extens
   exit 3
 }
 PY="${PYTHON:-$(command -v python3)}"
-BAZA="${TMPDIR:-/tmp}"
-[ -d "$BAZA" ] || BAZA=/tmp
-KATALOG="$(mktemp -d "$BAZA/too-pg.XXXXXX")"
+BASE="${TMPDIR:-/tmp}"
+[ -d "$BASE" ] || BASE=/tmp
+DIRECTORY="$(mktemp -d "$BASE/too-pg.XXXXXX")"
 PORT="$("$PY" -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
-zatrzymaj() {
-  "$PG_BIN/pg_ctl" -D "$KATALOG/data" -m immediate stop > /dev/null 2>&1
-  rm -rf "$KATALOG"
+stop() {
+  "$PG_BIN/pg_ctl" -D "$DIRECTORY/data" -m immediate stop > /dev/null 2>&1
+  rm -rf "$DIRECTORY"
 }
-trap zatrzymaj EXIT
+trap stop EXIT
 
-mkdir "$KATALOG/sock"
-"$PG_BIN/initdb" -D "$KATALOG/data" -U admin --auth=trust --encoding=UTF8 --locale=C.UTF-8 \
-  --locale-provider=icu --icu-locale=pl-PL > "$KATALOG/log.txt" 2>&1 || {
-  echo "test-cluster: initdb nie powiódł się (zob. $KATALOG/log.txt)" >&2
-  cat "$KATALOG/log.txt" >&2
+mkdir "$DIRECTORY/sock"
+"$PG_BIN/initdb" -D "$DIRECTORY/data" -U admin --auth=trust --encoding=UTF8 --locale=C.UTF-8 \
+  --locale-provider=icu --icu-locale=pl-PL > "$DIRECTORY/log.txt" 2>&1 || {
+  echo "test-cluster: initdb nie powiódł się (zob. $DIRECTORY/log.txt)" >&2
+  cat "$DIRECTORY/log.txt" >&2
   exit 4
 }
-cat >> "$KATALOG/data/postgresql.conf" << KONIEC
+cat >> "$DIRECTORY/data/postgresql.conf" << KONIEC
 listen_addresses = ''
 port = $PORT
-unix_socket_directories = '$KATALOG/sock'
+unix_socket_directories = '$DIRECTORY/sock'
 fsync = off
 extension_control_path = '$PGVECTOR/share:\$system'
 dynamic_library_path = '$PGVECTOR/lib:\$libdir'
 KONIEC
-"$PG_BIN/pg_ctl" -D "$KATALOG/data" -l "$KATALOG/log.txt" -w start > /dev/null || {
+"$PG_BIN/pg_ctl" -D "$DIRECTORY/data" -l "$DIRECTORY/log.txt" -w start > /dev/null || {
   echo "test-cluster: klaster nie wystartował" >&2
-  cat "$KATALOG/log.txt" >&2
+  cat "$DIRECTORY/log.txt" >&2
   exit 4
 }
 
-export DANACO_TOO_TEST_PG_HOST="$KATALOG/sock"
+export DANACO_TOO_TEST_PG_HOST="$DIRECTORY/sock"
 export DANACO_TOO_TEST_PG_PORT="$PORT"
 export DANACO_TOO_TEST_PG_USER=admin
 "$@"

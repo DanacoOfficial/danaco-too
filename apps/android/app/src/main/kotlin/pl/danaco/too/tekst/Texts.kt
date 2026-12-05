@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-package pl.danaco.too.tekst
+package pl.danaco.too.text
 
 import android.content.Context
 import kotlinx.serialization.json.Json
@@ -16,38 +16,38 @@ import kotlinx.serialization.json.jsonObject
  * Klucz to ścieżka z kropkami względem `teksty.android`, np. `asystent.mow`. Typografię (spacje niełamliwe) nakłada
  * eksport; parametry `{nazwa}` podstawia [t].
  */
-object Teksty {
+object Texts {
     @Volatile
     private var android: JsonObject = JsonObject(emptyMap())
 
     /** Wczytuje zasób raz, przy starcie procesu (TooApplication). */
-    fun wczytaj(context: Context) {
-        val tekst = runCatching { context.assets.open("text-pl.json").bufferedReader(Charsets.UTF_8).use { it.readText() } }.getOrNull()
-        if (tekst != null) ustaw(tekst)
+    fun load(context: Context) {
+        val text = runCatching { context.assets.open("text-pl.json").bufferedReader(Charsets.UTF_8).use { it.readText() } }.getOrNull()
+        if (text != null) set(text)
     }
 
     /** Ustawia zestaw z treści pliku text-pl.json (także w testach jednostkowych). */
-    fun ustaw(json: String) {
-        val calosc = Json.parseToJsonElement(json).jsonObject
-        android = (calosc["teksty"] as? JsonObject)?.get("android") as? JsonObject ?: JsonObject(emptyMap())
+    fun set(json: String) {
+        val whole = Json.parseToJsonElement(json).jsonObject
+        android = (whole["teksty"] as? JsonObject)?.get("android") as? JsonObject ?: JsonObject(emptyMap())
     }
 
     /** Czy klucz istnieje (testy). */
-    fun ma(klucz: String): Boolean = znajdz(klucz) is JsonPrimitive
+    fun ma(key: String): Boolean = find(key) is JsonPrimitive
 
     /** Tekst dla klucza; brak klucza zwraca sam klucz (widoczny błąd zamiast awarii). */
-    fun t(klucz: String, vararg parametry: Pair<String, Any>): String {
-        val wartosc = (znajdz(klucz) as? JsonPrimitive)?.content ?: return klucz
-        if (parametry.isEmpty()) return wartosc
-        var wynik = wartosc
-        for ((nazwa, v) in parametry) wynik = wynik.replace("{$nazwa}", v.toString())
+    fun t(key: String, vararg params: Pair<String, Any>): String {
+        val value = (find(key) as? JsonPrimitive)?.content ?: return key
+        if (params.isEmpty()) return value
+        var result = value
+        for ((name, v) in params) result = result.replace("{$name}", v.toString())
         // Liczba podstawiona przed słowem lub jednostką: spacja niełamliwa (jak typografia() w pl.ts).
-        return wynik.replace(Regex("(\\d) (?=[\\p{L}%])"), "$1\u00A0")
+        return result.replace(Regex("(\\d) (?=[\\p{L}%])"), "$1\u00A0")
     }
 
-    private fun znajdz(klucz: String): JsonElement? {
-        var biezacy: JsonElement? = android
-        for (czesc in klucz.split('.')) biezacy = (biezacy as? JsonObject)?.get(czesc) ?: return null
-        return biezacy
+    private fun find(key: String): JsonElement? {
+        var current: JsonElement? = android
+        for (part in key.split('.')) current = (current as? JsonObject)?.get(part) ?: return null
+        return current
     }
 }

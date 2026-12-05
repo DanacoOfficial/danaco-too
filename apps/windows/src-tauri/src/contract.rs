@@ -42,13 +42,13 @@ impl Serialize for AutonomyLevel {
 
 impl<'de> Deserialize<'de> for AutonomyLevel {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let wartosc = i64::deserialize(deserializer)?;
-        match wartosc {
+        let value = i64::deserialize(deserializer)?;
+        match value {
             0 => Ok(AutonomyLevel::Off),
             1 => Ok(AutonomyLevel::Approve),
             2 => Ok(AutonomyLevel::Rules),
             3 => Ok(AutonomyLevel::Full),
-            inna => Err(serde::de::Error::custom(format!("nieznana wartość AutonomyLevel: {inna}"))),
+            other => Err(serde::de::Error::custom(format!("nieznana wartość AutonomyLevel: {other}"))),
         }
     }
 }

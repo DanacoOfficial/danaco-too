@@ -38,7 +38,7 @@ class MainActivity : FragmentActivity() {
         container.attachActivity(this)
         readIntent(intent)
         container.session.start()
-        if (CoreConnectionService.potrzebna(this)) CoreConnectionService.sync(this, true)
+        if (CoreConnectionService.required(this)) CoreConnectionService.sync(this, true)
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }

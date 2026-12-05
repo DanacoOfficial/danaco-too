@@ -17,7 +17,7 @@ import kotlinx.coroutines.test.runTest
 class DeviceInterfacesTest {
 
     @Test
-    fun atrapaKluczaPodpisujeIPodpisDaSieZweryfikowacKluczemPublicznym() = runTest {
+    fun keyStubSignsAndSignatureVerifiesWithPublicKey() = runTest {
         val store: DeviceKeyStore = FakeDeviceKeyStore()
         assertFalse(store.hasKey())
         val info = store.createKey("wyzwanie".toByteArray())
@@ -46,13 +46,13 @@ class DeviceInterfacesTest {
     }
 
     @Test
-    fun podpisBezKluczaToBlad() = runTest {
+    fun signatureWithoutKeyIsError() = runTest {
         val result = runCatching { FakeDeviceKeyStore().sign(byteArrayOf(1)) }
         assertTrue(result.isFailure)
     }
 
     @Test
-    fun glosIDomyslnieNiedostepnyAtrapyDzialaja() = runTest {
+    fun voiceDefaultsToUnavailableAndStubsWork() = runTest {
         assertFalse(UnavailableVoiceInput.isAvailable)
         assertEquals(VoiceResult.Unavailable, UnavailableVoiceInput.listenOnce())
         assertEquals("tekst", assertIs<VoiceResult.Transcript>(FakeVoiceInput("tekst").listenOnce()).text)

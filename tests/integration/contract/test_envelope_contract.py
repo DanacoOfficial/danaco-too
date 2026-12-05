@@ -8,7 +8,7 @@ import unittest
 from dataclasses import fields
 from pathlib import Path
 
-from danaco_too.envelope import nowa_koperta
+from danaco_too.envelope import new_envelope
 from danaco_too_contract import (
     ERRORS,
     EVENT_PAYLOADS,
@@ -19,37 +19,37 @@ from danaco_too_contract import (
     OrderState,
 )
 
-KONTRAKT = json.loads(
+CONTRACT = json.loads(
     (Path(__file__).resolve().parents[3] / "contracts" / "schemas" / "contract.json").read_text(encoding="utf-8")
 )
-POLA_KOPERTY = [pole["name"] for pole in KONTRAKT["envelope"]["fields"]]
-POLA_WYMAGANE = [pole["name"] for pole in KONTRAKT["envelope"]["fields"] if pole["required"]]
+ENVELOPE_FIELDS = [field["name"] for field in CONTRACT["envelope"]["fields"]]
+REQUIRED_FIELDS = [field["name"] for field in CONTRACT["envelope"]["fields"] if field["required"]]
 
 
-class TestKopertaZgodnaZKontraktem(unittest.TestCase):
-    def test_koperta_ma_dokladnie_pola_z_kontraktu(self) -> None:
+class TestEnvelopeMatchesContract(unittest.TestCase):
+    def test_envelope_has_exactly_contract_fields(self) -> None:
         self.assertEqual(
-            POLA_KOPERTY,
+            ENVELOPE_FIELDS,
             ["type", "id", "sessionId", "payload", "status", "timestamp", "seq", "correlationId"],
         )
         # pola wymagane (v0) + opcjonalne seq i correlationId (kontrakt 0.2, decyzja „Kanał: WebSocket + SSE/HTTP”)
-        self.assertEqual(POLA_WYMAGANE, ["type", "id", "sessionId", "payload", "status", "timestamp"])
-        self.assertEqual({pole.name for pole in fields(Envelope)}, set(POLA_KOPERTY))
+        self.assertEqual(REQUIRED_FIELDS, ["type", "id", "sessionId", "payload", "status", "timestamp"])
+        self.assertEqual({field.name for field in fields(Envelope)}, set(ENVELOPE_FIELDS))
 
-    def test_nowa_koperta_zawiera_wszystkie_wymagane_pola(self) -> None:
-        koperta = nowa_koperta("chat.message", "sesja-1", {"conversationId": "c", "text": "x"})
-        self.assertEqual(list(koperta), POLA_WYMAGANE)
-        self.assertIn(koperta["status"], [w["value"] for w in self._enum("EnvelopeStatus")])
+    def test_new_envelope_contains_all_required_fields(self) -> None:
+        envelope = new_envelope("chat.message", "sesja-1", {"conversationId": "c", "text": "x"})
+        self.assertEqual(list(envelope), REQUIRED_FIELDS)
+        self.assertIn(envelope["status"], [w["value"] for w in self._enum("EnvelopeStatus")])
 
-    def test_koperta_bez_pola_jest_odrzucona(self) -> None:
+    def test_envelope_without_field_is_rejected(self) -> None:
         with self.assertRaises(ContractValidationError):
             Envelope.from_dict({"type": "chat.message", "id": "1"})
 
-    def test_nieznany_status_jest_odrzucony(self) -> None:
+    def test_unknown_status_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
-            nowa_koperta("chat.message", "s", {}, status="niezdefiniowany")
+            new_envelope("chat.message", "s", {}, status="niezdefiniowany")
 
-    def test_enumy_zgodne_z_kontraktem(self) -> None:
+    def test_enums_match_contract(self) -> None:
         self.assertEqual([int(p) for p in AutonomyLevel], [0, 1, 2, 3])
         self.assertEqual(
             {w["value"] for w in self._enum("OrderState")}, {s.value for s in OrderState}
@@ -58,27 +58,27 @@ class TestKopertaZgodnaZKontraktem(unittest.TestCase):
             {w["value"] for w in self._enum("EnvelopeStatus")}, {s.value for s in EnvelopeStatus}
         )
 
-    def test_ladunek_usuniecia_pamieci_ma_opcjonalne_potwierdzenie(self) -> None:
+    def test_memory_deletion_payload_has_optional_confirmation(self) -> None:
         from danaco_too_contract import MemoryDeleteRequest
 
-        puste = MemoryDeleteRequest.from_dict({})
-        self.assertIsNone(puste.confirmation)
-        self.assertEqual(puste.to_dict(), {})
-        potwierdzenie = {"method": "biometric", "signedAt": 1760000000, "signature": "c2ln"}
-        z_potwierdzeniem = MemoryDeleteRequest.from_dict({"confirmation": potwierdzenie})
-        self.assertEqual(z_potwierdzeniem.to_dict(), {"confirmation": potwierdzenie})
+        empty_items = MemoryDeleteRequest.from_dict({})
+        self.assertIsNone(empty_items.confirmation)
+        self.assertEqual(empty_items.to_dict(), {})
+        confirmation = {"method": "biometric", "signedAt": 1760000000, "signature": "c2ln"}
+        with_confirmation = MemoryDeleteRequest.from_dict({"confirmation": confirmation})
+        self.assertEqual(with_confirmation.to_dict(), {"confirmation": confirmation})
         with self.assertRaises(ContractValidationError):
             MemoryDeleteRequest.from_dict({"confirmation": {"method": "biometric"}})
 
-    def test_zdarzenia_i_bledy_zgodne_z_kontraktem(self) -> None:
-        self.assertEqual({z["type"] for z in KONTRAKT["events"]}, set(EVENT_PAYLOADS))
-        self.assertEqual({b["code"] for b in KONTRAKT["errors"]}, set(ERRORS))
-        for blad in KONTRAKT["errors"]:
-            self.assertTrue(blad["message"].strip(), blad["code"])
+    def test_events_and_errors_match_contract(self) -> None:
+        self.assertEqual({z["type"] for z in CONTRACT["events"]}, set(EVENT_PAYLOADS))
+        self.assertEqual({b["code"] for b in CONTRACT["errors"]}, set(ERRORS))
+        for error in CONTRACT["errors"]:
+            self.assertTrue(error["message"].strip(), error["code"])
 
     @staticmethod
-    def _enum(nazwa: str) -> list[dict]:
-        return next(e["values"] for e in KONTRAKT["enums"] if e["name"] == nazwa)
+    def _enum(name: str) -> list[dict]:
+        return next(e["values"] for e in CONTRACT["enums"] if e["name"] == name)
 
 
 if __name__ == "__main__":

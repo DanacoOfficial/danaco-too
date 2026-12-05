@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-package pl.danaco.too.asystent
+package pl.danaco.too.assistant
 
 import android.content.Context
 import android.content.Intent
@@ -66,51 +66,51 @@ import pl.danaco.too.MainActivity
 import pl.danaco.too.R
 import pl.danaco.too.core.Role
 import pl.danaco.too.core.TooSession
-import pl.danaco.too.tekst.Teksty
+import pl.danaco.too.text.Texts
 import pl.danaco.too.ui.theme.LocalTooColors
 import pl.danaco.too.ui.theme.TooTheme
 import pl.danaco.too.ui.theme.TooTokens
 
 /** Zgoda „Wyświetlanie nad innymi aplikacjami” (SYSTEM_ALERT_WINDOW). */
-object ZgodaNakladki {
+object OverlayConsent {
     fun jest(context: Context): Boolean = Settings.canDrawOverlays(context)
 
-    fun intencja(context: Context): Intent =
+    fun intent(context: Context): Intent =
         Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }
 
 /** Geometria uchwytu: położenie w pionie z procentu ustawień (testowana jednostkowo). */
-object UkladNakladki {
-    const val UCHWYT_SZER_DP = 18
-    const val UCHWYT_WYS_DP = 96
+object LayoutOverlay {
+    const val HANDLE_WIDTH_DP = 18
+    const val HANDLE_HEIGHT_DP = 96
 
     /** Odległość górnej krawędzi uchwytu od góry ekranu w pikselach. */
-    fun y(procent: Int, wysokoscEkranu: Int, wysokoscUchwytu: Int): Int =
-        ((wysokoscEkranu - wysokoscUchwytu).coerceAtLeast(0) * procent.coerceIn(0, 100) / 100.0).roundToInt()
+    fun y(percent: Int, screenHeight: Int, handleHeight: Int): Int =
+        ((screenHeight - handleHeight).coerceAtLeast(0) * percent.coerceIn(0, 100) / 100.0).roundToInt()
 
     /** Czy przeciągnięcie o [dx] (dodatnie w prawo) wysuwa panel z krawędzi [strona]. */
-    fun wysuwa(strona: Strona, dx: Float, progPx: Float): Boolean =
-        if (strona == Strona.PRAWA) dx <= -progPx else dx >= progPx
+    fun slidesOut(page: Page, dx: Float, progPx: Float): Boolean =
+        if (page == Page.RIGHT) dx <= -progPx else dx >= progPx
 
     /** Czy przeciągnięcie chowa panel z powrotem do krawędzi. */
-    fun chowa(strona: Strona, dx: Float, progPx: Float): Boolean = wysuwa(strona, -dx, progPx)
+    fun hides(page: Page, dx: Float, progPx: Float): Boolean = slidesOut(page, -dx, progPx)
 }
 
 /** Właściciel cyklu życia dla ComposeView w oknie nakładki (poza aktywnością). */
-private class WlascicielNakladki : LifecycleOwner, SavedStateRegistryOwner {
-    private val rejestr = LifecycleRegistry(this)
-    private val stan = SavedStateRegistryController.create(this)
-    override val lifecycle: Lifecycle get() = rejestr
-    override val savedStateRegistry: SavedStateRegistry get() = stan.savedStateRegistry
+private class OwnerOverlay : LifecycleOwner, SavedStateRegistryOwner {
+    private val registry = LifecycleRegistry(this)
+    private val state = SavedStateRegistryController.create(this)
+    override val lifecycle: Lifecycle get() = registry
+    override val savedStateRegistry: SavedStateRegistry get() = state.savedStateRegistry
 
-    fun wznow() {
-        stan.performRestore(null)
-        rejestr.currentState = Lifecycle.State.RESUMED
+    fun resume() {
+        state.performRestore(null)
+        registry.currentState = Lifecycle.State.RESUMED
     }
 
-    fun zniszcz() {
-        rejestr.currentState = Lifecycle.State.DESTROYED
+    fun destroy() {
+        registry.currentState = Lifecycle.State.DESTROYED
     }
 }
 
@@ -120,31 +120,31 @@ private class WlascicielNakladki : LifecycleOwner, SavedStateRegistryOwner {
  * i ostatnimi wiadomościami; przeciągnięcie do krawędzi, „Zwiń” albo dotknięcie poza panelem go chowa.
  * Gospodarzem jest usługa pierwszoplanowa [pl.danaco.too.service.CoreConnectionService].
  */
-class NakladkaKrawedzi(
+class OverlayEdge(
     private val context: Context,
     private val session: TooSession,
-    private val magazyn: MagazynAsystenta,
+    private val store: AssistantStore,
 ) {
     private val wm = context.getSystemService(WindowManager::class.java)
-    private var widok: ComposeView? = null
-    private var wlasciciel: WlascicielNakladki? = null
-    private var rozwiniety by mutableStateOf(false)
+    private var view: ComposeView? = null
+    private var owner: OwnerOverlay? = null
+    private var expanded by mutableStateOf(false)
 
-    val pokazana: Boolean get() = widok != null
+    val shown: Boolean get() = view != null
 
     /** Pokazuje albo chowa nakładkę według ustawień i zgody systemu. */
-    fun odswiez() {
-        val u = magazyn.stan.value
-        if (u.nakladka && ZgodaNakladki.jest(context)) {
-            if (widok == null) pokaz() else widok?.let { wm.updateViewLayout(it, parametry(u)) }
+    fun refresh() {
+        val u = store.state.value
+        if (u.overlay && OverlayConsent.jest(context)) {
+            if (view == null) show() else view?.let { wm.updateViewLayout(it, params(u)) }
         } else {
-            schowaj()
+            hide()
         }
     }
 
-    private fun parametry(u: Asystent): WindowManager.LayoutParams {
-        val gestosc = context.resources.displayMetrics.density
-        val wysokoscEkranu = context.resources.displayMetrics.heightPixels
+    private fun params(u: Assistant): WindowManager.LayoutParams {
+        val density = context.resources.displayMetrics.density
+        val screenHeight = context.resources.displayMetrics.heightPixels
         return WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -154,35 +154,35 @@ class NakladkaKrawedzi(
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.TOP or if (u.strona == Strona.PRAWA) Gravity.END else Gravity.START
+            gravity = Gravity.TOP or if (u.page == Page.RIGHT) Gravity.END else Gravity.START
             x = 0
-            y = UkladNakladki.y(u.polozenie, wysokoscEkranu, (UkladNakladki.UCHWYT_WYS_DP * gestosc).roundToInt())
+            y = LayoutOverlay.y(u.location, screenHeight, (LayoutOverlay.HANDLE_HEIGHT_DP * density).roundToInt())
             title = "Danaco Too — nakładka krawędzi"
         }
     }
 
-    private fun pokaz() {
-        val w = WlascicielNakladki().also { it.wznow() }
+    private fun show() {
+        val w = OwnerOverlay().also { it.resume() }
         val v = ComposeView(context).apply {
             setViewTreeLifecycleOwner(w)
             setViewTreeSavedStateRegistryOwner(w)
             setOnTouchListener { _, e ->
-                if (e.action == MotionEvent.ACTION_OUTSIDE && rozwiniety) rozwiniety = false
+                if (e.action == MotionEvent.ACTION_OUTSIDE && expanded) expanded = false
                 false
             }
             setContent {
                 TooTheme {
-                    TrescNakladki(
+                    ContentOverlay(
                         session = session,
-                        magazyn = magazyn,
-                        rozwiniety = rozwiniety,
-                        onRozwin = { rozwiniety = it },
-                        onRozmowa = {
-                            rozwiniety = false
-                            context.startActivity(AsystentActivity.intencja(context, ZRODLO_NAKLADKA))
+                        store = store,
+                        expanded = expanded,
+                        onExpand = { expanded = it },
+                        onConversation = {
+                            expanded = false
+                            context.startActivity(AssistantActivity.intent(context, SOURCE_OVERLAY))
                         },
-                        onOtworz = {
-                            rozwiniety = false
+                        onOpen = {
+                            expanded = false
                             context.startActivity(
                                 Intent(context, MainActivity::class.java)
                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -193,78 +193,78 @@ class NakladkaKrawedzi(
                 }
             }
         }
-        runCatching { wm.addView(v, parametry(magazyn.stan.value)) }
-            .onSuccess { widok = v; wlasciciel = w }
-            .onFailure { w.zniszcz() }
+        runCatching { wm.addView(v, params(store.state.value)) }
+            .onSuccess { view = v; owner = w }
+            .onFailure { w.destroy() }
     }
 
-    fun schowaj() {
-        widok?.let { v -> runCatching { wm.removeView(v) } }
-        wlasciciel?.zniszcz()
-        widok = null
-        wlasciciel = null
-        rozwiniety = false
+    fun hide() {
+        view?.let { v -> runCatching { wm.removeView(v) } }
+        owner?.destroy()
+        view = null
+        owner = null
+        expanded = false
     }
 
     companion object {
-        const val ZRODLO_NAKLADKA = "nakladka-krawedzi"
+        const val SOURCE_OVERLAY = "nakladka-krawedzi"
     }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun TrescNakladki(
+private fun ContentOverlay(
     session: TooSession,
-    magazyn: MagazynAsystenta,
-    rozwiniety: Boolean,
-    onRozwin: (Boolean) -> Unit,
-    onRozmowa: () -> Unit,
-    onOtworz: () -> Unit,
+    store: AssistantStore,
+    expanded: Boolean,
+    onExpand: (Boolean) -> Unit,
+    onConversation: () -> Unit,
+    onOpen: () -> Unit,
 ) {
     val c = LocalTooColors.current
-    val u by magazyn.stan.collectAsStateWithLifecycle()
-    val prawa = u.strona == Strona.PRAWA
+    val u by store.state.collectAsStateWithLifecycle()
+    val right = u.page == Page.RIGHT
     val prog = 24.dp
     Box(Modifier.semantics { testTagsAsResourceId = true }) {
-        if (!rozwiniety) {
-            val ksztalt = if (prawa) RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp) else RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp)
-            val opis = Teksty.t("nakladka.uchwyt")
+        if (!expanded) {
+            val shape = if (right) RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp) else RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp)
+            val description = Texts.t("nakladka.uchwyt")
             Box(
                 Modifier
-                    .size(width = UkladNakladki.UCHWYT_SZER_DP.dp, height = UkladNakladki.UCHWYT_WYS_DP.dp)
+                    .size(width = LayoutOverlay.HANDLE_WIDTH_DP.dp, height = LayoutOverlay.HANDLE_HEIGHT_DP.dp)
                     // Uchwyt leży w strefie systemowego gestu „wstecz” — bez wykluczenia przeciągnięcie cofałoby ekran.
                     .systemGestureExclusion()
-                    .alpha(u.widocznosc / 100f)
-                    .background(Brush.verticalGradient(TooTokens.zorza), ksztalt)
-                    .pointerInput(u.strona) {
+                    .alpha(u.visibility / 100f)
+                    .background(Brush.verticalGradient(TooTokens.aurora), shape)
+                    .pointerInput(u.page) {
                         var dx = 0f
                         detectHorizontalDragGestures(
                             onDragStart = { dx = 0f },
                             onHorizontalDrag = { _, d ->
                                 dx += d
-                                if (UkladNakladki.wysuwa(u.strona, dx, prog.toPx())) onRozwin(true)
+                                if (LayoutOverlay.slidesOut(u.page, dx, prog.toPx())) onExpand(true)
                             },
                         )
                     }
-                    .clickable { onRozwin(true) }
-                    .semantics { contentDescription = opis }
+                    .clickable { onExpand(true) }
+                    .semantics { contentDescription = description }
                     .testTag("nakladka_uchwyt"),
             )
         } else {
-            val rozmowa by session.conversation.collectAsStateWithLifecycle()
-            val ostatnie = rozmowa.bubbles.filter { it.text.isNotBlank() }.takeLast(4)
+            val conversation by session.conversation.collectAsStateWithLifecycle()
+            val latest = conversation.bubbles.filter { it.text.isNotBlank() }.takeLast(4)
             Column(
                 Modifier
                     .width(300.dp)
-                    .background(c.powierzchnia, RoundedCornerShape(TooTokens.Radius.xl))
-                    .border(1.dp, c.linia, RoundedCornerShape(TooTokens.Radius.xl))
-                    .pointerInput(u.strona) {
+                    .background(c.surface, RoundedCornerShape(TooTokens.Radius.xl))
+                    .border(1.dp, c.line, RoundedCornerShape(TooTokens.Radius.xl))
+                    .pointerInput(u.page) {
                         var dx = 0f
                         detectHorizontalDragGestures(
                             onDragStart = { dx = 0f },
                             onHorizontalDrag = { _, d ->
                                 dx += d
-                                if (UkladNakladki.chowa(u.strona, dx, prog.toPx() * 2)) onRozwin(false)
+                                if (LayoutOverlay.hides(u.page, dx, prog.toPx() * 2)) onExpand(false)
                             },
                         )
                     }
@@ -273,38 +273,38 @@ private fun TrescNakladki(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(26.dp).background(Brush.linearGradient(TooTokens.zorza), CircleShape), contentAlignment = Alignment.Center) {
-                        Text("T", color = c.naAkcencie, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Box(Modifier.size(26.dp).background(Brush.linearGradient(TooTokens.aurora), CircleShape), contentAlignment = Alignment.Center) {
+                        Text("T", color = c.onAccent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(Teksty.t("asystent.tytul"), color = c.tekst, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { onRozwin(false) }, modifier = Modifier.testTag("nakladka_zwin")) { Text(Teksty.t("nakladka.zwin"), color = c.tekst2, fontSize = 12.sp) }
+                    Text(Texts.t("asystent.tytul"), color = c.text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { onExpand(false) }, modifier = Modifier.testTag("nakladka_zwin")) { Text(Texts.t("nakladka.zwin"), color = c.tekst2, fontSize = 12.sp) }
                 }
-                Button(onClick = onRozmowa, modifier = Modifier.fillMaxWidth().testTag("nakladka_rozmowa")) {
+                Button(onClick = onConversation, modifier = Modifier.fillMaxWidth().testTag("nakladka_rozmowa")) {
                     Icon(painterResource(R.drawable.ic_mic), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(Teksty.t("nakladka.rozmowa"))
+                    Text(Texts.t("nakladka.rozmowa"))
                 }
-                Text(Teksty.t("nakladka.ostatnie").uppercase(), color = c.tekst3, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                if (ostatnie.isEmpty()) {
-                    Text(Teksty.t("nakladka.brak"), color = c.tekst3, fontSize = 12.sp)
+                Text(Texts.t("nakladka.ostatnie").uppercase(), color = c.tekst3, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                if (latest.isEmpty()) {
+                    Text(Texts.t("nakladka.brak"), color = c.tekst3, fontSize = 12.sp)
                 }
-                ostatnie.forEach { b ->
-                    val uz = b.role == Role.User
+                latest.forEach { b ->
+                    val user = b.role == Role.User
                     Text(
                         b.text,
-                        color = if (uz) c.naBankaUz else c.tekst,
+                        color = if (user) c.onUserBubble else c.text,
                         fontSize = 13.sp,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(if (uz) c.bankaUz else c.powierzchnia2, RoundedCornerShape(TooTokens.Radius.md))
+                            .background(if (user) c.userBubble else c.powierzchnia2, RoundedCornerShape(TooTokens.Radius.md))
                             .padding(horizontal = 10.dp, vertical = 6.dp)
-                            .testTag(if (uz) "nakladka_wiadomosc_uzytkownika" else "nakladka_wiadomosc_too"),
+                            .testTag(if (user) "nakladka_wiadomosc_uzytkownika" else "nakladka_wiadomosc_too"),
                     )
                 }
-                TextButton(onClick = onOtworz, modifier = Modifier.testTag("nakladka_otworz")) { Text(Teksty.t("nakladka.otworz"), color = c.akcent) }
+                TextButton(onClick = onOpen, modifier = Modifier.testTag("nakladka_otworz")) { Text(Texts.t("nakladka.otworz"), color = c.accent) }
             }
         }
     }

@@ -7,52 +7,52 @@ import unittest
 import uuid
 
 try:
-    from danaco_too.config import wczytaj_konfiguracje
+    from danaco_too.config import load_config
     from danaco_too.conversation import ConversationService
     from danaco_too.hub import EventHub
     from danaco_too.modelgate import ModelEvent
-    from danaco_too.tools import WykonawcaNarzedzi
+    from danaco_too.tools import ToolExecutor
 
-    BRAK = None
-except ImportError as blad:
-    BRAK = blad
+    MISSING = None
+except ImportError as error:
+    MISSING = error
 
-ROZMOWA = str(uuid.uuid4())
-URZADZENIE = str(uuid.uuid4())
+CONVERSATION = str(uuid.uuid4())
+DEVICE = str(uuid.uuid4())
 
 
-class PulaAtrapa:
+class PoolStub:
     async def fetchrow(self, sql, *p):
         if "INSERT INTO messages" in sql:
             return {"id": uuid.uuid4()}
-        return {"id": p[0] if p else ROZMOWA, "model_session_id": None}
+        return {"id": p[0] if p else CONVERSATION, "model_session_id": None}
 
     async def execute(self, sql, *p):
         return "OK"
 
 
-class AudytAtrapa:
+class AuditStub:
     def __init__(self):
-        self.wpisy = []
+        self.entries = []
 
     async def record(self, *a, **k):
-        self.wpisy.append((a, k))
+        self.entries.append((a, k))
 
 
-class BramaNarzedziowa:
+class ToolGate:
     """Pierwszy przebieg: model wywołuje narzędzie. Drugi przebieg (po wyniku narzędzia): odpowiada tekstem."""
 
     def __init__(self):
-        self.przebiegi = 0
-        self.prompty = []
+        self.passes = 0
+        self.prompts = []
         self.owner_flags = []
 
     async def run(self, *, conversation_id, prompt, resume_session, owner_initiated=False):
-        self.przebiegi += 1
-        self.prompty.append(prompt)
+        self.passes += 1
+        self.prompts.append(prompt)
         self.owner_flags.append(owner_initiated)
         yield ModelEvent("init", data={"tools": ["memory.search"] if owner_initiated else []})
-        if self.przebiegi == 1:
+        if self.passes == 1:
             yield ModelEvent("tool_use", data={"id": "t1", "name": "memory.search", "input": {"query": "notatki"}})
             yield ModelEvent("result", data={"session_id": "s1"})
         else:
@@ -60,42 +60,42 @@ class BramaNarzedziowa:
             yield ModelEvent("result", data={"session_id": "s1"})
 
 
-@unittest.skipIf(BRAK is not None, f"brak zależności: {BRAK}")
-class TestPetlaNarzedzi(unittest.IsolatedAsyncioTestCase):
-    async def test_model_wywoluje_narzedzie_a_rdzen_je_wykonuje_i_zwraca_wynik(self) -> None:
-        wykonane = []
+@unittest.skipIf(MISSING is not None, f"brak zależności: {MISSING}")
+class TestLoopTools(unittest.IsolatedAsyncioTestCase):
+    async def test_model_calls_tool_and_core_executes_it_and_returns_result(self) -> None:
+        executed = []
 
         async def handler(args, actor, cid):
-            wykonane.append((args, actor))
+            executed.append((args, actor))
             return {"items": [{"text": "notatka 1"}]}
 
         hub = EventHub()
         start = hub.last_seq
-        narzedzia = WykonawcaNarzedzi({"memory.search": handler})
-        uslugi = ConversationService(PulaAtrapa(), wczytaj_konfiguracje({}), hub, AudytAtrapa(),
-                                     BramaNarzedziowa(), narzedzia)  # fmt: skip
-        await uslugi._wykonaj_ture(ROZMOWA, "znajdź notatki", "c1", URZADZENIE)
+        tools = ToolExecutor({"memory.search": handler})
+        services = ConversationService(PoolStub(), load_config({}), hub, AuditStub(),
+                                     ToolGate(), tools)  # fmt: skip
+        await services._execute_turn(CONVERSATION, "znajdź notatki", "c1", DEVICE)
 
-        brama = uslugi.brama
-        self.assertEqual(brama.przebiegi, 2)  # model wywołał narzędzie, dostał wynik, odpowiedział
-        self.assertTrue(all(brama.owner_flags))  # tura właściciela
-        self.assertEqual(len(wykonane), 1)
-        self.assertEqual(wykonane[0][0], {"query": "notatki"})
-        self.assertEqual(wykonane[0][1], f"device:{URZADZENIE}")
+        gate = services.gate
+        self.assertEqual(gate.passes, 2)  # model wywołał narzędzie, dostał wynik, odpowiedział
+        self.assertTrue(all(gate.owner_flags))  # tura właściciela
+        self.assertEqual(len(executed), 1)
+        self.assertEqual(executed[0][0], {"query": "notatki"})
+        self.assertEqual(executed[0][1], f"device:{DEVICE}")
         # wynik narzędzia trafił do modelu w drugim promptcie
-        self.assertIn("notatka 1", brama.prompty[1])
+        self.assertIn("notatka 1", gate.prompts[1])
         # użytkownik dostał tekst odpowiedzi i zakończenie tury
-        zdarzenia = hub.replay_since(start)
-        tekst = "".join(e["payload"]["text"] for e in zdarzenia if e["type"] == "chat.chunk")
-        self.assertEqual(tekst, "Znalazłem notatki.")
-        konce = [e for e in zdarzenia if e["type"] == "chat.end"]
-        self.assertEqual(konce[-1]["payload"]["reason"], "complete")
+        events = hub.replay_since(start)
+        text = "".join(e["payload"]["text"] for e in events if e["type"] == "chat.chunk")
+        self.assertEqual(text, "Znalazłem notatki.")
+        ends = [e for e in events if e["type"] == "chat.end"]
+        self.assertEqual(ends[-1]["payload"]["reason"], "complete")
 
-    async def test_bez_wykonawcy_narzedzi_tura_nie_petli(self) -> None:
+    async def test_without_tool_executor_turn_does_not_loop(self) -> None:
         hub = EventHub()
-        uslugi = ConversationService(PulaAtrapa(), wczytaj_konfiguracje({}), hub, AudytAtrapa(), BramaNarzedziowa())
-        await uslugi._wykonaj_ture(ROZMOWA, "x", "c1", URZADZENIE)
-        self.assertEqual(uslugi.brama.przebiegi, 1)  # tool_use zignorowane, bo brak wykonawcy
+        services = ConversationService(PoolStub(), load_config({}), hub, AuditStub(), ToolGate())
+        await services._execute_turn(CONVERSATION, "x", "c1", DEVICE)
+        self.assertEqual(services.gate.passes, 1)  # tool_use zignorowane, bo brak wykonawcy
 
 
 if __name__ == "__main__":

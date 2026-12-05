@@ -24,17 +24,17 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from . import auth, policy
-from . import decisions as modul_decyzji
-from .agents import PARAMETRY_ZESPOLU, AgentAdapter
-from .body_limit import LIMIT_CIALA_B, komunikat_limitu
-from .conversation import opis_rozmowy, opis_wiadomosci
+from . import decisions as decisions_module
+from .agents import TEAM_PARAMS, AgentAdapter
+from .body_limit import LIMIT_BODY_B, limit_message
+from .conversation import conversation_description, message_description
 from .db import iso
-from .devices import opis_urzadzenia
+from .devices import device_description
 from .errors import ApiError
-from .memory import opis_wpisu
+from .memory import entry_description
 from .models import Device
-from .orders import wczytaj_zlecenia
-from .queue import opis_zadania
+from .orders import load_orders
+from .queue import task_description
 from .schemas import (
     AgentMessageIn,
     AgentStartIn,
@@ -47,422 +47,422 @@ from .schemas import (
     MemoryUpdateIn,
     MemoryWriteIn,
     SendMessageIn,
-    parsuj,
+    parse,
 )
 from .services import Services
 
-dziennik = logging.getLogger("danaco_too.api")
+log = logging.getLogger("danaco_too.api")
 
-LIMIT_AGENTOW_NA_SESJE = 8
+AGENT_LIMIT_PER_SESSION = 8
 
 
 @dataclass
-class Wynik:
-    dane: Any  # słownik albo funkcja (id wpisu audytu) → słownik
+class Result:
+    data: Any  # słownik albo funkcja (id wpisu audytu) → słownik
     status: int = 200
     params: Any = None
     conversation_id: str | None = None
     undo: bool = False
-    akcja_audytu: str | None = None
+    audit_action: str | None = None
 
 
-def uslugi(request: Any) -> Services:
-    uslugi_ = getattr(request.app.state, "services", None)
-    if uslugi_ is None:
+def services(request: Any) -> Services:
+    services_ = getattr(request.app.state, "services", None)
+    if services_ is None:
         raise ApiError("E_DATABASE_UNAVAILABLE")
-    return uslugi_
+    return services_
 
 
-async def cialo_json(request: Request) -> Any:
+async def body_json(request: Request) -> Any:
     """Ciało żądania jako JSON; czytane strumieniowo z licznikiem (limit pilnuje też middleware `limit_ciala`)."""
     if hasattr(request, "_body"):  # już przeczytane (np. przez uwierzytelnienie), a limit sprawdziło middleware
-        surowe = request._body
-        if len(surowe) > LIMIT_CIALA_B:
-            raise ApiError("E_BAD_REQUEST", komunikat_limitu(LIMIT_CIALA_B))
+        raw = request._body
+        if len(raw) > LIMIT_BODY_B:
+            raise ApiError("E_BAD_REQUEST", limit_message(LIMIT_BODY_B))
     else:
-        kawalki: list[bytes] = []
-        odczytano = 0
-        async for kawalek in request.stream():
-            odczytano += len(kawalek)
-            if odczytano > LIMIT_CIALA_B:
-                raise ApiError("E_BAD_REQUEST", komunikat_limitu(LIMIT_CIALA_B))
-            kawalki.append(kawalek)
-        surowe = b"".join(kawalki)
-        request._body = surowe  # jak Request.body(): kolejne odczyty (podpis żądania) dostają to samo ciało
+        chunks: list[bytes] = []
+        read_at = 0
+        async for chunk in request.stream():
+            read_at += len(chunk)
+            if read_at > LIMIT_BODY_B:
+                raise ApiError("E_BAD_REQUEST", limit_message(LIMIT_BODY_B))
+            chunks.append(chunk)
+        raw = b"".join(chunks)
+        request._body = raw  # jak Request.body(): kolejne odczyty (podpis żądania) dostają to samo ciało
     try:
-        return json.loads(surowe or b"{}")
-    except ValueError as blad:
-        raise ApiError("E_BAD_REQUEST", "Ciało żądania nie jest poprawnym JSON.") from blad
+        return json.loads(raw or b"{}")
+    except ValueError as error:
+        raise ApiError("E_BAD_REQUEST", "Ciało żądania nie jest poprawnym JSON.") from error
 
 
-def _int_z_zapytania(request: Request, nazwa: str, domyslnie: int) -> int:
-    surowa = request.query_params.get(nazwa)
-    if surowa is None:
-        return domyslnie
+def _int_from_query(request: Request, name: str, default: int) -> int:
+    raw = request.query_params.get(name)
+    if raw is None:
+        return default
     try:
-        return int(surowa)
-    except ValueError as blad:
-        raise ApiError("E_BAD_REQUEST", f"Parametr {nazwa} musi być liczbą całkowitą.") from blad
+        return int(raw)
+    except ValueError as error:
+        raise ApiError("E_BAD_REQUEST", f"Parametr {name} musi być liczbą całkowitą.") from error
 
 
-Obsluga = Callable[[Request, Services, Device], Awaitable[Wynik]]
+Handling = Callable[[Request, Services, Device], Awaitable[Result]]
 
 
-def trasa(akcja: str) -> Callable[[Obsluga], Callable[[Request], Awaitable[Response]]]:
+def route(action: str) -> Callable[[Handling], Callable[[Request], Awaitable[Response]]]:
     """Dekorator: uwierzytelnienie podpisem, kontrola zasad, audyt (także odmów i błędów)."""
 
-    def dekorator(funkcja: Obsluga) -> Callable[[Request], Awaitable[Response]]:
+    def decorator(fn: Handling) -> Callable[[Request], Awaitable[Response]]:
         async def endpoint(request: Request) -> Response:
-            s = uslugi(request)
+            s = services(request)
             try:
-                urzadzenie = await s.devices.authenticate(request)
-            except ApiError as blad:
-                await _audyt_bledu_uwierzytelnienia(s, blad)
+                device = await s.devices.authenticate(request)
+            except ApiError as error:
+                await _audit_authentication_error(s, error)
                 raise
-            actor = f"device:{urzadzenie.id}"
+            actor = f"device:{device.id}"
             try:
-                poziom = policy.autoryzuj(urzadzenie, akcja)
-            except ApiError as blad:
-                await s.audit.record(actor, akcja, "read", f"denied:{blad.code}")
+                level = policy.authorize(device, action)
+            except ApiError as error:
+                await s.audit.record(actor, action, "read", f"denied:{error.code}")
                 raise
             try:
-                if poziom == "critical":
-                    await _wymagaj_potwierdzenia_krytycznego(request, s, urzadzenie, akcja)
-                wynik = await funkcja(request, s, urzadzenie)
-            except ApiError as blad:
-                await s.audit.record(actor, akcja, poziom, f"error:{blad.code}", params=blad.details or None)
+                if level == "critical":
+                    await _require_critical_confirmation(request, s, device, action)
+                result = await fn(request, s, device)
+            except ApiError as error:
+                await s.audit.record(actor, action, level, f"error:{error.code}", params=error.details or None)
                 raise
-            akcja_audytu = wynik.akcja_audytu or akcja
-            id_audytu, _ = await s.audit.record(
-                actor, akcja_audytu, policy.poziom_dzialania(akcja_audytu), "ok", params=wynik.params,
-                conversation_id=wynik.conversation_id, with_undo=wynik.undo,
+            audit_action = result.audit_action or action
+            audit_id, _ = await s.audit.record(
+                actor, audit_action, policy.action_level(audit_action), "ok", params=result.params,
+                conversation_id=result.conversation_id, with_undo=result.undo,
             )  # fmt: skip
-            dane = wynik.dane(id_audytu) if callable(wynik.dane) else wynik.dane
-            return JSONResponse(dane, status_code=wynik.status)
+            data = result.data(audit_id) if callable(result.data) else result.data
+            return JSONResponse(data, status_code=result.status)
 
-        endpoint.__name__ = f"trasa_{akcja.replace('.', '_')}"
+        endpoint.__name__ = f"trasa_{action.replace('.', '_')}"
         return endpoint
 
-    return dekorator
+    return decorator
 
 
-async def _wymagaj_potwierdzenia_krytycznego(request: Request, s: Services, device: Device, akcja: str) -> None:
+async def _require_critical_confirmation(request: Request, s: Services, device: Device, action: str) -> None:
     """Działanie krytyczne: pole `confirmation` w ciele JSON podpisane kluczem urządzenia (policy.wymagaj_potwierdzenia)."""
-    cialo = await cialo_json(request)
-    if not isinstance(cialo, dict):
+    body = await body_json(request)
+    if not isinstance(body, dict):
         raise ApiError("E_BAD_REQUEST", "Ciało żądania musi być obiektem JSON.")
-    policy.wymagaj_potwierdzenia(device, akcja, cialo, s.config.credential_confirmation_window_s)
+    policy.require_confirmation(device, action, body, s.config.credential_confirmation_window_s)
 
 
-async def _audyt_bledu_uwierzytelnienia(s: Services, blad: ApiError) -> None:
+async def _audit_authentication_error(s: Services, error: ApiError) -> None:
     """Nieudane uwierzytelnienie: wpis `auth.failed` ograniczony do jednego na sekundę (bez adresu i nagłówków).
 
     Pominięte w tym czasie błędy trafiają do licznika zbiorczego (`suppressed`) następnego wpisu.
     """
-    teraz = time.monotonic()
-    if teraz - s.ostatni_blad_uwierzytelnienia >= 1.0:
-        s.ostatni_blad_uwierzytelnienia = teraz
-        pominiete, s.devices.pominiete_bledy_uwierzytelnienia = s.devices.pominiete_bledy_uwierzytelnienia, 0
-        await s.audit.record("anonymous", "auth.failed", "read", blad.code, plane="system",
-                             params={"suppressed": pominiete} if pominiete else None)  # fmt: skip
+    now = time.monotonic()
+    if now - s.last_authentication_error >= 1.0:
+        s.last_authentication_error = now
+        skipped, s.devices.skipped_authentication_errors = s.devices.skipped_authentication_errors, 0
+        await s.audit.record("anonymous", "auth.failed", "read", error.code, plane="system",
+                             params={"suppressed": skipped} if skipped else None)  # fmt: skip
     else:
-        s.devices.pominiete_bledy_uwierzytelnienia += 1
+        s.devices.skipped_authentication_errors += 1
 
 
-async def _audyt_bledu_rejestracji(s: Services, blad: ApiError, typ_urzadzenia: str) -> None:
+async def _audit_registration_error(s: Services, error: ApiError, kind_devices: str) -> None:
     """Nieudana rejestracja: wpis `device.register error:*` ograniczony do jednego na sekundę (jak `auth.failed`)."""
-    urzadzenia = s.devices
-    teraz = time.monotonic()
-    if teraz - urzadzenia.ostatni_blad_rejestracji >= 1.0:
-        urzadzenia.ostatni_blad_rejestracji = teraz
-        pominiete, urzadzenia.pominiete_bledy_rejestracji = urzadzenia.pominiete_bledy_rejestracji, 0
-        params: dict[str, Any] = {"deviceType": typ_urzadzenia}
-        if pominiete:
-            params["suppressed"] = pominiete
-        await s.audit.record("anonymous", "device.register", "change", f"error:{blad.code}", plane="system", params=params)
+    devices = s.devices
+    now = time.monotonic()
+    if now - devices.last_registration_error >= 1.0:
+        devices.last_registration_error = now
+        skipped, devices.skipped_registration_errors = devices.skipped_registration_errors, 0
+        params: dict[str, Any] = {"deviceType": kind_devices}
+        if skipped:
+            params["suppressed"] = skipped
+        await s.audit.record("anonymous", "device.register", "change", f"error:{error.code}", plane="system", params=params)
     else:
-        urzadzenia.pominiete_bledy_rejestracji += 1
+        devices.skipped_registration_errors += 1
 
 
 # --- zdrowie jest w aplikacji; poniżej trasy z uwierzytelnieniem -------------------------------------------------
 
 
-async def rejestracja_urzadzenia(request: Request) -> Response:
+async def device_registration(request: Request) -> Response:
     """POST /api/devices/registration — kod jednorazowy + dowód posiadania klucza (podpis żądania)."""
-    s = uslugi(request)
-    dane = parsuj(DeviceRegistrationIn, await cialo_json(request))
-    auth.dekoduj_klucz_publiczny(dane.publicKey)  # zły format klucza = E_BAD_REQUEST, zanim sprawdzimy podpis
+    s = services(request)
+    data = parse(DeviceRegistrationIn, await body_json(request))
+    auth.decode_public_key(data.publicKey)  # zły format klucza = E_BAD_REQUEST, zanim sprawdzimy podpis
     try:
         # limit nieudanych kodów sprawdzany PRZED weryfikacją podpisu i zużyciem nonce: zablokowany klient nie zapisuje w bazie
-        if s.devices.limiter_kodow.zablokowany():
+        if s.devices.limiter_kodow.locked():
             raise ApiError("E_RATE_LIMITED")
-        await s.devices.authenticate_registration(request, dane.publicKey)
-        urzadzenie = await s.devices.register(
-            dane.pairingCode, dane.deviceName, dane.deviceType, dane.publicKey, dane.attestation
+        await s.devices.authenticate_registration(request, data.publicKey)
+        device = await s.devices.register(
+            data.pairingCode, data.deviceName, data.deviceType, data.publicKey, data.attestation
         )  # fmt: skip
-    except ApiError as blad:
-        await _audyt_bledu_rejestracji(s, blad, dane.deviceType)
+    except ApiError as error:
+        await _audit_registration_error(s, error, data.deviceType)
         raise
-    odpowiedz = {"deviceId": str(urzadzenie["id"]), "level": urzadzenie["level"], "contractVersion": CONTRACT_VERSION}
+    answer = {"deviceId": str(device["id"]), "level": device["level"], "contractVersion": CONTRACT_VERSION}
     await s.audit.record(
-        f"device:{urzadzenie['id']}", "device.register", "change", "ok",
-        params={"deviceType": dane.deviceType, "attestationChain": len(dane.attestation or [])},
+        f"device:{device['id']}", "device.register", "change", "ok",
+        params={"deviceType": data.deviceType, "attestationChain": len(data.attestation or [])},
     )  # fmt: skip
-    s.hub.publish("device.registered", "system", odpowiedz)
-    return JSONResponse(odpowiedz, status_code=201)
+    s.hub.publish("device.registered", "system", answer)
+    return JSONResponse(answer, status_code=201)
 
 
-@trasa("device.pair_start")
-async def parowanie(request: Request, s: Services, device: Device) -> Wynik:
-    kod, wygasa = await s.devices.create_pairing_code(f"device:{device.id}")
-    return Wynik({"code": kod, "expiresAt": iso(wygasa)}, 201)
+@route("device.pair_start")
+async def pairing(request: Request, s: Services, device: Device) -> Result:
+    code, expires = await s.devices.create_pairing_code(f"device:{device.id}")
+    return Result({"code": code, "expiresAt": iso(expires)}, 201)
 
 
-@trasa("device.list")
-async def lista_urzadzen(request: Request, s: Services, device: Device) -> Wynik:
-    return Wynik({"items": [opis_urzadzenia(w) for w in await s.devices.list()]})
+@route("device.list")
+async def device_list(request: Request, s: Services, device: Device) -> Result:
+    return Result({"items": [device_description(w) for w in await s.devices.list()]})
 
 
-@trasa("device.key_rotate")
-async def odswiez_klucz(request: Request, s: Services, device: Device) -> Wynik:
-    dane = parsuj(KeyRotationIn, await cialo_json(request))
-    wiersz = await s.devices.rotate_key(device, dane.newPublicKey, dane.proof)
-    odpowiedz = {"deviceId": str(wiersz["id"]), "level": wiersz["level"], "contractVersion": CONTRACT_VERSION}
-    return Wynik(odpowiedz)
+@route("device.key_rotate")
+async def refresh_key(request: Request, s: Services, device: Device) -> Result:
+    data = parse(KeyRotationIn, await body_json(request))
+    line = await s.devices.rotate_key(device, data.newPublicKey, data.proof)
+    answer = {"deviceId": str(line["id"]), "level": line["level"], "contractVersion": CONTRACT_VERSION}
+    return Result(answer)
 
 
-@trasa("device.revoke")
-async def odwolaj_urzadzenie(request: Request, s: Services, device: Device) -> Wynik:
-    cel = request.path_params["id"]
-    wiersz = await s.devices.revoke(cel, f"device:{device.id}")
-    return Wynik(opis_urzadzenia(wiersz), params={"deviceId": cel})
+@route("device.revoke")
+async def revoke_device(request: Request, s: Services, device: Device) -> Result:
+    target = request.path_params["id"]
+    line = await s.devices.revoke(target, f"device:{device.id}")
+    return Result(device_description(line), params={"deviceId": target})
 
 
-@trasa("device.result")
-async def wynik_dzialania(request: Request, s: Services, device: Device) -> Wynik:
+@route("device.result")
+async def action_result(request: Request, s: Services, device: Device) -> Result:
     # Odesłanie wyniku narzędzia urządzenia przez kanał SSE (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): klienci bez WebSocketu (rozszerzenie)
     # oddają wynik tą trasą. most.rozwiaz przyjmuje wynik tylko od urządzenia, do którego działanie wysłano
     # (device_id z uwierzytelnionego żądania), więc obce urządzenie nie podrobi cudzego actionId.
     if s.most is None:
         raise ApiError("E_INTEGRATION_UNAVAILABLE", "Most działań urządzeń nie jest podłączony.")
-    ladunek = await cialo_json(request)
-    if not isinstance(ladunek, dict) or not ladunek.get("actionId"):
+    payload = await body_json(request)
+    if not isinstance(payload, dict) or not payload.get("actionId"):
         raise ApiError("E_BAD_REQUEST", "device.result wymaga payload z actionId.")
-    s.most.rozwiaz(ladunek, device_id=device.id)
-    return Wynik({})
+    s.most.resolve(payload, device_id=device.id)
+    return Result({})
 
 
 # --- rozmowy ----------------------------------------------------------------------------------------------------
 
 
-@trasa("conversation.create")
-async def zaloz_rozmowe(request: Request, s: Services, device: Device) -> Wynik:
-    dane = parsuj(ConversationCreateIn, await cialo_json(request))
-    wiersz = await s.conversations.create(device.id, dane.title)
-    return Wynik(opis_rozmowy(wiersz), 201, conversation_id=str(wiersz["id"]))
+@route("conversation.create")
+async def create_conversation(request: Request, s: Services, device: Device) -> Result:
+    data = parse(ConversationCreateIn, await body_json(request))
+    line = await s.conversations.create(device.id, data.title)
+    return Result(conversation_description(line), 201, conversation_id=str(line["id"]))
 
 
-@trasa("conversation.list")
-async def lista_rozmow(request: Request, s: Services, device: Device) -> Wynik:
-    wiersze = await s.conversations.list(_int_z_zapytania(request, "limit", 50))
-    return Wynik({"items": [opis_rozmowy(w) for w in wiersze]})
+@route("conversation.list")
+async def conversation_list(request: Request, s: Services, device: Device) -> Result:
+    lines = await s.conversations.list(_int_from_query(request, "limit", 50))
+    return Result({"items": [conversation_description(w) for w in lines]})
 
 
-@trasa("conversation.history")
-async def historia_rozmowy(request: Request, s: Services, device: Device) -> Wynik:
-    id_rozmowy = request.path_params["id"]
-    wiersze, wiecej = await s.conversations.history(
-        id_rozmowy, _int_z_zapytania(request, "after", 0), _int_z_zapytania(request, "limit", 50)
+@route("conversation.history")
+async def conversation_history(request: Request, s: Services, device: Device) -> Result:
+    conversation_id = request.path_params["id"]
+    lines, more = await s.conversations.history(
+        conversation_id, _int_from_query(request, "after", 0), _int_from_query(request, "limit", 50)
     )
-    return Wynik(
-        {"conversationId": id_rozmowy, "items": [opis_wiadomosci(w) for w in wiersze], "hasMore": wiecej},
-        conversation_id=id_rozmowy,
+    return Result(
+        {"conversationId": conversation_id, "items": [message_description(w) for w in lines], "hasMore": more},
+        conversation_id=conversation_id,
     )  # fmt: skip
 
 
-async def przyjmij_wiadomosc(s: Services, device: Device, id_rozmowy: str, tekst: str, id_klienta: str | None) -> Wynik:
+async def accept_message(s: Services, device: Device, conversation_id: str, text: str, client_id: str | None) -> Result:
     """Wspólna ścieżka dla REST i WebSocket: zapis wiadomości i start tury modelu."""
-    wiersz, duplikat = await s.conversations.send(id_rozmowy, device.id, tekst, id_klienta)
-    return Wynik(
-        {"conversationId": id_rozmowy, "messageId": str(wiersz["id"]), "duplicate": duplikat}, 202,
-        params={"duplicate": duplikat, "length": len(tekst)}, conversation_id=id_rozmowy, akcja_audytu="chat.message",
+    line, duplicate = await s.conversations.send(conversation_id, device.id, text, client_id)
+    return Result(
+        {"conversationId": conversation_id, "messageId": str(line["id"]), "duplicate": duplicate}, 202,
+        params={"duplicate": duplicate, "length": len(text)}, conversation_id=conversation_id, audit_action="chat.message",
     )  # fmt: skip
 
 
-@trasa("chat.message")
-async def wyslij_wiadomosc(request: Request, s: Services, device: Device) -> Wynik:
-    dane = parsuj(SendMessageIn, await cialo_json(request))
-    return await przyjmij_wiadomosc(s, device, request.path_params["id"], dane.text, dane.clientId or str(uuid.uuid4()))
+@route("chat.message")
+async def send_message(request: Request, s: Services, device: Device) -> Result:
+    data = parse(SendMessageIn, await body_json(request))
+    return await accept_message(s, device, request.path_params["id"], data.text, data.clientId or str(uuid.uuid4()))
 
 
-@trasa("chat.message")
-async def polecenie_koperta(request: Request, s: Services, device: Device) -> Wynik:
+@route("chat.message")
+async def command_envelope(request: Request, s: Services, device: Device) -> Result:
     """POST /api/commands — zapas HTTP dla kanału WebSocket: koperta z kontraktu (klucz idempotencji = id)."""
-    surowa = await cialo_json(request)
+    raw = await body_json(request)
     try:
-        koperta = Envelope.from_dict(surowa)
-    except (ContractValidationError, ValueError) as blad:
-        raise ApiError("E_BAD_REQUEST", "Koperta niezgodna z kontraktem.") from blad
-    if koperta.type != "chat.message":
+        envelope = Envelope.from_dict(raw)
+    except (ContractValidationError, ValueError) as error:
+        raise ApiError("E_BAD_REQUEST", "Koperta niezgodna z kontraktem.") from error
+    if envelope.type != "chat.message":
         raise ApiError("E_BAD_REQUEST", "Nieobsługiwany typ polecenia (dostępne: chat.message).")
-    ladunek = parsuj(ChatUserMessageIn, koperta.payload)
-    return await przyjmij_wiadomosc(s, device, ladunek.conversationId, ladunek.text, koperta.id)
+    payload = parse(ChatUserMessageIn, envelope.payload)
+    return await accept_message(s, device, payload.conversationId, payload.text, envelope.id)
 
 
 # --- pamięć -----------------------------------------------------------------------------------------------------
 
 
-@trasa("memory.write")
-async def zapisz_pamiec(request: Request, s: Services, device: Device) -> Wynik:
-    dane = parsuj(MemoryWriteIn, await cialo_json(request))
-    wiersz = await s.memory.write(dane.kind, dane.text, dane.source, dane.confidence, dane.retentionClass)
-    return Wynik(opis_wpisu(wiersz), 201, params={"memoryId": str(wiersz["id"]), "kind": dane.kind})
+@route("memory.write")
+async def save_memory(request: Request, s: Services, device: Device) -> Result:
+    data = parse(MemoryWriteIn, await body_json(request))
+    line = await s.memory.write(data.kind, data.text, data.source, data.confidence, data.retentionClass)
+    return Result(entry_description(line), 201, params={"memoryId": str(line["id"]), "kind": data.kind})
 
 
-@trasa("memory.update")
-async def zmien_pamiec(request: Request, s: Services, device: Device) -> Wynik:
-    dane = parsuj(MemoryUpdateIn, await cialo_json(request))
-    wiersz = await s.memory.update(request.path_params["id"], dane.text, dane.confidence, dane.kind)
-    return Wynik(opis_wpisu(wiersz), params={"memoryId": str(wiersz["id"])})
+@route("memory.update")
+async def change_memory(request: Request, s: Services, device: Device) -> Result:
+    data = parse(MemoryUpdateIn, await body_json(request))
+    line = await s.memory.update(request.path_params["id"], data.text, data.confidence, data.kind)
+    return Result(entry_description(line), params={"memoryId": str(line["id"])})
 
 
-@trasa("memory.search")
-async def szukaj_pamieci(request: Request, s: Services, device: Device) -> Wynik:
-    zapytanie = request.query_params.get("q", "")
+@route("memory.search")
+async def search_memory(request: Request, s: Services, device: Device) -> Result:
+    query = request.query_params.get("q", "")
     prog = request.query_params.get("maxDistance")
     try:
         max_distance = float(prog) if prog is not None else None
-    except ValueError as blad:
-        raise ApiError("E_BAD_REQUEST", "Parametr maxDistance musi być liczbą.") from blad
-    wiersze, tryb = await s.memory.search(zapytanie, _int_z_zapytania(request, "limit", 10), max_distance)
-    return Wynik({"items": [opis_wpisu(w) for w in wiersze], "mode": tryb}, params={"hits": len(wiersze), "mode": tryb})
+    except ValueError as error:
+        raise ApiError("E_BAD_REQUEST", "Parametr maxDistance musi być liczbą.") from error
+    lines, mode = await s.memory.search(query, _int_from_query(request, "limit", 10), max_distance)
+    return Result({"items": [entry_description(w) for w in lines], "mode": mode}, params={"hits": len(lines), "mode": mode})
 
 
-@trasa("memory.delete")
-async def usun_pamiec(request: Request, s: Services, device: Device) -> Wynik:
-    twarde = request.query_params.get("hard") in {"1", "true"}
-    akcja = "memory.delete_hard" if twarde else "memory.delete"
-    if twarde:
-        policy.autoryzuj(device, akcja)
+@route("memory.delete")
+async def remove_memory(request: Request, s: Services, device: Device) -> Result:
+    hard = request.query_params.get("hard") in {"1", "true"}
+    action = "memory.delete_hard" if hard else "memory.delete"
+    if hard:
+        policy.authorize(device, action)
         # nieodwracalne usunięcie: confirmation w ciele DELETE, podpisane nad kanonicznym ciałem {"id": <id>, "hard": true}
-        cialo = await cialo_json(request)
-        if not isinstance(cialo, dict):
+        body = await body_json(request)
+        if not isinstance(body, dict):
             raise ApiError("E_BAD_REQUEST", "Ciało żądania musi być obiektem JSON.")
-        kanoniczne = {"id": request.path_params["id"], "hard": True, "confirmation": cialo.get("confirmation")}
-        policy.wymagaj_potwierdzenia(device, akcja, kanoniczne, s.config.credential_confirmation_window_s)
-    wiersz = await s.memory.delete(request.path_params["id"], hard=twarde)
-    identyfikator = str(wiersz["id"])
+        canonical = {"id": request.path_params["id"], "hard": True, "confirmation": body.get("confirmation")}
+        policy.require_confirmation(device, action, canonical, s.config.credential_confirmation_window_s)
+    line = await s.memory.delete(request.path_params["id"], hard=hard)
+    identifier = str(line["id"])
 
-    def dane(id_audytu: int) -> dict[str, Any]:
-        wynik: dict[str, Any] = {"id": identyfikator, "hard": twarde}
-        if not twarde:
-            wynik["undoAuditId"] = id_audytu
-        return wynik
+    def data(audit_id: int) -> dict[str, Any]:
+        result: dict[str, Any] = {"id": identifier, "hard": hard}
+        if not hard:
+            result["undoAuditId"] = audit_id
+        return result
 
-    return Wynik(dane, params={"memoryId": identyfikator, "hard": twarde}, undo=not twarde, akcja_audytu=akcja)
+    return Result(data, params={"memoryId": identifier, "hard": hard}, undo=not hard, audit_action=action)
 
 
 # --- kolejka ----------------------------------------------------------------------------------------------------
 
 
-@trasa("queue.list")
-async def lista_kolejki(request: Request, s: Services, device: Device) -> Wynik:
-    wiersze = await s.queue.list(request.query_params.get("status"), _int_z_zapytania(request, "limit", 50))
-    return Wynik({"items": [opis_zadania(w) for w in wiersze]})
+@route("queue.list")
+async def queue_list(request: Request, s: Services, device: Device) -> Result:
+    lines = await s.queue.list(request.query_params.get("status"), _int_from_query(request, "limit", 50))
+    return Result({"items": [task_description(w) for w in lines]})
 
 
 # Rodzaje zadań obsługiwane przez workera (obslugi_domyslne, obslugi_integracji, obslugi_wykonawcze, planista) i ich rodziny:
 # klient nie zleca ich przez POST /api/queue. Wyjątek: odświeżenia poczty i kalendarza (bez ładunku, bez skutków ubocznych).
-PREFIKSY_ZADAN_SYSTEMOWYCH = ("exec.", "mail.", "calendar.", "sms.", "phone.", "integrations.", "memory.", "retention.",
+SYSTEM_TASK_PREFIXES = ("exec.", "mail.", "calendar.", "sms.", "phone.", "integrations.", "memory.", "retention.",
                               "agents.", "credential.")  # fmt: skip
-RODZAJE_ZADAN_DOZWOLONE_Z_API = frozenset({"mail.sync", "calendar.sync"})
+TASK_KINDS_ALLOWED_FROM_API = frozenset({"mail.sync", "calendar.sync"})
 
 
-def rodzaj_zastrzezony(rodzaj: str) -> bool:
-    nazwa = rodzaj.strip().lower()
-    return nazwa.startswith(PREFIKSY_ZADAN_SYSTEMOWYCH) and nazwa not in RODZAJE_ZADAN_DOZWOLONE_Z_API
+def reserved_kind(kind: str) -> bool:
+    name = kind.strip().lower()
+    return name.startswith(SYSTEM_TASK_PREFIXES) and name not in TASK_KINDS_ALLOWED_FROM_API
 
 
-@trasa("queue.enqueue")
-async def dodaj_zadanie(request: Request, s: Services, device: Device) -> Wynik:
-    dane = parsuj(JobCreateIn, await cialo_json(request))
-    if rodzaj_zastrzezony(dane.kind):
+@route("queue.enqueue")
+async def add_task(request: Request, s: Services, device: Device) -> Result:
+    data = parse(JobCreateIn, await body_json(request))
+    if reserved_kind(data.kind):
         # rodzaje systemowe zakłada tylko rdzeń (integracje, planista); wpis audytu zawiera rodzaj, ale nie ładunek
-        raise ApiError("E_FORBIDDEN", "Ten rodzaj zadania nie może być zlecony przez API.", details={"kind": dane.kind[:80]})
-    wiersz = await s.queue.enqueue(
-        dane.kind, dane.payload, title=dane.title, delay_s=dane.delaySeconds, max_attempts=dane.maxAttempts,
-        requires_approval=dane.requiresApproval, created_by=f"device:{device.id}",
+        raise ApiError("E_FORBIDDEN", "Ten rodzaj zadania nie może być zlecony przez API.", details={"kind": data.kind[:80]})
+    line = await s.queue.enqueue(
+        data.kind, data.payload, title=data.title, delay_s=data.delaySeconds, max_attempts=data.maxAttempts,
+        requires_approval=data.requiresApproval, created_by=f"device:{device.id}",
     )  # fmt: skip
-    opis = opis_zadania(wiersz)
-    s.hub.publish("queue.changed", "system", {"jobId": opis["id"], "state": opis["state"]})
-    if opis["state"] == "pending_approval":
-        s.hub.publish("notify.created", "system", {"kind": "job", "title": dane.title or dane.kind, "refId": str(opis["id"])})
-    return Wynik(opis, 201, params={"jobId": opis["id"], "kind": dane.kind, "requiresApproval": dane.requiresApproval})
+    description = task_description(line)
+    s.hub.publish("queue.changed", "system", {"jobId": description["id"], "state": description["state"]})
+    if description["state"] == "pending_approval":
+        s.hub.publish("notify.created", "system", {"kind": "job", "title": data.title or data.kind, "refId": str(description["id"])})
+    return Result(description, 201, params={"jobId": description["id"], "kind": data.kind, "requiresApproval": data.requiresApproval})
 
 
-@trasa("queue.approve")
-async def zatwierdz_zadanie(request: Request, s: Services, device: Device) -> Wynik:
-    numer = _numer(request)
-    opis = opis_zadania(await s.queue.approve(numer, f"device:{device.id}"))
-    s.hub.publish("queue.changed", "system", {"jobId": numer, "state": opis["state"]})
-    return Wynik(opis, params={"jobId": numer})
+@route("queue.approve")
+async def approve_task(request: Request, s: Services, device: Device) -> Result:
+    number = _number(request)
+    description = task_description(await s.queue.approve(number, f"device:{device.id}"))
+    s.hub.publish("queue.changed", "system", {"jobId": number, "state": description["state"]})
+    return Result(description, params={"jobId": number})
 
 
-@trasa("queue.reject")
-async def odrzuc_zadanie(request: Request, s: Services, device: Device) -> Wynik:
-    numer = _numer(request)
-    opis = opis_zadania(await s.queue.reject(numer, f"device:{device.id}"))
-    s.hub.publish("queue.changed", "system", {"jobId": numer, "state": opis["state"]})
-    return Wynik(opis, params={"jobId": numer})
+@route("queue.reject")
+async def reject_task(request: Request, s: Services, device: Device) -> Result:
+    number = _number(request)
+    description = task_description(await s.queue.reject(number, f"device:{device.id}"))
+    s.hub.publish("queue.changed", "system", {"jobId": number, "state": description["state"]})
+    return Result(description, params={"jobId": number})
 
 
-def _numer(request: Request) -> int:
+def _number(request: Request) -> int:
     try:
         return int(request.path_params["id"])
-    except ValueError as blad:
-        raise ApiError("E_NOT_FOUND") from blad
+    except ValueError as error:
+        raise ApiError("E_NOT_FOUND") from error
 
 
 # --- decyzje i zlecenia -----------------------------------------------------------------------------------------
 
 
-@trasa("decisions.list")
-async def lista_decyzji(request: Request, s: Services, device: Device) -> Wynik:
-    stan = request.query_params.get("status")
-    if stan is not None and stan not in {"pending", "resolved", "withdrawn"}:
+@route("decisions.list")
+async def decision_list(request: Request, s: Services, device: Device) -> Result:
+    state = request.query_params.get("status")
+    if state is not None and state not in {"pending", "resolved", "withdrawn"}:
         raise ApiError("E_BAD_REQUEST", "Nieznany stan decyzji.")
-    wiersze = await modul_decyzji.lista(s.pool, stan)
-    return Wynik({"items": [modul_decyzji.opis_decyzji(w) for w in wiersze]})
+    lines = await decisions_module.items(s.pool, state)
+    return Result({"items": [decisions_module.decision_description(w) for w in lines]})
 
 
-@trasa("decisions.refresh")
-async def odswiez_decyzje(request: Request, s: Services, device: Device) -> Wynik:
-    wynik = await s.synchronizuj_decyzje()
-    wiersze = await modul_decyzji.lista(s.pool)
-    return Wynik(
-        {"items": [modul_decyzji.opis_decyzji(w) for w in wiersze]},
-        params={"files": wynik.plikow, "invalid": wynik.nieprawidlowych, "new": wynik.nowych},
+@route("decisions.refresh")
+async def refresh_decisions(request: Request, s: Services, device: Device) -> Result:
+    result = await s.sync_decisions()
+    lines = await decisions_module.items(s.pool)
+    return Result(
+        {"items": [decisions_module.decision_description(w) for w in lines]},
+        params={"files": result.files, "invalid": result.invalid, "new": result.new_ones},
     )  # fmt: skip
 
 
-@trasa("decisions.show")
-async def pokaz_w_sesji(request: Request, s: Services, device: Device) -> Wynik:
-    identyfikator = request.path_params["id"]
-    wiersz = await s.pool.fetchrow("UPDATE decisions SET shown_at = now() WHERE id = $1 RETURNING *", identyfikator)
-    if wiersz is None:
+@route("decisions.show")
+async def show_in_session(request: Request, s: Services, device: Device) -> Result:
+    identifier = request.path_params["id"]
+    line = await s.pool.fetchrow("UPDATE decisions SET shown_at = now() WHERE id = $1 RETURNING *", identifier)
+    if line is None:
         raise ApiError("E_NOT_FOUND")
-    dane = {
-        "id": wiersz["id"], "account": wiersz["account"], "sessionId": wiersz["session_id"],
-        "place": wiersz["place"], "pointNr": wiersz["point_nr"],
-        "instruction": modul_decyzji.instrukcja_rozstrzygniecia(wiersz),
+    data = {
+        "id": line["id"], "account": line["account"], "sessionId": line["session_id"],
+        "place": line["place"], "pointNr": line["point_nr"],
+        "instruction": decisions_module.resolution_instruction(line),
     }  # fmt: skip
-    return Wynik({k: v for k, v in dane.items() if v is not None}, params={"decisionId": identyfikator})
+    return Result({k: v for k, v in data.items() if v is not None}, params={"decisionId": identifier})
 
 
-@trasa("orders.list")
-async def lista_zlecen(request: Request, s: Services, device: Device) -> Wynik:
-    zlecenia = await asyncio.to_thread(wczytaj_zlecenia, s.config.orders_dir)
-    return Wynik({"items": zlecenia}, params={"count": len(zlecenia)})
+@route("orders.list")
+async def order_list(request: Request, s: Services, device: Device) -> Result:
+    orders = await asyncio.to_thread(load_orders, s.config.orders_dir)
+    return Result({"items": orders}, params={"count": len(orders)})
 
 
 # --- agenci w tle -----------------------------------------------------------------------------------------------
@@ -474,170 +474,170 @@ def _adapter(s: Services) -> AgentAdapter:
     return s.agents
 
 
-def _numer_agenta(request: Request) -> int:
+def _agent_number(request: Request) -> int:
     return int(request.path_params["number"])
 
 
-@trasa("agents.start")
-async def uruchom_agenta(request: Request, s: Services, device: Device) -> Wynik:
+@route("agents.start")
+async def start_agent(request: Request, s: Services, device: Device) -> Result:
     adapter = _adapter(s)
-    dane = parsuj(AgentStartIn, await cialo_json(request))
-    sesja = dane.sessionId or s.config.agents_session
-    if await adapter.active_count(sesja) >= LIMIT_AGENTOW_NA_SESJE:
-        raise ApiError("E_CONFLICT", f"Osiągnięto limit {LIMIT_AGENTOW_NA_SESJE} agentów działających jednocześnie w sesji.")
-    parametry = {
-        "role": dane.role, "effort": dane.effort, "max_turns": dane.maxTurns, "budget_usd": dane.budgetUsd,
-        "write_scope": dane.writeScope, "worktree": dane.worktree,
+    data = parse(AgentStartIn, await body_json(request))
+    session = data.sessionId or s.config.agents_session
+    if await adapter.active_count(session) >= AGENT_LIMIT_PER_SESSION:
+        raise ApiError("E_CONFLICT", f"Osiągnięto limit {AGENT_LIMIT_PER_SESSION} agentów działających jednocześnie w sesji.")
+    params = {
+        "role": data.role, "effort": data.effort, "max_turns": data.maxTurns, "budget_usd": data.budgetUsd,
+        "write_scope": data.writeScope, "worktree": data.worktree,
     }  # fmt: skip
-    assert set(parametry) == set(PARAMETRY_ZESPOLU)
-    info = await adapter.start(sesja, dane.agentType, dane.task, description=dane.description, model=dane.model,
-                               params=parametry)  # fmt: skip
+    assert set(params) == set(TEAM_PARAMS)
+    info = await adapter.start(session, data.agentType, data.task, description=data.description, model=data.model,
+                               params=params)  # fmt: skip
     s.hub.publish("notify.created", "system", {"kind": "agent", "title": "Uruchomiono agenta",
                                                 "refId": f"{info['sessionId']}:{info['number']}"})  # fmt: skip
-    return Wynik(info, 201, params={"agentType": dane.agentType, "role": dane.role, "effort": dane.effort,
-                                    "maxTurns": dane.maxTurns, "budgetUsd": dane.budgetUsd,
+    return Result(info, 201, params={"agentType": data.agentType, "role": data.role, "effort": data.effort,
+                                    "maxTurns": data.maxTurns, "budgetUsd": data.budgetUsd,
                                     "number": info["number"]})  # fmt: skip
 
 
-@trasa("agents.status")
-async def stan_agenta(request: Request, s: Services, device: Device) -> Wynik:
-    info = await _adapter(s).result(request.path_params["session"], _numer_agenta(request))
-    return Wynik(info, params={"session": info["sessionId"], "number": info["number"]})
+@route("agents.status")
+async def agent_state(request: Request, s: Services, device: Device) -> Result:
+    info = await _adapter(s).result(request.path_params["session"], _agent_number(request))
+    return Result(info, params={"session": info["sessionId"], "number": info["number"]})
 
 
-@trasa("agents.message")
-async def wiadomosc_do_agenta(request: Request, s: Services, device: Device) -> Wynik:
-    dane = parsuj(AgentMessageIn, await cialo_json(request))
-    info = await _adapter(s).message(request.path_params["session"], _numer_agenta(request), dane.text)
-    return Wynik(info, params={"session": info["sessionId"], "number": info["number"], "length": len(dane.text)})
+@route("agents.message")
+async def message_to_agent(request: Request, s: Services, device: Device) -> Result:
+    data = parse(AgentMessageIn, await body_json(request))
+    info = await _adapter(s).message(request.path_params["session"], _agent_number(request), data.text)
+    return Result(info, params={"session": info["sessionId"], "number": info["number"], "length": len(data.text)})
 
 
-@trasa("agents.stop")
-async def zatrzymaj_agenta(request: Request, s: Services, device: Device) -> Wynik:
-    info = await _adapter(s).stop(request.path_params["session"], _numer_agenta(request))
-    return Wynik(info, params={"session": info["sessionId"], "number": info["number"]})
+@route("agents.stop")
+async def stop_agent(request: Request, s: Services, device: Device) -> Result:
+    info = await _adapter(s).stop(request.path_params["session"], _agent_number(request))
+    return Result(info, params={"session": info["sessionId"], "number": info["number"]})
 
 
 # --- autonomia, audyt, stan -------------------------------------------------------------------------------------
 
 
-@trasa("autonomy.list")
-async def lista_autonomii(request: Request, s: Services, device: Device) -> Wynik:
-    wiersze = await s.pool.fetch("SELECT * FROM autonomy_settings ORDER BY category")
-    domyslny = next((int(w["level"]) for w in wiersze if w["category"] == "*"), s.config.default_autonomy)
-    elementy = [
+@route("autonomy.list")
+async def autonomy_list(request: Request, s: Services, device: Device) -> Result:
+    lines = await s.pool.fetch("SELECT * FROM autonomy_settings ORDER BY category")
+    default = next((int(w["level"]) for w in lines if w["category"] == "*"), s.config.default_autonomy)
+    elements = [
         {"category": w["category"], "level": min(int(w["level"]), int(w["locked_max_level"])),
          "lockedMaxLevel": int(w["locked_max_level"]), "description": w["description"]}
-        for w in wiersze if w["category"] != "*"
+        for w in lines if w["category"] != "*"
     ]  # fmt: skip
-    return Wynik({"defaultLevel": domyslny, "items": elementy})
+    return Result({"defaultLevel": default, "items": elements})
 
 
-@trasa("autonomy.update")
-async def zmien_autonomie(request: Request, s: Services, device: Device) -> Wynik:
-    kategoria = request.path_params["category"]
-    dane = parsuj(AutonomyUpdateIn, await cialo_json(request))
-    ustawienie = await s.pool.fetchrow("SELECT * FROM autonomy_settings WHERE category = $1", kategoria)
-    policy.sprawdz_zmiane_autonomii(kategoria, dane.level, ustawienie, device)
-    wiersz = await s.pool.fetchrow(
+@route("autonomy.update")
+async def change_autonomy(request: Request, s: Services, device: Device) -> Result:
+    category = request.path_params["category"]
+    data = parse(AutonomyUpdateIn, await body_json(request))
+    setting = await s.pool.fetchrow("SELECT * FROM autonomy_settings WHERE category = $1", category)
+    policy.check_autonomy_change(category, data.level, setting, device)
+    line = await s.pool.fetchrow(
         "UPDATE autonomy_settings SET level = $2, updated_at = now(), updated_by = $3 WHERE category = $1 RETURNING *",
-        kategoria, dane.level, f"device:{device.id}",
+        category, data.level, f"device:{device.id}",
     )  # fmt: skip
-    odpowiedz = {"category": kategoria, "level": int(wiersz["level"]), "lockedMaxLevel": int(wiersz["locked_max_level"]),
-                 "description": wiersz["description"]}  # fmt: skip
-    return Wynik(odpowiedz, params={"category": kategoria, "level": dane.level})
+    answer = {"category": category, "level": int(line["level"]), "lockedMaxLevel": int(line["locked_max_level"]),
+                 "description": line["description"]}  # fmt: skip
+    return Result(answer, params={"category": category, "level": data.level})
 
 
-@trasa("audit.list")
-async def lista_audytu(request: Request, s: Services, device: Device) -> Wynik:
-    przed = _int_z_zapytania(request, "before", 0) or None
-    prefiks = request.query_params.get("action")
-    if prefiks is not None and not all(c.isalnum() or c in "._" for c in prefiks):
+@route("audit.list")
+async def audit_list(request: Request, s: Services, device: Device) -> Result:
+    before = _int_from_query(request, "before", 0) or None
+    prefix = request.query_params.get("action")
+    if prefix is not None and not all(c.isalnum() or c in "._" for c in prefix):
         raise ApiError("E_BAD_REQUEST", "Parametr akcja zawiera niedozwolone znaki.")
-    wpisy = await s.audit.list(_int_z_zapytania(request, "limit", 50), przed, prefiks)
-    return Wynik({"items": wpisy})
+    entries = await s.audit.list(_int_from_query(request, "limit", 50), before, prefix)
+    return Result({"items": entries})
 
 
-@trasa("audit.undo")
-async def cofnij(request: Request, s: Services, device: Device) -> Wynik:
+@route("audit.undo")
+async def undo(request: Request, s: Services, device: Device) -> Result:
     """Cofnięcie działania z tokenem cofnięcia: usunięcie wpisu pamięci (miękkie) w ciągu 7 dni."""
-    numer = _numer(request)
-    wpis = await s.pool.fetchrow(
-        "SELECT action, params_redacted, undo_token, ts FROM audit_log WHERE id = $1", numer
+    number = _number(request)
+    entry = await s.pool.fetchrow(
+        "SELECT action, params_redacted, undo_token, ts FROM audit_log WHERE id = $1", number
     )
-    if wpis is None or wpis["undo_token"] is None:
+    if entry is None or entry["undo_token"] is None:
         raise ApiError("E_NOT_FOUND", "Wpis nie istnieje albo nie można go cofnąć.")
-    if wpis["action"] != "memory.delete":
+    if entry["action"] != "memory.delete":
         raise ApiError("E_CONFLICT", "Tego działania nie można cofnąć.")
-    cofniete = await s.pool.fetchval(
-        "SELECT 1 FROM audit_log WHERE action = 'audit.undo' AND params_redacted->>'auditId' = $1", str(numer)
+    undone = await s.pool.fetchval(
+        "SELECT 1 FROM audit_log WHERE action = 'audit.undo' AND params_redacted->>'auditId' = $1", str(number)
     )
-    if cofniete:
+    if undone:
         raise ApiError("E_CONFLICT", "To działanie zostało już cofnięte.")
-    wiersz = await s.memory.restore(wpis["params_redacted"]["memoryId"])
-    return Wynik(opis_wpisu(wiersz), params={"auditId": str(numer), "memoryId": str(wiersz["id"])})
+    line = await s.memory.restore(entry["params_redacted"]["memoryId"])
+    return Result(entry_description(line), params={"auditId": str(number), "memoryId": str(line["id"])})
 
 
-@trasa("system.snapshot")
-async def stan_rdzenia(request: Request, s: Services, device: Device) -> Wynik:
-    return Wynik(await migawka(s))
+@route("system.snapshot")
+async def core_state(request: Request, s: Services, device: Device) -> Result:
+    return Result(await snapshot(s))
 
 
-async def migawka(s: Services) -> dict[str, Any]:
+async def snapshot(s: Services) -> dict[str, Any]:
     """Stan rdzenia (system.snapshot): po E_RESUME_GAP klient pobiera go zamiast ciągłego ogona zdarzeń."""
-    liczby = await s.pool.fetchrow(
+    numbers = await s.pool.fetchrow(
         "SELECT (SELECT count(*) FROM decisions WHERE state = 'pending') AS decyzje,"
         " (SELECT count(*) FROM jobs WHERE state = 'pending_approval') AS zadania,"
         " (SELECT count(*) FROM conversations) AS rozmowy"
     )
-    zlecenia = await asyncio.to_thread(wczytaj_zlecenia, s.config.orders_dir)
-    pracujace = sum(1 for z in zlecenia if z.get("state") in {"running", "queued", "pracuje", "uruchamianie"})
-    wynik: dict[str, Any] = {
-        "lastSeq": s.hub.last_seq, "pendingDecisions": int(liczby["decyzje"]), "pendingJobs": int(liczby["zadania"]),
-        "activeAgents": pracujace, "conversations": int(liczby["rozmowy"]),
+    orders = await asyncio.to_thread(load_orders, s.config.orders_dir)
+    working = sum(1 for z in orders if z.get("state") in {"running", "queued", "pracuje", "uruchamianie"})
+    result: dict[str, Any] = {
+        "lastSeq": s.hub.last_seq, "pendingDecisions": int(numbers["decyzje"]), "pendingJobs": int(numbers["zadania"]),
+        "activeAgents": working, "conversations": int(numbers["rozmowy"]),
     }  # fmt: skip
-    if s.konta_modelu is not None:
-        wynik["modelAccounts"] = await asyncio.to_thread(s.konta_modelu.migawka)
-    return wynik
+    if s.model_accounts is not None:
+        result["modelAccounts"] = await asyncio.to_thread(s.model_accounts.snapshot)
+    return result
 
 
-def trasy() -> list[Route]:
+def routes() -> list[Route]:
     from .api_c5b import (
-        trasy_c5b,  # import w funkcji: moduł korzysta z dekoratora `trasa` z tego pliku
+        routes_c5b,  # import w funkcji: moduł korzysta z dekoratora `trasa` z tego pliku
     )
 
     return [
-        *trasy_c5b(),
-        Route("/api/devices/registration", rejestracja_urzadzenia, methods=["POST"]),
-        Route("/api/devices/pairing", parowanie, methods=["POST"]),
-        Route("/api/devices/key", odswiez_klucz, methods=["POST"]),
-        Route("/api/devices/{id}/revoke", odwolaj_urzadzenie, methods=["POST"]),
-        Route("/api/devices/action-result", wynik_dzialania, methods=["POST"]),
-        Route("/api/devices", lista_urzadzen, methods=["GET"]),
-        Route("/api/conversations", zaloz_rozmowe, methods=["POST"]),
-        Route("/api/conversations", lista_rozmow, methods=["GET"]),
-        Route("/api/conversations/{id}/messages", wyslij_wiadomosc, methods=["POST"]),
-        Route("/api/conversations/{id}/messages", historia_rozmowy, methods=["GET"]),
-        Route("/api/commands", polecenie_koperta, methods=["POST"]),
-        Route("/api/memory", zapisz_pamiec, methods=["POST"]),
-        Route("/api/memory/search", szukaj_pamieci, methods=["GET"]),
-        Route("/api/memory/{id}", zmien_pamiec, methods=["PUT"]),
-        Route("/api/memory/{id}", usun_pamiec, methods=["DELETE"]),
-        Route("/api/queue", lista_kolejki, methods=["GET"]),
-        Route("/api/queue", dodaj_zadanie, methods=["POST"]),
-        Route("/api/queue/{id}/approve", zatwierdz_zadanie, methods=["POST"]),
-        Route("/api/queue/{id}/reject", odrzuc_zadanie, methods=["POST"]),
-        Route("/api/decisions", lista_decyzji, methods=["GET"]),
-        Route("/api/decisions/refresh", odswiez_decyzje, methods=["POST"]),
-        Route("/api/decisions/{id}/show-in-session", pokaz_w_sesji, methods=["POST"]),
-        Route("/api/work-orders", lista_zlecen, methods=["GET"]),
-        Route("/api/agents", uruchom_agenta, methods=["POST"]),
-        Route("/api/agents/{session}/{number:int}", stan_agenta, methods=["GET"]),
-        Route("/api/agents/{session}/{number:int}/message", wiadomosc_do_agenta, methods=["POST"]),
-        Route("/api/agents/{session}/{number:int}/stop", zatrzymaj_agenta, methods=["POST"]),
-        Route("/api/autonomy", lista_autonomii, methods=["GET"]),
-        Route("/api/autonomy/{category}", zmien_autonomie, methods=["PUT"]),
-        Route("/api/audit", lista_audytu, methods=["GET"]),
-        Route("/api/audit/{id:int}/undo", cofnij, methods=["POST"]),
-        Route("/api/status", stan_rdzenia, methods=["GET"]),
+        *routes_c5b(),
+        Route("/api/devices/registration", device_registration, methods=["POST"]),
+        Route("/api/devices/pairing", pairing, methods=["POST"]),
+        Route("/api/devices/key", refresh_key, methods=["POST"]),
+        Route("/api/devices/{id}/revoke", revoke_device, methods=["POST"]),
+        Route("/api/devices/action-result", action_result, methods=["POST"]),
+        Route("/api/devices", device_list, methods=["GET"]),
+        Route("/api/conversations", create_conversation, methods=["POST"]),
+        Route("/api/conversations", conversation_list, methods=["GET"]),
+        Route("/api/conversations/{id}/messages", send_message, methods=["POST"]),
+        Route("/api/conversations/{id}/messages", conversation_history, methods=["GET"]),
+        Route("/api/commands", command_envelope, methods=["POST"]),
+        Route("/api/memory", save_memory, methods=["POST"]),
+        Route("/api/memory/search", search_memory, methods=["GET"]),
+        Route("/api/memory/{id}", change_memory, methods=["PUT"]),
+        Route("/api/memory/{id}", remove_memory, methods=["DELETE"]),
+        Route("/api/queue", queue_list, methods=["GET"]),
+        Route("/api/queue", add_task, methods=["POST"]),
+        Route("/api/queue/{id}/approve", approve_task, methods=["POST"]),
+        Route("/api/queue/{id}/reject", reject_task, methods=["POST"]),
+        Route("/api/decisions", decision_list, methods=["GET"]),
+        Route("/api/decisions/refresh", refresh_decisions, methods=["POST"]),
+        Route("/api/decisions/{id}/show-in-session", show_in_session, methods=["POST"]),
+        Route("/api/work-orders", order_list, methods=["GET"]),
+        Route("/api/agents", start_agent, methods=["POST"]),
+        Route("/api/agents/{session}/{number:int}", agent_state, methods=["GET"]),
+        Route("/api/agents/{session}/{number:int}/message", message_to_agent, methods=["POST"]),
+        Route("/api/agents/{session}/{number:int}/stop", stop_agent, methods=["POST"]),
+        Route("/api/autonomy", autonomy_list, methods=["GET"]),
+        Route("/api/autonomy/{category}", change_autonomy, methods=["PUT"]),
+        Route("/api/audit", audit_list, methods=["GET"]),
+        Route("/api/audit/{id:int}/undo", undo, methods=["POST"]),
+        Route("/api/status", core_state, methods=["GET"]),
     ]

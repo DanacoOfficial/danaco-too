@@ -9,8 +9,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-KORZEN = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(KORZEN / "tests" / "integration" / "mocks"))
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tests" / "integration" / "mocks"))
 
 try:
     import mock_caldav
@@ -19,21 +19,21 @@ try:
         CalDavClient,
         CalDavError,
         CalendarEvent,
-        parsuj_ical,
-        tekst_propozycji,
-        wolne_terminy,
+        free_slots,
+        parse_ical,
+        proposal_text,
     )
     from danaco_too.integrations.jmap import JmapClient, JmapError
-    from danaco_too.integrations.settings import ETYKIETA_ASYSTENTA, wczytaj_ustawienia
-except ImportError as blad:
-    raise unittest.SkipTest(f"brak zależności atrap: {blad}") from blad
+    from danaco_too.integrations.settings import ASSISTANT_LABEL, load_settings
+except ImportError as error:
+    raise unittest.SkipTest(f"brak zależności atrap: {error}") from error
 
 WAW = "Europe/Warsaw"
 
 
-class TestUstawienia(unittest.TestCase):
-    def test_domyslne_skrzynki_i_hasla_ze_zmiennych(self) -> None:
-        u = wczytaj_ustawienia({
+class TestSettings(unittest.TestCase):
+    def test_default_mailboxes_and_passwords_from_variables(self) -> None:
+        u = load_settings({
             "DANACO_TOO_MAIL_PASSWORD": "wspolne", "DANACO_TOO_MAIL_PASSWORD_DNAHARNOWICZ_COM": "osobne",
             "DANACO_TOO_MAIL_USER_DNAHARNOWICZ_NAH": "nah@danaco-group.pl",
         })  # fmt: skip
@@ -43,103 +43,103 @@ class TestUstawienia(unittest.TestCase):
         self.assertEqual(u.mailbox("dnaharnowicz-nah").user, "nah@danaco-group.pl")
         self.assertNotIn("osobne", repr(u))
         self.assertEqual(u.jmap_url, "http://127.0.0.1:2580")
-        self.assertEqual(u.assistant_label, ETYKIETA_ASYSTENTA)
+        self.assertEqual(u.assistant_label, ASSISTANT_LABEL)
 
-    def test_walidacja_godzin_pracy_i_male_litery_domen(self) -> None:
-        self.assertEqual(wczytaj_ustawienia({"DANACO_TOO_WORKING_HOURS": "[8, 16]"}).working_hours, (8, 16))
-        for zle in ("[17, 9]", "[9]", "[-1, 10]", "[9, 25]", '["a", "b"]', "[9, 9]"):
-            self.assertEqual(wczytaj_ustawienia({"DANACO_TOO_WORKING_HOURS": zle}).working_hours, (9, 17), zle)
-        u = wczytaj_ustawienia({"DANACO_TOO_OWN_DOMAINS": '["Danaco-Group.PL", "FIRMA.pl"]'})
+    def test_working_hours_validation_and_lowercase_domains(self) -> None:
+        self.assertEqual(load_settings({"DANACO_TOO_WORKING_HOURS": "[8, 16]"}).working_hours, (8, 16))
+        for invalid in ("[17, 9]", "[9]", "[-1, 10]", "[9, 25]", '["a", "b"]', "[9, 9]"):
+            self.assertEqual(load_settings({"DANACO_TOO_WORKING_HOURS": invalid}).working_hours, (9, 17), invalid)
+        u = load_settings({"DANACO_TOO_OWN_DOMAINS": '["Danaco-Group.PL", "FIRMA.pl"]'})
         self.assertEqual(u.own_domains, ("danaco-group.pl", "firma.pl"))
 
-    def test_plik_mail_env(self) -> None:
+    def test_mail_env_file(self) -> None:
         import tempfile
 
-        with tempfile.TemporaryDirectory() as katalog:
-            plik = Path(katalog) / "mail.env"
-            plik.write_text('DANACO_TOO_MAIL_PASSWORD_DNAHARNOWICZ="z pliku"\n# komentarz\n', encoding="utf-8")
-            u = wczytaj_ustawienia({"DANACO_TOO_MAIL_ENV_FILE": str(plik)})
+        with tempfile.TemporaryDirectory() as directory:
+            file = Path(directory) / "mail.env"
+            file.write_text('DANACO_TOO_MAIL_PASSWORD_DNAHARNOWICZ="z pliku"\n# komentarz\n', encoding="utf-8")
+            u = load_settings({"DANACO_TOO_MAIL_ENV_FILE": str(file)})
             self.assertEqual(u.mailbox("dnaharnowicz").password, "z pliku")
 
 
 class TestJmap(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
-        self.serwer = mock_jmap.AtrapaJmap({"dnaharnowicz": "tajne-1", "dnaharnowicz-com": "tajne-2"})
+        self.server = mock_jmap.JmapStub({"dnaharnowicz": "tajne-1", "dnaharnowicz-com": "tajne-2"})
 
-    def klient(self, nazwa: str = "dnaharnowicz", haslo: str = "tajne-1") -> JmapClient:
-        return JmapClient(mock_jmap.BAZA, nazwa, nazwa, haslo, transport=self.serwer.transport())
+    def client(self, name: str = "dnaharnowicz", password: str = "tajne-1") -> JmapClient:
+        return JmapClient(mock_jmap.BASE, name, name, password, transport=self.server.transport())
 
-    async def test_lista_odczyt_watek_i_oznaczenie(self) -> None:
-        a = self.serwer.dodaj_wiadomosc("dnaharnowicz", nadawca="ola@poczta.test", nazwa="Ola", temat="Plan", tresc="Pierwsza",
-                                        watek="w1", odebrano="2026-10-14T07:00:00Z")  # fmt: skip
-        self.serwer.dodaj_wiadomosc("dnaharnowicz", nadawca="ola@poczta.test", temat="Re: Plan", tresc="Druga", watek="w1",
-                                    odebrano="2026-10-14T08:00:00Z", przeczytana=True)  # fmt: skip
-        self.serwer.dodaj_wiadomosc("dnaharnowicz", nadawca="x@y.test", temat="Inna", tresc="Trzecia", odebrano="2026-10-14T06:00:00Z")
-        k = self.klient()
+    async def test_list_read_thread_and_marking(self) -> None:
+        a = self.server.add_message("dnaharnowicz", sender="ola@poczta.test", name="Ola", subject="Plan", content="Pierwsza",
+                                        thread="w1", received="2026-10-14T07:00:00Z")  # fmt: skip
+        self.server.add_message("dnaharnowicz", sender="ola@poczta.test", subject="Re: Plan", content="Druga", thread="w1",
+                                    received="2026-10-14T08:00:00Z", read=True)  # fmt: skip
+        self.server.add_message("dnaharnowicz", sender="x@y.test", subject="Inna", content="Trzecia", received="2026-10-14T06:00:00Z")
+        k = self.client()
         try:
-            wszystkie = await k.list_messages(10, with_body=True)
-            self.assertEqual([m.subject for m in wszystkie], ["Re: Plan", "Plan", "Inna"])
-            self.assertEqual(wszystkie[1].from_name, "Ola")
-            self.assertTrue(wszystkie[1].unread and not wszystkie[0].unread)
-            self.assertEqual(wszystkie[1].body, "Pierwsza")
+            all_items = await k.list_messages(10, with_body=True)
+            self.assertEqual([m.subject for m in all_items], ["Re: Plan", "Plan", "Inna"])
+            self.assertEqual(all_items[1].from_name, "Ola")
+            self.assertTrue(all_items[1].unread and not all_items[0].unread)
+            self.assertEqual(all_items[1].body, "Pierwsza")
             self.assertEqual(len(await k.list_messages(10, unread_only=True)), 2)
             self.assertEqual((await k.get_message(a)).subject, "Plan")
             self.assertIsNone(await k.get_message("brak"))
-            watek = await k.get_thread("w1")
-            self.assertEqual([m.body for m in watek], ["Pierwsza", "Druga"])
+            thread = await k.get_thread("w1")
+            self.assertEqual([m.body for m in thread], ["Pierwsza", "Druga"])
             await k.mark_read(a)
             self.assertEqual(len(await k.list_messages(10, unread_only=True)), 1)
         finally:
-            await k.zamknij()
+            await k.close()
 
-    async def test_wysylka_tworzy_wiadomosc_i_skladanie(self) -> None:
-        k = self.klient()
+    async def test_send_creates_message_and_composition(self) -> None:
+        k = self.client()
         try:
-            identyfikator = await k.send(["ola@poczta.test"], "Re: Plan", "Treść odpowiedzi", in_reply_to="<m1@zrodlo.test>")
+            identifier = await k.send(["ola@poczta.test"], "Re: Plan", "Treść odpowiedzi", in_reply_to="<m1@zrodlo.test>")
         finally:
-            await k.zamknij()
-        wyslana = self.serwer.wyslane["dnaharnowicz"][0]
-        self.assertEqual(wyslana["id"], identyfikator)
-        self.assertEqual(wyslana["to"], [{"email": "ola@poczta.test"}])
-        self.assertEqual(wyslana["inReplyTo"], ["<m1@zrodlo.test>"])
-        self.assertEqual(wyslana["bodyValues"]["t"]["value"], "Treść odpowiedzi")
-        self.assertEqual(wyslana["from"][0]["email"], "dnaharnowicz@danaco-group.pl")
+            await k.close()
+        sent = self.server.sent["dnaharnowicz"][0]
+        self.assertEqual(sent["id"], identifier)
+        self.assertEqual(sent["to"], [{"email": "ola@poczta.test"}])
+        self.assertEqual(sent["inReplyTo"], ["<m1@zrodlo.test>"])
+        self.assertEqual(sent["bodyValues"]["t"]["value"], "Treść odpowiedzi")
+        self.assertEqual(sent["from"][0]["email"], "dnaharnowicz@danaco-group.pl")
 
-    async def test_skrzynki_sa_rozdzielne_a_zle_haslo_daje_blad_bez_hasla(self) -> None:
-        self.serwer.dodaj_wiadomosc("dnaharnowicz-com", nadawca="a@b.test", temat="T", tresc="x")
-        k = self.klient("dnaharnowicz", "tajne-1")
+    async def test_mailboxes_are_separate_and_bad_password_gives_error_without_password(self) -> None:
+        self.server.add_message("dnaharnowicz-com", sender="a@b.test", subject="T", content="x")
+        k = self.client("dnaharnowicz", "tajne-1")
         try:
             self.assertEqual(await k.list_messages(), [])
         finally:
-            await k.zamknij()
-        zly = self.klient("dnaharnowicz", "zle-haslo-XYZ")
+            await k.close()
+        invalid = self.client("dnaharnowicz", "zle-haslo-XYZ")
         try:
-            with self.assertRaises(JmapError) as kontekst:
-                await zly.list_messages()
-            self.assertNotIn("zle-haslo-XYZ", str(kontekst.exception))
+            with self.assertRaises(JmapError) as context:
+                await invalid.list_messages()
+            self.assertNotIn("zle-haslo-XYZ", str(context.exception))
         finally:
-            await zly.zamknij()
+            await invalid.close()
 
-    async def test_serwer_niedostepny(self) -> None:
-        self.serwer.niedostepna.add("dnaharnowicz")
-        k = self.klient()
+    async def test_server_unavailable(self) -> None:
+        self.server.unavailable.add("dnaharnowicz")
+        k = self.client()
         try:
             with self.assertRaises(JmapError):
                 await k.list_messages()
         finally:
-            await k.zamknij()
+            await k.close()
 
 
 class TestICalendar(unittest.TestCase):
-    def test_parser_formatow_czasu_dnia_i_czasu_trwania(self) -> None:
-        tekst = (
+    def test_time_day_and_duration_format_parser(self) -> None:
+        text = (
             "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART:20261014T080000Z\r\nDTEND:20261014T090000Z\r\n"
             "SUMMARY:Zebranie\\, zespół\r\nEND:VEVENT\r\n"
             "BEGIN:VEVENT\r\nUID:b\r\nDTSTART;TZID=Europe/Warsaw:20261015T100000\r\nDURATION:PT90M\r\nSUMMARY:Długi\r\n tytuł\r\nEND:VEVENT\r\n"
             "BEGIN:VEVENT\r\nUID:c\r\nDTSTART;VALUE=DATE:20261016\r\nSUMMARY:Cały dzień\r\nEND:VEVENT\r\n"
             "BEGIN:VEVENT\r\nUID:zly\r\nSUMMARY:bez daty\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
         )
-        w = parsuj_ical(tekst, WAW)
+        w = parse_ical(text, WAW)
         self.assertEqual([x.uid for x in w], ["a", "b", "c"])
         self.assertEqual(w[0].summary, "Zebranie, zespół")
         self.assertEqual(w[1].end - w[1].start, timedelta(minutes=90))
@@ -147,8 +147,8 @@ class TestICalendar(unittest.TestCase):
         self.assertEqual(w[1].summary, "Długitytuł")
         self.assertTrue(w[2].all_day)
 
-    def test_pomija_odwolane_i_przezroczyste_oraz_zagniezdzone_komponenty(self) -> None:
-        tekst = (
+    def test_skips_cancelled_and_transparent_and_nested_components(self) -> None:
+        text = (
             "BEGIN:VCALENDAR\r\n"
             # odwołane: pomijane
             "BEGIN:VEVENT\r\nUID:odw\r\nDTSTART:20261014T080000Z\r\nDTEND:20261014T090000Z\r\nSTATUS:CANCELLED\r\nSUMMARY:X\r\nEND:VEVENT\r\n"
@@ -159,69 +159,69 @@ class TestICalendar(unittest.TestCase):
             "BEGIN:VALARM\r\nTRIGGER:-PT15M\r\nTRANSP:TRANSPARENT\r\nSUMMARY:alarm\r\nEND:VALARM\r\nEND:VEVENT\r\n"
             "END:VCALENDAR\r\n"
         )
-        w = parsuj_ical(tekst, WAW)
+        w = parse_ical(text, WAW)
         self.assertEqual([x.uid for x in w], ["ok"])
         self.assertEqual(w[0].summary, "Spotkanie")
 
-    def test_odkodowanie_tekstu_ical(self) -> None:
-        tekst = (
+    def test_ical_text_decoding(self) -> None:
+        text = (
             "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:e\r\nDTSTART:20261014T080000Z\r\nDTEND:20261014T090000Z\r\n"
             "SUMMARY:a\\; b\\, c\\\\d\\Ne\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
         )
-        w = parsuj_ical(tekst, WAW)
+        w = parse_ical(text, WAW)
         self.assertEqual(w[0].summary, "a; b, c\\d\ne")
 
 
-class TestWolneTerminy(unittest.TestCase):
-    def test_omija_zajete_weekend_i_poza_godzinami(self) -> None:
+class TestFreeSlots(unittest.TestCase):
+    def test_skips_busy_weekend_and_outside_hours(self) -> None:
         # środa 14.10.2026, 07:00 UTC = 09:00 w Warszawie
         od = datetime(2026, 10, 14, 7, 0, tzinfo=UTC)
-        zajete = [
+        busy = [
             CalendarEvent("1", datetime(2026, 10, 14, 7, 0, tzinfo=UTC), datetime(2026, 10, 14, 8, 30, tzinfo=UTC), "Zajęte rano"),
             CalendarEvent("2", datetime(2026, 10, 14, 9, 0, tzinfo=UTC), datetime(2026, 10, 14, 10, 0, tzinfo=UTC), "Środek dnia"),
         ]
-        sloty = wolne_terminy(zajete, od, od + timedelta(days=7), timedelta(minutes=60), strefa=WAW, ile=4)
-        self.assertEqual(len(sloty), 4)
+        slots = free_slots(busy, od, od + timedelta(days=7), timedelta(minutes=60), zone=WAW, count=4)
+        self.assertEqual(len(slots), 4)
         tz = ZoneInfo(WAW)
-        for a, b in sloty:
-            lokalny, koniec = a.astimezone(tz), b.astimezone(tz)
-            self.assertLess(lokalny.weekday(), 5)
-            self.assertGreaterEqual(lokalny.hour, 9)
-            self.assertLessEqual(koniec.hour * 60 + koniec.minute, 17 * 60)
-            self.assertFalse(any(z.start < b and z.end > a for z in zajete), (a, b))
+        for a, b in slots:
+            local, end = a.astimezone(tz), b.astimezone(tz)
+            self.assertLess(local.weekday(), 5)
+            self.assertGreaterEqual(local.hour, 9)
+            self.assertLessEqual(end.hour * 60 + end.minute, 17 * 60)
+            self.assertFalse(any(z.start < b and z.end > a for z in busy), (a, b))
         # 10:30–11:00 lokalnie jest za krótkie na godzinę, więc pierwszy termin to 12:00 (10:00 UTC), po drugim spotkaniu
-        self.assertEqual(sloty[0][0], datetime(2026, 10, 14, 10, 0, tzinfo=UTC))
+        self.assertEqual(slots[0][0], datetime(2026, 10, 14, 10, 0, tzinfo=UTC))
         # piątek po południu, okno kończy się w poniedziałek → termin dopiero w poniedziałek
-        piatek = datetime(2026, 10, 16, 14, 30, tzinfo=UTC)
-        nastepny = wolne_terminy([], piatek, piatek + timedelta(days=5), timedelta(minutes=60), strefa=WAW, ile=1)
-        self.assertEqual(nastepny[0][0].astimezone(tz).weekday(), 0)
+        friday = datetime(2026, 10, 16, 14, 30, tzinfo=UTC)
+        next_item = free_slots([], friday, friday + timedelta(days=5), timedelta(minutes=60), zone=WAW, count=1)
+        self.assertEqual(next_item[0][0].astimezone(tz).weekday(), 0)
 
-    def test_tekst_propozycji(self) -> None:
-        tekst = tekst_propozycji("Plan", [(datetime(2026, 10, 14, 8, 30, tzinfo=UTC), datetime(2026, 10, 14, 9, 30, tzinfo=UTC))], WAW)
-        self.assertIn("środa 14.10.2026, 10:30–11:30", tekst)
-        self.assertIn("nie mam wolnych terminów", tekst_propozycji("Plan", [], WAW))
+    def test_proposal_text(self) -> None:
+        text = proposal_text("Plan", [(datetime(2026, 10, 14, 8, 30, tzinfo=UTC), datetime(2026, 10, 14, 9, 30, tzinfo=UTC))], WAW)
+        self.assertIn("środa 14.10.2026, 10:30–11:30", text)
+        self.assertIn("nie mam wolnych terminów", proposal_text("Plan", [], WAW))
 
 
 class TestCalDav(unittest.IsolatedAsyncioTestCase):
-    async def test_odczyt_wydarzen_w_oknie(self) -> None:
-        serwer = mock_caldav.AtrapaCalDav("dnaharnowicz", "haslo-cal")
+    async def test_reading_events_in_window(self) -> None:
+        server = mock_caldav.CalDavStub("dnaharnowicz", "haslo-cal")
         t = datetime(2026, 10, 14, 8, 0, tzinfo=UTC)
-        serwer.wydarzenia = [
+        server.events = [
             mock_caldav.ical("w", t, t + timedelta(hours=1), "W oknie"),
             mock_caldav.ical("poza", t + timedelta(days=30), t + timedelta(days=30, hours=1), "Za miesiąc"),
         ]
-        k = CalDavClient(mock_caldav.ADRES_KALENDARZA, "dnaharnowicz", "haslo-cal", transport=serwer.transport())
+        k = CalDavClient(mock_caldav.CALENDAR_ADDRESS, "dnaharnowicz", "haslo-cal", transport=server.transport())
         try:
-            wyniki = await k.events(t - timedelta(hours=1), t + timedelta(days=7))
+            results = await k.events(t - timedelta(hours=1), t + timedelta(days=7))
         finally:
-            await k.zamknij()
-        self.assertEqual([w.uid for w in wyniki], ["w"])
-        zly = CalDavClient(mock_caldav.ADRES_KALENDARZA, "dnaharnowicz", "zle", transport=serwer.transport())
+            await k.close()
+        self.assertEqual([w.uid for w in results], ["w"])
+        invalid = CalDavClient(mock_caldav.CALENDAR_ADDRESS, "dnaharnowicz", "zle", transport=server.transport())
         try:
             with self.assertRaises(CalDavError):
-                await zly.events(t, t + timedelta(days=1))
+                await invalid.events(t, t + timedelta(days=1))
         finally:
-            await zly.zamknij()
+            await invalid.close()
 
 
 if __name__ == "__main__":

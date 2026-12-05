@@ -2,19 +2,19 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Minimalny helper do budowania DOM (bez frameworka).
-export type Dzieci = (Node | string | null | undefined | false)[];
+export type Children = (Node | string | null | undefined | false)[];
 
 export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
-  atrybuty: Record<string, string | boolean | undefined> = {},
-  ...dzieci: Dzieci
+  attributes: Record<string, string | boolean | undefined> = {},
+  ...children: Children
 ): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(atrybuty)) {
+  for (const [k, v] of Object.entries(attributes)) {
     if (v === undefined || v === false) continue;
     e.setAttribute(k, v === true ? '' : v);
   }
-  for (const d of dzieci) {
+  for (const d of children) {
     if (d === null || d === undefined || d === false) continue;
     e.append(typeof d === 'string' ? document.createTextNode(d) : d);
   }

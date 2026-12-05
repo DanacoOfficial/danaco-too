@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-package pl.danaco.too.asystent
+package pl.danaco.too.assistant
 
 import android.content.Context
 import android.media.AudioAttributes
@@ -18,53 +18,53 @@ import pl.danaco.too.core.TooSession
 import pl.danaco.too.voice.AudioRecordCapture
 
 /** Mikrofon telefonu (AudioRecord 16 kHz) z detektorem końca wypowiedzi i wykrywaniem przerwania mową. */
-class MikrofonAndroid(private val capture: AudioRecordCapture) : Mikrofon {
-    override fun maZgode(): Boolean = capture.hasPermission()
+class AndroidMicrophone(private val capture: AudioRecordCapture) : Microphone {
+    override fun maConsent(): Boolean = capture.hasPermission()
 
-    override suspend fun nagrajWypowiedz(zakoncz: () -> Boolean): ByteArray? {
-        val detektor = DetektorWypowiedzi()
-        val bufor = ByteArrayOutputStream()
-        val ok = capture.record { ramka, teraz ->
-            bufor.write(ramka)
-            zakoncz() || detektor.ramka(ramka, teraz)
+    override suspend fun recordUtterance(finish: () -> Boolean): ByteArray? {
+        val detector = UtteranceDetector()
+        val buffer = ByteArrayOutputStream()
+        val ok = capture.record { frame, now ->
+            buffer.write(frame)
+            finish() || detector.frame(frame, now)
         }
         if (!ok) return null
-        return if (detektor.byla) bufor.toByteArray() else ByteArray(0)
+        return if (detector.was) buffer.toByteArray() else ByteArray(0)
     }
 
-    override suspend fun czekajNaMowe() {
-        val detektor = DetektorPrzerwania()
-        var wykrytoMowe = false
+    override suspend fun awaitSpeech() {
+        val detector = InterruptionDetector()
+        var speechDetected = false
         // Źródło „rozmowa” włącza tłumienie echa, więc odczytywana odpowiedź nie przerywa sama siebie.
-        val ok = capture.record(MediaRecorder.AudioSource.VOICE_COMMUNICATION) { ramka, _ ->
-            val mowa = detektor.ramka(ramka)
-            if (mowa) wykrytoMowe = true
-            mowa
+        val ok = capture.record(MediaRecorder.AudioSource.VOICE_COMMUNICATION) { frame, _ ->
+            val speech = detector.frame(frame)
+            if (speech) speechDetected = true
+            speech
         }
         // Błąd mikrofonu (nie ruszył / odczyt się urwał) to NIE jest przerwanie mową: nie kończymy odczytu
         // odpowiedzi, tylko czekamy na jego naturalny koniec (anulowanie korutyny). Powrót = realnie wykryta mowa.
-        if (!ok || !wykrytoMowe) kotlinx.coroutines.awaitCancellation()
+        if (!ok || !speechDetected) kotlinx.coroutines.awaitCancellation()
     }
 }
 
 /** Odtwarzanie Ogg/Opus z syntezy mowy (MediaPlayer, kanał asystenta). */
-class GlosnikAndroid(private val context: Context) : Glosnik {
-    @Volatile private var odtwarzacz: MediaPlayer? = null
-    @Volatile private var koniec: (() -> Unit)? = null
+class SpeakerAndroid(private val context: Context) : Speaker {
+    @Volatile private var player: MediaPlayer? = null
+    @Volatile private var end: (() -> Unit)? = null
 
-    override suspend fun odtworz(audio: ByteArray) {
-        val plik = withContext(Dispatchers.IO) {
+    override suspend fun play(audio: ByteArray) {
+        val file = withContext(Dispatchers.IO) {
             File(context.cacheDir, "odpowiedz-too.ogg").apply { writeBytes(audio) }
         }
         suspendCancellableCoroutine { k ->
             val mp = MediaPlayer()
-            val zakoncz = {
-                if (odtwarzacz === mp) odtwarzacz = null
+            val finish = {
+                if (player === mp) player = null
                 runCatching { mp.release() }
                 if (k.isActive) k.resume(Unit)
             }
-            koniec = zakoncz
-            odtwarzacz = mp
+            end = finish
+            player = mp
             try {
                 mp.setAudioAttributes(
                     AudioAttributes.Builder()
@@ -72,49 +72,49 @@ class GlosnikAndroid(private val context: Context) : Glosnik {
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                         .build(),
                 )
-                mp.setDataSource(plik.absolutePath)
-                mp.setOnCompletionListener { zakoncz() }
-                mp.setOnErrorListener { _, _, _ -> zakoncz(); true }
+                mp.setDataSource(file.absolutePath)
+                mp.setOnCompletionListener { finish() }
+                mp.setOnErrorListener { _, _, _ -> finish(); true }
                 mp.prepare()
                 mp.start()
             } catch (e: Exception) {
-                zakoncz()
+                finish()
             }
-            k.invokeOnCancellation { zatrzymaj() }
+            k.invokeOnCancellation { stop() }
         }
     }
 
-    override fun zatrzymaj() {
-        val mp = odtwarzacz ?: return
+    override fun stop() {
+        val mp = player ?: return
         runCatching { mp.stop() }
-        koniec?.invoke()
+        end?.invoke()
     }
 }
 
 /** Serwer Too przez sesję urządzenia: `/api/voice/recognize`, rozmowa bieżąca, `/api/voice/synthesize`. */
-class SerwerToo(private val session: TooSession) : SerwerGlosu {
-    override suspend fun rozpoznaj(pcm: ByteArray): String = mapuj { session.core.stt(pcm, RozmowaGlosowa.CZESTOTLIWOSC) }
+class TooServer(private val session: TooSession) : VoiceServer {
+    override suspend fun recognize(pcm: ByteArray): String = convert { session.core.stt(pcm, VoiceConversation.FREQUENCY) }
 
-    override suspend fun zapytaj(tekst: String): String = mapuj { session.ask(tekst) }
+    override suspend fun ask(text: String): String = convert { session.ask(text) }
 
-    override suspend fun syntezuj(tekst: String): ByteArray = mapuj { session.core.tts(tekst) }
+    override suspend fun synthesize(text: String): ByteArray = convert { session.core.tts(text) }
 
-    private suspend fun <T> mapuj(blok: suspend () -> T): T {
-        if (session.device.value == null) throw BladGlosu(Problem.BRAK_PAROWANIA)
+    private suspend fun <T> convert(block: suspend () -> T): T {
+        if (session.device.value == null) throw ErrorVoice(Problem.NO_PAIRING)
         session.start()
         return try {
-            blok()
+            block()
         } catch (e: CoreApiException) {
-            throw BladGlosu(problemZ(e.code), e)
+            throw ErrorVoice(problemZ(e.code), e)
         }
     }
 
     companion object {
-        fun problemZ(kod: String): Problem = when (kod) {
-            "E_VOICE_UNAVAILABLE" -> Problem.MOWA_WYLACZONA
-            "E_TIMEOUT" -> Problem.BRAK_ODPOWIEDZI
-            "E_UNAUTHORIZED", "E_DEVICE_REVOKED" -> Problem.BRAK_PAROWANIA
-            else -> Problem.POLACZENIE
+        fun problemZ(code: String): Problem = when (code) {
+            "E_VOICE_UNAVAILABLE" -> Problem.SPEECH_DISABLED
+            "E_TIMEOUT" -> Problem.NO_ANSWER
+            "E_UNAUTHORIZED", "E_DEVICE_REVOKED" -> Problem.NO_PAIRING
+            else -> Problem.CONNECTION
         }
     }
 }

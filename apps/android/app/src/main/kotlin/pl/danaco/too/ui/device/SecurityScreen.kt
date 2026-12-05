@@ -89,7 +89,7 @@ fun SecurityScreen(container: AppContainer, onBack: () -> Unit) {
                     } else {
                         Button(
                             onClick = { launcher.launch(group.permissions.toTypedArray()) },
-                            modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin).testTag("zezwol_${group.id}"),
+                            modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("zezwol_${group.id}"),
                         ) { Text(stringResource(R.string.perm_allow)) }
                     }
                 }
@@ -101,7 +101,7 @@ fun SecurityScreen(container: AppContainer, onBack: () -> Unit) {
                         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     )
                 },
-                modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin),
+                modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch),
             ) { Text(stringResource(R.string.perm_open_app_settings)) }
 
             Text(stringResource(R.string.key_title), style = MaterialTheme.typography.titleLarge)
@@ -154,7 +154,7 @@ fun SecurityScreen(container: AppContainer, onBack: () -> Unit) {
                                 }
                             }
                         },
-                        modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin).testTag("klucz_utworz"),
+                        modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("klucz_utworz"),
                     ) { Text(stringResource(R.string.key_create)) }
                     if (info(keyInfo)) {
                         OutlinedButton(
@@ -165,7 +165,7 @@ fun SecurityScreen(container: AppContainer, onBack: () -> Unit) {
                                     container.actionLog.record(ActionKind.SECURITY, "Usunięto klucz urządzenia")
                                 }
                             },
-                            modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin).testTag("klucz_usun"),
+                            modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("klucz_usun"),
                         ) { Text(stringResource(R.string.key_delete)) }
                     }
                 }
@@ -189,7 +189,7 @@ fun SecurityScreen(container: AppContainer, onBack: () -> Unit) {
                             }
                         }
                     },
-                    modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin).testTag("biometria_proba"),
+                    modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("biometria_proba"),
                 ) { Text(stringResource(R.string.guard_test)) }
             }
         }

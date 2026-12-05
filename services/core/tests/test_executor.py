@@ -12,246 +12,246 @@ from datetime import UTC, datetime
 from typing import Any
 
 from danaco_too import executor
-from danaco_too.access_vault import OdczytDostepu
-from danaco_too.config import wczytaj_konfiguracje
+from danaco_too.access_vault import AccessRead
+from danaco_too.config import load_config
 from danaco_too.errors import ApiError
 from danaco_too.executor import (
-    Wykonawca,
-    argv_ssh_komputera,
-    argv_ssh_serwera,
-    obslugi_wykonawcze,
-    waliduj_serwer,
+    Executor,
+    computer_ssh_argv,
+    executor_handlers,
+    server_ssh_argv,
+    validate_server,
 )
 from danaco_too.privilege_broker import PrivilegeBroker
 
-HASLO = "Tajne-Haslo-12345"
-URZADZENIE = "7d9a1a9e-0000-4000-8000-000000000001"
-TRESC_POLECENIA = "TAJNA-TRESC-POLECENIA-987"
+PASSPHRASE = "Tajne-Haslo-12345"
+DEVICE = "7d9a1a9e-0000-4000-8000-000000000001"
+COMMAND_CONTENT = "TAJNA-TRESC-POLECENIA-987"
 
 
-class FalszywySejf:
-    def __init__(self, dostepy: dict[tuple[str, str], dict[str, Any]]) -> None:
-        self.dostepy = dostepy  # (rodzaj, nazwa) -> {"scope": …, "payload": …}
+class FakeVault:
+    def __init__(self, accesses: dict[tuple[str, str], dict[str, Any]]) -> None:
+        self.accesses = accesses  # (rodzaj, nazwa) -> {"scope": …, "payload": …}
 
-    def _wpis(self, rodzaj: str, nazwa: str) -> dict[str, Any]:
-        wpis = self.dostepy.get((rodzaj, nazwa))
-        if wpis is None:
+    def _entry(self, kind: str, name: str) -> dict[str, Any]:
+        entry = self.accesses.get((kind, name))
+        if entry is None:
             raise ApiError("E_NOT_FOUND", "Brak aktywnego dostępu o tej nazwie w sejfie.")
-        return wpis
+        return entry
 
-    async def zakres_aktywnego(self, rodzaj: str, nazwa: str) -> dict[str, Any]:
-        return dict(self._wpis(rodzaj, nazwa)["scope"])
+    async def active_scope(self, kind: str, name: str) -> dict[str, Any]:
+        return dict(self._entry(kind, name)["scope"])
 
-    async def odczytaj_aktywny(self, rodzaj: str, nazwa: str) -> OdczytDostepu:
-        wpis = self._wpis(rodzaj, nazwa)
-        return OdczytDostepu("11111111-1111-1111-1111-111111111111", rodzaj, nazwa, wpis["scope"], wpis["payload"])
+    async def read_active(self, kind: str, name: str) -> AccessRead:
+        entry = self._entry(kind, name)
+        return AccessRead("11111111-1111-1111-1111-111111111111", kind, name, entry["scope"], entry["payload"])
 
-    async def oznacz_uzycie(self, id_dostepu: str) -> None:
+    async def mark_used(self, id_access: str) -> None:
         return None
 
 
-class FalszywaPula:
+class FakePool:
     """Tylko zapytanie o odwołanie urządzenia: słownik id → revoked_at (brak klucza = nieznane urządzenie)."""
 
-    def __init__(self, urzadzenia: dict[str, datetime | None]) -> None:
-        self.urzadzenia = urzadzenia
-        self.zapytania = 0
+    def __init__(self, devices: dict[str, datetime | None]) -> None:
+        self.devices = devices
+        self.queries = 0
 
-    async def fetchrow(self, zapytanie: str, identyfikator: Any) -> dict[str, Any] | None:
-        self.zapytania += 1
-        klucz = str(identyfikator)
-        return {"revoked_at": self.urzadzenia[klucz]} if klucz in self.urzadzenia else None
+    async def fetchrow(self, query: str, identifier: Any) -> dict[str, Any] | None:
+        self.queries += 1
+        key = str(identifier)
+        return {"revoked_at": self.devices[key]} if key in self.devices else None
 
 
-class FalszywyAudyt:
-    def __init__(self, pula: FalszywaPula) -> None:
-        self.pula = pula
-        self.wpisy: list[dict[str, Any]] = []
+class FakeAudit:
+    def __init__(self, pool: FakePool) -> None:
+        self.pool = pool
+        self.entries: list[dict[str, Any]] = []
 
     async def record(self, actor: str, action: str, level: str, result: str, **kw: Any) -> tuple[int, None]:
-        self.wpisy.append({"actor": actor, "action": action, "level": level, "result": result, **kw})
-        return len(self.wpisy), None
+        self.entries.append({"actor": actor, "action": action, "level": level, "result": result, **kw})
+        return len(self.entries), None
 
     def exec_run(self) -> list[dict[str, Any]]:
-        return [w for w in self.wpisy if w["action"] == "exec.run"]
+        return [w for w in self.entries if w["action"] == "exec.run"]
 
 
-class Uruchamiacz:
-    def __init__(self, kod: int = 0) -> None:
-        self.kod = kod
-        self.wywolania: list[dict[str, Any]] = []
+class Launcher:
+    def __init__(self, code: int = 0) -> None:
+        self.code = code
+        self.calls: list[dict[str, Any]] = []
 
     async def __call__(self, argv: list[str], stdin: bytes | None, env: dict[str, str], timeout_s: float):
-        self.wywolania.append({"argv": argv, "stdin": stdin, "env": env})
-        return self.kod, b"wyjscie", b"", False
+        self.calls.append({"argv": argv, "stdin": stdin, "env": env})
+        return self.code, b"wyjscie", b"", False
 
 
-def zadanie(payload: dict[str, Any], zleceniodawca: str | None = f"device:{URZADZENIE}", numer: int = 42) -> dict[str, Any]:
-    return {"id": numer, "payload": payload, "created_by": zleceniodawca}
+def task(payload: dict[str, Any], requester: str | None = f"device:{DEVICE}", number: int = 42) -> dict[str, Any]:
+    return {"id": number, "payload": payload, "created_by": requester}
 
 
-class BazaTestuWykonawcy(unittest.TestCase):
-    def przygotuj(self, dostepy: dict[tuple[str, str], dict[str, Any]], urzadzenia: dict[str, datetime | None] | None = None,
-                  kod: int = 0) -> None:  # fmt: skip
-        self.pula = FalszywaPula({URZADZENIE: None} if urzadzenia is None else urzadzenia)
-        self.audyt = FalszywyAudyt(self.pula)
-        self.uruchamiacz = Uruchamiacz(kod)
-        broker = PrivilegeBroker(FalszywySejf(dostepy), self.audyt, self.uruchamiacz)  # type: ignore[arg-type]
-        self.wykonawca = Wykonawca(broker, wczytaj_konfiguracje({}))
-        self.obslugi = obslugi_wykonawcze(self.wykonawca)
+class ExecutorTestBase(unittest.TestCase):
+    def prepare(self, accesses: dict[tuple[str, str], dict[str, Any]], devices: dict[str, datetime | None] | None = None,
+                  code: int = 0) -> None:  # fmt: skip
+        self.pool = FakePool({DEVICE: None} if devices is None else devices)
+        self.audit = FakeAudit(self.pool)
+        self.launcher = Launcher(code)
+        broker = PrivilegeBroker(FakeVault(accesses), self.audit, self.launcher)  # type: ignore[arg-type]
+        self.executor = Executor(broker, load_config({}))
+        self.handlers = executor_handlers(self.executor)
 
-    def wykonaj(self, rodzaj: str, z: dict[str, Any]) -> None:
-        asyncio.run(self.obslugi[rodzaj](z))  # type: ignore[arg-type]
+    def execute(self, kind: str, z: dict[str, Any]) -> None:
+        asyncio.run(self.handlers[kind](z))  # type: ignore[arg-type]
 
-    def kod_bledu(self, rodzaj: str, z: dict[str, Any]) -> str:
-        with self.assertRaises(ApiError) as kontekst:
-            self.wykonaj(rodzaj, z)
-        return kontekst.exception.code
+    def error_code(self, kind: str, z: dict[str, Any]) -> str:
+        with self.assertRaises(ApiError) as context:
+            self.execute(kind, z)
+        return context.exception.code
 
 
-SERWER_SUDO = {("server_sudo", "danaco-nexus"): {"scope": {"server": "danaco-nexus"}, "payload": {"password": HASLO}}}
-SERWER_Z_CELEM = {("server_sudo", "nexus"): {"scope": {"server": "nexus", "sshTarget": "10.0.0.5"}, "payload": {"password": HASLO}}}
-KOMPUTER = {("computer_tunnel", "biuro"): {"scope": {"host": "h.example", "user": "admin", "port": 2222, "auth": "key"},
+SUDO_SERVER = {("server_sudo", "danaco-nexus"): {"scope": {"server": "danaco-nexus"}, "payload": {"password": PASSPHRASE}}}
+SERVER_WITH_TARGET = {("server_sudo", "nexus"): {"scope": {"server": "nexus", "sshTarget": "10.0.0.5"}, "payload": {"password": PASSPHRASE}}}
+COMPUTER = {("computer_tunnel", "biuro"): {"scope": {"host": "h.example", "user": "admin", "port": 2222, "auth": "key"},
                                            "payload": {"privateKey": "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----\n"}}}  # fmt: skip
 
 
-class TestWalidacjaCelu(BazaTestuWykonawcy):
-    def test_wzorzec_serwera_odrzuca_opcje_i_znaki_specjalne(self) -> None:
-        for zly in ("-oProxyCommand=x", "-p", "", " nexus", "a b", "a;b", "a$(id)", "a/b", "x" * 101, "ż", "a\nb", "@host", 5, None):
-            with self.subTest(serwer=zly), self.assertRaises(ApiError) as kontekst:
-                waliduj_serwer(zly)
-            self.assertEqual(kontekst.exception.code, "E_BAD_REQUEST")
-        for dobry in ("danaco-nexus", "srv.example.org", "a", "Srv-1", "x" * 100):
-            self.assertEqual(waliduj_serwer(dobry), dobry)
+class TestTargetValidation(ExecutorTestBase):
+    def test_server_pattern_rejects_options_and_special_chars(self) -> None:
+        for invalid in ("-oProxyCommand=x", "-p", "", " nexus", "a b", "a;b", "a$(id)", "a/b", "x" * 101, "ż", "a\nb", "@host", 5, None):
+            with self.subTest(server=invalid), self.assertRaises(ApiError) as context:
+                validate_server(invalid)
+            self.assertEqual(context.exception.code, "E_BAD_REQUEST")
+        for good in ("danaco-nexus", "srv.example.org", "a", "Srv-1", "x" * 100):
+            self.assertEqual(validate_server(good), good)
 
-    def test_cel_jak_opcja_ssh_jest_odrzucony_przed_uruchomieniem_z_sudo_i_bez(self) -> None:
-        self.przygotuj({("server_sudo", "-oProxyCommand=x"): {"scope": {}, "payload": {"password": HASLO}}})
+    def test_target_like_ssh_option_is_rejected_before_running_with_and_without_sudo(self) -> None:
+        self.prepare({("server_sudo", "-oProxyCommand=x"): {"scope": {}, "payload": {"password": PASSPHRASE}}})
         for sudo in (False, True):
             with self.subTest(sudo=sudo):
-                z = zadanie({"server": "-oProxyCommand=x", "command": ["id"], "sudo": sudo})
-                self.assertEqual(self.kod_bledu("exec.server", z), "E_BAD_REQUEST")
-        self.assertEqual(self.uruchamiacz.wywolania, [])
-        self.assertTrue(all(w["result"] == "denied:E_BAD_REQUEST" for w in self.audyt.exec_run()), self.audyt.exec_run())
+                z = task({"server": "-oProxyCommand=x", "command": ["id"], "sudo": sudo})
+                self.assertEqual(self.error_code("exec.server", z), "E_BAD_REQUEST")
+        self.assertEqual(self.launcher.calls, [])
+        self.assertTrue(all(w["result"] == "denied:E_BAD_REQUEST" for w in self.audit.exec_run()), self.audit.exec_run())
 
-    def test_argv_ma_myslnik_myslnik_przed_celem_i_wylaczone_proxy(self) -> None:
-        self.przygotuj(SERWER_Z_CELEM)
-        self.wykonaj("exec.server", zadanie({"server": "nexus", "command": ["uptime", "-p"], "sudo": False}))
-        argv = self.uruchamiacz.wywolania[0]["argv"]
+    def test_argv_has_double_dash_before_target_and_proxy_disabled(self) -> None:
+        self.prepare(SERVER_WITH_TARGET)
+        self.execute("exec.server", task({"server": "nexus", "command": ["uptime", "-p"], "sudo": False}))
+        argv = self.launcher.calls[0]["argv"]
         self.assertEqual(argv[-3:], ["--", "10.0.0.5", "uptime -p"])  # cel z zakresu sejfu, polecenie jako jeden argument
         self.assertIn("ProxyCommand=none", argv)
         self.assertIn("PermitLocalCommand=no", argv)
         self.assertEqual(argv.count("--"), 1)
         # to samo przy sudo; hasło tylko na stdin
-        self.przygotuj(SERWER_Z_CELEM)
-        self.wykonaj("exec.server", zadanie({"server": "nexus", "command": ["id"], "sudo": True}))
-        wywolanie = self.uruchamiacz.wywolania[0]
-        self.assertEqual(wywolanie["argv"][-3:-1], ["--", "10.0.0.5"])
-        self.assertEqual(wywolanie["argv"][-1], shlex.join(["sudo", "-S", "-p", "", "id"]))
-        self.assertEqual(wywolanie["stdin"], (HASLO + "\n").encode())
-        self.assertNotIn(HASLO, " ".join(wywolanie["argv"]))
+        self.prepare(SERVER_WITH_TARGET)
+        self.execute("exec.server", task({"server": "nexus", "command": ["id"], "sudo": True}))
+        call = self.launcher.calls[0]
+        self.assertEqual(call["argv"][-3:-1], ["--", "10.0.0.5"])
+        self.assertEqual(call["argv"][-1], shlex.join(["sudo", "-S", "-p", "", "id"]))
+        self.assertEqual(call["stdin"], (PASSPHRASE + "\n").encode())
+        self.assertNotIn(PASSPHRASE, " ".join(call["argv"]))
 
-    def test_komputer_ma_myslnik_myslnik_przed_celem(self) -> None:
-        self.przygotuj(KOMPUTER)
-        self.wykonaj("exec.computer", zadanie({"computer": "biuro", "command": ["uptime"]}))
-        argv = self.uruchamiacz.wywolania[0]["argv"]
+    def test_computer_has_double_dash_before_target(self) -> None:
+        self.prepare(COMPUTER)
+        self.execute("exec.computer", task({"computer": "biuro", "command": ["uptime"]}))
+        argv = self.launcher.calls[0]["argv"]
         self.assertEqual(argv[-4:], ["2222", "--", "admin@h.example", "uptime"])
         self.assertIn("ProxyCommand=none", argv)
 
-    def test_stale_argv_zawieraja_opcje_bezpieczenstwa(self) -> None:
-        for argv in (argv_ssh_serwera("ssh", "nexus", ["id"]), argv_ssh_komputera("ssh", {"user": "a", "host": "h", "auth": "password"}, ["id"])[0]):
+    def test_constant_argv_contains_security_options(self) -> None:
+        for argv in (server_ssh_argv("ssh", "nexus", ["id"]), computer_ssh_argv("ssh", {"user": "a", "host": "h", "auth": "password"}, ["id"])[0]):
             self.assertEqual([argv[i + 1] for i, a in enumerate(argv) if a == "-o" and argv[i + 1].startswith(("ProxyCommand", "PermitLocalCommand"))],
                              ["ProxyCommand=none", "PermitLocalCommand=no"])  # fmt: skip
-        self.assertEqual(executor.OPCJE_SSH.count("-o"), len(executor.OPCJE_SSH) // 2)
+        self.assertEqual(executor.SSH_OPTIONS.count("-o"), len(executor.SSH_OPTIONS) // 2)
 
 
-class TestSejfBezSudo(BazaTestuWykonawcy):
-    def test_brak_wpisu_server_sudo_daje_blad_bez_uruchomienia_takze_bez_sudo(self) -> None:
-        self.przygotuj({})
+class TestVaultWithoutSudo(ExecutorTestBase):
+    def test_missing_server_sudo_entry_gives_error_without_running_also_without_sudo(self) -> None:
+        self.prepare({})
         for sudo in (False, True):
             with self.subTest(sudo=sudo):
-                z = zadanie({"server": "nieznany", "command": ["id"], "sudo": sudo})
-                self.assertEqual(self.kod_bledu("exec.server", z), "E_NOT_FOUND")
-        self.assertEqual(self.uruchamiacz.wywolania, [])
-        wyniki = [w["result"] for w in self.audyt.exec_run()]
-        self.assertEqual(wyniki, ["start", "error:E_NOT_FOUND", "start", "error:E_NOT_FOUND"])
+                z = task({"server": "nieznany", "command": ["id"], "sudo": sudo})
+                self.assertEqual(self.error_code("exec.server", z), "E_NOT_FOUND")
+        self.assertEqual(self.launcher.calls, [])
+        results = [w["result"] for w in self.audit.exec_run()]
+        self.assertEqual(results, ["start", "error:E_NOT_FOUND", "start", "error:E_NOT_FOUND"])
 
-    def test_bez_sudo_z_wpisem_w_sejfie_wykonuje_polecenie_bez_hasla(self) -> None:
-        self.przygotuj(SERWER_SUDO)
-        self.wykonaj("exec.server", zadanie({"server": "danaco-nexus", "command": ["uptime"]}))
-        wywolanie = self.uruchamiacz.wywolania[0]
-        self.assertIsNone(wywolanie["stdin"])
-        self.assertEqual(wywolanie["argv"][-3:], ["--", "danaco-nexus", "uptime"])
+    def test_without_sudo_with_vault_entry_executes_command_without_password(self) -> None:
+        self.prepare(SUDO_SERVER)
+        self.execute("exec.server", task({"server": "danaco-nexus", "command": ["uptime"]}))
+        call = self.launcher.calls[0]
+        self.assertIsNone(call["stdin"])
+        self.assertEqual(call["argv"][-3:], ["--", "danaco-nexus", "uptime"])
 
 
-class TestAudytWykonania(BazaTestuWykonawcy):
-    def test_start_i_koniec_bez_tresci_polecenia(self) -> None:
-        self.przygotuj(SERWER_SUDO)
-        polecenie = ["echo", TRESC_POLECENIA]
-        self.wykonaj("exec.server", zadanie({"server": "danaco-nexus", "command": polecenie, "sudo": True}, numer=77))
-        wpisy = self.audyt.exec_run()
-        self.assertEqual([w["result"] for w in wpisy], ["start", "ok"])
-        skrot = hashlib.sha256(shlex.join(polecenie).encode()).hexdigest()
-        for wpis in wpisy:
-            self.assertEqual((wpis["actor"], wpis["level"], wpis["plane"]), (f"device:{URZADZENIE}", "critical", "system"))
-            self.assertEqual(wpis["params"]["command_sha256"], skrot)
+class TestExecutionAudit(ExecutorTestBase):
+    def test_start_and_end_without_command_content(self) -> None:
+        self.prepare(SUDO_SERVER)
+        command = ["echo", COMMAND_CONTENT]
+        self.execute("exec.server", task({"server": "danaco-nexus", "command": command, "sudo": True}, number=77))
+        entries = self.audit.exec_run()
+        self.assertEqual([w["result"] for w in entries], ["start", "ok"])
+        hash_value = hashlib.sha256(shlex.join(command).encode()).hexdigest()
+        for entry in entries:
+            self.assertEqual((entry["actor"], entry["level"], entry["plane"]), (f"device:{DEVICE}", "critical", "system"))
+            self.assertEqual(entry["params"]["command_sha256"], hash_value)
             self.assertEqual(
-                {k: wpis["params"][k] for k in ("job", "server", "sudo")}, {"job": 77, "server": "danaco-nexus", "sudo": True}
+                {k: entry["params"][k] for k in ("job", "server", "sudo")}, {"job": 77, "server": "danaco-nexus", "sudo": True}
             )
-            self.assertNotIn(TRESC_POLECENIA, str(wpis))
-            self.assertNotIn(HASLO, str(wpis))
-        self.assertNotIn("exit", wpisy[0]["params"])
-        self.assertEqual(wpisy[1]["params"]["exit"], 0)
+            self.assertNotIn(COMMAND_CONTENT, str(entry))
+            self.assertNotIn(PASSPHRASE, str(entry))
+        self.assertNotIn("exit", entries[0]["params"])
+        self.assertEqual(entries[1]["params"]["exit"], 0)
 
-    def test_komputer_i_niezerowy_kod_wyjscia(self) -> None:
-        self.przygotuj(KOMPUTER, kod=3)
-        z = zadanie({"computer": "biuro", "command": ["false"]}, zleceniodawca="system:planista")
+    def test_computer_and_nonzero_exit_code(self) -> None:
+        self.prepare(COMPUTER, code=3)
+        z = task({"computer": "biuro", "command": ["false"]}, requester="system:planista")
         with self.assertRaises(RuntimeError):
-            self.wykonaj("exec.computer", z)
-        wpisy = self.audyt.exec_run()
-        self.assertEqual([w["result"] for w in wpisy], ["start", "error:exit"])
-        self.assertEqual((wpisy[1]["actor"], wpisy[1]["params"]["computer"], wpisy[1]["params"]["exit"]), ("system:planista", "biuro", 3))
-        self.assertNotIn("sudo", wpisy[1]["params"])
-        self.assertEqual(self.pula.zapytania, 0, "zleceniodawca systemowy nie podlega sprawdzeniu odwołania urządzenia")
+            self.execute("exec.computer", z)
+        entries = self.audit.exec_run()
+        self.assertEqual([w["result"] for w in entries], ["start", "error:exit"])
+        self.assertEqual((entries[1]["actor"], entries[1]["params"]["computer"], entries[1]["params"]["exit"]), ("system:planista", "biuro", 3))
+        self.assertNotIn("sudo", entries[1]["params"])
+        self.assertEqual(self.pool.queries, 0, "zleceniodawca systemowy nie podlega sprawdzeniu odwołania urządzenia")
 
-    def test_zly_ladunek_jest_odrzucony_z_audytem_denied(self) -> None:
-        self.przygotuj(SERWER_SUDO)
+    def test_bad_payload_is_rejected_with_audit_denied(self) -> None:
+        self.prepare(SUDO_SERVER)
         for command in (None, [], "ls -la", [1], ["x"] * 51, [""]):
             with self.subTest(command=command):
-                self.assertEqual(self.kod_bledu("exec.server", zadanie({"server": "danaco-nexus", "command": command})), "E_BAD_REQUEST")
-        self.assertEqual(self.uruchamiacz.wywolania, [])
-        self.assertEqual({w["result"] for w in self.audyt.exec_run()}, {"denied:E_BAD_REQUEST"})
+                self.assertEqual(self.error_code("exec.server", task({"server": "danaco-nexus", "command": command})), "E_BAD_REQUEST")
+        self.assertEqual(self.launcher.calls, [])
+        self.assertEqual({w["result"] for w in self.audit.exec_run()}, {"denied:E_BAD_REQUEST"})
 
 
-class TestOdwolanyZleceniodawca(BazaTestuWykonawcy):
-    def test_odwolane_urzadzenie_nie_wykonuje_polecen(self) -> None:
-        self.przygotuj({**SERWER_SUDO, **KOMPUTER}, urzadzenia={URZADZENIE: datetime(2026, 10, 1, tzinfo=UTC)})
-        przypadki = (("exec.server", {"server": "danaco-nexus", "command": [TRESC_POLECENIA]}),
+class TestRevokedRequester(ExecutorTestBase):
+    def test_revoked_device_does_not_execute_commands(self) -> None:
+        self.prepare({**SUDO_SERVER, **COMPUTER}, devices={DEVICE: datetime(2026, 10, 1, tzinfo=UTC)})
+        cases = (("exec.server", {"server": "danaco-nexus", "command": [COMMAND_CONTENT]}),
                      ("exec.server", {"server": "danaco-nexus", "command": ["id"], "sudo": True}),
                      ("exec.computer", {"computer": "biuro", "command": ["id"]}))  # fmt: skip
-        for rodzaj, ladunek in przypadki:
-            with self.subTest(rodzaj=rodzaj, ladunek=ladunek):
-                self.assertEqual(self.kod_bledu(rodzaj, zadanie(ladunek)), "E_DEVICE_REVOKED")
-        self.assertEqual(self.uruchamiacz.wywolania, [], "odwołane urządzenie wykonało polecenie")
-        wpisy = self.audyt.exec_run()
-        self.assertEqual({w["result"] for w in wpisy}, {"denied:E_DEVICE_REVOKED"})
-        self.assertEqual(len(wpisy), len(przypadki))
-        self.assertNotIn(TRESC_POLECENIA, str(self.audyt.wpisy))
-        self.assertEqual([w for w in self.audyt.wpisy if w["action"] == "credential.use"], [], "sejf nie powinien wydać poświadczenia")
+        for kind, payload in cases:
+            with self.subTest(kind=kind, payload=payload):
+                self.assertEqual(self.error_code(kind, task(payload)), "E_DEVICE_REVOKED")
+        self.assertEqual(self.launcher.calls, [], "odwołane urządzenie wykonało polecenie")
+        entries = self.audit.exec_run()
+        self.assertEqual({w["result"] for w in entries}, {"denied:E_DEVICE_REVOKED"})
+        self.assertEqual(len(entries), len(cases))
+        self.assertNotIn(COMMAND_CONTENT, str(self.audit.entries))
+        self.assertEqual([w for w in self.audit.entries if w["action"] == "credential.use"], [], "sejf nie powinien wydać poświadczenia")
 
-    def test_aktywne_nieznane_i_zepsute_urzadzenie(self) -> None:
-        self.przygotuj(SERWER_SUDO, urzadzenia={URZADZENIE: None})
-        self.wykonaj("exec.server", zadanie({"server": "danaco-nexus", "command": ["id"]}))
-        self.assertEqual(len(self.uruchamiacz.wywolania), 1)
-        for zleceniodawca in ("device:7d9a1a9e-0000-4000-8000-0000000000ff", "device:nie-uuid"):
-            with self.subTest(zleceniodawca=zleceniodawca):
-                z = zadanie({"server": "danaco-nexus", "command": ["id"]}, zleceniodawca=zleceniodawca)
-                self.assertEqual(self.kod_bledu("exec.server", z), "E_UNAUTHORIZED")
-        self.assertEqual(len(self.uruchamiacz.wywolania), 1)
+    def test_active_unknown_and_broken_device(self) -> None:
+        self.prepare(SUDO_SERVER, devices={DEVICE: None})
+        self.execute("exec.server", task({"server": "danaco-nexus", "command": ["id"]}))
+        self.assertEqual(len(self.launcher.calls), 1)
+        for requester in ("device:7d9a1a9e-0000-4000-8000-0000000000ff", "device:nie-uuid"):
+            with self.subTest(requester=requester):
+                z = task({"server": "danaco-nexus", "command": ["id"]}, requester=requester)
+                self.assertEqual(self.error_code("exec.server", z), "E_UNAUTHORIZED")
+        self.assertEqual(len(self.launcher.calls), 1)
 
-    def test_zadanie_bez_zleceniodawcy_jest_systemowe(self) -> None:
-        self.przygotuj(SERWER_SUDO)
-        self.wykonaj("exec.server", zadanie({"server": "danaco-nexus", "command": ["id"]}, zleceniodawca=None))
-        self.assertEqual(self.audyt.exec_run()[0]["actor"], "system")
+    def test_task_without_requester_is_system(self) -> None:
+        self.prepare(SUDO_SERVER)
+        self.execute("exec.server", task({"server": "danaco-nexus", "command": ["id"]}, requester=None))
+        self.assertEqual(self.audit.exec_run()[0]["actor"], "system")
 
 
 if __name__ == "__main__":

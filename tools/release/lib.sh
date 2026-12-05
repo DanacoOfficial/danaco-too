@@ -8,78 +8,78 @@
 
 # Zmienne poniżej używają skrypty wczytujące ten plik (source).
 # shellcheck disable=SC2034
-KORZEN="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export KORZEN
-SEKRETY="${DANACO_TOO_SEKRETY:-/etc/danaco/secrets/danaco-too}"
-KEYSTORE="${DANACO_TOO_KEYSTORE:-$SEKRETY/android-keystore/danaco-too-release.jks}"
-KEYSTORE_HASLA="${DANACO_TOO_KEYSTORE_HASLA:-$SEKRETY/android-keystore/android-keystore.pass}"
-KLUCZ_AKTUALIZACJI="${DANACO_TOO_KLUCZ_AKTUALIZACJI:-$SEKRETY/updater-signing.key}"
-HASLO_AKTUALIZACJI="${DANACO_TOO_HASLO_AKTUALIZACJI:-$SEKRETY/updater-signing.pass}"
-KLUCZ_PUBLICZNY="${DANACO_TOO_KLUCZ_PUBLICZNY:-$SEKRETY/updater-signing.pub}"
+SECRETS="${DANACO_TOO_SEKRETY:-/etc/danaco/secrets/danaco-too}"
+KEYSTORE="${DANACO_TOO_KEYSTORE:-$SECRETS/android-keystore/danaco-too-release.jks}"
+KEYSTORE_PASSWORD="${DANACO_TOO_KEYSTORE_HASLA:-$SECRETS/android-keystore/android-keystore.pass}"
+UPDATE_KEY="${DANACO_TOO_KLUCZ_AKTUALIZACJI:-$SECRETS/updater-signing.key}"
+UPDATE_PASSWORD="${DANACO_TOO_HASLO_AKTUALIZACJI:-$SECRETS/updater-signing.pass}"
+PUBLIC_KEY="${DANACO_TOO_KLUCZ_PUBLICZNY:-$SECRETS/updater-signing.pub}"
 # `rsign` (rsign2 0.6.7) to minisign w Rust: ten sam format kluczy i podpisów. Kolejność: DANACO_TOO_RSIGN → katalog budów
 # nexusa (układ E5: /danaco-nexus/danaco-cache/build/rsign2) → rsign w PATH. Odtworzenie:
 # cargo install rsign2 --version 0.6.7 --locked --root /danaco-nexus/danaco-cache/build/rsign2
-RSIGN_DOMYSLNY="/danaco-nexus/danaco-cache/build/rsign2/bin/rsign"
+RSIGN_DEFAULT="/danaco-nexus/danaco-cache/build/rsign2/bin/rsign"
 if [ -n "${DANACO_TOO_RSIGN:-}" ]; then RSIGN="$DANACO_TOO_RSIGN"
-elif [ -x "$RSIGN_DOMYSLNY" ]; then RSIGN="$RSIGN_DOMYSLNY"
-else RSIGN="$(command -v rsign 2>/dev/null || printf '%s' "$RSIGN_DOMYSLNY")"; fi
+elif [ -x "$RSIGN_DEFAULT" ]; then RSIGN="$RSIGN_DEFAULT"
+else RSIGN="$(command -v rsign 2>/dev/null || printf '%s' "$RSIGN_DEFAULT")"; fi
 ALIAS_KEYSTORE="danaco-too"
 
 # Budżet rozmiaru ZIP rozszerzenia (500 KB, metryka „Rozmiar rozszerzenia (ZIP)”) — wspólny dla build-extension.sh i tests/performance/size_budgets.sh.
-BUDZET_ZIP_ROZSZERZENIA=512000
+EXTENSION_ZIP_BUDGET=512000
 export BUDZET_ZIP_ROZSZERZENIA
 
 # Katalog wytworów:<WYNIK>/<wersja>/ (poza repozytorium: artifacts/ jest w .gitignore).
-WYNIK="${DANACO_TOO_WYDANIE_WYNIK:-$KORZEN/artifacts/release}"
+RESULT="${DANACO_TOO_WYDANIE_WYNIK:-$ROOT/artifacts/release}"
 
 info() { printf '[wydanie] %s\n' "$*"; }
-blad() { printf '[wydanie] BŁĄD: %s\n' "$*" >&2; exit 1; }
+error() { printf '[wydanie] BŁĄD: %s\n' "$*" >&2; exit 1; }
 
-potrzebne() { # polecenie...
+required_items() { # polecenie...
   local p
-  for p in "$@"; do command -v "$p" > /dev/null 2>&1 || blad "brak polecenia: $p (wydania buduje się na danaco-nexus)"; done
+  for p in "$@"; do command -v "$p" > /dev/null 2>&1 || error "brak polecenia: $p (wydania buduje się na danaco-nexus)"; done
 }
 
 # Jedno źródło wersji: contracts/schemas/version.json ("wersja" — nazwa, "kodWersji" — versionCode Androida).
-wersja() { jq -er '.wersja' "$KORZEN/contracts/schemas/version.json"; }
-kod_wersji() { jq -er '.kodWersji' "$KORZEN/contracts/schemas/version.json"; }
+version() { jq -er '.wersja' "$ROOT/contracts/schemas/version.json"; }
+version_code() { jq -er '.kodWersji' "$ROOT/contracts/schemas/version.json"; }
 
-katalog_wersji() { local w; w="$(wersja)"; mkdir -p "$WYNIK/$w"; printf '%s\n' "$WYNIK/$w"; }
+version_directory() { local w; w="$(version)"; mkdir -p "$RESULT/$w"; printf '%s\n' "$RESULT/$w"; }
 
-sha256_pliku() { sha256sum "$1" | cut -d' ' -f1; }
-rozmiar_pliku() { stat -c %s "$1"; }
+file_sha256() { sha256sum "$1" | cut -d' ' -f1; }
+file_size() { stat -c %s "$1"; }
 
-wymagaj_odczytu() { # plik — czy konto budowy może odczytać plik z sekretami (bez wypisywania treści)
-  [ -r "$1" ] || blad "brak odczytu $1 (ACL konta budowy: setfacl -m u:danaco-official:r; opis w docs/runbooks/release.md)"
+require_readable() { # plik — czy konto budowy może odczytać plik z sekretami (bez wypisywania treści)
+  [ -r "$1" ] || error "brak odczytu $1 (ACL konta budowy: setfacl -m u:danaco-official:r; opis w docs/runbooks/release.md)"
 }
 
 # Podpis minisign: hasło klucza z pliku podaje pomocnik przez pseudoterminal (rsign pyta tylko na terminalu).
-podpisz_minisign() { # plik [komentarz zaufany] -> plik.minisig
-  local plik="$1" komentarz="${2:-}"
-  wymagaj_odczytu "$KLUCZ_AKTUALIZACJI"; wymagaj_odczytu "$HASLO_AKTUALIZACJI"
-  [ -x "$RSIGN" ] || blad "brak $RSIGN (cargo install rsign2 --version 0.6.7 --locked --root $(dirname "$(dirname "$RSIGN")"))"
-  local args=(sign -p "$KLUCZ_PUBLICZNY" -s "$KLUCZ_AKTUALIZACJI" -x "$plik.minisig")
-  [ -z "$komentarz" ] || args+=(-t "$komentarz")
-  python3 -I "$KORZEN/tools/release/rsign-password.py" "$HASLO_AKTUALIZACJI" 1 -- "$RSIGN" "${args[@]}" "$plik" > /dev/null 2>&1 \
-    || blad "podpis minisign nieudany: $plik"
-  [ -s "$plik.minisig" ] || blad "brak podpisu: $plik.minisig"
+sign_minisign() { # plik [komentarz zaufany] -> plik.minisig
+  local file="$1" comment="${2:-}"
+  wymagaj_odczytu "$UPDATE_KEY"; require_readable "$UPDATE_PASSWORD"
+  [ -x "$RSIGN" ] || error "brak $RSIGN (cargo install rsign2 --version 0.6.7 --locked --root $(dirname "$(dirname "$RSIGN")"))"
+  local args=(sign -p "$PUBLIC_KEY" -s "$UPDATE_KEY" -x "$file.minisig")
+  [ -z "$comment" ] || args+=(-t "$comment")
+  python3 -I "$ROOT/tools/release/rsign-password.py" "$UPDATE_PASSWORD" 1 -- "$RSIGN" "${args[@]}" "$file" > /dev/null 2>&1 \
+    || error "podpis minisign nieudany: $file"
+  [ -s "$file.minisig" ] || error "brak podpisu: $file.minisig"
 }
 
-sprawdz_minisign() { # plik [plik.minisig] [klucz publiczny]
-  local plik="$1" podpis="${2:-$1.minisig}" klucz="${3:-$KLUCZ_PUBLICZNY}"
-  "$RSIGN" verify -p "$klucz" -x "$podpis" "$plik" > /dev/null 2>&1 || blad "weryfikacja minisign nieudana: $plik"
+check_minisign() { # plik [plik.minisig] [klucz publiczny]
+  local file="$1" signature="${2:-$1.minisig}" key="${3:-$PUBLIC_KEY}"
+  "$RSIGN" verify -p "$key" -x "$signature" "$file" > /dev/null 2>&1 || error "weryfikacja minisign nieudana: $file"
 }
 
 # Zapis manifestu wytworu (obok pliku): <plik>.manifest.json — czyta go publish.sh.
-zapisz_manifest() { # plik nazwa_czytelna podpisane(true|false) sposob_podpisu
-  local plik="$1" nazwa="$2" podpisane="$3" sposob="$4"
-  jq -n --arg nazwa "$nazwa" --arg wersja "$(wersja)" --arg plik "$(basename "$plik")" \
-    --arg sha "$(sha256_pliku "$plik")" --argjson rozmiar "$(rozmiar_pliku "$plik")" \
-    --argjson signed "$podpisane" --arg sposob "$sposob" \
-    '{nazwa:$nazwa, wersja:$wersja, plik:$plik, sha256:$sha, rozmiar:$rozmiar, signed:$signed, sposobPodpisu:$sposob}' \
-    > "$plik.manifest.json"
+write_manifest() { # plik nazwa_czytelna podpisane(true|false) sposob_podpisu
+  local file="$1" name="$2" signed="$3" method="$4"
+  jq -n --arg nazwa "$name" --arg wersja "$(version)" --arg plik "$(basename "$file")" \
+    --arg sha "$(file_sha256 "$file")" --argjson rozmiar "$(file_size "$file")" \
+    --argjson signed "$signed" --arg sposob "$method" \
+    '{nazwa:$name, wersja:$version, plik:$file, sha256:$sha, rozmiar:$size, signed:$signed, sposobPodpisu:$method}' \
+    > "$file.manifest.json"
 }
 
-zapisz_sha256() { # plik -> plik.sha256 (format sha256sum)
+write_sha256() { # plik -> plik.sha256 (format sha256sum)
   ( cd "$(dirname "$1")" && sha256sum "$(basename "$1")" > "$(basename "$1").sha256" )
 }

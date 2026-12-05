@@ -13,9 +13,9 @@ import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
-import pl.danaco.too.asystent.AsystentActivity
-import pl.danaco.too.asystent.OdpowiedzZPowiadomieniaReceiver
-import pl.danaco.too.tekst.Teksty
+import pl.danaco.too.assistant.AssistantActivity
+import pl.danaco.too.assistant.NotificationAnswerReceiver
+import pl.danaco.too.text.Texts
 import androidx.core.content.ContextCompat
 import pl.danaco.too.MainActivity
 import pl.danaco.too.R
@@ -51,11 +51,11 @@ class CoreNotifier(private val context: Context) : SessionObserver {
                 .addAction(
                     NotificationCompat.Action.Builder(
                         R.drawable.ic_mic,
-                        Teksty.t("powiadomienie.mow"),
+                        Texts.t("powiadomienie.mow"),
                         PendingIntent.getActivity(
                             context,
                             43,
-                            AsystentActivity.intencja(context, "powiadomienie-odpowiedzi"),
+                            AssistantActivity.intent(context, "powiadomienie-odpowiedzi"),
                             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                         ),
                     ).build(),
@@ -65,15 +65,15 @@ class CoreNotifier(private val context: Context) : SessionObserver {
 
     /** „Odpowiedz” z polem tekstowym w powiadomieniu (RemoteInput) — wiadomość trafia do tej samej rozmowy. */
     private fun replyAction(conversationId: String): NotificationCompat.Action {
-        val input = RemoteInput.Builder(OdpowiedzZPowiadomieniaReceiver.KLUCZ_ODPOWIEDZI)
-            .setLabel(Teksty.t("powiadomienie.odpowiedzPodpowiedz"))
+        val input = RemoteInput.Builder(NotificationAnswerReceiver.ANSWER_KEY)
+            .setLabel(Texts.t("powiadomienie.odpowiedzPodpowiedz"))
             .build()
-        val intent = Intent(context, OdpowiedzZPowiadomieniaReceiver::class.java)
-            .setAction(OdpowiedzZPowiadomieniaReceiver.ACTION_ODPOWIEDZ)
-            .putExtra(OdpowiedzZPowiadomieniaReceiver.EXTRA_ROZMOWA, conversationId)
+        val intent = Intent(context, NotificationAnswerReceiver::class.java)
+            .setAction(NotificationAnswerReceiver.ACTION_ANSWER)
+            .putExtra(NotificationAnswerReceiver.EXTRA_CONVERSATION, conversationId)
         // RemoteInput wymaga PendingIntent zmiennego (system dopisuje wpisany tekst); intencja jest jawna.
         val pending = PendingIntent.getBroadcast(context, 42, intent, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return NotificationCompat.Action.Builder(R.drawable.ic_send, Teksty.t("powiadomienie.odpowiedz"), pending)
+        return NotificationCompat.Action.Builder(R.drawable.ic_send, Texts.t("powiadomienie.odpowiedz"), pending)
             .addRemoteInput(input)
             .setAllowGeneratedReplies(false)
             .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)

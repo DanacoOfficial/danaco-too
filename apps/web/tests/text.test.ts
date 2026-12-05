@@ -5,75 +5,75 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { forma, liczebnik, t, TEKST, typografia } from '../src/text/pl.ts';
-import { SCIEZKA_JSON, tekstJson } from '../tools/export-texts.ts';
+import { form, numeral, t, TEXT, typography } from '../src/text/pl.ts';
+import { PATH_JSON, textJson } from '../tools/export-texts.ts';
 
 /** Wszystkie teksty zestawu jako pary [ścieżka klucza, wartość]. */
-function wszystkie(wartosc: unknown, sciezka = ''): [string, string][] {
-  if (typeof wartosc === 'string') return [[sciezka, wartosc]];
-  if (Array.isArray(wartosc)) return wartosc.flatMap((w, i) => wszystkie(w, `${sciezka}[${i}]`));
-  if (wartosc && typeof wartosc === 'object') return Object.entries(wartosc).flatMap(([k, w]) => wszystkie(w, sciezka ? `${sciezka}.${k}` : k));
+function all(value: unknown, path = ''): [string, string][] {
+  if (typeof value === 'string') return [[path, value]];
+  if (Array.isArray(value)) return value.flatMap((w, i) => all(w, `${path}[${i}]`));
+  if (value && typeof value === 'object') return Object.entries(value).flatMap(([k, w]) => all(w, path ? `${path}.${k}` : k));
   return [];
 }
 
-const TEKSTY = wszystkie(TEKST);
-const GLOWNE = TEKSTY.filter(([klucz]) => !/szczegoly|Szczegoly/.test(klucz));
+const TEXTS = all(TEXT);
+const MAIN = TEXTS.filter(([key]) => !/details|Details/.test(key));
 
 test('contracts/schemas/text-pl.json jest aktualnym eksportem src/text/pl.ts', () => {
-  assert.equal(readFileSync(SCIEZKA_JSON, 'utf8'), tekstJson());
+  assert.equal(readFileSync(PATH_JSON, 'utf8'), textJson());
 });
 
 test('typografia: cudzysłowy „”, wielokropek jednym znakiem, bez podwójnych spacji', () => {
-  for (const [klucz, tekst] of TEKSTY) {
-    assert.doesNotMatch(tekst, /"/, `${klucz}: cudzysłów prosty`);
-    assert.doesNotMatch(tekst, /\.\.\./, `${klucz}: trzy kropki zamiast „…”`);
-    assert.doesNotMatch(tekst, / {2}/, `${klucz}: podwójna spacja`);
-    assert.doesNotMatch(tekst, / - /, `${klucz}: dywiz zamiast półpauzy`);
+  for (const [key, text] of TEXTS) {
+    assert.doesNotMatch(text, /"/, `${key}: cudzysłów prosty`);
+    assert.doesNotMatch(text, /\.\.\./, `${key}: trzy kropki zamiast „…”`);
+    assert.doesNotMatch(text, / {2}/, `${key}: podwójna spacja`);
+    assert.doesNotMatch(text, / - /, `${key}: dywiz zamiast półpauzy`);
   }
 });
 
 test('typografia: jednoliterowe wyrazy i liczby z jednostką ze spacją niełamliwą', () => {
-  for (const [klucz, tekst] of TEKSTY) {
-    assert.doesNotMatch(tekst, /(^|[\s(„])[aiouwzAIOUWZ] /, `${klucz}: sierotka`);
-    assert.doesNotMatch(tekst, /\d (?=[\p{L}%])/u, `${klucz}: liczba oddzielona od jednostki zwykłą spacją`);
+  for (const [key, text] of TEXTS) {
+    assert.doesNotMatch(text, /(^|[\s(„])[aiouwzAIOUWZ] /, `${key}: sierotka`);
+    assert.doesNotMatch(text, /\d (?=[\p{L}%])/u, `${key}: liczba oddzielona od jednostki zwykłą spacją`);
   }
-  assert.equal(typografia('Kod jest ważny 10 minut i działa w tej przeglądarce — raz.'), 'Kod jest ważny 10 minut i działa w tej przeglądarce — raz.');
+  assert.equal(typography('Kod jest ważny 10 minut i działa w tej przeglądarce — raz.'), 'Kod jest ważny 10 minut i działa w tej przeglądarce — raz.');
 });
 
 test('słownictwo: bez żargonu i nazw wewnętrznych poza blokiem „Szczegóły”', () => {
-  const ZAKAZANE = /(?<!\p{L})(rdze[nń]\p{L}*|ed25519|webcrypto|browser|full|danaco_too|admin revoke|sejf\p{L}*|jmap|nsis|smartscreen|offline|eksport sesji|twoj\p{L}*|twoim|ty|wyeksportow\p{L}*)(?!\p{L})/iu;
-  for (const [klucz, tekst] of GLOWNE) {
-    const bezCytatow = tekst.replace(/„[^”]*”/g, '');
-    assert.doesNotMatch(bezCytatow, ZAKAZANE, `${klucz}: ${tekst}`);
-    assert.doesNotMatch(bezCytatow, /Danaco Official/, `${klucz}: nazwa właściciela w tekście dla użytkownika`);
+  const FORBIDDEN = /(?<!\p{L})(rdze[nń]\p{L}*|ed25519|webcrypto|browser|full|danaco_too|admin revoke|sejf\p{L}*|jmap|nsis|smartscreen|offline|eksport sesji|twoj\p{L}*|twoim|ty|wyeksportow\p{L}*)(?!\p{L})/iu;
+  for (const [key, text] of MAIN) {
+    const withoutQuotes = text.replace(/„[^”]*”/g, '');
+    assert.doesNotMatch(withoutQuotes, FORBIDDEN, `${key}: ${text}`);
+    assert.doesNotMatch(withoutQuotes, /Danaco Official/, `${key}: nazwa właściciela w tekście dla użytkownika`);
   }
 });
 
 test('etykiety nawigacji, zakładek i przycisków mają najwyżej trzy słowa', () => {
-  const N = TEKST.nawigacja;
-  const ETYKIETY = [
-    N.rozmowa, N.kontekst, N.decyzje, N.wiadomosci, N.pamiec, N.dziennik, N.historia, N.aplikacje, N.ustawienia, N.wiecej, N.wszystkieRozmowy,
-    TEKST.parowanie.przycisk, TEKST.decyzje.jakRozstrzygnac, TEKST.decyzje.kopiuj, TEKST.wiadomosci.przygotujSzkic, TEKST.wiadomosci.pobierz,
-    TEKST.wiadomosci.tylkoNowe, TEKST.pamiec.dodaj, TEKST.pamiec.zapiszZmiany, TEKST.dziennik.eksport, TEKST.ustawienia.dostepy.dodaj,
-    TEKST.ustawienia.urzadzenia.odlacz, TEKST.ustawienia.dostepy.potwierdzPrzycisk, TEKST.rozmowa.wyslijPonownie,
-    ...Object.values(TEKST.ustawienia.grupy).map((g) => g.nazwa), ...TEKST.wiadomosci.poziomy,
+  const N = TEXT.navigation;
+  const LABELS = [
+    N.conversation, N.context, N.decisions, N.messages, N.memory, N.log, N.historyItems, N.apps, N.settings, N.more, N.allConversations,
+    TEXT.pairing.button, TEXT.decisions.howToResolve, TEXT.decisions.copy, TEXT.messages.prepareDraft, TEXT.messages.download,
+    TEXT.messages.onlyNew, TEXT.memory.add, TEXT.memory.saveChanges, TEXT.log.exportData, TEXT.settings.accesses.add,
+    TEXT.settings.devices.detach, TEXT.settings.accesses.confirmButton, TEXT.conversation.sendAgain,
+    ...Object.values(TEXT.settings.groups).map((g) => g.name), ...TEXT.messages.levels,
   ];
-  for (const e of ETYKIETY) assert.ok(e.split(/\s+/u).length <= 3, e);
+  for (const e of LABELS) assert.ok(e.split(/\s+/u).length <= 3, e);
 });
 
 test('każdy kod błędu ma komunikat: co się stało (tytuł) i co zrobić (opis)', () => {
-  for (const [kod, k] of Object.entries(TEKST.bledy.kody)) {
-    assert.ok(k.tytul.endsWith('.') && k.opis.endsWith('.'), kod);
-    assert.notEqual(k.tytul, k.opis, kod);
+  for (const [code, k] of Object.entries(TEXT.errors.codes)) {
+    assert.ok(k.title.endsWith('.') && k.description.endsWith('.'), code);
+    assert.notEqual(k.title, k.description, code);
   }
 });
 
 test('szablony i formy liczebników', () => {
-  assert.equal(t(TEKST.pamiec.cofnijLicznik, { n: 30 }), 'Cofnij · 30 s');
-  assert.equal(liczebnik(1, TEKST.rozmowa.licznik), '1 wiadomość');
-  assert.equal(liczebnik(3, TEKST.rozmowa.licznik), '3 wiadomości');
-  assert.equal(liczebnik(12, TEKST.rozmowa.licznik), '12 wiadomości');
-  assert.equal(forma(22, TEKST.pamiec.trafienia), 'trafienia');
-  assert.equal(forma(25, TEKST.pamiec.trafienia), 'trafień');
-  assert.equal(forma(112, TEKST.pamiec.trafienia), 'trafień');
+  assert.equal(t(TEXT.memory.undoCounter, { n: 30 }), 'Cofnij · 30 s');
+  assert.equal(numeral(1, TEXT.conversation.counter), '1 wiadomość');
+  assert.equal(numeral(3, TEXT.conversation.counter), '3 wiadomości');
+  assert.equal(numeral(12, TEXT.conversation.counter), '12 wiadomości');
+  assert.equal(form(22, TEXT.memory.hits), 'trafienia');
+  assert.equal(form(25, TEXT.memory.hits), 'trafień');
+  assert.equal(form(112, TEXT.memory.hits), 'trafień');
 });

@@ -217,7 +217,7 @@ fun AccessScreen(session: TooSession, guard: CriticalActionGuard, onBack: () -> 
         }
     }
 
-    Column(Modifier.fillMaxSize().background(c.tlo).verticalScroll(rememberScrollState()).testTag("ekran_dostepy")) {
+    Column(Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).testTag("ekran_dostepy")) {
         Row(Modifier.padding(start = 4.dp, top = 8.dp)) { TextButton(onClick = onBack) { Text("← Więcej") } }
         ScreenHeader("Dostępy") {
             Button(onClick = { formKind = CredentialKind.MAIL_APP_PASSWORD }, enabled = !forbidden && error == null, modifier = Modifier.testTag("przycisk_dodaj_dostep")) {
@@ -266,7 +266,7 @@ fun AccessScreen(session: TooSession, guard: CriticalActionGuard, onBack: () -> 
                     }
                     if (active.isEmpty()) {
                         Card {
-                            Text("Brak aktywnych dostępów", style = MaterialTheme.typography.titleMedium, color = c.tekst)
+                            Text("Brak aktywnych dostępów", style = MaterialTheme.typography.titleMedium, color = c.text)
                             Text("Dodaj pierwszy dostęp przyciskiem „Dodaj dostęp”.", color = c.tekst2)
                         }
                     }
@@ -306,7 +306,7 @@ fun AccessScreen(session: TooSession, guard: CriticalActionGuard, onBack: () -> 
                         }
                         reload++
                     }
-                }) { Text("Odwołaj", color = c.blad) }
+                }) { Text("Odwołaj", color = c.error) }
             },
             dismissButton = { TextButton(onClick = { toRevoke = null }) { Text("Anuluj") } },
         )
@@ -319,7 +319,7 @@ private fun AccessCard(d: CredentialInfo, state: CardState?, onCheck: () -> Unit
     Card(Modifier.testTag("karta_dostepu")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(d.name, color = c.tekst, style = MaterialTheme.typography.titleSmall)
+                Text(d.name, color = c.text, style = MaterialTheme.typography.titleSmall)
                 Text(AccessLogic.scopeLabel(d), color = c.tekst3, fontSize = 12.sp, maxLines = 1)
             }
             when (state) {
@@ -329,10 +329,10 @@ private fun AccessCard(d: CredentialInfo, state: CardState?, onCheck: () -> Unit
             }
         }
         Text(d.lastUsedAt?.let { "Ostatnie użycie: ${relative(it)}" } ?: "Jeszcze nie użyto", color = c.tekst3, fontSize = 12.sp)
-        if (state is CardState.Result) Text(state.text, color = if (state.ok) c.ok else c.blad, fontSize = 13.sp)
+        if (state is CardState.Result) Text(state.text, color = if (state.ok) c.ok else c.error, fontSize = 13.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onCheck, enabled = state != CardState.Checking) { Text("Sprawdź") }
-            OutlinedButton(onClick = onRevoke) { Text("Odwołaj", color = c.blad) }
+            OutlinedButton(onClick = onRevoke) { Text("Odwołaj", color = c.error) }
         }
     }
 }

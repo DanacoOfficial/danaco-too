@@ -8,94 +8,94 @@ import re
 import unittest
 from pathlib import Path
 
-KORZEN = Path(__file__).resolve().parents[3]
-KONTRAKT = json.loads((KORZEN / "contracts" / "schemas" / "contract.json").read_text(encoding="utf-8"))
-ZRODLA = sorted((KORZEN / "services" / "core" / "src" / "danaco_too").rglob("*.py"))
+ROOT = Path(__file__).resolve().parents[3]
+CONTRACT = json.loads((ROOT / "contracts" / "schemas" / "contract.json").read_text(encoding="utf-8"))
+SOURCES = sorted((ROOT / "services" / "core" / "src" / "danaco_too").rglob("*.py"))
 
 try:
-    from danaco_too.application import utworz_aplikacje
+    from danaco_too.application import create_app
     from starlette.routing import Route, WebSocketRoute
 
-    BRAK = None
-except (ImportError, RuntimeError) as blad:
-    BRAK = blad
+    MISSING = None
+except (ImportError, RuntimeError) as error:
+    MISSING = error
 
 
-def trasy_kontraktu() -> set[tuple[str, str]]:
-    wynik = set()
-    for zdarzenie in KONTRAKT["events"]:
-        if "route" in zdarzenie:
-            metoda, sciezka = zdarzenie["route"].split(" ", 1)
-            wynik.add((metoda, sciezka))
-    return wynik
+def contract_routes() -> set[tuple[str, str]]:
+    result = set()
+    for event in CONTRACT["events"]:
+        if "route" in event:
+            method, path = event["route"].split(" ", 1)
+            result.add((method, path))
+    return result
 
 
-class TestTrasyKontraktu(unittest.TestCase):
-    @unittest.skipIf(BRAK is not None, f"brak zależności: {BRAK}")
-    def test_trasy_aplikacji_sa_dokladnie_trasami_kontraktu(self) -> None:
-        aplikacja = utworz_aplikacje()
-        z_aplikacji = set()
-        for trasa in aplikacja.routes:
-            if isinstance(trasa, Route):
-                sciezka = re.sub(r"\{(\w+):\w+\}", r"{\1}", trasa.path)  # {nr:int} → {nr}
-                z_aplikacji |= {(m, sciezka) for m in trasa.methods if m not in {"HEAD", "OPTIONS"}}
+class TestContractRoutes(unittest.TestCase):
+    @unittest.skipIf(MISSING is not None, f"brak zależności: {MISSING}")
+    def test_app_routes_are_exactly_contract_routes(self) -> None:
+        app = create_app()
+        from_app = set()
+        for route in app.routes:
+            if isinstance(route, Route):
+                path = re.sub(r"\{(\w+):\w+\}", r"{\1}", route.path)  # {nr:int} → {nr}
+                from_app |= {(m, path) for m in route.methods if m not in {"HEAD", "OPTIONS"}}
             else:
-                self.assertIsInstance(trasa, WebSocketRoute)
-                self.assertEqual(trasa.path, "/ws")
-        self.assertEqual(z_aplikacji - trasy_kontraktu(), set(), "trasy bez wpisu w kontrakcie")
-        self.assertEqual(trasy_kontraktu() - z_aplikacji, set(), "wpisy kontraktu bez trasy")
+                self.assertIsInstance(route, WebSocketRoute)
+                self.assertEqual(route.path, "/ws")
+        self.assertEqual(from_app - contract_routes(), set(), "trasy bez wpisu w kontrakcie")
+        self.assertEqual(contract_routes() - from_app, set(), "wpisy kontraktu bez trasy")
 
-    def test_trasy_kontraktu_sa_po_polsku_pod_api(self) -> None:
-        for _, sciezka in trasy_kontraktu():
-            self.assertTrue(sciezka.startswith("/api/"), sciezka)
+    def test_contract_routes_are_under_api(self) -> None:
+        for _, path in contract_routes():
+            self.assertTrue(path.startswith("/api/"), path)
 
-    def test_kazdy_kod_bledu_uzywany_w_kodzie_jest_w_kontrakcie(self) -> None:
-        zdefiniowane = {b["code"] for b in KONTRAKT["errors"]}
-        uzyte = set()
-        for plik in ZRODLA:
-            uzyte |= set(re.findall(r"""["'](E_[A-Z_]+)["']""", plik.read_text(encoding="utf-8")))
-        self.assertEqual(uzyte - zdefiniowane, set())
+    def test_every_error_code_used_in_code_is_in_contract(self) -> None:
+        defined = {b["code"] for b in CONTRACT["errors"]}
+        used = set()
+        for file in SOURCES:
+            used |= set(re.findall(r"""["'](E_[A-Z_]+)["']""", file.read_text(encoding="utf-8")))
+        self.assertEqual(used - defined, set())
         # kody, które API faktycznie zwraca w kodzie rdzenia, są pokryte
-        nieuzywane = zdefiniowane - uzyte
-        self.assertLessEqual(nieuzywane, {"E_CONTRACT_VERSION"})
+        unused = defined - used
+        self.assertLessEqual(unused, {"E_CONTRACT_VERSION"})
 
-    def test_odpowiedzi_i_ladunki_wskazuja_istniejace_typy(self) -> None:
-        typy = {t["name"] for t in KONTRAKT["types"]}
-        for zdarzenie in KONTRAKT["events"]:
-            self.assertIn(zdarzenie["payload"], typy, zdarzenie["type"])
-            if "response" in zdarzenie:
-                self.assertIn(zdarzenie["response"], typy, zdarzenie["type"])
+    def test_responses_and_payloads_point_to_existing_types(self) -> None:
+        types = {t["name"] for t in CONTRACT["types"]}
+        for event in CONTRACT["events"]:
+            self.assertIn(event["payload"], types, event["type"])
+            if "response" in event:
+                self.assertIn(event["response"], types, event["type"])
 
-    def test_usuniecie_pamieci_niesie_opcjonalne_potwierdzenie_a_odwolanie_urzadzenia_nie_jest_krytyczne(self) -> None:
-        zdarzenia = {z["type"]: z for z in KONTRAKT["events"]}
-        typy = {t["name"]: t for t in KONTRAKT["types"]}
-        self.assertEqual(zdarzenia["memory.delete"]["payload"], "MemoryDeleteRequest")
-        pola = {p["name"]: p for p in typy["MemoryDeleteRequest"]["fields"]}
-        self.assertEqual(set(pola), {"confirmation"})
-        self.assertEqual(pola["confirmation"]["type"], "type:CredentialConfirmation")
-        self.assertFalse(pola["confirmation"]["required"], "potwierdzenie dotyczy tylko usunięcia twardego (twarde=1)")
-        self.assertIn("twarde", typy["MemoryDeleteRequest"]["description"])
+    def test_memory_deletion_carries_optional_confirmation_and_device_revocation_is_not_critical(self) -> None:
+        events = {z["type"]: z for z in CONTRACT["events"]}
+        types = {t["name"]: t for t in CONTRACT["types"]}
+        self.assertEqual(events["memory.delete"]["payload"], "MemoryDeleteRequest")
+        fields = {p["name"]: p for p in types["MemoryDeleteRequest"]["fields"]}
+        self.assertEqual(set(fields), {"confirmation"})
+        self.assertEqual(fields["confirmation"]["type"], "type:CredentialConfirmation")
+        self.assertFalse(fields["confirmation"]["required"], "potwierdzenie dotyczy tylko usunięcia twardego (twarde=1)")
+        self.assertIn("twarde", types["MemoryDeleteRequest"]["description"])
         # device.revoke to zmiana poziomu `change` bez potwierdzenia (policy.py): kontrakt nie nazywa go krytycznym
-        self.assertEqual(zdarzenia["device.revoke"]["payload"], "Empty")
-        self.assertNotIn("krytyczne", zdarzenia["device.revoke"]["description"])
-        self.assertIn("krytyczne", zdarzenia["access.add"]["description"])
+        self.assertEqual(events["device.revoke"]["payload"], "Empty")
+        self.assertNotIn("krytyczne", events["device.revoke"]["description"])
+        self.assertIn("krytyczne", events["access.add"]["description"])
 
-    @unittest.skipIf(BRAK is not None, f"brak zależności: {BRAK}")
-    def test_zdarzenia_z_potwierdzeniem_w_kontrakcie_odpowiadaja_dzialaniom_krytycznym_w_zasadach(self) -> None:
+    @unittest.skipIf(MISSING is not None, f"brak zależności: {MISSING}")
+    def test_events_with_confirmation_in_contract_match_critical_actions_in_policy(self) -> None:
         from danaco_too import policy
 
-        zdarzenia = {z["type"]: z for z in KONTRAKT["events"]}
-        for typ in ("access.add", "memory.delete"):
-            self.assertIn("confirmation", [p["name"] for t in KONTRAKT["types"] if t["name"] == zdarzenia[typ]["payload"] for p in t["fields"]])
-        self.assertEqual(policy.poziom_dzialania("access.add"), "critical")
-        self.assertEqual(policy.poziom_dzialania("memory.delete_hard"), "critical")
-        self.assertEqual(policy.poziom_dzialania("device.revoke"), "change")
+        events = {z["type"]: z for z in CONTRACT["events"]}
+        for kind in ("access.add", "memory.delete"):
+            self.assertIn("confirmation", [p["name"] for t in CONTRACT["types"] if t["name"] == events[kind]["payload"] for p in t["fields"]])
+        self.assertEqual(policy.action_level("access.add"), "critical")
+        self.assertEqual(policy.action_level("memory.delete_hard"), "critical")
+        self.assertEqual(policy.action_level("device.revoke"), "change")
 
-    def test_wersja_kontraktu_i_koperta_z_numerem_zdarzenia(self) -> None:
-        self.assertEqual(KONTRAKT["contractVersion"], "0.5.0")
-        pola = {p["name"]: p for p in KONTRAKT["envelope"]["fields"]}
-        self.assertFalse(pola["seq"]["required"])
-        self.assertFalse(pola["correlationId"]["required"])
+    def test_contract_version_and_envelope_with_event_number(self) -> None:
+        self.assertEqual(CONTRACT["contractVersion"], "0.5.0")
+        fields = {p["name"]: p for p in CONTRACT["envelope"]["fields"]}
+        self.assertFalse(fields["seq"]["required"])
+        self.assertFalse(fields["correlationId"]["required"])
 
 
 if __name__ == "__main__":

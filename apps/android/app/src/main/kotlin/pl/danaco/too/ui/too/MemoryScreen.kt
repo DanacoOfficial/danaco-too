@@ -139,7 +139,7 @@ fun MemoryScreen(session: TooSession) {
         return
     }
 
-    Column(Modifier.fillMaxSize().background(c.tlo).testTag("ekran_pamiec")) {
+    Column(Modifier.fillMaxSize().background(c.background).testTag("ekran_pamiec")) {
         ScreenHeader("Pamięć") {
             Button(onClick = { creating = true }, modifier = Modifier.testTag("przycisk_dodaj_wpis")) { Text("Dodaj wpis") }
         }
@@ -159,7 +159,7 @@ fun MemoryScreen(session: TooSession) {
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp).background(c.powierzchnia2, RoundedCornerShape(TooTokens.Radius.md)).padding(horizontal = 12.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             ) {
-                Text("Wpis usunięty", color = c.tekst, modifier = Modifier.weight(1f))
+                Text("Wpis usunięty", color = c.text, modifier = Modifier.weight(1f))
                 TextButton(onClick = {
                     undo = null
                     scope.launch {
@@ -178,7 +178,7 @@ fun MemoryScreen(session: TooSession) {
                 TextButton(onClick = { reload++ }) { Text("Spróbuj ponownie") }
             }
             visible.isEmpty() -> Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(if (searching) "Brak wyników" else "Przeszukaj pamięć", style = MaterialTheme.typography.titleLarge, color = c.tekst)
+                Text(if (searching) "Brak wyników" else "Przeszukaj pamięć", style = MaterialTheme.typography.titleLarge, color = c.text)
                 Text(
                     if (searching) "Zmień zapytanie albo zapytaj asystenta w rozmowie."
                     else "Wpisz zapytanie, aby znaleźć wpisy o podobnym znaczeniu.",
@@ -199,15 +199,15 @@ private fun MemoryRow(w: MemoryItem, onClick: () -> Unit) {
     val k = MemoryKindUi.of(w.kind)
     Column(
         Modifier.fillMaxWidth()
-            .background(c.powierzchnia, RoundedCornerShape(TooTokens.Radius.lg))
-            .border(1.dp, c.linia, RoundedCornerShape(TooTokens.Radius.lg))
+            .background(c.surface, RoundedCornerShape(TooTokens.Radius.lg))
+            .border(1.dp, c.line, RoundedCornerShape(TooTokens.Radius.lg))
             .clickable(onClick = onClick)
             .padding(14.dp)
             .testTag("wpis_pamieci"),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text(memoryTitle(w.text), color = c.tekst, modifier = Modifier.weight(1f), maxLines = 2)
+            Text(memoryTitle(w.text), color = c.text, modifier = Modifier.weight(1f), maxLines = 2)
             Badge(k.label, k.badge)
         }
         val match = w.distance?.let { " · dopasowanie ${((1 - it).coerceAtLeast(0.0) * 100).toInt()} %" }.orEmpty()
@@ -223,11 +223,11 @@ private fun MemoryEditor(item: MemoryItem?, onBack: () -> Unit, onSave: (String,
     var confirmDelete by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(onBack = onBack)
     Column(
-        Modifier.fillMaxSize().background(c.tlo).verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         TextButton(onClick = onBack) { Text("← Wróć do listy") }
-        Text(if (item == null) "Nowy wpis" else "Wpis pamięci", style = MaterialTheme.typography.headlineSmall, color = c.tekst)
+        Text(if (item == null) "Nowy wpis" else "Wpis pamięci", style = MaterialTheme.typography.headlineSmall, color = c.text)
         if (item != null) {
             val k = MemoryKindUi.of(item.kind)
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -259,7 +259,7 @@ private fun MemoryEditor(item: MemoryItem?, onBack: () -> Unit, onSave: (String,
             Button(onClick = { if (text.isNotBlank()) onSave(text.trim(), kind) }, enabled = text.isNotBlank(), modifier = Modifier.weight(1f).testTag("przycisk_zapisz_wpis")) {
                 Text(if (item == null) "Zapisz wpis" else "Zapisz poprawkę")
             }
-            if (item != null) OutlinedButton(onClick = { confirmDelete = true }) { Text("Usuń", color = c.blad) }
+            if (item != null) OutlinedButton(onClick = { confirmDelete = true }) { Text("Usuń", color = c.error) }
         }
     }
     if (confirmDelete && item != null) {
@@ -267,7 +267,7 @@ private fun MemoryEditor(item: MemoryItem?, onBack: () -> Unit, onSave: (String,
             onDismissRequest = { confirmDelete = false },
             title = { Text("Usunąć wpis?") },
             text = { Text("Wpis zniknie z pamięci. Można cofnąć przez 30 s.") },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete(item) }) { Text("Usuń", color = c.blad) } },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete(item) }) { Text("Usuń", color = c.error) } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Anuluj") } },
         )
     }

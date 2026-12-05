@@ -6,93 +6,93 @@
 // czytana na głos; zaznaczony tekst (jeśli jest) trafia do polecenia jako dane.
 import './styles.css';
 import type { ChatChunk, ChatEnd, Envelope } from '@danaco-too/contract';
-import { tooBlad } from './components/too-elements';
-import { pustaRozmowa, zastosujFragment, zastosujKoniec, zHistorii, type StanRozmowy } from './lib/chat';
+import { tooError } from './components/too-elements';
+import { emptyConversation, applyFragment, applyEnd, fromHistory, type ConversationState } from './lib/chat';
 import { el } from './lib/dom';
-import { wywolaj } from './lib/bridge';
-import { api, pobierzStan, uruchomSesje } from './lib/session';
-import { budujPolecenie, czekajNa, DZIALANIA, LIMIT_POLACZENIA_MS, type Dzialanie } from './lib/assistant';
-import { GlosPomocnika, polecenieGlosowe, type Komunikat, type StanGlosu } from './lib/voice';
-import { opisStanu } from '../../extension/src/lib/voice-logic.ts';
-import { TEKST } from '../../web/src/text/pl.ts';
-import { wczytajMotyw } from '../../web/src/ui/theme.ts';
+import { call } from './lib/bridge';
+import { api, fetchState, startSession } from './lib/session';
+import { buildCommand, waitFor, ACTIONS, LIMIT_CONNECTIONS_MS, type Action } from './lib/assistant';
+import { HelperVoice, voiceCommand, type Message, type VoiceState } from './lib/voice';
+import { stateDescription } from '../../extension/src/lib/voice-logic.ts';
+import { TEXT } from '../../web/src/text/pl.ts';
+import { loadTheme } from '../../web/src/ui/theme.ts';
 
 // motyw okna głównego (wspólny localStorage — okna pomocnicze na tym samym schemacie https)
-const zastosujMotyw = (): void => document.documentElement.setAttribute('data-theme', wczytajMotyw());
-zastosujMotyw();
-window.addEventListener('storage', zastosujMotyw);
-import type { SesjaWs, StanPolaczenia } from './lib/ws';
+const applyTheme = (): void => document.documentElement.setAttribute('data-theme', loadTheme());
+applyTheme();
+window.addEventListener('storage', applyTheme);
+import type { WsSession, ConnectionState } from './lib/ws';
 
-const korzen = document.getElementById('too-aplikacja')!;
-let zaznaczenie = '';
-let rozmowa: StanRozmowy = pustaRozmowa('');
-let sesja: SesjaWs | null = null;
-let gotowe = false;
-let stanPolaczenia: StanPolaczenia = 'niesparowane';
-const G = TEKST.funkcjeUrzadzen.glos;
-const glos = new GlosPomocnika({ stan: rysujGlos, blad: pokazBlad, wypowiedz: wyslijWypowiedz });
+const root = document.getElementById('too-aplikacja')!;
+let selection = '';
+let conversation: ConversationState = emptyConversation('');
+let session: WsSession | null = null;
+let ready = false;
+let connectionState: ConnectionState = 'niesparowane';
+const G = TEXT.deviceFeatures.voice;
+const voice = new HelperVoice({ state: renderVoice, error: showError, utterance: sendUtterance });
 
-const zamknij = () => void wywolaj('zamknij_okno_pomocnicze', { etykieta: 'pomocnik' });
+const closeAction = () => void call('zamknij_okno_pomocnicze', { label: 'pomocnik' });
 
-function wynikTekst(): string {
-  return rozmowa.wiadomosci.filter((w) => w.rola === 'assistant').map((w) => w.tekst).join('\n');
+function resultText(): string {
+  return conversation.messages.filter((w) => w.role === 'assistant').map((w) => w.text).join('\n');
 }
 
-function odswiezWynik(): void {
-  const miejsce = document.getElementById('too-pomocnik-wynik');
-  if (!miejsce) return;
-  const t = wynikTekst();
-  miejsce.textContent = t || (rozmowa.id ? '…' : '');
-  const kopiuj = document.getElementById('too-pomocnik-kopiuj') as HTMLButtonElement | null;
-  if (kopiuj) kopiuj.disabled = !(gotowe && t);
+function refreshResult(): void {
+  const slot = document.getElementById('too-pomocnik-wynik');
+  if (!slot) return;
+  const t = resultText();
+  slot.textContent = t || (conversation.id ? '…' : '');
+  const copy = document.getElementById('too-pomocnik-kopiuj') as HTMLButtonElement | null;
+  if (copy) copy.disabled = !(ready && t);
 }
 
-function naZdarzenie(k: Envelope): void {
+function onEvent(k: Envelope): void {
   if (k.type === 'chat.chunk') {
-    rozmowa = zastosujFragment(rozmowa, k.payload as unknown as ChatChunk);
+    conversation = applyFragment(conversation, k.payload as unknown as ChatChunk);
   } else if (k.type === 'chat.end') {
-    const koniec = k.payload as unknown as ChatEnd;
-    if (koniec.conversationId !== rozmowa.id) return;
-    rozmowa = zastosujKoniec(rozmowa, koniec);
-    gotowe = true;
-    void glos.naOdpowiedz(wynikTekst(), koniec.reason === 'complete');
+    const end = k.payload as unknown as ChatEnd;
+    if (end.conversationId !== conversation.id) return;
+    conversation = applyEnd(conversation, end);
+    ready = true;
+    void voice.onAnswer(resultText(), end.reason === 'complete');
   } else if (k.type === 'error') {
-    glos.naBlad((k.payload as { code?: string }).code);
+    voice.onError((k.payload as { code?: string }).code);
     return;
   } else return;
-  odswiezWynik();
+  refreshResult();
 }
 
-function pokazBlad(k: Komunikat | string): void {
-  const blad = document.getElementById('too-pomocnik-blad');
-  if (!blad) return;
-  blad.replaceChildren(typeof k === 'string' ? tooBlad(k) : tooBlad(`${k.tytul} ${k.opis}`));
+function showError(k: Message | string): void {
+  const error = document.getElementById('too-pomocnik-blad');
+  if (!error) return;
+  error.replaceChildren(typeof k === 'string' ? tooError(k) : tooError(`${k.title} ${k.description}`));
 }
 
-const IKONA: Record<StanGlosu, string> = { bezczynny: 'mikrofon', sluchanie: 'stop', rozpoznawanie: 'stop', oczekiwanie: 'stop', odczyt: 'glosnik' };
+const ICON: Record<VoiceState, string> = { idle: 'mikrofon', listening: 'stop', recognition: 'stop', waiting: 'stop', readout: 'glosnik' };
 
-function ikona(nazwa: string): SVGSVGElement {
+function icon(name: string): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'too-ik');
   svg.setAttribute('aria-hidden', 'true');
   const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-  use.setAttribute('href', `/too-icons.svg#i-${nazwa}`);
+  use.setAttribute('href', `/too-icons.svg#i-${name}`);
   svg.append(use);
   return svg;
 }
 
-function rysujGlos(st: StanGlosu): void {
-  const przycisk = document.getElementById('too-pomocnik-mikrofon');
-  const opis = document.getElementById('too-pomocnik-glos-stan');
-  if (!przycisk || !opis) return;
-  const etykieta = st === 'bezczynny' ? G.przycisk : st === 'sluchanie' ? G.zakoncz : st === 'odczyt' ? G.przerwij : TEKST.ogolne.anuluj;
-  przycisk.dataset['stan'] = st;
-  przycisk.setAttribute('aria-pressed', String(st !== 'bezczynny'));
-  przycisk.setAttribute('aria-label', etykieta);
-  przycisk.title = st === 'bezczynny' ? `${G.przycisk} (Ctrl+Alt+M)` : etykieta;
-  przycisk.replaceChildren(ikona(IKONA[st]), el('span', {}, st === 'bezczynny' ? G.przycisk : etykieta));
-  opis.textContent = opisStanu(st);
-  opis.dataset['stan'] = st;
+function renderVoice(st: VoiceState): void {
+  const button = document.getElementById('too-pomocnik-mikrofon');
+  const description = document.getElementById('too-pomocnik-glos-stan');
+  if (!button || !description) return;
+  const label = st === 'bezczynny' ? G.button : st === 'sluchanie' ? G.finish : st === 'odczyt' ? G.interrupt : TEXT.general.cancel;
+  button.dataset['stan'] = st;
+  button.setAttribute('aria-pressed', String(st !== 'bezczynny'));
+  button.setAttribute('aria-label', label);
+  button.title = st === 'bezczynny' ? `${G.button} (Ctrl+Alt+M)` : label;
+  button.replaceChildren(icon(ICON[st]), el('span', {}, st === 'bezczynny' ? G.button : label));
+  description.textContent = stateDescription(st);
+  description.dataset['stan'] = st;
   if (st === 'sluchanie') document.getElementById('too-pomocnik-blad')?.replaceChildren();
 }
 
@@ -100,48 +100,48 @@ function rysujGlos(st: StanGlosu): void {
  * Sesja WS musi być połączona przed wysłaniem polecenia (inaczej fragmenty odpowiedzi przepadają); najwyżej 5 s,
  * potem polecenie i tak idzie, a odpowiedź dociąga historia rozmowy.
  */
-async function zapewnijSesje(coreUrl: string): Promise<void> {
-  sesja ??= uruchomSesje(coreUrl, naZdarzenie, (s) => { stanPolaczenia = s; });
-  await czekajNa(() => stanPolaczenia === 'polaczono', LIMIT_POLACZENIA_MS, { przerwij: () => stanPolaczenia === 'odwolane' });
+async function ensureSession(coreUrl: string): Promise<void> {
+  session ??= startSession(coreUrl, onEvent, (s) => { connectionState = s; });
+  await waitFor(() => connectionState === 'polaczono', LIMIT_CONNECTIONS_MS, { interrupt: () => connectionState === 'odwolane' });
 }
 
 /** Rozpoznana wypowiedź → nowa rozmowa pomocnika (zaznaczenie jako dane), odpowiedź strumieniem i odczyt. */
-async function wyslijWypowiedz(tekst: string): Promise<boolean> {
-  const wypowiedz = document.getElementById('too-pomocnik-wypowiedz');
-  if (wypowiedz) { wypowiedz.textContent = `„${tekst}”`; wypowiedz.hidden = false; }
+async function sendUtterance(text: string): Promise<boolean> {
+  const utterance = document.getElementById('too-pomocnik-wypowiedz');
+  if (utterance) { utterance.textContent = `„${text}”`; utterance.hidden = false; }
   try {
-    const stan = await pobierzStan();
-    if (!stan.sparowane) throw new Error('Urządzenie nie jest sparowane — otwórz okno główne.');
-    await zapewnijSesje(stan.coreUrl);
-    const r = await api.zalozRozmowe(`Pomocnik: ${G.przycisk.toLowerCase()}`);
-    rozmowa = pustaRozmowa(r.conversationId);
-    gotowe = false;
-    odswiezWynik();
-    await api.wyslij(r.conversationId, polecenieGlosowe(tekst, zaznaczenie), crypto.randomUUID());
-    void dociagnijZHistorii(r.conversationId);
+    const state = await fetchState();
+    if (!state.paired) throw new Error('Urządzenie nie jest sparowane — otwórz okno główne.');
+    await ensureSession(state.coreUrl);
+    const r = await api.createConversation(`Pomocnik: ${G.button.toLowerCase()}`);
+    conversation = emptyConversation(r.conversationId);
+    ready = false;
+    refreshResult();
+    await api.send(r.conversationId, voiceCommand(text, selection), crypto.randomUUID());
+    void pullFromHistory(r.conversationId);
     return true;
   } catch (e) {
-    pokazBlad(e instanceof Error ? e.message : String(e));
+    showError(e instanceof Error ? e.message : String(e));
     return false;
   }
 }
 
-const przerwa = (ms: number): Promise<void> => new Promise((r) => window.setTimeout(r, ms));
+const pause = (ms: number): Promise<void> => new Promise((r) => window.setTimeout(r, ms));
 
 // Zapas, gdy gniazdo WS nie dostarcza strumienia (np. proxy bez /ws): odpowiedź z historii rozmowy co 1,5 s, najwyżej 90 s.
 // Po chat.end (albo po upływie limitu) zawsze pobiera pełny tekst z historii i podmienia nim wynik — strumień mógł zgubić fragment.
-async function dociagnijZHistorii(id: string): Promise<void> {
-  for (let proba = 0; proba < 60; proba++) {
-    await przerwa(1500);
-    if (rozmowa.id !== id) return;
-    const koniecStrumienia = gotowe; // chat.end już był: odczyt wywołał strumień, historia tylko uzupełnia tekst
+async function pullFromHistory(id: string): Promise<void> {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    await pause(1500);
+    if (conversation.id !== id) return;
+    const streamEnd = ready; // chat.end już był: odczyt wywołał strumień, historia tylko uzupełnia tekst
     try {
-      const h = await api.historia(id);
-      if (rozmowa.id !== id || !h.items.some((m) => m.role === 'assistant' && m.text)) continue;
-      rozmowa = zHistorii(id, h.items);
-      gotowe = true;
-      odswiezWynik();
-      if (!koniecStrumienia) void glos.naOdpowiedz(wynikTekst(), true);
+      const h = await api.historyItems(id);
+      if (conversation.id !== id || !h.items.some((m) => m.role === 'assistant' && m.text)) continue;
+      conversation = fromHistory(id, h.items);
+      ready = true;
+      refreshResult();
+      if (!streamEnd) void voice.onAnswer(resultText(), true);
       return;
     } catch {
       /* chwilowy błąd sieci — kolejna próba */
@@ -149,76 +149,76 @@ async function dociagnijZHistorii(id: string): Promise<void> {
   }
 }
 
-async function uruchom(d: Dzialanie): Promise<void> {
-  const blad = document.getElementById('too-pomocnik-blad')!;
-  blad.replaceChildren();
-  const polecenie = budujPolecenie(d, zaznaczenie);
-  if (!polecenie) return void blad.replaceChildren(tooBlad('Zaznacz tekst w dowolnej aplikacji i wywołaj pomocnika ponownie.'));
+async function run(d: Action): Promise<void> {
+  const error = document.getElementById('too-pomocnik-blad')!;
+  error.replaceChildren();
+  const command = buildCommand(d, selection);
+  if (!command) return void error.replaceChildren(tooError('Zaznacz tekst w dowolnej aplikacji i wywołaj pomocnika ponownie.'));
   try {
-    const stan = await pobierzStan();
-    if (!stan.sparowane) throw new Error('Urządzenie nie jest sparowane — otwórz okno główne.');
-    await zapewnijSesje(stan.coreUrl);
-    const r = await api.zalozRozmowe(`Pomocnik: ${DZIALANIA[d].etykieta}`);
-    rozmowa = pustaRozmowa(r.conversationId);
-    gotowe = false;
-    odswiezWynik();
-    await api.wyslij(r.conversationId, polecenie, crypto.randomUUID());
-    void dociagnijZHistorii(r.conversationId);
+    const state = await fetchState();
+    if (!state.paired) throw new Error('Urządzenie nie jest sparowane — otwórz okno główne.');
+    await ensureSession(state.coreUrl);
+    const r = await api.createConversation(`Pomocnik: ${ACTIONS[d].label}`);
+    conversation = emptyConversation(r.conversationId);
+    ready = false;
+    refreshResult();
+    await api.send(r.conversationId, command, crypto.randomUUID());
+    void pullFromHistory(r.conversationId);
   } catch (e) {
-    blad.replaceChildren(tooBlad(e instanceof Error ? e.message : String(e)));
+    error.replaceChildren(tooError(e instanceof Error ? e.message : String(e)));
   }
 }
 
-function rysuj(): void {
-  const przyciski = (Object.keys(DZIALANIA) as Dzialanie[]).map((d) => {
-    const b = el('button', { class: 'too-przycisk too-przycisk--maly', type: 'button', 'data-testid': `pomocnik-${d}` }, DZIALANIA[d].etykieta);
-    b.addEventListener('click', () => void uruchom(d));
+function render(): void {
+  const buttons = (Object.keys(ACTIONS) as Action[]).map((d) => {
+    const b = el('button', { class: 'too-przycisk too-przycisk--maly', type: 'button', 'data-testid': `pomocnik-${d}` }, ACTIONS[d].label);
+    b.addEventListener('click', () => void run(d));
     return b;
   });
-  const kopiuj = el('button', { class: 'too-przycisk too-przycisk--maly', id: 'too-pomocnik-kopiuj', type: 'button', disabled: true }, 'Kopiuj');
-  kopiuj.addEventListener('click', () => void navigator.clipboard.writeText(wynikTekst()));
-  const zam = el('button', { class: 'too-tytul__przycisk', type: 'button', 'aria-label': 'Zamknij pomocnika' }, '×');
-  zam.addEventListener('click', () => { glos.anuluj(); zamknij(); });
-  const mikrofon = el('button', { class: 'too-przycisk too-przycisk--maly too-mikrofon', id: 'too-pomocnik-mikrofon', type: 'button', 'data-testid': 'pomocnik-glos', 'data-stan': 'bezczynny', 'aria-pressed': 'false' });
-  mikrofon.addEventListener('click', () => glos.przelacz());
-  korzen.replaceChildren(
+  const copy = el('button', { class: 'too-przycisk too-przycisk--maly', id: 'too-pomocnik-kopiuj', type: 'button', disabled: true }, 'Kopiuj');
+  copy.addEventListener('click', () => void navigator.clipboard.writeText(resultText()));
+  const closeAction = el('button', { class: 'too-tytul__przycisk', type: 'button', 'aria-label': 'Zamknij pomocnika' }, '×');
+  closeAction.addEventListener('click', () => { voice.cancel(); closeAction(); });
+  const microphone = el('button', { class: 'too-przycisk too-przycisk--maly too-mikrofon', id: 'too-pomocnik-mikrofon', type: 'button', 'data-testid': 'pomocnik-glos', 'data-stan': 'bezczynny', 'aria-pressed': 'false' });
+  microphone.addEventListener('click', () => voice.toggle());
+  root.replaceChildren(
     el(
       'div',
       { class: 'too-pomocnik', 'data-testid': 'pomocnik', 'data-tauri-drag-region': '' },
-      el('div', { class: 'too-pomocnik__gora', 'data-tauri-drag-region': '' }, el('strong', {}, 'Danaco Too'), zam),
-      el('blockquote', { class: 'too-pomocnik__cytat', 'data-testid': 'pomocnik-zaznaczenie' }, zaznaczenie ? zaznaczenie.slice(0, 400) : 'Brak zaznaczonego tekstu.'),
-      el('div', { class: 'too-pomocnik__akcje' }, mikrofon, ...przyciski),
+      el('div', { class: 'too-pomocnik__gora', 'data-tauri-drag-region': '' }, el('strong', {}, 'Danaco Too'), closeAction),
+      el('blockquote', { class: 'too-pomocnik__cytat', 'data-testid': 'pomocnik-zaznaczenie' }, selection ? selection.slice(0, 400) : 'Brak zaznaczonego tekstu.'),
+      el('div', { class: 'too-pomocnik__akcje' }, microphone, ...buttons),
       el('div', { class: 'too-pomocnik__glos', id: 'too-pomocnik-glos-stan', role: 'status', 'aria-live': 'polite' }),
       el('div', { class: 'too-pomocnik__wypowiedz', id: 'too-pomocnik-wypowiedz', hidden: true }),
       el('div', { class: 'too-pomocnik__wynik', id: 'too-pomocnik-wynik', 'aria-live': 'polite' }),
       el('div', { id: 'too-pomocnik-blad' }),
-      el('div', { class: 'too-pomocnik__akcje' }, kopiuj),
+      el('div', { class: 'too-pomocnik__akcje' }, copy),
     ),
   );
-  rysujGlos(glos.stan);
+  renderVoice(voice.state);
 }
 
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { glos.anuluj(); zamknij(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { voice.cancel(); closeAction(); } });
 // Utrata ognia zamyka pomocnika — chyba że trwa rozmowa głosowa (nagranie, rozpoznanie, odczyt).
-window.addEventListener('blur', () => setTimeout(() => !document.hasFocus() && glos.stan === 'bezczynny' && zamknij(), 150));
+window.addEventListener('blur', () => setTimeout(() => !document.hasFocus() && voice.state === 'bezczynny' && closeAction(), 150));
 
 /** Start rozmowy głosowej zlecony przez Rust (skrót, przybornik) — flaga odbierana raz, także gdy okno dopiero powstało. */
-async function odbierzStartGlosu(): Promise<void> {
-  if (await wywolaj<boolean>('pomocnik_odbierz_glos')) void glos.start();
+async function takeVoiceStart(): Promise<void> {
+  if (await call<boolean>('pomocnik_odbierz_glos')) void voice.start();
 }
 
-void wywolaj<string>('zaznaczenie_biezace').then((t) => {
-  zaznaczenie = t;
-  rysuj();
-  void odbierzStartGlosu();
+void call<string>('zaznaczenie_biezace').then((t) => {
+  selection = t;
+  render();
+  void takeVoiceStart();
 });
 void import('@tauri-apps/api/event').then((m) => {
   void m.listen<string>('pomocnik:zaznaczenie', (e) => {
-    glos.anuluj();
-    zaznaczenie = e.payload;
-    rozmowa = pustaRozmowa('');
-    rysuj();
+    voice.cancel();
+    selection = e.payload;
+    conversation = emptyConversation('');
+    render();
   });
-  void m.listen('pomocnik:glos', () => void odbierzStartGlosu());
+  void m.listen('pomocnik:glos', () => void takeVoiceStart());
 });
-rysuj();
+render();

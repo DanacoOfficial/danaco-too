@@ -36,19 +36,19 @@ from typing import Any
 
 from .modelgate import ModelEvent, ModelGate, ModelUnavailable
 
-dziennik = logging.getLogger("danaco_too.model_accounts")
+log = logging.getLogger("danaco_too.model_accounts")
 
-STAN_KONT = "/danaco-nexus/danaco-cache/system/model-accounts/state.json"
-REGULY_KONT = "/etc/danaco/model-accounts/rules.json"
+ACCOUNT_STATE = "/danaco-nexus/danaco-cache/system/model-accounts/state.json"
+ACCOUNT_RULES = "/etc/danaco/model-accounts/rules.json"
 PROG = 0.9
-MAKS_WIEK_STANU_S = 900
-LIMIT_HISTORII = 50
-OKNO_LICZNIKA_S = 24 * 3600
+MAX_STATE_AGE_S = 900
+HISTORY_LIMIT = 50
+COUNTER_WINDOW_S = 24 * 3600
 
-KODY_LIMITU = {429, 529}
-KODY_UWIERZYTELNIENIA = {401, 403}
-WZORZEC_LIMITU = re.compile(r"\b(429|529)\b|rate[_ ]?limit|overloaded|usage limit|limit reached|quota", re.IGNORECASE)
-WZORZEC_UWIERZYTELNIENIA = re.compile(
+LIMIT_CODES = {429, 529}
+AUTHENTICATION_CODES = {401, 403}
+LIMIT_PATTERN = re.compile(r"\b(429|529)\b|rate[_ ]?limit|overloaded|usage limit|limit reached|quota", re.IGNORECASE)
+AUTHENTICATION_PATTERN = re.compile(
     r"\b(401|403)\b|authentication|unauthori[sz]ed|invalid (api key|x-api-key|bearer)|oauth token|token (has )?expired"
     r"|permission[_ ]denied|forbidden",
     re.IGNORECASE,
@@ -56,246 +56,246 @@ WZORZEC_UWIERZYTELNIENIA = re.compile(
 
 
 @dataclass(frozen=True)
-class KontoModelu:
-    nazwa: str
-    stan: str  # ok | limited | invalid | error | disabled | unknown
-    wykorzystanie_5h: float | None
-    wykorzystanie_7d: float | None
-    odnowienie: int | None
+class ModelAccount:
+    name: str
+    state: str  # ok | limited | invalid | error | disabled | unknown
+    usage_5h: float | None
+    usage_7d: float | None
+    renewal: int | None
 
     @property
-    def wykorzystanie(self) -> float:
-        wartosci = [w for w in (self.wykorzystanie_5h, self.wykorzystanie_7d) if w is not None]
-        return max(wartosci) if wartosci else 0.0
+    def usage(self) -> float:
+        values = [w for w in (self.usage_5h, self.usage_7d) if w is not None]
+        return max(values) if values else 0.0
 
-    def dostepne(self, prog: float) -> bool:
-        return self.stan == "ok" and self.wykorzystanie < prog
+    def available(self, prog: float) -> bool:
+        return self.state == "ok" and self.usage < prog
 
 
-def klasyfikuj_blad(dane: dict[str, Any] | None, tekst: str = "") -> str | None:
+def classify_error(data: dict[str, Any] | None, text: str = "") -> str | None:
     """Klasa błędu modelu: `limit`, `uwierzytelnienie` albo None (inny błąd albo brak błędu)."""
-    dane = dane or {}
-    status = dane.get("api_error_status")
+    data = data or {}
+    status = data.get("api_error_status")
     with contextlib.suppress(TypeError, ValueError):
         status = int(status) if status is not None else None
-    if status in KODY_LIMITU:
+    if status in LIMIT_CODES:
         return "limit"
-    if status in KODY_UWIERZYTELNIENIA:
+    if status in AUTHENTICATION_CODES:
         return "uwierzytelnienie"
-    probka = f"{dane.get('error') or ''} {tekst or ''}"[:2000]
-    if WZORZEC_UWIERZYTELNIENIA.search(probka):
+    sample = f"{data.get('error') or ''} {text or ''}"[:2000]
+    if AUTHENTICATION_PATTERN.search(sample):
         return "uwierzytelnienie"
-    if WZORZEC_LIMITU.search(probka):
+    if LIMIT_PATTERN.search(sample):
         return "limit"
     return None
 
 
-def _liczba(wartosc: Any) -> float | None:
+def _count(value: Any) -> float | None:
     try:
-        liczba = float(wartosc) if wartosc is not None else None
+        count = float(value) if value is not None else None
     except (TypeError, ValueError):
         return None
     # json Pythona domyślnie wczytuje NaN/Infinity; odfiltruj je, by nie zatruwały porównań i int()
-    return liczba if liczba is None or math.isfinite(liczba) else None
+    return count if count is None or math.isfinite(count) else None
 
 
-def _calkowita(wartosc: Any) -> int | None:
+def _integer(value: Any) -> int | None:
     """int() z pliku stanu tylko dla skończonej liczby — NaN/Infinity (dozwolone przez json) nie wywracają odczytu."""
-    if not isinstance(wartosc, (int, float)) or isinstance(wartosc, bool):
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
         return None
-    if not math.isfinite(wartosc):
+    if not math.isfinite(value):
         return None
-    return int(wartosc)
+    return int(value)
 
 
-class KolejkaKont:
+class AccountQueue:
     """Kolejka kont modelu z pliku stanu programu pomiaru i zapis historii przełączeń rdzenia."""
 
     def __init__(
-        self, sciezka_stanu: str = STAN_KONT, katalog_zapisu: str = "", *, sciezka_regul: str = REGULY_KONT,
-        prog: float = PROG, maks_wiek_s: float = MAKS_WIEK_STANU_S, teraz: Callable[[], float] = time.time,
+        self, state_path: str = ACCOUNT_STATE, save_directory: str = "", *, path_rules: str = ACCOUNT_RULES,
+        prog: float = PROG, max_age_s: float = MAX_STATE_AGE_S, now: Callable[[], float] = time.time,
     ) -> None:
-        self.sciezka_stanu = sciezka_stanu
-        self.sciezka_regul = sciezka_regul
-        self.plik_zapisu = Path(katalog_zapisu) / "konta-modelu" / "rotacja.json" if katalog_zapisu else None
+        self.state_path = state_path
+        self.path_rules = path_rules
+        self.save_file = Path(save_directory) / "konta-modelu" / "rotacja.json" if save_directory else None
         self.prog = prog
-        self.maks_wiek_s = maks_wiek_s
-        self.teraz = teraz
-        self._blokada = threading.Lock()
-        self._rotacja = self._wczytaj_rotacje()
+        self.max_age_s = max_age_s
+        self.now = now
+        self._lock = threading.Lock()
+        self._rotation = self._load_rotation()
 
     # --- odczyt stanu kont (bez sekretów) ---
-    def _wylaczone(self) -> set[str]:
+    def _disabled(self) -> set[str]:
         try:
-            dane = json.loads(Path(self.sciezka_regul).read_text(encoding="utf-8"))
+            data = json.loads(Path(self.path_rules).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return set()
-        return {str(k) for k in (dane.get("disabled") or [])} if isinstance(dane, dict) else set()
+        return {str(k) for k in (data.get("disabled") or [])} if isinstance(data, dict) else set()
 
-    def odczytaj(self) -> tuple[list[KontoModelu], float | None]:
+    def readAloud(self) -> tuple[list[ModelAccount], float | None]:
         """Konta w kolejności wyboru (dostępne od najmniejszego wykorzystania, potem pozostałe) i czas pomiaru."""
         try:
-            dane = json.loads(Path(self.sciezka_stanu).read_text(encoding="utf-8"))
+            data = json.loads(Path(self.state_path).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return [], None
-        if not isinstance(dane, dict) or not isinstance(dane.get("accounts"), dict):
+        if not isinstance(data, dict) or not isinstance(data.get("accounts"), dict):
             return [], None
-        wylaczone = self._wylaczone()
-        konta = []
-        for nazwa, wpis in sorted(dane["accounts"].items()):
-            if not isinstance(wpis, dict) or not str(nazwa).startswith("account-"):
+        disabled = self._disabled()
+        accounts = []
+        for name, entry in sorted(data["accounts"].items()):
+            if not isinstance(entry, dict) or not str(name).startswith("account-"):
                 continue
-            stan = "disabled" if nazwa in wylaczone else str(wpis.get("state") or "unknown")
-            odnowienie = wpis.get("reset")
-            konta.append(KontoModelu(
-                nazwa=str(nazwa), stan=stan, wykorzystanie_5h=_liczba(wpis.get("util_5h")),
-                wykorzystanie_7d=_liczba(wpis.get("util_7d")),
-                odnowienie=_calkowita(odnowienie),
+            state = "disabled" if name in disabled else str(entry.get("state") or "unknown")
+            renewal = entry.get("reset")
+            accounts.append(ModelAccount(
+                name=str(name), state=state, usage_5h=_count(entry.get("util_5h")),
+                usage_7d=_count(entry.get("util_7d")),
+                renewal=_integer(renewal),
             ))  # fmt: skip
-        konta.sort(key=lambda k: (not k.dostepne(self.prog), k.wykorzystanie, k.nazwa))
-        zmierzono = dane.get("updated_at")
-        zmierzono = _liczba(zmierzono) if isinstance(zmierzono, (int, float)) else None
-        return konta, zmierzono
+        accounts.sort(key=lambda k: (not k.available(self.prog), k.usage, k.name))
+        measured = data.get("updated_at")
+        measured = _count(measured) if isinstance(measured, (int, float)) else None
+        return accounts, measured
 
-    def stan_aktualny(self, zmierzono: float | None) -> bool:
-        return zmierzono is not None and self.teraz() - zmierzono <= self.maks_wiek_s
+    def current_state(self, measured: float | None) -> bool:
+        return measured is not None and self.now() - measured <= self.max_age_s
 
-    def czy_mozna_wywolac(self) -> bool:
+    def can_invoke(self) -> bool:
         """Fałsz tylko wtedy, gdy aktualny pomiar mówi, że żadne konto nie jest dostępne (stan nieaktualny = próbujemy)."""
-        konta, zmierzono = self.odczytaj()
-        if not konta or not self.stan_aktualny(zmierzono):
+        accounts, measured = self.readAloud()
+        if not accounts or not self.current_state(measured):
             return True
-        return any(k.dostepne(self.prog) for k in konta)
+        return any(k.available(self.prog) for k in accounts)
 
-    def liczba_prob(self, maks: int) -> int:
+    def attempt_count(self, maximum: int) -> int:
         """Prób tury: tyle, ile kont dostępnych (co najmniej 1, najwyżej `maks`); brak pomiaru → `maks`."""
-        konta, zmierzono = self.odczytaj()
-        if not konta or not self.stan_aktualny(zmierzono):
-            return max(1, maks)
-        return max(1, min(maks, sum(1 for k in konta if k.dostepne(self.prog))))
+        accounts, measured = self.readAloud()
+        if not accounts or not self.current_state(measured):
+            return max(1, maximum)
+        return max(1, min(maximum, sum(1 for k in accounts if k.available(self.prog))))
 
     # --- zapis historii przełączeń ---
-    def _wczytaj_rotacje(self) -> dict[str, Any]:
-        pusty: dict[str, Any] = {"wersja": 1, "przelaczenia": [], "tryb": "normalny", "ostatni_blad": None}
-        if self.plik_zapisu is None:
-            return pusty
+    def _load_rotation(self) -> dict[str, Any]:
+        empty: dict[str, Any] = {"wersja": 1, "przelaczenia": [], "tryb": "normalny", "ostatni_blad": None}
+        if self.save_file is None:
+            return empty
         try:
-            dane = json.loads(self.plik_zapisu.read_text(encoding="utf-8"))
+            data = json.loads(self.save_file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            return pusty
-        return dane if isinstance(dane, dict) and isinstance(dane.get("przelaczenia"), list) else pusty
+            return empty
+        return data if isinstance(data, dict) and isinstance(data.get("przelaczenia"), list) else empty
 
-    def _zapisz(self) -> None:
-        if self.plik_zapisu is None:
+    def _save(self) -> None:
+        if self.save_file is None:
             return
         try:
-            self.plik_zapisu.parent.mkdir(parents=True, exist_ok=True, mode=0o750)
-            deskryptor, tymczasowy = tempfile.mkstemp(dir=self.plik_zapisu.parent, prefix=".rotacja-", suffix=".json")
-            with os.fdopen(deskryptor, "w", encoding="utf-8") as plik:
-                json.dump(self._rotacja, plik, ensure_ascii=False, indent=2)
-            os.chmod(tymczasowy, 0o640)
-            os.replace(tymczasowy, self.plik_zapisu)
+            self.save_file.parent.mkdir(parents=True, exist_ok=True, mode=0o750)
+            descriptor, temporary = tempfile.mkstemp(dir=self.save_file.parent, prefix=".rotacja-", suffix=".json")
+            with os.fdopen(descriptor, "w", encoding="utf-8") as file:
+                json.dump(self._rotation, file, ensure_ascii=False, indent=2)
+            os.chmod(temporary, 0o640)
+            os.replace(temporary, self.save_file)
         except OSError:
-            dziennik.warning("nie udało się zapisać stanu rotacji kont modelu")
+            log.warning("nie udało się zapisać stanu rotacji kont modelu")
 
-    def zapisz_zdarzenie(self, rodzaj: str, klasa: str, proba: int) -> None:
+    def save_event(self, kind: str, className: str, attempt: int) -> None:
         """`rodzaj`: przelaczenie | wyczerpane | brak_kont | powrot; `klasa`: limit | uwierzytelnienie | proces | brak."""
-        with self._blokada:
-            wpis = {"czas": int(self.teraz()), "rodzaj": rodzaj, "klasa": klasa, "proba": proba}
-            self._rotacja["przelaczenia"] = ([wpis] + self._rotacja.get("przelaczenia", []))[:LIMIT_HISTORII]
-            if rodzaj in {"wyczerpane", "brak_kont"}:
-                self._rotacja["tryb"] = "zdegradowany"
-                self._rotacja["ostatni_blad"] = wpis
-            elif rodzaj == "powrot":
-                self._rotacja["tryb"] = "normalny"
-            self._zapisz()
-        dziennik.info("rotacja kont modelu", extra={"rodzaj": rodzaj, "klasa": klasa, "proba": proba})
+        with self._lock:
+            entry = {"czas": int(self.now()), "rodzaj": kind, "klasa": className, "proba": attempt}
+            self._rotation["przelaczenia"] = ([entry] + self._rotation.get("przelaczenia", []))[:HISTORY_LIMIT]
+            if kind in {"wyczerpane", "brak_kont"}:
+                self._rotation["tryb"] = "zdegradowany"
+                self._rotation["ostatni_blad"] = entry
+            elif kind == "powrot":
+                self._rotation["tryb"] = "normalny"
+            self._save()
+        log.info("rotacja kont modelu", extra={"rodzaj": kind, "klasa": className, "proba": attempt})
 
-    def potwierdz_sukces(self) -> None:
-        if self._rotacja.get("tryb") == "zdegradowany":
-            self.zapisz_zdarzenie("powrot", "brak", 1)
+    def confirm_success(self) -> None:
+        if self._rotation.get("tryb") == "zdegradowany":
+            self.save_event("powrot", "brak", 1)
 
-    def migawka(self) -> dict[str, Any]:
+    def snapshot(self) -> dict[str, Any]:
         """Stan dla `GET /api/status` i panelu: kolejka (bez sekretów), tryb, przełączenia z ostatniej doby."""
-        konta, zmierzono = self.odczytaj()
-        granica = self.teraz() - OKNO_LICZNIKA_S
-        przelaczenia = [p for p in self._rotacja.get("przelaczenia", []) if p.get("czas", 0) >= granica]
-        dostepne = sum(1 for k in konta if k.dostepne(self.prog))
-        aktualny = self.stan_aktualny(zmierzono)
-        tryb = self._rotacja.get("tryb", "normalny")
-        if aktualny and konta and dostepne == 0:
-            tryb = "zdegradowany"
+        accounts, measured = self.readAloud()
+        boundary = self.now() - COUNTER_WINDOW_S
+        toggle = [p for p in self._rotation.get("przelaczenia", []) if p.get("czas", 0) >= boundary]
+        available = sum(1 for k in accounts if k.available(self.prog))
+        current = self.current_state(measured)
+        mode = self._rotation.get("tryb", "normalny")
+        if current and accounts and available == 0:
+            mode = "zdegradowany"
         return {
-            "mode": tryb if konta or zmierzono else "unknown",
-            "measuredAt": int(zmierzono) if zmierzono else None,
-            "fresh": aktualny,
-            "available": dostepne,
-            "total": len(konta),
+            "mode": mode if accounts or measured else "unknown",
+            "measuredAt": int(measured) if measured else None,
+            "fresh": current,
+            "available": available,
+            "total": len(accounts),
             "threshold": self.prog,
             "queue": [
-                {"account": k.nazwa, "state": k.stan, "util5h": k.wykorzystanie_5h, "util7d": k.wykorzystanie_7d,
-                 "resetAt": k.odnowienie, "available": k.dostepne(self.prog)}
-                for k in konta
+                {"account": k.name, "state": k.state, "util5h": k.usage_5h, "util7d": k.usage_7d,
+                 "resetAt": k.renewal, "available": k.available(self.prog)}
+                for k in accounts
             ],
-            "switches24h": sum(1 for p in przelaczenia if p.get("rodzaj") == "przelaczenie"),
-            "recent": przelaczenia[:10],
+            "switches24h": sum(1 for p in toggle if p.get("rodzaj") == "przelaczenie"),
+            "recent": toggle[:10],
         }  # fmt: skip
 
 
-class RotujacaBrama:
+class RotatingGate:
     """Brama modelu z rotacją kont: ponawia turę po limicie lub błędzie uwierzytelnienia, zanim klient dostał tekst."""
 
-    def __init__(self, wewnetrzna: ModelGate, kolejka: KolejkaKont, maks_prob: int = 3) -> None:
-        self.wewnetrzna = wewnetrzna
-        self.kolejka = kolejka
-        self.maks_prob = max(1, maks_prob)
+    def __init__(self, internal: ModelGate, queue: AccountQueue, max_attempts: int = 3) -> None:
+        self.internal = internal
+        self.queue = queue
+        self.max_attempts = max(1, max_attempts)
 
     async def run(
         self, *, conversation_id: str, prompt: str, resume_session: str | None, owner_initiated: bool = False
     ) -> AsyncIterator[ModelEvent]:
-        if not self.kolejka.czy_mozna_wywolac():
-            self.kolejka.zapisz_zdarzenie("brak_kont", "brak", 0)
+        if not self.queue.can_invoke():
+            self.queue.save_event("brak_kont", "brak", 0)
             raise ModelUnavailable("brak dostępnego konta modelu (wszystkie na limicie albo wyłączone)")
-        prob = self.kolejka.liczba_prob(self.maks_prob)
-        for proba in range(1, prob + 1):
-            wyslano_tekst = False
-            ponow: str | None = None
-            bufor: list[ModelEvent] = []
-            strumien = self.wewnetrzna.run(conversation_id=conversation_id, prompt=prompt,
+        prob = self.queue.attempt_count(self.max_attempts)
+        for attempt in range(1, prob + 1):
+            text_sent = False
+            retry: str | None = None
+            buffer: list[ModelEvent] = []
+            stream = self.internal.run(conversation_id=conversation_id, prompt=prompt,
                                            resume_session=resume_session, owner_initiated=owner_initiated)  # fmt: skip
             try:
-                async for zdarzenie in strumien:
-                    if zdarzenie.kind in {"delta", "final"} and zdarzenie.text:
-                        wyslano_tekst = True
-                    if zdarzenie.kind == "result" and zdarzenie.data.get("is_error") and not wyslano_tekst:
-                        klasa = klasyfikuj_blad(zdarzenie.data, zdarzenie.text)
-                        if klasa is not None:
-                            ponow = klasa
+                async for event in stream:
+                    if event.kind in {"delta", "final"} and event.text:
+                        text_sent = True
+                    if event.kind == "result" and event.data.get("is_error") and not text_sent:
+                        className = classify_error(event.data, event.text)
+                        if className is not None:
+                            retry = className
                             break
-                    if not wyslano_tekst and zdarzenie.kind == "init":
-                        bufor.append(zdarzenie)  # inicjalizacja przechodzi dalej tylko z próby, która się udała
+                    if not text_sent and event.kind == "init":
+                        buffer.append(event)  # inicjalizacja przechodzi dalej tylko z próby, która się udała
                         continue
-                    for z in bufor:
+                    for z in buffer:
                         yield z
-                    bufor.clear()
-                    yield zdarzenie
+                    buffer.clear()
+                    yield event
             except ModelUnavailable:
-                if wyslano_tekst or proba >= prob:
-                    if not wyslano_tekst:
-                        self.kolejka.zapisz_zdarzenie("wyczerpane", "proces", proba)
+                if text_sent or attempt >= prob:
+                    if not text_sent:
+                        self.queue.save_event("wyczerpane", "proces", attempt)
                     raise
-                ponow = "proces"
+                retry = "proces"
             finally:
-                zamknij = getattr(strumien, "aclose", None)
-                if zamknij is not None:
+                close = getattr(stream, "aclose", None)
+                if close is not None:
                     with contextlib.suppress(Exception):
-                        await zamknij()  # przerwana próba: proces modelu zabija blok finally bramy wewnętrznej
-            if ponow is None:
-                for z in bufor:
+                        await close()  # przerwana próba: proces modelu zabija blok finally bramy wewnętrznej
+            if retry is None:
+                for z in buffer:
                     yield z
-                self.kolejka.potwierdz_sukces()
+                self.queue.confirm_success()
                 return
-            if proba >= prob:
-                self.kolejka.zapisz_zdarzenie("wyczerpane", ponow, proba)
-                raise ModelUnavailable(f"konta modelu wyczerpane ({ponow})")
-            self.kolejka.zapisz_zdarzenie("przelaczenie", ponow, proba)
+            if attempt >= prob:
+                self.queue.save_event("wyczerpane", retry, attempt)
+                raise ModelUnavailable(f"konta modelu wyczerpane ({retry})")
+            self.queue.save_event("przelaczenie", retry, attempt)

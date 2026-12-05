@@ -5,8 +5,8 @@
 # Tworzy lokalne środowisko wirtualne .venv (ignorowane przez git) i instaluje rdzeń z zależnościami testowymi.
 # Zależności instalowane są wyłącznie w .venv.
 set -eu
-KORZEN="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$KORZEN"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
 
 if command -v uv > /dev/null 2>&1; then
   uv venv --python "${PYTHON_WERSJA:-3.13}" .venv

@@ -4,42 +4,42 @@
 // Klient rdzenia aplikacji Windows: ten sam KlientRdzenia co w kliencie webowym, z rejestracją typu „windows”
 // (rdzeń nadaje wtedy poziom „full”: sejf dostępów, autonomia, potwierdzenia krytyczne).
 import type { DeviceRegistered } from '@danaco-too/contract';
-import { BladRdzenia, KlientRdzenia, type Fetcher } from '../../../web/src/core/client.ts';
-import { IDENTYFIKATOR_REJESTRACJI, naglowkiPodpisu } from './signature.ts';
+import { CoreError, CoreClient, type Fetcher } from '../../../web/src/core/client.ts';
+import { REGISTRATION_IDENTIFIER, signatureHeaders } from './signature.ts';
 
-export class KlientWindows extends KlientRdzenia {
-  private readonly adresRdzenia: string;
-  private readonly wykonawca: Fetcher;
+export class WindowsClient extends CoreClient {
+  private readonly coreAddress: string;
+  private readonly executor: Fetcher;
 
-  constructor(adresRdzenia: string, fetcher: Fetcher) {
-    super(adresRdzenia, fetcher);
-    this.adresRdzenia = adresRdzenia;
-    this.wykonawca = fetcher;
+  constructor(coreAddress: string, fetcher: Fetcher) {
+    super(coreAddress, fetcher);
+    this.coreAddress = coreAddress;
+    this.executor = fetcher;
   }
 
-  override async zarejestruj(kod: string, nazwa: string, kluczPubliczny: string, prywatny: CryptoKey): Promise<DeviceRegistered> {
-    const sciezka = '/api/devices/registration';
-    const cialo = JSON.stringify({ pairingCode: kod, deviceName: nazwa, deviceType: 'windows', publicKey: kluczPubliczny });
-    const podpis = await naglowkiPodpisu(prywatny, 'POST', sciezka, cialo, IDENTYFIKATOR_REJESTRACJI);
-    let odpowiedz: Response;
+  override async register(code: string, name: string, publicKey: string, privateKey: CryptoKey): Promise<DeviceRegistered> {
+    const path = '/api/devices/registration';
+    const body = JSON.stringify({ pairingCode: code, deviceName: name, deviceType: 'windows', publicKey: publicKey });
+    const signature = await signatureHeaders(privateKey, 'POST', path, body, REGISTRATION_IDENTIFIER);
+    let answer: Response;
     try {
-      odpowiedz = await this.wykonawca(this.adresRdzenia + sciezka, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', ...podpis }, body: cialo, signal: AbortSignal.timeout(20_000),
+      answer = await this.executor(this.coreAddress + path, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...signature }, body: body, signal: AbortSignal.timeout(20_000),
       });
     } catch {
-      throw new BladRdzenia('E_OFFLINE', undefined, 0);
+      throw new CoreError('E_OFFLINE', undefined, 0);
     }
-    if (!odpowiedz.ok) {
-      let kodBledu = `HTTP_${odpowiedz.status}`;
-      let komunikat: string | undefined;
+    if (!answer.ok) {
+      let errorCode = `HTTP_${answer.status}`;
+      let message: string | undefined;
       try {
-        const dane = (await odpowiedz.json()) as { code?: string; message?: string };
-        if (dane.code) kodBledu = dane.code;
-        if (dane.message) komunikat = dane.message;
+        const data = (await answer.json()) as { code?: string; message?: string };
+        if (data.code) errorCode = data.code;
+        if (data.message) message = data.message;
       } catch { /* ciało nie jest JSON — zostaje komunikat ogólny */ }
       // Teksty błędów z TEKST.bledy (contracts/schemas/text-pl.json), jak w kliencie webowym.
-      throw new BladRdzenia(kodBledu, komunikat, odpowiedz.status);
+      throw new CoreError(errorCode, message, answer.status);
     }
-    return (await odpowiedz.json()) as DeviceRegistered;
+    return (await answer.json()) as DeviceRegistered;
   }
 }

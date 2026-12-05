@@ -8,7 +8,7 @@ import android.content.Context
 import android.content.Intent
 import java.util.UUID
 import pl.danaco.too.TooApplication
-import pl.danaco.too.asystent.Strona
+import pl.danaco.too.assistant.Page
 import pl.danaco.too.service.CoreConnectionService
 import pl.danaco.too.calls.MissedCallRecord
 import pl.danaco.too.client.DeviceCommand
@@ -23,15 +23,15 @@ class DebugActionsReceiver : BroadcastReceiver() {
         val container = (context.applicationContext as TooApplication).container
         if (intent.action == "pl.danaco.too.debug.NAKLADKA") {
             // `am broadcast … -a pl.danaco.too.debug.NAKLADKA --ez wlacz true --es strona LEWA --ei polozenie 40 --ei widocznosc 80`
-            container.asystent.zmien {
+            container.assistant.change {
                 it.copy(
-                    nakladka = intent.getBooleanExtra("wlacz", true),
-                    strona = runCatching { Strona.valueOf(intent.getStringExtra("strona") ?: it.strona.name) }.getOrDefault(it.strona),
-                    polozenie = intent.getIntExtra("polozenie", it.polozenie),
-                    widocznosc = intent.getIntExtra("widocznosc", it.widocznosc),
+                    overlay = intent.getBooleanExtra("wlacz", true),
+                    page = runCatching { Page.valueOf(intent.getStringExtra("strona") ?: it.page.name) }.getOrDefault(it.page),
+                    location = intent.getIntExtra("polozenie", it.location),
+                    visibility = intent.getIntExtra("widocznosc", it.visibility),
                 )
             }
-            CoreConnectionService.sync(context, CoreConnectionService.potrzebna(context), CoreConnectionService.ACTION_NAKLADKA)
+            CoreConnectionService.sync(context, CoreConnectionService.required(context), CoreConnectionService.ACTION_OVERLAY)
             return
         }
         val coordinator = container.coordinator

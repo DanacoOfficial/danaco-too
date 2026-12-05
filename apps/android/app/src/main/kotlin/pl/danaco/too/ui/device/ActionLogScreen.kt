@@ -55,7 +55,7 @@ fun ActionLogScreen(container: AppContainer, onBack: () -> Unit) {
                 listOf(ActionKind.VOICE, ActionKind.SMS_OUT, ActionKind.CALL).forEach { kind ->
                     FilterChip(selected = filter == kind, onClick = { filter = kind }, label = { Text(kindLabel(kind)) })
                 }
-                TextButton(onClick = { container.actionLog.clear() }, modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin).testTag("dziennik_wyczysc")) {
+                TextButton(onClick = { container.actionLog.clear() }, modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("dziennik_wyczysc")) {
                     Text(stringResource(R.string.log_clear))
                 }
             }

@@ -13,368 +13,368 @@ from typing import Any
 
 import httpx
 from danaco_too import access_vault
-from danaco_too.executor import Wykonawca
-from danaco_too.integrations.wiring import zbuduj_integracje
-from helpers import Srodowisko, wymagaj_bazy
+from danaco_too.executor import Executor
+from danaco_too.integrations.wiring import build_integrations
+from helpers import Environment, require_db
 
-HASLO_SUDO = "sudo-Haslo-Testowe-9876"
-HASLO_POCZTY = "poczta-Haslo-Aplikacji-5555"
-HASLO_SSH = "ssh-Haslo-Testowe-4242"
+SUDO_PASSPHRASE = "sudo-Haslo-Testowe-9876"
+MAIL_PASSPHRASE = "poczta-Haslo-Aplikacji-5555"
+PASSWORD_SSH = "ssh-Haslo-Testowe-4242"
 
 
-class AtrapaProcesow:
+class ProcessStub:
     """Zastępuje uruchamianie procesów: zapisuje wywołania i odpowiada wg reguł (bez prawdziwego ssh)."""
 
     def __init__(self) -> None:
-        self.wywolania: list[dict[str, Any]] = []
-        self.odpowiedzi: list[tuple[int, bytes, bytes, bool]] = []
+        self.calls: list[dict[str, Any]] = []
+        self.answers: list[tuple[int, bytes, bytes, bool]] = []
 
     async def __call__(self, argv, stdin, env, timeout_s):
-        self.wywolania.append({"argv": list(argv), "stdin": stdin, "env": dict(env)})
-        return self.odpowiedzi.pop(0) if self.odpowiedzi else (0, b"", b"", False)
+        self.calls.append({"argv": list(argv), "stdin": stdin, "env": dict(env)})
+        return self.answers.pop(0) if self.answers else (0, b"", b"", False)
 
 
-def atrapa_jmap(haslo: str, uzytkownik: str = "dnaharnowicz", widziane: list[str] | None = None) -> httpx.MockTransport:
-    def obsluga(zadanie: httpx.Request) -> httpx.Response:
-        naglowek = zadanie.headers.get("authorization", "")
-        if widziane is not None:
-            widziane.append(naglowek)
-        if naglowek != "Basic " + base64.b64encode(f"{uzytkownik}:{haslo}".encode()).decode():
+def jmap_stub(password: str, user: str = "dnaharnowicz", seen: list[str] | None = None) -> httpx.MockTransport:
+    def handling(task: httpx.Request) -> httpx.Response:
+        header = task.headers.get("authorization", "")
+        if seen is not None:
+            seen.append(header)
+        if header != "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode():
             return httpx.Response(401, json={"type": "unauthorized"})
         return httpx.Response(200, json={"primaryAccounts": {"urn:ietf:params:jmap:mail": "a1"}, "apiUrl": "http://x/api"})
 
-    return httpx.MockTransport(obsluga)
+    return httpx.MockTransport(handling)
 
 
-@wymagaj_bazy
-class TestDostepyApi(unittest.TestCase):
+@require_db
+class TestAccessesApi(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.katalog = tempfile.TemporaryDirectory()
-        cls.plik_klucza = Path(cls.katalog.name) / "access_vault.key"
-        cls.plik_klucza.write_text(access_vault.nowy_klucz_b64() + "\n", encoding="ascii")
-        cls.s = Srodowisko(credentials_key_file=str(cls.plik_klucza)).start(model_mode="off")
-        cls.u = cls.s.urzadzenie("android")
-        cls.atrapa = AtrapaProcesow()
-        cls.s.uslugi.broker.uruchamiacz = cls.atrapa
+        cls.directory = tempfile.TemporaryDirectory()
+        cls.key_file = Path(cls.directory.name) / "access_vault.key"
+        cls.key_file.write_text(access_vault.new_key_b64() + "\n", encoding="ascii")
+        cls.s = Environment(credentials_key_file=str(cls.key_file)).start(model_mode="off")
+        cls.u = cls.s.device("android")
+        cls.stub = ProcessStub()
+        cls.s.services.broker.launcher = cls.stub
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls.s.stop()
-        cls.katalog.cleanup()
+        cls.directory.cleanup()
 
     def setUp(self) -> None:
-        self.s.baza.sql("DELETE FROM credentials")
-        self.atrapa.wywolania.clear()
-        self.atrapa.odpowiedzi.clear()
-        self.s.uslugi.sprawdzacz.jmap_transport = None
+        self.s.base.sql("DELETE FROM credentials")
+        self.stub.calls.clear()
+        self.stub.answers.clear()
+        self.s.services.checker.jmap_transport = None
 
     # --- narzędzia ---------------------------------------------------------------------------------------------
 
-    def dodaj(self, rodzaj: str, nazwa: str, secret: dict[str, Any], u=None, potwierdz: bool = True, **nadpisania: Any):
+    def add(self, kind: str, name: str, secret: dict[str, Any], u=None, confirm: bool = True, **overrides: Any):
         u = u or self.u
-        cialo: dict[str, Any] = {"kind": rodzaj, "name": nazwa, "secret": secret, **nadpisania}
-        if potwierdz:
-            cialo["confirmation"] = u.klucz.potwierdzenie(u.id, "access.add", cialo)
-        return u.post("/api/credentials", cialo)
+        body: dict[str, Any] = {"kind": kind, "name": name, "secret": secret, **overrides}
+        if confirm:
+            body["confirmation"] = u.key.confirmation(u.id, "access.add", body)
+        return u.post("/api/credentials", body)
 
-    def dodaj_sudo(self, nazwa: str = "danaco-nexus", haslo: str = HASLO_SUDO) -> dict[str, Any]:
-        odpowiedz = self.dodaj("server_sudo", nazwa, {"password": haslo})
-        self.assertEqual(odpowiedz.status_code, 201, odpowiedz.text)
-        return odpowiedz.json()
+    def add_sudo(self, name: str = "danaco-nexus", password: str = SUDO_PASSPHRASE) -> dict[str, Any]:
+        answer = self.add("server_sudo", name, {"password": password})
+        self.assertEqual(answer.status_code, 201, answer.text)
+        return answer.json()
 
-    def wpisy_audytu(self) -> list[dict[str, Any]]:
-        return self.s.baza.sql(
+    def audit_entries(self) -> list[dict[str, Any]]:
+        return self.s.base.sql(
             "SELECT action, level, result, params_redacted::text AS p FROM audit_log"
             " WHERE action LIKE 'access.%' OR action = 'credential.use' ORDER BY id"
         )
 
     # --- lista i dodanie ---------------------------------------------------------------------------------------
 
-    def test_pusta_lista_to_200(self) -> None:
-        odpowiedz = self.u.get("/api/credentials")
-        self.assertEqual((odpowiedz.status_code, odpowiedz.json()), (200, {"items": []}))
+    def test_empty_list_is_200(self) -> None:
+        answer = self.u.get("/api/credentials")
+        self.assertEqual((answer.status_code, answer.json()), (200, {"items": []}))
 
-    def test_dodanie_bez_potwierdzenia_jest_odrzucone(self) -> None:
-        odpowiedz = self.dodaj("server_sudo", "danaco-nexus", {"password": HASLO_SUDO}, potwierdz=False)
-        self.assertEqual((odpowiedz.status_code, odpowiedz.json()["code"]), (403, "E_CONFIRMATION_REQUIRED"))
-        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM credentials", wartosc=True), 0)
-        self.assertIn("error:E_CONFIRMATION_REQUIRED", [w["result"] for w in self.wpisy_audytu()])
-        self.assertNotIn(HASLO_SUDO, odpowiedz.text)
+    def test_addition_without_confirmation_is_rejected(self) -> None:
+        answer = self.add("server_sudo", "danaco-nexus", {"password": SUDO_PASSPHRASE}, confirm=False)
+        self.assertEqual((answer.status_code, answer.json()["code"]), (403, "E_CONFIRMATION_REQUIRED"))
+        self.assertEqual(self.s.base.sql("SELECT count(*) FROM credentials", value=True), 0)
+        self.assertIn("error:E_CONFIRMATION_REQUIRED", [w["result"] for w in self.audit_entries()])
+        self.assertNotIn(SUDO_PASSPHRASE, answer.text)
 
-    def test_potwierdzenie_z_innego_ciala_jest_odrzucone(self) -> None:
-        cialo = {"kind": "server_sudo", "name": "danaco-nexus", "secret": {"password": HASLO_SUDO}}
-        cialo["confirmation"] = self.u.klucz.potwierdzenie(self.u.id, "access.add", {**cialo, "name": "inny"})
-        odpowiedz = self.u.post("/api/credentials", cialo)
-        self.assertEqual((odpowiedz.status_code, odpowiedz.json()["code"]), (403, "E_CONFIRMATION_REQUIRED"))
+    def test_confirmation_from_other_body_is_rejected(self) -> None:
+        body = {"kind": "server_sudo", "name": "danaco-nexus", "secret": {"password": SUDO_PASSPHRASE}}
+        body["confirmation"] = self.u.key.confirmation(self.u.id, "access.add", {**body, "name": "inny"})
+        answer = self.u.post("/api/credentials", body)
+        self.assertEqual((answer.status_code, answer.json()["code"]), (403, "E_CONFIRMATION_REQUIRED"))
 
-    def test_dodanie_z_potwierdzeniem_zapisuje_zaszyfrowane_i_nie_zwraca_wartosci(self) -> None:
-        odpowiedz = self.dodaj("server_sudo", "danaco-nexus", {"password": HASLO_SUDO})
-        self.assertEqual(odpowiedz.status_code, 201, odpowiedz.text)
-        opis = odpowiedz.json()
-        self.assertEqual((opis["kind"], opis["name"], opis["state"], opis["scope"]), ("server_sudo", "danaco-nexus", "active", {"server": "danaco-nexus"}))
-        self.assertNotIn(HASLO_SUDO, odpowiedz.text)
-        wiersz = self.s.baza.sql("SELECT encrypted_payload, scope::text AS scope FROM credentials WHERE id = $1", uuid.UUID(opis["id"]), jeden=True)
-        self.assertNotIn(HASLO_SUDO.encode(), bytes(wiersz["encrypted_payload"]))
-        self.assertNotIn(HASLO_SUDO, wiersz["scope"])
-        lista = self.u.get("/api/credentials")
-        self.assertNotIn(HASLO_SUDO, lista.text)
-        self.assertEqual([x["id"] for x in lista.json()["items"]], [opis["id"]])
+    def test_addition_with_confirmation_saves_encrypted_and_returns_no_values(self) -> None:
+        answer = self.add("server_sudo", "danaco-nexus", {"password": SUDO_PASSPHRASE})
+        self.assertEqual(answer.status_code, 201, answer.text)
+        description = answer.json()
+        self.assertEqual((description["kind"], description["name"], description["state"], description["scope"]), ("server_sudo", "danaco-nexus", "active", {"server": "danaco-nexus"}))
+        self.assertNotIn(SUDO_PASSPHRASE, answer.text)
+        line = self.s.base.sql("SELECT encrypted_payload, scope::text AS scope FROM credentials WHERE id = $1", uuid.UUID(description["id"]), one=True)
+        self.assertNotIn(SUDO_PASSPHRASE.encode(), bytes(line["encrypted_payload"]))
+        self.assertNotIn(SUDO_PASSPHRASE, line["scope"])
+        items = self.u.get("/api/credentials")
+        self.assertNotIn(SUDO_PASSPHRASE, items.text)
+        self.assertEqual([x["id"] for x in items.json()["items"]], [description["id"]])
 
-    def test_audyt_ma_krytyczne_dodanie_bez_wartosci(self) -> None:
-        opis = self.dodaj_sudo()
+    def test_audit_has_critical_addition_without_values(self) -> None:
+        description = self.add_sudo()
         # dziennik audytu jest tylko do dopisywania i wspólny dla testów klasy — wybieramy wpis tego dodania po id dostępu
-        dodanie = [w for w in self.wpisy_audytu() if w["action"] == "access.add" and opis["id"] in (w["p"] or "")]
-        self.assertEqual([(w["level"], w["result"]) for w in dodanie], [("critical", "ok")])
-        self.assertIn('"confirmMethod": "biometric"', dodanie[0]["p"])
-        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM audit_log WHERE params_redacted::text LIKE '%' || $1 || '%'", HASLO_SUDO, wartosc=True), 0)
+        addition = [w for w in self.audit_entries() if w["action"] == "access.add" and description["id"] in (w["p"] or "")]
+        self.assertEqual([(w["level"], w["result"]) for w in addition], [("critical", "ok")])
+        self.assertIn('"confirmMethod": "biometric"', addition[0]["p"])
+        self.assertEqual(self.s.base.sql("SELECT count(*) FROM audit_log WHERE params_redacted::text LIKE '%' || $1 || '%'", SUDO_PASSPHRASE, value=True), 0)
 
-    def test_duplikat_aktywnego_dostepu_to_konflikt(self) -> None:
-        self.dodaj_sudo()
-        odpowiedz = self.dodaj("server_sudo", "danaco-nexus", {"password": "inne-haslo-1"})
-        self.assertEqual((odpowiedz.status_code, odpowiedz.json()["code"]), (409, "E_CONFLICT"))
+    def test_duplicate_active_access_is_conflict(self) -> None:
+        self.add_sudo()
+        answer = self.add("server_sudo", "danaco-nexus", {"password": "inne-haslo-1"})
+        self.assertEqual((answer.status_code, answer.json()["code"]), (409, "E_CONFLICT"))
 
-    def test_zle_dane_nie_ujawniaja_wartosci(self) -> None:
-        odpowiedz = self.dodaj("computer_tunnel", "komputer", {"host": "-oProxyCommand=" + HASLO_SSH, "user": "admin", "password": HASLO_SSH})
-        self.assertEqual((odpowiedz.status_code, odpowiedz.json()["code"]), (400, "E_BAD_REQUEST"))
-        self.assertNotIn(HASLO_SSH, odpowiedz.text)
-        nieznany = self.dodaj("sejf_czegos", "x", {"password": HASLO_SSH})
-        self.assertEqual(nieznany.status_code, 400)
+    def test_bad_data_does_not_reveal_values(self) -> None:
+        answer = self.add("computer_tunnel", "komputer", {"host": "-oProxyCommand=" + PASSWORD_SSH, "user": "admin", "password": PASSWORD_SSH})
+        self.assertEqual((answer.status_code, answer.json()["code"]), (400, "E_BAD_REQUEST"))
+        self.assertNotIn(PASSWORD_SSH, answer.text)
+        unknown = self.add("sejf_czegos", "x", {"password": PASSWORD_SSH})
+        self.assertEqual(unknown.status_code, 400)
 
-    def test_przegladarka_nie_ma_dostepu_do_modulu(self) -> None:
-        przegladarka = self.s.urzadzenie("browser")
-        self.assertEqual(przegladarka.get("/api/credentials").status_code, 403)
-        self.assertEqual(self.dodaj("server_sudo", "x", {"password": HASLO_SUDO}, u=przegladarka).status_code, 403)
-        self.assertEqual(przegladarka.delete(f"/api/credentials/{uuid.uuid4()}").status_code, 403)
+    def test_browser_has_no_access_to_module(self) -> None:
+        browser = self.s.device("browser")
+        self.assertEqual(browser.get("/api/credentials").status_code, 403)
+        self.assertEqual(self.add("server_sudo", "x", {"password": SUDO_PASSPHRASE}, u=browser).status_code, 403)
+        self.assertEqual(browser.delete(f"/api/credentials/{uuid.uuid4()}").status_code, 403)
 
     # --- odwołanie ---------------------------------------------------------------------------------------------
 
-    def test_odwolanie_jest_natychmiastowe_i_nieodwracalne(self) -> None:
-        opis = self.dodaj_sudo()
-        odpowiedz = self.u.delete(f"/api/credentials/{opis['id']}")
-        self.assertEqual((odpowiedz.status_code, odpowiedz.json()["state"]), (200, "revoked"))
-        wiersz = self.s.baza.sql("SELECT revoked_at, encrypted_payload FROM credentials WHERE id = $1", uuid.UUID(opis["id"]), jeden=True)
-        self.assertIsNotNone(wiersz["revoked_at"])
-        self.assertEqual(bytes(wiersz["encrypted_payload"]), b"")
-        sprawdzenie = self.u.post(f"/api/credentials/{opis['id']}/verify")
-        self.assertEqual((sprawdzenie.status_code, sprawdzenie.json()["code"]), (409, "E_CREDENTIAL_REVOKED"))
-        self.assertEqual(self._kod_wydania(), "E_CREDENTIAL_REVOKED")
-        ponowne = self.u.delete(f"/api/credentials/{opis['id']}")  # idempotentne
-        self.assertEqual((ponowne.status_code, ponowne.json()["state"]), (200, "revoked"))
+    def test_revocation_is_immediate_and_irreversible(self) -> None:
+        description = self.add_sudo()
+        answer = self.u.delete(f"/api/credentials/{description['id']}")
+        self.assertEqual((answer.status_code, answer.json()["state"]), (200, "revoked"))
+        line = self.s.base.sql("SELECT revoked_at, encrypted_payload FROM credentials WHERE id = $1", uuid.UUID(description["id"]), one=True)
+        self.assertIsNotNone(line["revoked_at"])
+        self.assertEqual(bytes(line["encrypted_payload"]), b"")
+        check = self.u.post(f"/api/credentials/{description['id']}/verify")
+        self.assertEqual((check.status_code, check.json()["code"]), (409, "E_CREDENTIAL_REVOKED"))
+        self.assertEqual(self._issue_code(), "E_CREDENTIAL_REVOKED")
+        repeated_items = self.u.delete(f"/api/credentials/{description['id']}")  # idempotentne
+        self.assertEqual((repeated_items.status_code, repeated_items.json()["state"]), (200, "revoked"))
         self.assertEqual(self.u.delete(f"/api/credentials/{uuid.uuid4()}").status_code, 404)
         self.assertEqual(self.u.delete("/api/credentials/nie-uuid").status_code, 404)
 
-    def _kod_wydania(self) -> str:
-        async def praca() -> str:
+    def _issue_code(self) -> str:
+        async def work() -> str:
             try:
-                await self.s.uslugi.broker.wydaj("server_sudo", "danaco-nexus", cel="exec.server", actor="system:test")
-            except Exception as blad:  # noqa: BLE001
-                return getattr(blad, "code", type(blad).__name__)
+                await self.s.services.broker.issue("server_sudo", "danaco-nexus", target="exec.server", actor="system:test")
+            except Exception as error:  # noqa: BLE001
+                return getattr(error, "code", type(error).__name__)
             return "wydano"
 
-        return self.s.w_petli(praca)
+        return self.s.w_loop(work)
 
-    def test_po_odwolaniu_mozna_dodac_te_sama_nazwe_ponownie(self) -> None:
-        opis = self.dodaj_sudo()
-        self.u.delete(f"/api/credentials/{opis['id']}")
-        self.dodaj_sudo(haslo="nowe-haslo-sudo-2")
-        stany = sorted(x["state"] for x in self.u.get("/api/credentials").json()["items"])
-        self.assertEqual(stany, ["active", "revoked"])
+    def test_after_revocation_same_name_can_be_added_again(self) -> None:
+        description = self.add_sudo()
+        self.u.delete(f"/api/credentials/{description['id']}")
+        self.add_sudo(password="nowe-haslo-sudo-2")
+        states = sorted(x["state"] for x in self.u.get("/api/credentials").json()["items"])
+        self.assertEqual(states, ["active", "revoked"])
 
     # --- sprawdzanie -------------------------------------------------------------------------------------------
 
-    def test_sprawdzenie_sudo_przez_ssh_z_haslem_z_sejfu(self) -> None:
-        opis = self.dodaj_sudo()
-        self.atrapa.odpowiedzi += [(1, b"", b"sudo: a password is required", False), (0, b"", b"", False)]
-        odpowiedz = self.u.post(f"/api/credentials/{opis['id']}/verify")
-        self.assertEqual(odpowiedz.status_code, 200, odpowiedz.text)
-        self.assertEqual((odpowiedz.json()["ok"], odpowiedz.json()["mode"]), (True, "sudo_password"))
-        pierwsze, drugie = self.atrapa.wywolania
-        self.assertEqual(pierwsze["argv"][-3:], ["--", "danaco-nexus", "sudo -n true"])  # `--` przed celem
-        self.assertEqual(pierwsze["argv"][0], "ssh")
-        self.assertIsNone(pierwsze["stdin"])
-        self.assertEqual(drugie["stdin"], (HASLO_SUDO + "\n").encode())
-        self.assertNotIn(HASLO_SUDO, " ".join(drugie["argv"]) + "".join(drugie["env"].values()))
-        self.assertIsNotNone(self.s.baza.sql("SELECT last_used_at FROM credentials WHERE id = $1", uuid.UUID(opis["id"]), jeden=True)["last_used_at"])
+    def test_sudo_check_via_ssh_with_password_from_vault(self) -> None:
+        description = self.add_sudo()
+        self.stub.answers += [(1, b"", b"sudo: a password is required", False), (0, b"", b"", False)]
+        answer = self.u.post(f"/api/credentials/{description['id']}/verify")
+        self.assertEqual(answer.status_code, 200, answer.text)
+        self.assertEqual((answer.json()["ok"], answer.json()["mode"]), (True, "sudo_password"))
+        first, second = self.stub.calls
+        self.assertEqual(first["argv"][-3:], ["--", "danaco-nexus", "sudo -n true"])  # `--` przed celem
+        self.assertEqual(first["argv"][0], "ssh")
+        self.assertIsNone(first["stdin"])
+        self.assertEqual(second["stdin"], (SUDO_PASSPHRASE + "\n").encode())
+        self.assertNotIn(SUDO_PASSPHRASE, " ".join(second["argv"]) + "".join(second["env"].values()))
+        self.assertIsNotNone(self.s.base.sql("SELECT last_used_at FROM credentials WHERE id = $1", uuid.UUID(description["id"]), one=True)["last_used_at"])
         self.assertEqual(self.u.get("/api/credentials").json()["items"][0]["lastUsedAt"][-1], "Z")
 
-    def test_sprawdzenie_sudo_bez_hasla_i_bledy(self) -> None:
-        opis = self.dodaj_sudo()
-        self.atrapa.odpowiedzi += [(0, b"", b"", False)]
-        self.assertEqual(self.u.post(f"/api/credentials/{opis['id']}/verify").json()["mode"], "sudo_nopasswd")
-        self.atrapa.odpowiedzi += [(255, b"", b"ssh: connect refused", False)]
-        wynik = self.u.post(f"/api/credentials/{opis['id']}/verify").json()
-        self.assertEqual((wynik["ok"], wynik["reason"], wynik["mode"]), (False, "ssh_failed", "failed"))
-        self.atrapa.odpowiedzi += [(1, b"", b"", False), (1, b"", b"Sorry, try again.", False)]
-        self.assertEqual(self.u.post(f"/api/credentials/{opis['id']}/verify").json()["reason"], "sudo_failed")
-        self.atrapa.odpowiedzi += [(124, b"", b"", True)]
-        self.assertEqual(self.u.post(f"/api/credentials/{opis['id']}/verify").json()["reason"], "timeout")
+    def test_sudo_check_without_password_and_errors(self) -> None:
+        description = self.add_sudo()
+        self.stub.answers += [(0, b"", b"", False)]
+        self.assertEqual(self.u.post(f"/api/credentials/{description['id']}/verify").json()["mode"], "sudo_nopasswd")
+        self.stub.answers += [(255, b"", b"ssh: connect refused", False)]
+        result = self.u.post(f"/api/credentials/{description['id']}/verify").json()
+        self.assertEqual((result["ok"], result["reason"], result["mode"]), (False, "ssh_failed", "failed"))
+        self.stub.answers += [(1, b"", b"", False), (1, b"", b"Sorry, try again.", False)]
+        self.assertEqual(self.u.post(f"/api/credentials/{description['id']}/verify").json()["reason"], "sudo_failed")
+        self.stub.answers += [(124, b"", b"", True)]
+        self.assertEqual(self.u.post(f"/api/credentials/{description['id']}/verify").json()["reason"], "timeout")
 
-    def test_sprawdzenie_tunelu_z_kluczem_przez_plik_tymczasowy(self) -> None:
-        naglowek = "-----BEGIN " + "OPENSSH PRIVATE" + " KEY-----"  # złożone, by nie wyglądało jak prawdziwy klucz
-        klucz = f"{naglowek}\nAAAAtestowyklucz1234567890\n-----END OPENSSH PRIVATE KEY-----\n"
-        odpowiedz = self.dodaj("computer_tunnel", "komputer", {"host": "komputer.example.net", "user": "admin", "privateKey": klucz})
-        self.assertEqual(odpowiedz.status_code, 201, odpowiedz.text)
-        self.assertEqual(odpowiedz.json()["scope"], {"host": "komputer.example.net", "user": "admin", "port": 22, "auth": "key"})
-        self.assertNotIn("AAAAtestowyklucz", odpowiedz.text)
-        id_ = odpowiedz.json()["id"]
+    def test_tunnel_check_with_key_via_temp_file(self) -> None:
+        header = "-----BEGIN " + "OPENSSH PRIVATE" + " KEY-----"  # złożone, by nie wyglądało jak prawdziwy klucz
+        key = f"{header}\nAAAAtestowyklucz1234567890\n-----END OPENSSH PRIVATE KEY-----\n"
+        answer = self.add("computer_tunnel", "komputer", {"host": "komputer.example.net", "user": "admin", "privateKey": key})
+        self.assertEqual(answer.status_code, 201, answer.text)
+        self.assertEqual(answer.json()["scope"], {"host": "komputer.example.net", "user": "admin", "port": 22, "auth": "key"})
+        self.assertNotIn("AAAAtestowyklucz", answer.text)
+        id_ = answer.json()["id"]
         self.assertEqual(self.u.post(f"/api/credentials/{id_}/verify").json()["mode"], "ssh")
-        argv = self.atrapa.wywolania[0]["argv"]
+        argv = self.stub.calls[0]["argv"]
         self.assertIn("admin@komputer.example.net", argv)
         self.assertNotIn("PRIVATE KEY", " ".join(argv))
-        self.atrapa.odpowiedzi += [(255, b"", b"", False)]
+        self.stub.answers += [(255, b"", b"", False)]
         self.assertEqual(self.u.post(f"/api/credentials/{id_}/verify").json()["reason"], "ssh_failed")
 
-    def test_sprawdzenie_poczty_jmap_dobre_i_zle_haslo(self) -> None:
-        opis = self.dodaj("mail_app_password", "dnaharnowicz", {"password": HASLO_POCZTY}).json()
-        self.s.uslugi.sprawdzacz.jmap_transport = atrapa_jmap(HASLO_POCZTY)
-        dobre = self.u.post(f"/api/credentials/{opis['id']}/verify").json()
-        self.assertEqual((dobre["ok"], dobre["mode"]), (True, "jmap"))
-        self.s.uslugi.sprawdzacz.jmap_transport = atrapa_jmap("inne-haslo-poczty")
-        zle = self.u.post(f"/api/credentials/{opis['id']}/verify").json()
-        self.assertEqual((zle["ok"], zle["reason"]), (False, "auth_failed"))
-        self.assertNotIn(HASLO_POCZTY, str(zle))
+    def test_jmap_mail_check_good_and_bad_password(self) -> None:
+        description = self.add("mail_app_password", "dnaharnowicz", {"password": MAIL_PASSPHRASE}).json()
+        self.s.services.checker.jmap_transport = jmap_stub(MAIL_PASSPHRASE)
+        good_items = self.u.post(f"/api/credentials/{description['id']}/verify").json()
+        self.assertEqual((good_items["ok"], good_items["mode"]), (True, "jmap"))
+        self.s.services.checker.jmap_transport = jmap_stub("inne-haslo-poczty")
+        invalid = self.u.post(f"/api/credentials/{description['id']}/verify").json()
+        self.assertEqual((invalid["ok"], invalid["reason"]), (False, "auth_failed"))
+        self.assertNotIn(MAIL_PASSPHRASE, str(invalid))
 
-    def test_sprawdzenie_hasla_sesji_i_audyt_sprawdzen(self) -> None:
-        opis = self.dodaj("session_password", "danaco-too", {"password": "sesja-Haslo-77777"}).json()
-        self.assertEqual(self.u.post(f"/api/credentials/{opis['id']}/verify").json()["mode"], "stored")
-        akcje = [(w["action"], w["result"]) for w in self.wpisy_audytu()]
-        self.assertIn(("access.check", "ok"), akcje)
-        self.assertIn(("credential.use", "ok"), akcje)
-        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM audit_log WHERE params_redacted::text LIKE '%sesja-Haslo%'", wartosc=True), 0)
+    def test_session_password_check_and_check_audit(self) -> None:
+        description = self.add("session_password", "danaco-too", {"password": "sesja-Haslo-77777"}).json()
+        self.assertEqual(self.u.post(f"/api/credentials/{description['id']}/verify").json()["mode"], "stored")
+        actions = [(w["action"], w["result"]) for w in self.audit_entries()]
+        self.assertIn(("access.check", "ok"), actions)
+        self.assertIn(("credential.use", "ok"), actions)
+        self.assertEqual(self.s.base.sql("SELECT count(*) FROM audit_log WHERE params_redacted::text LIKE '%sesja-Haslo%'", value=True), 0)
 
-    def test_sprawdzenie_nieznanego_dostepu(self) -> None:
+    def test_check_of_unknown_access(self) -> None:
         self.assertEqual(self.u.post(f"/api/credentials/{uuid.uuid4()}/verify").status_code, 404)
 
     # --- adapter poczty z sejfu --------------------------------------------------------------------------------
 
-    def test_adapter_poczty_bierze_haslo_z_sejfu_zapas_to_mail_env(self) -> None:
+    def test_mail_adapter_takes_password_from_vault_fallback_is_mail_env(self) -> None:
         from dataclasses import replace
 
-        from danaco_too.integrations.settings import wczytaj_ustawienia
+        from danaco_too.integrations.settings import load_settings
 
-        zapas = wczytaj_ustawienia({})
-        zapas = replace(zapas, mailboxes=tuple(replace(m, password="z-mail-env") for m in zapas.mailboxes))
+        margin = load_settings({})
+        margin = replace(margin, mailboxes=tuple(replace(m, password="z-mail-env") for m in margin.mailboxes))
 
-        def integracje_z(haslo_atrapy: str):
-            return zbuduj_integracje(
-                self.s.uslugi.pool, self.s.uslugi.queue, self.s.uslugi.audit, self.s.uslugi.config, ustawienia=zapas,
-                broker=self.s.uslugi.broker, jmap_transport=atrapa_jmap(haslo_atrapy),
+        def integrations_with(stub_password: str):
+            return build_integrations(
+                self.s.services.pool, self.s.services.queue, self.s.services.audit, self.s.services.config, settings=margin,
+                broker=self.s.services.broker, jmap_transport=jmap_stub(stub_password),
             )  # fmt: skip
 
         # nic w sejfie: zapas z ustawień (mail.env) — logowanie działa tylko z hasłem z mail.env
-        self.s.w_petli(klient_i_proba_z(integracje_z("z-mail-env")))
+        self.s.w_loop(client_and_attempt_with(integrations_with("z-mail-env")))
         # hasło w sejfie ma pierwszeństwo: serwer akceptuje wyłącznie hasło z sejfu
-        self.dodaj("mail_app_password", "dnaharnowicz", {"password": HASLO_POCZTY})
-        self.s.w_petli(klient_i_proba_z(integracje_z(HASLO_POCZTY)))
+        self.add("mail_app_password", "dnaharnowicz", {"password": MAIL_PASSPHRASE})
+        self.s.w_loop(client_and_attempt_with(integrations_with(MAIL_PASSPHRASE)))
 
-    def test_odwolany_dostep_poczty_nie_wraca_do_mail_env(self) -> None:
-        opis = self.dodaj("mail_app_password", "dnaharnowicz", {"password": HASLO_POCZTY}).json()
-        self.u.delete(f"/api/credentials/{opis['id']}")
-        integracje = zbuduj_integracje(
-            self.s.uslugi.pool, self.s.uslugi.queue, self.s.uslugi.audit, self.s.uslugi.config, broker=self.s.uslugi.broker,
-            jmap_transport=atrapa_jmap("cokolwiek"),
+    def test_revoked_mail_access_does_not_return_to_mail_env(self) -> None:
+        description = self.add("mail_app_password", "dnaharnowicz", {"password": MAIL_PASSPHRASE}).json()
+        self.u.delete(f"/api/credentials/{description['id']}")
+        integrations = build_integrations(
+            self.s.services.pool, self.s.services.queue, self.s.services.audit, self.s.services.config, broker=self.s.services.broker,
+            jmap_transport=jmap_stub("cokolwiek"),
         )
 
-        async def probuj() -> str:
+        async def attempt() -> str:
             try:
-                await integracje.mail.fabryka_jmap("dnaharnowicz")
-            except Exception as blad:  # noqa: BLE001
-                return getattr(blad, "code", type(blad).__name__)
+                await integrations.mail.jmap_factory("dnaharnowicz")
+            except Exception as error:  # noqa: BLE001
+                return getattr(error, "code", type(error).__name__)
             return "brak błędu"
 
-        self.assertEqual(self.s.w_petli(probuj), "E_CREDENTIAL_REVOKED")
+        self.assertEqual(self.s.w_loop(attempt), "E_CREDENTIAL_REVOKED")
 
     # --- adapter wykonawczy ------------------------------------------------------------------------------------
 
-    def test_wykonawca_sudo_na_serwerze_przez_broker(self) -> None:
-        self.dodaj_sudo()
-        wykonawca = Wykonawca(self.s.uslugi.broker, self.s.uslugi.config)
+    def test_executor_sudo_on_server_via_broker(self) -> None:
+        self.add_sudo()
+        executor = Executor(self.s.services.broker, self.s.services.config)
 
-        async def praca():
-            return await wykonawca.na_serwerze("danaco-nexus", ["systemctl", "is-active", "danaco-too"], sudo=True)
+        async def work():
+            return await executor.on_server("danaco-nexus", ["systemctl", "is-active", "danaco-too"], sudo=True)
 
-        wynik = self.s.w_petli(praca)
-        self.assertEqual(wynik.kod, 0)
-        wywolanie = self.atrapa.wywolania[0]
-        self.assertEqual(wywolanie["argv"][-3:], ["--", "danaco-nexus", "sudo -S -p '' systemctl is-active danaco-too"])
-        self.assertEqual(wywolanie["stdin"], (HASLO_SUDO + "\n").encode())
+        result = self.s.w_loop(work)
+        self.assertEqual(result.code, 0)
+        call = self.stub.calls[0]
+        self.assertEqual(call["argv"][-3:], ["--", "danaco-nexus", "sudo -S -p '' systemctl is-active danaco-too"])
+        self.assertEqual(call["stdin"], (SUDO_PASSPHRASE + "\n").encode())
 
-    def test_wykonawca_bez_sudo_wymaga_wpisu_w_sejfie_i_poprawnej_nazwy_serwera(self) -> None:
-        wykonawca = Wykonawca(self.s.uslugi.broker, self.s.uslugi.config)
+    def test_executor_without_sudo_requires_vault_entry_and_valid_server_name(self) -> None:
+        executor = Executor(self.s.services.broker, self.s.services.config)
 
-        def kod_bledu(serwer: str, sudo: bool) -> str:
-            async def praca() -> str:
+        def error_code(server: str, sudo: bool) -> str:
+            async def work() -> str:
                 try:
-                    await wykonawca.na_serwerze(serwer, ["true"], sudo=sudo)
-                except Exception as blad:  # noqa: BLE001
-                    return getattr(blad, "code", type(blad).__name__)
+                    await executor.on_server(server, ["true"], sudo=sudo)
+                except Exception as error:  # noqa: BLE001
+                    return getattr(error, "code", type(error).__name__)
                 return "brak błędu"
 
-            return self.s.w_petli(praca)
+            return self.s.w_loop(work)
 
-        self.assertEqual(kod_bledu("danaco-nexus", False), "E_NOT_FOUND")  # brak wpisu server_sudo także bez sudo
-        self.assertEqual(kod_bledu("-oProxyCommand=x", False), "E_BAD_REQUEST")
-        self.assertEqual(kod_bledu("-oProxyCommand=x", True), "E_BAD_REQUEST")
-        self.assertEqual(self.atrapa.wywolania, [])
-        opis = self.dodaj_sudo()
-        self.assertEqual(kod_bledu("danaco-nexus", False), "brak błędu")
-        self.assertEqual(self.atrapa.wywolania[0]["argv"][-3:], ["--", "danaco-nexus", "true"])
-        self.assertIsNone(self.atrapa.wywolania[0]["stdin"])
-        self.assertEqual(self.s.w_petli(lambda: self.s.uslugi.sejf.zakres_aktywnego("server_sudo", "danaco-nexus")), {"server": "danaco-nexus"})
-        self.u.delete(f"/api/credentials/{opis['id']}")
-        self.assertEqual(kod_bledu("danaco-nexus", False), "E_CREDENTIAL_REVOKED")
+        self.assertEqual(error_code("danaco-nexus", False), "E_NOT_FOUND")  # brak wpisu server_sudo także bez sudo
+        self.assertEqual(error_code("-oProxyCommand=x", False), "E_BAD_REQUEST")
+        self.assertEqual(error_code("-oProxyCommand=x", True), "E_BAD_REQUEST")
+        self.assertEqual(self.stub.calls, [])
+        description = self.add_sudo()
+        self.assertEqual(error_code("danaco-nexus", False), "brak błędu")
+        self.assertEqual(self.stub.calls[0]["argv"][-3:], ["--", "danaco-nexus", "true"])
+        self.assertIsNone(self.stub.calls[0]["stdin"])
+        self.assertEqual(self.s.w_loop(lambda: self.s.services.vault.active_scope("server_sudo", "danaco-nexus")), {"server": "danaco-nexus"})
+        self.u.delete(f"/api/credentials/{description['id']}")
+        self.assertEqual(error_code("danaco-nexus", False), "E_CREDENTIAL_REVOKED")
 
-    def test_wykonawca_bez_dostepu_i_na_komputerze(self) -> None:
-        wykonawca = Wykonawca(self.s.uslugi.broker, self.s.uslugi.config)
+    def test_executor_without_access_and_on_computer(self) -> None:
+        executor = Executor(self.s.services.broker, self.s.services.config)
 
-        async def brak():
+        async def missing():
             try:
-                await wykonawca.na_komputerze("nieistniejacy", ["true"])
-            except Exception as blad:  # noqa: BLE001
-                return getattr(blad, "code", "?")
+                await executor.on_computer("nieistniejacy", ["true"])
+            except Exception as error:  # noqa: BLE001
+                return getattr(error, "code", "?")
 
-        self.assertEqual(self.s.w_petli(brak), "E_NOT_FOUND")
-        self.dodaj("computer_tunnel", "komputer", {"host": "h.example", "user": "admin", "password": HASLO_SSH, "port": 2200})
+        self.assertEqual(self.s.w_loop(missing), "E_NOT_FOUND")
+        self.add("computer_tunnel", "komputer", {"host": "h.example", "user": "admin", "password": PASSWORD_SSH, "port": 2200})
 
         async def jest():
-            return await wykonawca.na_komputerze("komputer", ["uptime"])
+            return await executor.on_computer("komputer", ["uptime"])
 
-        self.assertEqual(self.s.w_petli(jest).kod, 0)
-        wywolanie = self.atrapa.wywolania[-1]
-        self.assertEqual(wywolanie["env"]["SSH_ASKPASS_REQUIRE"], "force")
-        self.assertIn("2200", wywolanie["argv"])
-        self.assertNotIn(HASLO_SSH, " ".join(wywolanie["argv"]) + "".join(wywolanie["env"].values()))
-
-
-def klient_i_proba_z(integracje):
-    async def praca() -> None:
-        klient = await integracje.mail.fabryka_jmap("dnaharnowicz")
-        await klient.sprawdz_logowanie()  # 401 → JmapError, gdyby użyto hasła z mail.env zamiast z sejfu
-        await klient.zamknij()
-
-    return praca
+        self.assertEqual(self.s.w_loop(jest).code, 0)
+        call = self.stub.calls[-1]
+        self.assertEqual(call["env"]["SSH_ASKPASS_REQUIRE"], "force")
+        self.assertIn("2200", call["argv"])
+        self.assertNotIn(PASSWORD_SSH, " ".join(call["argv"]) + "".join(call["env"].values()))
 
 
-@wymagaj_bazy
-class TestSejfBezKlucza(unittest.TestCase):
+def client_and_attempt_with(integrations):
+    async def work() -> None:
+        client = await integrations.mail.jmap_factory("dnaharnowicz")
+        await client.check_login()  # 401 → JmapError, gdyby użyto hasła z mail.env zamiast z sejfu
+        await client.close()
+
+    return work
+
+
+@require_db
+class TestVaultWithoutKey(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.s = Srodowisko(credentials_key_file="/nieistniejacy/katalog/access_vault.key").start(model_mode="off")
-        cls.u = cls.s.urzadzenie("android")
+        cls.s = Environment(credentials_key_file="/nieistniejacy/katalog/access_vault.key").start(model_mode="off")
+        cls.u = cls.s.device("android")
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls.s.stop()
 
-    def test_lista_dziala_a_dodanie_zwraca_503_bez_zapisu(self) -> None:
+    def test_list_works_and_addition_returns_503_without_saving(self) -> None:
         self.assertEqual(self.u.get("/api/credentials").status_code, 200)
-        cialo = {"kind": "server_sudo", "name": "danaco-nexus", "secret": {"password": HASLO_SUDO}}
-        cialo["confirmation"] = self.u.klucz.potwierdzenie(self.u.id, "access.add", cialo)
-        odpowiedz = self.u.post("/api/credentials", cialo)
-        self.assertEqual((odpowiedz.status_code, odpowiedz.json()["code"]), (503, "E_CREDENTIAL_KEY_UNAVAILABLE"))
-        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM credentials", wartosc=True), 0)
-        self.assertNotIn(HASLO_SUDO, odpowiedz.text)
+        body = {"kind": "server_sudo", "name": "danaco-nexus", "secret": {"password": SUDO_PASSPHRASE}}
+        body["confirmation"] = self.u.key.confirmation(self.u.id, "access.add", body)
+        answer = self.u.post("/api/credentials", body)
+        self.assertEqual((answer.status_code, answer.json()["code"]), (503, "E_CREDENTIAL_KEY_UNAVAILABLE"))
+        self.assertEqual(self.s.base.sql("SELECT count(*) FROM credentials", value=True), 0)
+        self.assertNotIn(SUDO_PASSPHRASE, answer.text)
 
 
 if __name__ == "__main__":

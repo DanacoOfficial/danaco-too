@@ -5,29 +5,29 @@
 // stroną panelu (panel.html?okno=1). Położenie i rozmiar okna są zapamiętywane w chrome.storage.local i przywracane
 // przy kolejnym odłączeniu — także na innym monitorze (współrzędne ekranu wirtualnego).
 
-export const KLUCZ_POLOZENIA = 'too-okno-polozenie';
+export const POSITION_KEY = 'too-okno-polozenie';
 /** Identyfikator otwartego okna (storage.session — znika z sesją przeglądarki). */
-export const KLUCZ_OKNA = 'too-okno-id';
-export const PARAMETR_OKNA = 'okno';
+export const WINDOW_KEY = 'too-okno-id';
+export const WINDOW_PARAM = 'okno';
 
-export interface Polozenie {
+export interface Location {
   left: number;
   top: number;
   width: number;
   height: number;
 }
 
-export const DOMYSLNY_ROZMIAR = { width: 420, height: 760 } as const;
+export const DEFAULT_SIZE = { width: 420, height: 760 } as const;
 const MIN = { width: 320, height: 420 };
 const MAX = 10_000;
 
 /** Sprawdza zapis położenia (dowolne dane z magazynu) i przycina rozmiar do rozsądnych granic. */
-export function poprawnePolozenie(p: unknown): Polozenie | null {
+export function validPosition(p: unknown): Location | null {
   if (!p || typeof p !== 'object') return null;
   const o = p as Record<string, unknown>;
-  const liczby = ['left', 'top', 'width', 'height'].map((k) => o[k]);
-  if (!liczby.every((v) => typeof v === 'number' && Number.isFinite(v))) return null;
-  const [left, top, width, height] = liczby.map((v) => Math.round(v as number)) as [number, number, number, number];
+  const numbers = ['left', 'top', 'width', 'height'].map((k) => o[k]);
+  if (!numbers.every((v) => typeof v === 'number' && Number.isFinite(v))) return null;
+  const [left, top, width, height] = numbers.map((v) => Math.round(v as number)) as [number, number, number, number];
   if (Math.abs(left) > MAX || Math.abs(top) > MAX) return null;
   return {
     left, top,
@@ -37,43 +37,43 @@ export function poprawnePolozenie(p: unknown): Polozenie | null {
 }
 
 /** Parametry chrome.windows.create: zapamiętane położenie albo domyślny rozmiar (przeglądarka wybiera miejsce). */
-export function parametryOkna(adres: string, zapis: unknown): chrome.windows.CreateData {
-  const p = poprawnePolozenie(zapis);
-  return { url: adres, type: 'popup', focused: true, ...(p ?? DOMYSLNY_ROZMIAR) };
+export function windowParams(address: string, saved: unknown): chrome.windows.CreateData {
+  const p = validPosition(saved);
+  return { url: address, type: 'popup', focused: true, ...(p ?? DEFAULT_SIZE) };
 }
 
-export function jestOknemOdlaczonym(adres: string = location.href): boolean {
-  return new URL(adres).searchParams.has(PARAMETR_OKNA);
+export function isDetachedWindow(address: string = location.href): boolean {
+  return new URL(address).searchParams.has(WINDOW_PARAM);
 }
 
 /** Otwiera (albo wysuwa na wierzch) okno z panelem; zwraca jego identyfikator. */
-export async function odlaczPanel(): Promise<number | undefined> {
-  const istniejace = (await chrome.storage.session.get(KLUCZ_OKNA))[KLUCZ_OKNA];
-  if (typeof istniejace === 'number') {
+export async function detachPanel(): Promise<number | undefined> {
+  const existing = (await chrome.storage.session.get(WINDOW_KEY))[WINDOW_KEY];
+  if (typeof existing === 'number') {
     try {
-      await chrome.windows.update(istniejace, { focused: true });
-      return istniejace;
+      await chrome.windows.update(existing, { focused: true });
+      return existing;
     } catch { /* okno zamknięte — nowe poniżej */ }
   }
-  const zapis = (await chrome.storage.local.get(KLUCZ_POLOZENIA))[KLUCZ_POLOZENIA];
-  const okno = await chrome.windows.create(parametryOkna(chrome.runtime.getURL(`panel.html?${PARAMETR_OKNA}=1`), zapis));
-  if (okno?.id !== undefined) await chrome.storage.session.set({ [KLUCZ_OKNA]: okno.id });
-  return okno?.id;
+  const saved = (await chrome.storage.local.get(POSITION_KEY))[POSITION_KEY];
+  const appWindow = await chrome.windows.create(windowParams(chrome.runtime.getURL(`panel.html?${WINDOW_PARAM}=1`), saved));
+  if (appWindow?.id !== undefined) await chrome.storage.session.set({ [WINDOW_KEY]: appWindow.id });
+  return appWindow?.id;
 }
 
 /** W oknie odłączonym: zapisuje położenie po każdej zmianie (przesunięcie nie ma zdarzenia — kontrola co sekundę). */
-export function sledzPolozenie(): () => void {
-  let ostatnie = '';
-  const zapisz = (): void => {
-    const p: Polozenie = { left: window.screenX, top: window.screenY, width: window.outerWidth, height: window.outerHeight };
-    const klucz = JSON.stringify(p);
-    if (klucz === ostatnie || !poprawnePolozenie(p)) return;
-    ostatnie = klucz;
-    void chrome.storage.local.set({ [KLUCZ_POLOZENIA]: p }).catch(() => undefined);
+export function trackLocation(): () => void {
+  let latest = '';
+  const save = (): void => {
+    const p: Location = { left: window.screenX, top: window.screenY, width: window.outerWidth, height: window.outerHeight };
+    const key = JSON.stringify(p);
+    if (key === latest || !validPosition(p)) return;
+    latest = key;
+    void chrome.storage.local.set({ [POSITION_KEY]: p }).catch(() => undefined);
   };
-  ostatnie = JSON.stringify({ left: window.screenX, top: window.screenY, width: window.outerWidth, height: window.outerHeight });
-  const zegar = setInterval(zapisz, 1_000);
-  window.addEventListener('resize', zapisz);
-  window.addEventListener('pagehide', zapisz);
-  return () => { clearInterval(zegar); window.removeEventListener('resize', zapisz); };
+  latest = JSON.stringify({ left: window.screenX, top: window.screenY, width: window.outerWidth, height: window.outerHeight });
+  const clock = setInterval(save, 1_000);
+  window.addEventListener('resize', save);
+  window.addEventListener('pagehide', save);
+  return () => { clearInterval(clock); window.removeEventListener('resize', save); };
 }

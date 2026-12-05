@@ -11,50 +11,50 @@
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { emitujKotlin } from './emitter-kotlin.mjs';
-import { emitujPython } from './emitter-python.mjs';
-import { emitujRust } from './emitter-rust.mjs';
-import { emitujTypescript } from './emitter-typescript.mjs';
-import { wczytajKontrakt, zweryfikujKontrakt } from './load-contract.mjs';
+import { emitKotlin } from './emitter-kotlin.mjs';
+import { emitPython } from './emitter-python.mjs';
+import { emitRust } from './emitter-rust.mjs';
+import { emitTypescript } from './emitter-typescript.mjs';
+import { loadContract, verifyContract } from './load-contract.mjs';
 
-const korzen = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const argumenty = process.argv.slice(2);
-const indeksRoot = argumenty.indexOf('--root');
-const wyjscie = indeksRoot >= 0 ? resolve(argumenty[indeksRoot + 1]) : korzen;
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const args = process.argv.slice(2);
+const rootIndex = args.indexOf('--root');
+const output = rootIndex >= 0 ? resolve(args[rootIndex + 1]) : root;
 
-const { kontrakt, hash } = wczytajKontrakt(join(korzen, 'contracts', 'schemas', 'contract.json'));
-zweryfikujKontrakt(kontrakt);
+const { contract, hash } = loadContract(join(root, 'contracts', 'schemas', 'contract.json'));
+verifyContract(contract);
 
-const katalogi = [
-  ['packages/typescript/contract', emitujTypescript(kontrakt, hash)],
-  ['packages/kotlin/contract', emitujKotlin(kontrakt, hash)],
-  ['packages/python/danaco_too_contract', emitujPython(kontrakt, hash)],
+const directories = [
+  ['packages/typescript/contract', emitTypescript(contract, hash)],
+  ['packages/kotlin/contract', emitKotlin(contract, hash)],
+  ['packages/python/danaco_too_contract', emitPython(contract, hash)],
 ];
 
 // Plik build.gradle.kts modułu kontraktu jest utrzymywany ręcznie i nie jest wytworem generatora.
-const RECZNE_PLIKI = new Set(['__pycache__', 'build.gradle.kts']);
+const MANUAL_PLIKI = new Set(['__pycache__', 'build.gradle.kts']);
 
-let zapisane = 0;
-let nadmiarowe = 0;
-for (const [wzgledna, pliki] of katalogi) {
-  const katalog = join(wyjscie, wzgledna);
-  mkdirSync(katalog, { recursive: true });
-  for (const [nazwa, tresc] of Object.entries(pliki)) {
-    writeFileSync(join(katalog, nazwa), tresc, 'utf8');
-    zapisane += 1;
+let saved = 0;
+let redundant = 0;
+for (const [relative, files] of directories) {
+  const directory = join(output, relative);
+  mkdirSync(directory, { recursive: true });
+  for (const [name, content] of Object.entries(files)) {
+    writeFileSync(join(directory, name), content, 'utf8');
+    saved += 1;
   }
-  for (const istniejacy of readdirSync(katalog)) {
-    if (!(istniejacy in pliki) && !RECZNE_PLIKI.has(istniejacy)) {
-      console.error(`Nadmiarowy plik w katalogu wytworów (usuń przez rm): ${wzgledna}/${istniejacy}`);
-      nadmiarowe += 1;
+  for (const existing of readdirSync(directory)) {
+    if (!(existing in files) && !MANUAL_PLIKI.has(existing)) {
+      console.error(`Nadmiarowy plik w katalogu wytworów (usuń przez rm): ${relative}/${existing}`);
+      redundant += 1;
     }
   }
 }
 
-const plikRust = join(wyjscie, 'apps', 'windows', 'src-tauri', 'src', 'contract.rs');
-mkdirSync(dirname(plikRust), { recursive: true });
-writeFileSync(plikRust, emitujRust(kontrakt, hash), 'utf8');
-zapisane += 1;
+const rustFile = join(output, 'apps', 'windows', 'src-tauri', 'src', 'contract.rs');
+mkdirSync(dirname(rustFile), { recursive: true });
+writeFileSync(rustFile, emitRust(contract, hash), 'utf8');
+saved += 1;
 
-console.log(`generate.mjs: kontrakt ${kontrakt.contractVersion} (hash ${hash}), zapisano ${zapisane} plików w ${wyjscie}`);
-if (nadmiarowe > 0) process.exitCode = 1;
+console.log(`generate.mjs: kontrakt ${contract.contractVersion} (hash ${hash}), zapisano ${saved} plików w ${output}`);
+if (redundant > 0) process.exitCode = 1;

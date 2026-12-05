@@ -6,106 +6,106 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Envelope, MessageInfo } from '@danaco-too/contract';
-import { AplikacjaToo } from '../src/ui/app.ts';
-import type { KlientRdzenia } from '../src/core/client.ts';
-import type { Magazyn } from '../src/core/storage.ts';
+import { TooApp } from '../src/ui/app.ts';
+import type { CoreClient } from '../src/core/client.ts';
+import type { Store } from '../src/core/storage.ts';
 
-function odroczone<T>(): { p: Promise<T>; rozwiaz: (v: T) => void } {
-  let rozwiaz!: (v: T) => void;
-  const p = new Promise<T>((r) => { rozwiaz = r; });
-  return { p, rozwiaz };
+function deferred<T>(): { p: Promise<T>; resolve: (v: T) => void } {
+  let resolve!: (v: T) => void;
+  const p = new Promise<T>((r) => { resolve = r; });
+  return { p, resolve };
 }
 
-const magazynAtrapa = (): Magazyn => ({
-  wczytaj: async () => null,
-  zapisz: async () => undefined,
-  usun: async () => undefined,
-} as unknown as Magazyn);
+const storeStub = (): Store => ({
+  load: async () => null,
+  save: async () => undefined,
+  remove: async () => undefined,
+} as unknown as Store);
 
-function wiadomosc(messageId: string, role: 'user' | 'assistant', text: string, seq: number): MessageInfo {
+function message(messageId: string, role: 'user' | 'assistant', text: string, seq: number): MessageInfo {
   return { messageId, seq, role, text, status: role === 'user' ? 'sent' : 'complete', createdAt: '2026-10-20T10:00:00Z' } as MessageInfo;
 }
 
-function kopertaFragmentu(conversationId: string, index: number, text: string): Envelope {
+function fragmentEnvelope(conversationId: string, index: number, text: string): Envelope {
   return { type: 'chat.chunk', id: 'e', sessionId: 's', payload: { conversationId, index, text }, status: 'ok', timestamp: '2026-10-20T10:00:01Z' } as unknown as Envelope;
 }
 
 test('wyslijWiadomosc: dwie szybkie wiadomości nowej rozmowy zakładają tylko jedną rozmowę', async () => {
-  let zalozen = 0;
-  const wyslane: string[] = [];
-  const klient = {
-    zalozRozmowe: async () => { zalozen += 1; await Promise.resolve(); return { conversationId: 'r1' }; },
-    wyslij: async (_id: string, tekst: string) => { wyslane.push(tekst); return { conversationId: 'r1', messageId: 'm', duplicate: false }; },
-    rozmowy: async () => ({ items: [] }),
-  } as unknown as KlientRdzenia;
-  const app = new AplikacjaToo(klient, magazynAtrapa());
+  let assumptions = 0;
+  const sent: string[] = [];
+  const client = {
+    createConversation: async () => { assumptions += 1; await Promise.resolve(); return { conversationId: 'r1' }; },
+    send: async (_id: string, text: string) => { sent.push(text); return { conversationId: 'r1', messageId: 'm', duplicate: false }; },
+    conversations: async () => ({ items: [] }),
+  } as unknown as CoreClient;
+  const app = new TooApp(client, storeStub());
 
-  await Promise.all([app.wyslijWiadomosc('pierwsza'), app.wyslijWiadomosc('druga')]);
+  await Promise.all([app.sendMessage('pierwsza'), app.sendMessage('druga')]);
 
-  assert.equal(zalozen, 1, 'zalozRozmowe wywołane dokładnie raz');
-  assert.equal(app.rozmowa.rozmowaId, 'r1');
-  assert.equal(app.rozmowa.dymki.length, 2);
-  assert.deepEqual(wyslane.sort(), ['druga', 'pierwsza']);
+  assert.equal(assumptions, 1, 'zalozRozmowe wywołane dokładnie raz');
+  assert.equal(app.conversation.conversationId, 'r1');
+  assert.equal(app.conversation.bubbles.length, 2);
+  assert.deepEqual(sent.sort(), ['druga', 'pierwsza']);
 });
 
 test('otworzRozmowe: nowsze otwarcie wygrywa — starsze nie nadpisuje stanu (wyścig, licznik generacji)', async () => {
-  const dA = odroczone<{ items: MessageInfo[]; hasMore: boolean }>();
-  const klient = {
-    historiaPelna: async (id: string) => (id === 'A' ? dA.p : { items: [wiadomosc('m1', 'user', 'B-pytanie', 1)], hasMore: false }),
-    rozmowy: async () => ({ items: [] }),
-  } as unknown as KlientRdzenia;
-  const app = new AplikacjaToo(klient, magazynAtrapa());
+  const dA = deferred<{ items: MessageInfo[]; hasMore: boolean }>();
+  const client = {
+    fullHistory: async (id: string) => (id === 'A' ? dA.p : { items: [message('m1', 'user', 'B-pytanie', 1)], hasMore: false }),
+    conversations: async () => ({ items: [] }),
+  } as unknown as CoreClient;
+  const app = new TooApp(client, storeStub());
 
-  const pA = app.otworzRozmowe('A'); // generacja 1 — czeka
-  const pB = app.otworzRozmowe('B'); // generacja 2 — kończy od razu
+  const pA = app.openConversation('A'); // generacja 1 — czeka
+  const pB = app.openConversation('B'); // generacja 2 — kończy od razu
   await pB;
-  assert.equal(app.rozmowa.rozmowaId, 'B');
+  assert.equal(app.conversation.conversationId, 'B');
 
-  dA.rozwiaz({ items: [wiadomosc('m0', 'user', 'A-pytanie', 1)], hasMore: false });
+  dA.resolve({ items: [message('m0', 'user', 'A-pytanie', 1)], hasMore: false });
   await pA; // starsze otwarcie: generacja nieaktualna → bez nadpisania
-  assert.equal(app.rozmowa.rozmowaId, 'B', 'starsze otworzRozmowe nie nadpisało nowszego');
+  assert.equal(app.conversation.conversationId, 'B', 'starsze otworzRozmowe nie nadpisało nowszego');
 });
 
 test('otworzRozmowe: fragment z koperty w trakcie pobierania historii zostaje nałożony po zHistorii', async () => {
-  const klient = {
-    historiaPelna: async (id: string) => {
+  const client = {
+    fullHistory: async (id: string) => {
       // Fragment strumienia dociera, zanim historia zostanie zbudowana — buforujemy go i nakładamy po odbudowie.
-      (app as unknown as { obsluz(k: Envelope): void }).obsluz(kopertaFragmentu(id, 0, 'strumień-tekst'));
-      return { items: [wiadomosc('m1', 'user', 'pytanie', 1)], hasMore: false };
+      (app as unknown as { handle(k: Envelope): void }).handle(fragmentEnvelope(id, 0, 'strumień-tekst'));
+      return { items: [message('m1', 'user', 'pytanie', 1)], hasMore: false };
     },
-    rozmowy: async () => ({ items: [] }),
-  } as unknown as KlientRdzenia;
-  const app = new AplikacjaToo(klient, magazynAtrapa());
+    conversations: async () => ({ items: [] }),
+  } as unknown as CoreClient;
+  const app = new TooApp(client, storeStub());
 
-  await app.otworzRozmowe('r1');
+  await app.openConversation('r1');
 
-  const odpowiedz = app.rozmowa.dymki.find((d) => d.rola === 'assistant');
-  assert.ok(odpowiedz, 'fragment strumienia nie przepadł');
-  assert.equal(odpowiedz.tekst, 'strumień-tekst');
-  assert.equal(odpowiedz.stan, 'strumien');
+  const answer = app.conversation.bubbles.find((d) => d.role === 'assistant');
+  assert.ok(answer, 'fragment strumienia nie przepadł');
+  assert.equal(answer.text, 'strumień-tekst');
+  assert.equal(answer.state, 'strumien');
 });
 
 test('odswiezStan: wywołanie w trakcie trwającego żądania nie przepada — jest powtarzane (flaga ponów)', async () => {
-  let wywolan = 0;
-  const bramka = odroczone<void>();
-  const klient = {
-    stan: async () => {
-      wywolan += 1;
-      if (wywolan === 1) await bramka.p; // pierwsze żądanie trzymamy, drugie wywołanie w tym czasie ma być zapamiętane
+  let calls = 0;
+  const gate = deferred<void>();
+  const client = {
+    state: async () => {
+      calls += 1;
+      if (calls === 1) await gate.p; // pierwsze żądanie trzymamy, drugie wywołanie w tym czasie ma być zapamiętane
       return { pendingDecisions: 0 };
     },
-    decyzje: async () => ({ items: [] }),
-    rozmowy: async () => ({ items: [] }),
-  } as unknown as KlientRdzenia;
-  const app = new AplikacjaToo(klient, magazynAtrapa());
-  app.tozsamosc = { deviceId: 'd', klucze: {} } as never;
+    decisions: async () => ({ items: [] }),
+    conversations: async () => ({ items: [] }),
+  } as unknown as CoreClient;
+  const app = new TooApp(client, storeStub());
+  app.identity = { deviceId: 'd', keys: {} } as never;
 
-  const pierwsze = app.odswiezStan();
-  const drugie = app.odswiezStan(); // w trakcie pierwszego → ustawia „ponów”
-  bramka.rozwiaz();
-  await Promise.all([pierwsze, drugie]);
+  const first = app.refreshState();
+  const second = app.refreshState(); // w trakcie pierwszego → ustawia „ponów”
+  gate.resolve();
+  await Promise.all([first, second]);
   // Mikrozadanie na powtórzenie z finally
   await new Promise((r) => setTimeout(r, 0));
 
-  assert.equal(wywolan, 2, 'zgubione odświeżenie zostało powtórzone');
+  assert.equal(calls, 2, 'zgubione odświeżenie zostało powtórzone');
 });

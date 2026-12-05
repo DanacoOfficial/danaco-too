@@ -7,28 +7,28 @@
 
 use auto_launch::{AutoLaunch, AutoLaunchBuilder, WindowsEnableMode};
 
-pub const NAZWA: &str = "Danaco Too";
-pub const ARGUMENT_UKRYTY: &str = "--ukryty";
+pub const NAME: &str = "Danaco Too";
+pub const HIDDEN_ARGUMENT: &str = "--ukryty";
 
-fn polecenie() -> Result<AutoLaunch, String> {
+fn command() -> Result<AutoLaunch, String> {
     let exe = std::env::current_exe().map_err(|e| format!("ścieżka programu: {e}"))?;
     // Cudzysłów: katalog instalacji „Danaco Too” zawiera spację.
-    let sciezka = if cfg!(windows) { format!("\"{}\"", exe.display()) } else { exe.display().to_string() };
+    let path = if cfg!(windows) { format!("\"{}\"", exe.display()) } else { exe.display().to_string() };
     AutoLaunchBuilder::new()
-        .set_app_name(NAZWA)
-        .set_app_path(&sciezka)
-        .set_args(&[ARGUMENT_UKRYTY])
+        .set_app_name(NAME)
+        .set_app_path(&path)
+        .set_args(&[HIDDEN_ARGUMENT])
         .set_windows_enable_mode(WindowsEnableMode::CurrentUser)
         .build()
         .map_err(|e| e.to_string())
 }
 
-pub fn wlaczony() -> bool {
-    polecenie().and_then(|a| a.is_enabled().map_err(|e| e.to_string())).unwrap_or(false)
+pub fn enabled() -> bool {
+    command().and_then(|a| a.is_enabled().map_err(|e| e.to_string())).unwrap_or(false)
 }
 
-pub fn ustaw(wlacz: bool) -> Result<bool, String> {
-    let a = polecenie()?;
-    if wlacz { a.enable() } else { a.disable() }.map_err(|e| e.to_string())?;
-    Ok(a.is_enabled().unwrap_or(wlacz))
+pub fn set(enable: bool) -> Result<bool, String> {
+    let a = command()?;
+    if enable { a.enable() } else { a.disable() }.map_err(|e| e.to_string())?;
+    Ok(a.is_enabled().unwrap_or(enable))
 }

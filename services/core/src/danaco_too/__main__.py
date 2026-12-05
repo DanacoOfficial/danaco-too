@@ -9,22 +9,22 @@ import logging
 
 import uvicorn
 
-from .application import utworz_aplikacje
-from .config import wczytaj_konfiguracje
-from .logs import skonfiguruj_dziennik
-from .version import WERSJA, skrot_git
+from .application import create_app
+from .config import load_config
+from .logs import configure_logging
+from .version import VERSION, hash_git
 
 
 def main() -> None:
-    konfiguracja = wczytaj_konfiguracje()
-    skonfiguruj_dziennik(konfiguracja.log_level)
+    configuration = load_config()
+    configure_logging(configuration.log_level)
     logging.getLogger("danaco_too").info(
-        "start rdzenia", extra={"version": WERSJA, "sha": skrot_git(), "port": konfiguracja.port}
+        "start rdzenia", extra={"version": VERSION, "sha": hash_git(), "port": configuration.port}
     )
     uvicorn.run(
-        utworz_aplikacje(konfiguracja),
-        host=konfiguracja.host,
-        port=konfiguracja.port,
+        create_app(configuration),
+        host=configuration.host,
+        port=configuration.port,
         log_config=None,
         access_log=False,  # dziennik dostępu uvicorn zapisywałby query string (np. treść zapytania do pamięci)
         ws_ping_interval=10,  # heartbeat protokołu WebSocket (decyzja „Kanał: WebSocket + SSE/HTTP”: ping co 10 s, zamknięcie po dwóch nieodebranych)

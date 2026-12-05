@@ -12,11 +12,11 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from .errors import ApiError
 
 
-class _Zadanie(BaseModel):
+class _Task(BaseModel):
     model_config = ConfigDict(extra="ignore", str_strip_whitespace=False)
 
 
-class DeviceRegistrationIn(_Zadanie):
+class DeviceRegistrationIn(_Task):
     pairingCode: str = Field(min_length=6, max_length=32)
     deviceName: str = Field(min_length=1, max_length=80)
     deviceType: Literal["android", "windows", "browser"]
@@ -24,26 +24,26 @@ class DeviceRegistrationIn(_Zadanie):
     attestation: list[str] | None = Field(default=None, max_length=10)
 
 
-class KeyRotationIn(_Zadanie):
+class KeyRotationIn(_Task):
     newPublicKey: str = Field(min_length=40, max_length=64)
     proof: str = Field(min_length=80, max_length=120)
 
 
-class ConversationCreateIn(_Zadanie):
+class ConversationCreateIn(_Task):
     title: str | None = Field(default=None, max_length=120)
 
 
-class ChatUserMessageIn(_Zadanie):
+class ChatUserMessageIn(_Task):
     conversationId: str
     text: str
 
 
-class SendMessageIn(_Zadanie):
+class SendMessageIn(_Task):
     text: str
     clientId: str | None = Field(default=None, max_length=100)
 
 
-class MemoryWriteIn(_Zadanie):
+class MemoryWriteIn(_Task):
     kind: Literal["short_term", "long_term", "process"]
     text: str
     source: str = "user"
@@ -51,13 +51,13 @@ class MemoryWriteIn(_Zadanie):
     retentionClass: str | None = Field(default=None, max_length=60)
 
 
-class MemoryUpdateIn(_Zadanie):
+class MemoryUpdateIn(_Task):
     text: str | None = None
     confidence: float | None = None
     kind: Literal["short_term", "long_term", "process"] | None = None
 
 
-class JobCreateIn(_Zadanie):
+class JobCreateIn(_Task):
     kind: str = Field(min_length=1, max_length=80)
     title: str | None = Field(default=None, max_length=200)
     requiresApproval: bool = False
@@ -66,7 +66,7 @@ class JobCreateIn(_Zadanie):
     maxAttempts: int = 5
 
 
-class AgentStartIn(_Zadanie):
+class AgentStartIn(_Task):
     sessionId: str | None = Field(default=None, max_length=100)
     agentType: str = Field(min_length=1, max_length=40)
     task: str = Field(min_length=1, max_length=20000)
@@ -80,18 +80,18 @@ class AgentStartIn(_Zadanie):
     worktree: str | None = Field(default=None, max_length=200)
 
 
-class AgentMessageIn(_Zadanie):
+class AgentMessageIn(_Task):
     text: str = Field(min_length=1, max_length=20000)
 
 
-class AutonomyUpdateIn(_Zadanie):
+class AutonomyUpdateIn(_Task):
     level: int = Field(ge=0, le=3)
 
 
-def parsuj(model: type[BaseModel], dane: Any) -> Any:
+def parse(model: type[BaseModel], data: Any) -> Any:
     """Waliduje dane; w komunikacie błędu tylko nazwy pól (bez wartości, które mogą być treścią)."""
     try:
-        return model.model_validate(dane)
-    except ValidationError as blad:
-        pola = sorted({".".join(str(x) for x in e["loc"]) or "ciało" for e in blad.errors()})
-        raise ApiError("E_BAD_REQUEST", "Nieprawidłowe pola: " + ", ".join(pola)) from blad
+        return model.model_validate(data)
+    except ValidationError as error:
+        fields = sorted({".".join(str(x) for x in e["loc"]) or "ciało" for e in error.errors()})
+        raise ApiError("E_BAD_REQUEST", "Nieprawidłowe pola: " + ", ".join(fields)) from error

@@ -11,27 +11,27 @@ set -euo pipefail
 # shellcheck source=tools/release/lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-potrzebne pnpm node jq sha256sum zip unzip
-bash "$KORZEN/tools/release/version.sh" sprawdz
+required_items pnpm node jq sha256sum zip unzip
+bash "$ROOT/tools/release/version.sh" sprawdz
 
-WER="$(wersja)"
-KATALOG="$(katalog_wersji)"
-APLIKACJA="$KORZEN/apps/web"
-CEL="$KATALOG/danaco-too-web-$WER.zip"
+WER="$(version)"
+DIRECTORY="$(version_directory)"
+APP="$ROOT/apps/web"
+TARGET="$DIRECTORY/danaco-too-web-$WER.zip"
 
 info "klient web $WER: testy, budowa (vite build) i paczka"
-( cd "$APLIKACJA" && node --test tests/*.test.ts > /dev/null && pnpm run build )
-[ -f "$APLIKACJA/dist/index.html" ] || blad "vite nie wytworzył dist/index.html"
-rm -f "$CEL"
+( cd "$APP" && node --test tests/*.test.ts > /dev/null && pnpm run build )
+[ -f "$APP/dist/index.html" ] || error "vite nie wytworzył dist/index.html"
+rm -f "$TARGET"
 # odtwarzalna kolejność wpisów i stałe czasy plików (ta sama budowa = ta sama suma) — na kopii: dist zachowuje prawdziwe czasy,
 # bo publikacja klienta (rsync) porównuje rozmiar i czas pliku i pominęłaby zmieniony plik o tym samym rozmiarze
-KOPIA="$(mktemp -d)"
-trap 'rm -rf "$KOPIA"' EXIT
-cp -a "$APLIKACJA/dist/." "$KOPIA/"
-( cd "$KOPIA" && find . -type f | LC_ALL=C sort | TZ=UTC xargs touch -d '2026-01-01 00:00:00' \
-  && find . -type f | LC_ALL=C sort | zip -X -q -@ "$CEL" )
-unzip -tq "$CEL" > /dev/null || blad "ZIP uszkodzony: $CEL"
-unzip -l "$CEL" | grep -q ' index.html$' || blad "w paczce brak index.html"
-zapisz_manifest "$CEL" "Web (klient przeglądarkowy, ZIP)" false "brak (paczka statyczna; integralność: minisign latest.json)"
-zapisz_sha256 "$CEL"
-info "gotowe: $CEL ($(rozmiar_pliku "$CEL") B)"
+COPY="$(mktemp -d)"
+trap 'rm -rf "$COPY"' EXIT
+cp -a "$APP/dist/." "$COPY/"
+( cd "$COPY" && find . -type f | LC_ALL=C sort | TZ=UTC xargs touch -d '2026-01-01 00:00:00' \
+  && find . -type f | LC_ALL=C sort | zip -X -q -@ "$TARGET" )
+unzip -tq "$TARGET" > /dev/null || error "ZIP uszkodzony: $TARGET"
+unzip -l "$TARGET" | grep -q ' index.html$' || error "w paczce brak index.html"
+write_manifest "$TARGET" "Web (klient przeglądarkowy, ZIP)" false "brak (paczka statyczna; integralność: minisign latest.json)"
+write_sha256 "$TARGET"
+info "gotowe: $TARGET ($(file_size "$TARGET") B)"

@@ -10,17 +10,17 @@
 #   tools/sync-tokens.sh ścieżka/too.css    kopia z pliku
 # Komponenty (kit.css) i układ (application.css) okno główne importuje wprost z apps/web, więc idą za klientem webowym same.
 set -euo pipefail
-tutaj="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cel="$tutaj/src/appearance/tokens.css"
-zrodlo="${1:-}"
-if [[ -z "$zrodlo" ]]; then
-  tresc="$(cat "$tutaj/../../packages/typescript/design-tokens/dist/too.css")"
-elif [[ -f "$zrodlo" ]]; then
-  tresc="$(cat "$zrodlo")"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+target="$here/src/appearance/tokens.css"
+source="${1:-}"
+if [[ -z "$source" ]]; then
+  content="$(cat "$here/../../packages/typescript/design-tokens/dist/too.css")"
+elif [[ -f "$source" ]]; then
+  content="$(cat "$source")"
 else
-  tresc="$(git -C "$tutaj" show "$zrodlo:packages/typescript/design-tokens/dist/too.css" 2> /dev/null || git -C "$tutaj" show "$zrodlo:apps/web/src/styles/too.css")"
+  content="$(git -C "$here" show "$source:packages/typescript/design-tokens/dist/too.css" 2> /dev/null || git -C "$here" show "$source:apps/web/src/styles/too.css")"
 fi
-grep -q -- '--too-tlo' <<<"$tresc" || { echo "To nie wygląda na plik tokenów --too-*: ${zrodlo:-dist/too.css}" >&2; exit 1; }
-if [[ "$tresc" == "$(cat "$cel")" ]]; then echo "Tokeny bez zmian."; exit 0; fi
-printf '%s\n' "$tresc" > "$cel"
-echo "Podmieniono src/appearance/tokens.css ($(wc -l < "$cel") wierszy). Przebuduj: pnpm --filter @danaco-too/windows build"
+grep -q -- '--too-tlo' <<<"$content" || { echo "To nie wygląda na plik tokenów --too-*: ${source:-dist/too.css}" >&2; exit 1; }
+if [[ "$content" == "$(cat "$target")" ]]; then echo "Tokeny bez zmian."; exit 0; fi
+printf '%s\n' "$content" > "$target"
+echo "Podmieniono src/appearance/tokens.css ($(wc -l < "$target") wierszy). Przebuduj: pnpm --filter @danaco-too/windows build"

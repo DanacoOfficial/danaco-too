@@ -4,104 +4,104 @@
 // Okienko akcji „Dziś”: data i powitanie, terminy dnia, liczby z rdzenia (decyzje, zatwierdzenia, poczta, agenci)
 // i dwa przejścia: rozmowa w panelu oraz „zapytaj o tę stronę” (odczyt karty dzięki activeTab z kliknięcia ikony).
 import type { ContextSnapshot, SystemSnapshot } from '@danaco-too/contract';
-import { h, ikona, komunikat, plakietka, wyczysc } from './lib/dom.ts';
-import { dataSlownie, godzina, kiedy, odmiana, powitanie, terminyDnia, zakresDoby, type Termin } from './lib/today.ts';
-import { aktywnaKarta, otworzPanel, wczytajMotyw, zastosujMotyw } from './lib/browser.ts';
-import { BladRdzenia, ustawTozsamosc, utworzKlienta, wczytajTozsamosc } from './lib/session.ts';
-import { hostRdzenia } from './lib/environment.ts';
-import { zlecZapytanie } from './lib/task.ts';
+import { h, icon, message, badge, clear } from './lib/dom.ts';
+import { dataWords, hour, when, inflection, greeting, deadlinesOfDay, dayRange, type Deadline } from './lib/today.ts';
+import { activeTab, openPanel, loadTheme, applyTheme } from './lib/browser.ts';
+import { CoreError, setIdentity, createClient, loadIdentity } from './lib/session.ts';
+import { coreHost } from './lib/environment.ts';
+import { submitQuery } from './lib/task.ts';
 
-const klient = utworzKlienta();
-const korzen = document.getElementById('aplikacja')!;
-let oknoId: number | undefined;
+const client = createClient();
+const root = document.getElementById('aplikacja')!;
+let windowId: number | undefined;
 
-function glowa(): HTMLElement {
-  const teraz = new Date();
+function head(): HTMLElement {
+  const now = new Date();
   return h('header', { class: 'dzis__glowa' },
     h('div', { class: 'dzis__znak' }, h('img', { src: 'appearance/symbol.svg', alt: '', width: '28', height: '28' }), h('span', {}, 'Danaco Too')),
-    h('p', { class: 'nadtytul' }, `${powitanie(teraz)} · dziś`),
-    h('h1', { class: 'dzis__data' }, dataSlownie(teraz)));
+    h('p', { class: 'nadtytul' }, `${greeting(now)} · dziś`),
+    h('h1', { class: 'dzis__data' }, dataWords(now)));
 }
 
-function akcje(zalogowany: boolean): HTMLElement {
-  const otworz = h('button', { class: 'btn btn--glowny btn--pelny', type: 'button', id: 'otworz-rozmowe' }, ikona('rozmowa', true), zalogowany ? 'Otwórz rozmowę' : 'Zaloguj się w panelu');
-  otworz.addEventListener('click', () => { void otworzPanel(oknoId).then(() => window.close()); });
-  if (!zalogowany) return h('div', { class: 'dzis__akcje' }, otworz);
-  const strona = h('button', { class: 'btn btn--wtorny btn--pelny', type: 'button', id: 'zapytaj-strone' }, ikona('przegladarka', true), 'Zapytaj o tę stronę');
-  strona.addEventListener('click', () => {
-    const panel = otworzPanel(oknoId); // synchronicznie w geście kliknięcia
-    void aktywnaKarta().then((karta) => zlecZapytanie(karta, 'okienko')).then(() => panel).then(() => window.close());
+function actions(loggedIn: boolean): HTMLElement {
+  const isOpen = h('button', { class: 'btn btn--glowny btn--pelny', type: 'button', id: 'otworz-rozmowe' }, icon('rozmowa', true), loggedIn ? 'Otwórz rozmowę' : 'Zaloguj się w panelu');
+  isOpen.addEventListener('click', () => { void openPanel(windowId).then(() => window.close()); });
+  if (!loggedIn) return h('div', { class: 'dzis__akcje' }, isOpen);
+  const page = h('button', { class: 'btn btn--wtorny btn--pelny', type: 'button', id: 'zapytaj-strone' }, icon('przegladarka', true), 'Zapytaj o tę stronę');
+  page.addEventListener('click', () => {
+    const panel = openPanel(windowId); // synchronicznie w geście kliknięcia
+    void activeTab().then((tab) => submitQuery(tab, 'okienko')).then(() => panel).then(() => window.close());
   });
-  return h('div', { class: 'dzis__akcje' }, otworz, strona,
+  return h('div', { class: 'dzis__akcje' }, isOpen, page,
     h('p', { class: 'dzis__skroty' }, h('kbd', {}, 'Alt+Shift+O'), ' panel · ', h('kbd', {}, 'Alt+Shift+Y'), ' ta strona'));
 }
 
-function kafel(wartosc: number | string, opis: string, plak: HTMLElement): HTMLElement {
-  return h('div', { class: 'kafel' }, plak, h('span', { class: 'kafel__wartosc' }, String(wartosc)), h('span', { class: 'kafel__opis' }, opis));
+function tile(value: number | string, description: string, badge: HTMLElement): HTMLElement {
+  return h('div', { class: 'kafel' }, badge, h('span', { class: 'kafel__wartosc' }, String(value)), h('span', { class: 'kafel__opis' }, description));
 }
 
-function terminHtml(t: Termin): HTMLElement {
-  const k = kiedy(t);
+function deadlineHtml(t: Deadline): HTMLElement {
+  const k = when(t);
   return h('li', { class: `termin${k === 'trwa' ? ' termin--teraz' : k === 'minęło' ? ' termin--minelo' : ''}` },
-    h('span', { class: 'termin__godz num' }, t.allDay ? 'cały dzień' : godzina(t.start)),
+    h('span', { class: 'termin__godz num' }, t.allDay ? 'cały dzień' : hour(t.start)),
     h('span', { class: 'termin__tytul ucinaj' }, t.summary || 'Wydarzenie bez tytułu'),
     h('span', { class: 'termin__kiedy' }, k));
 }
 
-function szkielet(): HTMLElement {
+function skeleton(): HTMLElement {
   return h('div', { class: 'szkielet', 'aria-hidden': 'true' }, h('span', {}), h('span', {}), h('span', {}));
 }
 
-async function wczytajDzien(cialo: HTMLElement): Promise<void> {
-  const teraz = new Date();
-  const zakres = zakresDoby(teraz);
+async function loadDay(body: HTMLElement): Promise<void> {
+  const now = new Date();
+  const scope = dayRange(now);
   try {
-    const [kontekst, kalendarz, stan] = await Promise.all([
-      klient.zadanie<ContextSnapshot>('GET', '/api/context'),
-      klient.zadanie<{ items: Termin[] }>('GET', `/api/calendar?from=${encodeURIComponent(zakres.od)}&to=${encodeURIComponent(zakres.do)}&limit=20`).catch(() => ({ items: [] as Termin[] })),
-      klient.stan().catch(() => null as SystemSnapshot | null),
+    const [context, calendar, state] = await Promise.all([
+      client.task<ContextSnapshot>('GET', '/api/context'),
+      client.task<{ items: Deadline[] }>('GET', `/api/calendar?from=${encodeURIComponent(scope.start)}&to=${encodeURIComponent(scope.end)}&limit=20`).catch(() => ({ items: [] as Deadline[] })),
+      client.state().catch(() => null as SystemSnapshot | null),
     ]);
-    const kal = (kontekst.calendar ?? {}) as { now?: Termin[]; next24h?: Termin[] };
-    const terminy = terminyDnia([kal.now ?? [], kal.next24h ?? [], kalendarz.items ?? []], teraz);
-    const nieprz = (kontekst.unread ?? {}) as { mail?: number; urgentMail?: unknown[] };
-    const pilne = Array.isArray(nieprz.urgentMail) ? nieprz.urgentMail.length : 0;
-    const agenci = stan?.activeAgents ?? 0;
-    const pozostale = terminy.filter((t) => kiedy(t, teraz) !== 'minęło').length;
-    const zdanie = terminy.length === 0
+    const cal = (context.calendar ?? {}) as { now?: Deadline[]; next24h?: Deadline[] };
+    const deadlines = deadlinesOfDay([cal.now ?? [], cal.next24h ?? [], calendar.items ?? []], now);
+    const unread = (context.unread ?? {}) as { mail?: number; urgentMail?: unknown[] };
+    const urgent = Array.isArray(unread.urgentMail) ? unread.urgentMail.length : 0;
+    const agents = state?.activeAgents ?? 0;
+    const remaining = deadlines.filter((t) => when(t, now) !== 'minęło').length;
+    const sentence = deadlines.length === 0
       ? 'Dziś nie masz nic w kalendarzu.'
-      : `Dziś ${terminy.length} ${odmiana(terminy.length, 'termin', 'terminy', 'terminów')}${pozostale < terminy.length ? `, przed Tobą ${pozostale}` : ''}.`;
-    wyczysc(cialo,
-      h('p', { class: 'dzis__zdanie' }, zdanie),
+      : `Dziś ${deadlines.length} ${inflection(deadlines.length, 'termin', 'terminy', 'terminów')}${remaining < deadlines.length ? `, przed Tobą ${remaining}` : ''}.`;
+    clear(body,
+      h('p', { class: 'dzis__zdanie' }, sentence),
       h('section', { 'aria-labelledby': 'kal-tytul', class: 'dzis__sekcja' },
-        h('h2', { id: 'kal-tytul' }, ikona('kalendarz', true), 'Kalendarz'),
-        terminy.length ? h('ul', { class: 'terminy' }, ...terminy.slice(0, 6).map(terminHtml)) : h('p', { class: 'dzis__pusto' }, 'Brak wydarzeń na dziś.')),
+        h('h2', { id: 'kal-tytul' }, icon('kalendarz', true), 'Kalendarz'),
+        deadlines.length ? h('ul', { class: 'terminy' }, ...deadlines.slice(0, 6).map(deadlineHtml)) : h('p', { class: 'dzis__pusto' }, 'Brak wydarzeń na dziś.')),
       h('div', { class: 'kafle' },
-        kafel(kontekst.openDecisions, odmiana(kontekst.openDecisions, 'decyzja', 'decyzje', 'decyzji'), kontekst.openDecisions > 0 ? plakietka('decyzja', 'Czeka') : plakietka('ok', 'Brak')),
-        kafel(kontekst.pendingApprovals, 'do zatwierdzenia', kontekst.pendingApprovals > 0 ? plakietka('uwaga', 'Czeka') : plakietka('ok', 'Brak')),
-        kafel(Number(nieprz.mail ?? 0), 'poczta nieprzeczytana', pilne > 0 ? plakietka('uwaga', `${pilne} ${odmiana(pilne, 'pilna', 'pilne', 'pilnych')}`) : plakietka('', 'Poczta')),
-        kafel(agenci, odmiana(agenci, 'agent w tle', 'agentów w tle', 'agentów w tle'), agenci > 0 ? plakietka('too', 'W pracy') : plakietka('', 'Bez zadań'))),
-      h('p', { class: 'dzis__stopka' }, `Stan z ${godzina(kontekst.generatedAt)} · ${hostRdzenia()}`));
+        tile(context.openDecisions, inflection(context.openDecisions, 'decyzja', 'decyzje', 'decyzji'), context.openDecisions > 0 ? badge('decyzja', 'Czeka') : badge('ok', 'Brak')),
+        tile(context.pendingApprovals, 'do zatwierdzenia', context.pendingApprovals > 0 ? badge('uwaga', 'Czeka') : badge('ok', 'Brak')),
+        tile(Number(unread.mail ?? 0), 'poczta nieprzeczytana', urgent > 0 ? badge('uwaga', `${urgent} ${inflection(urgent, 'pilna', 'pilne', 'pilnych')}`) : badge('', 'Poczta')),
+        tile(agents, inflection(agents, 'agent w tle', 'agentów w tle', 'agentów w tle'), agents > 0 ? badge('too', 'W pracy') : badge('', 'Bez zadań'))),
+      h('p', { class: 'dzis__stopka' }, `Stan z ${hour(context.generatedAt)} · ${coreHost()}`));
   } catch (e) {
-    wyczysc(cialo, e instanceof BladRdzenia && !e.offline
-      ? komunikat('blad', 'Rdzeń odrzucił żądanie', `${e.message} (${e.kod})`)
-      : komunikat('blad', 'Brak połączenia z serwerem', `Nie można pobrać dzisiejszego dnia z ${hostRdzenia()}.`));
+    clear(body, e instanceof CoreError && !e.offline
+      ? message('blad', 'Rdzeń odrzucił żądanie', `${e.message} (${e.code})`)
+      : message('blad', 'Brak połączenia z serwerem', `Nie można pobrać dzisiejszego dnia z ${coreHost()}.`));
   }
 }
 
 async function start(): Promise<void> {
-  zastosujMotyw(await wczytajMotyw());
-  oknoId = (await chrome.windows.getCurrent().catch(() => undefined))?.id;
-  const t = await wczytajTozsamosc();
+  applyTheme(await loadTheme());
+  windowId = (await chrome.windows.getCurrent().catch(() => undefined))?.id;
+  const t = await loadIdentity();
   if (!t) {
-    wyczysc(korzen, glowa(),
-      h('div', { class: 'dzis__cialo' }, komunikat('info', 'Nie jesteś zalogowany', 'Zaloguj się w panelu bocznym kodem jednorazowym, aby zobaczyć kalendarz, decyzje i pocztę z dzisiejszego dnia.')),
-      akcje(false));
+    clear(root, head(),
+      h('div', { class: 'dzis__cialo' }, message('info', 'Nie jesteś zalogowany', 'Zaloguj się w panelu bocznym kodem jednorazowym, aby zobaczyć kalendarz, decyzje i pocztę z dzisiejszego dnia.')),
+      actions(false));
     return;
   }
-  ustawTozsamosc(klient, t);
-  const cialo = h('div', { class: 'dzis__cialo', 'aria-live': 'polite' }, szkielet());
-  wyczysc(korzen, glowa(), cialo, akcje(true));
-  await wczytajDzien(cialo);
+  setIdentity(client, t);
+  const body = h('div', { class: 'dzis__cialo', 'aria-live': 'polite' }, skeleton());
+  clear(root, head(), body, actions(true));
+  await loadDay(body);
 }
 
 void start();

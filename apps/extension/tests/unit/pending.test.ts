@@ -3,65 +3,65 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KLUCZ_OCZEKUJACYCH, odbierzOczekujace, type Oczekujace } from '../../src/lib/pending.ts';
+import { PENDING_KEY, takePending, type Pending } from '../../src/lib/pending.ts';
 
 /** Atrapa chrome.storage.session na jednym kluczu. */
-function zMagazynem(poczatek?: Oczekujace): { przywroc: () => void; zawartosc: () => Oczekujace | undefined } {
-  let wartosc = poczatek;
-  const stare = Object.getOwnPropertyDescriptor(globalThis, 'chrome');
+function withStore(start?: Pending): { restore: () => void; content: () => Pending | undefined } {
+  let value = start;
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'chrome');
   Object.defineProperty(globalThis, 'chrome', {
     value: { storage: { session: {
-      get: async (k: string) => (k === KLUCZ_OCZEKUJACYCH ? { [KLUCZ_OCZEKUJACYCH]: wartosc } : {}),
-      remove: async () => { wartosc = undefined; },
+      get: async (k: string) => (k === PENDING_KEY ? { [PENDING_KEY]: value } : {}),
+      remove: async () => { value = undefined; },
     } } },
     configurable: true, writable: true,
   });
-  return { przywroc: () => { if (stare) Object.defineProperty(globalThis, 'chrome', stare); else delete (globalThis as Record<string, unknown>)['chrome']; }, zawartosc: () => wartosc };
+  return { restore: () => { if (old) Object.defineProperty(globalThis, 'chrome', old); else delete (globalThis as Record<string, unknown>)['chrome']; }, content: () => value };
 }
 
-function zlecenie(windowId?: number): Oczekujace {
-  return { id: 'z1', zrodlo: 'menu', kontekst: null, blad: 'brak', windowId, utworzono: Date.now() };
+function order(windowId?: number): Pending {
+  return { id: 'z1', source: 'menu', context: null, error: 'brak', windowId, createdAt: Date.now() };
 }
 
 test('panel odbiera zlecenie swojego okna', async () => {
-  const m = zMagazynem(zlecenie(5));
+  const m = withStore(order(5));
   try {
-    const z = await odbierzOczekujace(5);
+    const z = await takePending(5);
     assert.equal(z?.id, 'z1');
-    assert.equal(m.zawartosc(), undefined, 'skonsumowane (usunięte)');
+    assert.equal(m.content(), undefined, 'skonsumowane (usunięte)');
   } finally {
-    m.przywroc();
+    m.restore();
   }
 });
 
 test('zlecenie z innego okna zostaje nietknięte dla panelu tamtego okna', async () => {
-  const m = zMagazynem(zlecenie(5));
+  const m = withStore(order(5));
   try {
-    const z = await odbierzOczekujace(9);
+    const z = await takePending(9);
     assert.equal(z, null);
-    assert.equal(m.zawartosc()?.id, 'z1', 'nie usunięte — zabierze je panel okna 5');
+    assert.equal(m.content()?.id, 'z1', 'nie usunięte — zabierze je panel okna 5');
   } finally {
-    m.przywroc();
+    m.restore();
   }
 });
 
 test('zlecenie bez windowId (zgodność wstecz) pasuje do każdego okna', async () => {
-  const m = zMagazynem(zlecenie(undefined));
+  const m = withStore(order(undefined));
   try {
-    assert.equal((await odbierzOczekujace(9))?.id, 'z1');
+    assert.equal((await takePending(9))?.id, 'z1');
   } finally {
-    m.przywroc();
+    m.restore();
   }
 });
 
 test('starsze niż 5 minut jest pomijane (ale konsumowane)', async () => {
-  const stare = zlecenie(5);
-  stare.utworzono = Date.now() - 6 * 60_000;
-  const m = zMagazynem(stare);
+  const old = order(5);
+  old.createdAt = Date.now() - 6 * 60_000;
+  const m = withStore(old);
   try {
-    assert.equal(await odbierzOczekujace(5), null);
-    assert.equal(m.zawartosc(), undefined);
+    assert.equal(await takePending(5), null);
+    assert.equal(m.content(), undefined);
   } finally {
-    m.przywroc();
+    m.restore();
   }
 });

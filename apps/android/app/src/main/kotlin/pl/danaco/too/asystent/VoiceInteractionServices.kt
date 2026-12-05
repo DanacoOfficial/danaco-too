@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-package pl.danaco.too.asystent
+package pl.danaco.too.assistant
 
 import android.content.Context
 import android.content.Intent
@@ -25,7 +25,7 @@ import pl.danaco.too.voice.AudioRecordCapture
  * asystentem; przytrzymanie przycisku bocznego / zasilania, gest asystenta i `KEYCODE_ASSIST` otwierają sesję
  * [TooSesjaService] — także przy zablokowanym ekranie (`supportsLaunchVoiceAssistFromKeyguard`).
  */
-class TooAsystentService : VoiceInteractionService() {
+class TooAssistantService : VoiceInteractionService() {
     override fun onReady() {
         super.onReady()
         // Proces asystenta żyje, dopóki system trzyma powiązanie: dobry moment, by wznowić połączenie z serwerem.
@@ -34,26 +34,26 @@ class TooAsystentService : VoiceInteractionService() {
 }
 
 /** Fabryka sesji asystenta. */
-class TooSesjaService : VoiceInteractionSessionService() {
-    override fun onNewSession(args: Bundle?): VoiceInteractionSession = TooSesja(this)
+class TooSessionService : VoiceInteractionSessionService() {
+    override fun onNewSession(args: Bundle?): VoiceInteractionSession = TooSession(this)
 }
 
 /**
  * Sesja asystenta: nie rysuje własnego okna, tylko otwiera panel [AsystentActivity] (nad ekranem blokady) i od razu
  * zaczyna nasłuch. Źródło wywołania trafia do panelu (dziennik, testy).
  */
-class TooSesja(context: Context) : VoiceInteractionSession(context) {
+class TooSession(context: Context) : VoiceInteractionSession(context) {
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
-        val intent = AsystentActivity.intencja(context, ZRODLO_SESJA)
-            .putExtra(AsystentActivity.EXTRA_FLAGI_SESJI, showFlags)
+        val intent = AssistantActivity.intent(context, SOURCE_SESSION)
+            .putExtra(AssistantActivity.EXTRA_SESSION_FLAGS, showFlags)
         runCatching { startAssistantActivity(intent) }
             .onFailure { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         hide()
     }
 
     companion object {
-        const val ZRODLO_SESJA = "sesja-asystenta"
+        const val SOURCE_SESSION = "sesja-asystenta"
     }
 }
 
@@ -61,22 +61,22 @@ class TooSesja(context: Context) : VoiceInteractionSession(context) {
  * Rozpoznawanie mowy wymagane przez definicję asystenta (`recognitionService`): ten sam serwer Too co panel
  * (`/api/voice/recognize`), jedna wypowiedź do ciszy.
  */
-class TooRozpoznawanieService : RecognitionService() {
+class TooRecognitionService : RecognitionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var praca: Job? = null
+    private var work: Job? = null
 
     override fun onStartListening(recognizerIntent: Intent?, listener: Callback) {
         val container = (application as TooApplication).container
-        val mikrofon = MikrofonAndroid(AudioRecordCapture(this))
-        val serwer = SerwerToo(container.session)
-        praca?.cancel()
-        praca = scope.launch {
-            if (!mikrofon.maZgode()) {
+        val microphone = AndroidMicrophone(AudioRecordCapture(this))
+        val server = TooServer(container.session)
+        work?.cancel()
+        work = scope.launch {
+            if (!microphone.maConsent()) {
                 runCatching { listener.error(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) }
                 return@launch
             }
             runCatching { listener.readyForSpeech(Bundle()) }
-            val pcm = mikrofon.nagrajWypowiedz { false }
+            val pcm = microphone.recordUtterance { false }
             if (pcm == null) {
                 runCatching { listener.error(SpeechRecognizer.ERROR_AUDIO) }
                 return@launch
@@ -86,24 +86,24 @@ class TooRozpoznawanieService : RecognitionService() {
                 return@launch
             }
             runCatching { listener.endOfSpeech() }
-            val tekst = try {
-                serwer.rozpoznaj(pcm)
-            } catch (e: BladGlosu) {
-                runCatching { listener.error(if (e.problem == Problem.POLACZENIE) SpeechRecognizer.ERROR_NETWORK else SpeechRecognizer.ERROR_SERVER) }
+            val text = try {
+                server.recognize(pcm)
+            } catch (e: ErrorVoice) {
+                runCatching { listener.error(if (e.problem == Problem.CONNECTION) SpeechRecognizer.ERROR_NETWORK else SpeechRecognizer.ERROR_SERVER) }
                 return@launch
             }
-            if (tekst.isBlank()) {
+            if (text.isBlank()) {
                 runCatching { listener.error(SpeechRecognizer.ERROR_NO_MATCH) }
                 return@launch
             }
             runCatching {
-                listener.results(Bundle().apply { putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(tekst)) })
+                listener.results(Bundle().apply { putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(text)) })
             }
         }
     }
 
     override fun onCancel(listener: Callback) {
-        praca?.cancel()
+        work?.cancel()
     }
 
     override fun onStopListening(listener: Callback) {

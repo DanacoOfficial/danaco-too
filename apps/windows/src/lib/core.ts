@@ -12,81 +12,81 @@ import type {
   MessageInfo,
   MessageList,
 } from '@danaco-too/contract';
-import { zbierzHistorie } from '../../../web/src/core/conversation.ts';
-import { wywolaj } from './bridge';
+import { collectHistory } from '../../../web/src/core/conversation.ts';
+import { call } from './bridge';
 
-export interface WynikHttp {
+export interface HttpResult {
   status: number;
   body: string;
 }
 
-export class BladRdzenia extends Error {
+export class CoreError extends Error {
   constructor(
-    readonly kod: string,
-    komunikat: string,
+    readonly code: string,
+    message: string,
     readonly status: number,
   ) {
-    super(komunikat);
+    super(message);
     this.name = 'BladRdzenia';
   }
 }
 
-export type Zadanie = (metoda: string, cel: string, cialo?: string) => Promise<WynikHttp>;
+export type RequestVector = (method: string, target: string, body?: string) => Promise<HttpResult>;
 
-const domyslneZadanie: Zadanie = (metoda, cel, cialo) =>
-  wywolaj<WynikHttp>('rdzen_zadanie', { metoda, cel, cialo: cialo ?? null });
+const defaultRequest: RequestVector = (method, target, body) =>
+  call<HttpResult>('rdzen_zadanie', { method, target, body: body ?? null });
 
 /** Zamienia odpowiedź HTTP na obiekt albo BladRdzenia (kształt błędu: {code, message, status:"error"}). */
-export function rozpakuj<T>(w: WynikHttp): T {
-  let dane: unknown = null;
+export function unpack<T>(w: HttpResult): T {
+  let data: unknown = null;
   try {
-    dane = w.body ? JSON.parse(w.body) : null;
+    data = w.body ? JSON.parse(w.body) : null;
   } catch {
-    dane = null;
+    data = null;
   }
   if (w.status >= 400) {
-    const b = (dane ?? {}) as { code?: string; message?: string };
-    throw new BladRdzenia(b.code ?? 'E_HTTP', b.message ?? `Rdzeń odpowiedział kodem ${w.status}`, w.status);
+    const b = (data ?? {}) as { code?: string; message?: string };
+    throw new CoreError(b.code ?? 'E_HTTP', b.message ?? `Rdzeń odpowiedział kodem ${w.status}`, w.status);
   }
-  return dane as T;
+  return data as T;
 }
 
-export class RdzenApi {
-  constructor(private readonly zadanie: Zadanie = domyslneZadanie) {}
+export class CoreApi {
+  constructor(private readonly task: RequestVector = defaultRequest) {}
 
-  private async wolaj<T>(metoda: string, cel: string, cialo?: unknown): Promise<T> {
-    return rozpakuj<T>(await this.zadanie(metoda, cel, cialo === undefined ? undefined : JSON.stringify(cialo)));
+  private async invoke<T>(method: string, target: string, body?: unknown): Promise<T> {
+    return unpack<T>(await this.task(method, target, body === undefined ? undefined : JSON.stringify(body)));
   }
 
-  rozmowy(): Promise<ConversationList> {
-    return this.wolaj('GET', '/api/conversations');
+  conversations(): Promise<ConversationList> {
+    return this.invoke('GET', '/api/conversations');
   }
-  zalozRozmowe(title?: string): Promise<ConversationInfo> {
-    return this.wolaj('POST', '/api/conversations', title ? { title } : {});
+  createConversation(title?: string): Promise<ConversationInfo> {
+    return this.invoke('POST', '/api/conversations', title ? { title } : {});
   }
   /** Jedna strona historii (po = seq ostatniej wiadomości poprzedniej strony); zgodne wstecz z dotychczasowym użyciem. */
-  historia(id: string, po = 0): Promise<MessageList> {
-    return this.wolaj('GET', `/api/conversations/${encodeURIComponent(id)}/messages?after=${po}&limit=100`);
+  historyItems(id: string, after = 0): Promise<MessageList> {
+    return this.invoke('GET', `/api/conversations/${encodeURIComponent(id)}/messages?after=${after}&limit=100`);
   }
   /** Cała rozmowa: kolejne strony, dopóki hasMore; w wyniku koniec rozmowy (do 2000 ostatnich wiadomości). */
-  async historiaPelna(id: string): Promise<MessageList> {
-    const wynik = await zbierzHistorie<MessageInfo>((po) => this.historia(id, po));
-    return { conversationId: id, items: wynik.items, hasMore: wynik.hasMore };
+  async fullHistory(id: string): Promise<MessageList> {
+    const result = await collectHistory<MessageInfo>((after) => this.historyItems(id, after));
+    return { conversationId: id, items: result.items, hasMore: result.hasMore };
   }
-  wyslij(id: string, text: string, clientId: string): Promise<MessageAccepted> {
-    return this.wolaj('POST', `/api/conversations/${encodeURIComponent(id)}/messages`, { text, clientId });
+  send(id: string, text: string, clientId: string): Promise<MessageAccepted> {
+    return this.invoke('POST', `/api/conversations/${encodeURIComponent(id)}/messages`, { text, clientId });
   }
-  decyzje(): Promise<DecisionList> {
-    return this.wolaj('GET', '/api/decisions?status=pending');
+  decisions(): Promise<DecisionList> {
+    return this.invoke('GET', '/api/decisions?status=pending');
   }
-  pokazDecyzjeWSesji(id: string): Promise<unknown> {
-    return this.wolaj('POST', `/api/decisions/${encodeURIComponent(id)}/show-in-session`, {});
+  showDecisionsInSession(id: string): Promise<unknown> {
+    return this.invoke('POST', `/api/decisions/${encodeURIComponent(id)}/show-in-session`, {});
   }
-  autonomia(): Promise<AutonomyList> {
-    return this.wolaj('GET', '/api/autonomy');
+  autonomy(): Promise<AutonomyList> {
+    return this.invoke('GET', '/api/autonomy');
   }
-  zmienAutonomie(kategoria: string, level: number): Promise<unknown> {
-    return this.wolaj('PUT', `/api/autonomy/${encodeURIComponent(kategoria)}`, { level });
+  changeAutonomy(category: string, level: number): Promise<unknown> {
+    return this.invoke('PUT', `/api/autonomy/${encodeURIComponent(category)}`, { level });
   }
 }
 

@@ -4,46 +4,46 @@
 // Karta zgody na mikrofon. Panel boczny (i sidebar Firefoksa) nie pokazuje pytania przeglądarki o zgodę, więc panel otwiera
 // tę stronę rozszerzenia w zwykłej karcie: zgoda udzielona tutaj obowiązuje dla całego rozszerzenia (to samo pochodzenie).
 // Po zgodzie karta zapisuje sygnał w chrome.storage.session (panel zaczyna słuchać) i zamyka się sama.
-import { TEKST } from '../../web/src/text/pl.ts';
-import { h, ikona, komunikat, wyczysc } from './lib/dom.ts';
-import { bladMikrofonu } from './lib/voice-logic.ts';
-import { wczytajMotyw, zastosujMotyw } from './lib/browser.ts';
-import { KLUCZ_ZGODY_GLOSU } from './lib/signals.ts';
+import { TEXT } from '../../web/src/text/pl.ts';
+import { h, icon, message, clear } from './lib/dom.ts';
+import { microphoneError } from './lib/voice-logic.ts';
+import { loadTheme, applyTheme } from './lib/browser.ts';
+import { VOICE_CONSENT_KEY } from './lib/signals.ts';
 
-const G = TEKST.funkcjeUrzadzen.glos;
-const korzen = document.getElementById('aplikacja')!;
+const G = TEXT.deviceFeatures.voice;
+const root = document.getElementById('aplikacja')!;
 
-function rysuj(stan?: HTMLElement): void {
-  const przycisk = h('button', { class: 'btn btn--glowny', type: 'button', id: 'zezwol' }, ikona('mikrofon', true), G.zgodaPrzycisk);
-  przycisk.addEventListener('click', () => { void popros(przycisk); });
-  wyczysc(korzen, h('main', { class: 'karta zgoda-mikrofonu__karta' },
-    h('div', { class: 'zgoda-mikrofonu__glowa' }, h('img', { src: 'appearance/symbol.svg', alt: '', width: '40', height: '40' }), h('h1', {}, G.zgodaTytul)),
-    h('p', {}, G.zgodaOpis),
-    h('div', { id: 'wynik', 'aria-live': 'polite' }, stan ?? null),
-    przycisk));
-  przycisk.focus();
+function render(state?: HTMLElement): void {
+  const button = h('button', { class: 'btn btn--glowny', type: 'button', id: 'zezwol' }, icon('mikrofon', true), G.consentButton);
+  button.addEventListener('click', () => { void ask(button); });
+  clear(root, h('main', { class: 'karta zgoda-mikrofonu__karta' },
+    h('div', { class: 'zgoda-mikrofonu__glowa' }, h('img', { src: 'appearance/symbol.svg', alt: '', width: '40', height: '40' }), h('h1', {}, G.consentTitle)),
+    h('p', {}, G.consentDescription),
+    h('div', { id: 'wynik', 'aria-live': 'polite' }, state ?? null),
+    button));
+  button.focus();
 }
 
-async function popros(przycisk: HTMLButtonElement): Promise<void> {
-  const wynik = document.getElementById('wynik')!;
-  przycisk.disabled = true;
+async function ask(button: HTMLButtonElement): Promise<void> {
+  const result = document.getElementById('wynik')!;
+  button.disabled = true;
   try {
-    const strumien = await navigator.mediaDevices.getUserMedia({ audio: true });
-    strumien.getTracks().forEach((s) => s.stop());
-    wyczysc(wynik, komunikat('info', G.zgodaUdzielona));
-    przycisk.hidden = true;
-    await chrome.storage.session.set({ [KLUCZ_ZGODY_GLOSU]: Date.now() });
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach((s) => s.stop());
+    clear(result, message('info', G.consentGranted));
+    button.hidden = true;
+    await chrome.storage.session.set({ [VOICE_CONSENT_KEY]: Date.now() });
     setTimeout(() => window.close(), 1_500);
   } catch (e) {
-    przycisk.disabled = false;
-    let stan: PermissionState | 'nieznany' = 'nieznany';
-    try { stan = (await navigator.permissions.query({ name: 'microphone' as PermissionName })).state; } catch { /* Firefox */ }
+    button.disabled = false;
+    let state: PermissionState | 'nieznany' = 'nieznany';
+    try { state = (await navigator.permissions.query({ name: 'microphone' as PermissionName })).state; } catch { /* Firefox */ }
     // tu przeglądarka pokazała pytanie — odmowa jest ostateczna, nie odsyłamy do kolejnej karty
-    const { komunikat: k } = bladMikrofonu(e instanceof DOMException ? e.name : 'Error', stan === 'prompt' ? 'denied' : stan === 'nieznany' ? 'denied' : stan);
-    wyczysc(wynik, komunikat('blad', k.tytul, k.opis));
+    const { message: k } = microphoneError(e instanceof DOMException ? e.name : 'Error', state === 'prompt' ? 'denied' : state === 'nieznany' ? 'denied' : state);
+    clear(result, message('blad', k.title, k.description));
   }
 }
 
-void wczytajMotyw().then(zastosujMotyw);
-document.title = `${G.zgodaTytul} · Danaco Too`;
-rysuj();
+void loadTheme().then(applyTheme);
+document.title = `${G.consentTitle} · Danaco Too`;
+render();

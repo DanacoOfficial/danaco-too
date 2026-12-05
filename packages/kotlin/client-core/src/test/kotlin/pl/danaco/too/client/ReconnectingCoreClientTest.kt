@@ -83,20 +83,20 @@ class ReconnectingCoreClientTest {
     )
 
     @Test
-    fun adresGniazdaZamieniaSchematIDodajeWznowienie() {
+    fun socketAddressSwapsSchemeAndAddsResume() {
         assertEquals("wss://too.example.pl/ws", webSocketUrl("https://too.example.pl", null))
         assertEquals("ws://10.0.2.2:18481/ws?lastEventId=a%2Fb", webSocketUrl("http://10.0.2.2:18481/", "a/b"))
         assertEquals("wss://host/baza/ws", webSocketUrl("https://host/baza/", null))
     }
 
     @Test
-    fun adresGniazdaOdrzucaZlyAdres() {
+    fun socketAddressRejectsBadAddress() {
         assertTrue(runCatching { webSocketUrl("ftp://host", null) }.isFailure)
         assertTrue(runCatching { webSocketUrl("https://", null) }.isFailure)
     }
 
     @Test
-    fun ponawiaPolaczeniePoZerwaniuZWykladniczymOpoznieniem() = runTest(StandardTestDispatcher()) {
+    fun retriesConnectionAfterDisconnectWithExponentialDelay() = runTest(StandardTestDispatcher()) {
         val connector = FakeConnector()
         val client = TestScopeClient(backgroundScope, connector)
         client.start()
@@ -134,7 +134,7 @@ class ReconnectingCoreClientTest {
     }
 
     @Test
-    fun opoznienieNiePrzekraczaMaksimum() {
+    fun delayDoesNotExceedMaximum() {
         val policy = BackoffPolicy(baseMs = 1_000, maxMs = 8_000, jitter = 0.0, random = { 0.5 })
         assertEquals(listOf(1_000L, 2_000L, 4_000L, 8_000L, 8_000L, 8_000L), (0..5).map { policy.delayMs(it) })
         val jittered = BackoffPolicy(baseMs = 1_000, maxMs = 8_000, jitter = 0.2, random = { 1.0 })
@@ -143,7 +143,7 @@ class ReconnectingCoreClientTest {
     }
 
     @Test
-    fun wznawiaOdOstatniegoZdarzenia() = runTest(StandardTestDispatcher()) {
+    fun resumesFromLastEvent() = runTest(StandardTestDispatcher()) {
         val connector = FakeConnector()
         val client = TestScopeClient(backgroundScope, connector)
         client.start()
@@ -161,7 +161,7 @@ class ReconnectingCoreClientTest {
     }
 
     @Test
-    fun pomijaDuplikatyIUszkodzoneRamki() = runTest(StandardTestDispatcher()) {
+    fun skipsDuplicatesAndCorruptedFrames() = runTest(StandardTestDispatcher()) {
         val connector = FakeConnector()
         val client = TestScopeClient(backgroundScope, connector)
         val got = mutableListOf<Envelope>()
@@ -180,7 +180,7 @@ class ReconnectingCoreClientTest {
     }
 
     @Test
-    fun kolejkujeWiadomosciOfflineIWysylaPoGotowosciWKolejnosci() = runTest(StandardTestDispatcher()) {
+    fun queuesOfflineMessagesAndSendsAfterReadyInOrder() = runTest(StandardTestDispatcher()) {
         val connector = FakeConnector()
         val client = TestScopeClient(backgroundScope, connector)
         val first = EnvelopeCodec.chatMessage("s1", "r1", "pierwsza", id = "m1")
@@ -208,7 +208,7 @@ class ReconnectingCoreClientTest {
     }
 
     @Test
-    fun niewyslanaWiadomoscZostajeWKolejcePoZerwaniu() = runTest(StandardTestDispatcher()) {
+    fun unsentMessageStaysInQueueAfterDisconnect() = runTest(StandardTestDispatcher()) {
         val connector = FakeConnector()
         val client = TestScopeClient(backgroundScope, connector)
         client.start()
@@ -226,7 +226,7 @@ class ReconnectingCoreClientTest {
     }
 
     @Test
-    fun dolaczaNaglowkiUwierzytelnienia() = runTest(StandardTestDispatcher()) {
+    fun attachesAuthenticationHeaders() = runTest(StandardTestDispatcher()) {
         val connector = FakeConnector()
         val client = TestScopeClient(backgroundScope, connector, HandshakeAuth { method, path ->
             mapOf("X-Test" to "$method $path")
@@ -238,7 +238,7 @@ class ReconnectingCoreClientTest {
     }
 
     @Test
-    fun odpowiadaNaWyzwaniePodpisemIGotowoscDrenujeKolejke() = runTest(StandardTestDispatcher()) {
+    fun answersChallengeWithSignatureAndReadinessDrainsQueue() = runTest(StandardTestDispatcher()) {
         val connector = FakeConnector()
         val client = ReconnectingCoreClient(
             scope = backgroundScope,
@@ -266,7 +266,7 @@ class ReconnectingCoreClientTest {
     }
 
     @Test
-    fun odwolanieUrzadzeniaZglaszaOdrzucenie() = runTest(StandardTestDispatcher()) {
+    fun deviceRevocationReportsRejection() = runTest(StandardTestDispatcher()) {
         val connector = FakeConnector()
         val client = TestScopeClient(backgroundScope, connector)
         val got = mutableListOf<TransportRejection>()
@@ -281,7 +281,7 @@ class ReconnectingCoreClientTest {
     }
 
     @Test
-    fun odmowyPodpisuSaLiczoneBezKasowaniaTozsamosci() = runTest(StandardTestDispatcher()) {
+    fun signatureRefusalsAreCountedWithoutClearingIdentity() = runTest(StandardTestDispatcher()) {
         val connector = FakeConnector()
         val client = TestScopeClient(backgroundScope, connector)
         val got = mutableListOf<TransportRejection>()
@@ -300,7 +300,7 @@ class ReconnectingCoreClientTest {
     }
 
     @Test
-    fun zlyAdresRdzeniaNieWywracaPetliATylkoPonawia() = runTest(StandardTestDispatcher()) {
+    fun badCoreAddressDoesNotBreakLoopAndOnlyRetries() = runTest(StandardTestDispatcher()) {
         val connector = FakeConnector()
         val client = ReconnectingCoreClient(
             scope = backgroundScope,

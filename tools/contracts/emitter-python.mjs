@@ -1,34 +1,34 @@
 // Emiter Python (stdlib: dataclass + enum, bez zależności) → packages/python/danaco_too_contract/
-import { rozbierzTyp } from './load-contract.mjs';
+import { parseType } from './load-contract.mjs';
 
-function adnotacja(zapis) {
-  const mapuj = (x) => {
-    if (x.rodzaj === 'prosty') {
-      return { string: 'str', int: 'int', number: 'float', bool: 'bool', timestamp: 'str', json: 'Any' }[x.nazwa];
+function annotation(saved) {
+  const convert = (x) => {
+    if (x.kind === 'prosty') {
+      return { string: 'str', int: 'int', number: 'float', bool: 'bool', timestamp: 'str', json: 'Any' }[x.name];
     }
-    if (x.rodzaj === 'enum' || x.rodzaj === 'typ') return x.nazwa;
-    return `list[${mapuj(x.element)}]`;
+    if (x.kind === 'enum' || x.kind === 'typ') return x.name;
+    return `list[${convert(x.element)}]`;
   };
-  return mapuj(rozbierzTyp(zapis));
+  return convert(parseType(saved));
 }
 
-function dekoduj(t, zm) {
-  if (t.rodzaj === 'prosty') {
-    return { string: `_jako_str(${zm})`, int: `_jako_int(${zm})`, number: `_jako_float(${zm})`, bool: `_jako_bool(${zm})`, timestamp: `_jako_str(${zm})`, json: zm }[t.nazwa];
+function decode(t, zm) {
+  if (t.kind === 'prosty') {
+    return { string: `_jako_str(${zm})`, int: `_jako_int(${zm})`, number: `_jako_float(${zm})`, bool: `_jako_bool(${zm})`, timestamp: `_jako_str(${zm})`, json: zm }[t.name];
   }
-  if (t.rodzaj === 'enum') return `${t.nazwa}(${zm})`;
-  if (t.rodzaj === 'typ') return `${t.nazwa}.from_dict(${zm})`;
-  return `[${dekoduj(t.element, 'x')} for x in _jako_lista(${zm})]`;
+  if (t.kind === 'enum') return `${t.name}(${zm})`;
+  if (t.kind === 'typ') return `${t.name}.from_dict(${zm})`;
+  return `[${decode(t.element, 'x')} for x in _jako_lista(${zm})]`;
 }
 
-function koduj(t, zm) {
-  if (t.rodzaj === 'prosty') return zm;
-  if (t.rodzaj === 'enum') return `${zm}.value`;
-  if (t.rodzaj === 'typ') return `${zm}.to_dict()`;
-  return `[${koduj(t.element, 'x')} for x in ${zm}]`;
+function encode(t, zm) {
+  if (t.kind === 'prosty') return zm;
+  if (t.kind === 'enum') return `${zm}.value`;
+  if (t.kind === 'typ') return `${zm}.to_dict()`;
+  return `[${encode(t.element, 'x')} for x in ${zm}]`;
 }
 
-const POMOCNICZE = `
+const HELPERS = `
 class ContractValidationError(ValueError):
     """Dane nie spełniają kontraktu (bez treści wiadomości w komunikacie)."""
 
@@ -71,11 +71,11 @@ def _jako_lista(v: Any) -> list[Any]:
     return v
 `;
 
-export function emitujPython(kontrakt, hash) {
+export function emitPython(contract, hash) {
   const w = [];
   w.push('"""WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/schemas/contract.json i generate.mjs).');
   w.push('');
-  w.push(`Źródło: contracts/schemas/contract.json, contractVersion ${kontrakt.contractVersion}, hash ${hash}.`);
+  w.push(`Źródło: contracts/schemas/contract.json, contractVersion ${contract.contractVersion}, hash ${hash}.`);
   w.push('Atrybuty mają nazwy pól JSON (camelCase), dzięki czemu to_dict/from_dict nie tłumaczą nazw.');
   w.push('"""');
   w.push('');
@@ -87,19 +87,19 @@ export function emitujPython(kontrakt, hash) {
   w.push('from enum import Enum, IntEnum');
   w.push('from typing import Any');
   w.push('');
-  w.push(`CONTRACT_VERSION = "${kontrakt.contractVersion}"`);
+  w.push(`CONTRACT_VERSION = "${contract.contractVersion}"`);
   w.push(`CONTRACT_HASH = "${hash}"`);
-  w.push(POMOCNICZE);
+  w.push(HELPERS);
 
-  for (const e of kontrakt.enums) {
-    const baza = e.base === 'int' ? 'IntEnum' : 'str, Enum';
+  for (const e of contract.enums) {
+    const base = e.base === 'int' ? 'IntEnum' : 'str, Enum';
     w.push('');
-    w.push(`class ${e.name}(${baza}):`);
+    w.push(`class ${e.name}(${base}):`);
     w.push(`    """${e.description}"""`);
     w.push('');
     for (const v of e.values) {
-      const wartosc = e.base === 'int' ? String(v.value) : JSON.stringify(v.value);
-      w.push(`    ${v.name} = ${wartosc}  # ${v.description}`);
+      const value = e.base === 'int' ? String(v.value) : JSON.stringify(v.value);
+      w.push(`    ${v.name} = ${value}  # ${v.description}`);
     }
     if (e.base !== 'int') {
       w.push('');
@@ -109,69 +109,69 @@ export function emitujPython(kontrakt, hash) {
     w.push('');
   }
 
-  const klasa = (nazwa, opis, pola) => {
-    const posortowane = [...pola.filter((p) => p.required), ...pola.filter((p) => !p.required)];
+  const className = (name, description, fields) => {
+    const sortedItems = [...fields.filter((p) => p.required), ...fields.filter((p) => !p.required)];
     w.push('');
     w.push('@dataclass');
-    w.push(`class ${nazwa}:`);
-    w.push(`    """${opis}"""`);
+    w.push(`class ${name}:`);
+    w.push(`    """${description}"""`);
     w.push('');
-    for (const p of posortowane) {
-      const a = adnotacja(p.type);
+    for (const p of sortedItems) {
+      const a = annotation(p.type);
       w.push(p.required ? `    ${p.name}: ${a}  # ${p.description}` : `    ${p.name}: ${a} | None = None  # ${p.description}`);
     }
     w.push('');
     w.push('    @classmethod');
-    w.push(`    def from_dict(cls, dane: Any) -> ${nazwa}:`);
-    const wymagane = pola.filter((p) => p.required).map((p) => JSON.stringify(p.name));
-    w.push(`        _wymagane(dane, (${wymagane.join(', ')}${wymagane.length === 1 ? ',' : ''}), "${nazwa}")`);
+    w.push(`    def from_dict(cls, dane: Any) -> ${name}:`);
+    const required = fields.filter((p) => p.required).map((p) => JSON.stringify(p.name));
+    w.push(`        _wymagane(dane, (${required.join(', ')}${required.length === 1 ? ',' : ''}), "${name}")`);
     w.push('        return cls(');
-    for (const p of posortowane) {
-      const t = rozbierzTyp(p.type);
+    for (const p of sortedItems) {
+      const t = parseType(p.type);
       if (p.required) {
-        w.push(`            ${p.name}=${dekoduj(t, `dane["${p.name}"]`)},`);
+        w.push(`            ${p.name}=${decode(t, `dane["${p.name}"]`)},`);
       } else {
-        w.push(`            ${p.name}=(${dekoduj(t, `dane["${p.name}"]`)} if dane.get("${p.name}") is not None else None),`);
+        w.push(`            ${p.name}=(${decode(t, `dane["${p.name}"]`)} if dane.get("${p.name}") is not None else None),`);
       }
     }
     w.push('        )');
     w.push('');
     w.push('    def to_dict(self) -> dict[str, Any]:');
     w.push('        wynik: dict[str, Any] = {}');
-    for (const p of posortowane) {
-      const t = rozbierzTyp(p.type);
-      const wyrazenie = koduj(t, `self.${p.name}`);
+    for (const p of sortedItems) {
+      const t = parseType(p.type);
+      const expression = encode(t, `self.${p.name}`);
       if (p.required) {
-        w.push(`        wynik["${p.name}"] = ${wyrazenie}`);
+        w.push(`        wynik["${p.name}"] = ${expression}`);
       } else {
         w.push(`        if self.${p.name} is not None:`);
-        w.push(`            wynik["${p.name}"] = ${wyrazenie}`);
+        w.push(`            wynik["${p.name}"] = ${expression}`);
       }
     }
     w.push('        return wynik');
     w.push('');
   };
-  klasa(kontrakt.envelope.name, kontrakt.envelope.description, kontrakt.envelope.fields);
-  for (const t of kontrakt.types) klasa(t.name, t.description, t.fields);
+  className(contract.envelope.name, contract.envelope.description, contract.envelope.fields);
+  for (const t of contract.types) className(t.name, t.description, t.fields);
 
   w.push('');
   w.push('EVENT_PAYLOADS: dict[str, type] = {');
-  for (const z of kontrakt.events) w.push(`    "${z.type}": ${z.payload},`);
+  for (const z of contract.events) w.push(`    "${z.type}": ${z.payload},`);
   w.push('}');
   w.push('');
   w.push('EVENT_DIRECTIONS: dict[str, str] = {');
-  for (const z of kontrakt.events) w.push(`    "${z.type}": "${z.direction}",`);
+  for (const z of contract.events) w.push(`    "${z.type}": "${z.direction}",`);
   w.push('}');
   w.push('');
   w.push('ERRORS: dict[str, dict[str, Any]] = {');
-  for (const b of kontrakt.errors) {
+  for (const b of contract.errors) {
     w.push(`    "${b.code}": {"httpStatus": ${b.httpStatus}, "message": ${JSON.stringify(b.message)}},`);
   }
   w.push('}');
   w.push('');
   // Rejestr narzędzi modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): dane kontraktu dostępne dla rdzenia (nazwa, cel, działanie zasad, schemat, wynik).
   w.push('TOOLS: list[dict[str, Any]] = [');
-  for (const n of kontrakt.tools ?? []) w.push(`    ${JSON.stringify(n)},`);
+  for (const n of contract.tools ?? []) w.push(`    ${JSON.stringify(n)},`);
   w.push(']');
   w.push('');
   w.push('TOOLS_BY_NAME: dict[str, dict[str, Any]] = {t["name"]: t for t in TOOLS}');

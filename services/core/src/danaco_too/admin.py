@@ -26,85 +26,85 @@ from pathlib import Path
 
 import asyncpg
 
-from .access_vault import nowy_klucz_b64
+from .access_vault import new_key_b64
 from .audit import AuditLog
-from .config import wczytaj_konfiguracje
+from .config import load_config
+from .db import create_pool as _create_pool
 from .db import iso
-from .db import utworz_pule as _utworz_pule
 from .devices import DeviceService
 from .errors import ApiError
 from .hub import EventHub
-from .policy import poziom_dzialania
+from .policy import action_level
 
 
-async def _wykonaj(argumenty: list[str]) -> int:
-    konfiguracja = wczytaj_konfiguracje()
-    pula = await _utworz_pule(konfiguracja)
+async def _execute(args: list[str]) -> int:
+    configuration = load_config()
+    pool = await _create_pool(configuration)
     try:
-        audyt = AuditLog(pula)
-        urzadzenia = DeviceService(pula, konfiguracja, EventHub())
-        polecenie = argumenty[0] if argumenty else ""
-        kto = f"admin:{getpass.getuser()}"
-        if polecenie == "pair":
-            if "--by" in argumenty:
-                kto = f"admin:{argumenty[argumenty.index('--by') + 1]}"
-            kod, wygasa = await urzadzenia.create_pairing_code(kto)
-            await audyt.record(kto, "device.pair_start", "change", "ok", plane="system")
-            print(f"Kod rejestracji: {kod}  (ważny do {iso(wygasa)}, jednorazowy)")
-        elif polecenie == "devices":
-            for w in await urzadzenia.list():
-                stan = "odwołane" if w["revoked_at"] else "aktywne"
-                print(f"{w['id']}  {w['type']:8} {w['level']:8} {stan:9} {w['name']}")
-        elif polecenie == "revoke" and len(argumenty) == 2:
-            await urzadzenia.revoke(argumenty[1], kto)
-            await audyt.record(kto, "device.revoke", poziom_dzialania("device.revoke"), "ok", plane="system", params={"deviceId": argumenty[1]})
-            print(f"Odwołano urządzenie {argumenty[1]}")
-        elif polecenie == "audit-verify":
-            zly = await audyt.verify()
-            if zly is not None:
-                print(f"BŁĄD łańcucha dziennika audytowego od wpisu {zly}", file=sys.stderr)
+        audit = AuditLog(pool)
+        devices = DeviceService(pool, configuration, EventHub())
+        command = args[0] if args else ""
+        who = f"admin:{getpass.getuser()}"
+        if command == "pair":
+            if "--by" in args:
+                who = f"admin:{args[args.index('--by') + 1]}"
+            code, expires = await devices.create_pairing_code(who)
+            await audit.record(who, "device.pair_start", "change", "ok", plane="system")
+            print(f"Kod rejestracji: {code}  (ważny do {iso(expires)}, jednorazowy)")
+        elif command == "devices":
+            for w in await devices.list():
+                state = "odwołane" if w["revoked_at"] else "aktywne"
+                print(f"{w['id']}  {w['type']:8} {w['level']:8} {state:9} {w['name']}")
+        elif command == "revoke" and len(args) == 2:
+            await devices.revoke(args[1], who)
+            await audit.record(who, "device.revoke", action_level("device.revoke"), "ok", plane="system", params={"deviceId": args[1]})
+            print(f"Odwołano urządzenie {args[1]}")
+        elif command == "audit-verify":
+            invalid = await audit.verify()
+            if invalid is not None:
+                print(f"BŁĄD łańcucha dziennika audytowego od wpisu {invalid}", file=sys.stderr)
                 return 1
             print("Łańcuch dziennika audytowego poprawny")
         else:
             print(__doc__, file=sys.stderr)
             return 2
     finally:
-        await pula.close()
+        await pool.close()
     return 0
 
 
-def inicjuj_klucz_dostepow(sciezka: str) -> int:
+def init_access_key(path: str) -> int:
     """Tworzy klucz sejfu dostępów (256 bitów, Base64) z prawami 0640 root:danaco-too; istniejącego nigdy nie nadpisuje."""
-    plik = Path(sciezka)
-    if plik.exists():
-        print(f"Klucz sejfu już istnieje ({sciezka}); nie nadpisuję (utrata klucza = utrata zapisanych dostępów).")
+    file = Path(path)
+    if file.exists():
+        print(f"Klucz sejfu już istnieje ({path}); nie nadpisuję (utrata klucza = utrata zapisanych dostępów).")
         return 0
-    plik.parent.mkdir(parents=True, exist_ok=True)
-    deskryptor = os.open(plik, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o640)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    descriptor = os.open(file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o640)
     try:
-        os.write(deskryptor, (nowy_klucz_b64() + "\n").encode("ascii"))
+        os.write(descriptor, (new_key_b64() + "\n").encode("ascii"))
     finally:
-        os.close(deskryptor)
+        os.close(descriptor)
     try:
-        shutil.chown(plik, user="root", group="danaco-too")
-        os.chmod(plik, 0o640)
-    except (PermissionError, LookupError) as blad:
-        os.unlink(plik)  # plik bez właściwego właściciela nie może zostać
-        print(f"admin: nie można ustawić właściciela root:danaco-too ({type(blad).__name__}); uruchom jako root.", file=sys.stderr)
+        shutil.chown(file, user="root", group="danaco-too")
+        os.chmod(file, 0o640)
+    except (PermissionError, LookupError) as error:
+        os.unlink(file)  # plik bez właściwego właściciela nie może zostać
+        print(f"admin: nie można ustawić właściciela root:danaco-too ({type(error).__name__}); uruchom jako root.", file=sys.stderr)
         return 1
-    print(f"Utworzono klucz sejfu dostępów: {sciezka} (0640 root:danaco-too). Wartość nie jest wypisywana.")
+    print(f"Utworzono klucz sejfu dostępów: {path} (0640 root:danaco-too). Wartość nie jest wypisywana.")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
-    argumenty = sys.argv[1:] if argv is None else argv
-    if argumenty[:1] == ["init-credentials-key"]:
-        sciezka = argumenty[argumenty.index("--file") + 1] if "--file" in argumenty else wczytaj_konfiguracje().credentials_key_file
-        return inicjuj_klucz_dostepow(sciezka)
+    args = sys.argv[1:] if argv is None else argv
+    if args[:1] == ["init-credentials-key"]:
+        path = args[args.index("--file") + 1] if "--file" in args else load_config().credentials_key_file
+        return init_access_key(path)
     try:
-        return asyncio.run(_wykonaj(argumenty))
-    except (ApiError, OSError, asyncpg.PostgresError) as blad:
-        print(f"admin: {type(blad).__name__}: {blad}", file=sys.stderr)
+        return asyncio.run(_execute(args))
+    except (ApiError, OSError, asyncpg.PostgresError) as error:
+        print(f"admin: {type(error).__name__}: {error}", file=sys.stderr)
         return 1
 
 

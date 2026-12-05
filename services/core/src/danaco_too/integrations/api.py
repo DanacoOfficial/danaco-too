@@ -12,19 +12,19 @@ from pydantic import Field
 from starlette.requests import Request
 from starlette.routing import Route
 
-from .. import api as rdzen
+from .. import api as core
 from .. import policy
-from ..api import Wynik, cialo_json, trasa, uslugi
+from ..api import Result, body_json, route, services
 from ..errors import ApiError
 from ..models import Device
-from ..queue import opis_zadania
-from ..schemas import _Zadanie, parsuj
+from ..queue import task_description
+from ..schemas import _Task, parse
 from ..services import Services
-from .classifier import ETYKIETY
-from .wiring import Integrations, zbuduj_integracje
+from .classifier import LABELS
+from .wiring import Integrations, build_integrations
 
 # Działania modułu zgłaszane do policy (poziom, tylko urządzenia full) — osobny blok, bez zmian w policy.py.
-DZIALANIA_INTEGRACJI: dict[str, tuple[str, bool]] = {
+INTEGRATION_ACTIONS: dict[str, tuple[str, bool]] = {
     "mail.list": ("read", False),
     "mail.sync": ("change", False),
     "mail.draft": ("change", False),
@@ -35,14 +35,14 @@ DZIALANIA_INTEGRACJI: dict[str, tuple[str, bool]] = {
     "context.get": ("read", False),
     "phone.event": ("change", False),
 }
-policy.DZIALANIA.update(DZIALANIA_INTEGRACJI)
+policy.ACTIONS.update(INTEGRATION_ACTIONS)
 
 
-class MailDraftRequestIn(_Zadanie):
+class MailDraftRequestIn(_Task):
     instruction: str | None = Field(default=None, max_length=300)
 
 
-class CalendarProposalIn(_Zadanie):
+class CalendarProposalIn(_Task):
     subject: str = Field(min_length=1, max_length=200)
     durationMinutes: int
     windowStart: datetime | None = None
@@ -50,7 +50,7 @@ class CalendarProposalIn(_Zadanie):
     count: int = Field(default=3, ge=1, le=10)
 
 
-class PhoneEventIn(_Zadanie):
+class PhoneEventIn(_Task):
     externalId: str = Field(min_length=1, max_length=120)
     kind: Literal["sms", "missed_call"]
     peer: str = Field(min_length=1, max_length=120)
@@ -59,132 +59,132 @@ class PhoneEventIn(_Zadanie):
     occurredAt: datetime | None = None
 
 
-class PhoneEventsRequestIn(_Zadanie):
+class PhoneEventsRequestIn(_Task):
     events: list[PhoneEventIn] = Field(min_length=1, max_length=50)
 
 
-def integracje(request: Request) -> Integrations:
+def integrations(request: Request) -> Integrations:
     """Integracje z `app.state.integrations` (testy podstawiają atrapy) albo budowane z ustawień środowiska."""
-    s: Services = uslugi(request)
-    gotowe = getattr(request.app.state, "integrations", None)
-    if gotowe is None:
-        gotowe = zbuduj_integracje(s.pool, s.queue, s.audit, s.config, s.hub, broker=s.broker)
-        request.app.state.integrations = gotowe
-    s.integrations = gotowe  # współdzielone z narzędziami modelu (mail.list/calendar.list)
-    return gotowe
+    s: Services = services(request)
+    ready = getattr(request.app.state, "integrations", None)
+    if ready is None:
+        ready = build_integrations(s.pool, s.queue, s.audit, s.config, s.hub, broker=s.broker)
+        request.app.state.integrations = ready
+    s.integrations = ready  # współdzielone z narzędziami modelu (mail.list/calendar.list)
+    return ready
 
 
-def _limit(request: Request, domyslnie: int = 50) -> int:
-    return rdzen._int_z_zapytania(request, "limit", domyslnie)
+def _limit(request: Request, default: int = 50) -> int:
+    return core._int_from_query(request, "limit", default)
 
 
-def _czas(request: Request, nazwa: str) -> datetime | None:
-    surowy = request.query_params.get(nazwa)
-    if not surowy:
+def _time(request: Request, name: str) -> datetime | None:
+    raw = request.query_params.get(name)
+    if not raw:
         return None
     try:
-        return datetime.fromisoformat(surowy)
-    except ValueError as blad:
-        raise ApiError("E_BAD_REQUEST", f"Parametr {nazwa} musi być czasem RFC 3339.") from blad
+        return datetime.fromisoformat(raw)
+    except ValueError as error:
+        raise ApiError("E_BAD_REQUEST", f"Parametr {name} musi być czasem RFC 3339.") from error
 
 
-@trasa("mail.list")
-async def lista_poczty(request: Request, s: Services, device: Device) -> Wynik:
-    etykieta = request.query_params.get("label")
-    if etykieta is not None and etykieta not in ETYKIETY:
+@route("mail.list")
+async def mail_list(request: Request, s: Services, device: Device) -> Result:
+    label = request.query_params.get("label")
+    if label is not None and label not in LABELS:
         raise ApiError("E_BAD_REQUEST", "Nieznana etykieta (urgent, important, info, noise).")
-    elementy = await integracje(request).mail.list(
-        label=etykieta, unread_only=request.query_params.get("unread") == "1", limit=_limit(request)
+    elements = await integrations(request).mail.list(
+        label=label, unread_only=request.query_params.get("unread") == "1", limit=_limit(request)
     )  # fmt: skip
-    return Wynik({"items": [_na_kontrakt_wiadomosci(e) for e in elementy]})
+    return Result({"items": [_to_message_contract(e) for e in elements]})
 
 
-def _na_kontrakt_wiadomosci(e: dict[str, Any]) -> dict[str, Any]:
-    wynik = {k: v for k, v in e.items() if k not in {"from", "fromName"}}
-    wynik["sender"] = e["from"]
+def _to_message_contract(e: dict[str, Any]) -> dict[str, Any]:
+    result = {k: v for k, v in e.items() if k not in {"from", "fromName"}}
+    result["sender"] = e["from"]
     if e.get("fromName"):
-        wynik["senderName"] = e["fromName"]
-    return {k: v for k, v in wynik.items() if v is not None}
+        result["senderName"] = e["fromName"]
+    return {k: v for k, v in result.items() if v is not None}
 
 
-@trasa("mail.sync")
-async def odswiez_poczte(request: Request, s: Services, device: Device) -> Wynik:
-    wiersz = await s.queue.enqueue("mail.sync", {}, title="Odświeżenie poczty", created_by=f"device:{device.id}", dedupe_key="mail.sync")
-    return Wynik(opis_zadania(wiersz), 202, params={"jobId": int(wiersz["id"])})
+@route("mail.sync")
+async def refresh_mail(request: Request, s: Services, device: Device) -> Result:
+    line = await s.queue.enqueue("mail.sync", {}, title="Odświeżenie poczty", created_by=f"device:{device.id}", dedupe_key="mail.sync")
+    return Result(task_description(line), 202, params={"jobId": int(line["id"])})
 
 
-@trasa("mail.draft")
-async def szkic_odpowiedzi(request: Request, s: Services, device: Device) -> Wynik:
-    dane = parsuj(MailDraftRequestIn, await cialo_json(request))
-    numer = rdzen._numer(request)
-    szkic = await integracje(request).mail.prepare_draft(numer, dane.instruction or "", actor=f"device:{device.id}")
-    if szkic.get("jobId") is not None:
-        stan_zadania = "queued" if szkic["state"] == "scheduled" else "pending_approval"
-        s.hub.publish("queue.changed", "system", {"jobId": szkic["jobId"], "state": stan_zadania})
-    return Wynik(_na_kontrakt_szkicu(szkic), 201 if "id" in szkic else 200, params={"messageId": numer, "level": szkic["level"]})
+@route("mail.draft")
+async def reply_draft(request: Request, s: Services, device: Device) -> Result:
+    data = parse(MailDraftRequestIn, await body_json(request))
+    number = core._number(request)
+    draft = await integrations(request).mail.prepare_draft(number, data.instruction or "", actor=f"device:{device.id}")
+    if draft.get("jobId") is not None:
+        task_state = "queued" if draft["state"] == "scheduled" else "pending_approval"
+        s.hub.publish("queue.changed", "system", {"jobId": draft["jobId"], "state": task_state})
+    return Result(_to_draft_contract(draft), 201 if "id" in draft else 200, params={"messageId": number, "level": draft["level"]})
 
 
-def _na_kontrakt_szkicu(d: dict[str, Any]) -> dict[str, Any]:
-    wynik = dict(d)
-    if "to" in wynik:
-        wynik["recipient"] = wynik.pop("to")
-    return {k: v for k, v in wynik.items() if v is not None}
+def _to_draft_contract(d: dict[str, Any]) -> dict[str, Any]:
+    result = dict(d)
+    if "to" in result:
+        result["recipient"] = result.pop("to")
+    return {k: v for k, v in result.items() if v is not None}
 
 
-@trasa("mail.draft_list")
-async def lista_szkicow(request: Request, s: Services, device: Device) -> Wynik:
-    szkice = await integracje(request).mail.list_drafts(_limit(request))
-    return Wynik({"items": [_na_kontrakt_szkicu(d) for d in szkice]})
+@route("mail.draft_list")
+async def draft_list(request: Request, s: Services, device: Device) -> Result:
+    drafts = await integrations(request).mail.list_drafts(_limit(request))
+    return Result({"items": [_to_draft_contract(d) for d in drafts]})
 
 
-@trasa("calendar.list")
-async def lista_kalendarza(request: Request, s: Services, device: Device) -> Wynik:
-    elementy = await integracje(request).calendar.list(_czas(request, "from"), _czas(request, "to"), _limit(request, 100))
-    return Wynik({"items": elementy})
+@route("calendar.list")
+async def calendar_list(request: Request, s: Services, device: Device) -> Result:
+    elements = await integrations(request).calendar.list(_time(request, "from"), _time(request, "to"), _limit(request, 100))
+    return Result({"items": elements})
 
 
-@trasa("calendar.sync")
-async def odswiez_kalendarz(request: Request, s: Services, device: Device) -> Wynik:
-    wiersz = await s.queue.enqueue("calendar.sync", {}, title="Odświeżenie kalendarza", created_by=f"device:{device.id}", dedupe_key="calendar.sync")
-    return Wynik(opis_zadania(wiersz), 202, params={"jobId": int(wiersz["id"])})
+@route("calendar.sync")
+async def refresh_calendar(request: Request, s: Services, device: Device) -> Result:
+    line = await s.queue.enqueue("calendar.sync", {}, title="Odświeżenie kalendarza", created_by=f"device:{device.id}", dedupe_key="calendar.sync")
+    return Result(task_description(line), 202, params={"jobId": int(line["id"])})
 
 
-@trasa("calendar.propose")
-async def propozycja_terminu(request: Request, s: Services, device: Device) -> Wynik:
-    dane = parsuj(CalendarProposalIn, await cialo_json(request))
-    wynik = await integracje(request).calendar.propose(dane.subject, dane.durationMinutes, dane.windowStart, dane.windowEnd, dane.count)
-    return Wynik(wynik, params={"durationMinutes": dane.durationMinutes, "slots": len(wynik["slots"])})
+@route("calendar.propose")
+async def slot_proposal(request: Request, s: Services, device: Device) -> Result:
+    data = parse(CalendarProposalIn, await body_json(request))
+    result = await integrations(request).calendar.propose(data.subject, data.durationMinutes, data.windowStart, data.windowEnd, data.count)
+    return Result(result, params={"durationMinutes": data.durationMinutes, "slots": len(result["slots"])})
 
 
-@trasa("context.get")
-async def kontekst(request: Request, s: Services, device: Device) -> Wynik:
-    return Wynik(await integracje(request).context.snapshot())
+@route("context.get")
+async def context(request: Request, s: Services, device: Device) -> Result:
+    return Result(await integrations(request).context.snapshot())
 
 
-@trasa("phone.event")
-async def zdarzenia_telefonu(request: Request, s: Services, device: Device) -> Wynik:
+@route("phone.event")
+async def phone_events(request: Request, s: Services, device: Device) -> Result:
     if device.type != "android":
         raise ApiError("E_FORBIDDEN", "Zdarzenia telefonu może przesyłać tylko urządzenie z Androidem.")
-    dane = parsuj(PhoneEventsRequestIn, await cialo_json(request))
-    i = integracje(request)
-    wynik = await i.phone.ingest(
+    data = parse(PhoneEventsRequestIn, await body_json(request))
+    i = integrations(request)
+    result = await i.phone.ingest(
         device.id,
-        [{**z.model_dump(exclude_none=True), "occurredAt": z.occurredAt.isoformat() if z.occurredAt else None} for z in dane.events],
+        [{**z.model_dump(exclude_none=True), "occurredAt": z.occurredAt.isoformat() if z.occurredAt else None} for z in data.events],
     )  # fmt: skip
     if i.relay is not None:
-        await i.relay.oproznij()
-    return Wynik(wynik, 201 if wynik["accepted"] else 200, params={"accepted": wynik["accepted"], "duplicates": wynik["duplicates"]})
+        await i.relay.empty()
+    return Result(result, 201 if result["accepted"] else 200, params={"accepted": result["accepted"], "duplicates": result["duplicates"]})
 
 
-def trasy() -> list[Route]:
+def routes() -> list[Route]:
     return [
-        Route("/api/mail", lista_poczty, methods=["GET"]),
-        Route("/api/mail/refresh", odswiez_poczte, methods=["POST"]),
-        Route("/api/mail/drafts", lista_szkicow, methods=["GET"]),
-        Route("/api/mail/{id:int}/draft", szkic_odpowiedzi, methods=["POST"]),
-        Route("/api/calendar", lista_kalendarza, methods=["GET"]),
-        Route("/api/calendar/refresh", odswiez_kalendarz, methods=["POST"]),
-        Route("/api/calendar/proposal", propozycja_terminu, methods=["POST"]),
-        Route("/api/context", kontekst, methods=["GET"]),
-        Route("/api/phone/events", zdarzenia_telefonu, methods=["POST"]),
+        Route("/api/mail", mail_list, methods=["GET"]),
+        Route("/api/mail/refresh", refresh_mail, methods=["POST"]),
+        Route("/api/mail/drafts", draft_list, methods=["GET"]),
+        Route("/api/mail/{id:int}/draft", reply_draft, methods=["POST"]),
+        Route("/api/calendar", calendar_list, methods=["GET"]),
+        Route("/api/calendar/refresh", refresh_calendar, methods=["POST"]),
+        Route("/api/calendar/proposal", slot_proposal, methods=["POST"]),
+        Route("/api/context", context, methods=["GET"]),
+        Route("/api/phone/events", phone_events, methods=["POST"]),
     ]

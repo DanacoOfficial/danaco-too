@@ -6,30 +6,30 @@
  * odczyt) przez komunikat do stałego skryptu treści (chrome.tabs.sendMessage → src/content.ts). Działa na aktywnej karcie okna,
  * z którego pochodzi tura (oknoId), tak jak odczyt „zapytaj o stronę”.
  */
-import { aktywnaKarta } from './browser.ts';
-import type { KontekstStrony } from './context.ts';
-import type { AdapterPrzegladarki, PoleFormularza } from './executor.ts';
+import { activeTab } from './browser.ts';
+import type { PageContext } from './context.ts';
+import type { AdapterBrowser, FormField } from './executor.ts';
 
-async function idKarty(oknoId?: number): Promise<number> {
-  const karta = await aktywnaKarta(oknoId);
-  if (!karta || karta.id === undefined) throw new Error('Brak aktywnej karty do wykonania działania.');
-  return karta.id;
+async function tabId(windowId?: number): Promise<number> {
+  const tab = await activeTab(windowId);
+  if (!tab || tab.id === undefined) throw new Error('Brak aktywnej karty do wykonania działania.');
+  return tab.id;
 }
 
-async function doTresci<T>(oknoId: number | undefined, wiadomosc: Record<string, unknown>): Promise<T> {
-  const tabId = await idKarty(oknoId);
-  const odp = (await chrome.tabs.sendMessage(tabId, { too: 'device', ...wiadomosc })) as { ok: boolean; wynik?: T; blad?: string } | undefined;
-  if (!odp) throw new Error('Strona nie odpowiedziała (brak skryptu treści na tej karcie).');
-  if (!odp.ok) throw new Error(odp.blad ?? 'Działanie w stronie nie powiodło się.');
-  return odp.wynik as T;
+async function doContent<T>(windowId: number | undefined, message: Record<string, unknown>): Promise<T> {
+  const tabId = await tabId(windowId);
+  const reply = (await chrome.tabs.sendMessage(tabId, { too: 'device', ...message })) as { ok: boolean; result?: T; error?: string } | undefined;
+  if (!reply) throw new Error('Strona nie odpowiedziała (brak skryptu treści na tej karcie).');
+  if (!reply.ok) throw new Error(reply.error ?? 'Działanie w stronie nie powiodło się.');
+  return reply.result as T;
 }
 
-export function adapterAktywnejKarty(oknoId?: number): AdapterPrzegladarki {
+export function activeTabAdapter(windowId?: number): AdapterBrowser {
   return {
-    nawiguj: async (url) => { await chrome.tabs.update(await idKarty(oknoId), { url }); },
-    nowaKarta: async (url) => { const k = await chrome.tabs.create({ url }); return { tabId: k.id }; },
-    klik: (selector) => doTresci<boolean>(oknoId, { rodzaj: 'klik', selector }),
-    wypelnij: (pola: PoleFormularza[]) => doTresci<number>(oknoId, { rodzaj: 'wypelnij', pola }),
-    czytaj: () => doTresci<Partial<KontekstStrony>>(oknoId, { rodzaj: 'czytaj' }),
+    navigate: async (url) => { await chrome.tabs.update(await tabId(windowId), { url }); },
+    newTab: async (url) => { const k = await chrome.tabs.create({ url }); return { tabId: k.id }; },
+    click: (selector) => doContent<boolean>(windowId, { kind: 'klik', selector }),
+    fill: (fields: FormField[]) => doContent<number>(windowId, { kind: 'wypelnij', fields }),
+    read: () => doContent<Partial<PageContext>>(windowId, { kind: 'czytaj' }),
   };
 }

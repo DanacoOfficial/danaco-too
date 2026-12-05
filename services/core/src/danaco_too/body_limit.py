@@ -22,72 +22,72 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .errors import ApiError
 
-LIMIT_CIALA_B = 2_000_000
+LIMIT_BODY_B = 2_000_000
 
 
-class _PrzekroczonoLimit(Exception):
+class _LimitExceeded(Exception):
     """Wewnętrzny sygnał przerwania odczytu ciała (nie wychodzi poza middleware)."""
 
 
-def komunikat_limitu(limit_b: int) -> str:
+def limit_message(limit_b: int) -> str:
     return f"Ciało żądania jest zbyt duże (limit {limit_b / 1_000_000:g} MB)."
 
 
-def _dlugosc_z_naglowka(scope: Scope) -> int | None:
-    for nazwa, wartosc in scope.get("headers", []):
-        if nazwa == b"content-length":
+def _length_z_header(scope: Scope) -> int | None:
+    for name, value in scope.get("headers", []):
+        if name == b"content-length":
             try:
-                return int(wartosc)
+                return int(value)
             except ValueError:
                 return None
     return None
 
 
-async def _odrzuc(send: Send, limit_b: int) -> None:
-    blad = ApiError("E_BAD_REQUEST", komunikat_limitu(limit_b))
-    tresc = json.dumps({**blad.as_payload(), "status": "error"}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    naglowki = [
+async def _reject(send: Send, limit_b: int) -> None:
+    error = ApiError("E_BAD_REQUEST", limit_message(limit_b))
+    content = json.dumps({**error.as_payload(), "status": "error"}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    headers = [
         (b"content-type", b"application/json"),
-        (b"content-length", str(len(tresc)).encode("ascii")),
+        (b"content-length", str(len(content)).encode("ascii")),
         (b"connection", b"close"),  # reszta ciała nie zostanie przeczytana
     ]
-    await send({"type": "http.response.start", "status": blad.status, "headers": naglowki})
-    await send({"type": "http.response.body", "body": tresc})
+    await send({"type": "http.response.start", "status": error.status, "headers": headers})
+    await send({"type": "http.response.body", "body": content})
 
 
-class LimitCiala:
-    def __init__(self, app: ASGIApp, limit_b: int = LIMIT_CIALA_B, limity_sciezek: Mapping[str, int] | None = None) -> None:
+class LimitBody:
+    def __init__(self, app: ASGIApp, limit_b: int = LIMIT_BODY_B, path_limits: Mapping[str, int] | None = None) -> None:
         self.app = app
         self.limit_b = limit_b
-        self.limity_sciezek: Mapping[str, int] = limity_sciezek or {}
+        self.path_limits: Mapping[str, int] = path_limits or {}
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        limit = self.limity_sciezek.get(scope.get("path", ""), self.limit_b)
-        zadeklarowana = _dlugosc_z_naglowka(scope)
-        if zadeklarowana is not None and zadeklarowana > limit:
-            await _odrzuc(send, limit)
+        limit = self.path_limits.get(scope.get("path", ""), self.limit_b)
+        declared = _length_z_header(scope)
+        if declared is not None and declared > limit:
+            await _reject(send, limit)
             return
 
-        stan: MutableMapping[str, Any] = {"odczytano": 0, "odpowiedz_rozpoczeta": False}
+        state: MutableMapping[str, Any] = {"odczytano": 0, "odpowiedz_rozpoczeta": False}
 
-        async def odbierz() -> Message:
-            wiadomosc = await receive()
-            if wiadomosc["type"] == "http.request":
-                stan["odczytano"] += len(wiadomosc.get("body", b""))
-                if stan["odczytano"] > limit:
-                    raise _PrzekroczonoLimit
-            return wiadomosc
+        async def counting_receive() -> Message:
+            message = await receive()
+            if message["type"] == "http.request":
+                state["odczytano"] += len(message.get("body", b""))
+                if state["odczytano"] > limit:
+                    raise _LimitExceeded
+            return message
 
-        async def wyslij(wiadomosc: Message) -> None:
-            if wiadomosc["type"] == "http.response.start":
-                stan["odpowiedz_rozpoczeta"] = True
-            await send(wiadomosc)
+        async def tracking_send(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                state["odpowiedz_rozpoczeta"] = True
+            await send(message)
 
         try:
-            await self.app(scope, odbierz, wyslij)
-        except _PrzekroczonoLimit:
-            if not stan["odpowiedz_rozpoczeta"]:
-                await _odrzuc(send, limit)
+            await self.app(scope, counting_receive, tracking_send)
+        except _LimitExceeded:
+            if not state["odpowiedz_rozpoczeta"]:
+                await _reject(send, limit)

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-package pl.danaco.too.asystent
+package pl.danaco.too.assistant
 
 import android.app.PendingIntent
 import android.app.StatusBarManager
@@ -29,10 +29,10 @@ import pl.danaco.too.core.BubbleState
 import pl.danaco.too.core.CoreApiException
 import pl.danaco.too.core.Role
 import pl.danaco.too.notify.CoreNotifier
-import pl.danaco.too.tekst.Teksty
+import pl.danaco.too.text.Texts
 
 /** Rola domyślnego asystenta (ROLE_ASSISTANT): stan i droga do ustawień systemu. */
-object RolaAsystenta {
+object AssistantRole {
     fun jest(context: Context): Boolean {
         val rm = context.getSystemService(RoleManager::class.java) ?: return false
         return rm.isRoleAvailable(RoleManager.ROLE_ASSISTANT) && rm.isRoleHeld(RoleManager.ROLE_ASSISTANT)
@@ -42,34 +42,34 @@ object RolaAsystenta {
      * Rola asystenta nie jest „requestable” (system nie pokazuje okna prośby), więc prowadzimy do ekranu wyboru
      * domyślnego asystenta cyfrowego; zapasowo — do listy aplikacji domyślnych.
      */
-    fun intencje(): List<Intent> = listOf(
+    fun intents(): List<Intent> = listOf(
         Intent(Settings.ACTION_VOICE_INPUT_SETTINGS),
         Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
         Intent(Settings.ACTION_SETTINGS),
     ).map { it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
 
-    fun otworzUstawienia(context: Context) {
-        for (i in intencje()) if (runCatching { context.startActivity(i) }.isSuccess) return
+    fun openSettings(context: Context) {
+        for (i in intents()) if (runCatching { context.startActivity(i) }.isSuccess) return
     }
 }
 
 /** Optymalizacja baterii (Doze): stan i prośba o wyłączenie dla Too. */
-object Bateria {
-    fun bezOptymalizacji(context: Context): Boolean =
+object Battery {
+    fun withoutOptimization(context: Context): Boolean =
         context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
 
-    fun intencja(context: Context): Intent =
+    fun intent(context: Context): Intent =
         Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }
 
 /** Kafelek szybkich ustawień „Too”: jedno dotknięcie otwiera panel asystenta i nasłuch. */
-class TooKafelekService : TileService() {
+class TooTileService : TileService() {
     override fun onStartListening() {
         super.onStartListening()
         qsTile?.apply {
-            label = Teksty.t("kafelek.etykieta")
-            subtitle = Teksty.t("kafelek.opis")
+            label = Texts.t("kafelek.etykieta")
+            subtitle = Texts.t("kafelek.opis")
             state = Tile.STATE_INACTIVE
             updateTile()
         }
@@ -77,23 +77,23 @@ class TooKafelekService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        val intent = AsystentActivity.intencja(this, ZRODLO_KAFELEK)
+        val intent = AssistantActivity.intent(this, SOURCE_TILE)
         startActivityAndCollapse(PendingIntent.getActivity(this, 41, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
     }
 
     companion object {
-        const val ZRODLO_KAFELEK = "kafelek"
+        const val SOURCE_TILE = "kafelek"
 
         /** Prośba systemu o dodanie kafelka (Android 13+). */
-        fun popros(context: Context, wynik: (Boolean) -> Unit) {
-            val sbm = context.getSystemService(StatusBarManager::class.java) ?: return wynik(false)
+        fun ask(context: Context, result: (Boolean) -> Unit) {
+            val sbm = context.getSystemService(StatusBarManager::class.java) ?: return result(false)
             sbm.requestAddTileService(
-                ComponentName(context, TooKafelekService::class.java),
-                Teksty.t("kafelek.etykieta"),
+                ComponentName(context, TooTileService::class.java),
+                Texts.t("kafelek.etykieta"),
                 Icon.createWithResource(context, R.drawable.ic_mic),
                 context.mainExecutor,
-            ) { kod ->
-                wynik(kod == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED || kod == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED)
+            ) { code ->
+                result(code == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED || code == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED)
             }
         }
     }
@@ -103,22 +103,22 @@ class TooKafelekService : TileService() {
  * Odpowiedź wpisana w powiadomieniu „Odpowiedź Too” (RemoteInput): trafia do tej samej rozmowy; odpowiedź asystenta
  * przyjdzie kolejnym powiadomieniem. Powiadomienie pokazuje wysłany tekst jako historię odpowiedzi.
  */
-class OdpowiedzZPowiadomieniaReceiver : BroadcastReceiver() {
+class NotificationAnswerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ACTION_ODPOWIEDZ) return
-        val tekst = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KLUCZ_ODPOWIEDZI)?.toString()?.trim()
-        if (tekst.isNullOrEmpty()) return
-        val rozmowa = intent.getStringExtra(EXTRA_ROZMOWA).orEmpty()
-        val wynik = goAsync()
+        if (intent.action != ACTION_ANSWER) return
+        val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(ANSWER_KEY)?.toString()?.trim()
+        if (text.isNullOrEmpty()) return
+        val conversation = intent.getStringExtra(EXTRA_CONVERSATION).orEmpty()
+        val result = goAsync()
         val container = (context.applicationContext as TooApplication).container
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             try {
                 val ok = try {
                     // Limit czasu: odbiornik nie może trzymać goAsync w nieskończoność (ryzyko ANR/zabicia procesu).
-                    kotlinx.coroutines.withTimeout(OGRANICZENIE_MS) {
+                    kotlinx.coroutines.withTimeout(LIMIT_MS) {
                         container.session.start()
-                        if (rozmowa.isNotEmpty()) container.session.ensureConversation(rozmowa)
-                        container.session.send(tekst)
+                        if (conversation.isNotEmpty()) container.session.ensureConversation(conversation)
+                        container.session.send(text)
                         container.session.conversation.value.bubbles.lastOrNull { it.role == Role.User }?.state != BubbleState.Failed
                     }
                 } catch (_: CoreApiException) {
@@ -126,20 +126,20 @@ class OdpowiedzZPowiadomieniaReceiver : BroadcastReceiver() {
                 } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
                     false
                 }
-                runCatching { potwierdz(context, tekst, ok) }
+                runCatching { confirm(context, text, ok) }
             } finally {
                 // finish() zawsze — także po błędzie, limicie czasu czy anulowaniu.
-                wynik.finish()
+                result.finish()
             }
         }
     }
 
-    private fun potwierdz(context: Context, tekst: String, ok: Boolean) {
+    private fun confirm(context: Context, text: String, ok: Boolean) {
         val n = NotificationCompat.Builder(context, CoreNotifier.CHANNEL_ANSWERS)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(Teksty.t("asystent.tytul"))
-            .setContentText(if (ok) Teksty.t("powiadomienie.wyslano", "tekst" to tekst) else Teksty.t("powiadomienie.nieWyslano"))
-            .setRemoteInputHistory(if (ok) arrayOf<CharSequence>(tekst) else null)
+            .setContentTitle(Texts.t("asystent.tytul"))
+            .setContentText(if (ok) Texts.t("powiadomienie.wyslano", "tekst" to text) else Texts.t("powiadomienie.nieWyslano"))
+            .setRemoteInputHistory(if (ok) arrayOf<CharSequence>(text) else null)
             .setSilent(true)
             .setTimeoutAfter(if (ok) 8_000 else 0)
             .build()
@@ -147,9 +147,9 @@ class OdpowiedzZPowiadomieniaReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        const val ACTION_ODPOWIEDZ = "pl.danaco.too.action.ODPOWIEDZ"
-        const val KLUCZ_ODPOWIEDZI = "odpowiedz"
-        const val EXTRA_ROZMOWA = "rozmowa"
-        private const val OGRANICZENIE_MS = 9_000L
+        const val ACTION_ANSWER = "pl.danaco.too.action.ODPOWIEDZ"
+        const val ANSWER_KEY = "odpowiedz"
+        const val EXTRA_CONVERSATION = "rozmowa"
+        private const val LIMIT_MS = 9_000L
     }
 }

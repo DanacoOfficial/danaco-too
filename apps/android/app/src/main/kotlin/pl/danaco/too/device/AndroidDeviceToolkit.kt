@@ -44,11 +44,11 @@ class AndroidDeviceToolkit(
                 if (num.isBlank()) return@withContext ToolResult.fail("Brak numeru do wybrania.")
                 // Decyzja „Model wykonuje działania”: z CALL_PHONE dzwonimy wprost (ACTION_CALL); zanim użytkownik przyzna uprawnienie w
                 // runtime, degradacja do dialera z numerem (ACTION_DIAL).
-                val akcja = if (has(Manifest.permission.CALL_PHONE)) Intent.ACTION_CALL else Intent.ACTION_DIAL
+                val action = if (has(Manifest.permission.CALL_PHONE)) Intent.ACTION_CALL else Intent.ACTION_DIAL
                 runCatching {
-                    context.startActivity(Intent(akcja, Uri.parse("tel:$num")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    context.startActivity(Intent(action, Uri.parse("tel:$num")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }.fold(
-                    { ToolResult(ok = true, result = buildJsonObject { put("ok", true); put("dialer", akcja == Intent.ACTION_DIAL) }) },
+                    { ToolResult(ok = true, result = buildJsonObject { put("ok", true); put("dialer", action == Intent.ACTION_DIAL) }) },
                     { ToolResult.fail("Nie udało się zadzwonić: ${it.message}") },
                 )
             }
@@ -170,13 +170,13 @@ class AndroidDeviceToolkit(
     }
 
     override suspend fun notificationReply(key: String, text: String): ToolResult = withContext(Dispatchers.Main) {
-        val usluga = TooNotificationListenerService.biezaca()
-            ?: return@withContext if (TooNotificationListenerService.maDostep(context)) {
+        val service = TooNotificationListenerService.current()
+            ?: return@withContext if (TooNotificationListenerService.maAccess(context)) {
                 ToolResult.fail("Usługa powiadomień jeszcze nie połączona — spróbuj ponownie za chwilę.")
             } else {
                 ToolResult.fail("Brak dostępu do powiadomień — włącz go w ustawieniach systemu.")
             }
-        if (usluga.odpowiedz(key, text)) ok() else ToolResult.fail("Powiadomienie bez pola odpowiedzi albo już zniknęło.")
+        if (service.answer(key, text)) ok() else ToolResult.fail("Powiadomienie bez pola odpowiedzi albo już zniknęło.")
     }
 
     override suspend fun contact(action: String, args: ToolArgs): ToolResult = withContext(Dispatchers.Main) {

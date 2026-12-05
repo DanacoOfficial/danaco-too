@@ -3,44 +3,44 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Parser strumienia Server-Sent Events (pole id, event, data; komentarze po „:” pomijane).
 
-export interface ZdarzenieSse {
+export interface SseEvent {
   id?: string;
-  zdarzenie: string;
-  dane: string;
+  eventValue: string;
+  data: string;
 }
 
 export class ParserSse {
-  private bufor = '';
+  private buffer = '';
   private id: string | undefined;
-  private zdarzenie = 'message';
-  private dane: string[] = [];
+  private eventValue = 'message';
+  private data: string[] = [];
 
   /** Dokłada fragment tekstu i zwraca kompletne zdarzenia. */
-  wczytaj(fragment: string): ZdarzenieSse[] {
-    this.bufor += fragment;
-    const wynik: ZdarzenieSse[] = [];
-    let indeks: number;
-    while ((indeks = this.bufor.search(/\r\n|\n|\r/)) >= 0) {
-      const dopasowanie = /^(\r\n|\n|\r)/.exec(this.bufor.slice(indeks))!;
-      const wiersz = this.bufor.slice(0, indeks);
-      this.bufor = this.bufor.slice(indeks + dopasowanie[0].length);
-      if (wiersz === '') {
-        if (this.dane.length > 0) {
-          wynik.push({ id: this.id, zdarzenie: this.zdarzenie, dane: this.dane.join('\n') });
+  load(fragment: string): SseEvent[] {
+    this.buffer += fragment;
+    const result: SseEvent[] = [];
+    let index: number;
+    while ((index = this.buffer.search(/\r\n|\n|\r/)) >= 0) {
+      const match = /^(\r\n|\n|\r)/.exec(this.buffer.slice(index))!;
+      const line = this.buffer.slice(0, index);
+      this.buffer = this.buffer.slice(index + match[0].length);
+      if (line === '') {
+        if (this.data.length > 0) {
+          result.push({ id: this.id, eventValue: this.eventValue, data: this.data.join('\n') });
         }
-        this.zdarzenie = 'message';
-        this.dane = [];
+        this.eventValue = 'message';
+        this.data = [];
         continue;
       }
-      if (wiersz.startsWith(':')) continue;
-      const dwukropek = wiersz.indexOf(':');
-      const pole = dwukropek < 0 ? wiersz : wiersz.slice(0, dwukropek);
-      let wartosc = dwukropek < 0 ? '' : wiersz.slice(dwukropek + 1);
-      if (wartosc.startsWith(' ')) wartosc = wartosc.slice(1);
-      if (pole === 'id') this.id = wartosc;
-      else if (pole === 'event') this.zdarzenie = wartosc;
-      else if (pole === 'data') this.dane.push(wartosc);
+      if (line.startsWith(':')) continue;
+      const colon = line.indexOf(':');
+      const field = colon < 0 ? line : line.slice(0, colon);
+      let value = colon < 0 ? '' : line.slice(colon + 1);
+      if (value.startsWith(' ')) value = value.slice(1);
+      if (field === 'id') this.id = value;
+      else if (field === 'event') this.eventValue = value;
+      else if (field === 'data') this.data.push(value);
     }
-    return wynik;
+    return result;
   }
 }

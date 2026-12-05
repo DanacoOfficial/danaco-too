@@ -17,54 +17,54 @@ from pathlib import Path
 
 import asyncpg
 
-from .config import Config, wczytaj_konfiguracje
+from .config import Config, load_config
 from .errors import ApiError
 
-BLOKADA_MIGRACJI = 7_300_001
-WZORZEC_PLIKU = re.compile(r"^(\d{3})_[a-z0-9_]+\.sql$")
+MIGRATION_LOCK = 7_300_001
+FILE_PATTERN = re.compile(r"^(\d{3})_[a-z0-9_]+\.sql$")
 
 
-class BladMigracji(RuntimeError):
+class MigrationError(RuntimeError):
     """Migracja nie może być zastosowana (np. zmieniona po zastosowaniu)."""
 
 
-def lista_migracji(katalog: str | Path) -> list[Path]:
-    sciezka = Path(katalog)
-    if not sciezka.is_dir():
-        raise BladMigracji(f"Brak katalogu migracji: {katalog}")
-    pliki = sorted(p for p in sciezka.iterdir() if WZORZEC_PLIKU.match(p.name))
-    numery = [p.name[:3] for p in pliki]
-    if len(numery) != len(set(numery)):
-        raise BladMigracji("Powtórzony numer migracji")
-    return pliki
+def migration_list(directory: str | Path) -> list[Path]:
+    path = Path(directory)
+    if not path.is_dir():
+        raise MigrationError(f"Brak katalogu migracji: {directory}")
+    files = sorted(p for p in path.iterdir() if FILE_PATTERN.match(p.name))
+    numbers = [p.name[:3] for p in files]
+    if len(numbers) != len(set(numbers)):
+        raise MigrationError("Powtórzony numer migracji")
+    return files
 
 
-def wersja(plik: Path) -> str:
-    return plik.name[: -len(".sql")]
+def version(file: Path) -> str:
+    return file.name[: -len(".sql")]
 
 
-def sql_po_podstawieniu(tresc: str, konfiguracja: Config) -> str:
-    return tresc.replace("{{VECTOR_DIM}}", str(int(konfiguracja.vector_dim))).replace(
-        "{{DEFAULT_AUTONOMY}}", str(int(konfiguracja.default_autonomy))
+def sql_after_substitution(content: str, configuration: Config) -> str:
+    return content.replace("{{VECTOR_DIM}}", str(int(configuration.vector_dim))).replace(
+        "{{DEFAULT_AUTONOMY}}", str(int(configuration.default_autonomy))
     )
 
 
-def suma_kontrolna(tresc: str) -> str:
-    return hashlib.sha256(tresc.encode("utf-8")).hexdigest()
+def checksum(content: str) -> str:
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()
 
 
-async def _przygotuj_ewidencje(polaczenie: asyncpg.Connection) -> None:
-    await polaczenie.execute(
+async def _prepare_registry(connection: asyncpg.Connection) -> None:
+    await connection.execute(
         "CREATE TABLE IF NOT EXISTS schema_migrations ("
         " version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());"
         "ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS checksum text"
     )
 
 
-async def zastosowane(polaczenie: asyncpg.Connection) -> dict[str, str | None]:
-    await _przygotuj_ewidencje(polaczenie)
-    wiersze = await polaczenie.fetch("SELECT version, checksum FROM schema_migrations ORDER BY version")
-    return {w["version"]: w["checksum"] for w in wiersze}
+async def applied(connection: asyncpg.Connection) -> dict[str, str | None]:
+    await _prepare_registry(connection)
+    lines = await connection.fetch("SELECT version, checksum FROM schema_migrations ORDER BY version")
+    return {w["version"]: w["checksum"] for w in lines}
 
 
 def version_number(version: str) -> int | None:
@@ -84,111 +84,111 @@ async def reconcile_versions(connection: asyncpg.Connection, config: Config) -> 
     Wpis jest przepisywany, gdy plik ma ten sam numer co wersja z ewidencji, tej wersji nie odpowiada żaden plik,
     a suma kontrolna wpisu jest pusta albo zgodna z treścią pliku. Zwraca pary (dawna wersja, nowa wersja).
     """
-    registry = await zastosowane(connection)
-    files = {wersja(p): p for p in lista_migracji(config.migrations_dir)}
+    registry = await applied(connection)
+    files = {version(p): p for p in migration_list(config.migrations_dir)}
     renamed: list[tuple[str, str]] = []
-    for version, path in files.items():
-        if version in registry:
+    for name, path in files.items():
+        if name in registry:
             continue
-        legacy = _legacy_versions(registry, files, version)
+        legacy = _legacy_versions(registry, files, name)
         if not legacy:
             continue
         if len(legacy) > 1:
-            raise BladMigracji(f"Ewidencja zawiera kilka wersji o numerze {version_number(version)}: {', '.join(legacy)}")
-        checksum = suma_kontrolna(path.read_text(encoding="utf-8"))
-        if registry[legacy[0]] not in (None, checksum):
-            raise BladMigracji(f"Migracja {legacy[0]} ma inną treść niż plik {version} (inna suma kontrolna)")
+            raise MigrationError(f"Ewidencja zawiera kilka wersji o numerze {version_number(name)}: {', '.join(legacy)}")
+        digest = checksum(path.read_text(encoding="utf-8"))
+        if registry[legacy[0]] not in (None, digest):
+            raise MigrationError(f"Migracja {legacy[0]} ma inną treść niż plik {name} (inna suma kontrolna)")
         await connection.execute(
-            "UPDATE schema_migrations SET version = $1, checksum = $2 WHERE version = $3", version, checksum, legacy[0]
+            "UPDATE schema_migrations SET version = $1, checksum = $2 WHERE version = $3", name, digest, legacy[0]
         )
-        renamed.append((legacy[0], version))
+        renamed.append((legacy[0], name))
     return renamed
 
 
-async def migruj_w_gore(polaczenie: asyncpg.Connection, konfiguracja: Config) -> list[str]:
+async def migrate_up(connection: asyncpg.Connection, configuration: Config) -> list[str]:
     """Stosuje brakujące migracje po kolei; zwraca listę nowo zastosowanych wersji."""
-    nowe: list[str] = []
-    await polaczenie.execute("SELECT pg_advisory_lock($1)", BLOKADA_MIGRACJI)
+    fresh: list[str] = []
+    await connection.execute("SELECT pg_advisory_lock($1)", MIGRATION_LOCK)
     try:
-        for legacy, current in await reconcile_versions(polaczenie, konfiguracja):
+        for legacy, current in await reconcile_versions(connection, configuration):
             print(f"ewidencja: {legacy} → {current}")
-        ewidencja = await zastosowane(polaczenie)
-        for plik in lista_migracji(konfiguracja.migrations_dir):
-            tresc = plik.read_text(encoding="utf-8")
-            suma = suma_kontrolna(tresc)
-            ver = wersja(plik)
-            if ver in ewidencja:
-                if ewidencja[ver] not in (None, suma):
-                    raise BladMigracji(f"Migracja {ver} została zmieniona po zastosowaniu (inna suma kontrolna)")
+        registry = await applied(connection)
+        for file in migration_list(configuration.migrations_dir):
+            content = file.read_text(encoding="utf-8")
+            total = checksum(content)
+            ver = version(file)
+            if ver in registry:
+                if registry[ver] not in (None, total):
+                    raise MigrationError(f"Migracja {ver} została zmieniona po zastosowaniu (inna suma kontrolna)")
                 continue
-            async with polaczenie.transaction():
-                await polaczenie.execute(sql_po_podstawieniu(tresc, konfiguracja))
-                await polaczenie.execute(
+            async with connection.transaction():
+                await connection.execute(sql_after_substitution(content, configuration))
+                await connection.execute(
                     "INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)"
                     " ON CONFLICT (version) DO UPDATE SET checksum = EXCLUDED.checksum",
                     ver,
-                    suma,
+                    total,
                 )
-            nowe.append(ver)
+            fresh.append(ver)
     finally:
-        await polaczenie.execute("SELECT pg_advisory_unlock($1)", BLOKADA_MIGRACJI)
-    return nowe
+        await connection.execute("SELECT pg_advisory_unlock($1)", MIGRATION_LOCK)
+    return fresh
 
 
-async def cofnij_ostatnia(polaczenie: asyncpg.Connection, konfiguracja: Config) -> str | None:
+async def revert_last(connection: asyncpg.Connection, configuration: Config) -> str | None:
     """Wykonuje plik .down.sql ostatniej zastosowanej migracji i usuwa ją z ewidencji."""
-    await reconcile_versions(polaczenie, konfiguracja)
-    ewidencja = await zastosowane(polaczenie)
-    if not ewidencja:
+    await reconcile_versions(connection, configuration)
+    registry = await applied(connection)
+    if not registry:
         return None
-    ostatnia = max(ewidencja)
-    plik = Path(konfiguracja.migrations_dir) / f"{ostatnia}.down.sql"
-    if not plik.is_file():
-        raise BladMigracji(f"Brak pliku powrotu dla migracji {ostatnia}")
-    async with polaczenie.transaction():
-        await polaczenie.execute(sql_po_podstawieniu(plik.read_text(encoding="utf-8"), konfiguracja))
-        await polaczenie.execute("DELETE FROM schema_migrations WHERE version = $1", ostatnia)
-    return ostatnia
+    last = max(registry)
+    file = Path(configuration.migrations_dir) / f"{last}.down.sql"
+    if not file.is_file():
+        raise MigrationError(f"Brak pliku powrotu dla migracji {last}")
+    async with connection.transaction():
+        await connection.execute(sql_after_substitution(file.read_text(encoding="utf-8"), configuration))
+        await connection.execute("DELETE FROM schema_migrations WHERE version = $1", last)
+    return last
 
 
-async def _polacz(konfiguracja: Config) -> asyncpg.Connection:
-    argumenty = konfiguracja.pg_polaczenie()
-    if not argumenty:
+async def _connect(configuration: Config) -> asyncpg.Connection:
+    args = configuration.pg_connection()
+    if not args:
         raise ApiError("E_DATABASE_UNAVAILABLE", "Baza danych nie jest skonfigurowana (pg_host albo pg_dsn).")
-    return await asyncpg.connect(**argumenty)
+    return await asyncpg.connect(**args)
 
 
-async def uruchom(polecenie: str, konfiguracja: Config) -> int:
-    polaczenie = await _polacz(konfiguracja)
+async def run(command: str, configuration: Config) -> int:
+    connection = await _connect(configuration)
     try:
-        if polecenie == "up":
-            nowe = await migruj_w_gore(polaczenie, konfiguracja)
-            print(f"zastosowano migracji: {len(nowe)}" + (f" ({', '.join(nowe)})" if nowe else ""))
-        elif polecenie == "status":
-            registry = await zastosowane(polaczenie)
-            files = {wersja(p): p for p in lista_migracji(konfiguracja.migrations_dir)}
-            for version in files:
-                legacy = [] if version in registry else _legacy_versions(registry, files, version)
-                state = "zastosowana" if version in registry or legacy else "oczekuje  "
-                print(f"{state}  {version}" + (f" (w ewidencji jako {legacy[0]})" if legacy else ""))
-        elif polecenie == "down":
-            cofnieta = await cofnij_ostatnia(polaczenie, konfiguracja)
-            print(f"cofnięto: {cofnieta}" if cofnieta else "brak zastosowanych migracji")
+        if command == "up":
+            fresh = await migrate_up(connection, configuration)
+            print(f"zastosowano migracji: {len(fresh)}" + (f" ({', '.join(fresh)})" if fresh else ""))
+        elif command == "status":
+            registry = await applied(connection)
+            files = {version(p): p for p in migration_list(configuration.migrations_dir)}
+            for name in files:
+                legacy = [] if name in registry else _legacy_versions(registry, files, name)
+                state = "zastosowana" if name in registry or legacy else "oczekuje  "
+                print(f"{state}  {name}" + (f" (w ewidencji jako {legacy[0]})" if legacy else ""))
+        elif command == "down":
+            undone = await revert_last(connection, configuration)
+            print(f"cofnięto: {undone}" if undone else "brak zastosowanych migracji")
         else:
             print("Użycie: python -m danaco_too.migrate up|status|down", file=sys.stderr)
             return 2
     finally:
-        await polaczenie.close()
+        await connection.close()
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
-    argumenty = sys.argv[1:] if argv is None else argv
-    polecenie = argumenty[0] if argumenty else "up"
+    args = sys.argv[1:] if argv is None else argv
+    command = args[0] if args else "up"
     try:
-        return asyncio.run(uruchom(polecenie, wczytaj_konfiguracje()))
-    except (BladMigracji, ApiError) as blad:
-        print(f"migrate: {blad}", file=sys.stderr)
+        return asyncio.run(run(command, load_config()))
+    except (MigrationError, ApiError) as error:
+        print(f"migrate: {error}", file=sys.stderr)
         return 1
 
 

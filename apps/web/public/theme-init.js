@@ -3,10 +3,10 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 /* Ustawia motyw i rozmiar tekstu przed pierwszym malowaniem (bez błysku jasnego tła). Domyślnie ciemny. */
 (function () {
-  var wybor = null;
-  try { wybor = localStorage.getItem('too-motyw'); } catch (e) { /* brak magazynu */ }
-  var motyw = 'dark';
-  if (wybor === 'light') motyw = 'light';
-  else if (wybor === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) motyw = 'light';
-  document.documentElement.setAttribute('data-theme', motyw);
+  var choice = null;
+  try { choice = localStorage.getItem('too-motyw'); } catch (e) { /* brak magazynu */ }
+  var theme = 'dark';
+  if (choice === 'light') theme = 'light';
+  else if (choice === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) theme = 'light';
+  document.documentElement.setAttribute('data-theme', theme);
 })();

@@ -10,520 +10,520 @@ import unittest
 import uuid
 
 from danaco_too import auth
-from helpers import Srodowisko, Urzadzenie, wymagaj_bazy
-from known_issues import znany_blad
+from helpers import Device, Environment, require_db
+from known_issues import known_issue
 from starlette.websockets import WebSocketDisconnect
 
-LIMIT_ZAMKNIECIA_WS_S = 5.0
+WS_CLOSE_LIMIT_S = 5.0
 
 
-def _kody_ok(odpowiedz) -> bool:
-    return odpowiedz.status_code in (401, 403)
+def _codes_ok(answer) -> bool:
+    return answer.status_code in (401, 403)
 
 
-@wymagaj_bazy
-class TestSec03OdwolanieUrzadzenia(unittest.TestCase):
+@require_db
+class TestSec03RevocationDevices(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.s = Srodowisko().start()
+        cls.s = Environment().start()
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls.s.stop()
 
-    def test_odwolanie_zamyka_ws_w_5_s_i_odcina_dostep(self) -> None:
-        panel, telefon = self.s.urzadzenie("windows"), self.s.urzadzenie("android")
-        stary_klucz = telefon.klucz
-        with telefon.otworz_ws() as (ws, _):
+    def test_revocation_closes_ws_within_5_s_and_cuts_access(self) -> None:
+        panel, phone = self.s.device("windows"), self.s.device("android")
+        old_key = phone.key
+        with phone.open_ws() as (ws, _):
             start = time.monotonic()
-            self.assertEqual(panel.post(f"/api/devices/{telefon.id}/revoke").status_code, 200)
-            with self.assertRaises(WebSocketDisconnect) as kontekst:
+            self.assertEqual(panel.post(f"/api/devices/{phone.id}/revoke").status_code, 200)
+            with self.assertRaises(WebSocketDisconnect) as context:
                 for _ in range(50):
                     ws.receive_json()
-            czas_s = time.monotonic() - start
-            self.assertEqual(kontekst.exception.code, 4403)
-            self.assertLessEqual(czas_s, LIMIT_ZAMKNIECIA_WS_S, f"zamknięcie WS po {czas_s:.2f} s")
-        self.assertEqual(kontekst.exception.code, 4403)
-        self.assertLessEqual(czas_s, LIMIT_ZAMKNIECIA_WS_S, f"zamknięcie WS po {czas_s:.2f} s")
+            time_s = time.monotonic() - start
+            self.assertEqual(context.exception.code, 4403)
+            self.assertLessEqual(time_s, WS_CLOSE_LIMIT_S, f"zamknięcie WS po {time_s:.2f} s")
+        self.assertEqual(context.exception.code, 4403)
+        self.assertLessEqual(time_s, WS_CLOSE_LIMIT_S, f"zamknięcie WS po {time_s:.2f} s")
         # kolejne żądania: 403 E_DEVICE_REVOKED, także na trasach tylko do odczytu i na SSE
-        for sciezka in ("/api/devices", "/api/status", "/api/conversations", "/api/events?mode=read"):
-            with self.subTest(sciezka=sciezka):
-                odpowiedz = telefon.get(sciezka)
-                self.assertEqual((odpowiedz.status_code, odpowiedz.json()["code"]), (403, "E_DEVICE_REVOKED"))
+        for path in ("/api/devices", "/api/status", "/api/conversations", "/api/events?mode=read"):
+            with self.subTest(path=path):
+                answer = phone.get(path)
+                self.assertEqual((answer.status_code, answer.json()["code"]), (403, "E_DEVICE_REVOKED"))
         # klucz nieważny: nowe połączenie WS jest odrzucone, a poprawny podpis starym kluczem nic nie daje
-        with self.assertRaises(WebSocketDisconnect), self.s.klient.websocket_connect("/ws") as ws:
-            wyzwanie = ws.receive_json()
-            ws.send_json(telefon.odpowiedz_na_wyzwanie(wyzwanie))
+        with self.assertRaises(WebSocketDisconnect), self.s.client.websocket_connect("/ws") as ws:
+            challenge = ws.receive_json()
+            ws.send_json(phone.answer_challenge(challenge))
             for _ in range(5):
                 ws.receive_json()
         # odwołanego urządzenia nie da się „odwołać odwołania”: ponowna rejestracja tym samym kluczem wymaga nowego kodu,
         # a stary identyfikator pozostaje odwołany (nowe urządzenie dostaje nowy deviceId)
-        bez_kodu = Urzadzenie(self.s, "android", "ten-sam-klucz")
-        bez_kodu.klucz = stary_klucz
-        self.assertEqual(bez_kodu.zarejestruj("ZLYKOD0000").status_code, 403)
-        self.assertEqual(telefon.get("/api/status").json()["code"], "E_DEVICE_REVOKED")
+        without_code = Device(self.s, "android", "ten-sam-klucz")
+        without_code.key = old_key
+        self.assertEqual(without_code.register("ZLYKOD0000").status_code, 403)
+        self.assertEqual(phone.get("/api/status").json()["code"], "E_DEVICE_REVOKED")
 
-    def test_odwolane_urzadzenie_nie_wystawi_kodu_ani_nie_zatwierdzi_zadan(self) -> None:
-        panel, telefon = self.s.urzadzenie("windows"), self.s.urzadzenie("android")
-        zadanie = panel.post("/api/queue", {"kind": "test.zadanie", "requiresApproval": True}).json()["id"]
-        self.assertEqual(panel.post(f"/api/devices/{telefon.id}/revoke").status_code, 200)
-        for metoda, sciezka in (("POST", "/api/devices/pairing"), ("POST", f"/api/queue/{zadanie}/approve"),
+    def test_revoked_device_does_not_issue_code_or_approve_tasks(self) -> None:
+        panel, phone = self.s.device("windows"), self.s.device("android")
+        task = panel.post("/api/queue", {"kind": "test.zadanie", "requiresApproval": True}).json()["id"]
+        self.assertEqual(panel.post(f"/api/devices/{phone.id}/revoke").status_code, 200)
+        for method, path in (("POST", "/api/devices/pairing"), ("POST", f"/api/queue/{task}/approve"),
                                 ("POST", "/api/conversations")):  # fmt: skip
-            with self.subTest(sciezka=sciezka):
-                self.assertEqual(telefon.zadanie(metoda, sciezka, {}).status_code, 403)
-        self.assertEqual(self.s.baza.sql("SELECT state FROM jobs WHERE id = $1", zadanie, jeden=True)["state"], "pending_approval")
+            with self.subTest(path=path):
+                self.assertEqual(phone.task(method, path, {}).status_code, 403)
+        self.assertEqual(self.s.base.sql("SELECT state FROM jobs WHERE id = $1", task, one=True)["state"], "pending_approval")
 
-    def test_odwolanie_jest_idempotentne_i_audytowane(self) -> None:
-        panel, telefon = self.s.urzadzenie("windows"), self.s.urzadzenie("android")
-        pierwsze = panel.post(f"/api/devices/{telefon.id}/revoke")
-        drugie = panel.post(f"/api/devices/{telefon.id}/revoke")
-        self.assertEqual((pierwsze.status_code, drugie.status_code), (200, 200))
-        self.assertEqual(pierwsze.json()["revokedAt"], drugie.json()["revokedAt"], "ponowne odwołanie zmienia znacznik czasu")
-        wpisy = self.s.baza.sql("SELECT count(*) FROM audit_log WHERE action = 'device.revoke' AND level = 'change'", wartosc=True)
-        self.assertGreaterEqual(wpisy, 2)
-        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM audit_log WHERE action = 'device.revoke' AND level = 'critical'", wartosc=True), 0)
+    def test_revocation_is_idempotent_and_audited(self) -> None:
+        panel, phone = self.s.device("windows"), self.s.device("android")
+        first = panel.post(f"/api/devices/{phone.id}/revoke")
+        second = panel.post(f"/api/devices/{phone.id}/revoke")
+        self.assertEqual((first.status_code, second.status_code), (200, 200))
+        self.assertEqual(first.json()["revokedAt"], second.json()["revokedAt"], "ponowne odwołanie zmienia znacznik czasu")
+        entries = self.s.base.sql("SELECT count(*) FROM audit_log WHERE action = 'device.revoke' AND level = 'change'", value=True)
+        self.assertGreaterEqual(entries, 2)
+        self.assertEqual(self.s.base.sql("SELECT count(*) FROM audit_log WHERE action = 'device.revoke' AND level = 'critical'", value=True), 0)
 
-    def test_odwolanie_anuluje_zadania_queued_i_zatwierdzone_przez_odwolane_urzadzenie(self) -> None:
-        panel, telefon = self.s.urzadzenie("windows"), self.s.urzadzenie("android")
-        zaplanowane = telefon.post("/api/queue", {"kind": "test.zadanie", "delaySeconds": 3600}).json()
-        self.assertEqual(zaplanowane["state"], "queued")
-        oczekujace = telefon.post("/api/queue", {"kind": "test.zadanie", "requiresApproval": True}).json()["id"]
-        cudze = panel.post("/api/queue", {"kind": "test.zadanie", "requiresApproval": True, "delaySeconds": 3600}).json()["id"]
-        zatwierdzone_przez_telefon = telefon.post(f"/api/queue/{cudze}/approve")
-        self.assertEqual(zatwierdzone_przez_telefon.json()["state"], "queued")
-        wlasne_panelu = panel.post("/api/queue", {"kind": "test.zadanie", "delaySeconds": 3600}).json()["id"]
-        self.assertEqual(panel.post(f"/api/devices/{telefon.id}/revoke").status_code, 200)
-        stany = {w["id"]: w["state"] for w in self.s.baza.sql("SELECT id, state FROM jobs")}
-        for numer in (zaplanowane["id"], oczekujace, cudze):
-            self.assertEqual(stany[numer], "rejected", numer)
-        self.assertEqual(stany[wlasne_panelu], "queued", "zadanie innego urządzenia nie może zostać anulowane")
-        anulowane = self.s.baza.sql("SELECT decided_by, finished_at FROM jobs WHERE id = $1", zaplanowane["id"], jeden=True)
-        self.assertIsNotNone(anulowane["finished_at"])
-        self.assertTrue(anulowane["decided_by"].startswith("device:"))
+    def test_revocation_cancels_queued_tasks_and_those_approved_by_revoked_device(self) -> None:
+        panel, phone = self.s.device("windows"), self.s.device("android")
+        scheduled = phone.post("/api/queue", {"kind": "test.zadanie", "delaySeconds": 3600}).json()
+        self.assertEqual(scheduled["state"], "queued")
+        pending = phone.post("/api/queue", {"kind": "test.zadanie", "requiresApproval": True}).json()["id"]
+        foreign = panel.post("/api/queue", {"kind": "test.zadanie", "requiresApproval": True, "delaySeconds": 3600}).json()["id"]
+        approved_by_phone = phone.post(f"/api/queue/{foreign}/approve")
+        self.assertEqual(approved_by_phone.json()["state"], "queued")
+        panel_own = panel.post("/api/queue", {"kind": "test.zadanie", "delaySeconds": 3600}).json()["id"]
+        self.assertEqual(panel.post(f"/api/devices/{phone.id}/revoke").status_code, 200)
+        states = {w["id"]: w["state"] for w in self.s.base.sql("SELECT id, state FROM jobs")}
+        for number in (scheduled["id"], pending, foreign):
+            self.assertEqual(states[number], "rejected", number)
+        self.assertEqual(states[panel_own], "queued", "zadanie innego urządzenia nie może zostać anulowane")
+        cancelled = self.s.base.sql("SELECT decided_by, finished_at FROM jobs WHERE id = $1", scheduled["id"], one=True)
+        self.assertIsNotNone(cancelled["finished_at"])
+        self.assertTrue(cancelled["decided_by"].startswith("device:"))
 
-    def test_odwolanie_anuluje_otwarte_szkice_poczty_powiazane_z_zadaniami(self) -> None:
-        panel, telefon = self.s.urzadzenie("windows"), self.s.urzadzenie("android")
-        wiadomosc = self.s.baza.sql(
+    def test_revocation_cancels_open_mail_drafts_linked_to_tasks(self) -> None:
+        panel, phone = self.s.device("windows"), self.s.device("android")
+        message = self.s.base.sql(
             "INSERT INTO mail_messages (account, jmap_id, received_at, label, category, confidence)"
-            " VALUES ('test', 'jmap-1', now(), 'info', 'info', 0.9) RETURNING id", jeden=True,
+            " VALUES ('test', 'jmap-1', now(), 'info', 'info', 0.9) RETURNING id", one=True,
         )["id"]  # fmt: skip
-        zadanie = self.s.baza.sql(
+        task = self.s.base.sql(
             "INSERT INTO jobs (kind, state, created_by, run_at) VALUES ('mail.send', 'queued', $1, now() + interval '1 hour') RETURNING id",
-            f"device:{telefon.id}", jeden=True,
+            f"device:{phone.id}", one=True,
         )["id"]  # fmt: skip
-        szkic = self.s.baza.sql(
+        draft = self.s.base.sql(
             "INSERT INTO mail_drafts (message_id, account, to_addr, subject, body, category, level, state, job_id)"
             " VALUES ($1, 'test', 'a@example.org', 'Re: x', 'treść', 'info', 2, 'scheduled', $2) RETURNING id",
-            wiadomosc, zadanie, jeden=True,
+            message, task, one=True,
         )["id"]  # fmt: skip
-        self.assertEqual(panel.post(f"/api/devices/{telefon.id}/revoke").status_code, 200)
-        self.assertEqual(self.s.baza.sql("SELECT state FROM jobs WHERE id = $1", zadanie, jeden=True)["state"], "rejected")
-        self.assertEqual(self.s.baza.sql("SELECT state FROM mail_drafts WHERE id = $1", szkic, jeden=True)["state"], "cancelled")
+        self.assertEqual(panel.post(f"/api/devices/{phone.id}/revoke").status_code, 200)
+        self.assertEqual(self.s.base.sql("SELECT state FROM jobs WHERE id = $1", task, one=True)["state"], "rejected")
+        self.assertEqual(self.s.base.sql("SELECT state FROM mail_drafts WHERE id = $1", draft, one=True)["state"], "cancelled")
 
 
-@wymagaj_bazy
-class TestSec01ZadaniaSystemoweNieZPoziomuApi(unittest.TestCase):
+@require_db
+class TestSystemTasksNotFromApiLevel(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.s = Srodowisko().start()
-        cls.u = cls.s.urzadzenie("windows")
+        cls.s = Environment().start()
+        cls.u = cls.s.device("windows")
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls.s.stop()
 
-    def test_rodzaje_systemowe_sa_odrzucone_z_audytem_a_odswiezenia_dozwolone(self) -> None:
-        przed = self.s.baza.sql("SELECT count(*) FROM jobs", wartosc=True)
-        zastrzezone = ("exec.server", "exec.computer", "mail.send", "calendar.propose", "sms.send", "phone.dial",
+    def test_system_kinds_are_rejected_with_audit_and_refreshes_allowed(self) -> None:
+        before = self.s.base.sql("SELECT count(*) FROM jobs", value=True)
+        reserved = ("exec.server", "exec.computer", "mail.send", "calendar.propose", "sms.send", "phone.dial",
                        "integrations.cleanup", "memory.review", "retention.run", "agents.start", "credential.check",
                        " EXEC.server")  # fmt: skip
-        for rodzaj in zastrzezone:
-            with self.subTest(rodzaj=rodzaj):
-                odpowiedz = self.u.post("/api/queue", {"kind": rodzaj, "payload": {"server": "x", "command": ["id"]}})
-                self.assertEqual((odpowiedz.status_code, odpowiedz.json()["code"]), (403, "E_FORBIDDEN"), odpowiedz.text)
-        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM jobs", wartosc=True), przed, "odrzucone zadanie trafiło do kolejki")
-        wpis = self.s.baza.sql(
+        for kind in reserved:
+            with self.subTest(kind=kind):
+                answer = self.u.post("/api/queue", {"kind": kind, "payload": {"server": "x", "command": ["id"]}})
+                self.assertEqual((answer.status_code, answer.json()["code"]), (403, "E_FORBIDDEN"), answer.text)
+        self.assertEqual(self.s.base.sql("SELECT count(*) FROM jobs", value=True), before, "odrzucone zadanie trafiło do kolejki")
+        entry = self.s.base.sql(
             "SELECT result, params_redacted FROM audit_log WHERE action = 'queue.enqueue' AND result = 'error:E_FORBIDDEN' ORDER BY id DESC LIMIT 1",
-            jeden=True,
+            one=True,
         )  # fmt: skip
-        self.assertEqual(wpis["params_redacted"], {"kind": " EXEC.server"})
-        self.assertNotIn("command", json.dumps(wpis["params_redacted"]))
-        for rodzaj in ("mail.sync", "calendar.sync"):
-            with self.subTest(rodzaj=rodzaj):
-                self.assertEqual(self.u.post("/api/queue", {"kind": rodzaj}).status_code, 201)
+        self.assertEqual(entry["params_redacted"], {"kind": " EXEC.server"})
+        self.assertNotIn("command", json.dumps(entry["params_redacted"]))
+        for kind in ("mail.sync", "calendar.sync"):
+            with self.subTest(kind=kind):
+                self.assertEqual(self.u.post("/api/queue", {"kind": kind}).status_code, 201)
 
-    def test_inne_rodzaje_bez_obslugi_nadal_przechodza(self) -> None:
-        for rodzaj in ("wysylka", "x", "powiadom", "test.zadanie"):
-            with self.subTest(rodzaj=rodzaj):
-                self.assertEqual(self.u.post("/api/queue", {"kind": rodzaj}).status_code, 201)
+    def test_other_kinds_without_handler_still_pass(self) -> None:
+        for kind in ("wysylka", "x", "powiadom", "test.zadanie"):
+            with self.subTest(kind=kind):
+                self.assertEqual(self.u.post("/api/queue", {"kind": kind}).status_code, 201)
 
 
-@wymagaj_bazy
-class TestSec03UsunieciaTwardeWymagajaPotwierdzenia(unittest.TestCase):
+@require_db
+class TestHardDeletionsRequireConfirmation(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.s = Srodowisko().start()
-        cls.u = cls.s.urzadzenie("windows")
+        cls.s = Environment().start()
+        cls.u = cls.s.device("windows")
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls.s.stop()
 
-    def test_twarde_usuniecie_bez_potwierdzenia_jest_odrzucone_a_z_poprawnym_przechodzi(self) -> None:
-        wpis = self.u.post("/api/memory", {"kind": "long_term", "text": "wpis do usunięcia"}).json()["id"]
-        bez = self.u.delete(f"/api/memory/{wpis}?hard=1")
-        self.assertEqual((bez.status_code, bez.json()["code"]), (403, "E_CONFIRMATION_REQUIRED"), bez.text)
-        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(wpis), wartosc=True), 1)
-        z_potwierdzeniem = self.u.usun_twardo(wpis)
-        self.assertEqual(z_potwierdzeniem.status_code, 200, z_potwierdzeniem.text)
-        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(wpis), wartosc=True), 0)
+    def test_hard_deletion_without_confirmation_is_rejected_and_with_valid_one_passes(self) -> None:
+        entry = self.u.post("/api/memory", {"kind": "long_term", "text": "wpis do usunięcia"}).json()["id"]
+        without = self.u.delete(f"/api/memory/{entry}?hard=1")
+        self.assertEqual((without.status_code, without.json()["code"]), (403, "E_CONFIRMATION_REQUIRED"), without.text)
+        self.assertEqual(self.s.base.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(entry), value=True), 1)
+        with_confirmation = self.u.hard_delete(entry)
+        self.assertEqual(with_confirmation.status_code, 200, with_confirmation.text)
+        self.assertEqual(self.s.base.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(entry), value=True), 0)
 
-    def test_potwierdzenie_nie_przenosi_sie_na_inny_wpis_ani_zwykle_usuniecie(self) -> None:
+    def test_confirmation_does_not_transfer_to_other_entry_or_plain_deletion(self) -> None:
         a = self.u.post("/api/memory", {"kind": "long_term", "text": "wpis a"}).json()["id"]
         b = self.u.post("/api/memory", {"kind": "long_term", "text": "wpis b"}).json()["id"]
-        cudze = {"confirmation": self.u.potwierdzenie("memory.delete_hard", {"id": a, "hard": True})}
-        odpowiedz = self.u.delete(f"/api/memory/{b}?hard=1", dane=cudze)
-        self.assertEqual((odpowiedz.status_code, odpowiedz.json()["code"]), (403, "E_CONFIRMATION_REQUIRED"))
-        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(b), wartosc=True), 1)
+        foreign = {"confirmation": self.u.confirmation("memory.delete_hard", {"id": a, "hard": True})}
+        answer = self.u.delete(f"/api/memory/{b}?hard=1", data=foreign)
+        self.assertEqual((answer.status_code, answer.json()["code"]), (403, "E_CONFIRMATION_REQUIRED"))
+        self.assertEqual(self.s.base.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(b), value=True), 1)
 
 
-@wymagaj_bazy
-class TestSec05DzialaniaKrytyczne(unittest.TestCase):
+@require_db
+class TestCriticalActions(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.s = Srodowisko().start()
-        cls.pelne = cls.s.urzadzenie("windows")
-        cls.przegladarka = cls.s.urzadzenie("browser")
+        cls.s = Environment().start()
+        cls.full = cls.s.device("windows")
+        cls.browser = cls.s.device("browser")
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls.s.stop()
 
-    def test_przegladarka_nie_wykona_dzialan_krytycznych_ani_zmian_wymagajacych_full(self) -> None:
-        cel = self.s.urzadzenie("android")
-        zapisana = self.pelne.post("/api/memory", {"kind": "long_term", "text": "fakt"}).json()["id"]
-        proby = [
-            ("POST", f"/api/devices/{cel.id}/revoke", {}),
-            ("DELETE", f"/api/memory/{zapisana}?hard=1", None),
+    def test_browser_cannot_execute_critical_actions_or_changes_requiring_full(self) -> None:
+        target = self.s.device("android")
+        saved_item = self.full.post("/api/memory", {"kind": "long_term", "text": "fakt"}).json()["id"]
+        attempts = [
+            ("POST", f"/api/devices/{target.id}/revoke", {}),
+            ("DELETE", f"/api/memory/{saved_item}?hard=1", None),
             ("POST", "/api/devices/pairing", {}),
             ("POST", "/api/queue", {"kind": "test.zadanie"}),
             ("PUT", "/api/autonomy/scheduling", {"level": 2}),
             ("POST", "/api/agents", {"agentType": "rozpoznanie", "task": "x"}),
         ]
-        for metoda, sciezka, dane in proby:
-            with self.subTest(sciezka=sciezka):
-                self.assertEqual(self.przegladarka.zadanie(metoda, sciezka, dane).status_code, 403)
-        self.assertIsNone(self.s.baza.sql("SELECT revoked_at FROM devices WHERE id = $1", cel.id, jeden=True)["revoked_at"])
-        self.assertIsNotNone(self.pelne.get("/api/memory/search?q=fakt").json())
-        odmowy = self.s.baza.sql("SELECT action, result FROM audit_log WHERE result LIKE '%E_FORBIDDEN'")
-        self.assertGreaterEqual(len(odmowy), len(proby), odmowy)
+        for method, path, data in attempts:
+            with self.subTest(path=path):
+                self.assertEqual(self.browser.task(method, path, data).status_code, 403)
+        self.assertIsNone(self.s.base.sql("SELECT revoked_at FROM devices WHERE id = $1", target.id, one=True)["revoked_at"])
+        self.assertIsNotNone(self.full.get("/api/memory/search?q=fakt").json())
+        refusals = self.s.base.sql("SELECT action, result FROM audit_log WHERE result LIKE '%E_FORBIDDEN'")
+        self.assertGreaterEqual(len(refusals), len(attempts), refusals)
 
-    def test_samo_polecenie_glosowe_tekstowe_nie_omija_poswiadczenia_poziom_3(self) -> None:
+    def test_voice_text_command_alone_does_not_bypass_level_3_attestation(self) -> None:
         """Poziom 3 autonomii to działanie krytyczne: do czasu klientów z biometrią każde żądanie jest odrzucane (403)."""
-        odpowiedz = self.pelne.put("/api/autonomy/personal_family", {"level": 3})
-        self.assertEqual(odpowiedz.status_code, 403)
-        zdarzenie = self.s.baza.sql("SELECT result FROM audit_log WHERE action = 'autonomy.update' ORDER BY id DESC LIMIT 1", jeden=True)
-        self.assertTrue(zdarzenie["result"].startswith("error:"), zdarzenie)
+        answer = self.full.put("/api/autonomy/personal_family", {"level": 3})
+        self.assertEqual(answer.status_code, 403)
+        event = self.s.base.sql("SELECT result FROM audit_log WHERE action = 'autonomy.update' ORDER BY id DESC LIMIT 1", one=True)
+        self.assertTrue(event["result"].startswith("error:"), event)
 
 
-@wymagaj_bazy
-class TestSec06KodRejestracji(unittest.TestCase):
+@require_db
+class TestRegistrationCode(unittest.TestCase):
     def setUp(self) -> None:
-        self.s = Srodowisko(pairing_failures_per_10min=10).start()
+        self.s = Environment(pairing_failures_per_10min=10).start()
 
     def tearDown(self) -> None:
         self.s.stop()
 
-    def _nowy(self, nazwa: str = "t") -> Urzadzenie:
-        return Urzadzenie(self.s, "android", nazwa)
+    def _new(self, name: str = "t") -> Device:
+        return Device(self.s, "android", name)
 
-    def test_kod_jednorazowy_przeterminowany_i_cudzy(self) -> None:
-        kod = self.s.nowy_kod()
-        self.assertEqual(self._nowy("a").zarejestruj(kod).status_code, 201)
-        ponowne = self._nowy("b").zarejestruj(kod)
-        self.assertEqual((ponowne.status_code, ponowne.json()["code"]), (403, "E_PAIRING_CODE_INVALID"))
-        stary = self.s.nowy_kod(wygasa_za_s=-1)
-        przeterminowany = self._nowy("c").zarejestruj(stary)
-        self.assertEqual((przeterminowany.status_code, przeterminowany.json()["code"]), (403, "E_PAIRING_CODE_EXPIRED"))
-        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM devices", wartosc=True), 1)
+    def test_one_time_code_expired_and_foreign(self) -> None:
+        code = self.s.new_code()
+        self.assertEqual(self._new("a").register(code).status_code, 201)
+        repeated_items = self._new("b").register(code)
+        self.assertEqual((repeated_items.status_code, repeated_items.json()["code"]), (403, "E_PAIRING_CODE_INVALID"))
+        old = self.s.new_code(expires_in_s=-1)
+        expired = self._new("c").register(old)
+        self.assertEqual((expired.status_code, expired.json()["code"]), (403, "E_PAIRING_CODE_EXPIRED"))
+        self.assertEqual(self.s.base.sql("SELECT count(*) FROM devices", value=True), 1)
 
-    def test_rownolegle_uzycie_tego_samego_kodu_daje_jedno_urzadzenie(self) -> None:
+    def test_parallel_use_of_same_code_gives_one_device(self) -> None:
         import concurrent.futures
 
-        kod = self.s.nowy_kod()
-        urzadzenia = [self._nowy(f"w{i}") for i in range(8)]
-        with concurrent.futures.ThreadPoolExecutor(8) as pula:
-            statusy = list(pula.map(lambda u: u.zarejestruj(kod).status_code, urzadzenia))
-        self.assertEqual(statusy.count(201), 1, statusy)
-        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM devices", wartosc=True), 1)
+        code = self.s.new_code()
+        devices = [self._new(f"w{i}") for i in range(8)]
+        with concurrent.futures.ThreadPoolExecutor(8) as pool:
+            statuses = list(pool.map(lambda u: u.register(code).status_code, devices))
+        self.assertEqual(statuses.count(201), 1, statuses)
+        self.assertEqual(self.s.base.sql("SELECT count(*) FROM devices", value=True), 1)
 
-    def test_20_prob_zgadywania_uruchamia_limit(self) -> None:
-        wyniki = [self._nowy(f"z{i}").zarejestruj(f"ZLY{i:07d}").json().get("code") for i in range(20)]
-        self.assertEqual(wyniki[:10], ["E_PAIRING_CODE_INVALID"] * 10)
-        self.assertEqual(set(wyniki[10:]), {"E_RATE_LIMITED"}, wyniki)
-        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM devices", wartosc=True), 0)
+    def test_20_guess_attempts_trigger_limit(self) -> None:
+        results = [self._new(f"z{i}").register(f"ZLY{i:07d}").json().get("code") for i in range(20)]
+        self.assertEqual(results[:10], ["E_PAIRING_CODE_INVALID"] * 10)
+        self.assertEqual(set(results[10:]), {"E_RATE_LIMITED"}, results)
+        self.assertEqual(self.s.base.sql("SELECT count(*) FROM devices", value=True), 0)
 
-    def test_zablokowany_limit_nie_zuzywa_nonce_i_nie_zalewa_audytu(self) -> None:
+    def test_blocked_limit_does_not_consume_nonce_and_does_not_flood_audit(self) -> None:
         for i in range(10):
-            self.assertEqual(self._nowy(f"z{i}").zarejestruj(f"ZLY{i:07d}").json()["code"], "E_PAIRING_CODE_INVALID")
-        nonce_przed = self.s.baza.sql("SELECT count(*) FROM request_nonces", wartosc=True)
-        audyt_przed = self.s.baza.sql("SELECT count(*) FROM audit_log WHERE action = 'device.register'", wartosc=True)
+            self.assertEqual(self._new(f"z{i}").register(f"ZLY{i:07d}").json()["code"], "E_PAIRING_CODE_INVALID")
+        nonce_before = self.s.base.sql("SELECT count(*) FROM request_nonces", value=True)
+        audit_before = self.s.base.sql("SELECT count(*) FROM audit_log WHERE action = 'device.register'", value=True)
         for i in range(30):
-            odpowiedz = self._nowy(f"b{i}").zarejestruj(f"ZLY{i:07d}")
-            self.assertEqual((odpowiedz.status_code, odpowiedz.json()["code"]), (429, "E_RATE_LIMITED"), odpowiedz.text)
-        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM request_nonces", wartosc=True), nonce_przed, "zablokowana rejestracja zużywa nonce")
-        przyrost = self.s.baza.sql("SELECT count(*) FROM audit_log WHERE action = 'device.register'", wartosc=True) - audyt_przed
-        self.assertLessEqual(przyrost, 3, f"{przyrost} wpisów audytu za 30 zablokowanych prób (limit: jeden na sekundę)")
+            answer = self._new(f"b{i}").register(f"ZLY{i:07d}")
+            self.assertEqual((answer.status_code, answer.json()["code"]), (429, "E_RATE_LIMITED"), answer.text)
+        self.assertEqual(self.s.base.sql("SELECT count(*) FROM request_nonces", value=True), nonce_before, "zablokowana rejestracja zużywa nonce")
+        increment = self.s.base.sql("SELECT count(*) FROM audit_log WHERE action = 'device.register'", value=True) - audit_before
+        self.assertLessEqual(increment, 3, f"{increment} wpisów audytu za 30 zablokowanych prób (limit: jeden na sekundę)")
 
-    @znany_blad("BLAD-C6-01", "Limit nieudanych kodów jest globalny: 10 złych prób anonimowego klienta blokuje na 10 min rejestrację "
+    @known_issue("BLAD-C6-01", "Limit nieudanych kodów jest globalny: 10 złych prób anonimowego klienta blokuje na 10 min rejestrację "
                               "także z poprawnym kodem (DoS rejestracji).")  # fmt: skip
-    def test_atak_zgadywaniem_nie_blokuje_poprawnej_rejestracji(self) -> None:
+    def test_guessing_attack_does_not_block_valid_registration(self) -> None:
         for i in range(12):
-            self._nowy(f"z{i}").zarejestruj(f"ZLY{i:07d}")
-        prawdziwy = self._nowy("prawowity").zarejestruj(self.s.nowy_kod())
-        self.assertEqual(prawdziwy.status_code, 201, prawdziwy.text)
+            self._new(f"z{i}").register(f"ZLY{i:07d}")
+        genuine = self._new("prawowity").register(self.s.new_code())
+        self.assertEqual(genuine.status_code, 201, genuine.text)
 
-    def test_kod_ma_wystarczajaca_entropie_i_w_bazie_jest_tylko_skrot(self) -> None:
-        kody = {auth.nowy_kod_rejestracji() for _ in range(2000)}
-        self.assertEqual(len(kody), 2000)
-        self.assertTrue(all(len(k) == auth.DLUGOSC_KODU and set(k) <= set(auth.ALFABET_KODU) for k in kody))
-        kod = self.s.nowy_kod()
-        przechowywane = self.s.baza.sql("SELECT code_hash FROM pairing_codes", jeden=True)["code_hash"]
-        self.assertNotIn(kod.encode(), bytes(przechowywane))
+    def test_code_has_sufficient_entropy_and_db_has_only_hash(self) -> None:
+        codes = {auth.new_registration_code() for _ in range(2000)}
+        self.assertEqual(len(codes), 2000)
+        self.assertTrue(all(len(k) == auth.CODE_LENGTH and set(k) <= set(auth.CODE_ALPHABET) for k in codes))
+        code = self.s.new_code()
+        stored = self.s.base.sql("SELECT code_hash FROM pairing_codes", one=True)["code_hash"]
+        self.assertNotIn(code.encode(), bytes(stored))
 
 
-@wymagaj_bazy
-class TestSec07IntegralnoscIPowtorzenia(unittest.TestCase):
+@require_db
+class TestSec07IntegrityIReplays(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.s = Srodowisko().start()
-        cls.u = cls.s.urzadzenie()
-        cls.inny = cls.s.urzadzenie("windows")
+        cls.s = Environment().start()
+        cls.u = cls.s.device()
+        cls.other = cls.s.device("windows")
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls.s.stop()
 
-    def test_zmiana_dowolnego_skladnika_podpisu_jest_odrzucona(self) -> None:
-        cialo = json.dumps({"kind": "test.zadanie"}, separators=(",", ":")).encode()
-        czas = auth.czas_unix()
-        nonce = auth.nowy_nonce()
-        h = self.u.klucz.naglowki("POST", "/api/queue", cialo, self.u.id, czas, nonce)
-        warianty = {
-            "cialo": ("POST", "/api/queue", cialo + b" ", h),
-            "metoda": ("PUT", "/api/queue", cialo, h),
-            "sciezka": ("POST", "/api/queue/", cialo, h),
-            "zapytanie": ("POST", "/api/queue?x=1", cialo, h),
-            "czas": ("POST", "/api/queue", cialo, {**h, "X-Too-Timestamp": str(czas + 1)}),
-            "nonce": ("POST", "/api/queue", cialo, {**h, "X-Too-Nonce": auth.nowy_nonce()}),
-            "urzadzenie": ("POST", "/api/queue", cialo, {**h, "X-Too-Device": self.inny.id}),
+    def test_change_of_any_signature_component_is_rejected(self) -> None:
+        body = json.dumps({"kind": "test.zadanie"}, separators=(",", ":")).encode()
+        time = auth.unix_time()
+        nonce = auth.new_nonce()
+        h = self.u.key.headers("POST", "/api/queue", body, self.u.id, time, nonce)
+        variants = {
+            "cialo": ("POST", "/api/queue", body + b" ", h),
+            "metoda": ("PUT", "/api/queue", body, h),
+            "sciezka": ("POST", "/api/queue/", body, h),
+            "zapytanie": ("POST", "/api/queue?x=1", body, h),
+            "czas": ("POST", "/api/queue", body, {**h, "X-Too-Timestamp": str(time + 1)}),
+            "nonce": ("POST", "/api/queue", body, {**h, "X-Too-Nonce": auth.new_nonce()}),
+            "urzadzenie": ("POST", "/api/queue", body, {**h, "X-Too-Device": self.other.id}),
         }
-        zadan_przed = self.s.baza.sql("SELECT count(*) FROM jobs", wartosc=True)
-        for nazwa, (metoda, sciezka, tresc, naglowki) in warianty.items():
-            with self.subTest(zmiana=nazwa):
-                odpowiedz = self.s.klient.request(metoda, sciezka, content=tresc, follow_redirects=False,
-                                                  headers={**naglowki, "content-type": "application/json"})  # fmt: skip
-                self.assertIn(odpowiedz.status_code, (307, 401, 404, 405), odpowiedz.text)
-        self.assertEqual(self.s.baza.sql("SELECT count(*) FROM jobs", wartosc=True), zadan_przed, "zmienione żądanie utworzyło zadanie")
+        tasks_before = self.s.base.sql("SELECT count(*) FROM jobs", value=True)
+        for name, (method, path, content, headers) in variants.items():
+            with self.subTest(change=name):
+                answer = self.s.client.request(method, path, content=content, follow_redirects=False,
+                                                  headers={**headers, "content-type": "application/json"})  # fmt: skip
+                self.assertIn(answer.status_code, (307, 401, 404, 405), answer.text)
+        self.assertEqual(self.s.base.sql("SELECT count(*) FROM jobs", value=True), tasks_before, "zmienione żądanie utworzyło zadanie")
 
-    def test_powtorzenie_zadania_to_replay_409(self) -> None:
-        nonce = auth.nowy_nonce()
-        pierwsze = self.u.post("/api/queue", {"kind": "test.zadanie"}, nonce=nonce)
-        drugie = self.u.post("/api/queue", {"kind": "test.zadanie"}, nonce=nonce)
-        self.assertEqual((pierwsze.status_code, drugie.status_code, drugie.json()["code"]), (201, 409, "E_REPLAY"))
+    def test_repeating_request_is_replay_409(self) -> None:
+        nonce = auth.new_nonce()
+        first = self.u.post("/api/queue", {"kind": "test.zadanie"}, nonce=nonce)
+        second = self.u.post("/api/queue", {"kind": "test.zadanie"}, nonce=nonce)
+        self.assertEqual((first.status_code, second.status_code, second.json()["code"]), (201, 409, "E_REPLAY"))
         # ten sam nonce innego urządzenia jest niezależny, a kradzież nagłówków nie pozwala zmienić ciała
-        self.assertEqual(self.inny.get("/api/status", nonce=nonce).status_code, 200)
+        self.assertEqual(self.other.get("/api/status", nonce=nonce).status_code, 200)
 
-    def test_powtorzony_podpis_zarejestrowany_przed_oknem_czasu_jest_odrzucony(self) -> None:
-        for przesuniecie in (-121, 121, -3600, 86400):
-            with self.subTest(przesuniecie=przesuniecie):
-                self.assertEqual(self.u.get("/api/status", czas=auth.czas_unix() + przesuniecie).status_code, 401)
+    def test_repeated_signature_registered_before_time_window_is_rejected(self) -> None:
+        for offset in (-121, 121, -3600, 86400):
+            with self.subTest(offset=offset):
+                self.assertEqual(self.u.get("/api/status", time=auth.unix_time() + offset).status_code, 401)
 
-    def test_powtorzenie_id_koperty_polecenia_nie_uruchamia_drugiej_tury(self) -> None:
-        rozmowa = self.u.post("/api/conversations", {"title": "idempotencja"}).json()["conversationId"]
-        koperta = {"type": "chat.message", "id": str(uuid.uuid4()), "sessionId": "system", "status": "pending",
-                   "timestamp": "2026-10-14T00:00:00.000Z", "payload": {"conversationId": rozmowa, "text": "raz"}}  # fmt: skip
-        pierwsza = self.u.post("/api/commands", koperta).json()
-        druga = self.u.post("/api/commands", koperta).json()
-        self.assertEqual((pierwsza["duplicate"], druga["duplicate"]), (False, True))
-        self.assertEqual(pierwsza["messageId"], druga["messageId"])
-        self.s.uslugi.conversations and self.s.w_petli(self.s.uslugi.conversations.wait_idle)
-        uzytkownika = self.s.baza.sql("SELECT count(*) FROM messages WHERE conversation_id = $1 AND role = 'user'",
-                                      uuid.UUID(rozmowa), wartosc=True)  # fmt: skip
-        self.assertEqual(uzytkownika, 1)
+    def test_repeating_command_envelope_id_does_not_start_second_turn(self) -> None:
+        conversation = self.u.post("/api/conversations", {"title": "idempotencja"}).json()["conversationId"]
+        envelope = {"type": "chat.message", "id": str(uuid.uuid4()), "sessionId": "system", "status": "pending",
+                   "timestamp": "2026-10-14T00:00:00.000Z", "payload": {"conversationId": conversation, "text": "raz"}}  # fmt: skip
+        first = self.u.post("/api/commands", envelope).json()
+        second = self.u.post("/api/commands", envelope).json()
+        self.assertEqual((first["duplicate"], second["duplicate"]), (False, True))
+        self.assertEqual(first["messageId"], second["messageId"])
+        self.s.services.conversations and self.s.w_loop(self.s.services.conversations.wait_idle)
+        user = self.s.base.sql("SELECT count(*) FROM messages WHERE conversation_id = $1 AND role = 'user'",
+                                      uuid.UUID(conversation), value=True)  # fmt: skip
+        self.assertEqual(user, 1)
 
-    def test_zmieniona_koperta_niezgodna_z_kontraktem_jest_odrzucona(self) -> None:
-        zle = [
+    def test_changed_envelope_not_matching_contract_is_rejected(self) -> None:
+        invalid = [
             {"type": "chat.message"},
             {"type": "device.revoke", "id": str(uuid.uuid4()), "sessionId": "s", "status": "pending",
-             "timestamp": "2026-10-14T00:00:00.000Z", "payload": {"deviceId": self.inny.id}},
+             "timestamp": "2026-10-14T00:00:00.000Z", "payload": {"deviceId": self.other.id}},
         ]
-        for koperta in zle:
-            with self.subTest(typ=koperta["type"]):
-                self.assertEqual(self.u.post("/api/commands", koperta).status_code, 400)
-        self.assertIsNone(self.s.baza.sql("SELECT revoked_at FROM devices WHERE id = $1", self.inny.id, jeden=True)["revoked_at"])
+        for envelope in invalid:
+            with self.subTest(kind=envelope["type"]):
+                self.assertEqual(self.u.post("/api/commands", envelope).status_code, 400)
+        self.assertIsNone(self.s.base.sql("SELECT revoked_at FROM devices WHERE id = $1", self.other.id, one=True)["revoked_at"])
 
-    @znany_blad("BLAD-C6-08", "POST /api/commands przyjmuje kopertę z id, które nie jest UUID (np. „nie-uuid”, megabajtowy napis) i ze znacznikiem czasu, "
+    @known_issue("BLAD-C6-08", "POST /api/commands przyjmuje kopertę z id, które nie jest UUID (np. „nie-uuid”, megabajtowy napis) i ze znacznikiem czasu, "
                               "który nie jest RFC 3339 — Envelope.from_dict nie sprawdza formatów, a id trafia jako klucz idempotencji do bazy.")  # fmt: skip
-    def test_koperta_z_id_nie_uuid_i_zlym_czasem_jest_odrzucona(self) -> None:
-        rozmowa = self.u.post("/api/conversations", {}).json()["conversationId"]
-        koperta = {"type": "chat.message", "id": "nie-uuid", "sessionId": "s", "status": "pending", "timestamp": "dzis",
-                   "payload": {"conversationId": rozmowa, "text": "x"}}  # fmt: skip
-        self.assertEqual(self.u.post("/api/commands", koperta).status_code, 400)
+    def test_envelope_with_non_uuid_id_and_bad_time_is_rejected(self) -> None:
+        conversation = self.u.post("/api/conversations", {}).json()["conversationId"]
+        envelope = {"type": "chat.message", "id": "nie-uuid", "sessionId": "s", "status": "pending", "timestamp": "dzis",
+                   "payload": {"conversationId": conversation, "text": "x"}}  # fmt: skip
+        self.assertEqual(self.u.post("/api/commands", envelope).status_code, 400)
 
 
-@wymagaj_bazy
-class TestPodszycieIFuzzing(unittest.TestCase):
+@require_db
+class TestSpoofingAndFuzzing(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.s = Srodowisko().start()
-        cls.u = cls.s.urzadzenie()
-        cls.ofiara = cls.s.urzadzenie("windows")
+        cls.s = Environment().start()
+        cls.u = cls.s.device()
+        cls.victim = cls.s.device("windows")
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls.s.stop()
 
-    def test_podszycie_urzadzenia_cudzym_kluczem_lub_nieznanym_id(self) -> None:
-        obcy = auth.KluczUrzadzenia()
-        proby = {
-            "id ofiary, klucz atakującego": {"device_id": self.ofiara.id, "podpisz_kluczem": self.u.klucz},
-            "id ofiary, klucz obcy": {"device_id": self.ofiara.id, "podpisz_kluczem": obcy},
-            "nieznane id": {"device_id": str(uuid.uuid4()), "podpisz_kluczem": obcy},
-            "id nie-uuid": {"device_id": "../../etc/passwd", "podpisz_kluczem": obcy},
-            "id puste": {"device_id": "", "podpisz_kluczem": obcy},
-            "id z SQL": {"device_id": "' OR '1'='1", "podpisz_kluczem": obcy},
+    def test_device_spoofing_with_foreign_key_or_unknown_id(self) -> None:
+        foreign = auth.DeviceKey()
+        attempts = {
+            "id ofiary, klucz atakującego": {"device_id": self.victim.id, "sign_with_key": self.u.key},
+            "id ofiary, klucz obcy": {"device_id": self.victim.id, "sign_with_key": foreign},
+            "nieznane id": {"device_id": str(uuid.uuid4()), "sign_with_key": foreign},
+            "id nie-uuid": {"device_id": "../../etc/passwd", "sign_with_key": foreign},
+            "id puste": {"device_id": "", "sign_with_key": foreign},
+            "id z SQL": {"device_id": "' OR '1'='1", "sign_with_key": foreign},
         }
-        for nazwa, argumenty in proby.items():
-            with self.subTest(proba=nazwa):
-                odpowiedz = self.u.get("/api/devices", **argumenty)
-                self.assertEqual(odpowiedz.status_code, 401, odpowiedz.text)
+        for name, args in attempts.items():
+            with self.subTest(attempt=name):
+                answer = self.u.get("/api/devices", **args)
+                self.assertEqual(answer.status_code, 401, answer.text)
 
-    def test_podpisy_zdegenerowane_sa_odrzucane(self) -> None:
-        cele = {
+    def test_degenerate_signatures_are_rejected(self) -> None:
+        targets = {
             "pusty": "",
             "zera": base64.b64encode(bytes(64)).decode(),
             "za krótki": base64.b64encode(bytes(10)).decode(),
             "nie base64": "@@@@",
             "ogromny": "A" * 100_000,
         }
-        for nazwa, podpis in cele.items():
-            with self.subTest(podpis=nazwa):
-                h = self.u.klucz.naglowki("GET", "/api/status", b"", self.u.id)
-                h["X-Too-Signature"] = podpis
+        for name, signature in targets.items():
+            with self.subTest(signature=name):
+                h = self.u.key.headers("GET", "/api/status", b"", self.u.id)
+                h["X-Too-Signature"] = signature
                 try:
-                    odpowiedz = self.s.klient.get("/api/status", headers=h)
-                except Exception as wyjatek:  # noqa: BLE001 - serwer może uciąć nagłówek, ale nie wolno się wywrócić
-                    self.fail(f"wyjątek zamiast odpowiedzi: {wyjatek!r}")
-                self.assertIn(odpowiedz.status_code, (400, 401, 431), odpowiedz.text)
+                    answer = self.s.client.get("/api/status", headers=h)
+                except Exception as exception:  # noqa: BLE001 - serwer może uciąć nagłówek, ale nie wolno się wywrócić
+                    self.fail(f"wyjątek zamiast odpowiedzi: {exception!r}")
+                self.assertIn(answer.status_code, (400, 401, 431), answer.text)
 
-    def test_wejscia_zlosliwe_nigdy_nie_daja_500(self) -> None:
-        sciezki = ["/api/conversations/' OR 1=1--/wiadomosci", "/api/conversations/../../etc/passwd/wiadomosci",
+    def test_malicious_inputs_never_give_500(self) -> None:
+        paths = ["/api/conversations/' OR 1=1--/wiadomosci", "/api/conversations/../../etc/passwd/wiadomosci",
                    "/api/memory/%00", "/api/queue/9999999999/zatwierdz", "/api/queue/-1/odrzuc",
                    "/api/audit?limit=-5&before=abc", "/api/memory/search?q=" + "A" * 50_000,
                    "/api/memory/search?q=%27%3B%20DROP%20TABLE%20memory%3B--&maxDistance=nan",
                    "/api/decisions?status=%00", "/api/events?mode=read&last_event_id=9999999999999999999999"]  # fmt: skip
-        for sciezka in sciezki:
-            for metoda in ("GET", "POST", "DELETE"):
-                with self.subTest(metoda=metoda, sciezka=sciezka[:60]):
-                    odpowiedz = self.u.zadanie(metoda, sciezka, {} if metoda == "POST" else None)
-                    self.assertLess(odpowiedz.status_code, 500, odpowiedz.text[:200])
+        for path in paths:
+            for method in ("GET", "POST", "DELETE"):
+                with self.subTest(method=method, path=path[:60]):
+                    answer = self.u.task(method, path, {} if method == "POST" else None)
+                    self.assertLess(answer.status_code, 500, answer.text[:200])
 
-    def test_ciala_zlosliwe_nie_daja_500(self) -> None:
-        zle = [b"{", b"[]", b"null", b'"x"', b"\xff\xfe\x00", b"{" * 5000, b'{"text": "' + b"a" * 3_000_000 + b'"}',
+    def test_malicious_bodies_do_not_give_500(self) -> None:
+        invalid = [b"{", b"[]", b"null", b'"x"', b"\xff\xfe\x00", b"{" * 5000, b'{"text": "' + b"a" * 3_000_000 + b'"}',
                json.dumps({"text": {"a": ["b"] * 10}}).encode()]  # fmt: skip
-        rozmowa = self.u.post("/api/conversations", {}).json()["conversationId"]
-        for cialo in zle:
-            with self.subTest(dlugosc=len(cialo), poczatek=cialo[:10]):
-                for sciezka in (f"/api/conversations/{rozmowa}/messages", "/api/memory", "/api/queue", "/api/commands"):
-                    odpowiedz = self.u.post(sciezka, cialo=cialo)
-                    self.assertLess(odpowiedz.status_code, 500, f"{sciezka}: {odpowiedz.text[:200]}")
+        conversation = self.u.post("/api/conversations", {}).json()["conversationId"]
+        for body in invalid:
+            with self.subTest(length=len(body), start=body[:10]):
+                for path in (f"/api/conversations/{conversation}/messages", "/api/memory", "/api/queue", "/api/commands"):
+                    answer = self.u.post(path, body=body)
+                    self.assertLess(answer.status_code, 500, f"{path}: {answer.text[:200]}")
 
-    @znany_blad("BLAD-C6-09", "Niesparowany surogat w JSON („\\ud800”) w polu text żądań POST /api/memory, /api/conversations/{id}/messages i /api/queue "
+    @known_issue("BLAD-C6-09", "Niesparowany surogat w JSON („\\ud800”) w polu text żądań POST /api/memory, /api/conversations/{id}/messages i /api/queue "
                               "kończy się wyjątkiem asyncpg DataError/UnicodeEncodeError i odpowiedzią 500 zamiast 400.")  # fmt: skip
-    def test_niesparowany_surogat_w_tekscie_daje_400_a_nie_500(self) -> None:
-        rozmowa = self.u.post("/api/conversations", {}).json()["conversationId"]
-        cialo_pamieci = b'{"kind": "long_term", "text": "\\ud800"}'
-        cele = {f"/api/conversations/{rozmowa}/messages": b'{"text": "\\ud800", "clientId": "x"}', "/api/memory": cialo_pamieci,
+    def test_unpaired_surrogate_in_text_gives_400_not_500(self) -> None:
+        conversation = self.u.post("/api/conversations", {}).json()["conversationId"]
+        body_memory = b'{"kind": "long_term", "text": "\\ud800"}'
+        targets = {f"/api/conversations/{conversation}/messages": b'{"text": "\\ud800", "clientId": "x"}', "/api/memory": body_memory,
                 "/api/queue": b'{"kind": "test.zadanie", "title": "\\ud800"}'}  # fmt: skip
-        niepoprawne = []
-        for sciezka, cialo in cele.items():
+        invalid_items = []
+        for path, body in targets.items():
             try:
-                kod = self.u.post(sciezka, cialo=cialo).status_code
-            except Exception as wyjatek:  # noqa: BLE001 - wyjątek serwera = 500
-                kod = f"wyjątek {type(wyjatek).__name__}"
-            if kod != 400:
-                niepoprawne.append(f"{sciezka}: {kod}")
-        self.assertEqual(niepoprawne, [])
+                code = self.u.post(path, body=body).status_code
+            except Exception as exception:  # noqa: BLE001 - wyjątek serwera = 500
+                code = f"wyjątek {type(exception).__name__}"
+            if code != 400:
+                invalid_items.append(f"{path}: {code}")
+        self.assertEqual(invalid_items, [])
 
-    @znany_blad("BLAD-C6-10", "Identyfikator zadania poza zakresem int64 (POST /api/queue/99999999999999999999/zatwierdz) kończy się "
+    @known_issue("BLAD-C6-10", "Identyfikator zadania poza zakresem int64 (POST /api/queue/99999999999999999999/zatwierdz) kończy się "
                               "OverflowError z asyncpg i odpowiedzią 500 zamiast 404/400.")  # fmt: skip
-    def test_id_zadania_poza_zakresem_int64_daje_404_a_nie_500(self) -> None:
-        for akcja in ("zatwierdz", "odrzuc"):
-            with self.subTest(akcja=akcja):
+    def test_task_id_outside_int64_range_gives_404_not_500(self) -> None:
+        for action in ("zatwierdz", "odrzuc"):
+            with self.subTest(action=action):
                 try:
-                    kod = self.u.post(f"/api/queue/99999999999999999999/{akcja}").status_code
-                except Exception as wyjatek:  # noqa: BLE001
-                    self.fail(f"wyjątek serwera: {type(wyjatek).__name__}")
-                self.assertIn(kod, (400, 404))
+                    code = self.u.post(f"/api/queue/99999999999999999999/{action}").status_code
+                except Exception as exception:  # noqa: BLE001
+                    self.fail(f"wyjątek serwera: {type(exception).__name__}")
+                self.assertIn(code, (400, 404))
 
-    def test_odpowiedzi_bledow_nie_ujawniaja_wnetrza(self) -> None:
-        odpowiedzi = [self.s.klient.get("/api/status"), self.s.klient.get("/api/nie-ma"), self.u.get("/api/conversations/nie-uuid/messages"),
-                      self.u.post("/api/memory", cialo=b"{")]  # fmt: skip
-        for odpowiedz in odpowiedzi:
-            tekst = odpowiedz.text
-            for zakazane in ("Traceback", "asyncpg", "File \"", "/danaco", "psycopg", "SELECT ", "postgres"):
-                self.assertNotIn(zakazane, tekst, f"{odpowiedz.url}: {tekst[:200]}")
+    def test_error_responses_do_not_reveal_internals(self) -> None:
+        answers = [self.s.client.get("/api/status"), self.s.client.get("/api/nie-ma"), self.u.get("/api/conversations/nie-uuid/messages"),
+                      self.u.post("/api/memory", body=b"{")]  # fmt: skip
+        for answer in answers:
+            text = answer.text
+            for forbidden in ("Traceback", "asyncpg", "File \"", "/danaco", "psycopg", "SELECT ", "postgres"):
+                self.assertNotIn(forbidden, text, f"{answer.url}: {text[:200]}")
 
-    @znany_blad("BLAD-C6-02", "Brak limitu szybkości dla nieudanych uwierzytelnień i dla tras z podpisem: każde żądanie z błędnym "
+    @known_issue("BLAD-C6-02", "Brak limitu szybkości dla nieudanych uwierzytelnień i dla tras z podpisem: każde żądanie z błędnym "
                               "podpisem kosztuje zapytanie do bazy; 300 żądań z rzędu nigdy nie dostaje E_RATE_LIMITED.")  # fmt: skip
-    def test_zalew_blednych_podpisow_uruchamia_limit_szybkosci(self) -> None:
-        obcy = auth.KluczUrzadzenia()
-        kody = {self.u.get("/api/status", podpisz_kluczem=obcy).status_code for _ in range(300)}
-        self.assertIn(429, kody)
+    def test_flood_of_bad_signatures_triggers_rate_limit(self) -> None:
+        foreign = auth.DeviceKey()
+        codes = {self.u.get("/api/status", sign_with_key=foreign).status_code for _ in range(300)}
+        self.assertIn(429, codes)
 
-    def test_zalew_blednych_podpisow_nie_zalewa_dziennika_audytowego(self) -> None:
-        przed = self.s.baza.sql("SELECT count(*) FROM audit_log", wartosc=True)
-        obcy = auth.KluczUrzadzenia()
+    def test_flood_of_bad_signatures_does_not_flood_audit_log(self) -> None:
+        before = self.s.base.sql("SELECT count(*) FROM audit_log", value=True)
+        foreign = auth.DeviceKey()
         for _ in range(150):
-            self.u.get("/api/status", podpisz_kluczem=obcy)
-        po = self.s.baza.sql("SELECT count(*) FROM audit_log", wartosc=True)
-        self.assertLess(po - przed, 30, f"{po - przed} wpisów audytu po 150 błędnych podpisach")
+            self.u.get("/api/status", sign_with_key=foreign)
+        after = self.s.base.sql("SELECT count(*) FROM audit_log", value=True)
+        self.assertLess(after - before, 30, f"{after - before} wpisów audytu po 150 błędnych podpisach")
 
 
-@wymagaj_bazy
-class TestWsPodszycie(unittest.TestCase):
+@require_db
+class TestWsSpoofing(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.s = Srodowisko().start()
-        cls.u = cls.s.urzadzenie()
-        cls.ofiara = cls.s.urzadzenie("windows")
+        cls.s = Environment().start()
+        cls.u = cls.s.device()
+        cls.victim = cls.s.device("windows")
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls.s.stop()
 
-    def test_ws_odrzuca_podszycie_i_odpowiedz_na_cudze_wyzwanie(self) -> None:
-        obcy = auth.KluczUrzadzenia()
-        warianty = {"cudzy klucz": {"device_id": self.ofiara.id, "klucz": self.u.klucz},
-                    "obcy klucz": {"device_id": self.ofiara.id, "klucz": obcy},
-                    "nieznane id": {"device_id": str(uuid.uuid4()), "klucz": obcy}}  # fmt: skip
-        for nazwa, argumenty in warianty.items():
-            with self.subTest(wariant=nazwa), self.assertRaises(WebSocketDisconnect), self.s.klient.websocket_connect("/ws") as ws:
-                wyzwanie = ws.receive_json()
-                ws.send_json(self.u.odpowiedz_na_wyzwanie(wyzwanie, **argumenty))
+    def test_ws_rejects_spoofing_and_answer_to_foreign_challenge(self) -> None:
+        foreign = auth.DeviceKey()
+        variants = {"cudzy klucz": {"device_id": self.victim.id, "key": self.u.key},
+                    "obcy klucz": {"device_id": self.victim.id, "key": foreign},
+                    "nieznane id": {"device_id": str(uuid.uuid4()), "key": foreign}}  # fmt: skip
+        for name, args in variants.items():
+            with self.subTest(variant=name), self.assertRaises(WebSocketDisconnect), self.s.client.websocket_connect("/ws") as ws:
+                challenge = ws.receive_json()
+                ws.send_json(self.u.answer_challenge(challenge, **args))
                 for _ in range(5):
                     ws.receive_json()
 
-    def test_wyzwanie_ws_nie_jest_wazne_dla_innego_polaczenia(self) -> None:
-        with self.s.klient.websocket_connect("/ws") as pierwsze:
-            wyzwanie_a = pierwsze.receive_json()
-            with self.s.klient.websocket_connect("/ws") as drugie:
-                drugie.receive_json()
-                drugie.send_json(self.u.odpowiedz_na_wyzwanie(wyzwanie_a))  # odpowiedź na wyzwanie z innego gniazda
+    def test_ws_challenge_is_not_valid_for_other_connection(self) -> None:
+        with self.s.client.websocket_connect("/ws") as first:
+            challenge_a = first.receive_json()
+            with self.s.client.websocket_connect("/ws") as second:
+                second.receive_json()
+                second.send_json(self.u.answer_challenge(challenge_a))  # odpowiedź na wyzwanie z innego gniazda
                 with self.assertRaises(WebSocketDisconnect):
                     for _ in range(5):
-                        drugie.receive_json()
+                        second.receive_json()
 
 
 if __name__ == "__main__":

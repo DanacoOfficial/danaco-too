@@ -1,36 +1,36 @@
 // Emiter Rust (serde) → apps/windows/src-tauri/src/contract.rs
-import { naSnake, rozbierzTyp } from './load-contract.mjs';
+import { toSnake, parseType } from './load-contract.mjs';
 
-const SLOWA_KLUCZOWE = new Set(['type', 'match', 'move', 'ref', 'mod', 'fn', 'use', 'impl', 'loop', 'in']);
+const KEYWORDS = new Set(['type', 'match', 'move', 'ref', 'mod', 'fn', 'use', 'impl', 'loop', 'in']);
 
-function typRust(zapis) {
-  const mapuj = (x) => {
-    if (x.rodzaj === 'prosty') {
-      return { string: 'String', int: 'i64', number: 'f64', bool: 'bool', timestamp: 'String', json: 'serde_json::Value' }[x.nazwa];
+function kindRust(saved) {
+  const convert = (x) => {
+    if (x.kind === 'prosty') {
+      return { string: 'String', int: 'i64', number: 'f64', bool: 'bool', timestamp: 'String', json: 'serde_json::Value' }[x.name];
     }
-    if (x.rodzaj === 'enum' || x.rodzaj === 'typ') return x.nazwa;
-    return `Vec<${mapuj(x.element)}>`;
+    if (x.kind === 'enum' || x.kind === 'typ') return x.name;
+    return `Vec<${convert(x.element)}>`;
   };
-  return mapuj(rozbierzTyp(zapis));
+  return convert(parseType(saved));
 }
 
-const pascal = (nazwa) =>
-  nazwa
+const pascal = (name) =>
+  name
     .toLowerCase()
     .split('_')
     .map((c) => c.charAt(0).toUpperCase() + c.slice(1))
     .join('');
 
-export function emitujRust(kontrakt, hash) {
+export function emitRust(contract, hash) {
   const w = [];
   w.push('// WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/schemas/contract.json i generate.mjs).');
-  w.push(`// Źródło: contracts/schemas/contract.json, contractVersion ${kontrakt.contractVersion}, hash ${hash}.`);
+  w.push(`// Źródło: contracts/schemas/contract.json, contractVersion ${contract.contractVersion}, hash ${hash}.`);
   w.push('#![allow(dead_code)]\n');
   w.push('use serde::{Deserialize, Serialize};\n');
-  w.push(`pub const CONTRACT_VERSION: &str = "${kontrakt.contractVersion}";`);
+  w.push(`pub const CONTRACT_VERSION: &str = "${contract.contractVersion}";`);
   w.push(`pub const CONTRACT_HASH: &str = "${hash}";\n`);
 
-  for (const e of kontrakt.enums) {
+  for (const e of contract.enums) {
     w.push(`/// ${e.description}`);
     if (e.base === 'int') {
       w.push('#[derive(Debug, Clone, Copy, PartialEq, Eq)]');
@@ -66,38 +66,38 @@ export function emitujRust(kontrakt, hash) {
     }
   }
 
-  const struktura = (nazwa, opis, pola) => {
-    w.push(`/// ${opis}`);
+  const structure = (name, description, fields) => {
+    w.push(`/// ${description}`);
     w.push('#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]');
-    w.push(`pub struct ${nazwa} {`);
-    for (const p of pola) {
-      const ident = naSnake(p.name);
-      const pole = SLOWA_KLUCZOWE.has(ident) ? `r#${ident}` : ident;
-      const typ = typRust(p.type);
+    w.push(`pub struct ${name} {`);
+    for (const p of fields) {
+      const ident = toSnake(p.name);
+      const field = KEYWORDS.has(ident) ? `r#${ident}` : ident;
+      const kind = kindRust(p.type);
       w.push(`    /// ${p.description}`);
       w.push(`    #[serde(rename = "${p.name}")]`);
       if (p.required) {
-        w.push(`    pub ${pole}: ${typ},`);
+        w.push(`    pub ${field}: ${kind},`);
       } else {
         w.push('    #[serde(default, skip_serializing_if = "Option::is_none")]');
-        w.push(`    pub ${pole}: Option<${typ}>,`);
+        w.push(`    pub ${field}: Option<${kind}>,`);
       }
     }
     w.push('}\n');
   };
-  struktura(kontrakt.envelope.name, kontrakt.envelope.description, kontrakt.envelope.fields);
-  for (const t of kontrakt.types) struktura(t.name, t.description, t.fields);
+  structure(contract.envelope.name, contract.envelope.description, contract.envelope.fields);
+  for (const t of contract.types) structure(t.name, t.description, t.fields);
 
   w.push('/// Zdarzenia kontraktu (typ zdarzenia).');
   w.push('pub mod events {');
-  for (const z of kontrakt.events) {
+  for (const z of contract.events) {
     w.push(`    pub const ${z.type.toUpperCase().replace(/[^A-Z0-9]/g, '_')}: &str = "${z.type}";`);
   }
   w.push('}\n');
 
   w.push('/// Błędy kontraktu: (kod, status HTTP, opis po polsku).');
   w.push('pub const ERRORS: &[(&str, u16, &str)] = &[');
-  for (const b of kontrakt.errors) {
+  for (const b of contract.errors) {
     w.push(`    ("${b.code}", ${b.httpStatus}, ${JSON.stringify(b.message)}),`);
   }
   w.push('];');

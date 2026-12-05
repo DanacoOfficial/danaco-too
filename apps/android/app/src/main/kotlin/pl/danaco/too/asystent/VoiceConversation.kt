@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-package pl.danaco.too.asystent
+package pl.danaco.too.assistant
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -15,50 +15,50 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 
 /** Faza rozmowy głosowej asystenta. */
-enum class Faza { GOTOWY, SLUCHA, MYSLI, MOWI }
+enum class Phase { READY, LISTENS, THINKS, SPEAKS }
 
 /** Problem do pokazania w panelu (klucz tekstu z `teksty.android.asystent`). */
-enum class Problem(val klucz: String) {
-    MIKROFON("asystent.brakMikrofonu"),
-    BLAD_MIKROFONU("asystent.bladMikrofonu"),
-    MOWA_WYLACZONA("asystent.mowaWylaczona"),
-    POLACZENIE("asystent.bladPolaczenia"),
-    NIE_USLYSZANO("asystent.nieUslyszano"),
-    BRAK_ODPOWIEDZI("asystent.brakOdpowiedzi"),
-    BRAK_PAROWANIA("asystent.brakParowania"),
+enum class Problem(val key: String) {
+    MICROPHONE("asystent.brakMikrofonu"),
+    MICROPHONE_ERROR("asystent.bladMikrofonu"),
+    SPEECH_DISABLED("asystent.mowaWylaczona"),
+    CONNECTION("asystent.bladPolaczenia"),
+    NOTHING_HEARD("asystent.nieUslyszano"),
+    NO_ANSWER("asystent.brakOdpowiedzi"),
+    NO_PAIRING("asystent.brakParowania"),
 }
 
 /** Błąd usług głosu i rozmowy przetłumaczony na [Problem]. */
-class BladGlosu(val problem: Problem, przyczyna: Throwable? = null) : Exception(problem.name, przyczyna)
+class ErrorVoice(val problem: Problem, cause: Throwable? = null) : Exception(problem.name, cause)
 
 /** Mikrofon: PCM 16-bit, mono, [CZESTOTLIWOSC] Hz. */
-interface Mikrofon {
-    fun maZgode(): Boolean
+interface Microphone {
+    fun maConsent(): Boolean
 
     /**
      * Nagrywa jedną wypowiedź: kończy po ciszy następującej po mowie, po [zakoncz] albo po limicie. Zwraca pustą tablicę,
      * gdy nikt nic nie powiedział; `null`, gdy mikrofonu nie udało się uruchomić.
      */
-    suspend fun nagrajWypowiedz(zakoncz: () -> Boolean): ByteArray?
+    suspend fun recordUtterance(finish: () -> Boolean): ByteArray?
 
     /** Czeka, aż użytkownik zacznie mówić w trakcie odtwarzania odpowiedzi (przerwanie mową). */
-    suspend fun czekajNaMowe()
+    suspend fun awaitSpeech()
 }
 
 /** Serwer Too: rozpoznawanie mowy, rozmowa z asystentem, synteza mowy. Błędy jako [BladGlosu]. */
-interface SerwerGlosu {
-    suspend fun rozpoznaj(pcm: ByteArray): String
+interface VoiceServer {
+    suspend fun recognize(pcm: ByteArray): String
 
-    suspend fun zapytaj(tekst: String): String
+    suspend fun ask(text: String): String
 
-    suspend fun syntezuj(tekst: String): ByteArray
+    suspend fun synthesize(text: String): ByteArray
 }
 
 /** Odtwarzanie odpowiedzi; [odtworz] wraca po końcu nagrania albo po [zatrzymaj]. */
-interface Glosnik {
-    suspend fun odtworz(audio: ByteArray)
+interface Speaker {
+    suspend fun play(audio: ByteArray)
 
-    fun zatrzymaj()
+    fun stop()
 }
 
 /**
@@ -67,152 +67,152 @@ interface Glosnik {
  * nasłuch (cisza kończy rozmowę bez komunikatu); przy przerywaniu mową wypowiedź w trakcie odczytu zatrzymuje głośnik
  * i rozpoczyna nasłuch.
  */
-class RozmowaGlosowa(
+class VoiceConversation(
     private val scope: CoroutineScope,
-    private val mikrofon: Mikrofon,
-    private val serwer: SerwerGlosu,
-    private val glosnik: Glosnik,
-    private val ustawienia: () -> Asystent,
+    private val microphone: Microphone,
+    private val server: VoiceServer,
+    private val speaker: Speaker,
+    private val settings: () -> Assistant,
 ) {
-    private val _faza = MutableStateFlow(Faza.GOTOWY)
-    val faza: StateFlow<Faza> = _faza.asStateFlow()
+    private val _phase = MutableStateFlow(Phase.READY)
+    val phase: StateFlow<Phase> = _phase.asStateFlow()
 
-    private val _polecenie = MutableStateFlow("")
-    val polecenie: StateFlow<String> = _polecenie.asStateFlow()
+    private val _command = MutableStateFlow("")
+    val command: StateFlow<String> = _command.asStateFlow()
 
-    private val _odpowiedz = MutableStateFlow("")
-    val odpowiedz: StateFlow<String> = _odpowiedz.asStateFlow()
+    private val _answer = MutableStateFlow("")
+    val answer: StateFlow<String> = _answer.asStateFlow()
 
     private val _problem = MutableStateFlow<Problem?>(null)
     val problem: StateFlow<Problem?> = _problem.asStateFlow()
 
     /** Liczba zakończonych tur (polecenie + odpowiedź) — do testów i dziennika. */
-    var tury: Int = 0
+    var turns: Int = 0
         private set
 
-    @Volatile private var zakonczProsba = false
-    private var praca: Job? = null
+    @Volatile private var finishRequest = false
+    private var work: Job? = null
 
-    val trwa: Boolean get() = praca?.isActive == true
+    val ongoing: Boolean get() = work?.isActive == true
 
     /** „Mów”: zaczyna nasłuch; w trakcie nasłuchu kończy wypowiedź; w trakcie odczytu przerywa go i słucha. */
     fun mow() {
-        when (_faza.value) {
-            Faza.SLUCHA -> zakonczProsba = true
-            Faza.MOWI -> {
-                glosnik.zatrzymaj()
-                uruchom(null)
+        when (_phase.value) {
+            Phase.LISTENS -> finishRequest = true
+            Phase.SPEAKS -> {
+                speaker.stop()
+                run(null)
             }
-            else -> uruchom(null)
+            else -> run(null)
         }
     }
 
     /** Wiadomość wpisana w panelu: ta sama ścieżka co po rozpoznaniu mowy. */
-    fun napisz(tekst: String) {
-        if (tekst.isBlank()) return
-        uruchom(tekst.trim())
+    fun write(text: String) {
+        if (text.isBlank()) return
+        run(text.trim())
     }
 
     /** Zatrzymuje wszystko: nasłuch, oczekiwanie i odczyt. */
-    fun przerwij() {
-        praca?.cancel()
-        praca = null
-        glosnik.zatrzymaj()
-        _faza.value = Faza.GOTOWY
+    fun interrupt() {
+        work?.cancel()
+        work = null
+        speaker.stop()
+        _phase.value = Phase.READY
     }
 
-    private fun uruchom(tekst: String?) {
-        praca?.cancel()
-        glosnik.zatrzymaj()
+    private fun run(text: String?) {
+        work?.cancel()
+        speaker.stop()
         _problem.value = null
-        praca = scope.launch {
+        work = scope.launch {
             try {
-                petla(tekst)
+                loop(text)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: BladGlosu) {
+            } catch (e: ErrorVoice) {
                 _problem.value = e.problem
             } finally {
-                if (praca == null || praca === kotlin.coroutines.coroutineContext[Job]) _faza.value = Faza.GOTOWY
+                if (work == null || work === kotlin.coroutines.coroutineContext[Job]) _phase.value = Phase.READY
             }
         }
     }
 
-    private suspend fun petla(poczatkowyTekst: String?) {
-        var tekst = poczatkowyTekst
-        var automatyczna = false
+    private suspend fun loop(initialText: String?) {
+        var text = initialText
+        var automatic = false
         while (true) {
-            if (tekst == null) {
-                if (!mikrofon.maZgode()) throw BladGlosu(Problem.MIKROFON)
-                zakonczProsba = false
-                _faza.value = Faza.SLUCHA
-                val pcm = mikrofon.nagrajWypowiedz { zakonczProsba } ?: throw BladGlosu(Problem.BLAD_MIKROFONU)
-                if (pcm.size < MIN_BAJTOW) {
-                    if (automatyczna) return
-                    throw BladGlosu(Problem.NIE_USLYSZANO)
+            if (text == null) {
+                if (!microphone.maConsent()) throw ErrorVoice(Problem.MICROPHONE)
+                finishRequest = false
+                _phase.value = Phase.LISTENS
+                val pcm = microphone.recordUtterance { finishRequest } ?: throw ErrorVoice(Problem.MICROPHONE_ERROR)
+                if (pcm.size < MIN_BYTES) {
+                    if (automatic) return
+                    throw ErrorVoice(Problem.NOTHING_HEARD)
                 }
-                _faza.value = Faza.MYSLI
-                val rozpoznany = serwer.rozpoznaj(pcm).trim()
-                if (rozpoznany.isEmpty()) {
-                    if (automatyczna) return
-                    throw BladGlosu(Problem.NIE_USLYSZANO)
+                _phase.value = Phase.THINKS
+                val recognized = server.recognize(pcm).trim()
+                if (recognized.isEmpty()) {
+                    if (automatic) return
+                    throw ErrorVoice(Problem.NOTHING_HEARD)
                 }
-                tekst = rozpoznany
+                text = recognized
             }
-            _polecenie.value = tekst
-            _odpowiedz.value = ""
-            _faza.value = Faza.MYSLI
-            val odp = serwer.zapytaj(tekst)
-            _odpowiedz.value = odp
-            tury++
-            tekst = null
-            when (odczytaj(odp)) {
-                Odczyt.PRZERWANO -> automatyczna = false
-                Odczyt.ODCZYTANO -> if (ustawienia().rozmowaCiagla) automatyczna = true else return
-                Odczyt.BEZ_GLOSU -> return
+            _command.value = text
+            _answer.value = ""
+            _phase.value = Phase.THINKS
+            val reply = server.ask(text)
+            _answer.value = reply
+            turns++
+            text = null
+            when (readAloud(reply)) {
+                Readout.INTERRUPTED -> automatic = false
+                Readout.READ_ALOUD -> if (settings().continuousConversation) automatic = true else return
+                Readout.NO_VOICE -> return
             }
         }
     }
 
-    private enum class Odczyt { ODCZYTANO, PRZERWANO, BEZ_GLOSU }
+    private enum class Readout { READ_ALOUD, INTERRUPTED, NO_VOICE }
 
     /** Odczytuje odpowiedź na głos. Bez syntezy (wyłączona na serwerze, brak sieci) odpowiedź zostaje tylko na ekranie. */
-    private suspend fun odczytaj(tekst: String): Odczyt {
-        if (tekst.isBlank()) return Odczyt.BEZ_GLOSU
+    private suspend fun readAloud(text: String): Readout {
+        if (text.isBlank()) return Readout.NO_VOICE
         val audio = try {
-            serwer.syntezuj(tekst)
-        } catch (e: BladGlosu) {
-            if (e.problem != Problem.MOWA_WYLACZONA) _problem.value = e.problem
-            return Odczyt.BEZ_GLOSU
+            server.synthesize(text)
+        } catch (e: ErrorVoice) {
+            if (e.problem != Problem.SPEECH_DISABLED) _problem.value = e.problem
+            return Readout.NO_VOICE
         }
-        _faza.value = Faza.MOWI
-        if (!ustawienia().przerywanieMowa || !mikrofon.maZgode()) {
-            glosnik.odtworz(audio)
-            return Odczyt.ODCZYTANO
+        _phase.value = Phase.SPEAKS
+        if (!settings().speechInterruption || !microphone.maConsent()) {
+            speaker.play(audio)
+            return Readout.READ_ALOUD
         }
-        val przerwanoMowa = coroutineScope {
-            val odczyt = async { glosnik.odtworz(audio) }
-            val mowa = async { mikrofon.czekajNaMowe() }
-            val przerwano = select {
-                odczyt.onAwait { false }
-                mowa.onAwait { true }
+        val speechInterrupted = coroutineScope {
+            val readout = async { speaker.play(audio) }
+            val speech = async { microphone.awaitSpeech() }
+            val interrupted = select {
+                readout.onAwait { false }
+                speech.onAwait { true }
             }
-            if (przerwano) {
-                glosnik.zatrzymaj()
-                odczyt.cancel()
+            if (interrupted) {
+                speaker.stop()
+                readout.cancel()
             } else {
-                mowa.cancel()
+                speech.cancel()
             }
-            przerwano
+            interrupted
         }
-        return if (przerwanoMowa) Odczyt.PRZERWANO else Odczyt.ODCZYTANO
+        return if (speechInterrupted) Readout.INTERRUPTED else Readout.READ_ALOUD
     }
 
     companion object {
-        const val CZESTOTLIWOSC = 16_000
+        const val FREQUENCY = 16_000
 
         /** Krótsze nagranie (poniżej 0,3 s) traktujemy jak brak wypowiedzi. */
-        const val MIN_BAJTOW = CZESTOTLIWOSC * 2 * 3 / 10
+        const val MIN_BYTES = FREQUENCY * 2 * 3 / 10
     }
 }
 
@@ -220,51 +220,51 @@ class RozmowaGlosowa(
  * Detektor końca wypowiedzi po energii: kończy po [ciszaMs] ciszy następującej po mowie, po [czekanieMs] bez żadnej
  * mowy (wynik „nic nie powiedziano”) albo po [maksMs].
  */
-class DetektorWypowiedzi(
+class UtteranceDetector(
     private val prog: Double = 900.0,
-    private val ciszaMs: Long = 1_200,
-    private val czekanieMs: Long = 6_000,
-    private val maksMs: Long = 20_000,
+    private val silenceMs: Long = 1_200,
+    private val waitMs: Long = 6_000,
+    private val maxMs: Long = 20_000,
 ) {
-    var byla: Boolean = false
+    var was: Boolean = false
         private set
-    private var poczatek = -1L
-    private var ciszaOd = -1L
+    private var start = -1L
+    private var silenceSince = -1L
 
     /** Zwraca true, gdy należy zakończyć nagrywanie. */
-    fun ramka(pcm: ByteArray, terazMs: Long): Boolean {
-        if (poczatek < 0) poczatek = terazMs
-        if (energia(pcm) >= prog) {
-            byla = true
-            ciszaOd = -1
-        } else if (ciszaOd < 0) {
-            ciszaOd = terazMs
+    fun frame(pcm: ByteArray, nowMs: Long): Boolean {
+        if (start < 0) start = nowMs
+        if (energy(pcm) >= prog) {
+            was = true
+            silenceSince = -1
+        } else if (silenceSince < 0) {
+            silenceSince = nowMs
         }
-        if (terazMs - poczatek >= maksMs) return true
-        if (!byla) return terazMs - poczatek >= czekanieMs
-        return ciszaOd >= 0 && terazMs - ciszaOd >= ciszaMs
+        if (nowMs - start >= maxMs) return true
+        if (!was) return nowMs - start >= waitMs
+        return silenceSince >= 0 && nowMs - silenceSince >= silenceMs
     }
 
     companion object {
-        fun energia(pcm: ByteArray): Double {
-            val probki = pcm.size / 2
-            if (probki == 0) return 0.0
-            var suma = 0.0
-            for (i in 0 until probki) {
+        fun energy(pcm: ByteArray): Double {
+            val samples = pcm.size / 2
+            if (samples == 0) return 0.0
+            var sum = 0.0
+            for (i in 0 until samples) {
                 val v = ((pcm[2 * i + 1].toInt() shl 8) or (pcm[2 * i].toInt() and 0xFF)).toShort().toInt()
-                suma += v.toDouble() * v
+                sum += v.toDouble() * v
             }
-            return Math.sqrt(suma / probki)
+            return Math.sqrt(sum / samples)
         }
     }
 }
 
 /** Wykrycie początku mowy w trakcie odczytu: [ramki] kolejnych głośnych ramek powyżej [prog]. */
-class DetektorPrzerwania(private val prog: Double = 2_500.0, private val ramki: Int = 3) {
-    private var kolejne = 0
+class InterruptionDetector(private val prog: Double = 2_500.0, private val frames: Int = 3) {
+    private var subsequent = 0
 
-    fun ramka(pcm: ByteArray): Boolean {
-        kolejne = if (DetektorWypowiedzi.energia(pcm) >= prog) kolejne + 1 else 0
-        return kolejne >= ramki
+    fun frame(pcm: ByteArray): Boolean {
+        subsequent = if (UtteranceDetector.energy(pcm) >= prog) subsequent + 1 else 0
+        return subsequent >= frames
     }
 }

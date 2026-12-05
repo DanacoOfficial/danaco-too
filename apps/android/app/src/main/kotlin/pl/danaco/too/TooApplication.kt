@@ -11,7 +11,7 @@ class TooApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        pl.danaco.too.tekst.Teksty.wczytaj(this)
+        pl.danaco.too.text.Texts.load(this)
         container = AppContainer(this)
     }
 }

@@ -34,410 +34,410 @@ from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect, WebSocketState
 
 from . import auth, policy
-from .api import _audyt_bledu_uwierzytelnienia, migawka, przyjmij_wiadomosc, uslugi
-from .envelope import znacznik_czasu
+from .api import _audit_authentication_error, accept_message, services, snapshot
+from .envelope import timestamp
 from .errors import ApiError
 from .hub import ResumeGap, Subscriber
 from .models import Device
-from .schemas import ChatUserMessageIn, parsuj
+from .schemas import ChatUserMessageIn, parse
 from .services import Services
 
-dziennik = logging.getLogger("danaco_too.ws")
+log = logging.getLogger("danaco_too.ws")
 
-KOD_ZAMKNIECIA_BEZ_UWIERZYTELNIENIA = 4401
-KOD_ZAMKNIECIA_ODWOLANE = 4403
-KOD_ZAMKNIECIA_PRZEPELNIENIE = 4408
-OKRES_SPRAWDZANIA_ODWOLAN_S = 30.0
-
-
-async def _urzadzenie_odwolane(s: Services, device_id: str) -> bool:
-    wiersz = await s.devices.get(device_id)
-    return wiersz is None or wiersz["revoked_at"] is not None
+CLOSE_CODE_UNAUTHENTICATED = 4401
+CLOSE_CODE_REVOKED = 4403
+CLOSE_CODE_OVERFLOW = 4408
+REVOCATION_CHECK_PERIOD_S = 30.0
 
 
-def _dane_zdarzenia(koperta: dict[str, Any]) -> str:
-    return json.dumps(koperta, ensure_ascii=False, separators=(",", ":"))
+async def _device_revoked(s: Services, device_id: str) -> bool:
+    line = await s.devices.get(device_id)
+    return line is None or line["revoked_at"] is not None
+
+
+def _event_data(envelope: dict[str, Any]) -> str:
+    return json.dumps(envelope, ensure_ascii=False, separators=(",", ":"))
 
 
 # --- WebSocket --------------------------------------------------------------------------------------------------
 
 
-class _Polaczenie:
+class _Connection:
     """Stan jednego gniazda: wspólna blokada wysyłania i bieżące wyzwanie."""
 
-    def __init__(self, gniazdo: WebSocket, s: Services) -> None:
-        self.gniazdo = gniazdo
+    def __init__(self, socket: WebSocket, s: Services) -> None:
+        self.socket = socket
         self.s = s
-        self.blokada = asyncio.Lock()
-        self.oczekujacy_nonce: str | None = None
-        self.termin: float = 0.0
+        self.lock = asyncio.Lock()
+        self.pending_nonce: str | None = None
+        self.deadline: float = 0.0
         self.device: Device | None = None
-        self.ostatnie_seq: int = 0
+        self.last_seq: int = 0
 
-    async def wyslij(self, koperta: dict[str, Any]) -> None:
-        async with self.blokada:
-            if self.gniazdo.application_state == WebSocketState.CONNECTED:
-                await self.gniazdo.send_text(_dane_zdarzenia(koperta))
+    async def send(self, envelope: dict[str, Any]) -> None:
+        async with self.lock:
+            if self.socket.application_state == WebSocketState.CONNECTED:
+                await self.socket.send_text(_event_data(envelope))
 
-    async def wyslij_blad(self, blad: ApiError, korelacja: str | None = None) -> None:
-        koperta = self.s.hub.koperta_prywatna("error", "system", blad.as_payload(), status="error")
-        if korelacja:
-            koperta["correlationId"] = korelacja
-        await self.wyslij(koperta)
+    async def send_error(self, error: ApiError, correlation: str | None = None) -> None:
+        envelope = self.s.hub.private_envelope("error", "system", error.as_payload(), status="error")
+        if correlation:
+            envelope["correlationId"] = correlation
+        await self.send(envelope)
 
-    async def wyslij_wyzwanie(self) -> None:
-        nonce = auth.nowy_nonce()
-        self.oczekujacy_nonce = nonce
-        self.termin = time.monotonic() + self.s.config.reauth_timeout_s
-        await self.wyslij(
-            self.s.hub.koperta_prywatna(
+    async def send_challenge(self) -> None:
+        nonce = auth.new_nonce()
+        self.pending_nonce = nonce
+        self.deadline = time.monotonic() + self.s.config.reauth_timeout_s
+        await self.send(
+            self.s.hub.private_envelope(
                 "auth.challenge", "system", {"nonce": nonce, "expiresInSeconds": int(self.s.config.reauth_timeout_s)}
             )
         )
 
-    async def sprawdz_odpowiedz(self, ladunek: dict[str, Any]) -> Device:
+    async def check_response(self, payload: dict[str, Any]) -> Device:
         """Sprawdza `auth.response` względem bieżącego wyzwania; zwraca urządzenie albo zgłasza ApiError."""
-        if self.oczekujacy_nonce is None:
+        if self.pending_nonce is None:
             raise ApiError("E_UNAUTHORIZED", "Brak oczekującego wyzwania.")
-        if time.monotonic() > self.termin:
+        if time.monotonic() > self.deadline:
             raise ApiError("E_UNAUTHORIZED", "Wyzwanie wygasło.")
-        device_id = str(ladunek.get("deviceId", ""))
-        podpis = str(ladunek.get("signature", ""))
-        wiersz = await self.s.devices.get(device_id)
-        if wiersz is None:
+        device_id = str(payload.get("deviceId", ""))
+        signature = str(payload.get("signature", ""))
+        line = await self.s.devices.get(device_id)
+        if line is None:
             raise ApiError("E_UNAUTHORIZED")
-        if wiersz["revoked_at"] is not None:
+        if line["revoked_at"] is not None:
             raise ApiError("E_DEVICE_REVOKED")
-        if not auth.sprawdz_podpis(wiersz["public_key"], auth.tekst_wyzwania(self.oczekujacy_nonce, device_id), podpis):
+        if not auth.verify_signature(line["public_key"], auth.challenge_text(self.pending_nonce, device_id), signature):
             raise ApiError("E_UNAUTHORIZED", "Podpis wyzwania jest nieprawidłowy.")
-        self.oczekujacy_nonce = None  # wyzwanie jest jednorazowe
+        self.pending_nonce = None  # wyzwanie jest jednorazowe
         return Device(
-            id=str(wiersz["id"]), type=wiersz["type"], name=wiersz["name"], level=wiersz["level"],
-            role=wiersz["role"], public_key=wiersz["public_key"], revoked_at=wiersz["revoked_at"],
+            id=str(line["id"]), type=line["type"], name=line["name"], level=line["level"],
+            role=line["role"], public_key=line["public_key"], revoked_at=line["revoked_at"],
         )  # fmt: skip
 
 
-async def _odbierz_kopert(gniazdo: WebSocket, limit_s: float | None = None) -> dict[str, Any] | None:
+async def _receive_envelopes(socket: WebSocket, limit_s: float | None = None) -> dict[str, Any] | None:
     """Odbiera jedną kopertę JSON; None przy rozłączeniu lub braku w czasie limit_s."""
     try:
         if limit_s is None:
-            tekst = await gniazdo.receive_text()
+            text = await socket.receive_text()
         else:
-            tekst = await asyncio.wait_for(gniazdo.receive_text(), timeout=limit_s)
+            text = await asyncio.wait_for(socket.receive_text(), timeout=limit_s)
     except (WebSocketDisconnect, TimeoutError, RuntimeError):
         return None
     except KeyError:
         # ramka binarna: receive_text nie znajduje pola "text" — to błędna koperta, nie rozłączenie
         return {}
     try:
-        koperta = json.loads(tekst)
+        envelope = json.loads(text)
     except ValueError:
         return {}
-    return koperta if isinstance(koperta, dict) else {}
+    return envelope if isinstance(envelope, dict) else {}
 
 
-async def ws_endpoint(gniazdo: WebSocket) -> None:
-    s: Services | None = getattr(gniazdo.app.state, "services", None)
-    await gniazdo.accept()
+async def ws_endpoint(socket: WebSocket) -> None:
+    s: Services | None = getattr(socket.app.state, "services", None)
+    await socket.accept()
     if s is None:
-        await gniazdo.close(code=1011)
+        await socket.close(code=1011)
         return
-    polaczenie = _Polaczenie(gniazdo, s)
-    subskrybent: Subscriber | None = None
+    connection = _Connection(socket, s)
+    subscriber: Subscriber | None = None
     try:
-        await polaczenie.wyslij_wyzwanie()
-        pierwsza = await _odbierz_kopert(gniazdo, s.config.reauth_timeout_s)
+        await connection.send_challenge()
+        first = await _receive_envelopes(socket, s.config.reauth_timeout_s)
         try:
-            if pierwsza == {}:
+            if first == {}:
                 # ramka binarna albo payload nie będący obiektem JSON (przed uwierzytelnieniem): błąd żądania, nie traceback
                 raise ApiError("E_BAD_REQUEST", "Pierwsza ramka musi być kopertą JSON (auth.response).")
-            if not pierwsza or pierwsza.get("type") != "auth.response":
+            if not first or first.get("type") != "auth.response":
                 raise ApiError("E_UNAUTHORIZED", "Oczekiwano odpowiedzi na wyzwanie (auth.response).")
-            ladunek = pierwsza.get("payload") or {}
-            device = await polaczenie.sprawdz_odpowiedz(ladunek)
-        except ApiError as blad:
-            await _audyt_bledu_uwierzytelnienia(s, blad)
-            await polaczenie.wyslij_blad(blad)
-            await gniazdo.close(code=KOD_ZAMKNIECIA_BEZ_UWIERZYTELNIENIA)
+            payload = first.get("payload") or {}
+            device = await connection.check_response(payload)
+        except ApiError as error:
+            await _audit_authentication_error(s, error)
+            await connection.send_error(error)
+            await socket.close(code=CLOSE_CODE_UNAUTHENTICATED)
             return
-        polaczenie.device = device
-        subskrybent = s.hub.subscribe(device.id)  # przed odtworzeniem zaległych: brak luki między ogonem a żywymi
+        connection.device = device
+        subscriber = s.hub.subscribe(device.id)  # przed odtworzeniem zaległych: brak luki między ogonem a żywymi
         await s.audit.record(f"device:{device.id}", "events.stream", "read", "ok", params={"transport": "ws"})
-        ostatnie = ladunek.get("lastEventId")
-        zalegle: list[dict[str, Any]] = []
-        luka = False
-        if isinstance(ostatnie, int) and not isinstance(ostatnie, bool):
+        latest = payload.get("lastEventId")
+        overdue: list[dict[str, Any]] = []
+        gap = False
+        if isinstance(latest, int) and not isinstance(latest, bool):
             try:
-                zalegle = s.hub.replay_since(ostatnie)
+                overdue = s.hub.replay_since(latest)
             except ResumeGap:
-                luka = True
-        await polaczenie.wyslij(
-            s.hub.koperta_prywatna(
+                gap = True
+        await connection.send(
+            s.hub.private_envelope(
                 "stream.ready", "system",
                 {"deviceId": device.id, "contractVersion": CONTRACT_VERSION, "lastSeq": s.hub.last_seq,
-                 "resumed": bool(zalegle) or (isinstance(ostatnie, int) and not luka)},
+                 "resumed": bool(overdue) or (isinstance(latest, int) and not gap)},
             )
         )
-        if luka:
-            await polaczenie.wyslij_blad(ApiError("E_RESUME_GAP"))
-            await polaczenie.wyslij(s.hub.koperta_prywatna("system.snapshot", "system", await migawka(s)))
-        for koperta in zalegle:
-            await polaczenie.wyslij(koperta)
-            polaczenie.ostatnie_seq = koperta["seq"]
-        if not zalegle:
-            polaczenie.ostatnie_seq = int(ostatnie) if isinstance(ostatnie, int) and not luka else 0
+        if gap:
+            await connection.send_error(ApiError("E_RESUME_GAP"))
+            await connection.send(s.hub.private_envelope("system.snapshot", "system", await snapshot(s)))
+        for envelope in overdue:
+            await connection.send(envelope)
+            connection.last_seq = envelope["seq"]
+        if not overdue:
+            connection.last_seq = int(latest) if isinstance(latest, int) and not gap else 0
 
-        zadania = [
-            asyncio.create_task(_petla_zapisu(polaczenie, subskrybent)),
-            asyncio.create_task(_petla_odczytu(polaczenie)),
-            asyncio.create_task(_petla_czasu(polaczenie)),
+        tasks = [
+            asyncio.create_task(_write_loop(connection, subscriber)),
+            asyncio.create_task(_read_loop(connection)),
+            asyncio.create_task(_time_loop(connection)),
         ]
         try:
-            zakonczone, _ = await asyncio.wait(zadania, return_when=asyncio.FIRST_COMPLETED)
+            finished, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         finally:  # także przy anulowaniu endpointu (zamknięcie serwera): żadna pętla nie zostaje osierocona
-            for zadanie in zadania:
-                zadanie.cancel()
-            await asyncio.gather(*zadania, return_exceptions=True)
-        kod = 1000
-        if subskrybent.overflow:
-            kod = KOD_ZAMKNIECIA_PRZEPELNIENIE
-        elif subskrybent.closed.is_set() or any(
-            z.result() == "revoked" for z in zakonczone if not z.cancelled() and z.exception() is None
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+        code = 1000
+        if subscriber.overflow:
+            code = CLOSE_CODE_OVERFLOW
+        elif subscriber.closed.is_set() or any(
+            z.result() == "revoked" for z in finished if not z.cancelled() and z.exception() is None
         ):
-            kod = KOD_ZAMKNIECIA_ODWOLANE
-        elif any(z.result() == "reauth" for z in zakonczone if not z.cancelled() and z.exception() is None):
-            kod = KOD_ZAMKNIECIA_BEZ_UWIERZYTELNIENIA
+            code = CLOSE_CODE_REVOKED
+        elif any(z.result() == "reauth" for z in finished if not z.cancelled() and z.exception() is None):
+            code = CLOSE_CODE_UNAUTHENTICATED
         with contextlib.suppress(RuntimeError):
-            await gniazdo.close(code=kod)
+            await socket.close(code=code)
     except asyncio.CancelledError:
         raise
-    except Exception:  # noqa: BLE001 - błąd jednego gniazda nie może przerwać usługi
-        dziennik.exception("błąd gniazda WebSocket")
+    except Exception:
+        log.exception("błąd gniazda WebSocket")
         with contextlib.suppress(Exception):
-            await gniazdo.close(code=1011)
+            await socket.close(code=1011)
     finally:
-        if subskrybent is not None:
-            s.hub.unsubscribe(subskrybent)
+        if subscriber is not None:
+            s.hub.unsubscribe(subscriber)
 
 
-async def _petla_zapisu(polaczenie: _Polaczenie, subskrybent: Subscriber) -> str:
+async def _write_loop(connection: _Connection, subscriber: Subscriber) -> str:
     """Przenosi zdarzenia z kolejki subskrybenta do gniazda (pomija te, które już wysłano jako zaległe)."""
-    zamkniecie = asyncio.create_task(subskrybent.closed.wait())
+    closing = asyncio.create_task(subscriber.closed.wait())
     try:
         while True:
-            odbior = asyncio.create_task(subskrybent.queue.get())
+            receipt = asyncio.create_task(subscriber.queue.get())
             try:
-                gotowe, _ = await asyncio.wait({odbior, zamkniecie}, return_when=asyncio.FIRST_COMPLETED)
-                if odbior not in gotowe:
+                ready, _ = await asyncio.wait({receipt, closing}, return_when=asyncio.FIRST_COMPLETED)
+                if receipt not in ready:
                     return "closed"
-                koperta = odbior.result()
+                envelope = receipt.result()
             finally:
-                odbior.cancel()  # bez skutku dla zakończonego zadania; przy wyjściu albo anulowaniu nie zostaje queue.get()
-            seq = koperta.get("seq")
+                receipt.cancel()  # bez skutku dla zakończonego zadania; przy wyjściu albo anulowaniu nie zostaje queue.get()
+            seq = envelope.get("seq")
             if seq is not None:
-                if seq <= polaczenie.ostatnie_seq:
+                if seq <= connection.last_seq:
                     continue
-                polaczenie.ostatnie_seq = seq
-            await polaczenie.wyslij(koperta)
+                connection.last_seq = seq
+            await connection.send(envelope)
     finally:
-        zamkniecie.cancel()
+        closing.cancel()
 
 
-async def _petla_odczytu(polaczenie: _Polaczenie) -> str:
-    gniazdo = polaczenie.gniazdo
+async def _read_loop(connection: _Connection) -> str:
+    socket = connection.socket
     while True:
-        koperta = await _odbierz_kopert(gniazdo)
-        if koperta is None:
+        envelope = await _receive_envelopes(socket)
+        if envelope is None:
             return "disconnect"
-        typ = koperta.get("type")
-        identyfikator = koperta.get("id") if isinstance(koperta.get("id"), str) else None
+        kind = envelope.get("type")
+        identifier = envelope.get("id") if isinstance(envelope.get("id"), str) else None
         try:
-            if typ == "auth.response":
-                odnowione = await polaczenie.sprawdz_odpowiedz(koperta.get("payload") or {})
-                if polaczenie.device is None or odnowione.id != polaczenie.device.id:
+            if kind == "auth.response":
+                renewed = await connection.check_response(envelope.get("payload") or {})
+                if connection.device is None or renewed.id != connection.device.id:
                     raise ApiError("E_UNAUTHORIZED", "Odpowiedź na wyzwanie pochodzi z innego urządzenia.")
-            elif typ == "chat.message":
-                await _polecenie_chat(polaczenie, koperta)
-            elif typ == "device.action.result":
-                _wynik_dzialania(polaczenie, koperta)
+            elif kind == "chat.message":
+                await _chat_command(connection, envelope)
+            elif kind == "device.action.result":
+                _action_result(connection, envelope)
             else:
                 raise ApiError("E_BAD_REQUEST", "Nieobsługiwany typ polecenia.")
-        except ApiError as blad:
-            await polaczenie.wyslij_blad(blad, identyfikator)
-            if typ == "auth.response":
+        except ApiError as error:
+            await connection.send_error(error, identifier)
+            if kind == "auth.response":
                 return "reauth"
-        except Exception:  # noqa: BLE001
-            dziennik.exception("błąd obsługi polecenia WebSocket")
-            await polaczenie.wyslij_blad(ApiError("E_INTERNAL"), identyfikator)
+        except Exception:
+            log.exception("błąd obsługi polecenia WebSocket")
+            await connection.send_error(ApiError("E_INTERNAL"), identifier)
 
 
-async def _polecenie_chat(polaczenie: _Polaczenie, surowa: dict[str, Any]) -> None:
-    s, device = polaczenie.s, polaczenie.device
+async def _chat_command(connection: _Connection, raw: dict[str, Any]) -> None:
+    s, device = connection.s, connection.device
     assert device is not None
     try:
-        koperta = Envelope.from_dict(surowa)
-    except (ContractValidationError, ValueError) as blad:
-        raise ApiError("E_BAD_REQUEST", "Koperta niezgodna z kontraktem.") from blad
+        envelope = Envelope.from_dict(raw)
+    except (ContractValidationError, ValueError) as error:
+        raise ApiError("E_BAD_REQUEST", "Koperta niezgodna z kontraktem.") from error
     actor = f"device:{device.id}"
     try:
-        policy.autoryzuj(device, "chat.message")
-        ladunek = parsuj(ChatUserMessageIn, koperta.payload)
-        wynik = await przyjmij_wiadomosc(s, device, ladunek.conversationId, ladunek.text, koperta.id)
-    except ApiError as blad:
-        await s.audit.record(actor, "chat.message", "change", f"error:{blad.code}")
+        policy.authorize(device, "chat.message")
+        payload = parse(ChatUserMessageIn, envelope.payload)
+        result = await accept_message(s, device, payload.conversationId, payload.text, envelope.id)
+    except ApiError as error:
+        await s.audit.record(actor, "chat.message", "change", f"error:{error.code}")
         raise
     await s.audit.record(
-        actor, "chat.message", "change", "ok", params=wynik.params, conversation_id=wynik.conversation_id
+        actor, "chat.message", "change", "ok", params=result.params, conversation_id=result.conversation_id
     )  # fmt: skip
-    odpowiedz = s.hub.koperta_prywatna("chat.message", ladunek.conversationId, wynik.dane, status="pending")
-    odpowiedz["correlationId"] = koperta.id
-    await polaczenie.wyslij(odpowiedz)
+    answer = s.hub.private_envelope("chat.message", payload.conversationId, result.data, status="pending")
+    answer["correlationId"] = envelope.id
+    await connection.send(answer)
 
 
-def _wynik_dzialania(polaczenie: _Polaczenie, surowa: dict[str, Any]) -> None:
+def _action_result(connection: _Connection, raw: dict[str, Any]) -> None:
     """Odbiera device.action.result i rozwiązuje oczekujące działanie w moście (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Wykonanie narzędzi”)."""
-    device = polaczenie.device
+    device = connection.device
     assert device is not None
-    if polaczenie.s.most is None:
+    if connection.s.most is None:
         raise ApiError("E_INTEGRATION_UNAVAILABLE", "Most działań urządzeń nie jest podłączony.")
-    ladunek = surowa.get("payload")
-    if not isinstance(ladunek, dict) or not ladunek.get("actionId"):
+    payload = raw.get("payload")
+    if not isinstance(payload, dict) or not payload.get("actionId"):
         raise ApiError("E_BAD_REQUEST", "device.action.result wymaga payload z actionId.")
     # wynik przyjmujemy tylko od urządzenia, do którego działanie wysłano (brak podrobienia cudzego actionId)
-    polaczenie.s.most.rozwiaz(ladunek, device_id=device.id)
+    connection.s.most.resolve(payload, device_id=device.id)
 
 
-async def _petla_czasu(polaczenie: _Polaczenie) -> str:
+async def _time_loop(connection: _Connection) -> str:
     """Heartbeat co heartbeat_s oraz ponawianie wyzwania co reauth_interval_s (brak odpowiedzi = zamknięcie)."""
-    s = polaczenie.s
-    nastepne_wyzwanie = time.monotonic() + s.config.reauth_interval_s
-    nastepne_sprawdzenie_odwolania = time.monotonic() + OKRES_SPRAWDZANIA_ODWOLAN_S
+    s = connection.s
+    next_challenge = time.monotonic() + s.config.reauth_interval_s
+    next_revocation_check = time.monotonic() + REVOCATION_CHECK_PERIOD_S
     while True:
         await asyncio.sleep(s.config.heartbeat_s)
-        teraz = time.monotonic()
-        if polaczenie.oczekujacy_nonce is not None and teraz > polaczenie.termin:
+        now = time.monotonic()
+        if connection.pending_nonce is not None and now > connection.deadline:
             return "reauth"
-        if teraz >= nastepne_sprawdzenie_odwolania:
-            nastepne_sprawdzenie_odwolania = teraz + OKRES_SPRAWDZANIA_ODWOLAN_S
-            if polaczenie.device is not None and await _urzadzenie_odwolane(s, polaczenie.device.id):
+        if now >= next_revocation_check:
+            next_revocation_check = now + REVOCATION_CHECK_PERIOD_S
+            if connection.device is not None and await _device_revoked(s, connection.device.id):
                 return "revoked"
-        if polaczenie.oczekujacy_nonce is None and teraz >= nastepne_wyzwanie:
-            await polaczenie.wyslij_wyzwanie()
-            nastepne_wyzwanie = teraz + s.config.reauth_interval_s
-        await polaczenie.wyslij(s.hub.koperta_prywatna("system.heartbeat", "system", {"time": znacznik_czasu()}))
+        if connection.pending_nonce is None and now >= next_challenge:
+            await connection.send_challenge()
+            next_challenge = now + s.config.reauth_interval_s
+        await connection.send(s.hub.private_envelope("system.heartbeat", "system", {"time": timestamp()}))
 
 
 # --- SSE --------------------------------------------------------------------------------------------------------
 
 
-def _ramka_sse(koperta: dict[str, Any]) -> bytes:
-    linie = []
-    if "seq" in koperta:
-        linie.append(f"id: {koperta['seq']}")
-    linie.append(f"event: {koperta['type']}")
-    linie.append(f"data: {_dane_zdarzenia(koperta)}")
-    return ("\n".join(linie) + "\n\n").encode("utf-8")
+def _sse_frame(envelope: dict[str, Any]) -> bytes:
+    lines = []
+    if "seq" in envelope:
+        lines.append(f"id: {envelope['seq']}")
+    lines.append(f"event: {envelope['type']}")
+    lines.append(f"data: {_event_data(envelope)}")
+    return ("\n".join(lines) + "\n\n").encode("utf-8")
 
 
-async def zdarzenia_sse(request: Request) -> Response:
-    s = uslugi(request)
+async def sse_events(request: Request) -> Response:
+    s = services(request)
     try:
         device = await s.devices.authenticate(request)
-        policy.autoryzuj(device, "events.stream")
-    except ApiError as blad:
-        await _audyt_bledu_uwierzytelnienia(s, blad)
+        policy.authorize(device, "events.stream")
+    except ApiError as error:
+        await _audit_authentication_error(s, error)
         raise
-    surowy = request.headers.get("last-event-id") or request.query_params.get("last_event_id")
-    ostatnie: int | None = None
-    if surowy is not None:
+    raw = request.headers.get("last-event-id") or request.query_params.get("last_event_id")
+    latest: int | None = None
+    if raw is not None:
         try:
-            ostatnie = int(surowy)
-        except ValueError as blad:
-            raise ApiError("E_BAD_REQUEST", "Last-Event-ID musi być liczbą całkowitą.") from blad
-    tylko_zalegle = request.query_params.get("mode") == "read"
+            latest = int(raw)
+        except ValueError as error:
+            raise ApiError("E_BAD_REQUEST", "Last-Event-ID musi być liczbą całkowitą.") from error
+    only_overdue = request.query_params.get("mode") == "read"
     await s.audit.record(f"device:{device.id}", "events.stream", "read", "ok",
-                         params={"transport": "sse", "resume": ostatnie is not None})  # fmt: skip
+                         params={"transport": "sse", "resume": latest is not None})  # fmt: skip
     # tryb odczytu kończy się po zaległych zdarzeniach, więc nie potrzebuje subskrypcji
-    subskrybent = None if tylko_zalegle else s.hub.subscribe(device.id)
+    subscriber = None if only_overdue else s.hub.subscribe(device.id)
     try:
-        zalegle: list[dict[str, Any]] = []
-        luka = False
-        if ostatnie is not None:
+        overdue: list[dict[str, Any]] = []
+        gap = False
+        if latest is not None:
             try:
-                zalegle = s.hub.replay_since(ostatnie)
+                overdue = s.hub.replay_since(latest)
             except ResumeGap:
-                luka = True
-        poczatkowa_migawka = await migawka(s) if luka else None
+                gap = True
+        initial_snapshot = await snapshot(s) if gap else None
     except BaseException:  # błąd (albo anulowanie) przed startem generatora nie może zostawić subskrybenta w centrum zdarzeń
-        if subskrybent is not None:
-            s.hub.unsubscribe(subskrybent)
+        if subscriber is not None:
+            s.hub.unsubscribe(subscriber)
         raise
 
     async def generator() -> AsyncIterator[bytes]:
-        ostatnie_seq = ostatnie if ostatnie is not None and not luka else 0
+        last_seq = latest if latest is not None and not gap else 0
         try:
-            gotowe = s.hub.koperta_prywatna(
+            ready = s.hub.private_envelope(
                 "stream.ready", "system",
                 {"deviceId": device.id, "contractVersion": CONTRACT_VERSION, "lastSeq": s.hub.last_seq,
-                 "resumed": ostatnie is not None and not luka},
+                 "resumed": latest is not None and not gap},
             )  # fmt: skip
-            yield _ramka_sse(gotowe)
-            if luka:
-                yield _ramka_sse(s.hub.koperta_prywatna("error", "system", ApiError("E_RESUME_GAP").as_payload(), "error"))
-                yield _ramka_sse(s.hub.koperta_prywatna("system.snapshot", "system", poczatkowa_migawka))
-            for koperta in zalegle:
-                ostatnie_seq = koperta["seq"]
-                yield _ramka_sse(koperta)
-            if subskrybent is None:
+            yield _sse_frame(ready)
+            if gap:
+                yield _sse_frame(s.hub.private_envelope("error", "system", ApiError("E_RESUME_GAP").as_payload(), "error"))
+                yield _sse_frame(s.hub.private_envelope("system.snapshot", "system", initial_snapshot))
+            for envelope in overdue:
+                last_seq = envelope["seq"]
+                yield _sse_frame(envelope)
+            if subscriber is None:
                 return
-            zamkniecie = asyncio.create_task(subskrybent.closed.wait())
-            nastepne_sprawdzenie_odwolania = time.monotonic() + OKRES_SPRAWDZANIA_ODWOLAN_S
+            closing = asyncio.create_task(subscriber.closed.wait())
+            next_revocation_check = time.monotonic() + REVOCATION_CHECK_PERIOD_S
             try:
                 while True:
-                    odbior = asyncio.create_task(subskrybent.queue.get())
+                    receipt = asyncio.create_task(subscriber.queue.get())
                     try:
-                        gotowe_zadania, _ = await asyncio.wait(
-                            {odbior, zamkniecie}, timeout=s.config.heartbeat_s, return_when=asyncio.FIRST_COMPLETED
+                        ready_tasks, _ = await asyncio.wait(
+                            {receipt, closing}, timeout=s.config.heartbeat_s, return_when=asyncio.FIRST_COMPLETED
                         )
-                        if zamkniecie in gotowe_zadania:
+                        if closing in ready_tasks:
                             return
-                        brak_zdarzenia = odbior not in gotowe_zadania
-                        koperta = None if brak_zdarzenia else odbior.result()
+                        no_event = receipt not in ready_tasks
+                        envelope = None if no_event else receipt.result()
                     finally:
-                        odbior.cancel()  # w tym także przy zamknięciu klienta (GeneratorExit/anulowanie)
+                        receipt.cancel()  # w tym także przy zamknięciu klienta (GeneratorExit/anulowanie)
                     # Sprawdzenie odwołania niezależnie od bezczynności: przy ciągłym strumieniu zdarzeń gałąź
                     # heartbeat nigdy by się nie wykonała, a odwołane urządzenie dostawałoby dane dalej.
-                    if time.monotonic() >= nastepne_sprawdzenie_odwolania:
-                        nastepne_sprawdzenie_odwolania = time.monotonic() + OKRES_SPRAWDZANIA_ODWOLAN_S
-                        if await _urzadzenie_odwolane(s, device.id):
-                            blad = ApiError("E_DEVICE_REVOKED")
-                            yield _ramka_sse(s.hub.koperta_prywatna("error", "system", blad.as_payload(), "error"))
+                    if time.monotonic() >= next_revocation_check:
+                        next_revocation_check = time.monotonic() + REVOCATION_CHECK_PERIOD_S
+                        if await _device_revoked(s, device.id):
+                            error = ApiError("E_DEVICE_REVOKED")
+                            yield _sse_frame(s.hub.private_envelope("error", "system", error.as_payload(), "error"))
                             return
-                    if brak_zdarzenia:
+                    if no_event:
                         yield b": heartbeat\n\n"
                         continue
-                    seq = koperta.get("seq")
+                    seq = envelope.get("seq")
                     if seq is not None:
-                        if seq <= ostatnie_seq:
+                        if seq <= last_seq:
                             continue
-                        ostatnie_seq = seq
-                    yield _ramka_sse(koperta)
+                        last_seq = seq
+                    yield _sse_frame(envelope)
             finally:
-                zamkniecie.cancel()
+                closing.cancel()
         finally:
-            if subskrybent is not None:
-                s.hub.unsubscribe(subskrybent)
+            if subscriber is not None:
+                s.hub.unsubscribe(subscriber)
 
     return StreamingResponse(
         generator(), media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         # zapas na generator, który nigdy się nie rozpoczął (klient rozłączony przed pierwszym kawałkiem); unsubscribe jest idempotentne
-        background=BackgroundTask(s.hub.unsubscribe, subskrybent) if subskrybent is not None else None,
+        background=BackgroundTask(s.hub.unsubscribe, subscriber) if subscriber is not None else None,
     )  # fmt: skip
 
 
-def trasy() -> list[Route | WebSocketRoute]:
+def routes() -> list[Route | WebSocketRoute]:
     return [
-        Route("/api/events", zdarzenia_sse, methods=["GET"]),
+        Route("/api/events", sse_events, methods=["GET"]),
         WebSocketRoute("/ws", ws_endpoint),
     ]

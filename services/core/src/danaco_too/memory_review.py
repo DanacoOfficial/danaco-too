@@ -30,148 +30,148 @@ from .errors import ApiError
 from .hub import EventHub
 from .queue import JobQueue
 
-dziennik = logging.getLogger("danaco_too.memory_review")
+log = logging.getLogger("danaco_too.memory_review")
 
-KANAL_ZDARZEN = "too_events"
-RODZAJ_ZADANIA = "memory.review"
-OKRES_SPRAWDZANIA_S = 86400
-DOZWOLONE_POLA_POWIADOMIENIA = ("kind", "title", "refId")
+CHANNEL_EVENTS = "too_events"
+TASK_KIND = "memory.review"
+CHECK_PERIOD_S = 86400
+ALLOWED_NOTIFICATION_FIELDS = ("kind", "title", "refId")
 
 
-async def wpisy_do_przegladu(pula: asyncpg.Pool, dni: int, limit: int = 50) -> list[asyncpg.Record]:
-    return await pula.fetch(
+async def entries_for_review(pool: asyncpg.Pool, days: int, limit: int = 50) -> list[asyncpg.Record]:
+    return await pool.fetch(
         "SELECT id, kind, content, source, confidence, created_at, NULL::float8 AS distance FROM memory_items"
         " WHERE kind = 'long_term' AND deleted_at IS NULL AND updated_at < now() - $1::interval"
         " ORDER BY updated_at LIMIT $2",
-        timedelta(days=dni), max(1, min(limit, 200)),
+        timedelta(days=days), max(1, min(limit, 200)),
     )  # fmt: skip
 
 
-async def licz_do_przegladu(pula: asyncpg.Pool, dni: int) -> int:
+async def count_for_review(pool: asyncpg.Pool, days: int) -> int:
     return int(
-        await pula.fetchval(
+        await pool.fetchval(
             "SELECT count(*) FROM memory_items WHERE kind = 'long_term' AND deleted_at IS NULL"
             " AND updated_at < now() - $1::interval",
-            timedelta(days=dni),
+            timedelta(days=days),
         )
     )
 
 
-async def potwierdz_wpis(pula: asyncpg.Pool, item_id: str, kolumny: str) -> asyncpg.Record:
+async def confirm_entry(pool: asyncpg.Pool, item_id: str, columns: str) -> asyncpg.Record:
     """Potwierdzenie w przeglądzie: odnawia termin (updated_at) wpisu długoterminowego."""
     try:
-        identyfikator = uuid.UUID(item_id)
-    except ValueError as blad:
-        raise ApiError("E_NOT_FOUND") from blad
-    wiersz = await pula.fetchrow(
+        identifier = uuid.UUID(item_id)
+    except ValueError as error:
+        raise ApiError("E_NOT_FOUND") from error
+    line = await pool.fetchrow(
         "UPDATE memory_items SET updated_at = now() WHERE id = $1 AND kind = 'long_term' AND deleted_at IS NULL"
-        f" RETURNING {kolumny}",
-        identyfikator,
+        f" RETURNING {columns}",
+        identifier,
     )
-    if wiersz is None:
+    if line is None:
         raise ApiError("E_NOT_FOUND", "Wpis nie istnieje albo nie jest pamięcią długoterminową.")
-    return wiersz
+    return line
 
 
-async def powiadom_przez_pg(pula: asyncpg.Pool, payload: dict[str, Any]) -> None:
-    await pula.execute("SELECT pg_notify($1, $2)", KANAL_ZDARZEN, json.dumps(payload, ensure_ascii=False))
+async def notify_via_pg(pool: asyncpg.Pool, payload: dict[str, Any]) -> None:
+    await pool.execute("SELECT pg_notify($1, $2)", CHANNEL_EVENTS, json.dumps(payload, ensure_ascii=False))
 
 
-async def przeglad_pamieci(pula: asyncpg.Pool, konfiguracja: Config, *, wymus: bool = False) -> dict[str, Any]:
+async def overview_memory(pool: asyncpg.Pool, configuration: Config, *, force: bool = False) -> dict[str, Any]:
     """Jedno sprawdzenie: jeśli są wpisy do przeglądu i okres od poprzedniego powiadomienia minął — powiadamia."""
-    dni = konfiguracja.retention_long_term_review_days
-    do_przegladu = await licz_do_przegladu(pula, dni)
-    wynik: dict[str, Any] = {"due": do_przegladu, "notified": False}
-    if do_przegladu == 0:
-        return wynik
-    if not wymus:
-        niedawno = await pula.fetchval(
+    days = configuration.retention_long_term_review_days
+    do_overview = await count_for_review(pool, days)
+    result: dict[str, Any] = {"due": do_overview, "notified": False}
+    if do_overview == 0:
+        return result
+    if not force:
+        lately = await pool.fetchval(
             "SELECT EXISTS (SELECT 1 FROM audit_log WHERE action = $1 AND ts > now() - $2::interval)",
-            RODZAJ_ZADANIA, timedelta(days=dni),
+            TASK_KIND, timedelta(days=days),
         )  # fmt: skip
-        if niedawno:
-            return wynik
-    await powiadom_przez_pg(pula, {"kind": "memory", "title": f"Pamięć do przeglądu: {do_przegladu}", "refId": "memory.review"})
-    await AuditLog(pula).record("system", "memory.review", "read", "ok", plane="system", params={"due": do_przegladu})
-    wynik["notified"] = True
-    return wynik
+        if lately:
+            return result
+    await notify_via_pg(pool, {"kind": "memory", "title": f"Pamięć do przeglądu: {do_overview}", "refId": "memory.review"})
+    await AuditLog(pool).record("system", "memory.review", "read", "ok", plane="system", params={"due": do_overview})
+    result["notified"] = True
+    return result
 
 
-async def zaplanuj_przeglad(kolejka: JobQueue, miejsce: int = 0, opoznienie_s: int = 0) -> bool:
+async def schedule_review(queue: JobQueue, slot: int = 0, delay_s: int = 0) -> bool:
     """Dodaje zadanie przeglądu, o ile żadne nie czeka ani nie działa. Zwraca True, gdy dodano."""
-    istnieje = await kolejka.pula.fetchval(
-        "SELECT EXISTS (SELECT 1 FROM jobs WHERE kind = $1 AND state IN ('queued', 'running'))", RODZAJ_ZADANIA
+    exists = await queue.pool.fetchval(
+        "SELECT EXISTS (SELECT 1 FROM jobs WHERE kind = $1 AND state IN ('queued', 'running'))", TASK_KIND
     )
-    if istnieje and opoznienie_s == 0:
+    if exists and delay_s == 0:
         return False
     try:
-        await kolejka.enqueue(
-            RODZAJ_ZADANIA, {"slot": miejsce}, title="Przegląd pamięci długoterminowej", delay_s=opoznienie_s,
-            dedupe_key=f"{RODZAJ_ZADANIA}.{miejsce}",
+        await queue.enqueue(
+            TASK_KIND, {"slot": slot}, title="Przegląd pamięci długoterminowej", delay_s=delay_s,
+            dedupe_key=f"{TASK_KIND}.{slot}",
         )  # fmt: skip
-    except ApiError as blad:
-        if blad.code == "E_CONFLICT":  # konflikt klucza = zadanie już zaplanowane
+    except ApiError as error:
+        if error.code == "E_CONFLICT":  # konflikt klucza = zadanie już zaplanowane
             return False
         raise  # inne błędy (np. baza) przechodzą dalej: zadanie przeglądu zostanie ponowione
     return True
 
 
-def obsluga_przegladu(pula: asyncpg.Pool, konfiguracja: Config):
+def handling_overview(pool: asyncpg.Pool, configuration: Config):
     """Obsługa zadania dla workera: sprawdza, powiadamia i planuje następne uruchomienie za dobę."""
 
-    async def obsluga(zadanie: asyncpg.Record) -> None:
-        await przeglad_pamieci(pula, konfiguracja)
-        slot = int((zadanie["payload"] or {}).get("slot", 0))
-        await zaplanuj_przeglad(JobQueue(pula), 1 - slot, OKRES_SPRAWDZANIA_S)
+    async def handling(task: asyncpg.Record) -> None:
+        await overview_memory(pool, configuration)
+        slot = int((task["payload"] or {}).get("slot", 0))
+        await schedule_review(JobQueue(pool), 1 - slot, CHECK_PERIOD_S)
 
-    return obsluga
+    return handling
 
 
-class NasluchPowiadomien:
+class ListenerNotifications:
     """Rdzeń: LISTEN na `too_events`, powiadomienia z innych procesów (worker) → `notify.created` w centrum zdarzeń."""
 
-    def __init__(self, konfiguracja: Config, hub: EventHub) -> None:
-        self.konfiguracja = konfiguracja
+    def __init__(self, configuration: Config, hub: EventHub) -> None:
+        self.configuration = configuration
         self.hub = hub
-        self._zadanie: asyncio.Task[None] | None = None
-        self.gotowy = asyncio.Event()
+        self._task: asyncio.Task[None] | None = None
+        self.ready = asyncio.Event()
 
     def start(self) -> None:
-        if self._zadanie is None:
-            self._zadanie = asyncio.create_task(self._petla(), name="danaco-too-nasluch")
+        if self._task is None:
+            self._task = asyncio.create_task(self._loop(), name="danaco-too-nasluch")
 
-    async def zatrzymaj(self) -> None:
-        if self._zadanie is not None:
-            self._zadanie.cancel()
+    async def stop(self) -> None:
+        if self._task is not None:
+            self._task.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
-                await self._zadanie
-            self._zadanie = None
+                await self._task
+            self._task = None
 
-    def _odbierz(self, _polaczenie: Any, _pid: int, _kanal: str, tresc: str) -> None:
+    def _receive(self, _connection: Any, _pid: int, _channel: str, content: str) -> None:
         try:
-            dane = json.loads(tresc)
+            data = json.loads(content)
         except ValueError:
             return
-        if not isinstance(dane, dict) or not isinstance(dane.get("title"), str) or not isinstance(dane.get("kind"), str):
+        if not isinstance(data, dict) or not isinstance(data.get("title"), str) or not isinstance(data.get("kind"), str):
             return
-        self.hub.publish("notify.created", "system", {k: dane[k] for k in DOZWOLONE_POLA_POWIADOMIENIA if isinstance(dane.get(k), str)})
+        self.hub.publish("notify.created", "system", {k: data[k] for k in ALLOWED_NOTIFICATION_FIELDS if isinstance(data.get(k), str)})
 
-    async def _petla(self) -> None:
+    async def _loop(self) -> None:
         while True:
-            polaczenie = None
+            connection = None
             try:
-                polaczenie = await asyncpg.connect(**self.konfiguracja.pg_polaczenie())
-                await polaczenie.add_listener(KANAL_ZDARZEN, self._odbierz)
-                self.gotowy.set()
-                while not polaczenie.is_closed():
+                connection = await asyncpg.connect(**self.configuration.pg_connection())
+                await connection.add_listener(CHANNEL_EVENTS, self._receive)
+                self.ready.set()
+                while not connection.is_closed():
                     await asyncio.sleep(1.0)
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 - utrata połączenia = ponowna próba
-                dziennik.warning("nasłuch powiadomień przerwany, ponawiam")
+                log.warning("nasłuch powiadomień przerwany, ponawiam")
             finally:
-                self.gotowy.clear()
-                if polaczenie is not None:
+                self.ready.clear()
+                if connection is not None:
                     with contextlib.suppress(Exception):
-                        await polaczenie.close()
+                        await connection.close()
             await asyncio.sleep(5.0)

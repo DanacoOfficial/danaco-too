@@ -11,43 +11,43 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
-pub enum Krawedz {
-    Lewa,
+pub enum Edge {
+    Left,
     #[default]
-    Prawa,
-    Gorna,
-    Dolna,
+    Right,
+    Top,
+    Bottom,
 }
 
-impl Krawedz {
-    pub fn z_napisu(t: &str) -> Option<Self> {
+impl Edge {
+    pub fn from_string(t: &str) -> Option<Self> {
         match t {
-            "lewa" => Some(Self::Lewa),
-            "prawa" => Some(Self::Prawa),
-            "gorna" => Some(Self::Gorna),
-            "dolna" => Some(Self::Dolna),
+            "lewa" => Some(Self::Left),
+            "prawa" => Some(Self::Right),
+            "gorna" => Some(Self::Top),
+            "dolna" => Some(Self::Bottom),
             _ => None,
         }
     }
-    pub fn pionowa(self) -> bool {
-        matches!(self, Self::Lewa | Self::Prawa)
+    pub fn vertical(self) -> bool {
+        matches!(self, Self::Left | Self::Right)
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Tryb {
-    Schowany,
-    Wysuniety,
-    Ustawienia,
+pub enum Mode {
+    Hidden,
+    Extended,
+    Settings,
 }
 
-impl Tryb {
-    pub fn z_napisu(t: &str) -> Option<Self> {
+impl Mode {
+    pub fn from_string(t: &str) -> Option<Self> {
         match t {
-            "schowany" => Some(Self::Schowany),
-            "wysuniety" => Some(Self::Wysuniety),
-            "ustawienia" => Some(Self::Ustawienia),
+            "schowany" => Some(Self::Hidden),
+            "wysuniety" => Some(Self::Extended),
+            "ustawienia" => Some(Self::Settings),
             _ => None,
         }
     }
@@ -56,17 +56,17 @@ impl Tryb {
 /// Ustawienia przybornika zapisywane w `ustawienia.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
-pub struct UstawieniaPrzybornika {
-    pub wlaczony: bool,
-    pub krawedz: Krawedz,
+pub struct ToolboxSettings {
+    pub enabled: bool,
+    pub edge: Edge,
     /// Nazwa monitora systemu (np. `\\.\DISPLAY2`); brak = monitor główny.
     pub monitor: Option<String>,
-    pub rezerwuj: bool,
+    pub reserve: bool,
 }
 
 /// Prostokąt w pikselach fizycznych ekranu wirtualnego.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct Prostokat {
+pub struct Rect {
     pub x: i32,
     pub y: i32,
     pub w: i32,
@@ -74,38 +74,38 @@ pub struct Prostokat {
 }
 
 /// Rozmiar paska w trybie (piksele logiczne): (grubość w poprzek krawędzi, długość wzdłuż krawędzi).
-pub fn wymiary(tryb: Tryb) -> (f64, f64) {
-    match tryb {
-        Tryb::Schowany => (6.0, 120.0),
-        Tryb::Wysuniety => (68.0, 332.0),
-        Tryb::Ustawienia => (300.0, 480.0),
+pub fn dimensions(mode: Mode) -> (f64, f64) {
+    match mode {
+        Mode::Hidden => (6.0, 120.0),
+        Mode::Extended => (68.0, 332.0),
+        Mode::Settings => (300.0, 480.0),
     }
 }
 
 /// Położenie paska przy krawędzi obszaru roboczego monitora, wyśrodkowane wzdłuż krawędzi i przycięte do obszaru.
-pub fn prostokat(krawedz: Krawedz, obszar: Prostokat, tryb: Tryb, skala: f64) -> Prostokat {
-    let (gr, dl) = wymiary(tryb);
-    let (gr, dl) = ((gr * skala).round() as i32, (dl * skala).round() as i32);
-    if krawedz.pionowa() {
-        let (w, h) = (gr.min(obszar.w), dl.min(obszar.h));
-        let x = if krawedz == Krawedz::Lewa { obszar.x } else { obszar.x + obszar.w - w };
-        Prostokat { x, y: obszar.y + (obszar.h - h) / 2, w, h }
+pub fn rect(edge: Edge, area: Rect, mode: Mode, scale: f64) -> Rect {
+    let (gr, len) = dimensions(mode);
+    let (gr, len) = ((gr * scale).round() as i32, (len * scale).round() as i32);
+    if edge.vertical() {
+        let (w, h) = (gr.min(area.w), len.min(area.h));
+        let x = if edge == Edge::Left { area.x } else { area.x + area.w - w };
+        Rect { x, y: area.y + (area.h - h) / 2, w, h }
     } else {
-        let (w, h) = (dl.min(obszar.w), gr.min(obszar.h));
-        let y = if krawedz == Krawedz::Gorna { obszar.y } else { obszar.y + obszar.h - h };
-        Prostokat { x: obszar.x + (obszar.w - w) / 2, y, w, h }
+        let (w, h) = (len.min(area.w), gr.min(area.h));
+        let y = if edge == Edge::Top { area.y } else { area.y + area.h - h };
+        Rect { x: area.x + (area.w - w) / 2, y, w, h }
     }
 }
 
 /// Klatki animacji wysuwania (wygładzenie „ease-out”), ostatnia = cel.
-pub fn klatki(od: Prostokat, cel: Prostokat, n: usize) -> Vec<Prostokat> {
+pub fn frames(start: Rect, target: Rect, n: usize) -> Vec<Rect> {
     let n = n.max(1);
     (1..=n)
         .map(|i| {
             let t = i as f64 / n as f64;
             let e = 1.0 - (1.0 - t).powi(3);
             let l = |a: i32, b: i32| a + ((b - a) as f64 * e).round() as i32;
-            Prostokat { x: l(od.x, cel.x), y: l(od.y, cel.y), w: l(od.w, cel.w), h: l(od.h, cel.h) }
+            Rect { x: l(start.x, target.x), y: l(start.y, target.y), w: l(start.w, target.w), h: l(start.h, target.h) }
         })
         .collect()
 }
@@ -113,14 +113,14 @@ pub fn klatki(od: Prostokat, cel: Prostokat, n: usize) -> Vec<Prostokat> {
 /// AppBar (Windows): rejestracja paska przy krawędzi i rezerwacja miejsca w obszarze roboczym.
 #[cfg(windows)]
 pub mod appbar {
-    use super::{Krawedz, Prostokat};
+    use super::{Edge, Rect};
     use windows::Win32::Foundation::{HWND, RECT};
     use windows::Win32::UI::Shell::{
         SHAppBarMessage, ABE_BOTTOM, ABE_LEFT, ABE_RIGHT, ABE_TOP, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS, APPBARDATA,
     };
     use windows::Win32::UI::WindowsAndMessaging::WM_USER;
 
-    fn dane(hwnd: isize) -> APPBARDATA {
+    fn data(hwnd: isize) -> APPBARDATA {
         APPBARDATA {
             cbSize: std::mem::size_of::<APPBARDATA>() as u32,
             hWnd: HWND(hwnd as *mut core::ffi::c_void),
@@ -131,8 +131,8 @@ pub mod appbar {
 
     /// Rejestruje okno jako AppBar przy krawędzi monitora `monitor` (pełny prostokąt monitora) i zwraca prostokąt, który
     /// system przydzielił paskowi o grubości `grubosc`.
-    pub fn zarejestruj(hwnd: isize, krawedz: Krawedz, monitor: Prostokat, grubosc: i32) -> Result<Prostokat, String> {
-        let mut d = dane(hwnd);
+    pub fn register(hwnd: isize, edge: Edge, monitor: Rect, thickness: i32) -> Result<Rect, String> {
+        let mut d = data(hwnd);
         // SAFETY: APPBARDATA z poprawnym cbSize i uchwytem okna aplikacji.
         unsafe {
             SHAppBarMessage(ABM_REMOVE, &mut d);
@@ -140,80 +140,80 @@ pub mod appbar {
                 return Err("SHAppBarMessage(ABM_NEW) odrzucone".into());
             }
         }
-        d.uEdge = match krawedz {
-            Krawedz::Lewa => ABE_LEFT,
-            Krawedz::Prawa => ABE_RIGHT,
-            Krawedz::Gorna => ABE_TOP,
-            Krawedz::Dolna => ABE_BOTTOM,
+        d.uEdge = match edge {
+            Edge::Left => ABE_LEFT,
+            Edge::Right => ABE_RIGHT,
+            Edge::Top => ABE_TOP,
+            Edge::Bottom => ABE_BOTTOM,
         };
         let (l, t, r, b) = (monitor.x, monitor.y, monitor.x + monitor.w, monitor.y + monitor.h);
         d.rc = RECT { left: l, top: t, right: r, bottom: b };
         // SAFETY: jak wyżej; system poprawia rc w QUERYPOS.
         unsafe { SHAppBarMessage(ABM_QUERYPOS, &mut d) };
-        match krawedz {
-            Krawedz::Lewa => d.rc.right = d.rc.left + grubosc,
-            Krawedz::Prawa => d.rc.left = d.rc.right - grubosc,
-            Krawedz::Gorna => d.rc.bottom = d.rc.top + grubosc,
-            Krawedz::Dolna => d.rc.top = d.rc.bottom - grubosc,
+        match edge {
+            Edge::Left => d.rc.right = d.rc.left + thickness,
+            Edge::Right => d.rc.left = d.rc.right - thickness,
+            Edge::Top => d.rc.bottom = d.rc.top + thickness,
+            Edge::Bottom => d.rc.top = d.rc.bottom - thickness,
         }
         // SAFETY: jak wyżej.
         unsafe { SHAppBarMessage(ABM_SETPOS, &mut d) };
-        Ok(Prostokat { x: d.rc.left, y: d.rc.top, w: d.rc.right - d.rc.left, h: d.rc.bottom - d.rc.top })
+        Ok(Rect { x: d.rc.left, y: d.rc.top, w: d.rc.right - d.rc.left, h: d.rc.bottom - d.rc.top })
     }
 
-    pub fn usun(hwnd: isize) {
-        let mut d = dane(hwnd);
+    pub fn remove(hwnd: isize) {
+        let mut d = data(hwnd);
         // SAFETY: wyrejestrowanie (bezpieczne także dla okna, które nie było AppBarem).
         unsafe { SHAppBarMessage(ABM_REMOVE, &mut d) };
     }
 }
 
 #[cfg(test)]
-mod testy {
+mod tests {
     use super::*;
 
-    const FHD: Prostokat = Prostokat { x: 0, y: 0, w: 1920, h: 1040 };
+    const FHD: Rect = Rect { x: 0, y: 0, w: 1920, h: 1040 };
 
     #[test]
-    fn uchwyt_przy_prawej_krawedzi_wysrodkowany() {
-        assert_eq!(prostokat(Krawedz::Prawa, FHD, Tryb::Schowany, 1.0), Prostokat { x: 1914, y: 460, w: 6, h: 120 });
-        assert_eq!(prostokat(Krawedz::Prawa, FHD, Tryb::Wysuniety, 1.0), Prostokat { x: 1852, y: 354, w: 68, h: 332 });
+    fn handle_at_right_edge_centered() {
+        assert_eq!(rect(Edge::Right, FHD, Mode::Hidden, 1.0), Rect { x: 1914, y: 460, w: 6, h: 120 });
+        assert_eq!(rect(Edge::Right, FHD, Mode::Extended, 1.0), Rect { x: 1852, y: 354, w: 68, h: 332 });
     }
 
     #[test]
-    fn krawedzie_poziome_i_skala() {
-        assert_eq!(prostokat(Krawedz::Gorna, FHD, Tryb::Wysuniety, 1.0), Prostokat { x: 794, y: 0, w: 332, h: 68 });
-        assert_eq!(prostokat(Krawedz::Dolna, FHD, Tryb::Schowany, 1.5), Prostokat { x: 870, y: 1031, w: 180, h: 9 });
-        assert_eq!(prostokat(Krawedz::Lewa, FHD, Tryb::Ustawienia, 1.0).x, 0);
+    fn horizontal_edges_and_scale() {
+        assert_eq!(rect(Edge::Top, FHD, Mode::Extended, 1.0), Rect { x: 794, y: 0, w: 332, h: 68 });
+        assert_eq!(rect(Edge::Bottom, FHD, Mode::Hidden, 1.5), Rect { x: 870, y: 1031, w: 180, h: 9 });
+        assert_eq!(rect(Edge::Left, FHD, Mode::Settings, 1.0).x, 0);
     }
 
     #[test]
-    fn drugi_monitor_z_ujemnym_poczatkiem_i_maly_ekran() {
-        let lewy = Prostokat { x: -1280, y: 0, w: 1280, h: 984 };
-        assert_eq!(prostokat(Krawedz::Lewa, lewy, Tryb::Schowany, 1.0), Prostokat { x: -1280, y: 432, w: 6, h: 120 });
-        let maly = Prostokat { x: 0, y: 0, w: 800, h: 300 };
-        let p = prostokat(Krawedz::Prawa, maly, Tryb::Ustawienia, 1.0);
+    fn second_monitor_with_negative_origin_and_small_screen() {
+        let left = Rect { x: -1280, y: 0, w: 1280, h: 984 };
+        assert_eq!(rect(Edge::Left, left, Mode::Hidden, 1.0), Rect { x: -1280, y: 432, w: 6, h: 120 });
+        let small = Rect { x: 0, y: 0, w: 800, h: 300 };
+        let p = rect(Edge::Right, small, Mode::Settings, 1.0);
         assert!(p.h <= 300 && p.y >= 0 && p.x + p.w == 800);
     }
 
     #[test]
-    fn animacja_konczy_sie_w_celu_i_zaczyna_blisko_startu() {
-        let od = prostokat(Krawedz::Prawa, FHD, Tryb::Schowany, 1.0);
-        let cel = prostokat(Krawedz::Prawa, FHD, Tryb::Wysuniety, 1.0);
-        let k = klatki(od, cel, 8);
+    fn animation_ends_at_target_and_starts_near_start() {
+        let start = rect(Edge::Right, FHD, Mode::Hidden, 1.0);
+        let target = rect(Edge::Right, FHD, Mode::Extended, 1.0);
+        let k = frames(start, target, 8);
         assert_eq!(k.len(), 8);
-        assert_eq!(*k.last().unwrap(), cel);
-        assert!(k[0].w > od.w && k[0].w < cel.w);
+        assert_eq!(*k.last().unwrap(), target);
+        assert!(k[0].w > start.w && k[0].w < target.w);
         assert!(k.windows(2).all(|p| p[1].w >= p[0].w));
     }
 
     #[test]
-    fn ustawienia_z_napisow_i_zapis() {
-        assert_eq!(Krawedz::z_napisu("gorna"), Some(Krawedz::Gorna));
-        assert_eq!(Krawedz::z_napisu("srodek"), None);
-        assert_eq!(Tryb::z_napisu("ustawienia"), Some(Tryb::Ustawienia));
-        let u: UstawieniaPrzybornika = serde_json::from_str(r#"{"wlaczony":true,"krawedz":"lewa"}"#).unwrap();
-        assert_eq!(u, UstawieniaPrzybornika { wlaczony: true, krawedz: Krawedz::Lewa, monitor: None, rezerwuj: false });
-        assert_eq!(serde_json::from_str::<UstawieniaPrzybornika>("{}").unwrap(), UstawieniaPrzybornika::default());
+    fn settings_from_strings_and_save() {
+        assert_eq!(Edge::from_string("gorna"), Some(Edge::Top));
+        assert_eq!(Edge::from_string("srodek"), None);
+        assert_eq!(Mode::from_string("ustawienia"), Some(Mode::Settings));
+        let u: ToolboxSettings = serde_json::from_str(r#"{"wlaczony":true,"krawedz":"lewa"}"#).unwrap();
+        assert_eq!(u, ToolboxSettings { enabled: true, edge: Edge::Left, monitor: None, reserve: false });
+        assert_eq!(serde_json::from_str::<ToolboxSettings>("{}").unwrap(), ToolboxSettings::default());
     }
 }

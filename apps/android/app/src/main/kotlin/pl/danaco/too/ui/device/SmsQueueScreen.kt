@@ -152,16 +152,16 @@ private fun SmsCard(item: OutgoingSms, now: Long, onApprove: () -> Unit, onRejec
         )
         if (item.state == OutState.PENDING_APPROVAL) {
             Row(horizontalArrangement = Arrangement.spacedBy(TooSpacing.od2)) {
-                Button(onClick = onApprove, modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin).testTag("sms_zatwierdz")) {
+                Button(onClick = onApprove, modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("sms_zatwierdz")) {
                     Text(stringResource(R.string.sms_approve))
                 }
-                OutlinedButton(onClick = onReject, modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin).testTag("sms_odrzuc")) {
+                OutlinedButton(onClick = onReject, modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("sms_odrzuc")) {
                     Text(stringResource(R.string.sms_reject))
                 }
             }
         }
         if (item.state == OutState.SCHEDULED) {
-            OutlinedButton(onClick = onUndo, modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin).testTag("sms_cofnij")) {
+            OutlinedButton(onClick = onUndo, modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("sms_cofnij")) {
                 Text(stringResource(R.string.sms_undo))
             }
         }

@@ -23,7 +23,7 @@ class EnvelopeCodecTest {
     """.trimIndent()
 
     @Test
-    fun parsujePoprawnaKopertePrzyIgnorowaniuNieznanychPol() {
+    fun parsesValidEnvelopeIgnoringUnknownFields() {
         val envelope = EnvelopeCodec.parse(chunkJson).getOrThrow()
         assertEquals("chat.chunk", envelope.type)
         assertEquals("s1", envelope.sessionId)
@@ -31,7 +31,7 @@ class EnvelopeCodecTest {
     }
 
     @Test
-    fun rozpakowujeFragmentOdpowiedzi() {
+    fun unpacksAnswerFragment() {
         val event = EnvelopeCodec.toEvent(EnvelopeCodec.parse(chunkJson).getOrThrow())
         val chunk = assertIs<CoreEvent.Chunk>(event)
         assertEquals("r1", chunk.conversationId)
@@ -40,7 +40,7 @@ class EnvelopeCodecTest {
     }
 
     @Test
-    fun rozpakowujeZakonczenieOdpowiedzi() {
+    fun unpacksAnswerEnd() {
         val text = """{"type":"chat.end","id":"e2","sessionId":"s1",
             "payload":{"conversationId":"r1","reason":"interrupted","chunks":3},
             "status":"ok","timestamp":"2026-10-14T10:00:01Z"}"""
@@ -50,7 +50,7 @@ class EnvelopeCodecTest {
     }
 
     @Test
-    fun kopertaBleduDajeZdarzenieFailure() {
+    fun errorEnvelopeGivesFailureEvent() {
         val text = """{"type":"error","id":"e3","sessionId":"s1",
             "payload":{"code":"E_RATE_LIMITED","message":"Zbyt wiele żądań."},
             "status":"error","timestamp":"2026-10-14T10:00:02Z"}"""
@@ -59,20 +59,20 @@ class EnvelopeCodecTest {
     }
 
     @Test
-    fun nieznanyTypNieJestBledem() {
+    fun unknownTypeIsNotAnError() {
         val text = """{"type":"memory.changed","id":"e4","sessionId":"s1","payload":{},"status":"ok","timestamp":"2026-10-14T10:00:03Z"}"""
         val event = EnvelopeCodec.toEvent(EnvelopeCodec.parse(text).getOrThrow())
         assertEquals(CoreEvent.Unknown("e4", "memory.changed"), event)
     }
 
     @Test
-    fun uszkodzonyLadunekDajeFailureZamiastWyjatku() {
+    fun corruptedPayloadGivesFailureInsteadOfException() {
         val text = """{"type":"chat.chunk","id":"e5","sessionId":"s1","payload":{"x":1},"status":"ok","timestamp":"2026-10-14T10:00:04Z"}"""
         assertIs<CoreEvent.Failure>(EnvelopeCodec.toEvent(EnvelopeCodec.parse(text).getOrThrow()))
     }
 
     @Test
-    fun odrzucaNieprawidlowyJsonIBrakPol() {
+    fun rejectsInvalidJsonAndMissingFields() {
         assertTrue(EnvelopeCodec.parse("to nie jest json").isFailure)
         assertTrue(EnvelopeCodec.parse("""{"type":"chat.chunk"}""").isFailure)
         assertTrue(
@@ -83,13 +83,13 @@ class EnvelopeCodecTest {
     }
 
     @Test
-    fun odrzucaNieznanyStatus() {
+    fun rejectsUnknownStatus() {
         val text = """{"type":"chat.chunk","id":"e6","sessionId":"s1","payload":{},"status":"dziwny","timestamp":"2026-10-14T10:00:04Z"}"""
         assertTrue(EnvelopeCodec.parse(text).isFailure)
     }
 
     @Test
-    fun budujeKopertaWiadomosciIOdczytujeJaZPowrotem() {
+    fun buildsMessageEnvelopeAndReadsItBack() {
         val sent = EnvelopeCodec.chatMessage("s1", "r1", "Cześć", id = "m1", now = Instant.parse("2026-10-14T10:00:00Z"))
         val text = EnvelopeCodec.encode(sent)
         assertTrue(text.contains("\"type\":\"chat.message\""))
@@ -100,7 +100,7 @@ class EnvelopeCodecTest {
     }
 
     @Test
-    fun budowaZDowolnymLadunkiem() {
+    fun buildWithArbitraryPayload() {
         val envelope = EnvelopeCodec.envelope("chat.message", "s1", buildJsonObject { put("a", 1) })
         assertTrue(envelope.id.isNotBlank())
         assertEquals(EnvelopeStatus.OK, envelope.status)

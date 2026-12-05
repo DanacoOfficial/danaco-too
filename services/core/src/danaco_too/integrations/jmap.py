@@ -16,12 +16,12 @@ from typing import Any
 
 import httpx
 
-UZYWANE = [
+USED = [
     "urn:ietf:params:jmap:core",
     "urn:ietf:params:jmap:mail",
     "urn:ietf:params:jmap:submission",
 ]
-WLASCIWOSCI = [
+PROPERTIES = [
     "id", "threadId", "messageId", "inReplyTo", "references", "from", "to", "cc", "subject", "receivedAt",
     "keywords", "preview", "header:List-Unsubscribe:asText", "header:Auto-Submitted:asText",
     "textBody", "bodyValues",
@@ -52,26 +52,26 @@ class MailMessage:
     automatic: bool = False
 
 
-def _adres(wartosc: Any) -> tuple[str, str]:
-    if isinstance(wartosc, list) and wartosc:
-        return str(wartosc[0].get("email", "")).lower(), str(wartosc[0].get("name") or "")
+def _address(value: Any) -> tuple[str, str]:
+    if isinstance(value, list) and value:
+        return str(value[0].get("email", "")).lower(), str(value[0].get("name") or "")
     return "", ""
 
 
-def _wiadomosc(konto: str, e: dict[str, Any]) -> MailMessage:
-    nadawca, nazwa = _adres(e.get("from"))
-    wartosci = e.get("bodyValues") or {}
-    tresc = "".join(
-        str((wartosci.get(c.get("partId")) or {}).get("value", "")) for c in e.get("textBody") or [] if c.get("partId")
+def _message(account: str, e: dict[str, Any]) -> MailMessage:
+    sender, name = _address(e.get("from"))
+    values = e.get("bodyValues") or {}
+    content = "".join(
+        str((values.get(c.get("partId")) or {}).get("value", "")) for c in e.get("textBody") or [] if c.get("partId")
     )
-    odebrano = str(e.get("receivedAt") or "1970-01-01T00:00:00Z").replace("Z", "+00:00")
+    received = str(e.get("receivedAt") or "1970-01-01T00:00:00Z").replace("Z", "+00:00")
     return MailMessage(
-        id=e["id"], thread_id=e.get("threadId", ""), account=konto,
+        id=e["id"], thread_id=e.get("threadId", ""), account=account,
         message_id=(e.get("messageId") or [""])[0] if isinstance(e.get("messageId"), list) else "",
-        subject=str(e.get("subject") or ""), from_addr=nadawca, from_name=nazwa,
+        subject=str(e.get("subject") or ""), from_addr=sender, from_name=name,
         to_addrs=[a.get("email", "").lower() for a in e.get("to") or []],
-        received_at=datetime.fromisoformat(odebrano).astimezone(UTC),
-        unread="$seen" not in (e.get("keywords") or {}), preview=str(e.get("preview") or ""), body=tresc,
+        received_at=datetime.fromisoformat(received).astimezone(UTC),
+        unread="$seen" not in (e.get("keywords") or {}), preview=str(e.get("preview") or ""), body=content,
         in_reply_to=(e.get("inReplyTo") or [""])[0] if isinstance(e.get("inReplyTo"), list) else "",
         references=list(e.get("references") or []),
         list_unsubscribe=bool((e.get("header:List-Unsubscribe:asText") or "").strip()),
@@ -85,106 +85,106 @@ class JmapClient:
         self.url = url.rstrip("/")
         self.mailbox = mailbox
         self._http = httpx.AsyncClient(auth=(user, password), transport=transport, timeout=timeout_s, follow_redirects=False)
-        self._sesja: dict[str, Any] | None = None
+        self._session: dict[str, Any] | None = None
 
-    async def zamknij(self) -> None:
+    async def close(self) -> None:
         await self._http.aclose()
 
-    async def _pobierz_sesje(self) -> dict[str, Any]:
-        if self._sesja is None:
+    async def _fetch_session(self) -> dict[str, Any]:
+        if self._session is None:
             try:
-                odpowiedz = await self._http.get(f"{self.url}/.well-known/jmap")
-                odpowiedz.raise_for_status()
-                self._sesja = odpowiedz.json()
-            except (httpx.HTTPError, ValueError) as blad:
-                raise JmapError(f"sesja JMAP niedostępna ({type(blad).__name__})") from blad
-        return self._sesja
+                answer = await self._http.get(f"{self.url}/.well-known/jmap")
+                answer.raise_for_status()
+                self._session = answer.json()
+            except (httpx.HTTPError, ValueError) as error:
+                raise JmapError(f"sesja JMAP niedostępna ({type(error).__name__})") from error
+        return self._session
 
-    async def sprawdz_logowanie(self) -> None:
+    async def check_login(self) -> None:
         """Próba logowania (sesja JMAP z Basic Auth). Błąd = JmapError z kodem: auth_failed | unreachable | timeout."""
         try:
-            odpowiedz = await self._http.get(f"{self.url}/.well-known/jmap")
-        except httpx.TimeoutException as blad:
-            raise JmapError("timeout") from blad
-        except httpx.HTTPError as blad:
-            raise JmapError("unreachable") from blad
-        if odpowiedz.status_code in (401, 403):
+            answer = await self._http.get(f"{self.url}/.well-known/jmap")
+        except httpx.TimeoutException as error:
+            raise JmapError("timeout") from error
+        except httpx.HTTPError as error:
+            raise JmapError("unreachable") from error
+        if answer.status_code in (401, 403):
             raise JmapError("auth_failed")
-        if odpowiedz.status_code >= 400:
+        if answer.status_code >= 400:
             raise JmapError("unreachable")
         try:
-            sesja = odpowiedz.json()
-        except ValueError as blad:
-            raise JmapError("unreachable") from blad
-        if not (sesja.get("primaryAccounts") or {}).get("urn:ietf:params:jmap:mail"):
+            session = answer.json()
+        except ValueError as error:
+            raise JmapError("unreachable") from error
+        if not (session.get("primaryAccounts") or {}).get("urn:ietf:params:jmap:mail"):
             raise JmapError("auth_failed")
 
-    async def _konto(self) -> tuple[str, str]:
-        sesja = await self._pobierz_sesje()
-        konto = (sesja.get("primaryAccounts") or {}).get("urn:ietf:params:jmap:mail")
-        if not konto:
+    async def _account(self) -> tuple[str, str]:
+        session = await self._fetch_session()
+        account = (session.get("primaryAccounts") or {}).get("urn:ietf:params:jmap:mail")
+        if not account:
             raise JmapError("sesja JMAP bez konta poczty")
-        return konto, sesja["apiUrl"]
+        return account, session["apiUrl"]
 
-    async def wywolaj(self, wywolania: list[list[Any]]) -> dict[str, dict[str, Any]]:
+    async def call(self, calls: list[list[Any]]) -> dict[str, dict[str, Any]]:
         """Wysyła paczkę wywołań; zwraca odpowiedzi po identyfikatorze wywołania."""
-        _, api = await self._konto()
+        _, api = await self._account()
         try:
-            odpowiedz = await self._http.post(api, json={"using": UZYWANE, "methodCalls": wywolania})
-            odpowiedz.raise_for_status()
-            dane = odpowiedz.json()
-        except (httpx.HTTPError, ValueError) as blad:
-            raise JmapError(f"wywołanie JMAP nieudane ({type(blad).__name__})") from blad
-        wynik: dict[str, dict[str, Any]] = {}
-        for nazwa, argumenty, id_wywolania in dane.get("methodResponses", []):
-            if nazwa == "error":
-                raise JmapError(f"błąd JMAP: {argumenty.get('type', 'nieznany')}")
-            wynik[id_wywolania] = argumenty
-        return wynik
+            answer = await self._http.post(api, json={"using": USED, "methodCalls": calls})
+            answer.raise_for_status()
+            data = answer.json()
+        except (httpx.HTTPError, ValueError) as error:
+            raise JmapError(f"wywołanie JMAP nieudane ({type(error).__name__})") from error
+        result: dict[str, dict[str, Any]] = {}
+        for name, args, id_calls in data.get("methodResponses", []):
+            if name == "error":
+                raise JmapError(f"błąd JMAP: {args.get('type', 'nieznany')}")
+            result[id_calls] = args
+        return result
 
-    async def _skrzynka(self, rola: str) -> str:
-        konto, _ = await self._konto()
-        wynik = await self.wywolaj([["Mailbox/query", {"accountId": konto, "filter": {"role": rola}}, "m"]])
-        identyfikatory = wynik["m"].get("ids") or []
-        if not identyfikatory:
-            raise JmapError(f"brak skrzynki o roli {rola}")
-        return identyfikatory[0]
+    async def _mailbox(self, role: str) -> str:
+        account, _ = await self._account()
+        result = await self.call([["Mailbox/query", {"accountId": account, "filter": {"role": role}}, "m"]])
+        identifiers = result["m"].get("ids") or []
+        if not identifiers:
+            raise JmapError(f"brak skrzynki o roli {role}")
+        return identifiers[0]
 
     async def list_messages(self, limit: int = 50, *, unread_only: bool = False, with_body: bool = False) -> list[MailMessage]:
-        konto, _ = await self._konto()
-        wejscie = await self._skrzynka("inbox")
-        filtr: dict[str, Any] = {"inMailbox": wejscie}
+        account, _ = await self._account()
+        input_value = await self._mailbox("inbox")
+        filter_value: dict[str, Any] = {"inMailbox": input_value}
         if unread_only:
-            filtr["notKeyword"] = "$seen"
-        wynik = await self.wywolaj([
-            ["Email/query", {"accountId": konto, "filter": filtr, "sort": [{"property": "receivedAt", "isAscending": False}],
+            filter_value["notKeyword"] = "$seen"
+        result = await self.call([
+            ["Email/query", {"accountId": account, "filter": filter_value, "sort": [{"property": "receivedAt", "isAscending": False}],
                              "limit": max(1, min(limit, 200))}, "q"],
-            ["Email/get", {"accountId": konto, "#ids": {"resultOf": "q", "name": "Email/query", "path": "/ids"},
-                           "properties": WLASCIWOSCI, "fetchTextBodyValues": with_body, "maxBodyValueBytes": 20000}, "g"],
+            ["Email/get", {"accountId": account, "#ids": {"resultOf": "q", "name": "Email/query", "path": "/ids"},
+                           "properties": PROPERTIES, "fetchTextBodyValues": with_body, "maxBodyValueBytes": 20000}, "g"],
         ])  # fmt: skip
-        return [_wiadomosc(self.mailbox, e) for e in wynik["g"].get("list", [])]
+        return [_message(self.mailbox, e) for e in result["g"].get("list", [])]
 
     async def get_message(self, message_id: str) -> MailMessage | None:
-        konto, _ = await self._konto()
-        wynik = await self.wywolaj([["Email/get", {"accountId": konto, "ids": [message_id], "properties": WLASCIWOSCI,
+        account, _ = await self._account()
+        result = await self.call([["Email/get", {"accountId": account, "ids": [message_id], "properties": PROPERTIES,
                                                     "fetchTextBodyValues": True, "maxBodyValueBytes": 20000}, "g"]])  # fmt: skip
-        lista = wynik["g"].get("list", [])
-        return _wiadomosc(self.mailbox, lista[0]) if lista else None
+        items = result["g"].get("list", [])
+        return _message(self.mailbox, items[0]) if items else None
 
     async def get_thread(self, thread_id: str) -> list[MailMessage]:
         """Wiadomości wątku od najstarszej."""
-        konto, _ = await self._konto()
-        wynik = await self.wywolaj([
-            ["Thread/get", {"accountId": konto, "ids": [thread_id]}, "t"],
-            ["Email/get", {"accountId": konto, "#ids": {"resultOf": "t", "name": "Thread/get", "path": "/list/*/emailIds"},
-                           "properties": WLASCIWOSCI, "fetchTextBodyValues": True, "maxBodyValueBytes": 20000}, "g"],
+        account, _ = await self._account()
+        result = await self.call([
+            ["Thread/get", {"accountId": account, "ids": [thread_id]}, "t"],
+            ["Email/get", {"accountId": account, "#ids": {"resultOf": "t", "name": "Thread/get", "path": "/list/*/emailIds"},
+                           "properties": PROPERTIES, "fetchTextBodyValues": True, "maxBodyValueBytes": 20000}, "g"],
         ])  # fmt: skip
-        wiadomosci = [_wiadomosc(self.mailbox, e) for e in wynik["g"].get("list", [])]
-        return sorted(wiadomosci, key=lambda m: m.received_at)
+        messages = [_message(self.mailbox, e) for e in result["g"].get("list", [])]
+        return sorted(messages, key=lambda m: m.received_at)
 
     async def mark_read(self, message_id: str) -> None:
-        konto, _ = await self._konto()
-        await self.wywolaj([["Email/set", {"accountId": konto, "update": {message_id: {"keywords/$seen": True}}}, "s"]])
+        account, _ = await self._account()
+        await self.call([["Email/set", {"accountId": account, "update": {message_id: {"keywords/$seen": True}}}, "s"]])
 
     async def find_sent(self, message_id_header: str) -> str | None:
         """Identyfikator wysłanej wiadomości o danym Message-ID (w dowolnej skrzynce, bez słowa `$draft`) albo None.
@@ -192,13 +192,13 @@ class JmapClient:
         Służy do sprawdzenia, czy ponowienie po błędzie transportu nie wyśle odpowiedzi drugi raz: zgłoszona wiadomość
         traci `$draft` (onSuccessUpdateEmail w `send`), a sam szkic bez zgłoszenia go zachowuje.
         """
-        konto, _ = await self._konto()
-        wynik = await self.wywolaj([["Email/query", {
-            "accountId": konto, "filter": {"header": ["Message-ID", message_id_header.strip("<>")], "notKeyword": "$draft"},
+        account, _ = await self._account()
+        result = await self.call([["Email/query", {
+            "accountId": account, "filter": {"header": ["Message-ID", message_id_header.strip("<>")], "notKeyword": "$draft"},
             "limit": 1,
         }, "q"]])  # fmt: skip
-        identyfikatory = wynik["q"].get("ids") or []
-        return str(identyfikatory[0]) if identyfikatory else None
+        identifiers = result["q"].get("ids") or []
+        return str(identifiers[0]) if identifiers else None
 
     async def send(self, to: list[str], subject: str, body: str, *, in_reply_to: str = "", references: list[str] | None = None,
                    message_id: str = "") -> str:  # fmt: skip
@@ -206,29 +206,29 @@ class JmapClient:
 
         `message_id` (np. `<uuid@domena>`) ustawia nagłówek Message-ID, po którym `find_sent` rozpozna wysłaną wiadomość.
         """
-        konto, _ = await self._konto()
-        szkice = await self._skrzynka("drafts")
-        tozsamosci = await self.wywolaj([["Identity/get", {"accountId": konto}, "i"]])
-        lista = tozsamosci["i"].get("list") or []
-        if not lista:
+        account, _ = await self._account()
+        drafts = await self._mailbox("drafts")
+        identities = await self.call([["Identity/get", {"accountId": account}, "i"]])
+        items = identities["i"].get("list") or []
+        if not items:
             raise JmapError("brak tożsamości nadawcy")
-        nadawca = {"email": lista[0]["email"], "name": lista[0].get("name") or ""}
-        wiadomosc: dict[str, Any] = {
-            "mailboxIds": {szkice: True}, "keywords": {"$draft": True}, "from": [nadawca],
+        sender = {"email": items[0]["email"], "name": items[0].get("name") or ""}
+        message: dict[str, Any] = {
+            "mailboxIds": {drafts: True}, "keywords": {"$draft": True}, "from": [sender],
             "to": [{"email": a} for a in to], "subject": subject,
             "textBody": [{"partId": "t", "type": "text/plain"}], "bodyValues": {"t": {"value": body}},
         }  # fmt: skip
         if message_id:
-            wiadomosc["messageId"] = [message_id.strip("<>")]
+            message["messageId"] = [message_id.strip("<>")]
         if in_reply_to:
-            wiadomosc["inReplyTo"] = [in_reply_to]
-            wiadomosc["references"] = [*(references or []), in_reply_to]
-        wynik = await self.wywolaj([
-            ["Email/set", {"accountId": konto, "create": {"d": wiadomosc}}, "e"],
-            ["EmailSubmission/set", {"accountId": konto, "create": {"s": {"identityId": lista[0]["id"], "emailId": "#d"}},
+            message["inReplyTo"] = [in_reply_to]
+            message["references"] = [*(references or []), in_reply_to]
+        result = await self.call([
+            ["Email/set", {"accountId": account, "create": {"d": message}}, "e"],
+            ["EmailSubmission/set", {"accountId": account, "create": {"s": {"identityId": items[0]["id"], "emailId": "#d"}},
                                       "onSuccessUpdateEmail": {"#s": {"keywords/$draft": None}}}, "u"],
         ])  # fmt: skip
-        utworzono = (wynik["e"].get("created") or {}).get("d")
-        if not utworzono or not (wynik["u"].get("created") or {}).get("s"):
+        createdAt = (result["e"].get("created") or {}).get("d")
+        if not createdAt or not (result["u"].get("created") or {}).get("s"):
             raise JmapError("serwer nie przyjął wiadomości do wysłania")
-        return str(utworzono["id"])
+        return str(createdAt["id"])

@@ -30,12 +30,12 @@ private fun style(sizeSp: Int, lineSp: Int, weight: Int, family: FontFamily = Fo
 
 /** Typografia z tokenów. Kroje Manrope i IBM Plex Mono nie są dołączone — czcionka systemowa. */
 fun tooTypography(): Typography {
-    val label = style(TooTokens.Text.ETYKIETA_SP, TooTokens.Text.ETYKIETA_LINE_SP, TooTokens.Text.ETYKIETA_WEIGHT)
-    val small = style(TooTokens.Text.MALY_SP, TooTokens.Text.MALY_LINE_SP, TooTokens.Text.MALY_WEIGHT)
-    val base = style(TooTokens.Text.BAZA_SP, TooTokens.Text.BAZA_LINE_SP, TooTokens.Text.BAZA_WEIGHT)
-    val large = style(TooTokens.Text.DUZY_SP, TooTokens.Text.DUZY_LINE_SP, TooTokens.Text.DUZY_WEIGHT)
-    val title = style(TooTokens.Text.TYTUL_SP, TooTokens.Text.TYTUL_LINE_SP, TooTokens.Text.TYTUL_WEIGHT)
-    val screen = style(TooTokens.Text.EKRAN_SP, TooTokens.Text.EKRAN_LINE_SP, TooTokens.Text.EKRAN_WEIGHT)
+    val label = style(TooTokens.Text.LABEL_SP, TooTokens.Text.LABEL_LINE_SP, TooTokens.Text.LABEL_WEIGHT)
+    val small = style(TooTokens.Text.SMALL_SP, TooTokens.Text.SMALL_LINE_SP, TooTokens.Text.SMALL_WEIGHT)
+    val base = style(TooTokens.Text.BASE_SP, TooTokens.Text.BASE_LINE_SP, TooTokens.Text.BASE_WEIGHT)
+    val large = style(TooTokens.Text.LARGE_SP, TooTokens.Text.LARGE_LINE_SP, TooTokens.Text.LARGE_WEIGHT)
+    val title = style(TooTokens.Text.TITLE_SP, TooTokens.Text.TITLE_LINE_SP, TooTokens.Text.TITLE_WEIGHT)
+    val screen = style(TooTokens.Text.SCREEN_SP, TooTokens.Text.SCREEN_LINE_SP, TooTokens.Text.SCREEN_WEIGHT)
     return Typography(
         displaySmall = screen,
         headlineLarge = screen,
@@ -43,11 +43,11 @@ fun tooTypography(): Typography {
         headlineSmall = title,
         titleLarge = title,
         titleMedium = large,
-        titleSmall = small.copy(fontWeight = FontWeight(TooTokens.Text.DUZY_WEIGHT)),
+        titleSmall = small.copy(fontWeight = FontWeight(TooTokens.Text.LARGE_WEIGHT)),
         bodyLarge = base,
         bodyMedium = small,
-        bodySmall = label.copy(fontWeight = FontWeight(TooTokens.Text.MALY_WEIGHT)),
-        labelLarge = small.copy(fontWeight = FontWeight(TooTokens.Text.ETYKIETA_WEIGHT)),
+        bodySmall = label.copy(fontWeight = FontWeight(TooTokens.Text.SMALL_WEIGHT)),
+        labelLarge = small.copy(fontWeight = FontWeight(TooTokens.Text.LABEL_WEIGHT)),
         labelMedium = label,
         labelSmall = label,
     )
@@ -56,27 +56,27 @@ fun tooTypography(): Typography {
 fun TooColors.toMaterial(dark: Boolean): ColorScheme =
     if (dark) {
         darkColorScheme(
-            primary = akcent, onPrimary = naAkcencie, primaryContainer = akcentTlo, onPrimaryContainer = tekst,
-            secondary = akcentWyp, onSecondary = naAkcencie, secondaryContainer = akcentTlo, onSecondaryContainer = tekst,
-            tertiary = decyzja, onTertiary = naDecyzji, tertiaryContainer = uwagaTlo, onTertiaryContainer = decyzjaTekst,
-            background = tlo, onBackground = tekst,
-            surface = powierzchnia, onSurface = tekst, surfaceVariant = powierzchnia2, onSurfaceVariant = tekst2,
-            surfaceContainerLowest = powierzchniaWglebiona, surfaceContainerLow = powierzchnia, surfaceContainer = powierzchnia,
+            primary = accent, onPrimary = onAccent, primaryContainer = accentBackground, onPrimaryContainer = text,
+            secondary = accentFilled, onSecondary = onAccent, secondaryContainer = accentBackground, onSecondaryContainer = text,
+            tertiary = decision, onTertiary = onDecision, tertiaryContainer = attentionBackground, onTertiaryContainer = decisionText,
+            background = background, onBackground = text,
+            surface = surface, onSurface = text, surfaceVariant = powierzchnia2, onSurfaceVariant = tekst2,
+            surfaceContainerLowest = surfaceInset, surfaceContainerLow = surface, surfaceContainer = surface,
             surfaceContainerHigh = powierzchnia2, surfaceContainerHighest = powierzchnia2,
-            outline = liniaMocna, outlineVariant = linia,
-            error = blad, onError = naAkcencie, errorContainer = bladTlo, onErrorContainer = tekst,
+            outline = strongLine, outlineVariant = line,
+            error = error, onError = onAccent, errorContainer = errorBackground, onErrorContainer = text,
         )
     } else {
         lightColorScheme(
-            primary = akcent, onPrimary = naAkcencie, primaryContainer = akcentTlo, onPrimaryContainer = tekst,
-            secondary = akcentWyp, onSecondary = naAkcencie, secondaryContainer = akcentTlo, onSecondaryContainer = tekst,
-            tertiary = decyzja, onTertiary = naDecyzji, tertiaryContainer = uwagaTlo, onTertiaryContainer = decyzjaTekst,
-            background = tlo, onBackground = tekst,
-            surface = powierzchnia, onSurface = tekst, surfaceVariant = powierzchnia2, onSurfaceVariant = tekst2,
-            surfaceContainerLowest = powierzchniaWglebiona, surfaceContainerLow = powierzchnia, surfaceContainer = powierzchnia,
+            primary = accent, onPrimary = onAccent, primaryContainer = accentBackground, onPrimaryContainer = text,
+            secondary = accentFilled, onSecondary = onAccent, secondaryContainer = accentBackground, onSecondaryContainer = text,
+            tertiary = decision, onTertiary = onDecision, tertiaryContainer = attentionBackground, onTertiaryContainer = decisionText,
+            background = background, onBackground = text,
+            surface = surface, onSurface = text, surfaceVariant = powierzchnia2, onSurfaceVariant = tekst2,
+            surfaceContainerLowest = surfaceInset, surfaceContainerLow = surface, surfaceContainer = surface,
             surfaceContainerHigh = powierzchnia2, surfaceContainerHighest = powierzchnia2,
-            outline = liniaMocna, outlineVariant = linia,
-            error = blad, onError = naAkcencie, errorContainer = bladTlo, onErrorContainer = tekst,
+            outline = strongLine, outlineVariant = line,
+            error = error, onError = onAccent, errorContainer = errorBackground, onErrorContainer = text,
         )
     }
 

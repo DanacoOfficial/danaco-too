@@ -8,118 +8,118 @@ use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-pub const PREFIKS_ZADANIA: &str = "DANACO-TOO-V1";
-pub const PREFIKS_WS: &str = "DANACO-TOO-WS-V1";
-pub const PREFIKS_KLUCZA: &str = "DANACO-TOO-KEY-V1";
-pub const PREFIKS_POTWIERDZENIA: &str = "DANACO-TOO-CONFIRM-V1";
+pub const REQUEST_PREFIX: &str = "DANACO-TOO-V1";
+pub const WS_PREFIX: &str = "DANACO-TOO-WS-V1";
+pub const KEY_PREFIX: &str = "DANACO-TOO-KEY-V1";
+pub const CONFIRMATION_PREFIX: &str = "DANACO-TOO-CONFIRM-V1";
 
 /// Czy tekst jest komunikatem protokołu, który interfejs może podpisać kluczem urządzenia (`podpisz_tekst`):
 /// żądanie HTTP (7 wierszy) albo wyzwanie WebSocket (3 wiersze). Potwierdzenia działań krytycznych (`DANACO-TOO-CONFIRM-V1`)
 /// NIE przechodzą tą drogą — podpisuje je wyłącznie `podpisz_potwierdzenie`, po zgodzie użytkownika (Windows Hello).
-pub fn dozwolony_tekst(tekst: &str) -> bool {
-    let wiersze: Vec<&str> = tekst.split('\n').collect();
-    match wiersze.first().copied() {
-        Some(PREFIKS_ZADANIA) => wiersze.len() == 7,
-        Some(PREFIKS_WS) => wiersze.len() == 3,
+pub fn allowed_text(text: &str) -> bool {
+    let lines: Vec<&str> = text.split('\n').collect();
+    match lines.first().copied() {
+        Some(REQUEST_PREFIX) => lines.len() == 7,
+        Some(WS_PREFIX) => lines.len() == 3,
         _ => false,
     }
 }
 /// deviceId użyty w podpisie rejestracji (urządzenie nie ma jeszcze identyfikatora).
-pub const REJESTRACJA: &str = "register";
+pub const REGISTRATION: &str = "register";
 
-pub fn hex(bajty: &[u8]) -> String {
-    bajty.iter().map(|b| format!("{b:02x}")).collect()
+pub fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// Tekst podpisywany dla żądania HTTP: wiersze rozdzielone `\n`.
-pub fn tekst_zadania(metoda: &str, cel: &str, cialo: &[u8], czas: u64, nonce: &str, device_id: &str) -> Vec<u8> {
-    let skrot = hex(&Sha256::digest(cialo));
-    [PREFIKS_ZADANIA, &metoda.to_uppercase(), cel, &skrot, &czas.to_string(), nonce, device_id]
+pub fn request_text(method: &str, target: &str, body: &[u8], time: u64, nonce: &str, device_id: &str) -> Vec<u8> {
+    let hash = hex(&Sha256::digest(body));
+    [REQUEST_PREFIX, &method.to_uppercase(), target, &hash, &time.to_string(), nonce, device_id]
         .join("\n")
         .into_bytes()
 }
 
-pub fn tekst_wyzwania(nonce: &str, device_id: &str) -> Vec<u8> {
-    format!("{PREFIKS_WS}\n{nonce}\n{device_id}").into_bytes()
+pub fn challenge_text(nonce: &str, device_id: &str) -> Vec<u8> {
+    format!("{WS_PREFIX}\n{nonce}\n{device_id}").into_bytes()
 }
 
 /// Kanoniczny JSON jak w rdzeniu (`json.dumps(sort_keys=True, ensure_ascii=False, separators=(",", ":"))`): klucze
 /// posortowane, bez spacji, znaki spoza ASCII bez ucieczki. Napisy koduje serde_json tak samo jak Python (cudzysłów,
 /// ukośnik wsteczny, `\n`, `\r`, `\t`, `\b`, `\f`, pozostałe znaki sterujące jako `\u00xx`).
-pub fn kanoniczny_json(wartosc: &Value) -> String {
-    match wartosc {
-        Value::Array(elementy) => format!("[{}]", elementy.iter().map(kanoniczny_json).collect::<Vec<_>>().join(",")),
-        Value::Object(pola) => {
-            let mut klucze: Vec<&String> = pola.keys().collect();
-            klucze.sort();
-            let wpisy: Vec<String> = klucze.iter().map(|k| format!("{}:{}", napis_json(k), kanoniczny_json(&pola[k.as_str()]))).collect();
-            format!("{{{}}}", wpisy.join(","))
+pub fn canonical_json(value: &Value) -> String {
+    match value {
+        Value::Array(elements) => format!("[{}]", elements.iter().map(canonical_json).collect::<Vec<_>>().join(",")),
+        Value::Object(fields) => {
+            let mut keys: Vec<&String> = fields.keys().collect();
+            keys.sort();
+            let entries: Vec<String> = keys.iter().map(|k| format!("{}:{}", json_string(k), canonical_json(&fields[k.as_str()]))).collect();
+            format!("{{{}}}", entries.join(","))
         }
-        Value::String(napis) => napis_json(napis),
-        inne => inne.to_string(),
+        Value::String(text) => json_string(text),
+        other => other.to_string(),
     }
 }
 
-fn napis_json(napis: &str) -> String {
-    serde_json::to_string(napis).unwrap_or_default()
+fn json_string(text: &str) -> String {
+    serde_json::to_string(text).unwrap_or_default()
 }
 
 /// SHA-256 (hex) kanonicznego JSON ciała bez pola `confirmation` — reguła `auth.skrot_ciala_potwierdzenia` rdzenia.
 /// Skrót liczy Rust sam, więc interfejs nie podsunie podpisu pod inną treść niż ta, którą rdzeń zweryfikuje.
-pub fn skrot_ciala_potwierdzenia(cialo: &Value) -> Result<String, String> {
-    let Value::Object(pola) = cialo else {
+pub fn confirmation_body_hash(body: &Value) -> Result<String, String> {
+    let Value::Object(fields) = body else {
         return Err("Ciało potwierdzenia musi być obiektem JSON".into());
     };
-    let bez: serde_json::Map<String, Value> =
-        pola.iter().filter(|(k, _)| k.as_str() != "confirmation").map(|(k, v)| (k.clone(), v.clone())).collect();
-    Ok(hex(&Sha256::digest(kanoniczny_json(&Value::Object(bez)).as_bytes())))
+    let without: serde_json::Map<String, Value> =
+        fields.iter().filter(|(k, _)| k.as_str() != "confirmation").map(|(k, v)| (k.clone(), v.clone())).collect();
+    Ok(hex(&Sha256::digest(canonical_json(&Value::Object(without)).as_bytes())))
 }
 
 /// Klucze pól, których wartości są wrażliwe i nie trafiają do podsumowania pokazywanego w oknie zgody (Windows Hello).
-const POLA_WRAZLIWE: [&str; 6] = ["secret", "confirmation", "privatekey", "password", "token", "haslo"];
+const SENSITIVE_FIELDS: [&str; 6] = ["secret", "confirmation", "privatekey", "password", "token", "haslo"];
 
 /// Krótkie, czytelne podsumowanie ciała działania do okna zgody — żeby właściciel widział, CO potwierdza (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Potwierdzenia”).
 /// Pokazuje tylko płytkie pola skalarne (napis/liczba/bool) spoza listy wrażliwej; zagnieżdżone obiekty i tablice pomija
 /// (ich wartości, np. `secret`, nie mogą wyciec na ekran). Każda wartość przycięta, całość ograniczona długością.
-pub fn podsumowanie_ciala(cialo: &Value) -> String {
-    let Value::Object(pola) = cialo else { return String::new() };
-    let mut klucze: Vec<&String> = pola.keys().collect();
-    klucze.sort();
-    let mut wiersze = Vec::new();
-    for k in klucze {
-        if POLA_WRAZLIWE.contains(&k.to_ascii_lowercase().as_str()) {
+pub fn body_summary(body: &Value) -> String {
+    let Value::Object(fields) = body else { return String::new() };
+    let mut keys: Vec<&String> = fields.keys().collect();
+    keys.sort();
+    let mut lines = Vec::new();
+    for k in keys {
+        if SENSITIVE_FIELDS.contains(&k.to_ascii_lowercase().as_str()) {
             continue;
         }
-        let v = &pola[k.as_str()];
-        let wartosc = match v {
+        let v = &fields[k.as_str()];
+        let value = match v {
             Value::String(s) => s.chars().take(60).collect::<String>(),
             Value::Number(n) => n.to_string(),
             Value::Bool(b) => b.to_string(),
             _ => continue, // obiekty/tablice/null pomijamy (mogą kryć dane wrażliwe)
         };
-        wiersze.push(format!("{k}: {wartosc}"));
-        if wiersze.len() >= 6 {
+        lines.push(format!("{k}: {value}"));
+        if lines.len() >= 6 {
             break;
         }
     }
-    wiersze.join("\n").chars().take(400).collect()
+    lines.join("\n").chars().take(400).collect()
 }
 
 /// Tekst potwierdzenia działania krytycznego: prefiks, urządzenie, działanie, skrót ciała, czas (wiersze rozdzielone `\n`).
-pub fn tekst_potwierdzenia(device_id: &str, akcja: &str, skrot_ciala: &str, czas: u64) -> Vec<u8> {
-    [PREFIKS_POTWIERDZENIA, device_id, akcja, skrot_ciala, &czas.to_string()].join("\n").into_bytes()
+pub fn confirmation_text(device_id: &str, action: &str, hash_body: &str, time: u64) -> Vec<u8> {
+    [CONFIRMATION_PREFIX, device_id, action, hash_body, &time.to_string()].join("\n").into_bytes()
 }
 
 /// Nazwa działania krytycznego (np. `access.add`): małe litery, kropki i podkreślenia — bez znaku nowego wiersza, który
 /// pozwoliłby podsunąć inny tekst do podpisu.
-pub fn akcja_poprawna(akcja: &str) -> bool {
-    !akcja.is_empty() && akcja.len() <= 64 && akcja.chars().all(|c| c.is_ascii_lowercase() || c == '.' || c == '_')
+pub fn action_valid(action: &str) -> bool {
+    !action.is_empty() && action.len() <= 64 && action.chars().all(|c| c.is_ascii_lowercase() || c == '.' || c == '_')
 }
 
 /// Metoda potwierdzenia dla rdzenia wynika ze sposobu zgody (`Zgoda::nazwa`), nie z wyboru interfejsu:
 /// Windows Hello to `biometric`, awaryjne okno potwierdzenia (Hello niedostępne) to `device_password`.
-pub fn metoda_potwierdzenia(sposob_zgody: &str) -> &'static str {
-    if sposob_zgody == "windows-hello" {
+pub fn confirmation_method(consent_method: &str) -> &'static str {
+    if consent_method == "windows-hello" {
         "biometric"
     } else {
         "device_password"
@@ -129,7 +129,7 @@ pub fn metoda_potwierdzenia(sposob_zgody: &str) -> &'static str {
 /// Pole `confirmation` zwracane interfejsowi.
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
-pub struct Potwierdzenie {
+pub struct Confirmation {
     pub method: &'static str,
     pub signed_at: u64,
     pub signature: String,
@@ -137,30 +137,30 @@ pub struct Potwierdzenie {
 
 /// Czy odpowiedź rdzenia oznacza odwołanie urządzenia (HTTP 403, kod `E_DEVICE_REVOKED`). Tylko wtedy tożsamość
 /// wolno usunąć bez zgody użytkownika (`tozsamosc_uniewaznij`).
-pub fn odpowiedz_oznacza_odwolanie(status: u16, body: &str) -> bool {
+pub fn response_means_revocation(status: u16, body: &str) -> bool {
     status == 403
         && serde_json::from_str::<Value>(body).ok().is_some_and(|v| {
             v.get("code").or_else(|| v.get("payload").and_then(|p| p.get("code"))).and_then(Value::as_str) == Some("E_DEVICE_REVOKED")
         })
 }
 
-pub fn tekst_rotacji(device_id: &str, nowy_klucz: &str) -> Vec<u8> {
-    format!("{PREFIKS_KLUCZA}\n{device_id}\n{nowy_klucz}").into_bytes()
+pub fn rotation_text(device_id: &str, new_key: &str) -> Vec<u8> {
+    format!("{KEY_PREFIX}\n{device_id}\n{new_key}").into_bytes()
 }
 
 /// Jednorazowa wartość 32 znaków `[A-Za-z0-9_-]` (rdzeń wymaga 16–64).
-pub fn nowy_nonce() -> String {
+pub fn new_nonce() -> String {
     use rand_core::{OsRng, RngCore};
     let mut b = [0u8; 24];
     OsRng.fill_bytes(&mut b);
     URL_SAFE_NO_PAD.encode(b)
 }
 
-pub fn base64(bajty: &[u8]) -> String {
-    STANDARD.encode(bajty)
+pub fn base64(bytes: &[u8]) -> String {
+    STANDARD.encode(bytes)
 }
 
-pub fn czas_unix() -> u64 {
+pub fn unix_time() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -168,12 +168,12 @@ pub fn czas_unix() -> u64 {
 }
 
 #[cfg(test)]
-mod testy {
+mod tests {
     use super::*;
 
     #[test]
-    fn tekst_zadania_ma_siedem_wierszy_i_skrot_ciala() {
-        let t = String::from_utf8(tekst_zadania("post", "/api/conversations?limit=5", b"{}", 1700000000, "n0nce", "dev-1")).unwrap();
+    fn request_text_has_seven_lines_and_body_hash() {
+        let t = String::from_utf8(request_text("post", "/api/conversations?limit=5", b"{}", 1700000000, "n0nce", "dev-1")).unwrap();
         let w: Vec<&str> = t.split('\n').collect();
         assert_eq!(w.len(), 7);
         assert_eq!(w[0], "DANACO-TOO-V1");
@@ -186,34 +186,34 @@ mod testy {
     }
 
     #[test]
-    fn pusty_skrot_sha256() {
-        let t = String::from_utf8(tekst_zadania("GET", "/api/status", b"", 1, "a", "b")).unwrap();
+    fn empty_sha256_hash() {
+        let t = String::from_utf8(request_text("GET", "/api/status", b"", 1, "a", "b")).unwrap();
         assert!(t.contains("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"));
     }
 
     #[test]
-    fn wyzwanie_i_rotacja() {
-        assert_eq!(tekst_wyzwania("abc", "d1"), b"DANACO-TOO-WS-V1\nabc\nd1");
-        assert_eq!(tekst_rotacji("d1", "KLUCZ"), b"DANACO-TOO-KEY-V1\nd1\nKLUCZ");
+    fn challenge_and_rotation() {
+        assert_eq!(challenge_text("abc", "d1"), b"DANACO-TOO-WS-V1\nabc\nd1");
+        assert_eq!(rotation_text("d1", "KLUCZ"), b"DANACO-TOO-KEY-V1\nd1\nKLUCZ");
     }
 
     #[test]
-    fn podpisac_mozna_tylko_komunikaty_protokolu() {
-        let zadanie = String::from_utf8(tekst_zadania("GET", "/api/status", b"", 1, "n", "d")).unwrap();
-        assert!(dozwolony_tekst(&zadanie));
-        assert!(dozwolony_tekst("DANACO-TOO-WS-V1\nnonce\ndev"));
-        assert!(!dozwolony_tekst("DANACO-TOO-CONFIRM-V1\ndev\naccess.add\nabc\n1"), "potwierdzeń nie podpisuje podpisz_tekst");
-        assert!(!dozwolony_tekst("DANACO-TOO-KEY-V1\ndev\nklucz"), "rotacji klucza interfejs nie podpisuje");
-        assert!(!dozwolony_tekst("dowolny tekst"));
-        assert!(!dozwolony_tekst("DANACO-TOO-WS-V1\nnonce"));
+    fn only_protocol_messages_can_be_signed() {
+        let task = String::from_utf8(request_text("GET", "/api/status", b"", 1, "n", "d")).unwrap();
+        assert!(allowed_text(&task));
+        assert!(allowed_text("DANACO-TOO-WS-V1\nnonce\ndev"));
+        assert!(!allowed_text("DANACO-TOO-CONFIRM-V1\ndev\naccess.add\nabc\n1"), "potwierdzeń nie podpisuje podpisz_tekst");
+        assert!(!allowed_text("DANACO-TOO-KEY-V1\ndev\nklucz"), "rotacji klucza interfejs nie podpisuje");
+        assert!(!allowed_text("dowolny tekst"));
+        assert!(!allowed_text("DANACO-TOO-WS-V1\nnonce"));
     }
 
     // Wektor złotego wzorca z apps/web/tests/confirmation.test.ts, policzony w Pythonie jak w rdzeniu
     // (auth.skrot_ciala_potwierdzenia): json.dumps(bez_confirmation, sort_keys=True, ensure_ascii=False, separators=(",", ":")).
-    const KANON: &str = r#"{"kind":"computer_tunnel","name":"Komputer biurowy","secret":{"extra":null,"flag":true,"host":"192.168.1.5","lista":[3,1,{"a":1,"b":2}],"port":22,"privateKey":"-----BEGIN-----\nżółw \"x\"\n-----END-----","user":"zażółć"}}"#;
-    const SKROT: &str = "a1b7da3e107ac43667480834bdd1767ffb797b39425e34fbea3d83ad806779a0";
+    const CANON: &str = r#"{"kind":"computer_tunnel","name":"Komputer biurowy","secret":{"extra":null,"flag":true,"host":"192.168.1.5","lista":[3,1,{"a":1,"b":2}],"port":22,"privateKey":"-----BEGIN-----\nżółw \"x\"\n-----END-----","user":"zażółć"}}"#;
+    const HASH: &str = "a1b7da3e107ac43667480834bdd1767ffb797b39425e34fbea3d83ad806779a0";
 
-    fn cialo_wzorcowe() -> Value {
+    fn reference_body() -> Value {
         serde_json::json!({
             "kind": "computer_tunnel", "name": "Komputer biurowy",
             "secret": { "host": "192.168.1.5", "user": "zażółć", "port": 22, "privateKey": "-----BEGIN-----\nżółw \"x\"\n-----END-----",
@@ -222,24 +222,24 @@ mod testy {
     }
 
     #[test]
-    fn skrot_kanoniczny_zgodny_ze_zlotym_wektorem_rdzenia() {
-        assert_eq!(kanoniczny_json(&cialo_wzorcowe()), KANON);
-        assert_eq!(skrot_ciala_potwierdzenia(&cialo_wzorcowe()).unwrap(), SKROT);
+    fn canonical_hash_matches_core_golden_vector() {
+        assert_eq!(canonical_json(&reference_body()), CANON);
+        assert_eq!(confirmation_body_hash(&reference_body()).unwrap(), HASH);
     }
 
     #[test]
-    fn pole_confirmation_jest_wylaczone_ze_skrotu() {
-        let mut z = cialo_wzorcowe();
+    fn confirmation_field_is_excluded_from_hash() {
+        let mut z = reference_body();
         z["confirmation"] = serde_json::json!({ "method": "biometric", "signedAt": 1, "signature": "x" });
-        assert_eq!(skrot_ciala_potwierdzenia(&z).unwrap(), SKROT);
+        assert_eq!(confirmation_body_hash(&z).unwrap(), HASH);
         z["name"] = Value::String("Inny komputer".into());
-        assert_ne!(skrot_ciala_potwierdzenia(&z).unwrap(), SKROT, "inna treść daje inny skrót");
-        assert!(skrot_ciala_potwierdzenia(&serde_json::json!([1, 2])).is_err(), "ciało musi być obiektem");
+        assert_ne!(confirmation_body_hash(&z).unwrap(), HASH, "inna treść daje inny skrót");
+        assert!(confirmation_body_hash(&serde_json::json!([1, 2])).is_err(), "ciało musi być obiektem");
     }
 
     #[test]
-    fn podsumowanie_pomija_pola_wrazliwe_i_zagniezdzone() {
-        let p = podsumowanie_ciala(&cialo_wzorcowe());
+    fn summary_skips_sensitive_and_nested_fields() {
+        let p = body_summary(&reference_body());
         assert!(p.contains("kind: computer_tunnel"));
         assert!(p.contains("name: Komputer biurowy"));
         assert!(!p.contains("secret"), "wartość secret nie może trafić na ekran");
@@ -247,52 +247,52 @@ mod testy {
         assert!(!p.contains("privateKey"));
         // potwierdzenie i pola wrażliwe są pomijane po nazwie (bez względu na wielkość liter)
         let z = serde_json::json!({ "akcja": "x", "Password": "tajne", "token": "t", "flaga": true, "ile": 3 });
-        let s = podsumowanie_ciala(&z);
+        let s = body_summary(&z);
         assert!(s.contains("akcja: x") && s.contains("flaga: true") && s.contains("ile: 3"));
         assert!(!s.contains("tajne") && !s.contains("token"));
-        assert_eq!(podsumowanie_ciala(&serde_json::json!([1, 2])), "");
+        assert_eq!(body_summary(&serde_json::json!([1, 2])), "");
     }
 
     #[test]
-    fn tekst_potwierdzenia_ma_piec_wierszy() {
-        let t = String::from_utf8(tekst_potwierdzenia("dev-1", "access.add", SKROT, 1700000000)).unwrap();
-        assert_eq!(t, format!("DANACO-TOO-CONFIRM-V1\ndev-1\naccess.add\n{SKROT}\n1700000000"));
-        assert!(!dozwolony_tekst(&t));
+    fn confirmation_text_has_five_lines() {
+        let t = String::from_utf8(confirmation_text("dev-1", "access.add", HASH, 1700000000)).unwrap();
+        assert_eq!(t, format!("DANACO-TOO-CONFIRM-V1\ndev-1\naccess.add\n{HASH}\n1700000000"));
+        assert!(!allowed_text(&t));
     }
 
     #[test]
-    fn akcja_bez_znakow_sterujacych_i_metoda_z_rodzaju_zgody() {
-        assert!(akcja_poprawna("access.add"));
-        assert!(!akcja_poprawna(""));
-        assert!(!akcja_poprawna("access.add\nabc"));
-        assert!(!akcja_poprawna("Access.Add"));
-        assert!(!akcja_poprawna(&"a".repeat(65)));
-        assert_eq!(metoda_potwierdzenia("windows-hello"), "biometric");
-        assert_eq!(metoda_potwierdzenia("okno-potwierdzenia"), "device_password");
-        assert_eq!(metoda_potwierdzenia("atrapa"), "device_password");
+    fn action_without_control_chars_and_method_from_consent_kind() {
+        assert!(action_valid("access.add"));
+        assert!(!action_valid(""));
+        assert!(!action_valid("access.add\nabc"));
+        assert!(!action_valid("Access.Add"));
+        assert!(!action_valid(&"a".repeat(65)));
+        assert_eq!(confirmation_method("windows-hello"), "biometric");
+        assert_eq!(confirmation_method("okno-potwierdzenia"), "device_password");
+        assert_eq!(confirmation_method("atrapa"), "device_password");
     }
 
     #[test]
-    fn potwierdzenie_serializuje_sie_jak_pole_confirmation() {
-        let p = Potwierdzenie { method: "biometric", signed_at: 5, signature: "S".into() };
+    fn confirmation_serializes_as_confirmation_field() {
+        let p = Confirmation { method: "biometric", signed_at: 5, signature: "S".into() };
         assert_eq!(serde_json::to_string(&p).unwrap(), r#"{"method":"biometric","signedAt":5,"signature":"S"}"#);
     }
 
     #[test]
-    fn odwolanie_tylko_przy_403_z_kodem_odwolania() {
-        assert!(odpowiedz_oznacza_odwolanie(403, r#"{"code":"E_DEVICE_REVOKED","message":"x","status":"error"}"#));
-        assert!(odpowiedz_oznacza_odwolanie(403, r#"{"payload":{"code":"E_DEVICE_REVOKED"}}"#));
-        assert!(!odpowiedz_oznacza_odwolanie(401, r#"{"code":"E_UNAUTHORIZED"}"#));
-        assert!(!odpowiedz_oznacza_odwolanie(403, r#"{"code":"E_FORBIDDEN"}"#));
-        assert!(!odpowiedz_oznacza_odwolanie(403, "bramka"));
-        assert!(!odpowiedz_oznacza_odwolanie(200, r#"{"code":"E_DEVICE_REVOKED"}"#));
+    fn revocation_only_on_403_with_revocation_code() {
+        assert!(response_means_revocation(403, r#"{"code":"E_DEVICE_REVOKED","message":"x","status":"error"}"#));
+        assert!(response_means_revocation(403, r#"{"payload":{"code":"E_DEVICE_REVOKED"}}"#));
+        assert!(!response_means_revocation(401, r#"{"code":"E_UNAUTHORIZED"}"#));
+        assert!(!response_means_revocation(403, r#"{"code":"E_FORBIDDEN"}"#));
+        assert!(!response_means_revocation(403, "bramka"));
+        assert!(!response_means_revocation(200, r#"{"code":"E_DEVICE_REVOKED"}"#));
     }
 
     #[test]
-    fn nonce_spelnia_wzorzec_rdzenia() {
-        let n = nowy_nonce();
+    fn nonce_matches_core_pattern() {
+        let n = new_nonce();
         assert!((16..=64).contains(&n.len()));
         assert!(n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'));
-        assert_ne!(n, nowy_nonce());
+        assert_ne!(n, new_nonce());
     }
 }

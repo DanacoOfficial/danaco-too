@@ -1,327 +1,327 @@
 {
   "jezyk": "pl",
-  "zrodlo": "apps/web/src/text/pl.ts",
-  "teksty": {
-    "aplikacja": {
-      "nazwa": "Danaco Too",
-      "wymagaJs": "Danaco Too wymaga włączonej obsługi JavaScriptu.",
-      "tytulOkna": "{ekran} · Danaco Too",
-      "motywAria": "Przełącz motyw jasny lub ciemny",
-      "motywTytul": "Zmień motyw"
+  "source": "apps/web/src/text/pl.ts",
+  "texts": {
+    "app": {
+      "name": "Danaco Too",
+      "requiresJs": "Danaco Too wymaga włączonej obsługi JavaScriptu.",
+      "windowTitle": "{appScreen} · Danaco Too",
+      "themeAria": "Przełącz motyw jasny lub ciemny",
+      "themeTitle": "Zmień motyw"
     },
-    "ogolne": {
-      "szczegoly": "Szczegóły",
-      "sprobujPonownie": "Spróbuj ponownie",
-      "odswiez": "Odśwież",
-      "anuluj": "Anuluj",
-      "zapisz": "Zapisz",
-      "usun": "Usuń",
-      "cofnij": "Cofnij",
-      "wstecz": "Wróć do listy",
-      "pozniej": "Później",
-      "ladowanie": "Ładowanie",
-      "wczoraj": "wczoraj",
-      "brakDanych": "–",
-      "nowePowiadomienie": "Nowe powiadomienie",
-      "bladDzialania": "Nie udało się wykonać działania.",
-      "kodBledu": "Kod błędu: {kod}"
+    "general": {
+      "details": "Szczegóły",
+      "tryAgain": "Spróbuj ponownie",
+      "refresh": "Odśwież",
+      "cancel": "Anuluj",
+      "save": "Zapisz",
+      "remove": "Usuń",
+      "undo": "Cofnij",
+      "back": "Wróć do listy",
+      "later": "Później",
+      "loading": "Ładowanie",
+      "yesterday": "wczoraj",
+      "noData": "–",
+      "newNotification": "Nowe powiadomienie",
+      "errorActions": "Nie udało się wykonać działania.",
+      "errorCode": "Kod błędu: {code}"
     },
-    "nawigacja": {
+    "navigation": {
       "aria": "Moduły",
-      "ariaDolna": "Nawigacja główna",
-      "rozmowa": "Rozmowa",
-      "kontekst": "Kontekst",
-      "decyzje": "Decyzje",
-      "wiadomosci": "Wiadomości",
-      "pamiec": "Pamięć",
-      "dziennik": "Dziennik",
-      "historia": "Historia rozmów",
-      "aplikacje": "Aplikacje",
-      "ustawienia": "Ustawienia",
-      "wiecej": "Więcej",
-      "ostatnieRozmowy": "Ostatnie rozmowy",
-      "brakRozmow": "Brak rozmów",
-      "wszystkieRozmowy": "Wszystkie rozmowy",
-      "rozmowaBezTytulu": "Rozmowa bez tytułu"
+      "ariaBottom": "Nawigacja główna",
+      "conversation": "Rozmowa",
+      "context": "Kontekst",
+      "decisions": "Decyzje",
+      "messages": "Wiadomości",
+      "memory": "Pamięć",
+      "log": "Dziennik",
+      "historyItems": "Historia rozmów",
+      "apps": "Aplikacje",
+      "settings": "Ustawienia",
+      "more": "Więcej",
+      "recentConversations": "Ostatnie rozmowy",
+      "noConversations": "Brak rozmów",
+      "allConversations": "Wszystkie rozmowy",
+      "untitledConversation": "Rozmowa bez tytułu"
     },
-    "polaczenie": {
-      "polaczono": "Połączono",
-      "laczenie": "Łączenie…",
-      "rozlaczono": "Rozłączono",
-      "tytul": "Połączenie z serwerem: {sposob}",
-      "brak": "Brak połączenia z serwerem",
+    "connection": {
+      "connected": "Połączono",
+      "connecting": "Łączenie…",
+      "disconnected": "Rozłączono",
+      "title": "Połączenie z serwerem: {method}",
+      "missing": "Brak połączenia z serwerem",
       "ws": "WebSocket",
       "sse": "SSE (tryb zapasowy)"
     },
-    "parowanie": {
-      "trybyAria": "Rodzaj urządzenia",
-      "trybPierwsze": "Pierwsze urządzenie",
-      "trybKolejne": "Kolejne urządzenie",
-      "pierwszeNadtytul": "Rejestracja urządzenia",
-      "pierwszeTytul": "Zacznij korzystać z",
-      "pierwszeWstep": "Pierwsze urządzenie rejestrujesz kodem rejestracji wydanym na serwerze. Nie potrzebujesz do tego innego telefonu ani komputera.",
-      "pierwszeKodEtykieta": "Kod rejestracji",
-      "pierwszePrzycisk": "Zarejestruj urządzenie",
-      "pierwszeKroki": [
+    "pairing": {
+      "modesAria": "Rodzaj urządzenia",
+      "modeFirst": "Pierwsze urządzenie",
+      "modeNext": "Kolejne urządzenie",
+      "firstOverline": "Rejestracja urządzenia",
+      "firstTitle": "Zacznij korzystać z",
+      "firstIntro": "Pierwsze urządzenie rejestrujesz kodem rejestracji wydanym na serwerze. Nie potrzebujesz do tego innego telefonu ani komputera.",
+      "firstCodeLabel": "Kod rejestracji",
+      "firstButton": "Zarejestruj urządzenie",
+      "firstSteps": [
         "Poproś agenta sesji serwera o kod rejestracji Danaco Too albo wydaj go sam poleceniem na serwerze (polecenie jest w bloku „Szczegóły” poniżej).",
         "Wpisz kod w pole powyżej w ciągu 10 minut. Kod działa tylko raz.",
         "Po rejestracji ta przeglądarka loguje się sama, własnym kluczem. Kod nie będzie już potrzebny."
       ],
-      "pierwszeSzczegoly": "Kod rejestracji tworzy na serwerze polecenie `tools/registration-code.sh` z repozytorium Danaco Too, które uruchamia `python -m danaco_too.admin pair` w środowisku usługi danaco-too (użytkownik danaco-too). Wydanie kodu i rejestracja urządzenia trafiają do dziennika audytowego.",
-      "kolejneWstep": "Kolejne urządzenie łączysz kodem parowania z telefonu lub komputera, który już korzysta z Danaco Too.",
-      "nadtytul": "Parowanie urządzenia",
-      "tytul": "Połącz tę przeglądarkę z",
-      "bezpieczenstwoTytul": "Bezpieczne połączenie",
-      "bezpieczenstwoOpis": "Ta przeglądarka otrzyma własny klucz zabezpieczeń. Klucz zostaje na tym urządzeniu i nie można go skopiować.",
-      "bezpieczenstwoSzczegoly": "Klucz podpisu Ed25519 tworzony w WebCrypto jako nieeksportowalny. Serwer zapisuje tylko klucz publiczny, po sprawdzeniu jednorazowego kodu parowania.",
-      "kodEtykieta": "Kod parowania",
-      "kodPodpowiedz": "np. K7M2-QX9PD4",
-      "kodOpis": "Kod ma 10 znaków, jest jednorazowy i ważny 10 minut. Wielkość liter i myślniki nie mają znaczenia.",
-      "nazwaEtykieta": "Nazwa urządzenia",
-      "nazwaDomyslna": "Przeglądarka",
-      "nazwaOpis": "Pod tą nazwą przeglądarka pojawi się na liście urządzeń.",
-      "przycisk": "Sparuj urządzenie",
-      "kodSkadTytul": "Jak uzyskać kod",
-      "kodSkadOpis": "Na sparowanym telefonie lub komputerze otwórz Ustawienia → Urządzenia → Dodaj urządzenie i przepisz tutaj wyświetlony kod.",
-      "zakresOpis": "W przeglądarce dostępne są rozmowa, pamięć, kontekst, wiadomości i podgląd decyzji. Zarządzanie dostępami i działania wymagające potwierdzenia są możliwe tylko na telefonie lub komputerze.",
-      "kodSkadSzczegoly": "Kod parowania można też wygenerować na serwerze poleceniem `python -m danaco_too.admin pair`. Dostęp sparowanego urządzenia można odwołać na telefonie lub komputerze albo na serwerze poleceniem `python -m danaco_too.admin revoke <id>`.",
-      "kodZaKrotki": {
-        "tytul": "Kod parowania ma 10 znaków.",
-        "opis": "Sprawdź, czy kod został przepisany w całości."
+      "firstDetails": "Kod rejestracji tworzy na serwerze polecenie `tools/registration-code.sh` z repozytorium Danaco Too, które uruchamia `python -m danaco_too.admin pair` w środowisku usługi danaco-too (użytkownik danaco-too). Wydanie kodu i rejestracja urządzenia trafiają do dziennika audytowego.",
+      "nextIntro": "Kolejne urządzenie łączysz kodem parowania z telefonu lub komputera, który już korzysta z Danaco Too.",
+      "kicker": "Parowanie urządzenia",
+      "title": "Połącz tę przeglądarkę z",
+      "securityTitle": "Bezpieczne połączenie",
+      "securityDescription": "Ta przeglądarka otrzyma własny klucz zabezpieczeń. Klucz zostaje na tym urządzeniu i nie można go skopiować.",
+      "securityDetails": "Klucz podpisu Ed25519 tworzony w WebCrypto jako nieeksportowalny. Serwer zapisuje tylko klucz publiczny, po sprawdzeniu jednorazowego kodu parowania.",
+      "codeLabel": "Kod parowania",
+      "codeHint": "np. K7M2-QX9PD4",
+      "codeDescription": "Kod ma 10 znaków, jest jednorazowy i ważny 10 minut. Wielkość liter i myślniki nie mają znaczenia.",
+      "nameLabel": "Nazwa urządzenia",
+      "defaultName": "Przeglądarka",
+      "nameDescription": "Pod tą nazwą przeglądarka pojawi się na liście urządzeń.",
+      "button": "Sparuj urządzenie",
+      "codeSourceTitle": "Jak uzyskać kod",
+      "codeSourceDescription": "Na sparowanym telefonie lub komputerze otwórz Ustawienia → Urządzenia → Dodaj urządzenie i przepisz tutaj wyświetlony kod.",
+      "scopeDescription": "W przeglądarce dostępne są rozmowa, pamięć, kontekst, wiadomości i podgląd decyzji. Zarządzanie dostępami i działania wymagające potwierdzenia są możliwe tylko na telefonie lub komputerze.",
+      "codeSourceDetails": "Kod parowania można też wygenerować na serwerze poleceniem `python -m danaco_too.admin pair`. Dostęp sparowanego urządzenia można odwołać na telefonie lub komputerze albo na serwerze poleceniem `python -m danaco_too.admin revoke <id>`.",
+      "codeTooShort": {
+        "title": "Kod parowania ma 10 znaków.",
+        "description": "Sprawdź, czy kod został przepisany w całości."
       },
-      "brakNazwy": {
-        "tytul": "Wpisz nazwę urządzenia.",
-        "opis": "Nazwa pozwoli rozpoznać tę przeglądarkę na liście urządzeń."
+      "noName": {
+        "title": "Wpisz nazwę urządzenia.",
+        "description": "Nazwa pozwoli rozpoznać tę przeglądarkę na liście urządzeń."
       },
-      "brakObslugi": {
-        "tytul": "Ta przeglądarka nie obsługuje wymaganych zabezpieczeń.",
-        "opis": "Użyj aktualnej wersji Chrome, Edge, Firefox lub Safari.",
-        "szczegoly": "Brak obsługi podpisów Ed25519 w WebCrypto."
+      "noSupport": {
+        "title": "Ta przeglądarka nie obsługuje wymaganych zabezpieczeń.",
+        "description": "Użyj aktualnej wersji Chrome, Edge, Firefox lub Safari.",
+        "details": "Brak obsługi podpisów Ed25519 w WebCrypto."
       },
-      "bladLimit": {
-        "tytul": "Za dużo nieudanych prób.",
-        "opis": "Odczekaj 10 minut i spróbuj z nowym kodem."
+      "errorLimit": {
+        "title": "Za dużo nieudanych prób.",
+        "description": "Odczekaj 10 minut i spróbuj z nowym kodem."
       },
-      "bladKod": {
-        "tytul": "Kod jest błędny lub wygasł.",
-        "opis": "Poproś o nowy kod i wpisz go w ciągu 10 minut."
+      "codeOfError": {
+        "title": "Kod jest błędny lub wygasł.",
+        "description": "Poproś o nowy kod i wpisz go w ciągu 10 minut."
       },
-      "bladOgolny": {
-        "tytul": "Nie udało się sparować urządzenia.",
-        "opis": "Spróbuj ponownie. Jeśli błąd się powtórzy, wygeneruj nowy kod."
+      "errorGeneral": {
+        "title": "Nie udało się sparować urządzenia.",
+        "description": "Spróbuj ponownie. Jeśli błąd się powtórzy, wygeneruj nowy kod."
       },
-      "odlaczono": "Przeglądarka została odłączona. Aby dalej korzystać z Danaco Too, sparuj ją ponownie.",
-      "odwolano": "Dostęp tej przeglądarki został odwołany. Sparuj ją ponownie nowym kodem.",
-      "nierozpoznano": "Serwer nie rozpoznaje tej przeglądarki. Sparuj ją ponownie nowym kodem.",
-      "proponujPonowneParowanie": "Serwer od kilku prób nie przyjmuje podpisu tego urządzenia. Sprawdź datę i godzinę na urządzeniu. Jeśli to nie pomoże, odłącz to urządzenie i sparuj je ponownie.",
-      "nieOdlaczonoBrakZgody": "Nie odłączono — brak zgody.",
-      "nieOdlaczonoBlad": "Nie udało się odłączyć urządzenia. Spróbuj ponownie."
+      "detached": "Przeglądarka została odłączona. Aby dalej korzystać z Danaco Too, sparuj ją ponownie.",
+      "revoked": "Dostęp tej przeglądarki został odwołany. Sparuj ją ponownie nowym kodem.",
+      "unrecognized": "Serwer nie rozpoznaje tej przeglądarki. Sparuj ją ponownie nowym kodem.",
+      "proposeRepairing": "Serwer od kilku prób nie przyjmuje podpisu tego urządzenia. Sprawdź datę i godzinę na urządzeniu. Jeśli to nie pomoże, odłącz to urządzenie i sparuj je ponownie.",
+      "notDetachedNoConsent": "Nie odłączono — brak zgody.",
+      "notDetachedError": "Nie udało się odłączyć urządzenia. Spróbuj ponownie."
     },
-    "walidacja": {
-      "podsumowanie": {
-        "tytul": "Popraw zaznaczone pola.",
-        "opis": "Opis błędu jest pod każdym zaznaczonym polem."
+    "validation": {
+      "summary": {
+        "title": "Popraw zaznaczone pola.",
+        "description": "Opis błędu jest pod każdym zaznaczonym polem."
       },
-      "podsumowanieJedno": {
-        "tytul": "Popraw zaznaczone pole.",
-        "opis": "Opis błędu jest pod polem."
+      "summarySingle": {
+        "title": "Popraw zaznaczone pole.",
+        "description": "Opis błędu jest pod polem."
       },
-      "wymagane": "Uzupełnij to pole.",
-      "wymaganeWybor": "Wybierz jedną z pozycji.",
-      "zaKrotkie": "Wpisz co najmniej {liczba}.",
-      "zaDlugie": "Wpisz najwyżej {liczba} (teraz: {ile}).",
-      "znaki": [
+      "required": "Uzupełnij to pole.",
+      "requiredChoice": "Wybierz jedną z pozycji.",
+      "tooShort": "Wpisz co najmniej {count}.",
+      "tooLong": "Wpisz najwyżej {limitText} (teraz: {count}).",
+      "chars": [
         "znak",
         "znaki",
         "znaków"
       ],
-      "tylkoSpacje": "Pole nie może zawierać samych spacji.",
-      "kodParowania": "Kod parowania ma 10 znaków: litery i cyfry. Myślniki i spacje nie mają znaczenia.",
-      "kodParowaniaZnaki": "Kod parowania zawiera tylko litery A–Z i cyfry.",
-      "liczba": "Wpisz liczbę całkowitą.",
-      "zakres": "Wpisz liczbę od {min} do {max}.",
+      "onlySpaces": "Pole nie może zawierać samych spacji.",
+      "pairingCode": "Kod parowania ma 10 znaków: litery i cyfry. Myślniki i spacje nie mają znaczenia.",
+      "pairingCodeChars": "Kod parowania zawiera tylko litery A–Z i cyfry.",
+      "count": "Wpisz liczbę całkowitą.",
+      "scope": "Wpisz liczbę od {min} do {max}.",
       "port": "Port to liczba od 1 do 65535.",
       "host": "Wpisz nazwę hosta albo adres IP, np. serwer.example.pl lub 192.168.1.10.",
-      "nazwaKonta": "Nazwa konta może zawierać litery, cyfry, kropkę, myślnik, podkreślenie i znak @.",
+      "accountName": "Nazwa konta może zawierać litery, cyfry, kropkę, myślnik, podkreślenie i znak @.",
       "aliasSsh": "Alias może zawierać litery, cyfry, kropkę, myślnik i podkreślenie.",
-      "kluczPrywatny": "Wklej cały klucz prywatny razem z wierszami BEGIN i END.",
-      "haslo": "Hasło musi mieć co najmniej {liczba}.",
-      "adresSerwera": "Adres serwera zaczyna się od https://, np. https://too.danaco-group.pl.",
-      "poprawne": "Pole wypełnione poprawnie.",
-      "licznik": "{ile} z {max}"
+      "privateKey": "Wklej cały klucz prywatny razem z wierszami BEGIN i END.",
+      "password": "Hasło musi mieć co najmniej {count}.",
+      "serverAddress": "Adres serwera zaczyna się od https://, np. https://too.danaco-group.pl.",
+      "valid": "Pole wypełnione poprawnie.",
+      "counter": "{count} z {max}"
     },
-    "bledy": {
-      "domyslny": {
-        "tytul": "Serwer zwrócił nieoczekiwany błąd.",
-        "opis": "Spróbuj ponownie za chwilę."
+    "errors": {
+      "default": {
+        "title": "Serwer zwrócił nieoczekiwany błąd.",
+        "description": "Spróbuj ponownie za chwilę."
       },
-      "kody": {
+      "codes": {
         "E_OFFLINE": {
-          "tytul": "Brak połączenia z serwerem.",
-          "opis": "Sprawdź połączenie z internetem. Aplikacja połączy się ponownie automatycznie."
+          "title": "Brak połączenia z serwerem.",
+          "description": "Sprawdź połączenie z internetem. Aplikacja połączy się ponownie automatycznie."
         },
         "E_BAD_REQUEST": {
-          "tytul": "Serwer odrzucił dane.",
-          "opis": "Sprawdź wpisane dane i spróbuj ponownie."
+          "title": "Serwer odrzucił dane.",
+          "description": "Sprawdź wpisane dane i spróbuj ponownie."
         },
         "E_UNAUTHORIZED": {
-          "tytul": "Serwer nie rozpoznaje tego urządzenia.",
-          "opis": "Sparuj urządzenie ponownie nowym kodem."
+          "title": "Serwer nie rozpoznaje tego urządzenia.",
+          "description": "Sparuj urządzenie ponownie nowym kodem."
         },
         "E_FORBIDDEN": {
-          "tytul": "To działanie nie jest dostępne w przeglądarce.",
-          "opis": "Wykonaj je na sparowanym telefonie lub komputerze."
+          "title": "To działanie nie jest dostępne w przeglądarce.",
+          "description": "Wykonaj je na sparowanym telefonie lub komputerze."
         },
         "E_NOT_FOUND": {
-          "tytul": "Nie znaleziono elementu.",
-          "opis": "Element mógł zostać usunięty. Odśwież widok."
+          "title": "Nie znaleziono elementu.",
+          "description": "Element mógł zostać usunięty. Odśwież widok."
         },
         "E_CONFLICT": {
-          "tytul": "Tego działania nie można teraz wykonać.",
-          "opis": "Odśwież widok i spróbuj ponownie."
+          "title": "Tego działania nie można teraz wykonać.",
+          "description": "Odśwież widok i spróbuj ponownie."
         },
         "E_PAIRING_CODE_INVALID": {
-          "tytul": "Kod jest nieprawidłowy lub został już użyty.",
-          "opis": "Sprawdź, czy kod został przepisany w całości, albo poproś o nowy."
+          "title": "Kod jest nieprawidłowy lub został już użyty.",
+          "description": "Sprawdź, czy kod został przepisany w całości, albo poproś o nowy."
         },
         "E_PAIRING_CODE_EXPIRED": {
-          "tytul": "Kod wygasł.",
-          "opis": "Kod jest ważny 10 minut. Poproś o nowy kod."
+          "title": "Kod wygasł.",
+          "description": "Kod jest ważny 10 minut. Poproś o nowy kod."
         },
         "E_DEVICE_REVOKED": {
-          "tytul": "Dostęp tego urządzenia został odwołany.",
-          "opis": "Sparuj urządzenie ponownie nowym kodem."
+          "title": "Dostęp tego urządzenia został odwołany.",
+          "description": "Sparuj urządzenie ponownie nowym kodem."
         },
         "E_REPLAY": {
-          "tytul": "To żądanie zostało już przetworzone.",
-          "opis": "Odśwież widok, aby zobaczyć aktualny stan."
+          "title": "To żądanie zostało już przetworzone.",
+          "description": "Odśwież widok, aby zobaczyć aktualny stan."
         },
         "E_RESUME_GAP": {
-          "tytul": "Część zmian nie dotarła do aplikacji.",
-          "opis": "Widok odświeży się automatycznie."
+          "title": "Część zmian nie dotarła do aplikacji.",
+          "description": "Widok odświeży się automatycznie."
         },
         "E_CONTRACT_VERSION": {
-          "tytul": "Ta wersja aplikacji jest nieaktualna.",
-          "opis": "Odśwież stronę, aby wczytać nową wersję."
+          "title": "Ta wersja aplikacji jest nieaktualna.",
+          "description": "Odśwież stronę, aby wczytać nową wersję."
         },
         "E_RATE_LIMITED": {
-          "tytul": "Zbyt wiele prób w krótkim czasie.",
-          "opis": "Odczekaj chwilę i spróbuj ponownie."
+          "title": "Zbyt wiele prób w krótkim czasie.",
+          "description": "Odczekaj chwilę i spróbuj ponownie."
         },
         "E_EXTERNAL_ORIGIN_BLOCKED": {
-          "tytul": "Działanie zablokowane.",
-          "opis": "Polecenie pochodzi z treści wiadomości, a treść wiadomości niczego nie uruchamia."
+          "title": "Działanie zablokowane.",
+          "description": "Polecenie pochodzi z treści wiadomości, a treść wiadomości niczego nie uruchamia."
         },
         "E_MODEL_UNAVAILABLE": {
-          "tytul": "Asystent jest chwilowo niedostępny.",
-          "opis": "Spróbuj ponownie za kilka minut."
+          "title": "Asystent jest chwilowo niedostępny.",
+          "description": "Spróbuj ponownie za kilka minut."
         },
         "E_AGENT_UNAVAILABLE": {
-          "tytul": "Agenci w tle są niedostępni.",
-          "opis": "Spróbuj ponownie później."
+          "title": "Agenci w tle są niedostępni.",
+          "description": "Spróbuj ponownie później."
         },
         "E_INTEGRATION_UNAVAILABLE": {
-          "tytul": "Poczta lub kalendarz są niedostępne.",
-          "opis": "Spróbuj ponownie później."
+          "title": "Poczta lub kalendarz są niedostępne.",
+          "description": "Spróbuj ponownie później."
         },
         "E_VOICE_UNAVAILABLE": {
-          "tytul": "Obsługa mowy jest niedostępna.",
-          "opis": "Spróbuj ponownie później."
+          "title": "Obsługa mowy jest niedostępna.",
+          "description": "Spróbuj ponownie później."
         },
         "E_DATABASE_UNAVAILABLE": {
-          "tytul": "Serwer nie może teraz zapisać ani odczytać danych.",
-          "opis": "Spróbuj ponownie za kilka minut."
+          "title": "Serwer nie może teraz zapisać ani odczytać danych.",
+          "description": "Spróbuj ponownie za kilka minut."
         },
         "E_CONFIRMATION_REQUIRED": {
-          "tytul": "Działanie wymaga potwierdzenia.",
-          "opis": "Potwierdź je ponownie na tym urządzeniu."
+          "title": "Działanie wymaga potwierdzenia.",
+          "description": "Potwierdź je ponownie na tym urządzeniu."
         },
         "E_CREDENTIAL_REVOKED": {
-          "tytul": "Ten dostęp został odwołany.",
-          "opis": "Dodaj go ponownie, jeśli jest nadal potrzebny."
+          "title": "Ten dostęp został odwołany.",
+          "description": "Dodaj go ponownie, jeśli jest nadal potrzebny."
         },
         "E_CREDENTIAL_KEY_UNAVAILABLE": {
-          "tytul": "Dostępy są chwilowo niedostępne.",
-          "opis": "Serwer nie może odczytać zapisanych danych. Zgłoś problem administratorowi."
+          "title": "Dostępy są chwilowo niedostępne.",
+          "description": "Serwer nie może odczytać zapisanych danych. Zgłoś problem administratorowi."
         },
         "E_INTERNAL": {
-          "tytul": "Wystąpił błąd serwera.",
-          "opis": "Spróbuj ponownie za chwilę."
+          "title": "Wystąpił błąd serwera.",
+          "description": "Spróbuj ponownie za chwilę."
         }
       }
     },
-    "rozmowa": {
+    "conversation": {
       "aria": "Rozmowa",
-      "nowa": "Nowa rozmowa",
-      "tytulDomyslny": "Rozmowa",
-      "opisPusty": "Napisz pierwszą wiadomość",
-      "licznik": [
+      "fresh": "Nowa rozmowa",
+      "titleDefault": "Rozmowa",
+      "descriptionEmpty": "Napisz pierwszą wiadomość",
+      "counter": [
         "wiadomość",
         "wiadomości",
         "wiadomości"
       ],
-      "podpowiedzi": [
+      "hints": [
         "Pokaż pracujących agentów",
         "Co mam dziś w kalendarzu?",
         "Zapamiętaj, że…"
       ],
-      "wysylanie": "Wysyłanie…",
-      "niewyslano": "Nie wysłano.",
-      "wyslijPonownie": "Wyślij ponownie",
-      "przerwana": "Odpowiedź została przerwana.",
-      "przerwanaBledem": "Odpowiedź przerwał błąd. Wyślij wiadomość ponownie.",
-      "pisze": "Pisze…",
-      "pustyTytul": "Zacznij rozmowę",
-      "pustyOpis": "Asystent odpowiada na bieżąco — tekst pojawia się w trakcie pisania.",
-      "poleAria": "Wiadomość do asystenta",
-      "polePodpowiedz": "Napisz wiadomość…",
-      "wyslij": "Wyślij",
+      "sending": "Wysyłanie…",
+      "unsent": "Nie wysłano.",
+      "sendAgain": "Wyślij ponownie",
+      "interrupted": "Odpowiedź została przerwana.",
+      "interruptedByError": "Odpowiedź przerwał błąd. Wyślij wiadomość ponownie.",
+      "typing": "Pisze…",
+      "emptyTitle": "Zacznij rozmowę",
+      "emptyDescription": "Asystent odpowiada na bieżąco — tekst pojawia się w trakcie pisania.",
+      "fieldAria": "Wiadomość do asystenta",
+      "fieldHint": "Napisz wiadomość…",
+      "send": "Wyślij",
       "offline": {
-        "tytul": "Brak połączenia z serwerem",
-        "opis": "Wiadomości zostaną wysłane po przywróceniu połączenia."
+        "title": "Brak połączenia z serwerem",
+        "description": "Wiadomości zostaną wysłane po przywróceniu połączenia."
       },
-      "otwarcieBlad": "Nie udało się otworzyć rozmowy.",
-      "porzuconoNiewyslane": "Niewysłana wiadomość z pustej rozmowy została porzucona."
+      "openError": "Nie udało się otworzyć rozmowy.",
+      "unsentDiscarded": "Niewysłana wiadomość z pustej rozmowy została porzucona."
     },
-    "teraz": {
-      "tytul": "Teraz",
-      "agenci": "Agenci",
-      "brakAgentow": "Żaden agent nie pracuje.",
-      "pracuje": "Pracuje",
-      "czeka": "Czeka",
-      "decyzja": "Decyzja",
-      "oczekujace": "Decyzje do podjęcia: {n}",
-      "otworz": "Otwórz",
-      "serwer": "Serwer",
-      "polaczenie": "Połączenie",
-      "aktywne": "Aktywne",
-      "laczenie": "Łączenie",
-      "rozlaczono": "Rozłączono",
-      "wersja": "Wersja",
-      "rozmowy": "Rozmowy"
+    "now": {
+      "title": "Teraz",
+      "agents": "Agenci",
+      "noAgents": "Żaden agent nie pracuje.",
+      "working": "Pracuje",
+      "waits": "Czeka",
+      "decision": "Decyzja",
+      "pending": "Decyzje do podjęcia: {n}",
+      "isOpen": "Otwórz",
+      "server": "Serwer",
+      "connection": "Połączenie",
+      "active": "Aktywne",
+      "connecting": "Łączenie",
+      "disconnected": "Rozłączono",
+      "version": "Wersja",
+      "conversations": "Rozmowy"
     },
-    "historia": {
-      "tytul": "Historia rozmów",
-      "odswiezAria": "Odśwież listę rozmów",
-      "nowa": "Nowa rozmowa",
-      "pusty": {
-        "tytul": "Brak rozmów",
-        "opis": "Pierwsza rozmowa pojawi się tutaj."
+    "historyItems": {
+      "title": "Historia rozmów",
+      "refreshAria": "Odśwież listę rozmów",
+      "fresh": "Nowa rozmowa",
+      "empty": {
+        "title": "Brak rozmów",
+        "description": "Pierwsza rozmowa pojawi się tutaj."
       },
-      "ostatniaZmiana": "Ostatnia zmiana: {czas}",
-      "blad": {
-        "tytul": "Nie udało się wczytać historii rozmów.",
-        "opis": "Spróbuj ponownie za chwilę."
+      "lastChange": "Ostatnia zmiana: {time}",
+      "error": {
+        "title": "Nie udało się wczytać historii rozmów.",
+        "description": "Spróbuj ponownie za chwilę."
       }
     },
-    "decyzje": {
-      "tytul": "Decyzje i agenci",
-      "odswiezAria": "Odśwież listę decyzji",
-      "zakladkiAria": "Widok",
-      "oczekujace": "Oczekujące",
-      "rozstrzygniete": "Rozstrzygnięte",
-      "agenci": "Agenci",
-      "stanyZlecen": {
+    "decisions": {
+      "title": "Decyzje i agenci",
+      "refreshAria": "Odśwież listę decyzji",
+      "tabsAria": "Widok",
+      "pending": "Oczekujące",
+      "resolved": "Rozstrzygnięte",
+      "agents": "Agenci",
+      "orderStates": {
         "running": "Pracuje",
         "queued": "W kolejce",
         "awaiting_decision": "Czeka",
@@ -329,144 +329,144 @@
         "failed": "Błąd",
         "cancelled": "Anulowane"
       },
-      "krytyczna": "Nieodwracalna",
-      "decyzja": "Decyzja",
-      "oczekuje": "Oczekuje",
-      "wycofana": "Wycofana",
-      "rozstrzygnieta": "Rozstrzygnięta",
-      "punkt": "punkt {n}",
-      "nieodwracalnaOpis": "Decyzja nieodwracalna. Wymaga potwierdzenia na telefonie lub komputerze.",
-      "jakRozstrzygnac": "Jak rozstrzygnąć",
-      "wSesjiTytul": "Rozstrzygnij w sesji",
-      "wSesjiOpis": "Decyzję zatwierdza się w sesji „{miejsce}”. Wpisz w niej polecenie:",
-      "wSesjiOpisBezMiejsca": "Decyzję zatwierdza się w sesji, z której pochodzi. Wpisz w niej polecenie:",
-      "kopiuj": "Kopiuj polecenie",
-      "skopiowano": "Polecenie skopiowane.",
-      "kopiowanieBlad": "Nie udało się skopiować. Zaznacz polecenie i skopiuj je ręcznie.",
-      "poleceniaBlad": "Nie udało się pobrać polecenia.",
-      "koszt": "Koszt: {kwota}",
-      "pustyAgenci": {
-        "tytul": "Brak zleceń dla agentów",
-        "opis": "Zlecenia agentów w tle pojawią się tutaj."
+      "critical": "Nieodwracalna",
+      "decision": "Decyzja",
+      "pendingStatus": "Oczekuje",
+      "withdrawn": "Wycofana",
+      "resolvedStatus": "Rozstrzygnięta",
+      "point": "punkt {n}",
+      "irreversibleDescription": "Decyzja nieodwracalna. Wymaga potwierdzenia na telefonie lub komputerze.",
+      "howToResolve": "Jak rozstrzygnąć",
+      "inSessionTitle": "Rozstrzygnij w sesji",
+      "inSessionDescription": "Decyzję zatwierdza się w sesji „{slot}”. Wpisz w niej polecenie:",
+      "inSessionDescriptionNoPlace": "Decyzję zatwierdza się w sesji, z której pochodzi. Wpisz w niej polecenie:",
+      "copy": "Kopiuj polecenie",
+      "copied": "Polecenie skopiowane.",
+      "copyError": "Nie udało się skopiować. Zaznacz polecenie i skopiuj je ręcznie.",
+      "commandsError": "Nie udało się pobrać polecenia.",
+      "cost": "Koszt: {amount}",
+      "emptyAgents": {
+        "title": "Brak zleceń dla agentów",
+        "description": "Zlecenia agentów w tle pojawią się tutaj."
       },
-      "pustyOczekujace": {
-        "tytul": "Brak decyzji do podjęcia",
-        "opis": "Nowe decyzje pojawią się tutaj i w powiadomieniu."
+      "emptyPending": {
+        "title": "Brak decyzji do podjęcia",
+        "description": "Nowe decyzje pojawią się tutaj i w powiadomieniu."
       },
-      "pustyRozstrzygniete": {
-        "tytul": "Brak rozstrzygniętych decyzji",
-        "opis": "Decyzje pojawią się tutaj po rozstrzygnięciu."
+      "emptyResolved": {
+        "title": "Brak rozstrzygniętych decyzji",
+        "description": "Decyzje pojawią się tutaj po rozstrzygnięciu."
       },
-      "blad": {
-        "tytul": "Nie udało się wczytać decyzji.",
-        "opis": "Spróbuj ponownie za chwilę."
+      "error": {
+        "title": "Nie udało się wczytać decyzji.",
+        "description": "Spróbuj ponownie za chwilę."
       }
     },
-    "kontekst": {
-      "tytul": "Kontekst",
-      "naZywo": "Na żywo",
-      "rozlaczono": "Rozłączono",
-      "ostatniStan": "Widoczny jest ostatni znany stan.",
-      "blad": {
-        "tytul": "Nie udało się wczytać danych.",
-        "opis": "Spróbuj ponownie za chwilę."
+    "context": {
+      "title": "Kontekst",
+      "live": "Na żywo",
+      "disconnected": "Rozłączono",
+      "lastState": "Widoczny jest ostatni znany stan.",
+      "error": {
+        "title": "Nie udało się wczytać danych.",
+        "description": "Spróbuj ponownie za chwilę."
       },
-      "naglowek": "Co się dzieje",
-      "serwerDzialaWersja": "Serwer działa (wersja {wersja}).",
-      "serwerDziala": "Serwer działa.",
+      "header": "Co się dzieje",
+      "serverRunningVersion": "Serwer działa (wersja {version}).",
+      "serverRunning": "Serwer działa.",
       "agentow0": "Żaden agent nie pracuje.",
       "agentow1": "Pracuje jeden agent.",
-      "agentowN": "Pracujący agenci: {n}.",
-      "decyzjeDoPodjecia": "Decyzje do podjęcia: {n}.",
-      "zadaniaDoZatwierdzenia": "Zadania do zatwierdzenia: {n}.",
-      "pilneWiadomosci": "Pilne wiadomości: {n}.",
-      "stopka": "Stan z {godzina} · odświeżanie co 30 s",
-      "plakietkaDoPodjecia": "Do podjęcia",
-      "plakietkaBrak": "Brak",
-      "plakietkaCzeka": "Czeka",
-      "plakietkaPracuja": "W pracy",
-      "plakietkaBezZadan": "Bez zadań",
-      "plakietkaPilne": "Pilne: {n}",
-      "plakietkaPoczta": "Poczta",
-      "plakietkaTelefon": "Telefon",
-      "plakietkaDoba": "24 h",
-      "kafelDecyzje": "Decyzje",
-      "kafelZatwierdzenia": "Zadania do zatwierdzenia",
-      "kafelAgenci": "Agenci w tle",
-      "kafelPoczta": "Nieprzeczytana poczta",
-      "kafelTelefon": "SMS-y i nieodebrane połączenia",
-      "kafelKoszt": "Koszt asystenta · odpowiedzi: {n}",
-      "najblizej": "Najbliższe 24 godziny",
-      "brakWydarzen": "Brak wydarzeń w ciągu najbliższych 24 godzin.",
-      "trwa": "trwa",
-      "zaMinut": "za {n} min",
-      "zaGodzin": "za {n} h",
-      "jutro": "jutro",
-      "calyDzien": "cały dzień",
-      "agenci": "Agenci",
-      "pilne": "Pilne wiadomości",
-      "brakPilnych": "Brak pilnych wiadomości.",
-      "nieznanyNadawca": "Nieznany nadawca",
-      "pilna": "Pilna"
+      "agentsN": "Pracujący agenci: {n}.",
+      "decisionsToMake": "Decyzje do podjęcia: {n}.",
+      "tasksToApprove": "Zadania do zatwierdzenia: {n}.",
+      "urgentMessages": "Pilne wiadomości: {n}.",
+      "footer": "Stan z {hour} · odświeżanie co 30 s",
+      "badgeToDecide": "Do podjęcia",
+      "badgeNone": "Brak",
+      "badgeWaiting": "Czeka",
+      "badgeWorking": "W pracy",
+      "badgeNoTasks": "Bez zadań",
+      "badgeUrgent": "Pilne: {n}",
+      "badgeMail": "Poczta",
+      "badgePhone": "Telefon",
+      "badgeDay": "24 h",
+      "tileDecisions": "Decyzje",
+      "tileApprovals": "Zadania do zatwierdzenia",
+      "tileAgents": "Agenci w tle",
+      "tileMail": "Nieprzeczytana poczta",
+      "tilePhone": "SMS-y i nieodebrane połączenia",
+      "tileCost": "Koszt asystenta · odpowiedzi: {n}",
+      "nearest": "Najbliższe 24 godziny",
+      "noEvents": "Brak wydarzeń w ciągu najbliższych 24 godzin.",
+      "ongoing": "trwa",
+      "inMinutes": "za {n} min",
+      "inHours": "za {n} h",
+      "tomorrow": "jutro",
+      "wholeDay": "cały dzień",
+      "agents": "Agenci",
+      "urgent": "Pilne wiadomości",
+      "noUrgent": "Brak pilnych wiadomości.",
+      "unknownSender": "Nieznany nadawca",
+      "urgentOne": "Pilna"
     },
-    "wiadomosci": {
-      "tytul": "Wiadomości",
-      "tylkoNowe": "Tylko nieprzeczytane",
-      "pobierz": "Pobierz nowe",
-      "pobierzAria": "Pobierz nowe wiadomości",
-      "filtrAria": "Filtr",
-      "etykiety": {
+    "messages": {
+      "title": "Wiadomości",
+      "onlyNew": "Tylko nieprzeczytane",
+      "download": "Pobierz nowe",
+      "downloadAria": "Pobierz nowe wiadomości",
+      "filterAria": "Filtr",
+      "labels": {
         "": "Wszystkie",
         "urgent": "Pilne",
         "important": "Ważne",
         "info": "Informacje"
       },
-      "nazwyEtykiet": {
+      "labelNames": {
         "urgent": "Pilna",
         "important": "Ważna",
         "info": "Informacja",
         "noise": "Mało istotna"
       },
-      "poziomy": [
+      "levels": [
         "Wyłączona",
         "Szkic",
         "Reguły",
         "Pełna"
       ],
-      "poziomyOpis": [
+      "levelsDescription": [
         "wyłączona",
         "szkic",
         "reguły",
         "pełna"
       ],
-      "plakietkaPoziomu": "Poziom {n} · {opis}",
-      "zablokowana": "Polecenia zablokowane",
-      "nowa": "Nowa",
-      "bezTematu": "(bez tematu)",
-      "ochronaTytul": "Polecenia w treści są ignorowane",
-      "ochronaOpis": "Wiadomość zawierająca polecenia zostaje oznaczona i niczego nie uruchamia.",
-      "pusty": {
-        "tytul": "Brak wiadomości",
-        "opis": "Nowa poczta pojawi się tutaj z oceną ważności."
+      "badgeLevel": "Poziom {n} · {description}",
+      "blocked": "Polecenia zablokowane",
+      "fresh": "Nowa",
+      "withoutSubject": "(bez tematu)",
+      "protectionTitle": "Polecenia w treści są ignorowane",
+      "protectionDescription": "Wiadomość zawierająca polecenia zostaje oznaczona i niczego nie uruchamia.",
+      "empty": {
+        "title": "Brak wiadomości",
+        "description": "Nowa poczta pojawi się tutaj z oceną ważności."
       },
-      "pustyFiltr": {
-        "tytul": "Brak wiadomości",
-        "opis": "Zmień filtr, aby zobaczyć pozostałe wiadomości."
+      "emptyFilter": {
+        "title": "Brak wiadomości",
+        "description": "Zmień filtr, aby zobaczyć pozostałe wiadomości."
       },
-      "wybierz": {
-        "tytul": "Wybierz wiadomość",
-        "opis": "Wybierz wiadomość z listy, aby zobaczyć podsumowanie i przygotować odpowiedź."
+      "choose": {
+        "title": "Wybierz wiadomość",
+        "description": "Wybierz wiadomość z listy, aby zobaczyć podsumowanie i przygotować odpowiedź."
       },
-      "zignorowano": {
-        "tytul": "Polecenia w treści zostały zignorowane",
-        "opis": "Wiadomość jest traktowana wyłącznie jako dane. Asystent nie przygotuje szkicu odpowiedzi."
+      "ignored": {
+        "title": "Polecenia w treści zostały zignorowane",
+        "description": "Wiadomość jest traktowana wyłącznie jako dane. Asystent nie przygotuje szkicu odpowiedzi."
       },
-      "tylkoPodsumowanie": {
-        "tytul": "Tylko podsumowanie",
-        "opis": "Autonomia tej kategorii jest wyłączona, więc asystent nie przygotowuje odpowiedzi."
+      "summaryOnly": {
+        "title": "Tylko podsumowanie",
+        "description": "Autonomia tej kategorii jest wyłączona, więc asystent nie przygotowuje odpowiedzi."
       },
-      "szkicNaglowek": "Szkic odpowiedzi",
-      "stanySzkicu": {
+      "draftHeader": "Szkic odpowiedzi",
+      "draftStates": {
         "pending_approval": "Do zatwierdzenia",
         "scheduled": "W kolejce",
         "sent": "Wysłano",
@@ -474,117 +474,117 @@
         "failed": "Błąd wysyłki",
         "blocked": "Zablokowano"
       },
-      "wyslij": "Wyślij",
-      "odrzuc": "Odrzuć",
-      "wKolejce": "W kolejce",
-      "wKolejceOpis": "Wysyłkę można cofnąć, dopóki wiadomość czeka w kolejce.",
-      "podpisInfo": "Poziom 1: odpowiedź bez dopisku, wysyłana po zatwierdzeniu. Poziomy 2 i 3: odpowiedź z dopiskiem „Odpowiedź przygotował asystent Danaco Official”.",
-      "przygotujSzkic": "Przygotuj szkic",
-      "podsumowanie": "Podsumowanie · {konto} · {czas}",
-      "pewnosc": "Pewność oceny: {n} %",
-      "powodySzczegoly": "Powody oceny: {powody}.",
-      "poziomKategorii": "Poziom {n}",
-      "poziomAria": "Poziom autonomii: {kategoria}",
-      "poziomTylkoOdczyt": "Poziom autonomii zmienia się na sparowanym telefonie lub komputerze.",
-      "pobieranie": "Pobieranie nowych wiadomości rozpoczęte.",
-      "pobieranieBlad": "Nie udało się pobrać nowych wiadomości.",
-      "szkicBlad": "Nie udało się przygotować szkicu.",
-      "zatwierdzono": "Odpowiedź zatwierdzona i dodana do kolejki wysyłki.",
-      "zatwierdzBlad": "Nie udało się zatwierdzić odpowiedzi.",
-      "odrzucono": "Wysyłka odrzucona.",
-      "odrzucBlad": "Nie udało się odrzucić wysyłki.",
-      "blad": {
-        "tytul": "Nie udało się wczytać wiadomości.",
-        "opis": "Spróbuj ponownie za chwilę."
+      "send": "Wyślij",
+      "reject": "Odrzuć",
+      "queued": "W kolejce",
+      "queuedDescription": "Wysyłkę można cofnąć, dopóki wiadomość czeka w kolejce.",
+      "signatureInfo": "Poziom 1: odpowiedź bez dopisku, wysyłana po zatwierdzeniu. Poziomy 2 i 3: odpowiedź z dopiskiem „Odpowiedź przygotował asystent Danaco Official”.",
+      "prepareDraft": "Przygotuj szkic",
+      "summary": "Podsumowanie · {account} · {time}",
+      "confidence": "Pewność oceny: {n} %",
+      "reasonsDetails": "Powody oceny: {reasons}.",
+      "categoryLevel": "Poziom {n}",
+      "levelAria": "Poziom autonomii: {category}",
+      "levelReadOnly": "Poziom autonomii zmienia się na sparowanym telefonie lub komputerze.",
+      "downloading": "Pobieranie nowych wiadomości rozpoczęte.",
+      "downloadError": "Nie udało się pobrać nowych wiadomości.",
+      "draftError": "Nie udało się przygotować szkicu.",
+      "approved": "Odpowiedź zatwierdzona i dodana do kolejki wysyłki.",
+      "approveError": "Nie udało się zatwierdzić odpowiedzi.",
+      "rejected": "Wysyłka odrzucona.",
+      "rejectError": "Nie udało się odrzucić wysyłki.",
+      "error": {
+        "title": "Nie udało się wczytać wiadomości.",
+        "description": "Spróbuj ponownie za chwilę."
       }
     },
-    "pamiec": {
-      "tytul": "Pamięć",
-      "dodaj": "Dodaj wpis",
-      "szukajAria": "Szukaj w pamięci",
-      "szukajPodpowiedz": "Szukaj po znaczeniu…",
-      "skrot": "Ctrl K",
-      "rodzajAria": "Rodzaj wpisu",
-      "wszystkie": "Wszystkie",
-      "rodzaje": {
+    "memory": {
+      "title": "Pamięć",
+      "add": "Dodaj wpis",
+      "searchAria": "Szukaj w pamięci",
+      "searchHint": "Szukaj po znaczeniu…",
+      "hash": "Ctrl K",
+      "kindAria": "Rodzaj wpisu",
+      "all": "Wszystkie",
+      "kinds": {
         "short_term": {
-          "nazwa": "Krótkotrwała",
-          "opis": "Wygasa automatycznie."
+          "name": "Krótkotrwała",
+          "description": "Wygasa automatycznie."
         },
         "long_term": {
-          "nazwa": "Długotrwała",
-          "opis": "Przegląd co 90 dni."
+          "name": "Długotrwała",
+          "description": "Przegląd co 90 dni."
         },
         "process": {
-          "nazwa": "Procedury",
-          "opis": "Reguły i nawyki asystenta."
+          "name": "Procedury",
+          "description": "Reguły i nawyki asystenta."
         }
       },
-      "zrodla": {
+      "sources": {
         "user": "Wpis ręczny",
-        "rozmowa": "Rozmowa",
+        "conversation": "Rozmowa",
         "assistant": "Asystent",
         "mail": "Poczta"
       },
-      "trafienia": [
+      "hits": [
         "trafienie",
         "trafienia",
         "trafień"
       ],
-      "doPrzegladu": "Do przeglądu",
-      "dopasowanie": "dopasowanie {n} %",
-      "brakTrafien": {
-        "tytul": "Brak wyników",
-        "opis": "Zmień zapytanie albo zapytaj asystenta w rozmowie."
+      "doOverview": "Do przeglądu",
+      "match": "dopasowanie {n} %",
+      "noHits": {
+        "title": "Brak wyników",
+        "description": "Zmień zapytanie albo zapytaj asystenta w rozmowie."
       },
       "start": {
-        "tytul": "Przeszukaj pamięć",
-        "opis": "Wpisz zapytanie, aby znaleźć wpisy o podobnym znaczeniu."
+        "title": "Przeszukaj pamięć",
+        "description": "Wpisz zapytanie, aby znaleźć wpisy o podobnym znaczeniu."
       },
-      "nowyWpis": "Nowy wpis",
-      "tresc": "Treść wpisu",
-      "trescPodpowiedz": "Co asystent ma zapamiętać?",
-      "rodzaj": "Rodzaj",
-      "zapiszWpis": "Zapisz wpis",
-      "wybierz": {
-        "tytul": "Wybierz wpis",
-        "opis": "Wybierz wpis z listy, aby go poprawić lub usunąć."
+      "newEntry": "Nowy wpis",
+      "content": "Treść wpisu",
+      "contentHint": "Co asystent ma zapamiętać?",
+      "kind": "Rodzaj",
+      "saveEntry": "Zapisz wpis",
+      "choose": {
+        "title": "Wybierz wpis",
+        "description": "Wybierz wpis z listy, aby go poprawić lub usunąć."
       },
-      "poleZrodlo": "Źródło",
-      "poleZapisano": "Zapisano",
-      "polePewnosc": "Pewność",
-      "poleIdentyfikator": "Identyfikator",
-      "zapiszZmiany": "Zapisz zmiany",
-      "usunTytul": "Usunąć wpis?",
-      "usunOpis": "Wpis zniknie z pamięci. Usunięcie można cofnąć w ciągu {n} s.",
-      "usunieto": "Wpis usunięty",
-      "cofnijLicznik": "Cofnij · {n} s",
-      "przywrocono": "Wpis przywrócony.",
-      "zapisano": "Wpis zapisany.",
-      "zmianyZapisane": "Zmiany zapisane.",
-      "wpiszTresc": "Wpisz treść wpisu.",
-      "pustaTresc": "Treść wpisu nie może być pusta.",
-      "bladWczytania": {
-        "tytul": "Nie udało się wczytać pamięci.",
-        "opis": "Spróbuj ponownie za chwilę."
+      "fieldSource": "Źródło",
+      "fieldSaved": "Zapisano",
+      "fieldConfidence": "Pewność",
+      "fieldIdentifier": "Identyfikator",
+      "saveChanges": "Zapisz zmiany",
+      "removeTitle": "Usunąć wpis?",
+      "removeDescription": "Wpis zniknie z pamięci. Usunięcie można cofnąć w ciągu {n} s.",
+      "removed": "Wpis usunięty",
+      "undoCounter": "Cofnij · {n} s",
+      "restored": "Wpis przywrócony.",
+      "wasSaved": "Wpis zapisany.",
+      "changesSaved": "Zmiany zapisane.",
+      "enterContent": "Wpisz treść wpisu.",
+      "emptyContent": "Treść wpisu nie może być pusta.",
+      "loadError": {
+        "title": "Nie udało się wczytać pamięci.",
+        "description": "Spróbuj ponownie za chwilę."
       },
-      "bladSzukania": {
-        "tytul": "Wyszukiwanie nie powiodło się.",
-        "opis": "Spróbuj ponownie za chwilę."
+      "searchError": {
+        "title": "Wyszukiwanie nie powiodło się.",
+        "description": "Spróbuj ponownie za chwilę."
       },
-      "bladZapisu": "Nie udało się zapisać wpisu.",
-      "bladZmian": "Nie udało się zapisać zmian.",
-      "bladUsuniecia": "Nie udało się usunąć wpisu.",
-      "bladCofniecia": "Nie udało się cofnąć usunięcia."
+      "saveError": "Nie udało się zapisać wpisu.",
+      "changesError": "Nie udało się zapisać zmian.",
+      "errorDeletion": "Nie udało się usunąć wpisu.",
+      "errorUndo": "Nie udało się cofnąć usunięcia."
     },
-    "dziennik": {
-      "tytul": "Dziennik działań",
-      "eksport": "Eksportuj CSV",
-      "odswiezAria": "Odśwież dziennik",
-      "filtrAria": "Filtr",
-      "wszystkie": "Wszystkie",
-      "doCofniecia": "Do cofnięcia",
-      "bledy": "Błędy",
+    "log": {
+      "title": "Dziennik działań",
+      "exportData": "Eksportuj CSV",
+      "refreshAria": "Odśwież dziennik",
+      "filterAria": "Filtr",
+      "all": "Wszystkie",
+      "doUndo": "Do cofnięcia",
+      "errors": "Błędy",
       "czynnosci": {
         "chat.message": "Wiadomość w rozmowie",
         "conversation.create": "Nowa rozmowa",
@@ -607,525 +607,525 @@
         "mail.draft": "Szkic odpowiedzi",
         "audit.undo": "Cofnięcie działania"
       },
-      "poziomy": {
+      "levels": {
         "read": "Odczyt",
         "change": "Zmiana",
         "critical": "Krytyczne"
       },
-      "cofnij": "Cofnij",
-      "bezCofniecia": "Bez cofnięcia",
-      "gotowe": "Gotowe",
-      "blad": "Błąd",
-      "kolumny": {
-        "czas": "Czas",
+      "undo": "Cofnij",
+      "withoutUndo": "Bez cofnięcia",
+      "ready": "Gotowe",
+      "error": "Błąd",
+      "columns": {
+        "time": "Czas",
         "czynnosc": "Czynność",
-        "zrodlo": "Źródło",
-        "poziom": "Poziom",
-        "stan": "Stan"
+        "source": "Źródło",
+        "level": "Poziom",
+        "state": "Stan"
       },
-      "aktorzy": {
+      "actors": {
         "system": "System",
-        "toUrzadzenie": "To urządzenie",
-        "inneUrzadzenie": "Inne urządzenie",
-        "asystent": "Asystent",
+        "toDevice": "To urządzenie",
+        "otherDevice": "Inne urządzenie",
+        "assistant": "Asystent",
         "agent": "Agent w tle"
       },
-      "pusty": {
-        "tytul": "Dziennik jest pusty",
-        "opis": "Tu pojawią się działania asystenta."
+      "empty": {
+        "title": "Dziennik jest pusty",
+        "description": "Tu pojawią się działania asystenta."
       },
-      "pustyFiltr": {
-        "tytul": "Brak wpisów",
-        "opis": "Zmień filtr, aby zobaczyć pozostałe wpisy."
+      "emptyFilter": {
+        "title": "Brak wpisów",
+        "description": "Zmień filtr, aby zobaczyć pozostałe wpisy."
       },
-      "cofnieto": "Działanie cofnięte. Cofnięcie zapisano w dzienniku.",
-      "cofnijBlad": "Nie udało się cofnąć działania.",
-      "bladWczytania": {
-        "tytul": "Nie udało się wczytać dziennika.",
-        "opis": "Spróbuj ponownie za chwilę."
+      "undone": "Działanie cofnięte. Cofnięcie zapisano w dzienniku.",
+      "undoError": "Nie udało się cofnąć działania.",
+      "loadError": {
+        "title": "Nie udało się wczytać dziennika.",
+        "description": "Spróbuj ponownie za chwilę."
       }
     },
-    "aplikacje": {
-      "tytul": "Aplikacje",
-      "wstep": "Wersje testowe mogą zawierać błędy. Pliki pochodzą z tego samego serwera co aplikacja.",
+    "apps": {
+      "title": "Aplikacje",
+      "intro": "Wersje testowe mogą zawierać błędy. Pliki pochodzą z tego samego serwera co aplikacja.",
       "android": "Instalacja ręczna pliku APK. To wersja testowa spoza sklepu Google Play, dlatego Android poprosi o zgodę na instalację z nieznanych źródeł.",
       "windows": "Instalator wersji testowej. Windows może wyświetlić ostrzeżenie — wybierz „Więcej informacji”, a potem „Uruchom mimo to”.",
-      "rozszerzenie": "Rozszerzenie w pliku ZIP. Rozpakuj je i wczytaj w ustawieniach rozszerzeń przeglądarki w trybie programisty.",
-      "wersjaTestowa": "Wersja testowa.",
-      "pobierz": "Pobierz",
-      "pobierzRozmiar": "Pobierz ({rozmiar})",
-      "plik": "Plik: `{plik}`",
-      "suma": "Suma kontrolna SHA-256: `{suma}`",
-      "pusty": {
-        "tytul": "Brak wersji testowych",
-        "opis": "Wersje testowe pojawią się tutaj po publikacji."
+      "extension": "Rozszerzenie w pliku ZIP. Rozpakuj je i wczytaj w ustawieniach rozszerzeń przeglądarki w trybie programisty.",
+      "testVersion": "Wersja testowa.",
+      "download": "Pobierz",
+      "downloadSize": "Pobierz ({size})",
+      "file": "Plik: `{file}`",
+      "sum": "Suma kontrolna SHA-256: `{sum}`",
+      "empty": {
+        "title": "Brak wersji testowych",
+        "description": "Wersje testowe pojawią się tutaj po publikacji."
       },
-      "brak": {
-        "tytul": "Brak opublikowanych wersji",
-        "opis": "Wersje testowe nie zostały jeszcze opublikowane."
+      "missing": {
+        "title": "Brak opublikowanych wersji",
+        "description": "Wersje testowe nie zostały jeszcze opublikowane."
       },
-      "blad": {
-        "tytul": "Nie udało się wczytać listy wersji.",
-        "opis": "Sprawdź połączenie i spróbuj ponownie."
+      "error": {
+        "title": "Nie udało się wczytać listy wersji.",
+        "description": "Sprawdź połączenie i spróbuj ponownie."
       },
-      "zlyFormat": "Lista wersji ma nieprawidłowy format."
+      "invalidFormat": "Lista wersji ma nieprawidłowy format."
     },
-    "wiecej": {
-      "tytul": "Więcej",
-      "wiadomosci": "Poczta, ocena ważności i szkice odpowiedzi",
-      "pamiec": "Wyszukiwanie, poprawianie i usuwanie wpisów",
-      "dziennik": "Działania asystenta z możliwością cofnięcia",
-      "historia": "Wcześniejsze rozmowy",
-      "dostepy": "Hasła i klucze asystenta",
-      "ustawienia": "Wygląd, autonomia, urządzenia",
-      "aplikacje": "Wersje testowe do pobrania"
+    "more": {
+      "title": "Więcej",
+      "messages": "Poczta, ocena ważności i szkice odpowiedzi",
+      "memory": "Wyszukiwanie, poprawianie i usuwanie wpisów",
+      "log": "Działania asystenta z możliwością cofnięcia",
+      "historyItems": "Wcześniejsze rozmowy",
+      "accesses": "Hasła i klucze asystenta",
+      "settings": "Wygląd, autonomia, urządzenia",
+      "apps": "Wersje testowe do pobrania"
     },
-    "ustawienia": {
-      "tytul": "Ustawienia",
-      "grupyAria": "Grupy ustawień",
-      "grupy": {
-        "wyglad": {
-          "nazwa": "Wygląd",
-          "opis": "Motyw, tekst, ruch"
+    "settings": {
+      "title": "Ustawienia",
+      "groupsAria": "Grupy ustawień",
+      "groups": {
+        "appearance": {
+          "name": "Wygląd",
+          "description": "Motyw, tekst, ruch"
         },
-        "autonomia": {
-          "nazwa": "Autonomia",
-          "opis": "Poziomy i kategorie"
+        "autonomy": {
+          "name": "Autonomia",
+          "description": "Poziomy i kategorie"
         },
-        "dostepy": {
-          "nazwa": "Dostępy",
-          "opis": "Hasła i klucze asystenta"
+        "accesses": {
+          "name": "Dostępy",
+          "description": "Hasła i klucze asystenta"
         },
-        "urzadzenia": {
-          "nazwa": "Urządzenia",
-          "opis": "Sparowane urządzenia"
+        "devices": {
+          "name": "Urządzenia",
+          "description": "Sparowane urządzenia"
         }
       },
-      "wyglad": {
-        "tytul": "Wygląd",
-        "motyw": "Motyw",
-        "motywy": {
+      "appearance": {
+        "title": "Wygląd",
+        "theme": "Motyw",
+        "themes": {
           "light": "Jasny",
           "dark": "Ciemny",
           "system": "Systemowy"
         },
-        "rozmiarTekstu": "Rozmiar tekstu",
-        "rozmiarOpis": "Od 100 do 200 %",
-        "ograniczRuch": "Ogranicz ruch",
-        "ograniczRuchOpis": "Wyłącza animacje i pulsowanie."
+        "textSize": "Rozmiar tekstu",
+        "sizeDescription": "Od 100 do 200 %",
+        "reduceMotion": "Ogranicz ruch",
+        "reduceMotionDescription": "Wyłącza animacje i pulsowanie."
       },
-      "autonomia": {
-        "tytul": "Autonomia odpowiedzi",
-        "opis": "Określa, jak samodzielnie asystent odpowiada na wiadomości. Poziomu kategorii zablokowanych na serwerze, np. finansów, nie można podnieść.",
-        "tylkoPodglad": {
-          "tytul": "Tylko podgląd",
-          "opis": "Poziomy autonomii zmienia się na sparowanym telefonie lub komputerze."
+      "autonomy": {
+        "title": "Autonomia odpowiedzi",
+        "description": "Określa, jak samodzielnie asystent odpowiada na wiadomości. Poziomu kategorii zablokowanych na serwerze, np. finansów, nie można podnieść.",
+        "previewOnly": {
+          "title": "Tylko podgląd",
+          "description": "Poziomy autonomii zmienia się na sparowanym telefonie lub komputerze."
         },
-        "poziomDomyslny": "Poziom domyślny",
-        "poziomDomyslnyOpis": "Dla kategorii bez własnego ustawienia",
-        "zablokowana": "Zablokowana na serwerze",
-        "aria": "Poziom autonomii: {kategoria}",
-        "poziomy": [
+        "defaultLevel": "Poziom domyślny",
+        "defaultLevelDescription": "Dla kategorii bez własnego ustawienia",
+        "blocked": "Zablokowana na serwerze",
+        "aria": "Poziom autonomii: {category}",
+        "levels": [
           {
-            "nazwa": "Wyłączona",
-            "opis": "Tylko podsumowanie"
+            "name": "Wyłączona",
+            "description": "Tylko podsumowanie"
           },
           {
-            "nazwa": "Szkic",
-            "opis": "Szkic do zatwierdzenia jednym kliknięciem (ustawienie domyślne)"
+            "name": "Szkic",
+            "description": "Szkic do zatwierdzenia jednym kliknięciem (ustawienie domyślne)"
           },
           {
-            "nazwa": "Reguły",
-            "opis": "Wysyłka automatyczna według reguł, godzin i limitów"
+            "name": "Reguły",
+            "description": "Wysyłka automatyczna według reguł, godzin i limitów"
           },
           {
-            "nazwa": "Pełna",
-            "opis": "Dla wybranych kontaktów; wymaga potwierdzenia biometrycznego na telefonie"
+            "name": "Pełna",
+            "description": "Dla wybranych kontaktów; wymaga potwierdzenia biometrycznego na telefonie"
           }
         ],
         "poziom3": "Poziomu 3 nie można włączyć w przeglądarce. Wymaga potwierdzenia biometrycznego na telefonie.",
-        "zapisano": "Poziom autonomii zapisany.",
-        "bladZapisu": "Nie udało się zapisać poziomu autonomii.",
-        "bladWczytania": {
-          "tytul": "Nie udało się wczytać ustawień autonomii.",
-          "opis": "Spróbuj ponownie za chwilę."
+        "wasSaved": "Poziom autonomii zapisany.",
+        "saveError": "Nie udało się zapisać poziomu autonomii.",
+        "loadError": {
+          "title": "Nie udało się wczytać ustawień autonomii.",
+          "description": "Spróbuj ponownie za chwilę."
         }
       },
-      "urzadzenia": {
-        "tytul": "Urządzenia",
-        "toUrzadzenie": "To urządzenie",
-        "nazwa": "Nazwa",
-        "dostep": "Dostęp",
-        "poziomy": {
+      "devices": {
+        "title": "Urządzenia",
+        "toDevice": "To urządzenie",
+        "name": "Nazwa",
+        "access": "Dostęp",
+        "levels": {
           "browser": "Podstawowy",
           "full": "Pełny"
         },
-        "poziomyMale": {
+        "levelsSmall": {
           "browser": "dostęp podstawowy",
           "full": "dostęp pełny"
         },
-        "odcisk": "Odcisk klucza",
-        "odciskOpis": "Klucz zabezpieczeń tej przeglądarki. Nie można go skopiować.",
-        "odlacz": "Odłącz przeglądarkę",
-        "odlaczTytul": "Odłączyć tę przeglądarkę?",
-        "odlaczOpis": "Klucz zabezpieczeń zostanie usunięty z przeglądarki. Ponowne połączenie wymaga nowego kodu parowania.",
-        "odlaczTak": "Odłącz",
-        "odwolane": "Odwołane",
-        "aktywne": "Aktywne",
-        "ostatnioAktywne": "Ostatnio aktywne: {czas}",
-        "taPrzegladarka": "Ta przeglądarka",
-        "odwolanieOpis": "Dostęp urządzenia można odwołać na sparowanym telefonie lub komputerze.",
-        "odwolanieSzczegoly": "Na serwerze służy do tego polecenie `python -m danaco_too.admin revoke <id>`.",
-        "bladWczytania": {
-          "tytul": "Nie udało się wczytać listy urządzeń.",
-          "opis": "Spróbuj ponownie za chwilę."
+        "fingerprint": "Odcisk klucza",
+        "fingerprintDescription": "Klucz zabezpieczeń tej przeglądarki. Nie można go skopiować.",
+        "detach": "Odłącz przeglądarkę",
+        "detachTitle": "Odłączyć tę przeglądarkę?",
+        "detachDescription": "Klucz zabezpieczeń zostanie usunięty z przeglądarki. Ponowne połączenie wymaga nowego kodu parowania.",
+        "detachYes": "Odłącz",
+        "revoked": "Odwołane",
+        "active": "Aktywne",
+        "recentlyActive": "Ostatnio aktywne: {time}",
+        "taBrowser": "Ta przeglądarka",
+        "revocationDescription": "Dostęp urządzenia można odwołać na sparowanym telefonie lub komputerze.",
+        "revocationDetails": "Na serwerze służy do tego polecenie `python -m danaco_too.admin revoke <id>`.",
+        "loadError": {
+          "title": "Nie udało się wczytać listy urządzeń.",
+          "description": "Spróbuj ponownie za chwilę."
         }
       },
-      "dostepy": {
-        "tytul": "Dostępy",
-        "dodaj": "Dodaj dostęp",
-        "opis": "Hasła i klucze, których asystent używa do pracy z pocztą, komputerem i serwerami. Zapisanej wartości nie można później odczytać.",
-        "rodzaje": {
+      "accesses": {
+        "title": "Dostępy",
+        "add": "Dodaj dostęp",
+        "description": "Hasła i klucze, których asystent używa do pracy z pocztą, komputerem i serwerami. Zapisanej wartości nie można później odczytać.",
+        "kinds": {
           "mail_app_password": {
-            "grupa": "Poczta",
-            "nazwa": "Poczta"
+            "group": "Poczta",
+            "name": "Poczta"
           },
           "computer_tunnel": {
-            "grupa": "Komputer",
-            "nazwa": "Komputer"
+            "group": "Komputer",
+            "name": "Komputer"
           },
           "server_sudo": {
-            "grupa": "Serwery",
-            "nazwa": "Serwer"
+            "group": "Serwery",
+            "name": "Serwer"
           },
           "session_password": {
-            "grupa": "Sesje",
-            "nazwa": "Sesja Code CLI"
+            "group": "Sesje",
+            "name": "Sesja Code CLI"
           }
         },
-        "sprawdzenieOk": {
+        "checkOk": {
           "jmap": "Działa: logowanie do poczty.",
           "ssh": "Działa: połączenie SSH.",
           "sudo_nopasswd": "Działa: sudo bez hasła.",
           "sudo_password": "Działa: hasło sudo jest poprawne.",
           "stored": "Działa: wartość odczytana poprawnie."
         },
-        "sprawdzenieOkDomyslne": "Działa.",
-        "sprawdzenieBlad": {
+        "checkOkDefault": "Działa.",
+        "checkError": {
           "auth_failed": "Serwer odrzucił hasło.",
           "unreachable": "Brak połączenia z serwerem.",
           "ssh_failed": "Brak połączenia z serwerem.",
           "sudo_failed": "Hasło sudo jest nieprawidłowe.",
           "timeout": "Serwer nie odpowiedział na czas."
         },
-        "sprawdzenieBladDomyslny": "Sprawdzenie nie powiodło się.",
-        "zakresKluczSsh": "klucz SSH",
-        "zakresHaslo": "hasło",
-        "zakresHasloOdblokowujace": "hasło odblokowujące",
-        "aktywny": "Aktywny",
-        "sprawdzanie": "Sprawdzanie…",
-        "dziala": "Działa",
-        "blad": "Błąd",
-        "ostatnieUzycie": "Ostatnie użycie: {czas}",
-        "nieuzywany": "Jeszcze nieużywany",
-        "sprawdz": "Sprawdź",
-        "odwolaj": "Odwołaj",
-        "odwolajTytul": "Odwołać dostęp „{nazwa}”?",
-        "odwolajOpis": "Asystent od razu przestanie go używać, a zapisana wartość zostanie trwale usunięta.",
-        "odwolany": "Odwołany",
-        "odwolanyData": "Odwołany {data}",
-        "odwolane": "Odwołane ({n})",
-        "pusty": {
-          "tytul": "Brak aktywnych dostępów",
-          "opis": "Dodaj pierwszy dostęp przyciskiem „Dodaj dostęp”."
+        "checkErrorDefault": "Sprawdzenie nie powiodło się.",
+        "scopeSshKey": "klucz SSH",
+        "scopePassword": "hasło",
+        "scopeUnlockPassword": "hasło odblokowujące",
+        "active": "Aktywny",
+        "checking": "Sprawdzanie…",
+        "works": "Działa",
+        "error": "Błąd",
+        "lastUse": "Ostatnie użycie: {time}",
+        "unused": "Jeszcze nieużywany",
+        "check": "Sprawdź",
+        "revoke": "Odwołaj",
+        "revokeTitle": "Odwołać dostęp „{name}”?",
+        "revokeDescription": "Asystent od razu przestanie go używać, a zapisana wartość zostanie trwale usunięta.",
+        "revoked": "Odwołany",
+        "revokedData": "Odwołany {data}",
+        "revokedCount": "Odwołane ({n})",
+        "empty": {
+          "title": "Brak aktywnych dostępów",
+          "description": "Dodaj pierwszy dostęp przyciskiem „Dodaj dostęp”."
         },
-        "niedostepne": {
-          "tytul": "Sekcja niedostępna w przeglądarce",
-          "opis": "Dostępami zarządza się na sparowanym telefonie lub komputerze."
+        "unavailable": {
+          "title": "Sekcja niedostępna w przeglądarce",
+          "description": "Dostępami zarządza się na sparowanym telefonie lub komputerze."
         },
-        "formularzAria": "Dodaj dostęp",
-        "formularzTytul": "Nowy dostęp",
-        "rodzajAria": "Rodzaj dostępu",
-        "skrzynka": "Skrzynka",
-        "innaSkrzynka": "Inna skrzynka",
-        "nazwaSkrzynki": "Nazwa skrzynki",
-        "hasloAplikacji": "Hasło aplikacji",
-        "konto": "Konto (opcjonalnie)",
-        "kontoOpis": "Domyślnie nazwa skrzynki.",
-        "nazwaKomputera": "Nazwa komputera",
-        "adres": "Adres",
+        "formAria": "Dodaj dostęp",
+        "formTitle": "Nowy dostęp",
+        "kindAria": "Rodzaj dostępu",
+        "outbox": "Skrzynka",
+        "otherMailbox": "Inna skrzynka",
+        "mailboxName": "Nazwa skrzynki",
+        "appPassword": "Hasło aplikacji",
+        "account": "Konto (opcjonalnie)",
+        "accountDescription": "Domyślnie nazwa skrzynki.",
+        "computerName": "Nazwa komputera",
+        "address": "Adres",
         "port": "Port",
-        "uzytkownik": "Użytkownik",
-        "logowanieAria": "Sposób logowania",
-        "kluczSsh": "Klucz SSH",
-        "haslo": "Hasło",
-        "kluczPrywatny": "Klucz prywatny",
-        "kluczPrywatnyOpis": "Wklej klucz albo wybierz plik.",
-        "plikKlucza": "Wybierz plik klucza",
-        "serwer": "Serwer",
-        "hasloSudo": "Hasło sudo",
+        "user": "Użytkownik",
+        "loginAria": "Sposób logowania",
+        "sshKey": "Klucz SSH",
+        "password": "Hasło",
+        "privateKey": "Klucz prywatny",
+        "privateKeyDescription": "Wklej klucz albo wybierz plik.",
+        "keyFile": "Wybierz plik klucza",
+        "server": "Serwer",
+        "passwordSudo": "Hasło sudo",
         "aliasSsh": "Alias SSH (opcjonalnie)",
-        "nazwaSesji": "Nazwa sesji",
-        "hasloOdblokowujace": "Hasło odblokowujące",
-        "pola": {
-          "nazwa": "nazwa",
-          "haslo": "hasło",
-          "adres": "adres",
-          "uzytkownik": "użytkownik",
+        "sessionName": "Nazwa sesji",
+        "passwordUnlocking": "Hasło odblokowujące",
+        "fields": {
+          "name": "nazwa",
+          "password": "hasło",
+          "address": "adres",
+          "user": "użytkownik",
           "port": "port",
-          "klucz": "klucz"
+          "key": "klucz"
         },
-        "uzupelnijPole": "Uzupełnij pole: {pola}.",
-        "uzupelnijPola": "Uzupełnij pola: {pola}.",
-        "brakParowania": "To urządzenie nie jest sparowane. Sparuj je ponownie.",
-        "wymagaAplikacji": "Dodawanie dostępów wymaga aplikacji Android lub Windows (Windows Hello).",
-        "potwierdzTytul": "Potwierdź zapis dostępu",
-        "potwierdzOpis": "Zapis dostępu wymaga potwierdzenia. Przeglądarka nie obsługuje biometrii, dlatego zapis zostanie podpisany kluczem zabezpieczeń tego urządzenia.",
-        "potwierdzSzczegoly": "Podpis Ed25519 obejmuje rodzaj działania (`access.add`) i treść formularza.",
-        "potwierdzPrzycisk": "Potwierdź i zapisz",
-        "zapisano": "Dostęp zapisany.",
-        "poZapisieTytul": "Sprawdzić dostęp?",
-        "poZapisieOpis": "Dostęp „{nazwa}” został zapisany. Można od razu sprawdzić, czy działa.",
-        "sprawdzTeraz": "Sprawdź teraz",
-        "odwolano": "Dostęp odwołany, a zapisana wartość usunięta.",
-        "konflikt": {
-          "tytul": "Dostęp o tej nazwie już istnieje.",
-          "opis": "Najpierw odwołaj istniejący dostęp."
+        "fillField": "Uzupełnij pole: {fields}.",
+        "fillFields": "Uzupełnij pola: {fields}.",
+        "noPairing": "To urządzenie nie jest sparowane. Sparuj je ponownie.",
+        "requiresApp": "Dodawanie dostępów wymaga aplikacji Android lub Windows (Windows Hello).",
+        "confirmTitle": "Potwierdź zapis dostępu",
+        "confirmDescription": "Zapis dostępu wymaga potwierdzenia. Przeglądarka nie obsługuje biometrii, dlatego zapis zostanie podpisany kluczem zabezpieczeń tego urządzenia.",
+        "confirmDetails": "Podpis Ed25519 obejmuje rodzaj działania (`access.add`) i treść formularza.",
+        "confirmButton": "Potwierdź i zapisz",
+        "wasSaved": "Dostęp zapisany.",
+        "afterSaveTitle": "Sprawdzić dostęp?",
+        "afterSaveDescription": "Dostęp „{name}” został zapisany. Można od razu sprawdzić, czy działa.",
+        "checkNow": "Sprawdź teraz",
+        "revokedNotice": "Dostęp odwołany, a zapisana wartość usunięta.",
+        "conflict": {
+          "title": "Dostęp o tej nazwie już istnieje.",
+          "description": "Najpierw odwołaj istniejący dostęp."
         },
-        "bladZapisu": "Nie udało się zapisać dostępu.",
-        "bladOdwolania": "Nie udało się odwołać dostępu.",
-        "bladWczytania": {
-          "tytul": "Nie udało się wczytać dostępów.",
-          "opis": "Spróbuj ponownie za chwilę."
+        "saveError": "Nie udało się zapisać dostępu.",
+        "errorRevocations": "Nie udało się odwołać dostępu.",
+        "loadError": {
+          "title": "Nie udało się wczytać dostępów.",
+          "description": "Spróbuj ponownie za chwilę."
         }
       }
     },
     "android": {
-      "asystent": {
-        "tytul": "Danaco Too",
-        "gotowy": "Gotowy do rozmowy",
-        "slucha": "Too słucha…",
-        "mysli": "Too myśli…",
-        "mowi": "Too mówi…",
+      "assistant": {
+        "title": "Danaco Too",
+        "ready": "Gotowy do rozmowy",
+        "listens": "Too słucha…",
+        "thinks": "Too myśli…",
+        "speaks": "Too mówi…",
         "mow": "Mów",
-        "koniecWypowiedzi": "Koniec wypowiedzi",
-        "przerwij": "Przerwij",
-        "zamknij": "Zamknij",
-        "otworzAplikacje": "Otwórz Too",
-        "polePodpowiedz": "Napisz do Too…",
-        "wyslij": "Wyślij",
-        "polecenie": "Polecenie",
-        "odpowiedz": "Odpowiedź",
-        "podpowiedz": "Powiedz polecenie albo napisz wiadomość. Odpowiedź będzie odczytana na głos.",
-        "zablokowany": "Telefon jest zablokowany. Rozmowa działa, a otwarcie aplikacji i działania wymagające potwierdzenia wymagają odblokowania.",
-        "odblokuj": "Odblokuj telefon, aby kontynuować.",
-        "odblokowanieAnulowane": "Telefon pozostał zablokowany. Działanie nie zostało wykonane.",
-        "brakMikrofonu": "Brak zgody na mikrofon. Zezwól na nagrywanie w ustawieniach aplikacji.",
-        "brakParowania": "Telefon nie jest sparowany. Otwórz Too i sparuj urządzenie.",
-        "mowaWylaczona": "Rozpoznawanie mowy jest wyłączone na serwerze. Napisz wiadomość.",
-        "nieUslyszano": "Nie rozpoznano wypowiedzi. Spróbuj jeszcze raz.",
-        "bladPolaczenia": "Brak połączenia z serwerem. Spróbuj ponownie za chwilę.",
-        "brakOdpowiedzi": "Asystent nie odpowiedział na czas.",
-        "bladMikrofonu": "Nie udało się uruchomić mikrofonu.",
-        "rozmowaCiagla": "Rozmowa ciągła"
+        "utteranceEnd": "Koniec wypowiedzi",
+        "interrupt": "Przerwij",
+        "closeAction": "Zamknij",
+        "openApp": "Otwórz Too",
+        "fieldHint": "Napisz do Too…",
+        "send": "Wyślij",
+        "command": "Polecenie",
+        "answer": "Odpowiedź",
+        "hint": "Powiedz polecenie albo napisz wiadomość. Odpowiedź będzie odczytana na głos.",
+        "locked": "Telefon jest zablokowany. Rozmowa działa, a otwarcie aplikacji i działania wymagające potwierdzenia wymagają odblokowania.",
+        "unlock": "Odblokuj telefon, aby kontynuować.",
+        "unlockCancelled": "Telefon pozostał zablokowany. Działanie nie zostało wykonane.",
+        "noMicrophone": "Brak zgody na mikrofon. Zezwól na nagrywanie w ustawieniach aplikacji.",
+        "noPairing": "Telefon nie jest sparowany. Otwórz Too i sparuj urządzenie.",
+        "speechDisabled": "Rozpoznawanie mowy jest wyłączone na serwerze. Napisz wiadomość.",
+        "notHeard": "Nie rozpoznano wypowiedzi. Spróbuj jeszcze raz.",
+        "errorConnections": "Brak połączenia z serwerem. Spróbuj ponownie za chwilę.",
+        "noAnswer": "Asystent nie odpowiedział na czas.",
+        "microphoneError": "Nie udało się uruchomić mikrofonu.",
+        "continuousConversation": "Rozmowa ciągła"
       },
-      "ustawienia": {
-        "tytul": "Asystent telefonu",
-        "opis": "Too jako asystent systemowy: przycisk boczny, ekran blokady, panel przy krawędzi ekranu i praca w tle.",
-        "wpis": "Przycisk boczny, panel przy krawędzi, praca w tle",
-        "zezwol": "Zezwól",
-        "zezwolono": "Zezwolono",
-        "otworzUstawienia": "Otwórz ustawienia",
-        "rola": {
-          "nazwa": "Domyślny asystent",
-          "opis": "Przytrzymanie przycisku bocznego albo zasilania otwiera rozmowę z Too, także przy wygaszonym i zablokowanym ekranie.",
-          "ustaw": "Ustaw Too",
-          "ustawiono": "Too jest domyślnym asystentem.",
-          "instrukcja": "W ustawieniach systemu wybierz „Aplikacja asystenta cyfrowego”, a potem „Danaco Too”."
+      "settings": {
+        "title": "Asystent telefonu",
+        "description": "Too jako asystent systemowy: przycisk boczny, ekran blokady, panel przy krawędzi ekranu i praca w tle.",
+        "entry": "Przycisk boczny, panel przy krawędzi, praca w tle",
+        "allow": "Zezwól",
+        "allowed": "Zezwolono",
+        "openSettings": "Otwórz ustawienia",
+        "role": {
+          "name": "Domyślny asystent",
+          "description": "Przytrzymanie przycisku bocznego albo zasilania otwiera rozmowę z Too, także przy wygaszonym i zablokowanym ekranie.",
+          "set": "Ustaw Too",
+          "wasSet": "Too jest domyślnym asystentem.",
+          "instruction": "W ustawieniach systemu wybierz „Aplikacja asystenta cyfrowego”, a potem „Danaco Too”."
         },
-        "mikrofon": {
-          "nazwa": "Mikrofon",
-          "opis": "Nagranie powstaje tylko po wywołaniu asystenta i trafia do rozpoznania na serwer Too."
+        "microphone": {
+          "name": "Mikrofon",
+          "description": "Nagranie powstaje tylko po wywołaniu asystenta i trafia do rozpoznania na serwer Too."
         },
-        "powiadomienia": {
-          "nazwa": "Powiadomienia",
-          "opis": "Odpowiedzi Too, odpowiadanie z powiadomienia i stałe powiadomienie z przyciskiem „Mów”."
+        "notifications": {
+          "name": "Powiadomienia",
+          "description": "Odpowiedzi Too, odpowiadanie z powiadomienia i stałe powiadomienie z przyciskiem „Mów”."
         },
-        "nakladka": {
-          "nazwa": "Panel przy krawędzi",
-          "opis": "Uchwyt przy krawędzi ekranu nad innymi aplikacjami. Przeciągnięcie uchwytu do środka pokazuje ostatnie wiadomości i przycisk rozmowy głosowej.",
-          "zgoda": "Wyświetlanie nad innymi aplikacjami",
-          "zgodaOpis": "Panel wymaga osobnej zgody systemu. Na następnym ekranie włącz „Wyświetlanie nad innymi aplikacjami” dla Danaco Too.",
-          "wlacz": "Pokaż uchwyt",
-          "strona": "Strona ekranu",
-          "lewa": "Lewa",
-          "prawa": "Prawa",
-          "polozenie": "Położenie uchwytu",
-          "widocznosc": "Widoczność uchwytu",
-          "procent": "{n} %"
+        "overlay": {
+          "name": "Panel przy krawędzi",
+          "description": "Uchwyt przy krawędzi ekranu nad innymi aplikacjami. Przeciągnięcie uchwytu do środka pokazuje ostatnie wiadomości i przycisk rozmowy głosowej.",
+          "consent": "Wyświetlanie nad innymi aplikacjami",
+          "consentDescription": "Panel wymaga osobnej zgody systemu. Na następnym ekranie włącz „Wyświetlanie nad innymi aplikacjami” dla Danaco Too.",
+          "enable": "Pokaż uchwyt",
+          "page": "Strona ekranu",
+          "left": "Lewa",
+          "right": "Prawa",
+          "pageLocation": "Położenie uchwytu",
+          "visibility": "Widoczność uchwytu",
+          "percent": "{n} %"
         },
-        "bateria": {
-          "nazwa": "Praca w tle",
-          "opis": "Android usypia aplikacje, aby oszczędzać baterię. Uśpione Too traci połączenie z serwerem i spóźnia powiadomienia. Wyłączenie optymalizacji baterii pozwala Too działać w tle bez przerw.",
-          "wylacz": "Wyłącz optymalizację",
-          "wylaczona": "Optymalizacja baterii jest wyłączona dla Too."
+        "battery": {
+          "name": "Praca w tle",
+          "description": "Android usypia aplikacje, aby oszczędzać baterię. Uśpione Too traci połączenie z serwerem i spóźnia powiadomienia. Wyłączenie optymalizacji baterii pozwala Too działać w tle bez przerw.",
+          "disable": "Wyłącz optymalizację",
+          "disabled": "Optymalizacja baterii jest wyłączona dla Too."
         },
-        "rozmowa": {
-          "nazwa": "Rozmowa głosowa",
-          "ciagla": "Rozmowa ciągła",
-          "ciaglaOpis": "Po odpowiedzi głosowej Too od razu słucha dalej. Cisza kończy rozmowę.",
-          "przerywanie": "Przerywanie mową",
-          "przerywanieOpis": "Wypowiedź w trakcie odpowiedzi przerywa odczytywanie i Too zaczyna słuchać."
+        "conversation": {
+          "name": "Rozmowa głosowa",
+          "continuous": "Rozmowa ciągła",
+          "continuousDescription": "Po odpowiedzi głosowej Too od razu słucha dalej. Cisza kończy rozmowę.",
+          "interrupting": "Przerywanie mową",
+          "interruptingDescription": "Wypowiedź w trakcie odpowiedzi przerywa odczytywanie i Too zaczyna słuchać."
         },
-        "kafelek": {
-          "nazwa": "Kafelek szybkich ustawień",
-          "opis": "Kafelek „Too” w szybkich ustawieniach otwiera rozmowę głosową jednym dotknięciem.",
-          "dodaj": "Dodaj kafelek"
+        "tile": {
+          "name": "Kafelek szybkich ustawień",
+          "description": "Kafelek „Too” w szybkich ustawieniach otwiera rozmowę głosową jednym dotknięciem.",
+          "add": "Dodaj kafelek"
         },
-        "glosnosc": {
-          "nazwa": "Skrót przyciskiem głośności",
-          "opis": "Android nie udostępnia aplikacjom przycisków głośności w tle bez usługi ułatwień dostępu, dlatego Too nie oferuje tego skrótu. Zamiast niego służą przycisk boczny, kafelek i panel przy krawędzi."
+        "volume": {
+          "name": "Skrót przyciskiem głośności",
+          "description": "Android nie udostępnia aplikacjom przycisków głośności w tle bez usługi ułatwień dostępu, dlatego Too nie oferuje tego skrótu. Zamiast niego służą przycisk boczny, kafelek i panel przy krawędzi."
         }
       },
-      "kreator": {
-        "tytul": "Too jako asystent",
-        "wstep": "Kilka ustawień, dzięki którym Too działa jak asystent systemowy. Każde można zmienić później w sekcji „Asystent telefonu”.",
-        "krok": "Krok {n} z {razem}",
-        "dalej": "Dalej",
-        "pomin": "Pomiń",
-        "gotowe": "Gotowe"
+      "wizard": {
+        "title": "Too jako asystent",
+        "intro": "Kilka ustawień, dzięki którym Too działa jak asystent systemowy. Każde można zmienić później w sekcji „Asystent telefonu”.",
+        "step": "Krok {n} z {razem}",
+        "next": "Dalej",
+        "skip": "Pomiń",
+        "ready": "Gotowe"
       },
-      "nakladka": {
-        "uchwyt": "Uchwyt Too. Przeciągnij do środka, aby otworzyć panel.",
-        "rozmowa": "Rozmowa głosowa",
-        "ostatnie": "Ostatnie wiadomości",
-        "brak": "Brak wiadomości w bieżącej rozmowie.",
-        "otworz": "Otwórz Too",
-        "zwin": "Zwiń panel"
+      "overlay": {
+        "handle": "Uchwyt Too. Przeciągnij do środka, aby otworzyć panel.",
+        "conversation": "Rozmowa głosowa",
+        "latest": "Ostatnie wiadomości",
+        "missing": "Brak wiadomości w bieżącej rozmowie.",
+        "isOpen": "Otwórz Too",
+        "collapse": "Zwiń panel"
       },
-      "powiadomienie": {
+      "notification": {
         "mow": "Mów",
-        "odpowiedz": "Odpowiedz",
-        "odpowiedzPodpowiedz": "Odpowiedź do Too…",
-        "wyslano": "Wysłano: {tekst}",
-        "nieWyslano": "Nie udało się wysłać odpowiedzi.",
-        "kanalAsystent": "Rozmowa z asystentem",
-        "kanalAsystentOpis": "Powiadomienie w czasie rozmowy głosowej z Too.",
-        "rozmowaTrwa": "Rozmowa głosowa z Too"
+        "answer": "Odpowiedz",
+        "answerHint": "Odpowiedź do Too…",
+        "sent": "Wysłano: {text}",
+        "notSent": "Nie udało się wysłać odpowiedzi.",
+        "assistantChannel": "Rozmowa z asystentem",
+        "assistantChannelDescription": "Powiadomienie w czasie rozmowy głosowej z Too.",
+        "conversationOngoing": "Rozmowa głosowa z Too"
       },
-      "kafelek": {
-        "etykieta": "Too",
-        "opis": "Rozmowa głosowa"
+      "tile": {
+        "label": "Too",
+        "description": "Rozmowa głosowa"
       }
     },
-    "funkcjeUrzadzen": {
-      "glos": {
-        "przycisk": "Rozmowa głosowa",
-        "przyciskSkrot": "Rozmowa głosowa ({skrot})",
-        "zakoncz": "Zakończ wypowiedź",
-        "przerwij": "Przerwij odczyt",
-        "sluchanie": "Słucham…",
-        "rozpoznawanie": "Rozpoznaję wypowiedź…",
-        "oczekiwanie": "Czekam na odpowiedź…",
-        "odczyt": "Odczytuję odpowiedź…",
-        "odczytujOdpowiedzi": "Odczytuj odpowiedzi na głos",
-        "skrotOpis": "rozmowa głosowa",
-        "zgodaTytul": "Zgoda na mikrofon",
-        "zgodaOpis": "Danaco Too potrzebuje dostępu do mikrofonu, aby przyjmować polecenia głosowe. Nagranie trafia wyłącznie na serwer Danaco Too i służy tylko do rozpoznania wypowiedzi.",
-        "zgodaPrzycisk": "Zezwól na mikrofon",
-        "zgodaUdzielona": "Zgoda udzielona. Można wrócić do panelu — ta karta zaraz się zamknie.",
-        "zgodaKarta": {
-          "tytul": "Potrzebna zgoda na mikrofon.",
-          "opis": "Otwarto kartę z prośbą o zgodę. Zezwól na dostęp do mikrofonu i wróć do panelu."
+    "deviceFeatures": {
+      "voice": {
+        "button": "Rozmowa głosowa",
+        "shortcutButton": "Rozmowa głosowa ({hash})",
+        "finish": "Zakończ wypowiedź",
+        "interrupt": "Przerwij odczyt",
+        "listening": "Słucham…",
+        "recognition": "Rozpoznaję wypowiedź…",
+        "waiting": "Czekam na odpowiedź…",
+        "readout": "Odczytuję odpowiedź…",
+        "readAnswersAloud": "Odczytuj odpowiedzi na głos",
+        "shortcutDescription": "rozmowa głosowa",
+        "consentTitle": "Zgoda na mikrofon",
+        "consentDescription": "Danaco Too potrzebuje dostępu do mikrofonu, aby przyjmować polecenia głosowe. Nagranie trafia wyłącznie na serwer Danaco Too i służy tylko do rozpoznania wypowiedzi.",
+        "consentButton": "Zezwól na mikrofon",
+        "consentGranted": "Zgoda udzielona. Można wrócić do panelu — ta karta zaraz się zamknie.",
+        "consentTab": {
+          "title": "Potrzebna zgoda na mikrofon.",
+          "description": "Otwarto kartę z prośbą o zgodę. Zezwól na dostęp do mikrofonu i wróć do panelu."
         },
-        "brakZgody": {
-          "tytul": "Brak zgody na mikrofon.",
-          "opis": "Zezwól na dostęp do mikrofonu w ustawieniach witryny Danaco Too i spróbuj ponownie."
+        "noConsent": {
+          "title": "Brak zgody na mikrofon.",
+          "description": "Zezwól na dostęp do mikrofonu w ustawieniach witryny Danaco Too i spróbuj ponownie."
         },
-        "brakMikrofonu": {
-          "tytul": "Nie znaleziono mikrofonu.",
-          "opis": "Podłącz mikrofon albo wybierz go w ustawieniach systemu."
+        "noMicrophone": {
+          "title": "Nie znaleziono mikrofonu.",
+          "description": "Podłącz mikrofon albo wybierz go w ustawieniach systemu."
         },
-        "mikrofonZajety": {
-          "tytul": "Mikrofon jest zajęty.",
-          "opis": "Zamknij inne programy, które używają mikrofonu, i spróbuj ponownie."
+        "microphoneBusy": {
+          "title": "Mikrofon jest zajęty.",
+          "description": "Zamknij inne programy, które używają mikrofonu, i spróbuj ponownie."
         },
-        "brakObslugi": {
-          "tytul": "Nagrywanie dźwięku nie jest tu dostępne.",
-          "opis": "Zaktualizuj przeglądarkę albo napisz wiadomość."
+        "noSupport": {
+          "title": "Nagrywanie dźwięku nie jest tu dostępne.",
+          "description": "Zaktualizuj przeglądarkę albo napisz wiadomość."
         },
-        "cisza": {
-          "tytul": "Nie usłyszano wypowiedzi.",
-          "opis": "Mów wyraźnie, blisko mikrofonu, i spróbuj ponownie."
+        "silence": {
+          "title": "Nie usłyszano wypowiedzi.",
+          "description": "Mów wyraźnie, blisko mikrofonu, i spróbuj ponownie."
         },
-        "bladRozpoznania": {
-          "tytul": "Nie udało się rozpoznać mowy.",
-          "opis": "Spróbuj ponownie albo napisz wiadomość."
+        "recognitionError": {
+          "title": "Nie udało się rozpoznać mowy.",
+          "description": "Spróbuj ponownie albo napisz wiadomość."
         },
-        "glosWylaczony": {
-          "tytul": "Obsługa mowy jest wyłączona na serwerze.",
-          "opis": "Napisz wiadomość albo poproś o włączenie obsługi mowy."
+        "voiceDisabled": {
+          "title": "Obsługa mowy jest wyłączona na serwerze.",
+          "description": "Napisz wiadomość albo poproś o włączenie obsługi mowy."
         },
-        "bladOdczytu": {
-          "tytul": "Nie udało się odczytać odpowiedzi.",
-          "opis": "Odpowiedź jest widoczna w rozmowie."
+        "readError": {
+          "title": "Nie udało się odczytać odpowiedzi.",
+          "description": "Odpowiedź jest widoczna w rozmowie."
         },
-        "brakPolaczenia": {
-          "tytul": "Brak połączenia z serwerem.",
-          "opis": "Sprawdź połączenie z siecią i spróbuj ponownie."
+        "noConnection": {
+          "title": "Brak połączenia z serwerem.",
+          "description": "Sprawdź połączenie z siecią i spróbuj ponownie."
         }
       },
-      "oknoOdlaczone": {
-        "odlacz": "Odłącz panel do okna",
-        "wroc": "Wróć do panelu bocznego",
-        "tytulOkna": "Danaco Too — okno rozmowy",
-        "bladOkna": {
-          "tytul": "Nie udało się otworzyć osobnego okna.",
-          "opis": "Spróbuj ponownie albo korzystaj z panelu bocznego."
+      "detachedWindow": {
+        "detach": "Odłącz panel do okna",
+        "back": "Wróć do panelu bocznego",
+        "windowTitle": "Danaco Too — okno rozmowy",
+        "windowError": {
+          "title": "Nie udało się otworzyć osobnego okna.",
+          "description": "Spróbuj ponownie albo korzystaj z panelu bocznego."
         }
       },
-      "przybornik": {
-        "nazwa": "Przybornik krawędzi",
-        "uchwyt": "Wysuń przybornik Danaco Too",
+      "toolbox": {
+        "name": "Przybornik krawędzi",
+        "handle": "Wysuń przybornik Danaco Too",
         "mow": "Mów",
-        "pomocnik": "Pomocnik",
-        "okno": "Okno",
-        "ustawienia": "Ustawienia przybornika",
-        "schowaj": "Schowaj przybornik",
-        "zamknij": "Wyłącz przybornik",
-        "krawedz": "Krawędź ekranu",
-        "krawedzie": {
-          "lewa": "Lewa",
-          "prawa": "Prawa",
-          "gorna": "Górna",
-          "dolna": "Dolna"
+        "helper": "Pomocnik",
+        "appWindow": "Okno",
+        "settings": "Ustawienia przybornika",
+        "hide": "Schowaj przybornik",
+        "closeAction": "Wyłącz przybornik",
+        "edge": "Krawędź ekranu",
+        "edges": {
+          "left": "Lewa",
+          "right": "Prawa",
+          "topValue": "Górna",
+          "bottom": "Dolna"
         },
         "monitor": "Monitor",
-        "monitorNumer": "Monitor {n}",
-        "monitorGlowny": "Monitor {n} (główny)",
-        "rezerwuj": "Rezerwuj miejsce przy krawędzi",
-        "rezerwujOpis": "Okna programów nie zasłaniają wysuniętego przybornika.",
-        "skrot": "Wysuń przybornik"
+        "monitorNumber": "Monitor {n}",
+        "monitorMain": "Monitor {n} (główny)",
+        "reserve": "Rezerwuj miejsce przy krawędzi",
+        "reserveDescription": "Okna programów nie zasłaniają wysuniętego przybornika.",
+        "hash": "Wysuń przybornik"
       },
       "hello": {
-        "utworzenie": "Danaco Too: potwierdź utworzenie klucza zabezpieczeń tego komputera.",
-        "usuniecie": "Danaco Too: potwierdź usunięcie klucza zabezpieczeń tego komputera.",
-        "niedostepneTytul": "Danaco Too — potwierdzenie",
-        "niedostepne": "Windows Hello nie jest skonfigurowane na tym komputerze, dlatego operację na kluczu trzeba potwierdzić w tym oknie.\n\n{powod}\n\nKontynuować?",
-        "potwierdzenie": "Danaco Too: potwierdź to działanie na tym komputerze.",
-        "potwierdzenieDostepu": "Danaco Too: potwierdź zapis nowego dostępu (hasła lub klucza) dla asystenta.",
-        "zmianaRdzenia": "Danaco Too: potwierdź zmianę adresu serwera, z którym łączy się ten komputer.",
-        "odmowa": "Operacja na kluczu zabezpieczeń nie została potwierdzona.",
-        "odmowaOpis": "Spróbuj ponownie i potwierdź operację w oknie Windows Hello albo w oknie potwierdzenia.",
-        "metodaHello": "Windows Hello",
-        "metodaOkno": "okno potwierdzenia (Windows Hello niedostępne)"
+        "creation": "Danaco Too: potwierdź utworzenie klucza zabezpieczeń tego komputera.",
+        "removal": "Danaco Too: potwierdź usunięcie klucza zabezpieczeń tego komputera.",
+        "unavailableTitle": "Danaco Too — potwierdzenie",
+        "unavailable": "Windows Hello nie jest skonfigurowane na tym komputerze, dlatego operację na kluczu trzeba potwierdzić w tym oknie.\n\n{reason}\n\nKontynuować?",
+        "confirmation": "Danaco Too: potwierdź to działanie na tym komputerze.",
+        "accessConfirmation": "Danaco Too: potwierdź zapis nowego dostępu (hasła lub klucza) dla asystenta.",
+        "changeCore": "Danaco Too: potwierdź zmianę adresu serwera, z którym łączy się ten komputer.",
+        "refusal": "Operacja na kluczu zabezpieczeń nie została potwierdzona.",
+        "refusalDescription": "Spróbuj ponownie i potwierdź operację w oknie Windows Hello albo w oknie potwierdzenia.",
+        "methodHello": "Windows Hello",
+        "methodWindow": "okno potwierdzenia (Windows Hello niedostępne)"
       },
-      "pierwszeUruchomienie": {
-        "tytul": "Pierwsze uruchomienie",
+      "firstRun": {
+        "title": "Pierwsze uruchomienie",
         "autostart": "Uruchamiaj Danaco Too po zalogowaniu do Windows",
-        "autostartOpis": "Aplikacja startuje w zasobniku, bez otwierania okna. Ustawienie można zmienić w menu zasobnika.",
-        "przybornik": "Pokaż przybornik przy krawędzi ekranu",
-        "przybornikOpis": "Wąski uchwyt przy krawędzi wysuwa przybornik po najechaniu kursorem albo skrótem {skrot}."
+        "autostartDescription": "Aplikacja startuje w zasobniku, bez otwierania okna. Ustawienie można zmienić w menu zasobnika.",
+        "toolbox": "Pokaż przybornik przy krawędzi ekranu",
+        "toolboxDescription": "Wąski uchwyt przy krawędzi wysuwa przybornik po najechaniu kursorem albo skrótem {hash}."
       }
     }
   }

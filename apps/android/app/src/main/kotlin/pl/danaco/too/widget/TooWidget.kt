@@ -66,29 +66,29 @@ class TooWidget : AppWidgetProvider() {
             val online = p.getBoolean("online", false)
             val views = RemoteViews(context.packageName, R.layout.widget_too)
             views.setTextViewText(
-                R.id.widget_stan,
+                R.id.widget_state,
                 when {
                     !paired -> "Niesparowane"
                     online -> "Na żywo · ${p.getString("czas", "").orEmpty()}"
                     else -> "Rozłączono"
                 },
             )
-            views.setTextColor(R.id.widget_stan, if (online) 0xFF2EE6C8.toInt() else 0xFFFE758B.toInt())
+            views.setTextColor(R.id.widget_state, if (online) 0xFF2EE6C8.toInt() else 0xFFFE758B.toInt())
             views.setTextViewText(
-                R.id.widget_liczby,
+                R.id.widget_counts,
                 "Decyzje ${p.getLong("decyzje", 0)} · Agenci ${p.getLong("agenci", 0)} · Zadania ${p.getLong("zadania", 0)}",
             )
             val answer = p.getString("odpowiedz", "").orEmpty().trim()
             views.setTextViewText(
-                R.id.widget_odpowiedz,
+                R.id.widget_answer,
                 when {
                     !paired -> "Otwórz aplikację i sparuj telefon kodem od Danaco Official."
                     answer.isEmpty() -> "Zapytaj Too o dzień, agentów albo pamięć."
                     else -> "Too: $answer"
                 },
             )
-            views.setOnClickPendingIntent(R.id.widget_korzen, open(context, MainActivity.SCREEN_DAY, 1))
-            views.setOnClickPendingIntent(R.id.widget_napisz, open(context, MainActivity.SCREEN_CHAT, 2))
+            views.setOnClickPendingIntent(R.id.widget_root, open(context, MainActivity.SCREEN_DAY, 1))
+            views.setOnClickPendingIntent(R.id.widget_write, open(context, MainActivity.SCREEN_CHAT, 2))
             manager.updateAppWidget(ids, views)
         }
 

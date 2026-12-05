@@ -2,61 +2,61 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Tożsamość urządzenia i klient rdzenia — ten sam kod co klient webowy (apps/web/src/core): podpisy Ed25519, trasy /api, kanał /ws.
-import { KlientRdzenia } from '../../../web/src/core/client.ts';
-import { MagazynIndexedDb, type Magazyn, type Tozsamosc } from '../../../web/src/core/storage.ts';
-import { generujPare, kluczPublicznyBase64, obslugujeEd25519 } from '../../../web/src/core/signature.ts';
-import { KLUCZ_OCZEKUJACYCH } from './pending.ts';
-import { KLUCZ_STARTU_GLOSU, KLUCZ_ZGODY_GLOSU } from './signals.ts';
-import { RDZEN } from './environment.ts';
+import { CoreClient } from '../../../web/src/core/client.ts';
+import { IndexedDbStore, type Store, type Identity } from '../../../web/src/core/storage.ts';
+import { generatePair, publicKeyBase64, handlesEd25519 } from '../../../web/src/core/signature.ts';
+import { PENDING_KEY } from './pending.ts';
+import { VOICE_START_KEY, VOICE_CONSENT_KEY } from './signals.ts';
+import { CORE } from './environment.ts';
 
-export { BladRdzenia, KlientRdzenia } from '../../../web/src/core/client.ts';
-export type { Tozsamosc } from '../../../web/src/core/storage.ts';
+export { CoreError, CoreClient } from '../../../web/src/core/client.ts';
+export type { Identity } from '../../../web/src/core/storage.ts';
 
-export function utworzKlienta(rdzen: string = RDZEN): KlientRdzenia {
-  return new KlientRdzenia(rdzen);
+export function createClient(core: string = CORE): CoreClient {
+  return new CoreClient(core);
 }
 
-export const magazyn: Magazyn = new MagazynIndexedDb();
+export const store: Store = new IndexedDbStore();
 
-export async function wczytajTozsamosc(): Promise<Tozsamosc | null> {
+export async function loadIdentity(): Promise<Identity | null> {
   try {
-    const t = await magazyn.wczytaj();
+    const t = await store.load();
     return t?.deviceId ? t : null;
   } catch {
     return null;
   }
 }
 
-export function ustawTozsamosc(klient: KlientRdzenia, t: Tozsamosc): void {
-  klient.ustawTozsamosc({ deviceId: t.deviceId!, prywatny: t.klucze.prywatny });
+export function setIdentity(client: CoreClient, t: Identity): void {
+  client.setIdentity({ deviceId: t.deviceId!, privateKey: t.keys.privateKey });
 }
 
 /** Logowanie = sparowanie tej przeglądarki kodem jednorazowym (klucz Ed25519 niewyeksportowywalny, w IndexedDB rozszerzenia). */
-export async function zaloguj(klient: KlientRdzenia, kod: string, nazwa: string): Promise<Tozsamosc> {
-  if (!obslugujeEd25519()) throw new Error('Ta przeglądarka nie obsługuje podpisów Ed25519 (wymagany Chrome 137+ albo Firefox 140+).');
-  let t = await magazyn.wczytaj().catch(() => null);
+export async function login(client: CoreClient, code: string, name: string): Promise<Identity> {
+  if (!handlesEd25519()) throw new Error('Ta przeglądarka nie obsługuje podpisów Ed25519 (wymagany Chrome 137+ albo Firefox 140+).');
+  let t = await store.load().catch(() => null);
   if (!t) {
-    const klucze = await generujPare();
-    t = { klucze, kluczPubliczny: await kluczPublicznyBase64(klucze.publiczny), utworzono: new Date().toISOString() };
-    await magazyn.zapisz(t);
+    const keys = await generatePair();
+    t = { keys, publicKey: await publicKeyBase64(keys.publicKey), createdAt: new Date().toISOString() };
+    await store.save(t);
   }
-  const wynik = await klient.zarejestruj(kod.replace(/[\s-]/g, '').toUpperCase(), nazwa, t.kluczPubliczny, t.klucze.prywatny);
-  t = { ...t, deviceId: wynik.deviceId, nazwa, poziom: wynik.level };
-  await magazyn.zapisz(t);
-  ustawTozsamosc(klient, t);
+  const result = await client.register(code.replace(/[\s-]/g, '').toUpperCase(), name, t.publicKey, t.keys.privateKey);
+  t = { ...t, deviceId: result.deviceId, name, level: result.level };
+  await store.save(t);
+  setIdentity(client, t);
   return t;
 }
 
-export async function wyloguj(): Promise<void> {
-  await magazyn.usun().catch(() => undefined);
+export async function logout(): Promise<void> {
+  await store.remove().catch(() => undefined);
   await chrome.storage.local.remove('too-rozmowa').catch(() => undefined);
   // storage.session: osierocone zlecenie „zapytaj o stronę” i sygnały głosu nie mogą przejść do następnej sesji/logowania.
-  await chrome.storage.session.remove([KLUCZ_OCZEKUJACYCH, KLUCZ_STARTU_GLOSU, KLUCZ_ZGODY_GLOSU]).catch(() => undefined);
+  await chrome.storage.session.remove([PENDING_KEY, VOICE_START_KEY, VOICE_CONSENT_KEY]).catch(() => undefined);
 }
 
-export function proponowanaNazwa(): string {
+export function suggestedName(): string {
   const ua = navigator.userAgent;
-  const przegladarka = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : 'Przeglądarka';
+  const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : 'Przeglądarka';
   const system = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
-  return `Rozszerzenie · ${przegladarka}${system ? ` · ${system}` : ''}`;
+  return `Rozszerzenie · ${browser}${system ? ` · ${system}` : ''}`;
 }

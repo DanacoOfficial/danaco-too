@@ -3,53 +3,53 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { odczytajKarte, BladOdczytu } from '../../src/lib/capture.ts';
+import { readTab, ReadError } from '../../src/lib/capture.ts';
 
-function zChrome(executeScript: (opcje: unknown) => Promise<unknown[]>): () => void {
-  const stare = Object.getOwnPropertyDescriptor(globalThis, 'chrome');
+function zChrome(executeScript: (options: unknown) => Promise<unknown[]>): () => void {
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'chrome');
   Object.defineProperty(globalThis, 'chrome', { value: { scripting: { executeScript } }, configurable: true, writable: true });
-  return () => { if (stare) Object.defineProperty(globalThis, 'chrome', stare); else delete (globalThis as Record<string, unknown>)['chrome']; };
+  return () => { if (old) Object.defineProperty(globalThis, 'chrome', old); else delete (globalThis as Record<string, unknown>)['chrome']; };
 }
 
-const karta = { id: 1, url: 'https://przyklad.pl/a' } as chrome.tabs.Tab;
+const tab = { id: 1, url: 'https://przyklad.pl/a' } as chrome.tabs.Tab;
 
 test('zaznaczenie z menu kontekstowego gdy strona (iframe/pole) nie zwraca zaznaczenia', async () => {
   // odczyt dokumentu głównego nie widzi zaznaczenia w iframe ani w input/textarea — wraca pusty
-  const przywroc = zChrome(async () => [{ result: { tytul: 'Strona', adres: 'https://przyklad.pl/a', zaznaczenie: '', tresc: 'cała strona' } }]);
+  const restore = zChrome(async () => [{ result: { title: 'Strona', address: 'https://przyklad.pl/a', selection: '', content: 'cała strona' } }]);
   try {
-    const k = await odczytajKarte(karta, { zaznaczenie: 'zaznaczony fragment w polu', adres: 'https://przyklad.pl/a' });
-    assert.equal(k.zaznaczenie, 'zaznaczony fragment w polu', 'zaznaczenie z menu uzupełnione');
-    assert.equal(k.tresc, 'cała strona');
+    const k = await readTab(tab, { selection: 'zaznaczony fragment w polu', address: 'https://przyklad.pl/a' });
+    assert.equal(k.selection, 'zaznaczony fragment w polu', 'zaznaczenie z menu uzupełnione');
+    assert.equal(k.content, 'cała strona');
   } finally {
-    przywroc();
+    restore();
   }
 });
 
 test('gdy strona sama zwraca zaznaczenie, zapas z menu go nie nadpisuje', async () => {
-  const przywroc = zChrome(async () => [{ result: { tytul: '', adres: 'https://przyklad.pl/a', zaznaczenie: 'ze strony', tresc: '' } }]);
+  const restore = zChrome(async () => [{ result: { title: '', address: 'https://przyklad.pl/a', selection: 'ze strony', content: '' } }]);
   try {
-    const k = await odczytajKarte(karta, { zaznaczenie: 'z menu' });
-    assert.equal(k.zaznaczenie, 'ze strony');
+    const k = await readTab(tab, { selection: 'z menu' });
+    assert.equal(k.selection, 'ze strony');
   } finally {
-    przywroc();
+    restore();
   }
 });
 
 test('błąd wstrzyknięcia skryptu — fallback do zapasu z menu', async () => {
-  const przywroc = zChrome(async () => { throw new Error('brak dostępu do karty'); });
+  const restore = zChrome(async () => { throw new Error('brak dostępu do karty'); });
   try {
-    const k = await odczytajKarte(karta, { zaznaczenie: 'z menu', adres: 'https://przyklad.pl/a' });
-    assert.equal(k.zaznaczenie, 'z menu');
+    const k = await readTab(tab, { selection: 'z menu', address: 'https://przyklad.pl/a' });
+    assert.equal(k.selection, 'z menu');
   } finally {
-    przywroc();
+    restore();
   }
 });
 
 test('strona wewnętrzna przeglądarki jest odrzucana', async () => {
-  const przywroc = zChrome(async () => [{ result: {} }]);
+  const restore = zChrome(async () => [{ result: {} }]);
   try {
-    await assert.rejects(odczytajKarte({ id: 2, url: 'chrome://settings' } as chrome.tabs.Tab), BladOdczytu);
+    await assert.rejects(readTab({ id: 2, url: 'chrome://settings' } as chrome.tabs.Tab), ReadError);
   } finally {
-    przywroc();
+    restore();
   }
 });

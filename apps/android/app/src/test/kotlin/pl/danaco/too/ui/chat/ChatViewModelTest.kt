@@ -73,7 +73,7 @@ class ChatViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun ladowaniePotemPustaRozmowa() {
+    fun loadingThenEmptyConversation() {
         val repo = ScriptedRepository()
         val vm = ChatViewModel(repo, newId = ::ids)
         assertEquals(ChatPhase.Loading, vm.state.value.phase)
@@ -82,7 +82,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun bladHistoriiIPonowienie() {
+    fun historyErrorAndRetry() {
         val repo = ScriptedRepository()
         val vm = ChatViewModel(repo, newId = ::ids)
         repo.history.complete(Result.failure(java.io.IOException("Brak połączenia")))
@@ -93,7 +93,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun wyslanieWiadomosciIOdpowiedzStrumieniowa() {
+    fun messageSendAndStreamingAnswer() {
         val repo = ScriptedRepository()
         val vm = ChatViewModel(repo, newId = ::ids)
         repo.history.complete(Result.success(emptyList()))
@@ -117,7 +117,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun wiadomoscOfflineTrafiaDoKolejkiIPoPowrocieSieciJestWyslana() {
+    fun offlineMessageGoesToQueueAndIsSentAfterNetworkReturn() {
         val repo = ScriptedRepository().apply { sendResult = SendResult.Queued }
         val vm = ChatViewModel(repo, newId = ::ids)
         repo.history.complete(Result.success(emptyList()))
@@ -131,7 +131,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun odrzuconaWiadomoscMoznaPonowic() {
+    fun rejectedMessageCanBeRetried() {
         val repo = ScriptedRepository().apply { sendResult = SendResult.Rejected("Zbyt wiele żądań.") }
         val vm = ChatViewModel(repo, newId = ::ids)
         repo.history.complete(Result.success(emptyList()))
@@ -146,7 +146,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun niePozwalaWyslacPustejWiadomosciANiePrzedWczytaniem() {
+    fun doesNotAllowSendingEmptyMessageNorBeforeLoading() {
         val repo = ScriptedRepository()
         val vm = ChatViewModel(repo, newId = ::ids)
         vm.onInputChange("tekst")
@@ -159,7 +159,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun atrapaRdzeniaOdpowiadaStrumieniowoDoKonca() {
+    fun coreStubAnswersStreamingToEnd() {
         val repo = FakeCoreRepository(scope = CoroutineScope(dispatcher), chunkDelayMs = 0)
         val vm = ChatViewModel(repo, newId = ::ids)
         assertEquals(2, vm.state.value.messages.size) // historia z danych przykładowych

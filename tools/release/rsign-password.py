@@ -19,27 +19,27 @@ def main() -> int:
     if "--" not in sys.argv or len(sys.argv) < 5:
         print(__doc__, file=sys.stderr)
         return 2
-    plik, ile = sys.argv[1], int(sys.argv[2])
-    polecenie = sys.argv[sys.argv.index("--") + 1:]
-    with open(plik, encoding="utf-8") as f:
-        haslo = f.read().strip()
+    file, count = sys.argv[1], int(sys.argv[2])
+    command = sys.argv[sys.argv.index("--") + 1:]
+    with open(file, encoding="utf-8") as f:
+        password = f.read().strip()
     pid, fd = pty.fork()
     if pid == 0:
-        os.execvp(polecenie[0], polecenie)
-    podano = 0
-    bufor = b""
+        os.execvp(command[0], command)
+    provided = 0
+    buffer = b""
     while True:
         try:
-            dane = os.read(fd, 4096)
+            data = os.read(fd, 4096)
         except OSError:
             break
-        if not dane:
+        if not data:
             break
-        bufor += dane
-        if podano < ile and b"assword" in bufor[-80:]:
-            os.write(fd, (haslo + "\n").encode())
-            podano += 1
-            bufor = b""
+        buffer += data
+        if provided < count and b"assword" in buffer[-80:]:
+            os.write(fd, (password + "\n").encode())
+            provided += 1
+            buffer = b""
     _, status = os.waitpid(pid, 0)
     return os.waitstatus_to_exitcode(status)
 

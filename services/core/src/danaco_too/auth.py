@@ -37,172 +37,172 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from .errors import ApiError
 
-PREFIKS_ZADANIA = "DANACO-TOO-V1"
-PREFIKS_WS = "DANACO-TOO-WS-V1"
-PREFIKS_KLUCZA = "DANACO-TOO-KEY-V1"
-WZORZEC_NONCE = re.compile(r"^[A-Za-z0-9_\-]{16,64}$")
-ALFABET_KODU = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # bez I, O, 0, 1
-DLUGOSC_KODU = 10
-REJESTRACJA = "register"
+REQUEST_PREFIX = "DANACO-TOO-V1"
+WS_PREFIX = "DANACO-TOO-WS-V1"
+KEY_PREFIX = "DANACO-TOO-KEY-V1"
+NONCE_PATTERN = re.compile(r"^[A-Za-z0-9_\-]{16,64}$")
+CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # bez I, O, 0, 1
+CODE_LENGTH = 10
+REGISTRATION = "register"
 
 
-def dekoduj_klucz_publiczny(klucz_b64: str) -> Ed25519PublicKey:
+def decode_public_key(key_b64: str) -> Ed25519PublicKey:
     """Klucz publiczny Ed25519: 32 bajty w Base64; inna długość lub format = E_BAD_REQUEST."""
     try:
-        surowy = base64.b64decode(klucz_b64, validate=True)
-        if len(surowy) != 32:
+        raw = base64.b64decode(key_b64, validate=True)
+        if len(raw) != 32:
             raise ValueError("długość")
         # Kanoniczny Base64: ten sam klucz nie może mieć wielu zapisów (niezerowe bity końcowe, inne dopełnienie) —
         # inaczej jedno urządzenie dałoby się zapisać pod różnymi tożsamościami i identyfikatorami nonce rejestracji.
-        if base64.b64encode(surowy).decode("ascii") != klucz_b64:
+        if base64.b64encode(raw).decode("ascii") != key_b64:
             raise ValueError("niekanoniczny Base64")
-        return Ed25519PublicKey.from_public_bytes(surowy)
-    except (binascii.Error, ValueError, TypeError) as blad:
-        raise ApiError("E_BAD_REQUEST", "Klucz publiczny musi być kluczem Ed25519 (32 bajty, kanoniczny Base64).") from blad
+        return Ed25519PublicKey.from_public_bytes(raw)
+    except (binascii.Error, ValueError, TypeError) as error:
+        raise ApiError("E_BAD_REQUEST", "Klucz publiczny musi być kluczem Ed25519 (32 bajty, kanoniczny Base64).") from error
 
 
-def sprawdz_podpis(klucz_b64: str, wiadomosc: bytes, podpis_b64: str) -> bool:
+def verify_signature(key_b64: str, message: bytes, signature_b64: str) -> bool:
     try:
-        klucz = dekoduj_klucz_publiczny(klucz_b64)
-        podpis = base64.b64decode(podpis_b64, validate=True)
-        klucz.verify(podpis, wiadomosc)
+        key = decode_public_key(key_b64)
+        signature = base64.b64decode(signature_b64, validate=True)
+        key.verify(signature, message)
         return True
     except (InvalidSignature, binascii.Error, ValueError, TypeError, ApiError):
         return False
 
 
-def tekst_zadania(metoda: str, cel: str, cialo: bytes, czas: int, nonce: str, device_id: str) -> bytes:
+def request_text(method: str, target: str, body: bytes, time: int, nonce: str, device_id: str) -> bytes:
     return "\n".join(
-        [PREFIKS_ZADANIA, metoda.upper(), cel, hashlib.sha256(cialo).hexdigest(), str(czas), nonce, device_id]
+        [REQUEST_PREFIX, method.upper(), target, hashlib.sha256(body).hexdigest(), str(time), nonce, device_id]
     ).encode("utf-8")
 
 
-def tekst_wyzwania(nonce: str, device_id: str) -> bytes:
-    return f"{PREFIKS_WS}\n{nonce}\n{device_id}".encode()
+def challenge_text(nonce: str, device_id: str) -> bytes:
+    return f"{WS_PREFIX}\n{nonce}\n{device_id}".encode()
 
 
-def tekst_rotacji(device_id: str, nowy_klucz: str) -> bytes:
-    return f"{PREFIKS_KLUCZA}\n{device_id}\n{nowy_klucz}".encode()
+def rotation_text(device_id: str, new_key: str) -> bytes:
+    return f"{KEY_PREFIX}\n{device_id}\n{new_key}".encode()
 
 
-PREFIKS_POTWIERDZENIA = "DANACO-TOO-CONFIRM-V1"
-METODY_POTWIERDZENIA = ("biometric", "device_password")
+CONFIRMATION_PREFIX = "DANACO-TOO-CONFIRM-V1"
+CONFIRMATION_METHODS = ("biometric", "device_password")
 
 
-def skrot_ciala_potwierdzenia(cialo: dict[str, object]) -> str:
+def confirmation_body_hash(body: dict[str, object]) -> str:
     """SHA-256 (hex) kanonicznego JSON ciała bez pola `confirmation` (klucze posortowane, bez spacji, UTF-8)."""
-    bez = {k: v for k, v in cialo.items() if k != "confirmation"}
-    kanon = json.dumps(bez, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-    return hashlib.sha256(kanon.encode("utf-8")).hexdigest()
+    without = {k: v for k, v in body.items() if k != "confirmation"}
+    canon = json.dumps(without, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(canon.encode("utf-8")).hexdigest()
 
 
-def tekst_potwierdzenia(device_id: str, akcja: str, skrot_ciala: str, czas: int) -> bytes:
+def confirmation_text(device_id: str, action: str, hash_body: str, time: int) -> bytes:
     """Tekst podpisywany przez urządzenie po biometrii albo haśle (potwierdzenie działania krytycznego)."""
-    return "\n".join([PREFIKS_POTWIERDZENIA, device_id, akcja, skrot_ciala, str(czas)]).encode("utf-8")
+    return "\n".join([CONFIRMATION_PREFIX, device_id, action, hash_body, str(time)]).encode("utf-8")
 
 
-def sprawdz_potwierdzenie(klucz_b64: str, device_id: str, akcja: str, cialo: dict[str, object], okno_s: int) -> str:
+def verify_confirmation(key_b64: str, device_id: str, action: str, body: dict[str, object], window_s: int) -> str:
     """Weryfikuje pole `confirmation` ciała; zwraca użytą metodę (biometric | device_password).
 
     Brak pola, zła metoda, czas poza oknem albo zły podpis = E_CONFIRMATION_REQUIRED. Podpis obejmuje działanie i skrót
     ciała, więc potwierdzenia nie da się użyć do innego żądania ani innej treści.
     """
-    potwierdzenie = cialo.get("confirmation")
-    if not isinstance(potwierdzenie, dict):
+    confirmation = body.get("confirmation")
+    if not isinstance(confirmation, dict):
         raise ApiError("E_CONFIRMATION_REQUIRED")
-    metoda, czas, podpis = potwierdzenie.get("method"), potwierdzenie.get("signedAt"), potwierdzenie.get("signature")
-    if metoda not in METODY_POTWIERDZENIA or not isinstance(czas, int) or isinstance(czas, bool) or not isinstance(podpis, str):
+    method, time, signature = confirmation.get("method"), confirmation.get("signedAt"), confirmation.get("signature")
+    if method not in CONFIRMATION_METHODS or not isinstance(time, int) or isinstance(time, bool) or not isinstance(signature, str):
         raise ApiError("E_CONFIRMATION_REQUIRED")
-    if abs(czas_unix() - czas) > okno_s:
+    if abs(unix_time() - time) > window_s:
         raise ApiError("E_CONFIRMATION_REQUIRED", "Potwierdzenie z urządzenia jest nieaktualne; potwierdź ponownie.")
-    tekst = tekst_potwierdzenia(device_id, akcja, skrot_ciala_potwierdzenia(cialo), czas)
-    if not sprawdz_podpis(klucz_b64, tekst, podpis):
+    text = confirmation_text(device_id, action, confirmation_body_hash(body), time)
+    if not verify_signature(key_b64, text, signature):
         raise ApiError("E_CONFIRMATION_REQUIRED")
-    return str(metoda)
+    return str(method)
 
 
-def identyfikator_nonce_rejestracji(klucz_publiczny: str) -> str:
+def registration_nonce_identifier(public_key: str) -> str:
     """Stały UUID do tabeli nonce dla żądań rejestracji (urządzenie nie ma jeszcze deviceId)."""
-    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"danaco-too:register:{klucz_publiczny}"))
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"danaco-too:register:{public_key}"))
 
 
-def nowy_nonce() -> str:
+def new_nonce() -> str:
     return secrets.token_urlsafe(24)
 
 
-def nowy_kod_rejestracji() -> str:
-    return "".join(secrets.choice(ALFABET_KODU) for _ in range(DLUGOSC_KODU))
+def new_registration_code() -> str:
+    return "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
 
 
-def normalizuj_kod(kod: str) -> str:
-    return re.sub(r"[\s\-]", "", kod).upper()
+def normalize_code(code: str) -> str:
+    return re.sub(r"[\s\-]", "", code).upper()
 
 
-def skrot_kodu(kod: str) -> bytes:
-    return hashlib.sha256(normalizuj_kod(kod).encode("utf-8")).digest()
+def code_hash(code: str) -> bytes:
+    return hashlib.sha256(normalize_code(code).encode("utf-8")).digest()
 
 
-def porownaj_stale(a: str, b: str) -> bool:
+def compare_stale(a: str, b: str) -> bool:
     return hmac.compare_digest(a.encode("utf-8"), b.encode("utf-8"))
 
 
-def czas_unix() -> int:
+def unix_time() -> int:
     return int(time.time())
 
 
 class RateLimiter:
     """Okno przesuwne w pamięci procesu: najwyżej `limit` zdarzeń na `okno_s` sekund."""
 
-    def __init__(self, limit: int, okno_s: float) -> None:
+    def __init__(self, limit: int, window_s: float) -> None:
         self.limit = limit
-        self.okno_s = okno_s
-        self._czasy: deque[float] = deque()
+        self.window_s = window_s
+        self._times: deque[float] = deque()
 
-    def _przytnij(self, teraz: float) -> None:
-        while self._czasy and teraz - self._czasy[0] > self.okno_s:
-            self._czasy.popleft()
+    def _trim(self, now: float) -> None:
+        while self._times and now - self._times[0] > self.window_s:
+            self._times.popleft()
 
-    def zablokowany(self) -> bool:
-        self._przytnij(time.monotonic())
-        return len(self._czasy) >= self.limit
+    def locked(self) -> bool:
+        self._trim(time.monotonic())
+        return len(self._times) >= self.limit
 
-    def zapisz(self) -> None:
-        teraz = time.monotonic()
-        self._przytnij(teraz)
-        self._czasy.append(teraz)
+    def save(self) -> None:
+        now = time.monotonic()
+        self._trim(now)
+        self._times.append(now)
 
 
 # --- narzędzia dla klientów próbnych i testów (klient referencyjny podpisu) -----------------------------------------
 
 
-class KluczUrzadzenia:
+class DeviceKey:
     """Para kluczy Ed25519 po stronie klienta (referencja dla testów i klientów)."""
 
-    def __init__(self, prywatny: Ed25519PrivateKey | None = None) -> None:
-        self.prywatny = prywatny or Ed25519PrivateKey.generate()
+    def __init__(self, signer: Ed25519PrivateKey | None = None) -> None:
+        self.signer = signer or Ed25519PrivateKey.generate()
 
     @property
-    def publiczny_b64(self) -> str:
-        surowy = self.prywatny.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
-        return base64.b64encode(surowy).decode("ascii")
+    def public_b64(self) -> str:
+        raw = self.signer.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+        return base64.b64encode(raw).decode("ascii")
 
-    def podpisz(self, wiadomosc: bytes) -> str:
-        return base64.b64encode(self.prywatny.sign(wiadomosc)).decode("ascii")
+    def sign(self, message: bytes) -> str:
+        return base64.b64encode(self.signer.sign(message)).decode("ascii")
 
-    def potwierdzenie(self, device_id: str, akcja: str, cialo: dict[str, object], metoda: str = "biometric",
-                      czas: int | None = None) -> dict[str, object]:  # fmt: skip
+    def confirmation(self, device_id: str, action: str, body: dict[str, object], method: str = "biometric",
+                      time: int | None = None) -> dict[str, object]:  # fmt: skip
         """Pole `confirmation` dla ciała żądania (klient referencyjny; w aplikacji składane po biometrii)."""
-        czas = czas_unix() if czas is None else czas
-        podpis = self.podpisz(tekst_potwierdzenia(device_id, akcja, skrot_ciala_potwierdzenia(cialo), czas))
-        return {"method": metoda, "signedAt": czas, "signature": podpis}
+        time = unix_time() if time is None else time
+        signature = self.sign(confirmation_text(device_id, action, confirmation_body_hash(body), time))
+        return {"method": method, "signedAt": time, "signature": signature}
 
-    def naglowki(self, metoda: str, cel: str, cialo: bytes, device_id: str, czas: int | None = None,
+    def headers(self, method: str, target: str, body: bytes, device_id: str, time: int | None = None,
                  nonce: str | None = None) -> dict[str, str]:  # fmt: skip
-        czas = czas_unix() if czas is None else czas
-        nonce = nonce or nowy_nonce()
+        time = unix_time() if time is None else time
+        nonce = nonce or new_nonce()
         return {
             "X-Too-Device": device_id,
-            "X-Too-Timestamp": str(czas),
+            "X-Too-Timestamp": str(time),
             "X-Too-Nonce": nonce,
-            "X-Too-Signature": self.podpisz(tekst_zadania(metoda, cel, cialo, czas, nonce, device_id)),
+            "X-Too-Signature": self.sign(request_text(method, target, body, time, nonce, device_id)),
         }

@@ -4,65 +4,65 @@
 // Stan rozmowy: czyste funkcje — scalanie strumienia chat.chunk / chat.end.
 import type { ChatChunk, ChatEnd, MessageInfo } from '@danaco-too/contract';
 
-export interface WiadomoscUi {
+export interface MessageUi {
   id: string;
-  rola: 'user' | 'assistant' | 'system';
-  tekst: string;
+  role: 'user' | 'assistant' | 'system';
+  text: string;
   status: 'trwa' | 'complete' | 'interrupted' | 'failed';
   /** Indeksy fragmentów już dołączonych (odporność na powtórzenia po wznowieniu). */
-  indeksy: number[];
+  indexes: number[];
 }
 
-export interface StanRozmowy {
+export interface ConversationState {
   id: string;
-  wiadomosci: WiadomoscUi[];
+  messages: MessageUi[];
 }
 
-export const pustaRozmowa = (id: string): StanRozmowy => ({ id, wiadomosci: [] });
+export const emptyConversation = (id: string): ConversationState => ({ id, messages: [] });
 
-export function zHistorii(id: string, items: MessageInfo[]): StanRozmowy {
+export function fromHistory(id: string, items: MessageInfo[]): ConversationState {
   return {
     id,
-    wiadomosci: items.map((m) => ({
+    messages: items.map((m) => ({
       id: m.messageId,
-      rola: (m.role === 'user' || m.role === 'assistant' ? m.role : 'system') as WiadomoscUi['rola'],
-      tekst: m.text,
+      role: (m.role === 'user' || m.role === 'assistant' ? m.role : 'system') as MessageUi['rola'],
+      text: m.text,
       status: m.status === 'interrupted' || m.status === 'failed' ? m.status : 'complete',
-      indeksy: [],
+      indexes: [],
     })),
   };
 }
 
-export function dodajWiadomoscUzytkownika(s: StanRozmowy, id: string, tekst: string): StanRozmowy {
-  if (s.wiadomosci.some((w) => w.id === id)) return s;
-  return { ...s, wiadomosci: [...s.wiadomosci, { id, rola: 'user', tekst, status: 'complete', indeksy: [] }] };
+export function addUserMessage(s: ConversationState, id: string, text: string): ConversationState {
+  if (s.messages.some((w) => w.id === id)) return s;
+  return { ...s, messages: [...s.messages, { id, role: 'user', text, status: 'complete', indexes: [] }] };
 }
 
-const idStrumienia = (rozmowa: string): string => `strumien:${rozmowa}`;
+const streamId = (conversation: string): string => `strumien:${conversation}`;
 
-export function zastosujFragment(s: StanRozmowy, c: ChatChunk): StanRozmowy {
+export function applyFragment(s: ConversationState, c: ChatChunk): ConversationState {
   if (c.conversationId !== s.id) return s;
-  const id = idStrumienia(c.conversationId);
-  const lista = [...s.wiadomosci];
-  let i = lista.findIndex((w) => w.id === id && w.status === 'trwa');
+  const id = streamId(c.conversationId);
+  const list = [...s.messages];
+  let i = list.findIndex((w) => w.id === id && w.status === 'trwa');
   if (i < 0) {
-    lista.push({ id, rola: 'assistant', tekst: '', status: 'trwa', indeksy: [] });
-    i = lista.length - 1;
+    list.push({ id, role: 'assistant', text: '', status: 'trwa', indexes: [] });
+    i = list.length - 1;
   }
-  const w = lista[i]!;
-  if (w.indeksy.includes(c.index)) return s;
-  lista[i] = { ...w, tekst: w.tekst + c.text, indeksy: [...w.indeksy, c.index] };
-  return { ...s, wiadomosci: lista };
+  const w = list[i]!;
+  if (w.indexes.includes(c.index)) return s;
+  list[i] = { ...w, text: w.text + c.text, indexes: [...w.indexes, c.index] };
+  return { ...s, messages: list };
 }
 
-export function zastosujKoniec(s: StanRozmowy, e: ChatEnd): StanRozmowy {
+export function applyEnd(s: ConversationState, e: ChatEnd): ConversationState {
   if (e.conversationId !== s.id) return s;
-  const id = idStrumienia(e.conversationId);
-  const n = s.wiadomosci.findIndex((w) => w.id === id && w.status === 'trwa');
+  const id = streamId(e.conversationId);
+  const n = s.messages.findIndex((w) => w.id === id && w.status === 'trwa');
   if (n < 0) return s;
-  const lista = [...s.wiadomosci];
-  lista[n] = { ...lista[n]!, id: `${id}:${n}`, status: e.reason };
-  return { ...s, wiadomosci: lista };
+  const list = [...s.messages];
+  list[n] = { ...list[n]!, id: `${id}:${n}`, status: e.reason };
+  return { ...s, messages: list };
 }
 
-export const odpowiedzTrwa = (s: StanRozmowy): boolean => s.wiadomosci.some((w) => w.status === 'trwa');
+export const answerOngoing = (s: ConversationState): boolean => s.messages.some((w) => w.status === 'trwa');

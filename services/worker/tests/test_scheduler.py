@@ -9,126 +9,126 @@ import unittest
 try:
     from danaco_too.errors import ApiError
     from danaco_too.integrations.settings import IntegrationsConfig
-    from danaco_too.memory_review import zaplanuj_przeglad
+    from danaco_too.memory_review import schedule_review
     from danaco_too_worker import scheduler
-except ImportError as blad:  # środowisko bez zależności rdzenia (np. bez asyncpg)
-    raise unittest.SkipTest(f"brak zależności: {blad}") from blad
+except ImportError as error:  # środowisko bez zależności rdzenia (np. bez asyncpg)
+    raise unittest.SkipTest(f"brak zależności: {error}") from error
 
 
-class KolejkaAtrapa:
+class QueueStub:
     def __init__(self) -> None:
-        self.czekajace: dict[str, dict] = {}
+        self.waiting: dict[str, dict] = {}
 
     async def enqueue(self, kind, payload=None, *, title=None, dedupe_key=None, created_by="system", **_):
-        if dedupe_key in self.czekajace:
+        if dedupe_key in self.waiting:
             raise ApiError("E_CONFLICT", "Takie zadanie już czeka w kolejce.")
-        self.czekajace[dedupe_key] = {"kind": kind, "created_by": created_by, "title": title}
+        self.waiting[dedupe_key] = {"kind": kind, "created_by": created_by, "title": title}
 
 
-class TestPlanista(unittest.IsolatedAsyncioTestCase):
-    async def test_zaklada_zadania_i_pomija_juz_oczekujace(self) -> None:
-        kolejka = KolejkaAtrapa()
-        ustawienia = IntegrationsConfig()
-        pierwsze = await scheduler.zaplanuj_raz(kolejka, ustawienia, z_kalendarzem=True, sprzatanie=True)
-        self.assertEqual(pierwsze, ["mail.sync", "calendar.sync", "integrations.cleanup"])
-        self.assertEqual(await scheduler.zaplanuj_raz(kolejka, ustawienia, z_kalendarzem=True, sprzatanie=True), [])
-        self.assertTrue(all(z["created_by"] == "system:planista" for z in kolejka.czekajace.values()))
+class TestScheduler(unittest.IsolatedAsyncioTestCase):
+    async def test_creates_tasks_and_skips_already_pending(self) -> None:
+        queue = QueueStub()
+        settings = IntegrationsConfig()
+        first = await scheduler.schedule_once(queue, settings, with_calendar=True, cleanup=True)
+        self.assertEqual(first, ["mail.sync", "calendar.sync", "integrations.cleanup"])
+        self.assertEqual(await scheduler.schedule_once(queue, settings, with_calendar=True, cleanup=True), [])
+        self.assertTrue(all(z["created_by"] == "system:planista" for z in queue.waiting.values()))
 
-    async def test_bez_kalendarza_i_sprzatania(self) -> None:
-        kolejka = KolejkaAtrapa()
-        dodane = await scheduler.zaplanuj_raz(kolejka, IntegrationsConfig(), z_kalendarzem=False, sprzatanie=False)
-        self.assertEqual(dodane, ["mail.sync"])
+    async def test_without_calendar_and_cleanup(self) -> None:
+        queue = QueueStub()
+        added = await scheduler.schedule_once(queue, IntegrationsConfig(), with_calendar=False, cleanup=False)
+        self.assertEqual(added, ["mail.sync"])
 
 
-class KolejkaPrzegladu:
+class ReviewQueue:
     """Kolejka, w której zaplanuj_przeglad nie widzi czekającego przeglądu, a enqueue kończy się zadanym wynikiem."""
 
-    def __init__(self, wynik) -> None:
-        self.wynik = wynik
-        self.pula = self
+    def __init__(self, result) -> None:
+        self.result = result
+        self.pool = self
 
     async def fetchval(self, *_):
         return False
 
-    async def enqueue(self, *argumenty, **opcje):
-        if isinstance(self.wynik, Exception):
-            raise self.wynik
-        return self.wynik
+    async def enqueue(self, *args, **options):
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
 
 
-class TestZaplanujPrzeglad(unittest.IsolatedAsyncioTestCase):
-    async def test_konflikt_klucza_to_false_a_inne_bledy_sa_przepuszczane(self) -> None:
-        self.assertFalse(await zaplanuj_przeglad(KolejkaPrzegladu(ApiError("E_CONFLICT", "już czeka"))))
-        self.assertTrue(await zaplanuj_przeglad(KolejkaPrzegladu({"id": 1})))
-        for blad in (ApiError("E_BAD_REQUEST", "zły parametr"), ConnectionError("baza"), RuntimeError("inny")):
-            with self.subTest(blad=type(blad).__name__), self.assertRaises(type(blad)):
-                await zaplanuj_przeglad(KolejkaPrzegladu(blad))  # zadanie memory.review przejdzie ponowienie
+class TestScheduleReview(unittest.IsolatedAsyncioTestCase):
+    async def test_key_conflict_is_false_and_other_errors_pass_through(self) -> None:
+        self.assertFalse(await schedule_review(ReviewQueue(ApiError("E_CONFLICT", "już czeka"))))
+        self.assertTrue(await schedule_review(ReviewQueue({"id": 1})))
+        for error in (ApiError("E_BAD_REQUEST", "zły parametr"), ConnectionError("baza"), RuntimeError("inny")):
+            with self.subTest(error=type(error).__name__), self.assertRaises(type(error)):
+                await schedule_review(ReviewQueue(error))  # zadanie memory.review przejdzie ponowienie
 
 
-class TestInterwalSync(unittest.IsolatedAsyncioTestCase):
+class TestIntervalSync(unittest.IsolatedAsyncioTestCase):
     """sync_interval_s <= 0 wyłącza cykliczny sync integracji (żadnego mail.sync co 1 s)."""
 
-    async def _uruchom_petle(self, ustawienia, sekundy: float) -> KolejkaAtrapa:
-        kolejka = KolejkaAtrapa()
-        oryginaly = (scheduler.zaplanuj_przeglad, scheduler.KROK_MIN_S, scheduler.DOBA_S)
+    async def _run_loop(self, settings, seconds: float) -> QueueStub:
+        queue = QueueStub()
+        originals = (scheduler.schedule_review, scheduler.STEP_MIN_S, scheduler.DAY_S)
 
-        async def _bez_przegladu(*_):
+        async def _without_review(*_):
             return False
 
-        scheduler.zaplanuj_przeglad, scheduler.KROK_MIN_S, scheduler.DOBA_S = _bez_przegladu, 0.01, 0.05
-        self.addCleanup(lambda: setattr(scheduler, "zaplanuj_przeglad", oryginaly[0]))
-        self.addCleanup(lambda: setattr(scheduler, "KROK_MIN_S", oryginaly[1]))
-        self.addCleanup(lambda: setattr(scheduler, "DOBA_S", oryginaly[2]))
-        zadanie = asyncio.create_task(scheduler.petla(kolejka, ustawienia))
-        await asyncio.sleep(sekundy)
-        zadanie.cancel()
+        scheduler.schedule_review, scheduler.STEP_MIN_S, scheduler.DAY_S = _without_review, 0.01, 0.05
+        self.addCleanup(lambda: setattr(scheduler, "schedule_review", originals[0]))
+        self.addCleanup(lambda: setattr(scheduler, "STEP_MIN_S", originals[1]))
+        self.addCleanup(lambda: setattr(scheduler, "DAY_S", originals[2]))
+        task = asyncio.create_task(scheduler.loop(queue, settings))
+        await asyncio.sleep(seconds)
+        task.cancel()
         with self.assertRaises(asyncio.CancelledError):
-            await zadanie
-        return kolejka
+            await task
+        return queue
 
-    async def test_interwal_zero_nie_planuje_mail_sync(self) -> None:
-        kolejka = await self._uruchom_petle(IntegrationsConfig(sync_interval_s=0.0), 0.2)
-        self.assertEqual(kolejka.czekajace, {})
+    async def test_zero_interval_does_not_schedule_mail_sync(self) -> None:
+        queue = await self._run_loop(IntegrationsConfig(sync_interval_s=0.0), 0.2)
+        self.assertEqual(queue.waiting, {})
 
-    async def test_interwal_dodatni_planuje_mail_sync(self) -> None:
-        kolejka = await self._uruchom_petle(IntegrationsConfig(sync_interval_s=0.02), 0.1)
-        self.assertIn("mail.sync", kolejka.czekajace)
+    async def test_positive_interval_schedules_mail_sync(self) -> None:
+        queue = await self._run_loop(IntegrationsConfig(sync_interval_s=0.02), 0.1)
+        self.assertIn("mail.sync", queue.waiting)
 
 
-class TestSamoleczeniePrzegladu(unittest.IsolatedAsyncioTestCase):
+class TestReviewSelfHealing(unittest.IsolatedAsyncioTestCase):
     """Ustalenie „memory.review gubi łańcuch przy błędzie planowania”: planista cyklicznie (przy starcie i raz na dobę) woła zaplanuj_przeglad."""
 
-    async def uruchom_petle(self, zaplanuj, sekundy: float) -> None:
-        oryginaly = (scheduler.zaplanuj_przeglad, scheduler.KROK_MIN_S, scheduler.DOBA_S)
-        scheduler.zaplanuj_przeglad, scheduler.KROK_MIN_S, scheduler.DOBA_S = zaplanuj, 0.01, 0.05
-        self.addCleanup(lambda: setattr(scheduler, "zaplanuj_przeglad", oryginaly[0]))
-        self.addCleanup(lambda: setattr(scheduler, "KROK_MIN_S", oryginaly[1]))
-        self.addCleanup(lambda: setattr(scheduler, "DOBA_S", oryginaly[2]))
-        zadanie = asyncio.create_task(scheduler.petla(KolejkaAtrapa(), IntegrationsConfig(sync_interval_s=0.0)))
-        await asyncio.sleep(sekundy)
-        zadanie.cancel()
+    async def run_loop(self, schedule, seconds: float) -> None:
+        originals = (scheduler.schedule_review, scheduler.STEP_MIN_S, scheduler.DAY_S)
+        scheduler.schedule_review, scheduler.STEP_MIN_S, scheduler.DAY_S = schedule, 0.01, 0.05
+        self.addCleanup(lambda: setattr(scheduler, "schedule_review", originals[0]))
+        self.addCleanup(lambda: setattr(scheduler, "STEP_MIN_S", originals[1]))
+        self.addCleanup(lambda: setattr(scheduler, "DAY_S", originals[2]))
+        task = asyncio.create_task(scheduler.loop(QueueStub(), IntegrationsConfig(sync_interval_s=0.0)))
+        await asyncio.sleep(seconds)
+        task.cancel()
         with self.assertRaises(asyncio.CancelledError):
-            await zadanie
+            await task
 
-    async def test_przeglad_planowany_przy_starcie_i_cyklicznie(self) -> None:
-        wywolania: list[int] = []
+    async def test_review_scheduled_at_start_and_cyclically(self) -> None:
+        calls: list[int] = []
 
-        async def zaplanuj(kolejka, *_):
-            wywolania.append(1)
-            return len(wywolania) == 1
+        async def schedule(queue, *_):
+            calls.append(1)
+            return len(calls) == 1
 
-        await self.uruchom_petle(zaplanuj, 0.3)
-        self.assertGreaterEqual(len(wywolania), 3, "przegląd powinien być planowany przy starcie i co „dobę”")
+        await self.run_loop(schedule, 0.3)
+        self.assertGreaterEqual(len(calls), 3, "przegląd powinien być planowany przy starcie i co „dobę”")
 
-    async def test_blad_planowania_przegladu_nie_zatrzymuje_petli_i_jest_ponawiany(self) -> None:
-        wywolania: list[int] = []
+    async def test_review_scheduling_error_does_not_stop_loop_and_is_retried(self) -> None:
+        calls: list[int] = []
 
-        async def zaplanuj(kolejka, *_):
-            wywolania.append(1)
+        async def schedule(queue, *_):
+            calls.append(1)
             raise ConnectionError("baza niedostępna")
 
-        await self.uruchom_petle(zaplanuj, 0.2)
-        self.assertGreaterEqual(len(wywolania), 2, "po błędzie kolejny obieg ponawia planowanie")
+        await self.run_loop(schedule, 0.2)
+        self.assertGreaterEqual(len(calls), 2, "po błędzie kolejny obieg ponawia planowanie")
 
 
 if __name__ == "__main__":

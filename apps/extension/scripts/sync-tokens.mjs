@@ -19,68 +19,68 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const option = (name) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
-const galaz = option('galaz');
-const zrodlo = resolve(option('zrodlo') ?? join(root, '..', 'web'));
+const branch = option('galaz');
+const source = resolve(option('zrodlo') ?? join(root, '..', 'web'));
 const repo = resolve(root, '..', '..');
 
 /** Czyta plik klienta webowego (ścieżka względem apps/web) z drzewa albo z gałęzi; null, gdy go nie ma. */
-function czytaj(sciezka, binarny = false) {
-  if (galaz) {
+function read(path, binary = false) {
+  if (branch) {
     try {
-      return execFileSync('git', ['-C', repo, 'show', `${galaz}:apps/web/${sciezka}`], { encoding: binarny ? 'buffer' : 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 16 << 20 });
+      return execFileSync('git', ['-C', repo, 'show', `${branch}:apps/web/${path}`], { encoding: binary ? 'buffer' : 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 16 << 20 });
     } catch {
       return null;
     }
   }
-  const pelna = join(zrodlo, sciezka);
-  return existsSync(pelna) ? readFileSync(pelna, binarny ? undefined : 'utf8') : null;
+  const full = join(source, path);
+  return existsSync(full) ? readFileSync(full, binary ? undefined : 'utf8') : null;
 }
 
 /** Czyta wytwór generatora tokenów z drzewa albo z gałęzi; null, gdy go nie ma. */
-function czytajDist() {
-  const wzgledna = 'packages/typescript/design-tokens/dist/too.css';
-  if (galaz) {
+function readDist() {
+  const relative = 'packages/typescript/design-tokens/dist/too.css';
+  if (branch) {
     try {
-      return execFileSync('git', ['-C', repo, 'show', `${galaz}:${wzgledna}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 16 << 20 });
+      return execFileSync('git', ['-C', repo, 'show', `${branch}:${relative}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 16 << 20 });
     } catch {
       return null;
     }
   }
-  const pelna = join(zrodlo, '..', '..', wzgledna);
-  return existsSync(pelna) ? readFileSync(pelna, 'utf8') : null;
+  const full = join(source, '..', '..', relative);
+  return existsSync(full) ? readFileSync(full, 'utf8') : null;
 }
 
-const tokeny = czytajDist() ?? czytaj('src/styles/too.css');
-if (!tokeny) throw new Error(`Brak tokenów (dist/too.css ani apps/web/src/styles/too.css) w źródle ${galaz ?? zrodlo}.`);
-const aplikacja = czytaj('src/styles/application.css') ?? '';
+const tokens = readDist() ?? read('src/styles/too.css');
+if (!tokens) throw new Error(`Brak tokenów (dist/too.css ani apps/web/src/styles/too.css) w źródle ${branch ?? source}.`);
+const app = read('src/styles/application.css') ?? '';
 
 // @font-face z arkuszy klienta; adresy /fonts/x.woff2 → fonts/x.woff2 (względem src/appearance/tokens.css)
 const FONT_FACE = /@font-face\s*\{[^}]*\}/g;
-const kroje = new Map();
-for (const deklaracja of aplikacja.match(FONT_FACE) ?? []) {
-  const nowa = deklaracja.replace(/url\(\s*["']?\/fonts\/([^"')]+)["']?\s*\)/g, (_, plik) => `url("fonts/${plik}")`);
-  kroje.set(nowa, [...nowa.matchAll(/url\("fonts\/([^"]+)"\)/g)].map((m) => m[1]));
+const typefaces = new Map();
+for (const declaration of app.match(FONT_FACE) ?? []) {
+  const fresh = declaration.replace(/url\(\s*["']?\/fonts\/([^"')]+)["']?\s*\)/g, (_, file) => `url("fonts/${file}")`);
+  typefaces.set(fresh, [...fresh.matchAll(/url\("fonts\/([^"]+)"\)/g)].map((m) => m[1]));
 }
-const bezKrojow = (css) => css.replace(FONT_FACE, '').replace(/\n{3,}/g, '\n\n');
+const withoutTypefaces = (css) => css.replace(FONT_FACE, '').replace(/\n{3,}/g, '\n\n');
 
-const katalogKrojow = join(root, 'src/appearance/fonts');
-mkdirSync(katalogKrojow, { recursive: true });
-const skopiowane = [];
-for (const pliki of kroje.values()) {
-  for (const plik of pliki) {
-    const dane = czytaj(`public/fonts/${plik}`, true);
-    if (!dane) throw new Error(`Arkusz odwołuje się do kroju, którego nie ma: public/fonts/${plik}`);
-    writeFileSync(join(katalogKrojow, plik), dane);
-    skopiowane.push(plik);
+const typefaceDirectory = join(root, 'src/appearance/fonts');
+mkdirSync(typefaceDirectory, { recursive: true });
+const copied = [];
+for (const files of typefaces.values()) {
+  for (const file of files) {
+    const data = read(`public/fonts/${file}`, true);
+    if (!data) throw new Error(`Arkusz odwołuje się do kroju, którego nie ma: public/fonts/${file}`);
+    writeFileSync(join(typefaceDirectory, file), data);
+    copied.push(file);
   }
 }
 
-const skrot = createHash('sha256').update(tokeny).digest('hex').slice(0, 16);
-const naglowek = `/* PLIK PODMIENIALNY — generuje scripts/sync-tokens.mjs, nie edytuj ręcznie.
-   Źródło (${galaz ? `gałąź ${galaz}` : 'drzewo robocze'}): packages/typescript/design-tokens/dist/too.css; skrót ${skrot}.
-   Kroje: ${skopiowane.length ? skopiowane.join(', ') : 'brak'}. Arkusz rozszerzenia czyta wyłącznie zmienne --too-*. */\n\n`;
-const wynik = naglowek + [...kroje.keys()].join('\n') + '\n\n' + bezKrojow(tokeny).trim() + '\n';
-writeFileSync(join(root, 'src/appearance/tokens.css'), wynik);
+const hash = createHash('sha256').update(tokens).digest('hex').slice(0, 16);
+const header = `/* PLIK PODMIENIALNY — generuje scripts/sync-tokens.mjs, nie edytuj ręcznie.
+   Źródło (${branch ? `gałąź ${branch}` : 'drzewo robocze'}): packages/typescript/design-tokens/dist/too.css; skrót ${hash}.
+   Kroje: ${copied.length ? copied.join(', ') : 'brak'}. Arkusz rozszerzenia czyta wyłącznie zmienne --too-*. */\n\n`;
+const result = header + [...typefaces.keys()].join('\n') + '\n\n' + withoutTypefaces(tokens).trim() + '\n';
+writeFileSync(join(root, 'src/appearance/tokens.css'), result);
 
-const nieuzywane = readdirSync(katalogKrojow).filter((p) => !skopiowane.includes(p));
-console.log(`tokens.css: ${wynik.length} B, skrót ${skrot}; kroje: ${skopiowane.join(', ') || 'brak'}${nieuzywane.length ? `; nieużywane w fonts/: ${nieuzywane.join(', ')}` : ''}`);
+const unused = readdirSync(typefaceDirectory).filter((p) => !copied.includes(p));
+console.log(`tokens.css: ${result.length} B, skrót ${hash}; kroje: ${copied.join(', ') || 'brak'}${unused.length ? `; nieużywane w fonts/: ${unused.join(', ')}` : ''}`);

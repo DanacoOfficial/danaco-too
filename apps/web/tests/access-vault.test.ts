@@ -4,36 +4,36 @@
 // Dodawanie dostępu (ustalenie „„device_password” bez weryfikacji użytkownika (web, Windows)”): czysta przeglądarka nie składa potwierdzenia `device_password` po samym kliknięciu.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { POTWIERDZENIE_NATYWNE, type MetodaPotwierdzenia, type Potwierdzenie } from '../src/core/signature.ts';
-import { potwierdzenieDostepu } from '../src/ui/screen-access-vault.ts';
-import { TEKST } from '../src/text/pl.ts';
+import { NATIVE_CONFIRMATION, type ConfirmationMethod, type Confirmation } from '../src/core/signature.ts';
+import { accessConfirmation } from '../src/ui/screen-access-vault.ts';
+import { TEXT } from '../src/text/pl.ts';
 
-const tozsamosc = { deviceId: 'dev-1', prywatny: {} as CryptoKey };
-const CIALO = { kind: 'session_password', name: 'sesja-1', secret: { password: 'x' } };
+const identity = { deviceId: 'dev-1', privateKey: {} as CryptoKey };
+const BODY = { kind: 'session_password', name: 'sesja-1', secret: { password: 'x' } };
 
 test('klient webowy nie ma natywnego potwierdzenia, więc domyślnie nie składa confirmation', async () => {
-  assert.equal(POTWIERDZENIE_NATYWNE, false);
-  assert.equal(await potwierdzenieDostepu(tozsamosc, CIALO), null);
+  assert.equal(NATIVE_CONFIRMATION, false);
+  assert.equal(await accessConfirmation(identity, BODY), null);
 });
 
 test('bez natywnego potwierdzenia nic nie jest podpisywane (kluczem nie wolno podpisać potwierdzenia bez weryfikacji)', async () => {
-  let podpisano = 0;
-  const zloz = async (): Promise<Potwierdzenie> => { podpisano += 1; return { method: 'device_password', signedAt: 1, signature: 'x' }; };
-  assert.equal(await potwierdzenieDostepu(tozsamosc, CIALO, false, zloz), null);
-  assert.equal(podpisano, 0);
+  let wasSigned = 0;
+  const compose = async (): Promise<Confirmation> => { wasSigned += 1; return { method: 'device_password', signedAt: 1, signature: 'x' }; };
+  assert.equal(await accessConfirmation(identity, BODY, false, compose), null);
+  assert.equal(wasSigned, 0);
 });
 
 test('z natywnym potwierdzeniem (aplikacja Windows) działanie access.add idzie do warstwy natywnej, nie jako device_password', async () => {
-  const wywolania: { akcja: string; metoda: MetodaPotwierdzenia }[] = [];
-  const zloz = async (_p: CryptoKey, _id: string, akcja: string, _cialo: Record<string, unknown>, metoda: MetodaPotwierdzenia): Promise<Potwierdzenie> => {
-    wywolania.push({ akcja, metoda });
+  const calls: { action: string; method: ConfirmationMethod }[] = [];
+  const compose = async (_p: CryptoKey, _id: string, action: string, _body: Record<string, unknown>, method: ConfirmationMethod): Promise<Confirmation> => {
+    calls.push({ action, method });
     return { method: 'biometric', signedAt: 1, signature: 'x' };
   };
-  const p = await potwierdzenieDostepu(tozsamosc, CIALO, true, zloz);
+  const p = await accessConfirmation(identity, BODY, true, compose);
   assert.equal(p?.method, 'biometric');
-  assert.deepEqual(wywolania, [{ akcja: 'access.add', metoda: 'biometric' }]);
+  assert.deepEqual(calls, [{ action: 'access.add', method: 'biometric' }]);
 });
 
 test('komunikat blokady dodania dostępu', () => {
-  assert.equal(TEKST.ustawienia.dostepy.wymagaAplikacji.replace(/ /g, ' '), 'Dodawanie dostępów wymaga aplikacji Android lub Windows (Windows Hello).');
+  assert.equal(TEXT.settings.accesses.requiresApp.replace(/ /g, ' '), 'Dodawanie dostępów wymaga aplikacji Android lub Windows (Windows Hello).');
 });

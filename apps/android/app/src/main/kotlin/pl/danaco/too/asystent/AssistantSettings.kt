@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-package pl.danaco.too.asystent
+package pl.danaco.too.assistant
 
 import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,76 +9,76 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** Strona ekranu, przy której stoi uchwyt nakładki. */
-enum class Strona { LEWA, PRAWA }
+enum class Page { LEFT, RIGHT }
 
 /** Ustawienia asystenta systemowego i nakładki krawędzi (bez sekretów). */
-data class Asystent(
+data class Assistant(
     /** Uchwyt nakładki przy krawędzi ekranu (wymaga zgody „Wyświetlanie nad innymi aplikacjami”). */
-    val nakladka: Boolean = false,
-    val strona: Strona = Strona.PRAWA,
+    val overlay: Boolean = false,
+    val page: Page = Page.RIGHT,
     /** Położenie uchwytu w pionie: 0 — góra ekranu, 100 — dół. */
-    val polozenie: Int = 40,
+    val location: Int = 40,
     /** Widoczność uchwytu w procentach (30–100). */
-    val widocznosc: Int = 80,
+    val visibility: Int = 80,
     /** Po odpowiedzi głosowej Too od razu słucha dalej. */
-    val rozmowaCiagla: Boolean = true,
+    val continuousConversation: Boolean = true,
     /** Wypowiedź w trakcie odpowiedzi przerywa odczytywanie. */
-    val przerywanieMowa: Boolean = true,
+    val speechInterruption: Boolean = true,
     /** Kreator „Too jako asystent” został pokazany po sparowaniu. */
-    val kreatorPokazany: Boolean = false,
+    val wizardShown: Boolean = false,
 ) {
-    fun poprawione(): Asystent = copy(polozenie = polozenie.coerceIn(0, 100), widocznosc = widocznosc.coerceIn(MIN_WIDOCZNOSC, 100))
+    fun corrected(): Assistant = copy(location = location.coerceIn(0, 100), visibility = visibility.coerceIn(MIN_VISIBILITY, 100))
 
     companion object {
-        const val MIN_WIDOCZNOSC = 30
+        const val MIN_VISIBILITY = 30
     }
 }
 
-interface MagazynAsystenta {
-    val stan: StateFlow<Asystent>
+interface AssistantStore {
+    val state: StateFlow<Assistant>
 
-    fun zmien(zmiana: (Asystent) -> Asystent)
+    fun change(change: (Assistant) -> Assistant)
 }
 
-class PamiecAsystenta(poczatek: Asystent = Asystent()) : MagazynAsystenta {
-    private val _stan = MutableStateFlow(poczatek)
-    override val stan: StateFlow<Asystent> = _stan.asStateFlow()
+class AssistantMemory(start: Assistant = Assistant()) : AssistantStore {
+    private val _state = MutableStateFlow(start)
+    override val state: StateFlow<Assistant> = _state.asStateFlow()
 
-    override fun zmien(zmiana: (Asystent) -> Asystent) {
-        _stan.value = zmiana(_stan.value).poprawione()
+    override fun change(change: (Assistant) -> Assistant) {
+        _state.value = change(_state.value).corrected()
     }
 }
 
-class PrefsAsystenta(private val prefs: SharedPreferences) : MagazynAsystenta {
-    private val _stan = MutableStateFlow(czytaj())
-    override val stan: StateFlow<Asystent> = _stan.asStateFlow()
+class AssistantPrefs(private val prefs: SharedPreferences) : AssistantStore {
+    private val _state = MutableStateFlow(read())
+    override val state: StateFlow<Assistant> = _state.asStateFlow()
 
-    override fun zmien(zmiana: (Asystent) -> Asystent) {
+    override fun change(change: (Assistant) -> Assistant) {
         synchronized(this) {
-            val n = zmiana(_stan.value).poprawione()
+            val n = change(_state.value).corrected()
             prefs.edit()
-                .putBoolean("nakladka", n.nakladka)
-                .putString("strona", n.strona.name)
-                .putInt("polozenie", n.polozenie)
-                .putInt("widocznosc", n.widocznosc)
-                .putBoolean("rozmowa_ciagla", n.rozmowaCiagla)
-                .putBoolean("przerywanie_mowa", n.przerywanieMowa)
-                .putBoolean("kreator_pokazany", n.kreatorPokazany)
+                .putBoolean("nakladka", n.overlay)
+                .putString("strona", n.page.name)
+                .putInt("polozenie", n.location)
+                .putInt("widocznosc", n.visibility)
+                .putBoolean("rozmowa_ciagla", n.continuousConversation)
+                .putBoolean("przerywanie_mowa", n.speechInterruption)
+                .putBoolean("kreator_pokazany", n.wizardShown)
                 .apply()
-            _stan.value = n
+            _state.value = n
         }
     }
 
-    private fun czytaj(): Asystent {
-        val d = Asystent()
-        return Asystent(
-            nakladka = prefs.getBoolean("nakladka", d.nakladka),
-            strona = runCatching { Strona.valueOf(prefs.getString("strona", null) ?: d.strona.name) }.getOrDefault(d.strona),
-            polozenie = prefs.getInt("polozenie", d.polozenie),
-            widocznosc = prefs.getInt("widocznosc", d.widocznosc),
-            rozmowaCiagla = prefs.getBoolean("rozmowa_ciagla", d.rozmowaCiagla),
-            przerywanieMowa = prefs.getBoolean("przerywanie_mowa", d.przerywanieMowa),
-            kreatorPokazany = prefs.getBoolean("kreator_pokazany", d.kreatorPokazany),
-        ).poprawione()
+    private fun read(): Assistant {
+        val d = Assistant()
+        return Assistant(
+            overlay = prefs.getBoolean("nakladka", d.overlay),
+            page = runCatching { Page.valueOf(prefs.getString("strona", null) ?: d.page.name) }.getOrDefault(d.page),
+            location = prefs.getInt("polozenie", d.location),
+            visibility = prefs.getInt("widocznosc", d.visibility),
+            continuousConversation = prefs.getBoolean("rozmowa_ciagla", d.continuousConversation),
+            speechInterruption = prefs.getBoolean("przerywanie_mowa", d.speechInterruption),
+            wizardShown = prefs.getBoolean("kreator_pokazany", d.wizardShown),
+        ).corrected()
     }
 }

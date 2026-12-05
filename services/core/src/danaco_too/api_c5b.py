@@ -17,113 +17,113 @@ from pydantic import Field
 from starlette.requests import Request
 from starlette.routing import Route
 
-from .api import Wynik, _int_z_zapytania, cialo_json, trasa
+from .api import Result, _int_from_query, body_json, route
 from .errors import ApiError
-from .memory import KOLUMNY, opis_wpisu
-from .memory_review import potwierdz_wpis, wpisy_do_przegladu
+from .memory import COLUMNS, entry_description
+from .memory_review import confirm_entry, entries_for_review
 from .models import Device
-from .schemas import _Zadanie, parsuj
+from .schemas import _Task, parse
 from .services import Services
 from .voice import VoiceService
 
 
-class VoiceSpeakIn(_Zadanie):
+class VoiceSpeakIn(_Task):
     text: str = Field(min_length=1, max_length=5000)
     speakingRate: float = 1.0
     voice: str | None = Field(default=None, max_length=80)
 
 
-def _glos(s: Services) -> VoiceService:
+def _voice(s: Services) -> VoiceService:
     if s.voice is None:
         raise ApiError("E_VOICE_UNAVAILABLE", "Obsługa mowy jest wyłączona na tym serwerze (speech_mode=off).")
     return s.voice
 
 
-@trasa("chat.cancel")
-async def przerwij_odpowiedz(request: Request, s: Services, device: Device) -> Wynik:
-    identyfikator = request.path_params["id"]
-    await s.conversations.get(identyfikator)
-    przerwano = s.conversations.cancel(identyfikator)
-    return Wynik({"conversationId": identyfikator, "cancelled": przerwano},
-                 params={"cancelled": przerwano}, conversation_id=identyfikator)  # fmt: skip
+@route("chat.cancel")
+async def interrupt_answer(request: Request, s: Services, device: Device) -> Result:
+    identifier = request.path_params["id"]
+    await s.conversations.get(identifier)
+    interrupted = s.conversations.cancel(identifier)
+    return Result({"conversationId": identifier, "cancelled": interrupted},
+                 params={"cancelled": interrupted}, conversation_id=identifier)  # fmt: skip
 
 
-@trasa("usage.summary")
-async def koszt_modelu(request: Request, s: Services, device: Device) -> Wynik:
-    dni = max(1, min(_int_z_zapytania(request, "dni", 30), 366))
+@route("usage.summary")
+async def model_cost(request: Request, s: Services, device: Device) -> Result:
+    days = max(1, min(_int_from_query(request, "dni", 30), 366))
     w = await s.pool.fetchrow(
         "SELECT count(*) AS calls, coalesce(sum(input_tokens), 0) AS i, coalesce(sum(output_tokens), 0) AS o,"
         " coalesce(sum(cache_read_tokens), 0) AS cr, coalesce(sum(cache_write_tokens), 0) AS cw,"
         " coalesce(sum(cost_usd), 0)::float8 AS cost FROM model_usage WHERE created_at > now() - $1::interval",
-        timedelta(days=dni),
+        timedelta(days=days),
     )  # fmt: skip
-    dane = {
-        "days": dni, "calls": int(w["calls"]), "inputTokens": int(w["i"]), "outputTokens": int(w["o"]),
+    data = {
+        "days": days, "calls": int(w["calls"]), "inputTokens": int(w["i"]), "outputTokens": int(w["o"]),
         "cacheReadTokens": int(w["cr"]), "cacheWriteTokens": int(w["cw"]), "costUsd": round(float(w["cost"]), 6),
     }  # fmt: skip
-    return Wynik(dane, params={"days": dni, "calls": dane["calls"]})
+    return Result(data, params={"days": days, "calls": data["calls"]})
 
 
-@trasa("memory.review_list")
-async def lista_przegladu(request: Request, s: Services, device: Device) -> Wynik:
-    wiersze = await wpisy_do_przegladu(
-        s.pool, s.config.retention_long_term_review_days, _int_z_zapytania(request, "limit", 50)
+@route("memory.review_list")
+async def review_list(request: Request, s: Services, device: Device) -> Result:
+    lines = await entries_for_review(
+        s.pool, s.config.retention_long_term_review_days, _int_from_query(request, "limit", 50)
     )
-    return Wynik({"items": [opis_wpisu(w) for w in wiersze], "mode": "review"}, params={"count": len(wiersze)})
+    return Result({"items": [entry_description(w) for w in lines], "mode": "review"}, params={"count": len(lines)})
 
 
-@trasa("memory.review_confirm")
-async def potwierdz_przeglad(request: Request, s: Services, device: Device) -> Wynik:
-    wiersz = await potwierdz_wpis(s.pool, request.path_params["id"], KOLUMNY)
-    return Wynik(opis_wpisu(wiersz), params={"memoryId": str(wiersz["id"])})
+@route("memory.review_confirm")
+async def confirm_overview(request: Request, s: Services, device: Device) -> Result:
+    line = await confirm_entry(s.pool, request.path_params["id"], COLUMNS)
+    return Result(entry_description(line), params={"memoryId": str(line["id"])})
 
 
-@trasa("agents.list")
-async def lista_agentow(request: Request, s: Services, device: Device) -> Wynik:
+@route("agents.list")
+async def agent_list(request: Request, s: Services, device: Device) -> Result:
     if s.agents is None:
         raise ApiError("E_AGENT_UNAVAILABLE", "Agenci w tle są wyłączeni na tym serwerze (agents_mode=off).")
-    sesja = request.query_params.get("session") or s.config.agents_session
-    agenci: list[dict[str, Any]] = await s.agents.list(sesja)
-    return Wynik({"items": agenci}, params={"session": sesja, "count": len(agenci)})
+    session = request.query_params.get("session") or s.config.agents_session
+    agents: list[dict[str, Any]] = await s.agents.list(session)
+    return Result({"items": agents}, params={"session": session, "count": len(agents)})
 
 
-@trasa("voice.stt")
-async def rozpoznaj_mowe(request: Request, s: Services, device: Device) -> Wynik:
-    glos = _glos(s)
-    kodek = request.query_params.get("codec", "OGG_OPUS").upper()
-    czestotliwosc = _int_z_zapytania(request, "frequency", 16000 if kodek == "LINEAR16" else 48000)
-    sesja = glos.stt(kodek, czestotliwosc)
-    async for kawalek in request.stream():
-        if kawalek:
-            sesja.feed(kawalek)
-    wynik = await sesja.finish()
-    pewnosc = wynik.segments[0].confidence if wynik.segments else None
-    dane: dict[str, Any] = {"text": wynik.text, "language": wynik.language, "segments": len(wynik.segments)}
-    if pewnosc is not None:
-        dane["confidence"] = pewnosc
+@route("voice.stt")
+async def recognize_speech(request: Request, s: Services, device: Device) -> Result:
+    voice = _voice(s)
+    codec = request.query_params.get("codec", "OGG_OPUS").upper()
+    frequency = _int_from_query(request, "frequency", 16000 if codec == "LINEAR16" else 48000)
+    session = voice.stt(codec, frequency)
+    async for chunk in request.stream():
+        if chunk:
+            session.feed(chunk)
+    result = await session.finish()
+    confidence = result.segments[0].confidence if result.segments else None
+    data: dict[str, Any] = {"text": result.text, "language": result.language, "segments": len(result.segments)}
+    if confidence is not None:
+        data["confidence"] = confidence
     # w audycie: kodek, rozmiar i liczba znaków — nigdy treść nagrania ani transkrypcji
-    return Wynik(dane, params={"codec": kodek, "rate": czestotliwosc, "audioBytes": wynik.audio_bytes,
-                               "chars": len(wynik.text)})  # fmt: skip
+    return Result(data, params={"codec": codec, "rate": frequency, "audioBytes": result.audio_bytes,
+                               "chars": len(result.text)})  # fmt: skip
 
 
-@trasa("voice.tts")
-async def syntezuj_mowe(request: Request, s: Services, device: Device) -> Wynik:
-    glos = _glos(s)
-    dane = parsuj(VoiceSpeakIn, await cialo_json(request))
-    synteza = await glos.tts(dane.text, dane.speakingRate, dane.voice)
-    return Wynik(
-        {"audio": base64.b64encode(synteza.audio).decode("ascii"), "mimeType": synteza.mime_type, "bytes": len(synteza.audio)},
-        params={"chars": len(dane.text), "audioBytes": len(synteza.audio)},
+@route("voice.tts")
+async def synthesize_speech(request: Request, s: Services, device: Device) -> Result:
+    voice = _voice(s)
+    data = parse(VoiceSpeakIn, await body_json(request))
+    synthesis = await voice.tts(data.text, data.speakingRate, data.voice)
+    return Result(
+        {"audio": base64.b64encode(synthesis.audio).decode("ascii"), "mimeType": synthesis.mime_type, "bytes": len(synthesis.audio)},
+        params={"chars": len(data.text), "audioBytes": len(synthesis.audio)},
     )  # fmt: skip
 
 
-def trasy_c5b() -> list[Route]:
+def routes_c5b() -> list[Route]:
     return [
-        Route("/api/conversations/{id}/cancel", przerwij_odpowiedz, methods=["POST"]),
-        Route("/api/cost", koszt_modelu, methods=["GET"]),
-        Route("/api/memory/review", lista_przegladu, methods=["GET"]),
-        Route("/api/memory/{id}/confirm", potwierdz_przeglad, methods=["POST"]),
-        Route("/api/agents", lista_agentow, methods=["GET"]),
-        Route("/api/voice/recognize", rozpoznaj_mowe, methods=["POST"]),
-        Route("/api/voice/synthesize", syntezuj_mowe, methods=["POST"]),
+        Route("/api/conversations/{id}/cancel", interrupt_answer, methods=["POST"]),
+        Route("/api/cost", model_cost, methods=["GET"]),
+        Route("/api/memory/review", review_list, methods=["GET"]),
+        Route("/api/memory/{id}/confirm", confirm_overview, methods=["POST"]),
+        Route("/api/agents", agent_list, methods=["GET"]),
+        Route("/api/voice/recognize", recognize_speech, methods=["POST"]),
+        Route("/api/voice/synthesize", synthesize_speech, methods=["POST"]),
     ]

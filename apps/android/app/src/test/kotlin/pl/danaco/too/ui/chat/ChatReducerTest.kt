@@ -26,7 +26,7 @@ class ChatReducerTest {
     private fun end(id: String, reason: ChatEndReason = ChatEndReason.COMPLETE) = CoreEvent.End(id, conv, reason, 0)
 
     @Test
-    fun poczatkowyStanToLadowanie() {
+    fun initialStateIsLoading() {
         val state = ChatUiState()
         assertEquals(ChatPhase.Loading, state.phase)
         assertFalse(state.isEmpty)
@@ -34,14 +34,14 @@ class ChatReducerTest {
     }
 
     @Test
-    fun pustaHistoriaDajeStanPusto() {
+    fun emptyHistoryGivesEmptyState() {
         val state = ChatReducer.historyLoaded(ChatUiState(), Result.success(emptyList()))
         assertEquals(ChatPhase.Ready, state.phase)
         assertTrue(state.isEmpty)
     }
 
     @Test
-    fun bladWczytaniaDajeStanBlad() {
+    fun loadErrorGivesErrorState() {
         val state = ChatReducer.historyLoaded(ChatUiState(), Result.failure(IllegalStateException("brak sieci")))
         val phase = assertIs<ChatPhase.Error>(state.phase)
         assertEquals("brak sieci", phase.message)
@@ -49,13 +49,13 @@ class ChatReducerTest {
     }
 
     @Test
-    fun ponowneWczytanieWracaDoLadowania() {
+    fun reloadReturnsToLoading() {
         val failed = ChatReducer.historyLoaded(ChatUiState(), Result.failure(IllegalStateException("x")))
         assertEquals(ChatPhase.Loading, ChatReducer.loading(failed).phase)
     }
 
     @Test
-    fun historiaNieGubiWiadomosciDodanychPrzedJejWczytaniem() {
+    fun historyKeepsMessagesAddedBeforeItIsLoaded() {
         val sentEarly = ChatReducer.userSent(ChatUiState(), "u1", "cześć")
         val history = listOf(ChatMessage("h1", MessageRole.ASSISTANT, "stara", MessageStatus.COMPLETE))
         val state = ChatReducer.historyLoaded(sentEarly, Result.success(history))
@@ -63,7 +63,7 @@ class ChatReducerTest {
     }
 
     @Test
-    fun wyslanieDodajeWiadomoscICzysciPole() {
+    fun sendAddsMessageAndClearsField() {
         val ready = ChatReducer.historyLoaded(ChatUiState(), Result.success(emptyList()))
         val typed = ChatReducer.inputChanged(ready, "Cześć")
         assertTrue(typed.canSend)
@@ -75,13 +75,13 @@ class ChatReducerTest {
     }
 
     @Test
-    fun pustePoleNieMozeBycWyslane() {
+    fun emptyFieldCannotBeSent() {
         val ready = ChatReducer.historyLoaded(ChatUiState(), Result.success(emptyList()))
         assertFalse(ChatReducer.inputChanged(ready, "   ").canSend)
     }
 
     @Test
-    fun odrzuconaWysylkaOznaczaBladIPokazujeProblem() {
+    fun rejectedSendMarksErrorAndShowsProblem() {
         val sent = ChatReducer.userSent(ChatUiState(), "u1", "x")
         val state = ChatReducer.sendResult(sent, "u1", SendResult.Rejected("Zbyt wiele żądań."))
         assertEquals(MessageStatus.FAILED, state.messages.single().status)
@@ -91,7 +91,7 @@ class ChatReducerTest {
     }
 
     @Test
-    fun oproznienieKolejkiPotwierdzaWyslanie() {
+    fun queueDrainConfirmsSend() {
         val queued = ChatReducer.sendResult(ChatReducer.userSent(ChatUiState(), "u1", "x"), "u1", SendResult.Queued)
         val withPending = ChatReducer.pending(queued, 1)
         assertEquals(MessageStatus.QUEUED, withPending.messages.single().status)
@@ -100,7 +100,7 @@ class ChatReducerTest {
     }
 
     @Test
-    fun strumienBudujeOdpowiedzZFragmentow() {
+    fun streamBuildsAnswerFromFragments() {
         var state = ChatReducer.historyLoaded(ChatUiState(), Result.success(emptyList()))
         state = ChatReducer.event(state, chunk("e1", 0, "Dzień "), conv)
         assertTrue(state.isStreaming)
@@ -114,7 +114,7 @@ class ChatReducerTest {
     }
 
     @Test
-    fun duplikatFragmentuPoWznowieniuJestPomijany() {
+    fun duplicateFragmentAfterResumeIsSkipped() {
         var state = ChatReducer.event(ChatUiState(phase = ChatPhase.Ready), chunk("e1", 0, "a"), conv)
         state = ChatReducer.event(state, chunk("e2", 1, "b"), conv)
         state = ChatReducer.event(state, chunk("e2b", 1, "b"), conv)
@@ -124,14 +124,14 @@ class ChatReducerTest {
     }
 
     @Test
-    fun fragmentZeZlejRozmowyIPoczatekBezIndeksuZeroSaPomijane() {
+    fun fragmentFromWrongConversationAndStartWithoutIndexZeroAreSkipped() {
         val base = ChatUiState(phase = ChatPhase.Ready)
         assertTrue(ChatReducer.event(base, chunk("e1", 0, "x", conversation = "inna"), conv).messages.isEmpty())
         assertTrue(ChatReducer.event(base, chunk("e2", 3, "x"), conv).messages.isEmpty())
     }
 
     @Test
-    fun przerwanieIBladKoncaOdpowiedzZOdpowiednimStatusem() {
+    fun interruptionAndErrorEndAnswerWithMatchingStatus() {
         val streaming = ChatReducer.event(ChatUiState(phase = ChatPhase.Ready), chunk("e1", 0, "a"), conv)
         val interrupted = ChatReducer.event(streaming, end("e2", ChatEndReason.INTERRUPTED), conv)
         assertEquals(MessageStatus.INTERRUPTED, interrupted.messages.single().status)
@@ -140,7 +140,7 @@ class ChatReducerTest {
     }
 
     @Test
-    fun bladRdzeniaPrzerywaStrumienIPokazujeKomunikat() {
+    fun coreErrorInterruptsStreamAndShowsMessage() {
         val streaming = ChatReducer.event(ChatUiState(phase = ChatPhase.Ready), chunk("e1", 0, "a"), conv)
         val state = ChatReducer.event(streaming, CoreEvent.Failure("e2", "E_MODEL_UNAVAILABLE", "Model jest chwilowo niedostępny."), conv)
         assertEquals(MessageStatus.FAILED, state.messages.single().status)
@@ -150,14 +150,14 @@ class ChatReducerTest {
     }
 
     @Test
-    fun zakonczenieBezStrumieniaIZdarzeniaNieznaneNicNieZmieniaja() {
+    fun endWithoutStreamAndUnknownEventsChangeNothing() {
         val base = ChatUiState(phase = ChatPhase.Ready)
         assertEquals(base, ChatReducer.event(base, end("e1"), conv))
         assertEquals(base, ChatReducer.event(base, CoreEvent.Unknown("e2", "memory.changed"), conv))
     }
 
     @Test
-    fun stanPolaczeniaTrafiaDoStanu() {
+    fun connectionStateReachesState() {
         val state = ChatReducer.connection(ChatUiState(), ConnectionState.Reconnecting(2, 4000))
         assertEquals(ConnectionState.Reconnecting(2, 4000), state.connection)
     }

@@ -23,24 +23,24 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .db import iso
 from .hub import EventHub
-from .redact import skroc_tekst
+from .redact import truncate_text
 
-dziennik = logging.getLogger("danaco_too.decisions")
+log = logging.getLogger("danaco_too.decisions")
 
-LIMIT_PLIKU_B = 1_000_000
-LIMIT_STRESZCZENIA = 300
-LIMIT_TYTULU = 200
-MAKS_NUMER_PUNKTU = 2**31 - 1
-WZORZEC_KLUCZA = re.compile(r"^[A-Za-z0-9_.\-]{1,100}$")
+FILE_LIMIT_B = 1_000_000
+SUMMARY_LIMIT = 300
+LIMIT_TITLE = 200
+MAX_ITEM_NUMBER = 2**31 - 1
+KEY_PATTERN = re.compile(r"^[A-Za-z0-9_.\-]{1,100}$")
 
 
-class _Elastyczny(BaseModel):
+class _Flexible(BaseModel):
     """Zmiany kontraktu są tylko addytywne: nieznane pola są ignorowane, nie odrzucane."""
 
     model_config = ConfigDict(extra="ignore")
 
 
-class SesjaEksportu(_Elastyczny):
+class ExportSession(_Flexible):
     id: str | None = None
     account: str | None = None
     place: str | None = None
@@ -48,10 +48,10 @@ class SesjaEksportu(_Elastyczny):
     status: str | None = None
 
 
-class DecyzjaOczekujaca(_Elastyczny):
+class PendingDecision(_Flexible):
     id: str = Field(min_length=1, max_length=100)
     kind: str = "unknown"
-    point_nr: int | None = Field(default=None, ge=0, le=MAKS_NUMER_PUNKTU)  # kolumna point_nr to int4
+    point_nr: int | None = Field(default=None, ge=0, le=MAX_ITEM_NUMBER)  # kolumna point_nr to int4
     title: str | None = None
     summary: str | None = None
     irreversible: bool = False
@@ -59,7 +59,7 @@ class DecyzjaOczekujaca(_Elastyczny):
     created_at: str | None = None
 
 
-class DecyzjaRozstrzygnieta(_Elastyczny):
+class ResolvedDecision(_Flexible):
     id: str = Field(min_length=1, max_length=100)
     kind: str | None = None
     title: str | None = None
@@ -67,148 +67,148 @@ class DecyzjaRozstrzygnieta(_Elastyczny):
     resolved_at: str | None = None
 
 
-class EksportDecyzji(_Elastyczny):
+class DecisionExport(_Flexible):
     version: int
     updated_at: str | None = None
-    session: SesjaEksportu = Field(default_factory=SesjaEksportu)
-    pending: list[DecyzjaOczekujaca] = Field(default_factory=list)
-    resolved_recent: list[DecyzjaRozstrzygnieta] = Field(default_factory=list)
+    session: ExportSession = Field(default_factory=ExportSession)
+    pending: list[PendingDecision] = Field(default_factory=list)
+    resolved_recent: list[ResolvedDecision] = Field(default_factory=list)
 
 
 @dataclass
-class WynikSynchronizacji:
-    plikow: int = 0
-    nieprawidlowych: int = 0
-    nowych: int = 0
-    rozstrzygnietych: int = 0
-    wycofanych: int = 0
+class SyncResult:
+    files: int = 0
+    invalid: int = 0
+    new_ones: int = 0
+    resolved: int = 0
+    withdrawn_items: int = 0
 
 
-def wczytaj_eksporty(katalog: str | Path) -> tuple[list[tuple[str, EksportDecyzji]], int]:
+def load_exports(directory: str | Path) -> tuple[list[tuple[str, DecisionExport]], int]:
     """Czyta pliki <konto>-<sesja8>.json; zwraca (poprawne eksporty, liczba odrzuconych plików)."""
-    sciezka = Path(katalog)
-    if not sciezka.is_dir():
+    path = Path(directory)
+    if not path.is_dir():
         return [], 0
-    wynik: list[tuple[str, EksportDecyzji]] = []
-    odrzucone = 0
-    for plik in sorted(sciezka.glob("*.json")):
-        klucz = plik.stem
-        if plik.is_symlink() or not plik.is_file() or not WZORZEC_KLUCZA.match(klucz):
-            odrzucone += 1
+    result: list[tuple[str, DecisionExport]] = []
+    rejected = 0
+    for file in sorted(path.glob("*.json")):
+        key = file.stem
+        if file.is_symlink() or not file.is_file() or not KEY_PATTERN.match(key):
+            rejected += 1
             continue
         try:
-            if plik.stat().st_size > LIMIT_PLIKU_B:
+            if file.stat().st_size > FILE_LIMIT_B:
                 raise ValueError("plik zbyt duży")
-            eksport = EksportDecyzji.model_validate(json.loads(plik.read_text(encoding="utf-8")))
-            if eksport.version != 1:
-                raise ValueError(f"nieobsługiwana wersja eksportu: {eksport.version}")
-        except Exception as blad:  # noqa: BLE001 - dowolny błąd jednego pliku (np. zbyt głęboki JSON) = plik niepoprawny
+            exportData = DecisionExport.model_validate(json.loads(file.read_text(encoding="utf-8")))
+            if exportData.version != 1:
+                raise ValueError(f"nieobsługiwana wersja eksportu: {exportData.version}")
+        except Exception as error:  # noqa: BLE001 - dowolny błąd jednego pliku (np. zbyt głęboki JSON) = plik niepoprawny
             # w dzienniku tylko nazwa pliku i klasa błędu — nie treść eksportu
-            dziennik.warning("odrzucono plik eksportu decyzji", extra={"file": plik.name, "error": type(blad).__name__})
-            odrzucone += 1
+            log.warning("odrzucono plik eksportu decyzji", extra={"file": file.name, "error": type(error).__name__})
+            rejected += 1
             continue
-        wynik.append((klucz, eksport))
-    return wynik, odrzucone
+        result.append((key, exportData))
+    return result, rejected
 
 
-def nazwy_eksportow(katalog: str | Path) -> set[str] | None:
+def export_names(directory: str | Path) -> set[str] | None:
     """Klucze (nazwy bez rozszerzenia) wszystkich plików *.json w katalogu, niezależnie od poprawności treści.
 
     None = katalog nie istnieje albo nie da się go odczytać: wtedy nic nie wiadomo o plikach i niczego się nie wycofuje.
     """
-    sciezka = Path(katalog)
+    path = Path(directory)
     try:
-        if not sciezka.is_dir():
+        if not path.is_dir():
             return None
-        return {plik.stem for plik in sciezka.glob("*.json")}
+        return {file.stem for file in path.glob("*.json")}
     except OSError:
         return None
 
 
-def opis_decyzji(w: asyncpg.Record | dict[str, Any]) -> dict[str, Any]:
-    wynik = {
+def decision_description(w: asyncpg.Record | dict[str, Any]) -> dict[str, Any]:
+    result = {
         "id": w["id"], "kind": w["kind"], "title": w["title"], "summary": w["summary"], "state": w["state"],
         "pointNr": w["point_nr"], "irreversible": bool(w["irreversible"]), "account": w["account"],
         "place": w["place"], "sessionTitle": w["session_title"], "firstSeenAt": iso(w["first_seen_at"]),
     }  # fmt: skip
-    return {k: v for k, v in wynik.items() if v is not None}
+    return {k: v for k, v in result.items() if v is not None}
 
 
-def _czas(tekst: str | None) -> datetime | None:
-    if not tekst:
+def _time(text: str | None) -> datetime | None:
+    if not text:
         return None
     try:
-        return datetime.fromisoformat(tekst)
+        return datetime.fromisoformat(text)
     except ValueError:
         return None
 
 
-def instrukcja_rozstrzygniecia(w: asyncpg.Record | dict[str, Any]) -> str:
+def resolution_instruction(w: asyncpg.Record | dict[str, Any]) -> str:
     """Polecenie do wpisania w oknie sesji (wersja 1 eksportu: rozstrzygnięcie tylko w sesji)."""
     if w["point_nr"] is not None:
-        numer = w["point_nr"]
-        return f"nadzor-akceptuj {numer}  albo  nadzor-odrzuc {numer} <uwaga>"
+        number = w["point_nr"]
+        return f"nadzor-akceptuj {number}  albo  nadzor-odrzuc {number} <uwaga>"
     if w["kind"] == "plan":
         return "nadzor-akceptuj plan  albo  nadzor-odrzuc plan <uwaga>"
-    identyfikator = str(w["decision_id"])
-    return f"nadzor-akceptuj {identyfikator}  albo  nadzor-odrzuc {identyfikator} <uwaga>"
+    identifier = str(w["decision_id"])
+    return f"nadzor-akceptuj {identifier}  albo  nadzor-odrzuc {identifier} <uwaga>"
 
 
-async def synchronizuj(pula: asyncpg.Pool, katalog: str | Path, hub: EventHub | None = None) -> WynikSynchronizacji:
+async def synchronize(pool: asyncpg.Pool, directory: str | Path, hub: EventHub | None = None) -> SyncResult:
     """Wczytuje eksporty i uzgadnia lustro w bazie; nowe oczekujące decyzje trafiają na kanał zdarzeń."""
-    eksporty, odrzucone = wczytaj_eksporty(katalog)
-    wynik = WynikSynchronizacji(plikow=len(eksporty), nieprawidlowych=odrzucone)
-    powiadomienia: list[dict[str, Any]] = []
-    for klucz, eksport in eksporty:
-        czesciowy, nowe_powiadomienia = WynikSynchronizacji(), []
+    exports, rejected = load_exports(directory)
+    result = SyncResult(files=len(exports), invalid=rejected)
+    notifications: list[dict[str, Any]] = []
+    for key, exportData in exports:
+        partial, new_notifications = SyncResult(), []
         try:
-            async with pula.acquire() as polaczenie, polaczenie.transaction():
-                await _uzgodnij_plik(polaczenie, klucz, eksport, czesciowy, nowe_powiadomienia)
+            async with pool.acquire() as connection, connection.transaction():
+                await _reconcile_file(connection, key, exportData, partial, new_notifications)
         except asyncpg.PostgresConnectionError:
             raise  # awaria bazy, nie błąd pliku
-        except asyncpg.PostgresError as blad:
+        except asyncpg.PostgresError as error:
             # transakcja pliku jest cofnięta; jeden zły plik nie blokuje pozostałych (liczony jako niepoprawny)
-            dziennik.warning("nie zapisano eksportu decyzji", extra={"file": f"{klucz}.json", "error": type(blad).__name__})
-            wynik.plikow -= 1
-            wynik.nieprawidlowych += 1
+            log.warning("nie zapisano eksportu decyzji", extra={"file": f"{key}.json", "error": type(error).__name__})
+            result.files -= 1
+            result.invalid += 1
             continue
-        wynik.nowych += czesciowy.nowych
-        wynik.rozstrzygnietych += czesciowy.rozstrzygnietych
-        wynik.wycofanych += czesciowy.wycofanych
-        powiadomienia.extend(nowe_powiadomienia)
+        result.new_ones += partial.new_ones
+        result.resolved += partial.resolved
+        result.withdrawn_items += partial.withdrawn_items
+        notifications.extend(new_notifications)
     # Pliki, które zniknęły: oczekujące decyzje wycofane. Liczy się obecność pliku, nie poprawność jego treści —
     # ucięty (zapis w toku) albo błędny plik nie zmienia stanu swoich decyzji, a brak katalogu nie wycofuje niczego.
-    obecne = nazwy_eksportow(katalog)
-    if obecne is not None:
-        async with pula.acquire() as polaczenie:
-            wycofane = await polaczenie.execute(
+    present = export_names(directory)
+    if present is not None:
+        async with pool.acquire() as connection:
+            withdrawn = await connection.execute(
                 "UPDATE decisions SET state = 'withdrawn', resolved_at = now()"
                 " WHERE state = 'pending' AND NOT (export_key = ANY($1::text[]))",
-                list(obecne),
+                list(present),
             )
-            wynik.wycofanych += int(wycofane.rsplit(" ", 1)[-1])
+            result.withdrawn_items += int(withdrawn.rsplit(" ", 1)[-1])
     if hub is not None:
-        for opis in powiadomienia:
-            hub.publish("decisions.pending", "system", opis)
-            hub.publish("notify.created", "system", {"kind": "decision", "title": opis["title"], "refId": opis["id"]})
-    return wynik
+        for description in notifications:
+            hub.publish("decisions.pending", "system", description)
+            hub.publish("notify.created", "system", {"kind": "decision", "title": description["title"], "refId": description["id"]})
+    return result
 
 
-async def _uzgodnij_plik(
-    polaczenie: asyncpg.Connection, klucz: str, eksport: EksportDecyzji, wynik: WynikSynchronizacji,
-    powiadomienia: list[dict[str, Any]],
+async def _reconcile_file(
+    connection: asyncpg.Connection, key: str, exportData: DecisionExport, result: SyncResult,
+    notifications: list[dict[str, Any]],
 ) -> None:  # fmt: skip
-    sesja = eksport.session
+    session = exportData.session
     # Blokada doradcza per plik: dwie równoległe synchronizacje (pętla obserwatora + ręczne decisions.refresh) nie
     # mogą się przeplatać na tych samych decyzjach — inaczej obie odczytują poprzedni != 'pending' i obie publikują
     # to samo powiadomienie. Blokada transakcyjna zwalnia się z COMMIT/ROLLBACK (działa też między procesami).
-    await polaczenie.execute("SELECT pg_advisory_xact_lock(hashtext($1)::bigint)", klucz)
-    identyfikatory_oczekujacych: set[str] = set()
-    for p in eksport.pending:
-        id_pelne = f"{klucz}:{p.id}"
-        identyfikatory_oczekujacych.add(id_pelne)
-        poprzedni = await polaczenie.fetchval("SELECT state FROM decisions WHERE id = $1 FOR UPDATE", id_pelne)
-        wiersz = await polaczenie.fetchrow(
+    await connection.execute("SELECT pg_advisory_xact_lock(hashtext($1)::bigint)", key)
+    pending_identifiers: set[str] = set()
+    for p in exportData.pending:
+        id_full = f"{key}:{p.id}"
+        pending_identifiers.add(id_full)
+        previous = await connection.fetchval("SELECT state FROM decisions WHERE id = $1 FOR UPDATE", id_full)
+        line = await connection.fetchrow(
             "INSERT INTO decisions (id, export_key, decision_id, session_id, account, place, session_title,"
             " session_status, kind, point_nr, title, summary, irreversible, options, state, created_at)"
             " VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'pending',$15)"
@@ -217,50 +217,50 @@ async def _uzgodnij_plik(
             " kind = EXCLUDED.kind, point_nr = EXCLUDED.point_nr, title = EXCLUDED.title, summary = EXCLUDED.summary,"
             " irreversible = EXCLUDED.irreversible, options = EXCLUDED.options, state = 'pending',"
             " resolution = NULL, resolved_at = NULL, last_seen_at = now() RETURNING *",
-            id_pelne, klucz, p.id, sesja.id, sesja.account, sesja.place,
-            skroc_tekst(sesja.title or "", LIMIT_TYTULU) or None, sesja.status, p.kind, p.point_nr,
-            skroc_tekst(p.title or "", LIMIT_TYTULU), skroc_tekst(p.summary or "", LIMIT_STRESZCZENIA), p.irreversible,
-            p.options, _czas(p.created_at),
+            id_full, key, p.id, session.id, session.account, session.place,
+            truncate_text(session.title or "", LIMIT_TITLE) or None, session.status, p.kind, p.point_nr,
+            truncate_text(p.title or "", LIMIT_TITLE), truncate_text(p.summary or "", SUMMARY_LIMIT), p.irreversible,
+            p.options, _time(p.created_at),
         )  # fmt: skip
-        if poprzedni != "pending":
-            wynik.nowych += 1
-            powiadomienia.append(opis_decyzji(wiersz))
+        if previous != "pending":
+            result.new_ones += 1
+            notifications.append(decision_description(line))
     # oczekujące w bazie, których już nie ma w pending: rozstrzygnięte (jeśli w resolved_recent) albo wycofane
-    rozstrzygniete = {r.id: r for r in eksport.resolved_recent}
-    zalegle = await polaczenie.fetch(
-        "SELECT id, decision_id FROM decisions WHERE export_key = $1 AND state = 'pending'", klucz
+    resolved = {r.id: r for r in exportData.resolved_recent}
+    overdue = await connection.fetch(
+        "SELECT id, decision_id FROM decisions WHERE export_key = $1 AND state = 'pending'", key
     )
-    for z in zalegle:
-        if z["id"] in identyfikatory_oczekujacych:
+    for z in overdue:
+        if z["id"] in pending_identifiers:
             continue
-        r = rozstrzygniete.get(z["decision_id"])
+        r = resolved.get(z["decision_id"])
         if r is not None:
-            await polaczenie.execute(
+            await connection.execute(
                 "UPDATE decisions SET state = 'resolved', resolution = $2, resolved_at = coalesce($3, now())"
                 " WHERE id = $1",
-                z["id"], r.resolution, _czas(r.resolved_at),
+                z["id"], r.resolution, _time(r.resolved_at),
             )  # fmt: skip
-            wynik.rozstrzygnietych += 1
+            result.resolved += 1
         else:
-            await polaczenie.execute(
+            await connection.execute(
                 "UPDATE decisions SET state = 'withdrawn', resolved_at = now() WHERE id = $1", z["id"]
             )
-            wynik.wycofanych += 1
+            result.withdrawn_items += 1
     # historia: ostatnio rozstrzygnięte, których rdzeń nie widział jako oczekujących
-    for r in eksport.resolved_recent:
-        await polaczenie.execute(
+    for r in exportData.resolved_recent:
+        await connection.execute(
             "INSERT INTO decisions (id, export_key, decision_id, session_id, account, place, session_title,"
             " session_status, kind, title, state, resolution, resolved_at)"
             " VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'resolved',$11,$12) ON CONFLICT (id) DO NOTHING",
-            f"{klucz}:{r.id}", klucz, r.id, sesja.id, sesja.account, sesja.place,
-            skroc_tekst(sesja.title or "", LIMIT_TYTULU) or None, sesja.status, r.kind or "unknown",
-            skroc_tekst(r.title or "", LIMIT_TYTULU), r.resolution, _czas(r.resolved_at),
+            f"{key}:{r.id}", key, r.id, session.id, session.account, session.place,
+            truncate_text(session.title or "", LIMIT_TITLE) or None, session.status, r.kind or "unknown",
+            truncate_text(r.title or "", LIMIT_TITLE), r.resolution, _time(r.resolved_at),
         )  # fmt: skip
 
 
-async def lista(pula: asyncpg.Pool, stan: str | None = None, limit: int = 100) -> list[asyncpg.Record]:
-    return await pula.fetch(
+async def items(pool: asyncpg.Pool, state: str | None = None, limit: int = 100) -> list[asyncpg.Record]:
+    return await pool.fetch(
         "SELECT * FROM decisions WHERE ($1::text IS NULL OR state = $1)"
         " ORDER BY (state = 'pending') DESC, first_seen_at DESC LIMIT $2",
-        stan, max(1, min(limit, 500)),
+        state, max(1, min(limit, 500)),
     )  # fmt: skip

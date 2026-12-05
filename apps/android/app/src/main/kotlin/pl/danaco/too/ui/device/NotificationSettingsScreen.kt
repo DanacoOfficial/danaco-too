@@ -54,7 +54,7 @@ fun NotificationSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                     "przelacznik_usluga",
                 ) { value ->
                     update { it.copy(keepConnected = value) }
-                    CoreConnectionService.sync(context, CoreConnectionService.potrzebna(context))
+                    CoreConnectionService.sync(context, CoreConnectionService.required(context))
                 }
             }
             SectionCard {
@@ -132,7 +132,7 @@ fun NotificationSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                         )
                     },
-                    modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin).testTag("otworz_ustawienia_kanalow"),
+                    modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("otworz_ustawienia_kanalow"),
                 ) { Text(stringResource(R.string.notif_open_system)) }
             }
         }
@@ -144,7 +144,7 @@ fun NotificationSettingsScreen(container: AppContainer, onBack: () -> Unit) {
 private fun TimeStepper(label: String, minutes: Int, tag: String, onChange: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().testTag(tag), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TooSpacing.od2)) {
         Text("$label ${minutesText(minutes)}", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        OutlinedButton(onClick = { onChange((minutes - 30 + 1440) % 1440) }, modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin)) { Text("−30") }
-        OutlinedButton(onClick = { onChange((minutes + 30) % 1440) }, modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin)) { Text("+30") }
+        OutlinedButton(onClick = { onChange((minutes - 30 + 1440) % 1440) }, modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch)) { Text("−30") }
+        OutlinedButton(onClick = { onChange((minutes + 30) % 1440) }, modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch)) { Text("+30") }
     }
 }

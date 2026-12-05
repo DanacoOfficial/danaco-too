@@ -22,44 +22,44 @@ import urllib.request
 import uuid
 
 from danaco_too import auth
-from helpers import KORZEN, MOCK_MODELU, BazaTestowa, wymagaj_bazy
+from helpers import MODEL_MOCK, ROOT, TestDatabase, require_db
 
 
-def wolny_port() -> int:
-    with socket.socket() as gniazdo:
-        gniazdo.bind(("127.0.0.1", 0))
-        return gniazdo.getsockname()[1]
+def free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
 
 
-@wymagaj_bazy
-class TestInstancjaProbna(unittest.TestCase):
+@require_db
+class TestProbeInstance(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.baza = BazaTestowa()
-        cls.config = cls.baza.utworz()
-        cls.port = wolny_port()
-        cls.srodowisko = {
+        cls.base = TestDatabase()
+        cls.config = cls.base.create()
+        cls.port = free_port()
+        cls.environment = {
             **{k: os.environ[k] for k in ("PATH", "HOME", "LANG", "LC_ALL") if k in os.environ},
-            "PYTHONPATH": f"{KORZEN / 'services/core/src'}:{KORZEN / 'packages/python'}", "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTHONPATH": f"{ROOT / 'services/core/src'}:{ROOT / 'packages/python'}", "PYTHONDONTWRITEBYTECODE": "1",
             "DANACO_TOO_HOST": "127.0.0.1", "DANACO_TOO_PORT": str(cls.port), "DANACO_TOO_LOG_LEVEL": "INFO",
             "DANACO_TOO_PG_HOST": cls.config.pg_host, "DANACO_TOO_PG_PORT": str(cls.config.pg_port),
-            "DANACO_TOO_PG_USER": cls.config.pg_user, "DANACO_TOO_PG_DATABASE": cls.baza.nazwa,
+            "DANACO_TOO_PG_USER": cls.config.pg_user, "DANACO_TOO_PG_DATABASE": cls.base.name,
             "DANACO_TOO_EMBEDDER": "hash", "DANACO_TOO_SYNC_INTERVAL_S": "0",
             "DANACO_TOO_MODEL_MODE": "cli",
-            "DANACO_TOO_MODEL_COMMAND": json.dumps([sys.executable, str(MOCK_MODELU), "--name", "strumien_dlugi"]),
+            "DANACO_TOO_MODEL_COMMAND": json.dumps([sys.executable, str(MODEL_MOCK), "--name", "strumien_dlugi"]),
         }  # fmt: skip
         # Wyjście serwera trafia do pliku tymczasowego, a nie do rury: nieczytana rura zapełniłaby bufor i zablokowała serwer (ustalenie „Nieczytany stdout=PIPE serwera”).
-        cls.dziennik = tempfile.TemporaryFile(mode="w+", encoding="utf-8")  # noqa: SIM115 - zamykany w tearDownClass
-        cls.proces = subprocess.Popen(
-            [sys.executable, "-m", "danaco_too"], env=cls.srodowisko, stdout=cls.dziennik, stderr=subprocess.STDOUT
+        cls.log = tempfile.TemporaryFile(mode="w+", encoding="utf-8")  # noqa: SIM115 - zamykany w tearDownClass
+        cls.process = subprocess.Popen(
+            [sys.executable, "-m", "danaco_too"], env=cls.environment, stdout=cls.log, stderr=subprocess.STDOUT
         )
-        cls.adres = f"http://127.0.0.1:{cls.port}"
-        koniec = time.monotonic() + 30
-        while time.monotonic() < koniec:
-            if cls.proces.poll() is not None:
-                raise AssertionError("rdzeń zakończył się przy starcie: " + cls.wyjscie_serwera())
+        cls.address = f"http://127.0.0.1:{cls.port}"
+        end = time.monotonic() + 30
+        while time.monotonic() < end:
+            if cls.process.poll() is not None:
+                raise AssertionError("rdzeń zakończył się przy starcie: " + cls.server_output())
             try:
-                with urllib.request.urlopen(f"{cls.adres}/api/health", timeout=1):
+                with urllib.request.urlopen(f"{cls.address}/api/health", timeout=1):
                     break
             except OSError:
                 time.sleep(0.1)
@@ -67,123 +67,123 @@ class TestInstancjaProbna(unittest.TestCase):
             raise AssertionError("rdzeń nie odpowiada na /api/health")
 
     @classmethod
-    def wyjscie_serwera(cls) -> str:
+    def server_output(cls) -> str:
         """Dotychczasowe wyjście serwera (stdout i stderr) z pliku tymczasowego."""
-        cls.dziennik.flush()
-        cls.dziennik.seek(0)
-        return cls.dziennik.read()
+        cls.log.flush()
+        cls.log.seek(0)
+        return cls.log.read()
 
     @classmethod
     def tearDownClass(cls) -> None:
-        if cls.proces.poll() is None:
-            cls.proces.send_signal(signal.SIGTERM)
+        if cls.process.poll() is None:
+            cls.process.send_signal(signal.SIGTERM)
             try:
-                cls.proces.wait(timeout=15)
+                cls.process.wait(timeout=15)
             except subprocess.TimeoutExpired:
-                cls.proces.kill()
-        cls.dziennik.close()
-        cls.baza.usun()
+                cls.process.kill()
+        cls.log.close()
+        cls.base.remove()
 
     # --- pomocnicze ------------------------------------------------------------------------------------------
 
-    def zadanie(self, klucz: auth.KluczUrzadzenia, device_id: str, metoda: str, sciezka: str, dane=None):
-        cialo = b"" if dane is None else json.dumps(dane, separators=(",", ":")).encode()
-        naglowki = klucz.naglowki(metoda, sciezka, cialo, device_id)
-        zadanie = urllib.request.Request(f"{self.adres}{sciezka}", data=cialo or None, method=metoda,
-                                         headers={**naglowki, "Content-Type": "application/json"})  # fmt: skip
+    def task(self, key: auth.DeviceKey, device_id: str, method: str, path: str, data=None):
+        body = b"" if data is None else json.dumps(data, separators=(",", ":")).encode()
+        headers = key.headers(method, path, body, device_id)
+        task = urllib.request.Request(f"{self.address}{path}", data=body or None, method=method,
+                                         headers={**headers, "Content-Type": "application/json"})  # fmt: skip
         try:
-            with urllib.request.urlopen(zadanie, timeout=15) as odpowiedz:
-                return odpowiedz.status, json.loads(odpowiedz.read() or b"{}")
-        except urllib.error.HTTPError as blad:
-            return blad.code, json.loads(blad.read() or b"{}")
+            with urllib.request.urlopen(task, timeout=15) as answer:
+                return answer.status, json.loads(answer.read() or b"{}")
+        except urllib.error.HTTPError as error:
+            return error.code, json.loads(error.read() or b"{}")
 
-    def zarejestruj(self) -> tuple[auth.KluczUrzadzenia, str]:
-        konsola = subprocess.run(
-            [sys.executable, "-m", "danaco_too.admin", "pair"], env=self.srodowisko, capture_output=True, text=True, timeout=60, check=False
+    def register(self) -> tuple[auth.DeviceKey, str]:
+        console = subprocess.run(
+            [sys.executable, "-m", "danaco_too.admin", "pair"], env=self.environment, capture_output=True, text=True, timeout=60, check=False
         )
-        self.assertEqual(konsola.returncode, 0, konsola.stderr)
-        kod = konsola.stdout.split("Kod rejestracji: ")[1].split()[0]
-        klucz = auth.KluczUrzadzenia()
-        dane = {"pairingCode": kod, "deviceName": "próbne", "deviceType": "windows", "publicKey": klucz.publiczny_b64}
-        status, odpowiedz = self.zadanie(klucz, auth.REJESTRACJA, "POST", "/api/devices/registration", dane)
-        self.assertEqual(status, 201, odpowiedz)
-        return klucz, odpowiedz["deviceId"]
+        self.assertEqual(console.returncode, 0, console.stderr)
+        code = console.stdout.split("Kod rejestracji: ")[1].split()[0]
+        key = auth.DeviceKey()
+        data = {"pairingCode": code, "deviceName": "próbne", "deviceType": "windows", "publicKey": key.public_b64}
+        status, answer = self.task(key, auth.REGISTRATION, "POST", "/api/devices/registration", data)
+        self.assertEqual(status, 201, answer)
+        return key, answer["deviceId"]
 
     # --- testy ------------------------------------------------------------------------------------------------
 
-    def test_zdrowie_i_nieznane_sciezki(self) -> None:
-        with urllib.request.urlopen(f"{self.adres}/api/health", timeout=5) as odpowiedz:
-            dane = json.loads(odpowiedz.read())
-        self.assertEqual((dane["status"], dane["version"]), ("ok", "0.2.0"))
-        with self.assertRaises(urllib.error.HTTPError) as kontekst:
-            urllib.request.urlopen(f"{self.adres}/api/nie-ma", timeout=5)
-        self.assertEqual(kontekst.exception.code, 404)
-        with self.assertRaises(urllib.error.HTTPError) as kontekst:
-            urllib.request.urlopen(f"{self.adres}/api/conversations", timeout=5)  # bez podpisu
-        self.assertEqual(kontekst.exception.code, 401)
+    def test_health_and_unknown_paths(self) -> None:
+        with urllib.request.urlopen(f"{self.address}/api/health", timeout=5) as answer:
+            data = json.loads(answer.read())
+        self.assertEqual((data["status"], data["version"]), ("ok", "0.2.0"))
+        with self.assertRaises(urllib.error.HTTPError) as context:
+            urllib.request.urlopen(f"{self.address}/api/nie-ma", timeout=5)
+        self.assertEqual(context.exception.code, 404)
+        with self.assertRaises(urllib.error.HTTPError) as context:
+            urllib.request.urlopen(f"{self.address}/api/conversations", timeout=5)  # bez podpisu
+        self.assertEqual(context.exception.code, 401)
 
-    def test_pelna_sciezka_klienta_rejestracja_wiadomosc_strumien_sse_na_zywo(self) -> None:
-        klucz, id_urzadzenia = self.zarejestruj()
-        status, rozmowa = self.zadanie(klucz, id_urzadzenia, "POST", "/api/conversations", {"title": "próba"})
+    def test_full_client_path_registration_message_live_sse_stream(self) -> None:
+        key, id_devices = self.register()
+        status, conversation = self.task(key, id_devices, "POST", "/api/conversations", {"title": "próba"})
         self.assertEqual(status, 201)
-        id_rozmowy = rozmowa["conversationId"]
+        conversation_id = conversation["conversationId"]
 
-        polaczenie = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
-        polaczenie.request("GET", "/api/events", headers=klucz.naglowki("GET", "/api/events", b"", id_urzadzenia))
-        odpowiedz = polaczenie.getresponse()
-        self.assertEqual(odpowiedz.status, 200)
-        self.assertTrue(odpowiedz.getheader("Content-Type").startswith("text/event-stream"))
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+        connection.request("GET", "/api/events", headers=key.headers("GET", "/api/events", b"", id_devices))
+        answer = connection.getresponse()
+        self.assertEqual(answer.status, 200)
+        self.assertTrue(answer.getheader("Content-Type").startswith("text/event-stream"))
 
-        def nastepne_zdarzenie() -> tuple[str, dict]:
-            nazwa, dane = None, None
+        def next_event() -> tuple[str, dict]:
+            name, data = None, None
             while True:
-                linia = odpowiedz.readline().decode("utf-8").rstrip("\n")
-                if linia.startswith("event: "):
-                    nazwa = linia[7:]
-                elif linia.startswith("data: "):
-                    dane = json.loads(linia[6:])
-                elif linia == "" and nazwa:
-                    return nazwa, dane
+                line = answer.readline().decode("utf-8").rstrip("\n")
+                if line.startswith("event: "):
+                    name = line[7:]
+                elif line.startswith("data: "):
+                    data = json.loads(line[6:])
+                elif line == "" and name:
+                    return name, data
 
         try:
-            self.assertEqual(nastepne_zdarzenie()[0], "stream.ready")
-            status, przyjeta = self.zadanie(klucz, id_urzadzenia, "POST", f"/api/conversations/{id_rozmowy}/messages",
+            self.assertEqual(next_event()[0], "stream.ready")
+            status, accepted = self.task(key, id_devices, "POST", f"/api/conversations/{conversation_id}/messages",
                                             {"text": "TAJNA-TRESC-SERWER-PROBNY", "clientId": "p-1"})  # fmt: skip
-            self.assertEqual(status, 202, przyjeta)
-            fragmenty = []
+            self.assertEqual(status, 202, accepted)
+            fragments = []
             while True:
-                nazwa, koperta = nastepne_zdarzenie()
-                if nazwa == "chat.chunk":
-                    fragmenty.append(koperta["payload"]["text"])
-                if nazwa == "chat.end":
+                name, envelope = next_event()
+                if name == "chat.chunk":
+                    fragments.append(envelope["payload"]["text"])
+                if name == "chat.end":
                     break
-            self.assertEqual("".join(fragmenty), "abcdefgh")
-            self.assertGreaterEqual(len(fragmenty), 3)
+            self.assertEqual("".join(fragments), "abcdefgh")
+            self.assertGreaterEqual(len(fragments), 3)
         finally:
-            polaczenie.close()
-        status, historia = self.zadanie(klucz, id_urzadzenia, "GET", f"/api/conversations/{id_rozmowy}/messages")
-        self.assertEqual([m["role"] for m in historia["items"]], ["user", "assistant"])
-        liczba_audytu = self.baza.sql("SELECT count(*) FROM audit_log WHERE conversation_id = $1", uuid.UUID(id_rozmowy), wartosc=True)
-        self.assertGreaterEqual(liczba_audytu, 2)  # dowód z planu: ≥ 2 wpisy audytu na rozmowę
+            connection.close()
+        status, history = self.task(key, id_devices, "GET", f"/api/conversations/{conversation_id}/messages")
+        self.assertEqual([m["role"] for m in history["items"]], ["user", "assistant"])
+        audit_count = self.base.sql("SELECT count(*) FROM audit_log WHERE conversation_id = $1", uuid.UUID(conversation_id), value=True)
+        self.assertGreaterEqual(audit_count, 2)  # dowód z planu: ≥ 2 wpisy audytu na rozmowę
 
-    def test_zzz_dziennik_techniczny_nie_zawiera_tresci_a_zakonczenie_jest_lagodne(self) -> None:
+    def test_zzz_technical_log_contains_no_content_and_shutdown_is_graceful(self) -> None:
         """Ostatni test klasy (kolejność alfabetyczna): SIGTERM, czysty kod wyjścia, zwolniony port, dziennik JSON."""
-        self.proces.send_signal(signal.SIGTERM)
-        kod = self.proces.wait(timeout=30)
+        self.process.send_signal(signal.SIGTERM)
+        code = self.process.wait(timeout=30)
         # uvicorn po łagodnym zamknięciu ponownie podnosi przechwycony sygnał, więc kod bywa 0 albo −SIGTERM;
         # systemd traktuje SIGTERM wysłany przez siebie jako zakończenie prawidłowe
-        self.assertIn(kod, (0, -signal.SIGTERM))
-        wyjscie = self.wyjscie_serwera()
-        self.assertIn("Application shutdown complete", wyjscie)  # wyłączenie aplikacji (zamknięcie puli bazy) wykonane
-        self.assertNotIn("TAJNA-TRESC-SERWER-PROBNY", wyjscie)
-        wiersze = [w for w in wyjscie.splitlines() if w.strip()]
-        self.assertTrue(wiersze)
-        for wiersz in wiersze:
-            if wiersz.startswith("{"):
-                json.loads(wiersz)  # dziennik techniczny to JSON jeden obiekt na wiersz
-        with socket.socket() as gniazdo:
-            gniazdo.settimeout(1)
-            self.assertNotEqual(gniazdo.connect_ex(("127.0.0.1", self.port)), 0, "port nadal zajęty po zakończeniu")
+        self.assertIn(code, (0, -signal.SIGTERM))
+        output = self.server_output()
+        self.assertIn("Application shutdown complete", output)  # wyłączenie aplikacji (zamknięcie puli bazy) wykonane
+        self.assertNotIn("TAJNA-TRESC-SERWER-PROBNY", output)
+        lines = [w for w in output.splitlines() if w.strip()]
+        self.assertTrue(lines)
+        for line in lines:
+            if line.startswith("{"):
+                json.loads(line)  # dziennik techniczny to JSON jeden obiekt na wiersz
+        with socket.socket() as sock:
+            sock.settimeout(1)
+            self.assertNotEqual(sock.connect_ex(("127.0.0.1", self.port)), 0, "port nadal zajęty po zakończeniu")
 
 
 if __name__ == "__main__":

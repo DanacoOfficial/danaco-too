@@ -9,58 +9,58 @@
 // i dopiero wtedy podpisuje — interfejs nie podpisze potwierdzenia bez weryfikacji użytkownika.
 // Pozostałe funkcje (teksty do podpisu, kanoniczny JSON, odcisk) pochodzą bez zmian z klienta webowego.
 import { invoke } from '@tauri-apps/api/core';
-import { losowyNonce, sha256Hex } from '../../../web/src/core/encoding.ts';
-import { czasRdzenia } from './time.ts';
+import { randomNonce, sha256Hex } from '../../../web/src/core/encoding.ts';
+import { coreTime } from './time.ts';
 import {
-  IDENTYFIKATOR_REJESTRACJI, tekstZadania,
-  type MetodaPotwierdzenia, type NaglowkiPodpisu, type ParaKluczy, type Potwierdzenie,
+  REGISTRATION_IDENTIFIER, requestText,
+  type ConfirmationMethod, type SignatureHeaders, type KeyPair, type Confirmation,
 } from '../../../web/src/core/signature.ts';
 
 export * from '../../../web/src/core/signature.ts';
 
 /** Uchwyt klucza z Menedżera poświadczeń — w miejscu CryptoKey; nie zawiera materiału klucza. */
-function uchwyt(type: 'private' | 'public'): CryptoKey {
-  return Object.freeze({ type, extractable: false, algorithm: { name: 'Ed25519' }, usages: type === 'private' ? ['sign'] : ['verify'], magazyn: 'menedzer-poswiadczen' }) as unknown as CryptoKey;
+function handle(type: 'private' | 'public'): CryptoKey {
+  return Object.freeze({ type, extractable: false, algorithm: { name: 'Ed25519' }, usages: type === 'private' ? ['sign'] : ['verify'], store: 'menedzer-poswiadczen' }) as unknown as CryptoKey;
 }
 
-export const UCHWYT_PRYWATNY = uchwyt('private');
-export const UCHWYT_PUBLICZNY = uchwyt('public');
+export const PRIVATE_HANDLE = handle('private');
+export const PUBLIC_HANDLE = handle('public');
 
 /** Aplikacja Windows potwierdza działania krytyczne weryfikacją użytkownika (Windows Hello) w warstwie natywnej. */
-export const POTWIERDZENIE_NATYWNE = true;
+export const NATIVE_CONFIRMATION = true;
 
-export function obslugujeEd25519(): boolean {
+export function handlesEd25519(): boolean {
   return true;
 }
 
 /** Tworzy (albo wczytuje istniejący) klucz urządzenia w Menedżerze poświadczeń. */
-export async function generujPare(): Promise<ParaKluczy> {
+export async function generatePair(): Promise<KeyPair> {
   await invoke<string>('klucz_utworz');
-  return { prywatny: UCHWYT_PRYWATNY, publiczny: UCHWYT_PUBLICZNY };
+  return { privateKey: PRIVATE_HANDLE, publicKey: PUBLIC_HANDLE };
 }
 
-export async function kluczPublicznyBase64(_publiczny: CryptoKey): Promise<string> {
+export async function publicKeyBase64(_public: CryptoKey): Promise<string> {
   return invoke<string>('klucz_utworz');
 }
 
-export async function podpisz(_prywatny: CryptoKey, tekst: string): Promise<string> {
-  return invoke<string>('podpisz_tekst', { tekst });
+export async function sign(_private: CryptoKey, text: string): Promise<string> {
+  return invoke<string>('podpisz_tekst', { text });
 }
 
-export async function naglowkiPodpisu(
-  prywatny: CryptoKey,
-  metoda: string,
-  cel: string,
-  cialo: string,
+export async function signatureHeaders(
+  privateKey: CryptoKey,
+  method: string,
+  target: string,
+  body: string,
   deviceId: string,
-  czas: number = czasRdzenia(),
-  nonce: string = losowyNonce(),
-): Promise<NaglowkiPodpisu> {
-  const skrot = await sha256Hex(cialo);
-  const podpis = await podpisz(prywatny, tekstZadania(metoda, cel, skrot, czas, nonce, deviceId));
-  const naglowki: NaglowkiPodpisu = { 'X-Too-Timestamp': String(czas), 'X-Too-Nonce': nonce, 'X-Too-Signature': podpis };
-  if (deviceId !== IDENTYFIKATOR_REJESTRACJI) naglowki['X-Too-Device'] = deviceId;
-  return naglowki;
+  time: number = coreTime(),
+  nonce: string = randomNonce(),
+): Promise<SignatureHeaders> {
+  const hash = await sha256Hex(body);
+  const signature = await sign(privateKey, requestText(method, target, hash, time, nonce, deviceId));
+  const headers: SignatureHeaders = { 'X-Too-Timestamp': String(time), 'X-Too-Nonce': nonce, 'X-Too-Signature': signature };
+  if (deviceId !== REGISTRATION_IDENTIFIER) headers['X-Too-Device'] = deviceId;
+  return headers;
 }
 
 /**
@@ -68,13 +68,13 @@ export async function naglowkiPodpisu(
  * i metodę (`biometric` przy Windows Hello) wyznacza warstwa natywna — argumenty `deviceId`, `metoda` i `czas` są pomijane,
  * żeby interfejs nie mógł wymusić innej metody ani podpisać cudzego identyfikatora.
  */
-export async function zlozPotwierdzenie(
-  _prywatny: CryptoKey,
+export async function composeConfirmation(
+  _private: CryptoKey,
   _deviceId: string,
-  akcja: string,
-  cialoBezPotwierdzenia: Record<string, unknown>,
-  _metoda?: MetodaPotwierdzenia,
-  _czas?: number,
-): Promise<Potwierdzenie> {
-  return invoke<Potwierdzenie>('podpisz_potwierdzenie', { akcja, cialo: cialoBezPotwierdzenia });
+  action: string,
+  bodyWithoutConfirmation: Record<string, unknown>,
+  _method?: ConfirmationMethod,
+  _time?: number,
+): Promise<Confirmation> {
+  return invoke<Confirmation>('podpisz_potwierdzenie', { action, body: bodyWithoutConfirmation });
 }

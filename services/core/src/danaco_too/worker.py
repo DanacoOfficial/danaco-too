@@ -25,75 +25,75 @@ from typing import Any
 
 import asyncpg
 
-from .config import Config, wczytaj_konfiguracje
-from .db import init_polaczenia
-from .logs import skonfiguruj_dziennik
-from .memory_review import obsluga_przegladu, zaplanuj_przeglad
+from .config import Config, load_config
+from .db import init_connections
+from .logs import configure_logging
+from .memory_review import handling_overview, schedule_review
 from .queue import JobQueue
-from .retention import uruchom_retencje
+from .retention import run_retention
 
-dziennik = logging.getLogger("danaco_too.worker")
+log = logging.getLogger("danaco_too.worker")
 
-Obsluga = Callable[[asyncpg.Record], Awaitable[None]]
+Handling = Callable[[asyncpg.Record], Awaitable[None]]
 
 HEARTBEAT_S = 60.0  # odświeżanie dzierżawy zadania (locked_at); reclaim_stale odbiera zadania nieodświeżane przez 600 s
 
 
 class Worker:
-    def __init__(self, pula: asyncpg.Pool, obslugi: dict[str, Obsluga], worker_id: str | None = None) -> None:
-        self.kolejka = JobQueue(pula)
-        self.obslugi = obslugi
+    def __init__(self, pool: asyncpg.Pool, handlers: dict[str, Handling], worker_id: str | None = None) -> None:
+        self.queue = JobQueue(pool)
+        self.handlers = handlers
         self.worker_id = worker_id or f"{socket.gethostname()}:{os.getpid()}"
         self.heartbeat_s = HEARTBEAT_S
-        self._zatrzymany = False
-        self._obudzenie = asyncio.Event()
+        self._stopped = False
+        self._wakeup = asyncio.Event()
 
-    def zatrzymaj(self) -> None:
+    def stop(self) -> None:
         """Łagodne zatrzymanie: bieżące zadanie się kończy, kolejne nie jest pobierane, `run_forever` wychodzi."""
-        self._zatrzymany = True
-        self._obudzenie.set()
+        self._stopped = True
+        self._wakeup.set()
 
     @property
-    def zatrzymany(self) -> bool:
-        return self._zatrzymany
+    def stopped(self) -> bool:
+        return self._stopped
 
     async def _heartbeat(self, job_id: int) -> None:
         """Co `heartbeat_s` odświeża dzierżawę zadania; błąd bazy nie przerywa zadania (najwyżej reclaim_stale)."""
         while True:
             await asyncio.sleep(self.heartbeat_s)
             try:
-                if not await self.kolejka.heartbeat(job_id, self.worker_id):
-                    dziennik.warning("utrata dzierżawy zadania (heartbeat)", extra={"job": job_id})
-            except Exception as blad:  # noqa: BLE001 - heartbeat jest pomocniczy
-                dziennik.warning("heartbeat zadania nie powiódł się", extra={"job": job_id, "error": type(blad).__name__})
+                if not await self.queue.heartbeat(job_id, self.worker_id):
+                    log.warning("utrata dzierżawy zadania (heartbeat)", extra={"job": job_id})
+            except Exception as error:  # noqa: BLE001 - heartbeat jest pomocniczy
+                log.warning("heartbeat zadania nie powiódł się", extra={"job": job_id, "error": type(error).__name__})
 
     async def run_once(self) -> bool:
         """Wykonuje jedno gotowe zadanie; zwraca False, gdy kolejka jest pusta (albo worker jest zatrzymywany)."""
-        if self._zatrzymany:
+        if self._stopped:
             return False
-        zadanie = await self.kolejka.claim(self.worker_id, list(self.obslugi))
-        if zadanie is None:
+        task = await self.queue.claim(self.worker_id, list(self.handlers))
+        if task is None:
             return False
-        obsluga = self.obslugi[zadanie["kind"]]
-        id_zadania, proba = zadanie["id"], zadanie["attempts"]
-        heartbeat = asyncio.create_task(self._heartbeat(id_zadania), name=f"heartbeat-{id_zadania}")
+        handling = self.handlers[task["kind"]]
+        task_id, attempt = task["id"], task["attempts"]
+        heartbeat = asyncio.create_task(self._heartbeat(task_id), name=f"heartbeat-{task_id}")
         try:
             try:
-                await obsluga(zadanie)
+                await handling(task)
             except asyncio.CancelledError:
                 # zatrzymanie w trakcie zadania: zwolnij je do ponowienia (nie zostawiaj w `running` do reclaim_stale)
                 with contextlib.suppress(Exception):
                     await asyncio.shield(
-                        self.kolejka.fail(id_zadania, "przerwane", retry=True, worker_id=self.worker_id, attempts=proba)
+                        self.queue.fail(task_id, "przerwane", retry=True, worker_id=self.worker_id, attempts=attempt)
                     )
                 raise
-            except Exception as blad:  # noqa: BLE001 - każdy błąd obsługi = ponowienie lub odłożenie zadania
-                dziennik.warning("błąd zadania", extra={"job": id_zadania, "kind": zadanie["kind"], "error": type(blad).__name__})
+            except Exception as error:  # noqa: BLE001 - każdy błąd obsługi = ponowienie lub odłożenie zadania
+                log.warning("błąd zadania", extra={"job": task_id, "kind": task["kind"], "error": type(error).__name__})
                 await asyncio.shield(
-                    self.kolejka.fail(id_zadania, type(blad).__name__, worker_id=self.worker_id, attempts=proba)
+                    self.queue.fail(task_id, type(error).__name__, worker_id=self.worker_id, attempts=attempt)
                 )
             else:
-                await asyncio.shield(self.kolejka.complete(id_zadania, self.worker_id, proba))
+                await asyncio.shield(self.queue.complete(task_id, self.worker_id, attempt))
         finally:
             heartbeat.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
@@ -101,59 +101,59 @@ class Worker:
         return True
 
     async def run_until_empty(self) -> int:
-        liczba = 0
+        count = 0
         while await self.run_once():
-            liczba += 1
-        return liczba
+            count += 1
+        return count
 
-    async def run_forever(self, pula: asyncpg.Pool, poll_s: float = 5.0) -> None:
+    async def run_forever(self, pool: asyncpg.Pool, poll_s: float = 5.0) -> None:
         """Pętla robocza do `zatrzymaj()`; błąd bazy (claim, reclaim_stale) kończy ją wyjątkiem — decyduje o tym demon."""
-        def wybudz(*_: Any) -> None:
-            self._obudzenie.set()
+        def wake(*_: Any) -> None:
+            self._wakeup.set()
 
-        async with pula.acquire() as nasluch:
-            await nasluch.add_listener("too_jobs", wybudz)
+        async with pool.acquire() as listener:
+            await listener.add_listener("too_jobs", wake)
             try:
-                while not self._zatrzymany:
-                    await self.kolejka.reclaim_stale()
+                while not self._stopped:
+                    await self.queue.reclaim_stale()
                     while await self.run_once():
                         pass
-                    if self._zatrzymany:
+                    if self._stopped:
                         break
-                    self._obudzenie.clear()
+                    self._wakeup.clear()
                     with contextlib.suppress(TimeoutError):
-                        await asyncio.wait_for(self._obudzenie.wait(), timeout=poll_s)
+                        await asyncio.wait_for(self._wakeup.wait(), timeout=poll_s)
             finally:
                 with contextlib.suppress(Exception):  # połączenie mogło paść razem z bazą
-                    await nasluch.remove_listener("too_jobs", wybudz)
+                    await listener.remove_listener("too_jobs", wake)
 
 
-def obslugi_domyslne(pula: asyncpg.Pool, konfiguracja: Config) -> dict[str, Obsluga]:
-    async def retencja(zadanie: asyncpg.Record) -> None:
-        await uruchom_retencje(pula, konfiguracja)
+def handlers_default(pool: asyncpg.Pool, configuration: Config) -> dict[str, Handling]:
+    async def retention(task: asyncpg.Record) -> None:
+        await run_retention(pool, configuration)
 
-    return {"retention.run": retencja, "memory.review": obsluga_przegladu(pula, konfiguracja)}
+    return {"retention.run": retention, "memory.review": handling_overview(pool, configuration)}
 
 
-async def _glowna() -> int:
-    konfiguracja = wczytaj_konfiguracje()
-    skonfiguruj_dziennik(konfiguracja.log_level)
-    argumenty: dict[str, Any] = konfiguracja.pg_polaczenie()
-    if not argumenty:
+async def _main() -> int:
+    configuration = load_config()
+    configure_logging(configuration.log_level)
+    args: dict[str, Any] = configuration.pg_connection()
+    if not args:
         print("worker: baza danych nie jest skonfigurowana (pg_host albo pg_dsn)", file=sys.stderr)
         return 1
-    pula = await asyncpg.create_pool(min_size=1, max_size=4, init=init_polaczenia, **argumenty)
+    pool = await asyncpg.create_pool(min_size=1, max_size=4, init=init_connections, **args)
     try:
-        await zaplanuj_przeglad(JobQueue(pula))  # przegląd pamięci co 90 dni: samoplanujące się zadanie
-        await Worker(pula, obslugi_domyslne(pula, konfiguracja)).run_forever(pula)
+        await schedule_review(JobQueue(pool))  # przegląd pamięci co 90 dni: samoplanujące się zadanie
+        await Worker(pool, handlers_default(pool, configuration)).run_forever(pool)
     finally:
-        await pula.close()
+        await pool.close()
     return 0
 
 
 def main() -> int:
     try:
-        return asyncio.run(_glowna())
+        return asyncio.run(_main())
     except KeyboardInterrupt:
         return 0
 

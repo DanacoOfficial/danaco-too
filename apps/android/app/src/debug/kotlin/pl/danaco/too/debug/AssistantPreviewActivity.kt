@@ -15,24 +15,24 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.fragment.app.FragmentActivity
 import pl.danaco.too.TooApplication
 import pl.danaco.too.ui.theme.TooTheme
-import pl.danaco.too.ui.too.AsystentScreen
-import pl.danaco.too.ui.too.KreatorAsystenta
+import pl.danaco.too.ui.too.AssistantScreen
+import pl.danaco.too.ui.too.AssistantWizard
 
 /**
  * Tylko debug: ekran „Asystent telefonu” (`--es ekran ustawienia`) albo kreator (`--es ekran kreator`) bez parowania,
  * do zrzutów na emulatorze: `am start -n pl.danaco.too/.debug.PodgladAsystentaActivity --es ekran kreator`.
  */
-class PodgladAsystentaActivity : FragmentActivity() {
+class AssistantPreviewActivity : FragmentActivity() {
     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val container = (application as TooApplication).container
-        val kreator = intent.getStringExtra("ekran") == "kreator"
+        val wizard = intent.getStringExtra("ekran") == "kreator"
         setContent {
             TooTheme {
                 Box(Modifier.fillMaxSize().systemBarsPadding().semantics { testTagsAsResourceId = true }) {
-                    if (kreator) KreatorAsystenta(container) { finish() } else AsystentScreen(container) { finish() }
+                    if (wizard) AssistantWizard(container) { finish() } else AssistantScreen(container) { finish() }
                 }
             }
         }

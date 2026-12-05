@@ -70,7 +70,7 @@ fun MemoryScreen(state: MemoryUiState, onSelectTab: (MemoryKind) -> Unit, onRetr
                         Tab(
                             selected = kind == state.tab,
                             onClick = { onSelectTab(kind) },
-                            modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin).testTag("zakladka_${kind.name.lowercase()}"),
+                            modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("zakladka_${kind.name.lowercase()}"),
                             text = { Text(stringResource(tabLabel(kind))) },
                         )
                     }
@@ -108,12 +108,12 @@ private fun MemoryItem(entry: MemoryEntry) {
     val colors = TooThemeAccess.colors
     Surface(
         shape = RoundedCornerShape(TooRadius.md),
-        color = colors.powierzchnia,
-        border = BorderStroke(1.dp, colors.linia),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.line),
         modifier = Modifier.fillMaxWidth().testTag("wpis_pamieci"),
     ) {
         Column(Modifier.padding(TooSpacing.od4)) {
-            Text(entry.title, style = MaterialTheme.typography.titleMedium, color = colors.tekst)
+            Text(entry.title, style = MaterialTheme.typography.titleMedium, color = colors.text)
             Text(entry.detail, style = MaterialTheme.typography.bodyMedium, color = colors.tekst2)
             // Rodzaj podany tekstem, nie samym kolorem.
             Text(stringResource(kindLabel(entry.kind)), style = MaterialTheme.typography.labelMedium, color = colors.tekst3)

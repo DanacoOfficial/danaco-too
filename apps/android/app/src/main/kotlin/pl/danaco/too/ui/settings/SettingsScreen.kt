@@ -153,7 +153,7 @@ fun SettingsScreen(
         Button(
             onClick = onSaveUrl,
             enabled = state.urlDirty,
-            modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin).testTag("przycisk_zapisz_adres"),
+            modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("przycisk_zapisz_adres"),
         ) { Text(stringResource(R.string.settings_core_url_save)) }
 
         SectionTitle(R.string.settings_section_autonomy)
@@ -162,7 +162,7 @@ fun SettingsScreen(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = TooSize.dotykMin + TooSpacing.od2)
+                    .defaultMinSize(minHeight = TooSize.minTouch + TooSpacing.od2)
                     .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelectAutonomy(option.level) })
                     .testTag("autonomia_${option.level.value}")
                     .padding(vertical = TooSpacing.od1),
@@ -170,7 +170,7 @@ fun SettingsScreen(
             ) {
                 RadioButton(selected = selected, onClick = null)
                 Column(Modifier.padding(start = TooSpacing.od3)) {
-                    Text(stringResource(option.title), style = MaterialTheme.typography.titleSmall, color = colors.tekst)
+                    Text(stringResource(option.title), style = MaterialTheme.typography.titleSmall, color = colors.text)
                     Text(stringResource(option.description), style = MaterialTheme.typography.bodySmall, color = colors.tekst2)
                 }
             }
@@ -186,7 +186,7 @@ fun SettingsScreen(
         ).forEach { (screen, label, tag) ->
             OutlinedButton(
                 onClick = { onOpen(screen) },
-                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = TooSize.dotykMin).padding(vertical = TooSpacing.od1).testTag(tag),
+                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = TooSize.minTouch).padding(vertical = TooSpacing.od1).testTag(tag),
             ) { Text(stringResource(label)) }
         }
 
@@ -194,7 +194,7 @@ fun SettingsScreen(
         Row(
             Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = TooSize.dotykMin)
+                .defaultMinSize(minHeight = TooSize.minTouch)
                 .toggleable(value = state.saved.useMockCore, role = Role.Switch, onValueChange = onMockChange)
                 .testTag("przelacznik_atrapa"),
             verticalAlignment = Alignment.CenterVertically,
@@ -232,7 +232,7 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(
                     onClick = onDismissCritical,
-                    modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin),
+                    modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch),
                 ) { Text(stringResource(R.string.settings_critical_ok)) }
             },
         )

@@ -49,8 +49,8 @@ import pl.danaco.too.ui.settings.SettingsRoute
 import pl.danaco.too.ui.settings.SettingsViewModel
 import pl.danaco.too.ui.theme.LocalTooColors
 import pl.danaco.too.ui.too.AccessScreen
-import pl.danaco.too.ui.too.AsystentScreen
-import pl.danaco.too.ui.too.KreatorAsystenta
+import pl.danaco.too.ui.too.AssistantScreen
+import pl.danaco.too.ui.too.AssistantWizard
 import pl.danaco.too.ui.too.ConversationScreen
 import pl.danaco.too.ui.too.DayScreen
 import pl.danaco.too.ui.too.HistoryScreen
@@ -58,7 +58,7 @@ import pl.danaco.too.ui.too.MemoryScreen
 import pl.danaco.too.ui.too.MoreScreen
 import pl.danaco.too.ui.too.MoreTarget
 import pl.danaco.too.ui.too.PairingScreen
-import pl.danaco.too.ui.too.PrzejscieEkranu
+import pl.danaco.too.ui.too.ScreenTransition
 
 /** Cele dolnego paska (jak nawigacja dolna klienta web: Rozmowa, Kontekst/Dzień, Pamięć, Więcej). */
 enum class Destination(val label: String, @DrawableRes val icon: Int, val tag: String, val key: String) {
@@ -82,10 +82,10 @@ fun TooApp(container: AppContainer, requestedScreen: String? = null, focusInput:
     }
 
     // Kreator „Too jako asystent” raz po sparowaniu (rola asystenta, mikrofon, nakładka, praca w tle).
-    val asystent by container.asystent.stan.collectAsStateWithLifecycle()
-    if (!asystent.kreatorPokazany) {
+    val assistant by container.assistant.state.collectAsStateWithLifecycle()
+    if (!assistant.wizardShown) {
         Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
-            KreatorAsystenta(container) { container.asystent.zmien { it.copy(kreatorPokazany = true) } }
+            AssistantWizard(container) { container.assistant.change { it.copy(wizardShown = true) } }
         }
         return
     }
@@ -115,18 +115,18 @@ fun TooApp(container: AppContainer, requestedScreen: String? = null, focusInput:
 
     Scaffold(
         modifier = Modifier.semantics { testTagsAsResourceId = true },
-        containerColor = c.tlo,
+        containerColor = c.background,
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (!imeVisible && more == null) {
-                NavigationBar(containerColor = c.powierzchnia) {
+                NavigationBar(containerColor = c.surface) {
                     Destination.entries.forEach { item ->
                         NavigationBarItem(
                             selected = destination == item,
                             onClick = { destination = item; more = null },
                             icon = { Icon(painterResource(item.icon), contentDescription = null) },
                             label = { Text(item.label) },
-                            colors = NavigationBarItemDefaults.colors(indicatorColor = c.akcentTlo),
+                            colors = NavigationBarItemDefaults.colors(indicatorColor = c.accentBackground),
                             modifier = Modifier.testTag(item.tag),
                         )
                     }
@@ -137,7 +137,7 @@ fun TooApp(container: AppContainer, requestedScreen: String? = null, focusInput:
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             val close = { more = null }
             // Przejście między ekranami (Motion.kt): przenikanie z przesunięciem; przy ograniczonym ruchu bez animacji.
-            PrzejscieEkranu(more to destination) { (target, ekran) ->
+            ScreenTransition(more to destination) { (target, screen) ->
             if (target != null) {
                 when (target) {
                     MoreTarget.Access -> AccessScreen(session, container.guard, close)
@@ -147,7 +147,7 @@ fun TooApp(container: AppContainer, requestedScreen: String? = null, focusInput:
                     MoreTarget.Log -> ActionLogScreen(container, close)
                     MoreTarget.Notifications -> NotificationSettingsScreen(container, close)
                     MoreTarget.Security -> SecurityScreen(container, close)
-                    MoreTarget.Assistant -> AsystentScreen(container, close)
+                    MoreTarget.Assistant -> AssistantScreen(container, close)
                     MoreTarget.PhoneSettings -> {
                         val vm: SettingsViewModel = viewModel(factory = viewModelFactory { initializer { SettingsViewModel(container.settings) } })
                         val state by vm.state.collectAsStateWithLifecycle()
@@ -163,7 +163,7 @@ fun TooApp(container: AppContainer, requestedScreen: String? = null, focusInput:
                     }
                 }
             } else {
-                when (ekran) {
+                when (screen) {
                     Destination.Chat -> ConversationScreen(session, focus) { more = MoreTarget.History }
                     Destination.Day -> DayScreen(session)
                     Destination.Memory -> MemoryScreen(session)

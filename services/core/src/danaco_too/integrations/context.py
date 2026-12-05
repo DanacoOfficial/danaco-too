@@ -10,39 +10,39 @@ from typing import Any
 
 import asyncpg
 
-from .agenda import opis_wydarzenia
+from .agenda import event_description
 
 
 class ContextService:
-    def __init__(self, pula: asyncpg.Pool) -> None:
-        self.pula = pula
+    def __init__(self, pool: asyncpg.Pool) -> None:
+        self.pool = pool
 
     async def snapshot(self) -> dict[str, Any]:
-        teraz = datetime.now(UTC)
-        trwajace = await self.pula.fetch(
-            "SELECT * FROM calendar_events WHERE starts_at <= $1 AND ends_at > $1 ORDER BY starts_at LIMIT 10", teraz
+        now = datetime.now(UTC)
+        ongoing = await self.pool.fetch(
+            "SELECT * FROM calendar_events WHERE starts_at <= $1 AND ends_at > $1 ORDER BY starts_at LIMIT 10", now
         )
-        kolejne = await self.pula.fetch(
-            "SELECT * FROM calendar_events WHERE starts_at > $1 AND starts_at < $2 ORDER BY starts_at LIMIT 5", teraz, teraz + timedelta(hours=24)
+        subsequent = await self.pool.fetch(
+            "SELECT * FROM calendar_events WHERE starts_at > $1 AND starts_at < $2 ORDER BY starts_at LIMIT 5", now, now + timedelta(hours=24)
         )
-        poczta = await self.pula.fetch(
+        mail = await self.pool.fetch(
             "SELECT label, count(*) AS n FROM mail_messages WHERE NOT is_read AND label <> 'noise' GROUP BY label"
         )
-        telefon = await self.pula.fetchval("SELECT count(*) FROM phone_events WHERE NOT seen AND label <> 'noise'")
-        decyzje = await self.pula.fetchval("SELECT count(*) FROM decisions WHERE state = 'pending'")
-        zatwierdzenia = await self.pula.fetchval("SELECT count(*) FROM jobs WHERE state = 'pending_approval'")
-        pilne = await self.pula.fetch(
+        phone = await self.pool.fetchval("SELECT count(*) FROM phone_events WHERE NOT seen AND label <> 'noise'")
+        decisions = await self.pool.fetchval("SELECT count(*) FROM decisions WHERE state = 'pending'")
+        approvals = await self.pool.fetchval("SELECT count(*) FROM jobs WHERE state = 'pending_approval'")
+        urgent = await self.pool.fetch(
             "SELECT id, account, from_name, from_addr, received_at FROM mail_messages WHERE NOT is_read AND label = 'urgent'"
             " ORDER BY received_at DESC LIMIT 5"
         )
-        nieprzeczytane = {w["label"]: int(w["n"]) for w in poczta}
+        unread = {w["label"]: int(w["n"]) for w in mail}
         return {
-            "generatedAt": teraz.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
-            "calendar": {"now": [opis_wydarzenia(w) for w in trwajace], "next24h": [opis_wydarzenia(w) for w in kolejne]},
+            "generatedAt": now.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+            "calendar": {"now": [event_description(w) for w in ongoing], "next24h": [event_description(w) for w in subsequent]},
             "unread": {
-                "mail": sum(nieprzeczytane.values()), "mailByLabel": nieprzeczytane, "phone": int(telefon or 0),
-                "urgentMail": [{"id": int(w["id"]), "account": w["account"], "from": w["from_name"] or w["from_addr"]} for w in pilne],
+                "mail": sum(unread.values()), "mailByLabel": unread, "phone": int(phone or 0),
+                "urgentMail": [{"id": int(w["id"]), "account": w["account"], "from": w["from_name"] or w["from_addr"]} for w in urgent],
             },
-            "openDecisions": int(decyzje or 0),
-            "pendingApprovals": int(zatwierdzenia or 0),
+            "openDecisions": int(decisions or 0),
+            "pendingApprovals": int(approvals or 0),
         }

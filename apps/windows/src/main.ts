@@ -9,39 +9,39 @@ import './appearance/tokens.css';
 import '../../web/src/styles/kit.css';
 import '../../web/src/styles/application.css';
 import './appearance/window.css';
-import { AplikacjaToo } from '../../web/src/ui/app.ts';
-import { zarejestrujKomponenty } from '../../web/src/ui/html.ts';
-import { zastosujWyglad } from '../../web/src/ui/theme.ts';
-import type { GniazdoWs } from '../../web/src/core/ws.ts';
-import { KlientWindows } from './platform/client.ts';
-import { MagazynWindows } from './platform/storage.ts';
-import { adresWsRdzenia, dziennik, fetchRdzenia, wczytajKonfiguracje, zainstalujFetch, zsynchronizujCzas } from './platform/native.ts';
-import { zainstalujOkno } from './platform/window.ts';
+import { TooApp } from '../../web/src/ui/app.ts';
+import { registerComponents } from '../../web/src/ui/html.ts';
+import { applyAppearance } from '../../web/src/ui/theme.ts';
+import type { WsSocket } from '../../web/src/core/ws.ts';
+import { WindowsClient } from './platform/client.ts';
+import { WindowsStore } from './platform/storage.ts';
+import { coreWsAddress, log, coreFetch, loadConfiguration, installFetch, syncTime } from './platform/native.ts';
+import { installWindow } from './platform/window.ts';
 
 async function start(): Promise<void> {
-  const korzen = document.getElementById('aplikacja');
-  if (!korzen) throw new Error('Brak elementu #aplikacja');
-  const konfiguracja = await wczytajKonfiguracje();
+  const root = document.getElementById('aplikacja');
+  if (!root) throw new Error('Brak elementu #aplikacja');
+  const configuration = await loadConfiguration();
   document.documentElement.dataset['platforma'] = 'windows';
-  zainstalujFetch(konfiguracja.coreUrl);
+  installFetch(configuration.coreUrl);
   // Poprawka zegara przed pierwszym podpisanym żądaniem (rdzeń odrzuca znaczniki czasu spoza okna), potem co 10 minut.
-  await zsynchronizujCzas(konfiguracja.coreUrl);
-  window.setInterval(() => void zsynchronizujCzas(konfiguracja.coreUrl), 600_000);
-  zastosujWyglad();
-  zarejestrujKomponenty();
-  const adresWs = adresWsRdzenia(konfiguracja.coreUrl);
-  const aplikacja = new AplikacjaToo(
-    new KlientWindows(konfiguracja.coreUrl, fetchRdzenia),
-    new MagazynWindows(),
-    () => new WebSocket(adresWs) as unknown as GniazdoWs,
+  await syncTime(configuration.coreUrl);
+  window.setInterval(() => void syncTime(configuration.coreUrl), 600_000);
+  applyAppearance();
+  registerComponents();
+  const wsAddress = coreWsAddress(configuration.coreUrl);
+  const app = new TooApp(
+    new WindowsClient(configuration.coreUrl, coreFetch),
+    new WindowsStore(),
+    () => new WebSocket(wsAddress) as unknown as WsSocket,
   );
-  zainstalujOkno(aplikacja, korzen);
-  dziennik(`interfejs: start (rdzeń ${konfiguracja.coreUrl}, klucz: ${konfiguracja.ochronaKlucza})`);
-  await aplikacja.start(korzen);
+  installWindow(app, root);
+  log(`interfejs: start (rdzeń ${configuration.coreUrl}, klucz: ${configuration.keyProtection})`);
+  await app.start(root);
 }
 
-void start().catch((blad: unknown) => {
-  dziennik(`interfejs: błąd startu ${String(blad).slice(0, 200)}`);
-  const korzen = document.getElementById('aplikacja');
-  if (korzen) korzen.textContent = `Nie udało się uruchomić Danaco Too: ${String(blad)}`;
+void start().catch((error: unknown) => {
+  log(`interfejs: błąd startu ${String(error).slice(0, 200)}`);
+  const root = document.getElementById('aplikacja');
+  if (root) root.textContent = `Nie udało się uruchomić Danaco Too: ${String(error)}`;
 });

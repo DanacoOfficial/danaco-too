@@ -12,44 +12,44 @@ import logging
 from starlette.applications import Starlette
 
 from ..services import Services
-from .wiring import zbuduj_integracje
+from .wiring import build_integrations
 
-dziennik = logging.getLogger("danaco_too.integrations.runtime")
-ODSTEP_PRZEKAZNIKA_S = 2.0
+log = logging.getLogger("danaco_too.integrations.runtime")
+INTERVAL_RELAY_S = 2.0
 
 
-async def _petla(aplikacja: Starlette, uslugi: Services) -> None:
+async def _loop(app: Starlette, services: Services) -> None:
     while True:
         try:
-            integracje = getattr(aplikacja.state, "integrations", None)
-            if integracje is None:
-                integracje = zbuduj_integracje(uslugi.pool, uslugi.queue, uslugi.audit, uslugi.config, uslugi.hub, broker=uslugi.broker)
-                aplikacja.state.integrations = integracje
-            uslugi.integrations = integracje  # narzędzia modelu (mail.list/calendar.list) czytają integracje z usług
-            if integracje.relay is not None:
-                await integracje.relay.oproznij()
+            integrations = getattr(app.state, "integrations", None)
+            if integrations is None:
+                integrations = build_integrations(services.pool, services.queue, services.audit, services.config, services.hub, broker=services.broker)
+                app.state.integrations = integrations
+            services.integrations = integrations  # narzędzia modelu (mail.list/calendar.list) czytają integracje z usług
+            if integrations.relay is not None:
+                await integrations.relay.empty()
         except asyncio.CancelledError:
             raise
-        except Exception:  # noqa: BLE001 - przekaźnik nie może przerwać usługi
-            dziennik.exception("błąd przekaźnika powiadomień")
-        await _pauza(ODSTEP_PRZEKAZNIKA_S)
+        except Exception:
+            log.exception("błąd przekaźnika powiadomień")
+        await _pause(INTERVAL_RELAY_S)
 
 
-async def _pauza(sekundy: float) -> None:
+async def _pause(seconds: float) -> None:
     with contextlib.suppress(TimeoutError):
-        await asyncio.wait_for(asyncio.Event().wait(), timeout=sekundy)
+        await asyncio.wait_for(asyncio.Event().wait(), timeout=seconds)
 
 
-def uruchom(aplikacja: Starlette, uslugi: Services | None) -> asyncio.Task[None] | None:
+def run(app: Starlette, services: Services | None) -> asyncio.Task[None] | None:
     """Startuje przekaźnik, gdy obserwator rdzenia jest włączony (sync_interval_s > 0)."""
-    if uslugi is None or uslugi.config.sync_interval_s <= 0:
+    if services is None or services.config.sync_interval_s <= 0:
         return None
-    return asyncio.create_task(_petla(aplikacja, uslugi), name="danaco-too-przekaznik-powiadomien")
+    return asyncio.create_task(_loop(app, services), name="danaco-too-przekaznik-powiadomien")
 
 
-async def zatrzymaj(zadanie: asyncio.Task[None] | None) -> None:
-    if zadanie is None:
+async def stop(task: asyncio.Task[None] | None) -> None:
+    if task is None:
         return
-    zadanie.cancel()
+    task.cancel()
     with contextlib.suppress(asyncio.CancelledError, Exception):
-        await zadanie
+        await task
