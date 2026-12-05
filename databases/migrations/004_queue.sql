@@ -1,14 +1,3 @@
--- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
--- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
--- https://github.com/DanacoOfficial | support@danaco-group.pl
---
--- Module:           databases/migrations/004_queue.sql
--- Responsibility:   Implements 004_queue.
--- Dependencies:     none
--- Author:           Danaco Official
--- Version:          1.0.0, 2026-12-05
--- License:          see the LICENSE file or https://www.danaco-group.pl
-
 -- Danaco Too — migracja 0004: kolejka zadań (FOR UPDATE SKIP LOCKED + LISTEN/NOTIFY, ADR-8) i wysyłka z opóźnieniem.
 -- Idempotentna.
 
@@ -64,7 +53,3 @@ CREATE TABLE IF NOT EXISTS outbox (
     undo_token  text
 );
 CREATE INDEX IF NOT EXISTS outbox_due_idx ON outbox (send_at) WHERE state = 'pending';
-
--- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
--- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
--- Support: support@danaco-group.pl
