@@ -62,6 +62,6 @@ export function pairingErrorDescription(error: unknown, fallback: Message): Erro
   const status = typeof b?.status === 'number' ? b.status : 0;
   const p = TEXT.pairing;
   if (code === 'E_RATE_LIMITED' || status === 429) return { ...p.errorLimit, details: general.details };
-  if (code === 'E_PAIRING_CODE_INVALID' || code === 'E_PAIRING_CODE_EXPIRED' || status === 403) return { ...p.codeOfError, details: general.details };
+  if (code === 'E_PAIRING_CODE_INVALID' || code === 'E_PAIRING_CODE_EXPIRED' || status === 403) return { ...p.errorCode, details: general.details };
   return general;
 }

@@ -18,12 +18,12 @@
 use serde_json::{json, Value};
 
 /// Maksymalna liczba argumentów wiersza poleceń i ich łączna długość (zapora przed nadużyciem).
-const LIMIT_ARGS: usize = 32;
-const LIMIT_LENGTH_ARG: usize = 4096;
+const ARGS_LIMIT: usize = 32;
+const ARG_LENGTH_LIMIT: usize = 4096;
 
 /// Rozkłada argumenty narzędzia `app.launch` na program i listę argumentów (bez dotykania systemu — funkcja czysta,
 /// testowalna). Program musi być niepustym napisem; argumenty, jeśli są, to tablica napisów w rozsądnych granicach.
-pub fn argi_app_launch(args: &Value) -> Result<(String, Vec<String>), String> {
+pub fn parse_app_launch_args(args: &Value) -> Result<(String, Vec<String>), String> {
     let record = args.as_object().ok_or("app.launch: argumenty muszą być obiektem JSON")?;
     let program = record
         .get("program")
@@ -31,18 +31,18 @@ pub fn argi_app_launch(args: &Value) -> Result<(String, Vec<String>), String> {
         .map(str::trim)
         .filter(|p| !p.is_empty())
         .ok_or("app.launch: brak nazwy programu")?;
-    if program.len() > LIMIT_LENGTH_ARG {
+    if program.len() > ARG_LENGTH_LIMIT {
         return Err("app.launch: nazwa programu za długa".into());
     }
     let mut args = Vec::new();
     if let Some(list) = record.get("args") {
         let array = list.as_array().ok_or("app.launch: args musi być tablicą napisów")?;
-        if array.len() > LIMIT_ARGS {
+        if array.len() > ARGS_LIMIT {
             return Err("app.launch: zbyt wiele argumentów".into());
         }
         for a in array {
             let s = a.as_str().ok_or("app.launch: args musi być tablicą napisów")?;
-            if s.len() > LIMIT_LENGTH_ARG {
+            if s.len() > ARG_LENGTH_LIMIT {
                 return Err("app.launch: argument za długi".into());
             }
             args.push(s.to_string());
@@ -53,7 +53,7 @@ pub fn argi_app_launch(args: &Value) -> Result<(String, Vec<String>), String> {
 
 /// Uruchamia program w tle (bez powłoki — bezpośrednio plik wykonywalny z argumentami). Zwraca `{ ok: true }`.
 pub fn app_launch(args: &Value) -> Result<Value, String> {
-    let (program, args) = argi_app_launch(args)?;
+    let (program, args) = parse_app_launch_args(args)?;
     let mut command = std::process::Command::new(&program);
     command.args(&args);
     // Na Windows odpinamy nowy proces od okna konsoli (CREATE_NO_WINDOW), żeby uruchomienie nie błyskało konsolą.
@@ -104,23 +104,23 @@ mod tests {
 
     #[test]
     fn app_launch_requires_program() {
-        assert!(argi_app_launch(&json!({})).is_err());
-        assert!(argi_app_launch(&json!({ "program": "" })).is_err());
-        assert!(argi_app_launch(&json!([1, 2])).is_err());
-        let (p, a) = argi_app_launch(&json!({ "program": "notepad.exe" })).unwrap();
+        assert!(parse_app_launch_args(&json!({})).is_err());
+        assert!(parse_app_launch_args(&json!({ "program": "" })).is_err());
+        assert!(parse_app_launch_args(&json!([1, 2])).is_err());
+        let (p, a) = parse_app_launch_args(&json!({ "program": "notepad.exe" })).unwrap();
         assert_eq!(p, "notepad.exe");
         assert!(a.is_empty());
-        let (p, a) = argi_app_launch(&json!({ "program": " notepad ", "args": ["a.txt", "b.txt"] })).unwrap();
+        let (p, a) = parse_app_launch_args(&json!({ "program": " notepad ", "args": ["a.txt", "b.txt"] })).unwrap();
         assert_eq!(p, "notepad");
         assert_eq!(a, vec!["a.txt", "b.txt"]);
     }
 
     #[test]
     fn app_launch_rejects_bad_arguments() {
-        assert!(argi_app_launch(&json!({ "program": "x", "args": "no-board" })).is_err());
-        assert!(argi_app_launch(&json!({ "program": "x", "args": [1, 2] })).is_err());
+        assert!(parse_app_launch_args(&json!({ "program": "x", "args": "not-array" })).is_err());
+        assert!(parse_app_launch_args(&json!({ "program": "x", "args": [1, 2] })).is_err());
         let large: Vec<Value> = (0..40).map(|_| json!("x")).collect();
-        assert!(argi_app_launch(&json!({ "program": "x", "args": large })).is_err());
+        assert!(parse_app_launch_args(&json!({ "program": "x", "args": large })).is_err());
     }
 
     #[test]

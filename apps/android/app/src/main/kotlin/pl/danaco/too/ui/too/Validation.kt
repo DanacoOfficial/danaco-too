@@ -4,7 +4,7 @@
 package pl.danaco.too.ui.too
 
 /**
- * Walidacja pól (jak `apps/web/src/ui/validation.ts`). Komunikaty = `contracts/schemas/text-pl.json` → `teksty.walidacja`
+ * Walidacja pól (jak `apps/web/src/ui/validation.ts`). Komunikaty = `contracts/schemas/text-pl.json` → `texts.validation`
  * (spacje niełamliwe z eksportu zastąpione zwykłymi; zgodność pilnuje test `ValidationTest`).
  * Reguła zwraca komunikat błędu albo `null`, gdy wartość jest poprawna.
  */
@@ -12,14 +12,14 @@ object Validation {
     object Texts {
         const val REQUIRED = "Uzupełnij to pole."
         const val ONLY_SPACES = "Pole nie może zawierać samych spacji."
-        const val TOO_SHORT = "Wpisz co najmniej {liczba}."
-        const val TOO_LONG = "Wpisz najwyżej {liczba} (teraz: {ile})."
+        const val TOO_SHORT = "Wpisz co najmniej {count}."
+        const val TOO_LONG = "Wpisz najwyżej {limitText} (teraz: {count})."
         const val PAIRING_CODE = "Kod parowania ma 10 znaków: litery i cyfry. Myślniki i spacje nie mają znaczenia."
         const val PAIRING_CODE_CHARS = "Kod parowania zawiera tylko litery A–Z i cyfry."
         const val SERVER_ADDRESS = "Adres serwera zaczyna się od https://, np. https://too.danaco-group.pl."
         const val SUMMARY = "Popraw zaznaczone pola."
         const val SUMMARY_SINGLE = "Popraw zaznaczone pole."
-        val CHARS = listOf("mark", "chars", "znaków")
+        val CHARS = listOf("znak", "znaki", "znaków")
     }
 
     /** Forma rzeczownika dla liczby (1 znak, 2 znaki, 5 znaków, 22 znaki) — jak `forma()` w kliencie web. */
@@ -43,8 +43,8 @@ object Validation {
         val count = w.trim().codePointCount(0, w.trim().length)
         return when {
             count == 0 -> null
-            count < min -> Texts.TOO_SHORT.replace("{liczba}", numeral(min))
-            count > max -> Texts.TOO_LONG.replace("{liczba}", numeral(max)).replace("{ile}", count.toString())
+            count < min -> Texts.TOO_SHORT.replace("{count}", numeral(min))
+            count > max -> Texts.TOO_LONG.replace("{limitText}", numeral(max)).replace("{count}", count.toString())
             else -> null
         }
     }

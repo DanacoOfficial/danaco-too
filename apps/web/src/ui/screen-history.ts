@@ -8,13 +8,13 @@ import { errorMessageFrom } from './text-html.ts';
 import type { App } from './types.ts';
 
 export function mountHistory(app: App, root: HTMLElement): () => void {
-  const T = TEXT.historyItems;
+  const T = TEXT.history;
   root.innerHTML = `
     <div class="too-screen-head"><h2>${esc(T.title)}</h2><div class="too-screen-head__end">
-      <button class="too-btn too-btn--quiet too-btn--small" type="button" data-akcja="refresh" aria-label="${esc(T.refreshAria)}">${esc(TEXT.general.refresh)}</button>
-      <button class="too-btn too-btn--main too-btn--small" type="button" data-akcja="new">${icon('plus', true)}${esc(T.fresh)}</button></div></div>
+      <button class="too-btn too-btn--quiet too-btn--small" type="button" data-action="refresh" aria-label="${esc(T.refreshAria)}">${esc(TEXT.general.refresh)}</button>
+      <button class="too-btn too-btn--main too-btn--small" type="button" data-action="new">${icon('plus', true)}${esc(T.newConversation)}</button></div></div>
     <div class="app-content" id="content" aria-live="polite" aria-busy="true"></div>`;
-  const content = root.querySelector<HTMLElement>('#zawartosc')!;
+  const content = root.querySelector<HTMLElement>('#content')!;
   let active = true;
 
   async function load(): Promise<void> {

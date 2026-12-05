@@ -79,10 +79,10 @@ class CodeCliModelGate:
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, env=environment,
             )  # fmt: skip
             output, _ = await asyncio.wait_for(process.communicate(), timeout=30)
-            data = json.loads(output)
-            command = [data["program"], *data["arguments"], *STREAM_FLAGS]
+            data = json.loads(output)  # klucze `program`, `argumenty`, `zmienne`: format zewnętrznego programu danaco-code-cli
+            command = [data["program"], *data["argumenty"], *STREAM_FLAGS]
             config_directory = os.path.join(self.configuration.data_dir or os.environ.get("HOME", ""), ".claude")
-            for key, value in (data.get("variables") or {}).items():
+            for key, value in (data.get("zmienne") or {}).items():
                 if not str(value).startswith("<"):
                     environment[key] = str(value)
                 elif key == "CLAUDE_CONFIG_DIR":
@@ -155,15 +155,16 @@ GATE_FILE = "/danaco-nexus/danaco-services/danaco-api-gateway/config/brama.json"
 
 
 def _gate_settings() -> dict[str, str] | None:
-    """Adres i atrapa tokenu bramy API Code CLI z pliku konfiguracji bramy (zmienna DANACO_TOO_BRAMA_PLIK zastępuje domyślną ścieżkę); brak pliku albo brama wyłączona → None."""
+    """Adres i atrapa tokenu bramy API Code CLI z pliku konfiguracji bramy (zmienna DANACO_TOO_GATE_FILE zastępuje domyślną ścieżkę); brak pliku albo brama wyłączona → None."""
     try:
         with open(os.environ.get("DANACO_TOO_GATE_FILE", GATE_FILE), encoding="utf-8") as file:
             data = json.load(file)
     except (OSError, ValueError):
         return None
-    if not isinstance(data, dict) or not data.get("enabled") or not data.get("address") or not data.get("stub"):
+    # klucze `wlaczona`, `adres`, `atrapa`: format zewnętrznego pliku konfiguracji bramy (nie nasza nazwa)
+    if not isinstance(data, dict) or not data.get("wlaczona") or not data.get("adres") or not data.get("atrapa"):
         return None
-    return {"address": str(data["address"]), "stub": str(data["stub"])}
+    return {"address": str(data["adres"]), "stub": str(data["atrapa"])}
 
 
 def _parse_lines(line: bytes) -> dict[str, Any] | None:

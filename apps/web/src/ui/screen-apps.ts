@@ -41,7 +41,7 @@ export function mountApp(_app: App, root: HTMLElement): () => void {
   root.innerHTML = `
     <div class="too-screen-head"><h2>${esc(T.title)}</h2></div>
     <div class="app-content" id="apps" aria-live="polite" aria-busy="true">${skeletonState()}</div>`;
-  const container = root.querySelector<HTMLElement>('#aplikacje')!;
+  const container = root.querySelector<HTMLElement>('#apps')!;
   let active = true;
   async function load(): Promise<void> {
     try {

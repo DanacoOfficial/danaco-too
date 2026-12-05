@@ -26,7 +26,7 @@ from starlette.routing import Route
 from . import auth, policy
 from . import decisions as decisions_module
 from .agents import TEAM_PARAMS, AgentAdapter
-from .body_limit import LIMIT_BODY_B, limit_message
+from .body_limit import BODY_LIMIT_B, limit_message
 from .conversation import conversation_description, message_description
 from .db import iso
 from .devices import device_description
@@ -77,15 +77,15 @@ async def body_json(request: Request) -> Any:
     """Ciało żądania jako JSON; czytane strumieniowo z licznikiem (limit pilnuje też middleware `limit_body`)."""
     if hasattr(request, "_body"):  # już przeczytane (np. przez uwierzytelnienie), a limit sprawdziło middleware
         raw = request._body
-        if len(raw) > LIMIT_BODY_B:
-            raise ApiError("E_BAD_REQUEST", limit_message(LIMIT_BODY_B))
+        if len(raw) > BODY_LIMIT_B:
+            raise ApiError("E_BAD_REQUEST", limit_message(BODY_LIMIT_B))
     else:
         chunks: list[bytes] = []
         read_at = 0
         async for chunk in request.stream():
             read_at += len(chunk)
-            if read_at > LIMIT_BODY_B:
-                raise ApiError("E_BAD_REQUEST", limit_message(LIMIT_BODY_B))
+            if read_at > BODY_LIMIT_B:
+                raise ApiError("E_BAD_REQUEST", limit_message(BODY_LIMIT_B))
             chunks.append(chunk)
         raw = b"".join(chunks)
         request._body = raw  # jak Request.body(): kolejne odczyty (podpis żądania) dostają to samo ciało
@@ -105,13 +105,13 @@ def _int_from_query(request: Request, name: str, default: int) -> int:
         raise ApiError("E_BAD_REQUEST", f"Parametr {name} musi być liczbą całkowitą.") from error
 
 
-Handling = Callable[[Request, Services, Device], Awaitable[Result]]
+Handler = Callable[[Request, Services, Device], Awaitable[Result]]
 
 
-def route(action: str) -> Callable[[Handling], Callable[[Request], Awaitable[Response]]]:
+def route(action: str) -> Callable[[Handler], Callable[[Request], Awaitable[Response]]]:
     """Dekorator: uwierzytelnienie podpisem, kontrola zasad, audyt (także odmów i błędów)."""
 
-    def decorator(fn: Handling) -> Callable[[Request], Awaitable[Response]]:
+    def decorator(fn: Handler) -> Callable[[Request], Awaitable[Response]]:
         async def endpoint(request: Request) -> Response:
             s = services(request)
             try:
@@ -169,14 +169,14 @@ async def _audit_authentication_error(s: Services, error: ApiError) -> None:
         s.devices.skipped_authentication_errors += 1
 
 
-async def _audit_registration_error(s: Services, error: ApiError, kind_devices: str) -> None:
+async def _audit_registration_error(s: Services, error: ApiError, device_kind: str) -> None:
     """Nieudana rejestracja: wpis `device.register error:*` ograniczony do jednego na sekundę (jak `auth.failed`)."""
     devices = s.devices
     now = time.monotonic()
     if now - devices.last_registration_error >= 1.0:
         devices.last_registration_error = now
         skipped, devices.skipped_registration_errors = devices.skipped_registration_errors, 0
-        params: dict[str, Any] = {"deviceType": kind_devices}
+        params: dict[str, Any] = {"deviceType": device_kind}
         if skipped:
             params["suppressed"] = skipped
         await s.audit.record("anonymous", "device.register", "change", f"error:{error.code}", plane="system", params=params)
@@ -194,7 +194,7 @@ async def device_registration(request: Request) -> Response:
     auth.decode_public_key(data.publicKey)  # zły format klucza = E_BAD_REQUEST, zanim sprawdzimy podpis
     try:
         # limit nieudanych kodów sprawdzany PRZED weryfikacją podpisu i zużyciem nonce: zablokowany klient nie zapisuje w bazie
-        if s.devices.limiter_kodow.locked():
+        if s.devices.code_limiter.locked():
             raise ApiError("E_RATE_LIMITED")
         await s.devices.authenticate_registration(request, data.publicKey)
         device = await s.devices.register(
@@ -241,14 +241,14 @@ async def revoke_device(request: Request, s: Services, device: Device) -> Result
 @route("device.result")
 async def action_result(request: Request, s: Services, device: Device) -> Result:
     # Odesłanie wyniku narzędzia urządzenia przez kanał SSE (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): klienci bez WebSocketu (rozszerzenie)
-    # oddają wynik tą trasą. most.rozwiaz przyjmuje wynik tylko od urządzenia, do którego działanie wysłano
+    # oddają wynik tą trasą. bridge.resolve przyjmuje wynik tylko od urządzenia, do którego działanie wysłano
     # (device_id z uwierzytelnionego żądania), więc obce urządzenie nie podrobi cudzego actionId.
-    if s.most is None:
+    if s.bridge is None:
         raise ApiError("E_INTEGRATION_UNAVAILABLE", "Most działań urządzeń nie jest podłączony.")
     payload = await body_json(request)
     if not isinstance(payload, dict) or not payload.get("actionId"):
         raise ApiError("E_BAD_REQUEST", "device.result wymaga payload z actionId.")
-    s.most.resolve(payload, device_id=device.id)
+    s.bridge.resolve(payload, device_id=device.id)
     return Result({})
 
 
@@ -329,9 +329,9 @@ async def change_memory(request: Request, s: Services, device: Device) -> Result
 @route("memory.search")
 async def search_memory(request: Request, s: Services, device: Device) -> Result:
     query = request.query_params.get("q", "")
-    prog = request.query_params.get("maxDistance")
+    raw_distance = request.query_params.get("maxDistance")
     try:
-        max_distance = float(prog) if prog is not None else None
+        max_distance = float(raw_distance) if raw_distance is not None else None
     except ValueError as error:
         raise ApiError("E_BAD_REQUEST", "Parametr maxDistance musi być liczbą.") from error
     lines, mode = await s.memory.search(query, _int_from_query(request, "limit", 10), max_distance)
@@ -441,7 +441,7 @@ async def refresh_decisions(request: Request, s: Services, device: Device) -> Re
     lines = await decisions_module.items(s.pool)
     return Result(
         {"items": [decisions_module.decision_description(w) for w in lines]},
-        params={"files": result.files, "invalid": result.invalid, "new": result.new_ones},
+        params={"files": result.files, "invalid": result.invalid, "new": result.new_count},
     )  # fmt: skip
 
 
@@ -591,7 +591,7 @@ async def snapshot(s: Services) -> dict[str, Any]:
         " (SELECT count(*) FROM conversations) AS conversations"
     )
     orders = await asyncio.to_thread(load_orders, s.config.orders_dir)
-    working = sum(1 for z in orders if z.get("state") in {"running", "queued", "working", "starting"})
+    working = sum(1 for z in orders if z.get("state") in {"running", "queued", "pracuje", "uruchamianie"})
     result: dict[str, Any] = {
         "lastSeq": s.hub.last_seq, "pendingDecisions": int(numbers["decisions"]), "pendingJobs": int(numbers["tasks"]),
         "activeAgents": working, "conversations": int(numbers["conversations"]),
@@ -602,12 +602,12 @@ async def snapshot(s: Services) -> dict[str, Any]:
 
 
 def routes() -> list[Route]:
-    from .api_c5b import (
-        routes_c5b,  # import w funkcji: moduł korzysta z dekoratora `route` z tego pliku
+    from .api_model_voice_memory import (
+        routes_model_voice_memory,  # import w funkcji: moduł korzysta z dekoratora `route` z tego pliku
     )
 
     return [
-        *routes_c5b(),
+        *routes_model_voice_memory(),
         Route("/api/devices/registration", device_registration, methods=["POST"]),
         Route("/api/devices/pairing", pairing, methods=["POST"]),
         Route("/api/devices/key", refresh_key, methods=["POST"]),

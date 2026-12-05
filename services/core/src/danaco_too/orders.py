@@ -18,7 +18,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from .decisions import FILE_LIMIT_B, KEY_PATTERN, LIMIT_TITLE, ExportSession
+from .decisions import FILE_LIMIT_B, KEY_PATTERN, TITLE_LIMIT, ExportSession
 from .hub import EventHub
 from .redact import truncate_text
 
@@ -54,22 +54,22 @@ def load_orders(directory: str | Path) -> list[dict[str, Any]]:
         try:
             if file.stat().st_size > FILE_LIMIT_B:
                 raise ValueError("plik zbyt duży")
-            exportData = OrderExport.model_validate(json.loads(file.read_text(encoding="utf-8")))
-            if exportData.version != 1:
+            export_data = OrderExport.model_validate(json.loads(file.read_text(encoding="utf-8")))
+            if export_data.version != 1:
                 raise ValueError("nieobsługiwana wersja eksportu")
         except (OSError, ValueError, ValidationError, RecursionError) as error:
             # RecursionError: zbyt głęboko zagnieżdżony JSON wywraca rekurencyjny dekoder — jeden zły plik nie może
             # wysypać całego odczytu zleceń (reszta plików ma być nadal wczytana)
             log.warning("odrzucono plik eksportu zleceń", extra={"file": file.name, "error": type(error).__name__})
             continue
-        for order in exportData.orders:
+        for order in export_data.orders:
             description = {
                 "id": f"{file.stem}:{order.id}",
-                "sessionId": exportData.session.id,
-                "account": exportData.session.account,
+                "sessionId": export_data.session.id,
+                "account": export_data.session.account,
                 "role": order.role,
                 "state": order.state,
-                "title": truncate_text(order.title or "", LIMIT_TITLE) or None,
+                "title": truncate_text(order.title or "", TITLE_LIMIT) or None,
                 "costUsd": order.cost_usd,
             }
             result.append({k: v for k, v in description.items() if v is not None})

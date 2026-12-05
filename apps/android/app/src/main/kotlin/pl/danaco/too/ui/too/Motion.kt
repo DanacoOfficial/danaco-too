@@ -51,8 +51,8 @@ fun <T> ScreenTransition(state: T, modifier: Modifier = Modifier, content: @Comp
         targetState = state,
         modifier = modifier,
         transitionSpec = {
-            (fadeIn(tween(Motion.time(TooMotion.PLAIN_MS, reduced), easing = Motion.STANDARD)) +
-                slideInVertically(tween(Motion.time(TooMotion.PLAIN_MS, reduced), easing = Motion.STANDARD)) { it / 40 })
+            (fadeIn(tween(Motion.time(TooMotion.NORMAL_MS, reduced), easing = Motion.STANDARD)) +
+                slideInVertically(tween(Motion.time(TooMotion.NORMAL_MS, reduced), easing = Motion.STANDARD)) { it / 40 })
                 .togetherWith(fadeOut(tween(Motion.time(TooMotion.SHORT_MS, reduced), easing = Motion.OUTPUT)))
         },
         label = "transition-screen",

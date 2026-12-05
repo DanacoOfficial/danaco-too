@@ -17,7 +17,7 @@ export const EASING = {
   spring: 'cubic-bezier(.34, 1.4, .5, 1)',
 } as const;
 
-/** Ruch ograniczony: preferencja systemu albo ustawienie aplikacji (atrybut data-ruch-ograniczony na <html>). */
+/** Ruch ograniczony: preferencja systemu albo ustawienie aplikacji (atrybut data-motion-reduced na <html>). */
 export function reducedMotion(): boolean {
   if (typeof document !== 'undefined' && document.documentElement.hasAttribute('data-motion-reduced')) return true;
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

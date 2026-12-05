@@ -12,21 +12,21 @@ import type { ActionResult } from './ws';
 import { call } from './bridge';
 
 /** Prefiks narzędzi wykonywanych na tym urządzeniu (target=windows w rejestrze kontraktu). */
-const TOOLS_WINDOWS = new Set(['app.launch', 'files', 'clipboard', 'type', 'keys', 'windows']);
+const WINDOWS_TOOLS = new Set(['app.launch', 'files', 'clipboard', 'type', 'keys', 'windows']);
 
 /** Czy narzędzie o tej nazwie należy do urządzenia Windows (nazwa albo jej obszar przed kropką). */
-export function toolWindows(tool: string): boolean {
-  if (TOOLS_WINDOWS.has(tool)) return true;
+export function isWindowsTool(tool: string): boolean {
+  if (WINDOWS_TOOLS.has(tool)) return true;
   const area = tool.split('.')[0] ?? '';
-  return TOOLS_WINDOWS.has(area);
+  return WINDOWS_TOOLS.has(area);
 }
 
 /**
- * Wykonawca przekazywany do SesjaWs jako `executeAction`. Wywołuje polecenie natywne i sprowadza odpowiedź do
+ * Wykonawca przekazywany do WsSession jako `executeAction`. Wywołuje polecenie natywne i sprowadza odpowiedź do
  * kształtu DeviceActionResult ({ ok, result | error }). Nieznane narzędzie kończy się błędem, nie wyjątkiem.
  */
 export async function executeTool(tool: string, args: unknown): Promise<ActionResult> {
-  if (!toolWindows(tool)) {
+  if (!isWindowsTool(tool)) {
     return { ok: false, error: `Narzędzie ${tool} nie jest obsługiwane na tym urządzeniu` };
   }
   try {

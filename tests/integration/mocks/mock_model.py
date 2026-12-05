@@ -6,12 +6,12 @@
 w trybie strumienia — bez żadnego wywołania modelu. Scenariusze pochodzą z pliku JSON.
 
 Użycie:
-    python mock_model.py --scenario scenarios/defaults.json --name powitanie [--delay-ms 0]
-    echo "question" | python mock_model.py --name powitanie     # standardowe wejście jest czytane i ignorowane
+    python mock_model.py --scenario scenarios/defaults.json --name welcome [--delay-ms 0]
+    echo "question" | python mock_model.py --name welcome     # standardowe wejście jest czytane i ignorowane
 
 Format pliku scenariuszy:
     {"scenarios": {"name": {"description": "...", "events": [ {...}, {...} ]}}}
-Zdarzenie może mieć pole "_opoznienie_ms" (usuwane przed wypisaniem) — pauza przed zdarzeniem.
+Zdarzenie może mieć pole "_delay_ms" (usuwane przed wypisaniem) — pauza przed zdarzeniem.
 Lista narzędzi w zdarzeniu inicjalizacji jest pusta (decyzja „Ścieżka dostępu do modelu”: model nie ma narzędzi).
 """
 
@@ -38,7 +38,7 @@ def print_events(events: list[dict], delay_ms: int, output=None) -> int:
     output = output or sys.stdout
     for event in events:
         event = dict(event)
-        pause = event.pop("_opoznienie_ms", delay_ms)
+        pause = event.pop("_delay_ms", delay_ms)
         if pause:
             time.sleep(pause / 1000)
         output.write(json.dumps(event, ensure_ascii=False) + "\n")

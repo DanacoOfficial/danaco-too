@@ -5,7 +5,7 @@
 //! nazwa i poziom nadane przy parowaniu. Całość jest jednym poświadczeniem w Menedżerze poświadczeń Windows
 //! (`CredWriteW`, typ ogólny, trwałość „komputer lokalny” — dostępne tylko dla zalogowanego konta, szyfrowane przez system).
 //! Poza Windows magazyn jest atrapą w pamięci (testy i budowa na Linuksie). Zgoda użytkownika przed utworzeniem i usunięciem
-//! klucza to interfejs `Zgoda`: Windows Hello (`WindowsConsent`), a bez Hello — jawne okno potwierdzenia.
+//! klucza to interfejs `Consent`: Windows Hello (`WindowsConsent`), a bez Hello — jawne okno potwierdzenia.
 
 use crate::signature;
 use ed25519_dalek::{Signer, SigningKey};
@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 
 /// Nazwa poświadczenia w Menedżerze poświadczeń (Panel sterowania → Menedżer poświadczeń → Poświadczenia systemu Windows).
-pub const CREDENTIAL_NAME: &str = "Danaco Too/urzadzenie";
+pub const CREDENTIAL_NAME: &str = "Danaco Too/device";
 
 /// Magazyn jednego sekretu tekstowego.
 pub trait Store: Send + Sync {
@@ -46,42 +46,42 @@ impl Store for MemoryStore {
 }
 
 #[cfg(windows)]
-pub struct ManagerCredentials {
+pub struct CredentialManager {
     target: Vec<u16>,
 }
 
 #[cfg(windows)]
-impl ManagerCredentials {
+impl CredentialManager {
     pub fn new(name: &str) -> Self {
         Self { target: name.encode_utf16().chain(std::iter::once(0)).collect() }
     }
 }
 
 #[cfg(windows)]
-impl Store for ManagerCredentials {
+impl Store for CredentialManager {
     fn name(&self) -> &'static str {
-        "manager-credentials"
+        "credential-manager"
     }
 
     fn load(&self) -> Result<Option<String>, String> {
         use windows_sys::Win32::Foundation::{GetLastError, ERROR_NOT_FOUND};
         use windows_sys::Win32::Security::Credentials::{CredFree, CredReadW, CREDENTIALW, CRED_TYPE_GENERIC};
-        let mut wsk: *mut CREDENTIALW = std::ptr::null_mut();
+        let mut credential: *mut CREDENTIALW = std::ptr::null_mut();
         // SAFETY: nazwa zakończona zerem; bufor zwalnia CredFree po skopiowaniu.
-        let ok = unsafe { CredReadW(self.target.as_ptr(), CRED_TYPE_GENERIC, 0, &mut wsk) };
+        let ok = unsafe { CredReadW(self.target.as_ptr(), CRED_TYPE_GENERIC, 0, &mut credential) };
         if ok == 0 {
             let code = unsafe { GetLastError() };
             return if code == ERROR_NOT_FOUND { Ok(None) } else { Err(format!("Menedżer poświadczeń: odczyt nieudany (kod {code})")) };
         }
         let result = unsafe {
-            let c = &*wsk;
+            let c = &*credential;
             // Puste albo bez wskaźnika poświadczenie: `from_raw_parts` z null/len=0 jest UB, więc traktujemy je jak brak.
             let bytes = if c.CredentialBlob.is_null() || c.CredentialBlobSize == 0 {
                 Vec::new()
             } else {
                 std::slice::from_raw_parts(c.CredentialBlob, c.CredentialBlobSize as usize).to_vec()
             };
-            CredFree(wsk as _);
+            CredFree(credential as _);
             bytes
         };
         if result.is_empty() {
@@ -138,7 +138,7 @@ impl Store for ManagerCredentials {
 pub fn default_store() -> Box<dyn Store> {
     #[cfg(windows)]
     {
-        Box::new(ManagerCredentials::new(CREDENTIAL_NAME))
+        Box::new(CredentialManager::new(CREDENTIAL_NAME))
     }
     #[cfg(not(windows))]
     {
@@ -149,7 +149,7 @@ pub fn default_store() -> Box<dyn Store> {
 /// Zgoda użytkownika przed operacją na kluczu: Windows Hello (`UserConsentVerifier`), a gdy Hello nie jest skonfigurowane —
 /// jawne okno potwierdzenia systemu z komunikatem, że Hello jest niedostępne. Poza Windows — atrapa (testy na Linuksie).
 pub trait Consent: Send + Sync {
-    /// Sposób potwierdzenia: `windows-hello`, `window-confirmations` albo `stub`.
+    /// Sposób potwierdzenia: `windows-hello`, `confirmation-window` albo `stub`.
     fn name(&self) -> &'static str;
     /// Blokuje do decyzji użytkownika — wołać poza wątkiem interfejsu.
     fn confirm(&self, reason: &str) -> bool;
@@ -202,12 +202,12 @@ impl WindowsConsent {
             2 => return false,
             _ => {}
         }
-        let jest = UserConsentVerifier::CheckAvailabilityAsync()
+        let available = UserConsentVerifier::CheckAvailabilityAsync()
             .and_then(|o| o.join())
             .map(|a| a == UserConsentVerifierAvailability::Available)
             .unwrap_or(false);
-        self.availability.store(if jest { 1 } else { 2 }, Ordering::Relaxed);
-        jest
+        self.availability.store(if available { 1 } else { 2 }, Ordering::Relaxed);
+        available
     }
 
     fn hello(&self, reason: &str) -> Result<bool, String> {
@@ -245,7 +245,7 @@ impl WindowsConsent {
 impl Consent for WindowsConsent {
     fn name(&self) -> &'static str {
         match self.availability.load(std::sync::atomic::Ordering::Relaxed) {
-            2 => "window-confirmations",
+            2 => "confirmation-window",
             _ => "windows-hello",
         }
     }
@@ -296,7 +296,7 @@ struct Persisted {
     #[serde(default)]
     level: Option<String>,
     #[serde(default)]
-    createdAt: String,
+    created_at: String,
 }
 
 /// Tożsamość bez klucza prywatnego — to, co widzi interfejs.
@@ -307,7 +307,7 @@ pub struct PublicIdentity {
     pub device_id: Option<String>,
     pub name: Option<String>,
     pub level: Option<String>,
-    pub createdAt: String,
+    pub created_at: String,
 }
 
 pub struct KeyStore {
@@ -382,7 +382,7 @@ impl KeyStore {
             device_id: z.device_id,
             name: z.name,
             level: z.level,
-            createdAt: z.createdAt,
+            created_at: z.created_at,
         }))
     }
 
@@ -405,7 +405,7 @@ impl KeyStore {
             device_id: None,
             name: None,
             level: None,
-            createdAt: now_iso(),
+            created_at: now_iso(),
         };
         let text = serde_json::to_string(&saved).map_err(|e| e.to_string())?;
         self.store.save(&text)?;
@@ -463,8 +463,8 @@ mod tests {
     #[test]
     fn device_is_saved_in_store_and_returns_after_reload() {
         let store = std::sync::Arc::new(MemoryStore::default());
-        struct Common(std::sync::Arc<MemoryStore>);
-        impl Store for Common {
+        struct SharedStore(std::sync::Arc<MemoryStore>);
+        impl Store for SharedStore {
             fn name(&self) -> &'static str {
                 "test"
             }
@@ -478,16 +478,16 @@ mod tests {
                 self.0.remove()
             }
         }
-        let a = KeyStore::new(Box::new(Common(store.clone())));
-        let publicKey = a.public_b64().unwrap();
+        let a = KeyStore::new(Box::new(SharedStore(store.clone())));
+        let public_key = a.public_b64().unwrap();
         a.set_device(Some("dev-1".into()), Some("PC".into()), Some("full".into())).unwrap();
-        let b = KeyStore::new(Box::new(Common(store.clone())));
+        let b = KeyStore::new(Box::new(SharedStore(store.clone())));
         let t = b.identity().unwrap().unwrap();
-        assert_eq!(t.public_key, publicKey);
+        assert_eq!(t.public_key, public_key);
         assert_eq!(t.device_id.as_deref(), Some("dev-1"));
         assert_eq!(t.level.as_deref(), Some("full"));
-        assert!(t.createdAt.ends_with('Z') && t.createdAt.len() == 20);
-        assert!(!store.load().unwrap().unwrap().contains(&publicKey), "w magazynie jest ziarno, nie klucz publiczny");
+        assert!(t.created_at.ends_with('Z') && t.created_at.len() == 20);
+        assert!(!store.load().unwrap().unwrap().contains(&public_key), "w magazynie jest ziarno, nie klucz publiczny");
         b.remove().unwrap();
         assert!(!b.exists());
         assert_eq!(store.load().unwrap(), None);
@@ -495,7 +495,7 @@ mod tests {
 
     #[test]
     fn get_or_create_is_atomic_under_concurrent_calls() {
-        // Dwa wątki na tym samym składzie wołają pobierz_lub_utworz naraz — mają dostać ten sam klucz (jedno utworzenie),
+        // Dwa wątki na tym samym składzie wołają get_or_create naraz — mają dostać ten sam klucz (jedno utworzenie),
         // nie dwa różne. Powtarzamy, bo wyścig jest probabilistyczny.
         use std::sync::Arc;
         for _ in 0..50 {

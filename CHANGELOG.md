@@ -25,10 +25,19 @@ nazwą wydania (`<RRRRMMDD-GGMMSS>-<commit>`, `danaco-release status`), klienci 
 - Hak `pre-commit` wykonuje analizę statyczną zmienionych plików i gitleaks na zindeksowanych zmianach.
 - `Cargo.lock`: aktualizacje `cookie`, `rustls-webpki`, `url` i `webpki-roots` usuwają zgłoszenia cargo-audit;
   wyjątek dla `RUSTSEC-2026-0620` w `.cargo/audit.toml`.
+- Nazwy techniczne w całym repozytorium są angielskie (pliki, katalogi, identyfikatory, klucze konfiguracji, zmienne
+  środowiska, flagi, trasy, pola JSON, typy komunikatów, kody błędów, klasy i atrybuty `data-`, tokeny `--too-*`),
+  bez aliasów starych nazw; komentarze, dokumentacja i teksty interfejsu pozostają po polsku. Zmienione nazwy
+  zewnętrzne: zmienne `DANACO_TOO_*` (m.in. `GATE_FILE`, `ARTIFACTS`, `RELEASES_DIRECTORY`, `RELEASES_ADDRESS`,
+  `UPDATE_KEY`, `UPDATE_PASSWORD`, `PUBLIC_KEY`, `SECRETS`, `RELEASE_RESULT`), parametr SSE `?mode=readout`, pola
+  `latest.json` (`version`, `date`, `files`, `signingMethod`), flagi `publish.sh` (`--dry-run`, `--join`), trasa makiet
+  `/mockups/`, plik stanu `model-accounts/rotation.json`. Pierwsze `publish.sh` po zmianie musi być pełne (bez `--join`).
+- `design-tokens.json`: klucze skali odstępów `space-0` … `space-16` (wcześniej zdublowane).
 
 ### Usunięte
 - `apps/web/tools/publish.sh` (kopia `dist/` wprost do katalogu witryny); zastępuje go element `web` programu
   `danaco-release`.
+- `design/mockups/screenshots/` (zrzuty makiet i klienta; pochodne makiet HTML, odtwarzalne).
 
 ## Klienci 0.1.4 — 2026-10-14
 - Wersja 0.1.4 (kod wersji 5) we wszystkich składnikach.

@@ -36,7 +36,7 @@ LENGTH_NONCE = 12
 NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@\-]{0,119}$")
 HOST_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.\-:]{0,252}$")
 USER_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_.\-]{0,63}$")
-LIMIT_PASSWORD = 512
+PASSWORD_LIMIT = 512
 SSH_KEY_LIMIT = 16_000
 
 
@@ -59,8 +59,8 @@ def load_key(path: str | Path) -> bytes:
     return raw
 
 
-def aad_data(id_access: str, kind: str, name: str) -> bytes:
-    return f"{id_access}|{kind}|{name}".encode()
+def aad_data(access_id: str, kind: str, name: str) -> bytes:
+    return f"{access_id}|{kind}|{name}".encode()
 
 
 class Cipher:
@@ -93,7 +93,7 @@ def _invalid(*fields: str) -> ApiError:
     return ApiError("E_BAD_REQUEST", "Nieprawidłowe pola: " + ", ".join(sorted(fields)))
 
 
-def _text(secret: dict[str, Any], field: str, *, maximum: int = LIMIT_PASSWORD, required: bool = True) -> str | None:
+def _text(secret: dict[str, Any], field: str, *, maximum: int = PASSWORD_LIMIT, required: bool = True) -> str | None:
     value = secret.get(field)
     if value is None:
         if required:
@@ -230,12 +230,12 @@ class Vault:
         lines = await self.pool.fetch("SELECT * FROM credentials ORDER BY created_at DESC, id")
         return [access_description(w) for w in lines]
 
-    async def description(self, id_access: str) -> dict[str, Any]:
-        return access_description(await self._row(id_access))
+    async def description(self, access_id: str) -> dict[str, Any]:
+        return access_description(await self._row(access_id))
 
-    async def _row(self, id_access: str) -> asyncpg.Record:
+    async def _row(self, access_id: str) -> asyncpg.Record:
         try:
-            identifier = uuid.UUID(id_access)
+            identifier = uuid.UUID(access_id)
         except ValueError as error:
             raise ApiError("E_NOT_FOUND") from error
         line = await self.pool.fetchrow("SELECT * FROM credentials WHERE id = $1", identifier)
@@ -263,16 +263,16 @@ class Vault:
             raise ApiError("E_CONFLICT", "Dostęp tego rodzaju o tej nazwie już istnieje. Najpierw odwołaj istniejący dostęp.") from error
         return access_description(line)
 
-    async def revoke(self, id_access: str) -> tuple[dict[str, Any], bool]:
+    async def revoke(self, access_id: str) -> tuple[dict[str, Any], bool]:
         """Odwołanie natychmiastowe: wartość jest nadpisywana pustą (nieodwracalnie). Zwraca (opis, czy_zmieniono)."""
-        line = await self._row(id_access)
+        line = await self._row(access_id)
         changed = await self.pool.fetchrow(
             "UPDATE credentials SET revoked_at = now(), encrypted_payload = '\\x'::bytea"
             " WHERE id = $1 AND revoked_at IS NULL RETURNING *",
             line["id"],
         )  # fmt: skip
         if changed is None:
-            return access_description(await self._row(id_access)), False
+            return access_description(await self._row(access_id)), False
         return access_description(changed), True
 
     async def _active_row(self, kind: str, name: str) -> asyncpg.Record:
@@ -297,8 +297,8 @@ class Vault:
         description = access_description(await self._active_row(kind, name))
         return dict(description["scope"])
 
-    async def read_by_id(self, id_access: str) -> AccessRead:
-        line = await self._row(id_access)
+    async def read_by_id(self, access_id: str) -> AccessRead:
+        line = await self._row(access_id)
         if line["revoked_at"] is not None:
             raise ApiError("E_CREDENTIAL_REVOKED")
         return self._decrypt(line)
@@ -308,5 +308,5 @@ class Vault:
         value = self.cipher().decrypt(bytes(line["encrypted_payload"]), aad_data(description["id"], line["kind"], line["name"]))
         return AccessRead(description["id"], line["kind"], line["name"], description["scope"], value)
 
-    async def mark_used(self, id_access: str) -> None:
-        await self.pool.execute("UPDATE credentials SET last_used_at = now() WHERE id = $1", uuid.UUID(id_access))
+    async def mark_used(self, access_id: str) -> None:
+        await self.pool.execute("UPDATE credentials SET last_used_at = now() WHERE id = $1", uuid.UUID(access_id))

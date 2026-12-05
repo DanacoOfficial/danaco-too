@@ -28,7 +28,7 @@ import pl.danaco.too.MainActivity
 import pl.danaco.too.R
 import pl.danaco.too.TooApplication
 import pl.danaco.too.assistant.AssistantActivity
-import pl.danaco.too.assistant.OverlayEdge
+import pl.danaco.too.assistant.EdgeOverlay
 import pl.danaco.too.text.Texts
 import pl.danaco.too.client.ConnectionState
 import pl.danaco.too.notify.Channels
@@ -41,7 +41,7 @@ import pl.danaco.too.notify.Channels
 class CoreConnectionService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var voiceMode = false
-    private var overlay: OverlayEdge? = null
+    private var overlay: EdgeOverlay? = null
     private var network: ConnectivityManager.NetworkCallback? = null
 
     override fun onCreate() {
@@ -56,7 +56,7 @@ class CoreConnectionService : Service() {
         network = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) = container.session.reconnectNow()
         }.also { cb -> runCatching { getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(cb) } }
-        overlay = OverlayEdge(this, container.session, container.assistant)
+        overlay = EdgeOverlay(this, container.session, container.assistant)
         scope.launch(Dispatchers.Main) {
             container.assistant.state.collect { overlay?.refresh() }
         }
@@ -107,7 +107,7 @@ class CoreConnectionService : Service() {
             .addAction(
                 NotificationCompat.Action.Builder(
                     R.drawable.ic_mic,
-                    Texts.t("powiadomienie.mow"),
+                    Texts.t("notification.speak"),
                     PendingIntent.getActivity(
                         this,
                         40,

@@ -9,18 +9,18 @@ SPA w TypeScript bez frameworka (komponenty `too-*`, bundler Vite) oraz witryna 
 |---|---|---|
 | `/` | witryna produktu (strona główna: start, funkcje, platformy, bezpieczeństwo, pytania, stopka) | `site/` (komponenty `site/components/<name>/`, punkty montowania `site/pages/`, arkusze `site/styles/`, zasoby `site/assets/` → `/site/`), budowa `tools/build-site.mjs` |
 | `/app/` | aplikacja web (base `/app/`, trasy po `#`) | `src/`, `index.html`, `vite build` → `dist/app/` |
-| `/download/`, `/policy-privacy/` | strony pobierania, instalacji, weryfikacji; polityka prywatności | `public/download/`, `site/pages/privacy-policy/` (katalogi źródłowe mają nazwy angielskie; budowa zapisuje je pod polskimi adresami według tabeli `ADDRESSES` w `tools/build-site.mjs`) |
+| `/pobierz/`, `/polityka-prywatnosci/` | strony pobierania, instalacji, weryfikacji; polityka prywatności | `public/download/`, `site/pages/privacy-policy/` (katalogi źródłowe mają nazwy angielskie; budowa zapisuje je pod polskimi adresami według tabeli `ADDRESSES` w `tools/build-site.mjs`) |
 | `/fonts/`, `/logo/`, `/too-icons.svg`, `/icon.svg` | pliki publiczne wspólne dla witryny i aplikacji | `public/` (kopiowane przez budowę witryny; `publicDir: false` w Vite) |
 
 Stare adresy aplikacji `/#<screen>` przekierowuje komponent `app-redirect` do `/app/#<screen>`. Konfiguracja Caddy: `danaco-config`, `danaco-server-config/services/caddy/nexus/sites/danaco-too.caddy` (blok `handle /app/*` z zapasowym `/app/index.html`).
 
 ## Pierwsze urządzenie
 
-Ekran parowania ma dwa tryby: **Pierwsze urządzenie** (domyślny dla przeglądarki bez tożsamości; adres `/app/#first-device`) — kod rejestracji wydany na serwerze poleceniem `tools/registration-code.sh` z katalogu głównego repozytorium (uruchamia `python -m danaco_too.admin pair` w środowisku jednostki `danaco-too.service`), oraz **Kolejne urządzenie** (domyślny po odłączeniu; adres `/app/#next-device`) — kod parowania z Ustawień sparowanego urządzenia. Rdzeń przyjmuje oba kody tą samą trasą `POST /api/devices/registration`; przeglądarka dostaje poziom `browser`.
+Ekran parowania ma dwa tryby: **Pierwsze urządzenie** (domyślny dla przeglądarki bez tożsamości; adres `/app/#pierwsze-urzadzenie`) — kod rejestracji wydany na serwerze poleceniem `tools/registration-code.sh` z katalogu głównego repozytorium (uruchamia `python -m danaco_too.admin pair` w środowisku jednostki `danaco-too.service`), oraz **Kolejne urządzenie** (domyślny po odłączeniu; adres `/app/#kolejne-urzadzenie`) — kod parowania z Ustawień sparowanego urządzenia. Rdzeń przyjmuje oba kody tą samą trasą `POST /api/devices/registration`; przeglądarka dostaje poziom `browser`.
 
 ## Wygląd
 
-System projektowy Too (gałąź `design-too`, dawniej `design-nexus`): tokeny `--too-*` z `packages/typescript/design-tokens/dist/too.css` (źródło: `contracts/schemas/design-tokens.json`), zestaw komponentów `too-kit.css`, logo i ikony z `design/brand/`. Ekrany odwzorowują makiety `design/mockups/too-*.html` (02 rozmowa, 04 pamięć, 05 kontekst, 06 wiadomości, 07 decyzje, 11 ustawienia, 12 dziennik). Ciemny motyw jest domyślny; jasny i systemowy w Ustawieniach → Wygląd.
+System projektowy Too: tokeny `--too-*` z `packages/typescript/design-tokens/dist/too.css` (źródło: `contracts/schemas/design-tokens.json`), zestaw komponentów `too-kit.css`, logo i ikony z `design/brand/`. Ekrany odwzorowują makiety `design/mockups/too-*.html` (02 rozmowa, 04 pamięć, 05 kontekst, 06 wiadomości, 07 decyzje, 11 ustawienia, 12 dziennik). Ciemny motyw jest domyślny; jasny i systemowy w Ustawieniach → Wygląd.
 
 - `src/styles/too.css` — kopia tokenów (wytwór generatora, bez gradientów spoza tożsamości Too),
 - `src/styles/kit.css` — komponenty `too-*` z makiet (bez pasków makiet i krojów),
@@ -46,15 +46,15 @@ Wszystkie teksty widoczne dla użytkownika leżą w `src/text/pl.ts` (jedno źr�
 ## Polecenia
 
 ```
-npm run build                    # vite build (dist/app/) + node tools/build-site.mjs --cel dist (witryna i pliki publiczne)
-node tools/build-site.mjs --cel dist --strona-glowna-jako podglad-witryny/index.html   # podgląd strony głównej pod innym adresem
+npm run build                    # vite build (dist/app/) + node tools/build-site.mjs --target dist (witryna i pliki publiczne)
+node tools/build-site.mjs --target dist --main-page-as podglad-witryny/index.html   # podgląd strony głównej pod innym adresem
 tsc --noEmit -p .                # typy
 node --test tests/*.test.ts      # testy jednostkowe
-node tools/export-texts.ts    # contracts/schemas/text-pl.json z src/text/pl.ts (--sprawdz: tylko kontrola)
+node tools/export-texts.ts    # contracts/schemas/text-pl.json z src/text/pl.ts (--check: tylko kontrola)
 node tests/e2e/e2e.cjs 4599 .    # E2E Playwright (atrapa rdzenia: mock-server.mjs + tests/integration/mocks/mock_core.py)
 ```
 
-Wdrożenie: element `web` programu `danaco-release` (przepis `deploy/release.conf`, budowa `deploy/steps/build-web`): `danaco-release build web` (z uprawnieniami operatora), `preview web` (https://test-too.danaco-group.pl), `promote web` (https://too.danaco-group.pl), `rollback web`. Opis: `deploy/README.md`. Makiety systemu projektowego (`/makiety/`) nie należą do tego wydania: mają źródło w `design/mockups` i własny element `design` programu `danaco-release`.
+Wdrożenie: element `web` programu `danaco-release` (przepis `deploy/release.conf`, budowa `deploy/steps/build-web`): `danaco-release build web` (z uprawnieniami operatora), `preview web` (https://test-too.danaco-group.pl), `promote web` (https://too.danaco-group.pl), `rollback web`. Opis: `deploy/README.md`. Makiety systemu projektowego (`/mockups/`) nie należą do tego wydania: mają źródło w `design/mockups` i własny element `design` programu `danaco-release`.
 
 ## Wdrożenie WebSocket
 
@@ -68,10 +68,10 @@ Witryna produktu składa się z komponentów statycznych bez JavaScriptu i zdarz
 |---|---|
 | `app-redirect` | moduł bez widoku montowany na stronie głównej; aplikacja web działa pod `/app/` (trasy w części `#…` adresu), a stare odnośniki `/#conversation`, `/#settings/accesses` przekierowuje do `/app/#…` przez `location.replace`; kotwice sekcji witryny zostają na miejscu; ścieżki inne niż `/` obsługuje Caddy (`too.caddy`) |
 | `page-header` | przyklejony pasek: sygnet i nazwa, nawigacja (Funkcje, Platformy, Bezpieczeństwo, Pytania, Pobierz, Instrukcje), przycisk „Otwórz Danaco Too” (`/app/`); `page-header.js` rozwija menu na ekranach do 960 px (`aria-expanded`, Escape zamyka) i oznacza bieżącą stronę `aria-current` |
-| `hero-section` | plakietka, hasło z gradientem zorzy, opis wartości, przyciski „Pobierz” (`/download/index.html`) i „Otwórz w przeglądarce” (`/app/`), trzy fakty oraz scena: zrzut aplikacji web (Kontekst, `srcset` 720/1360, `fetchpriority="high"`) i zrzut telefonu (Pamięć) |
-| `features-section` | sekcja `#features`: osiem kafli (asystent głosowy, pamięć, kontekst, decyzje do zatwierdzenia, wiadomości, dostępy i sejf, telefon w tle i z bocznego przycisku, komputer: zasobnik, panel z krawędzi, wtyczka przeglądarki); ikony ze wspólnego zestawu `/too-icons.svg` |
-| `platforms-section` | sekcja `#platforms`: karty Android, Windows, wtyczka przeglądarki i aplikacja web; zrzut WebP z `srcset` i `loading="lazy"`, opis wymagań, przycisk pobierania (kotwice kart na `/download/index.html`, gdzie odnośniki do plików uzupełnia manifest wydania) i instrukcja instalacji |
-| `security-section` | sekcja `#security`: klucze urządzeń, szyfrowanie, audyt i podpisy wydań, z odnośnikiem do instrukcji weryfikacji plików |
-| `faq-section` | sekcja `#questions`: sześć pytań (pierwsze logowanie, kolejne urządzenie, instalacja, zgoda na działania, zgubiony telefon, weryfikacja plików) na elementach `details` i `summary`; działa bez JavaScriptu i z klawiatury |
-| `legal-document` | treść i skład strony `/policy-privacy/index.html` (element `main` z artykułem) |
-| `page-footer` | stopka (`#contact`): marka, odnośniki produktu i pomocy, adres pomocy technicznej, polityka prywatności i dane rejestrowe Danaco Holding Group Sp. z o.o. |
+| `hero-section` | plakietka, hasło z gradientem zorzy, opis wartości, przyciski „Pobierz” (`/pobierz/index.html`) i „Otwórz w przeglądarce” (`/app/`), trzy fakty oraz scena: zrzut aplikacji web (Kontekst, `srcset` 720/1360, `fetchpriority="high"`) i zrzut telefonu (Pamięć) |
+| `features-section` | sekcja `#funkcje`: osiem kafli (asystent głosowy, pamięć, kontekst, decyzje do zatwierdzenia, wiadomości, dostępy i sejf, telefon w tle i z bocznego przycisku, komputer: zasobnik, panel z krawędzi, wtyczka przeglądarki); ikony ze wspólnego zestawu `/too-icons.svg` |
+| `platforms-section` | sekcja `#platformy`: karty Android, Windows, wtyczka przeglądarki i aplikacja web; zrzut WebP z `srcset` i `loading="lazy"`, opis wymagań, przycisk pobierania (kotwice kart na `/pobierz/index.html`, gdzie odnośniki do plików uzupełnia manifest wydania) i instrukcja instalacji |
+| `security-section` | sekcja `#bezpieczenstwo`: klucze urządzeń, szyfrowanie, audyt i podpisy wydań, z odnośnikiem do instrukcji weryfikacji plików |
+| `faq-section` | sekcja `#pytania`: sześć pytań (pierwsze logowanie, kolejne urządzenie, instalacja, zgoda na działania, zgubiony telefon, weryfikacja plików) na elementach `details` i `summary`; działa bez JavaScriptu i z klawiatury |
+| `legal-document` | treść i skład strony `/polityka-prywatnosci/index.html` (element `main` z artykułem) |
+| `page-footer` | stopka (`#kontakt`): marka, odnośniki produktu i pomocy, adres pomocy technicznej, polityka prywatności i dane rejestrowe Danaco Holding Group Sp. z o.o. |

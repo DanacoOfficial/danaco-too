@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 from danaco_too.config import load_config, load_env_file
-from danaco_too.logs import FormatterJson
+from danaco_too.logs import JsonFormatter
 
 
 class TestConfiguration(unittest.TestCase):
@@ -82,7 +82,7 @@ class TestLog(unittest.TestCase):
         record.session = "s-1"
         record.text = "TAJNA TRESC WIADOMOSCI"
         record.payload = {"text": "SECRET"}
-        line = FormatterJson().format(record)
+        line = JsonFormatter().format(record)
         data = json.loads(line)
         self.assertEqual(data["msg"], "zdarzenie x")
         self.assertEqual(data["session"], "s-1")

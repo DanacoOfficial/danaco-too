@@ -51,7 +51,7 @@ describe('podpis przez Menedżer poświadczeń', () => {
     expect(await publicKeyBase64(pair.publicKey)).toBe('KEY-PUBLIC');
   });
 
-  it('potwierdzenie działania krytycznego składa Rust po zgodzie Hello, nie podpisz_tekst', async () => {
+  it('potwierdzenie działania krytycznego składa Rust po zgodzie Hello, nie sign_text', async () => {
     const p = await composeConfirmation(PRIVATE_HANDLE, 'dev-1', 'access.add', { b: 1, a: 2 }, 'device_password', 5);
     expect(p).toEqual({ method: 'biometric', signedAt: 5, signature: 'podpis(DANACO-TOO-CONFIRM-V1)' });
     // Do Rust idą tylko działanie i ciało; skrót, metodę, czas i deviceId wyznacza warstwa natywna.
@@ -69,7 +69,7 @@ describe('magazyn tożsamości', () => {
     expect(await new WindowsStore().load()).toBeNull();
   });
 
-  it('odłączenie idzie przez zgodę Hello (usun), a unieważnienie po odwołaniu osobnym poleceniem', async () => {
+  it('odłączenie idzie przez zgodę Hello (remove), a unieważnienie po odwołaniu osobnym poleceniem', async () => {
     const m = new WindowsStore();
     await m.remove();
     await m.invalidate();
@@ -111,14 +111,14 @@ describe('poprawka zegara wobec rdzenia', async () => {
 
 describe('wspólny zegar z klientem webowym', async () => {
   const web = await import('../../web/src/core/time.ts');
-  const appWindow = await import('../src/platform/time.ts');
+  const windowTime = await import('../src/platform/time.ts');
   it('korekta ustawiona w Windows jest widoczna w podpisach klienta webowego (jedno przesunięcie)', () => {
     const now = Date.now();
-    appWindow.setFromHeaderDate(new Date(now + 3_600_000).toUTCString(), now, now);
+    windowTime.setFromHeaderDate(new Date(now + 3_600_000).toUTCString(), now, now);
     expect(web.clockOffset()).toBeGreaterThan(3_590);
     expect(Math.abs(web.coreTime() - (Math.floor(now / 1000) + 3_600))).toBeLessThan(3);
     web.resetOffset();
-    expect(appWindow.clockOffset()).toBe(0);
+    expect(windowTime.clockOffset()).toBe(0);
   });
 });
 
@@ -128,7 +128,7 @@ describe('teksty rejestracji z contracts/schemas/text-pl.json', async () => {
   const { COMPUTER_TEXT } = await import('../src/platform/screen-pairing.ts');
   const client = (answer: () => Promise<Response>) => new WindowsClient('https://rdzen.test', answer);
 
-  it('błąd kodu parowania: tytuł i opis z TEKST.bledy, kod w szczegółach', async () => {
+  it('błąd kodu parowania: tytuł i opis z TEXT.errors, kod w szczegółach', async () => {
     const k = client(async () => new Response(JSON.stringify({ code: 'E_PAIRING_CODE_INVALID', message: 'invalid code' }), { status: 400 }));
     const error = await k.register('ABCDEFGHJK', 'PC', 'KEY', {} as CryptoKey).then(() => { throw new Error('oczekiwano błędu'); }, (e: unknown) => e as { message: string; description: string; details: string });
     expect(error.message).toBe(TEXT.errors.codes.E_PAIRING_CODE_INVALID.title);

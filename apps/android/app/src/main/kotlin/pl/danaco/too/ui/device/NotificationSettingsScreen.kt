@@ -42,8 +42,8 @@ fun NotificationSettingsScreen(container: AppContainer, onBack: () -> Unit) {
 
     SubScreenFrame(stringResource(R.string.notif_settings_title), onBack, "screen_notifications") {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = TooSpacing.od4),
-            verticalArrangement = Arrangement.spacedBy(TooSpacing.od3),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = TooSpacing.space4),
+            verticalArrangement = Arrangement.spacedBy(TooSpacing.space3),
         ) {
             SectionCard {
                 Text(stringResource(R.string.notif_section_service), style = MaterialTheme.typography.titleMedium)
@@ -63,13 +63,13 @@ fun NotificationSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                     stringResource(R.string.notif_dnd),
                     stringResource(R.string.notif_dnd_desc),
                     s.doNotDisturb,
-                    "switch_no_disturb",
+                    "switch_do_not_disturb",
                 ) { value -> update { it.copy(doNotDisturb = value) } }
                 SwitchRow(
                     stringResource(R.string.notif_quiet_hours),
                     stringResource(R.string.notif_quiet_hours_desc, minutesText(s.quietStartMinutes), minutesText(s.quietEndMinutes)),
                     s.quietHoursEnabled,
-                    "switch_hours_silence",
+                    "switch_silence_hours",
                 ) { value -> update { it.copy(quietHoursEnabled = value) } }
                 if (s.quietHoursEnabled) {
                     TimeStepper(stringResource(R.string.notif_quiet_from), s.quietStartMinutes, "silence_from") { v -> update { it.copy(quietStartMinutes = v) } }
@@ -82,7 +82,7 @@ fun NotificationSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                     "switch_urgent_pass",
                 ) { value -> update { it.copy(urgentPassesQuiet = value) } }
                 Text(stringResource(R.string.notif_quick_quiet), style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(TooSpacing.od2)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(TooSpacing.space2)) {
                     listOf(60 to R.string.notif_quick_1h, 240 to R.string.notif_quick_4h).forEach { (minutes, label) ->
                         FilterChip(
                             selected = false,
@@ -101,7 +101,7 @@ fun NotificationSettingsScreen(container: AppContainer, onBack: () -> Unit) {
             SectionCard {
                 Text(stringResource(R.string.notif_section_calls), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.notif_reminder_after), style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(TooSpacing.od2)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(TooSpacing.space2)) {
                     listOf(0, 5, 15, 30).forEach { minutes ->
                         FilterChip(
                             selected = s.missedCallReminderMinutes == minutes,
@@ -132,7 +132,7 @@ fun NotificationSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                         )
                     },
-                    modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("open_settings_channels"),
+                    modifier = Modifier.defaultMinSize(minHeight = TooSize.touchMin).testTag("open_channel_settings"),
                 ) { Text(stringResource(R.string.notif_open_system)) }
             }
         }
@@ -142,9 +142,9 @@ fun NotificationSettingsScreen(container: AppContainer, onBack: () -> Unit) {
 /** Krok 30 minut w przód i w tył; wartość w minutach doby. */
 @Composable
 private fun TimeStepper(label: String, minutes: Int, tag: String, onChange: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().testTag(tag), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TooSpacing.od2)) {
+    Row(Modifier.fillMaxWidth().testTag(tag), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TooSpacing.space2)) {
         Text("$label ${minutesText(minutes)}", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        OutlinedButton(onClick = { onChange((minutes - 30 + 1440) % 1440) }, modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch)) { Text("−30") }
-        OutlinedButton(onClick = { onChange((minutes + 30) % 1440) }, modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch)) { Text("+30") }
+        OutlinedButton(onClick = { onChange((minutes - 30 + 1440) % 1440) }, modifier = Modifier.defaultMinSize(minHeight = TooSize.touchMin)) { Text("−30") }
+        OutlinedButton(onClick = { onChange((minutes + 30) % 1440) }, modifier = Modifier.defaultMinSize(minHeight = TooSize.touchMin)) { Text("+30") }
     }
 }

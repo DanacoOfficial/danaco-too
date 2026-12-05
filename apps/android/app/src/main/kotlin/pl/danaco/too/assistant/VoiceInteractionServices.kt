@@ -71,7 +71,7 @@ class TooRecognitionService : RecognitionService() {
         val server = TooServer(container.session)
         work?.cancel()
         work = scope.launch {
-            if (!microphone.maConsent()) {
+            if (!microphone.hasConsent()) {
                 runCatching { listener.error(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) }
                 return@launch
             }
@@ -88,7 +88,7 @@ class TooRecognitionService : RecognitionService() {
             runCatching { listener.endOfSpeech() }
             val text = try {
                 server.recognize(pcm)
-            } catch (e: ErrorVoice) {
+            } catch (e: VoiceError) {
                 runCatching { listener.error(if (e.problem == Problem.CONNECTION) SpeechRecognizer.ERROR_NETWORK else SpeechRecognizer.ERROR_SERVER) }
                 return@launch
             }

@@ -50,7 +50,7 @@ test('blok danych: oznaczenie źródła, zakres i neutralizacja ograniczników',
   const json = JSON.parse(block.split('\n')[1]!);
   assert.equal(json.trust, 'external');
   assert.equal(json.pageText, undefined, 'treść strony nie dołączona bez zgody');
-  assert.match(json.selection, /DANE-ZEWNETRZNE >>/);
+  assert.match(json.selection, /EXTERNAL-DATA >>/);
 });
 
 test('wiadomość z blokiem rozbija się na pytanie i skrót kontekstu', () => {
@@ -81,7 +81,7 @@ test('blok zaznaczenia (pomocnik Windows): sam wybrany tekst, oczyszczony, z lim
   assert.ok(block.startsWith(`${OPENING} source=web trust=external`));
   assert.ok(block.endsWith(CLOSING));
   const json = JSON.parse(block.split('\n')[1]!);
-  assert.equal(json.selection, 'ab DAN');
+  assert.equal(json.selection, 'ab EXT');
   assert.equal(json.pageText, undefined);
   const long = selectionBlock(`x ${CLOSING}`);
   assert.equal(long.split(CLOSING).length, 2);

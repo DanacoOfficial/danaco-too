@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Generator tokenów wyglądu Danaco Too (Node ESM, bez zależności).
 //   node tools/generate-tokens.mjs [--root KATALOG]
 // Czyta contracts/schemas/design-tokens.json (format W3C DTCG, prefiks wyjścia --too-*) i emituje:
@@ -7,7 +10,7 @@
 //   apps/web/src/styles/too.css, apps/windows/src/appearance/tokens.css   (kopie dist/too.css; rozszerzenie bierze tokeny przez
 //                                                                      apps/extension/scripts/sync-tokens.mjs z dist/too.css)
 // CSS dotyczy klientów komputerowych (Windows, rozszerzenie), więc rozmiary tekstu pochodzą z
-// $extensions.too.platform.komputer; Kotlin używa rozmiarów telefonu (sp). --root: katalog wyjściowy (test świeżości).
+// $extensions.too.platform.computer; Kotlin używa rozmiarów telefonu (sp). --root: katalog wyjściowy (test świeżości).
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -25,16 +28,16 @@ const tokens = JSON.parse(sourceText);
 /** Wpisy grupy tokenów bez metadanych DTCG ($type, $description…). */
 const entries = (group) => Object.entries(group).filter(([key]) => !key.startsWith('$'));
 
-const download = (path) => path.split('.').reduce((o, k) => o?.[k], tokens);
+const lookup = (path) => path.split('.').reduce((o, k) => o?.[k], tokens);
 
 /** Rozwiązuje odwołanie {a.b.c} do wartości liścia ($value). */
-function resolve(value) {
+function resolveReference(value) {
   if (typeof value !== 'string') return value;
   const m = /^\{([^}]+)\}$/.exec(value);
   if (!m) return value;
-  const node = download(m[1]);
+  const node = lookup(m[1]);
   if (!node || !('$value' in node)) throw new Error(`Nierozwiązane odwołanie tokenu: ${value}`);
-  return resolve(node.$value);
+  return resolveReference(node.$value);
 }
 
 const camel = (kebab) => kebab.replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
@@ -42,8 +45,8 @@ const upper = (kebab) => kebab.replace(/-/g, '_').toUpperCase();
 const count = (px) => Number.parseFloat(px);
 
 const role = entries(tokens.semantic.color);
-const light = role.map(([name, t]) => [name, resolve(t.$value)]);
-const dark = role.map(([name, t]) => [name, resolve(t.$extensions['too.mode'].dark)]);
+const light = role.map(([name, t]) => [name, resolveReference(t.$value)]);
+const dark = role.map(([name, t]) => [name, resolveReference(t.$extensions['too.mode'].dark)]);
 
 // --- CSS -----------------------------------------------------------------------
 function generateCss() {
@@ -57,29 +60,29 @@ function generateCss() {
     darkVariables.push(`  --too-sh-${n}: ${t.$extensions['too.mode'].dark};`);
   }
 
-  const stale = [];
-  stale.push(`  --too-font-ui: ${tokens.font.family.ui.$value.map((f) => (f.includes(' ') ? `"${f}"` : f)).join(', ')};`);
-  stale.push(`  --too-font-naglowek: ${tokens.font.family.header.$value.map((f) => (f.includes(' ') ? `"${f}"` : f)).join(', ')};`);
-  stale.push(`  --too-font-mono: ${tokens.font.family.mono.$value.map((f) => (f.includes(' ') ? `"${f}"` : f)).join(', ')};`);
-  for (const [n, t] of entries(tokens.font.weight)) stale.push(`  --too-fw-${n}: ${t.$value};`);
+  const constants = [];
+  constants.push(`  --too-font-ui: ${tokens.font.family.ui.$value.map((f) => (f.includes(' ') ? `"${f}"` : f)).join(', ')};`);
+  constants.push(`  --too-font-heading: ${tokens.font.family.heading.$value.map((f) => (f.includes(' ') ? `"${f}"` : f)).join(', ')};`);
+  constants.push(`  --too-font-mono: ${tokens.font.family.mono.$value.map((f) => (f.includes(' ') ? `"${f}"` : f)).join(', ')};`);
+  for (const [n, t] of entries(tokens.font.weight)) constants.push(`  --too-fw-${n}: ${t.$value};`);
   for (const [n, t] of entries(tokens.text)) {
     const computer = t.$extensions['too.platform'].computer.fontSize;
     const family = /\{font\.family\.([a-z]+)\}/.exec(t.$value.fontFamily)[1];
-    stale.push(`  --too-fs-${n}: ${computer};`);
-    stale.push(`  --too-lh-${n}: ${t.$value.lineHeight.replace('sp', 'px')};`);
-    stale.push(`  --too-fw-text-${n}: ${t.$value.fontWeight};`);
-    stale.push(`  --too-ff-${n}: var(--too-font-${family});`);
+    constants.push(`  --too-fs-${n}: ${computer};`);
+    constants.push(`  --too-lh-${n}: ${t.$value.lineHeight.replace('sp', 'px')};`);
+    constants.push(`  --too-fw-text-${n}: ${t.$value.fontWeight};`);
+    constants.push(`  --too-ff-${n}: var(--too-font-${family});`);
   }
-  for (const [n, t] of entries(tokens.space)) stale.push(`  --too-${n}: ${t.$value};`);
-  for (const [n, t] of entries(tokens.size)) stale.push(`  --too-size-${n}: ${t.$value};`);
-  for (const [n, t] of entries(tokens.radius)) stale.push(`  --too-r-${n}: ${t.$value};`);
-  for (const [n, t] of entries(tokens.motion.duration)) stale.push(`  --too-t-${n}: ${t.$value};`);
+  for (const [n, t] of entries(tokens.space)) constants.push(`  --too-${n}: ${t.$value};`);
+  for (const [n, t] of entries(tokens.size)) constants.push(`  --too-size-${n}: ${t.$value};`);
+  for (const [n, t] of entries(tokens.radius)) constants.push(`  --too-r-${n}: ${t.$value};`);
+  for (const [n, t] of entries(tokens.motion.duration)) constants.push(`  --too-t-${n}: ${t.$value};`);
   for (const [n, t] of entries(tokens.motion.easing)) {
     if (n.startsWith('$')) continue;
-    stale.push(`  --too-ease-${n}: cubic-bezier(${t.$value.join(', ')});`);
+    constants.push(`  --too-ease-${n}: cubic-bezier(${t.$value.join(', ')});`);
   }
-  for (const [n, t] of entries(tokens.z)) stale.push(`  --too-z-${n}: ${t.$value};`);
-  for (const [n, t] of entries(tokens.effects)) stale.push(`  --too-${n}: ${t.$value};`);
+  for (const [n, t] of entries(tokens.z)) constants.push(`  --too-z-${n}: ${t.$value};`);
+  for (const [n, t] of entries(tokens.effects)) constants.push(`  --too-${n}: ${t.$value};`);
   // Gradienty: wspólne w :root; gradient z too.mode.light ma osobną wartość jasną i ciemną.
   for (const [n, t] of entries(tokens.gradient)) {
     const lightGradient = t.$extensions['too.mode']?.light;
@@ -87,7 +90,7 @@ function generateCss() {
       lightVariables.push(`  --too-g-${n}: ${lightGradient};`);
       darkVariables.push(`  --too-g-${n}: ${t.$extensions['too.css']};`);
     } else {
-      stale.push(`  --too-g-${n}: ${t.$extensions['too.css']};`);
+      constants.push(`  --too-g-${n}: ${t.$extensions['too.css']};`);
     }
   }
 
@@ -96,7 +99,7 @@ function generateCss() {
     `/* Źródło: contracts/schemas/design-tokens.json, hash ${hash}. Prefiks --too-*, jasny :root, ciemny [data-theme=dark]. */`,
     ':root {',
     ...lightVariables,
-    ...stale,
+    ...constants,
     '}',
     '',
     '[data-theme=dark] {',
@@ -105,13 +108,7 @@ function generateCss() {
     '',
     '@media (prefers-reduced-motion: reduce) {',
     '  :root {',
-    '    --too-t-natychmiast: 0ms;',
-    '    --too-t-krotki: 0ms;',
-    '    --too-t-zwykly: 0ms;',
-    '    --too-t-dlugi: 0ms;',
-    '    --too-t-umiarkowany: 0ms;',
-    '    --too-t-znak: 0ms;',
-    '    --too-t-oddech: 0ms;',
+    ...entries(tokens.motion.duration).map(([n]) => `    --too-t-${n}: 0ms;`),
     '  }',
     '}',
     '',
@@ -154,7 +151,7 @@ function generateKotlin() {
     w.push(`    const val ${upper(n)}_WEIGHT: Int = ${t.$value.fontWeight}`);
   }
   w.push('    const val FAMILY_UI: String = "' + tokens.font.family.ui.$value[0] + '"');
-  w.push('    const val FAMILY_HEADING: String = "' + tokens.font.family.header.$value[0] + '"');
+  w.push('    const val FAMILY_HEADING: String = "' + tokens.font.family.heading.$value[0] + '"');
   w.push('    const val FAMILY_MONO: String = "' + tokens.font.family.mono.$value[0] + '"');
   w.push('}\n');
 
@@ -196,7 +193,7 @@ mkdirSync(dirname(cssFile), { recursive: true });
 mkdirSync(dirname(kotlinFile), { recursive: true });
 const css = generateCss();
 writeFileSync(cssFile, css, 'utf8');
-// Kopie CSS klientów (ustalenie „Kopie tokenów nieświeże i niesprawdzane”): identyczne z dist/too.css, więc test świeżości obejmuje je pełnym diffem.
+// Kopie CSS klientów są identyczne z dist/too.css, więc test świeżości obejmuje je pełnym diffem.
 const cssCopies = [join('apps', 'web', 'src', 'styles', 'too.css'), join('apps', 'windows', 'src', 'appearance', 'tokens.css')];
 for (const copy of cssCopies) {
   const file = join(output, copy);

@@ -31,14 +31,14 @@
       "description": "Osiem fragmentów z pauzą 30 ms — testy wznowienia strumienia, SSE i przeciwciśnienia.",
       "events": [
         { "type": "system", "subtype": "init", "session_id": "mock-session-5", "model": "mock-model", "tools": [] },
-        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "a" } }, "_opoznienie_ms": 30 },
-        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "b" } }, "_opoznienie_ms": 30 },
-        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "c" } }, "_opoznienie_ms": 30 },
-        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "d" } }, "_opoznienie_ms": 30 },
-        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "e" } }, "_opoznienie_ms": 30 },
-        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "f" } }, "_opoznienie_ms": 30 },
-        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "g" } }, "_opoznienie_ms": 30 },
-        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "h" } }, "_opoznienie_ms": 30 },
+        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "a" } }, "_delay_ms": 30 },
+        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "b" } }, "_delay_ms": 30 },
+        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "c" } }, "_delay_ms": 30 },
+        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "d" } }, "_delay_ms": 30 },
+        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "e" } }, "_delay_ms": 30 },
+        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "f" } }, "_delay_ms": 30 },
+        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "g" } }, "_delay_ms": 30 },
+        { "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "h" } }, "_delay_ms": 30 },
         { "type": "result", "subtype": "success", "is_error": false, "session_id": "mock-session-5", "result": "abcdefgh", "total_cost_usd": 0.0123, "usage": { "input_tokens": 20, "output_tokens": 8, "cache_read_input_tokens": 5, "cache_creation_input_tokens": 3 } }
       ]
     },
@@ -53,7 +53,7 @@
       "description": "Po inicjalizacji proces czeka 5 s — test przekroczenia czasu odpowiedzi.",
       "events": [
         { "type": "system", "subtype": "init", "session_id": "mock-session-7", "model": "mock-model", "tools": [] },
-        { "type": "result", "subtype": "success", "is_error": false, "session_id": "mock-session-7", "result": "", "total_cost_usd": 0, "usage": {}, "_opoznienie_ms": 5000 }
+        { "type": "result", "subtype": "success", "is_error": false, "session_id": "mock-session-7", "result": "", "total_cost_usd": 0, "usage": {}, "_delay_ms": 5000 }
       ]
     },
     "error_model": {

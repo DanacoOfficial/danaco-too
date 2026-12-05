@@ -16,7 +16,7 @@ async function tabId(windowId?: number): Promise<number> {
   return tab.id;
 }
 
-async function doContent<T>(windowId: number | undefined, message: Record<string, unknown>): Promise<T> {
+async function sendToContent<T>(windowId: number | undefined, message: Record<string, unknown>): Promise<T> {
   const tabId = await tabId(windowId);
   const reply = (await chrome.tabs.sendMessage(tabId, { too: 'device', ...message })) as { ok: boolean; result?: T; error?: string } | undefined;
   if (!reply) throw new Error('Strona nie odpowiedziała (brak skryptu treści na tej karcie).');
@@ -28,8 +28,8 @@ export function activeTabAdapter(windowId?: number): AdapterBrowser {
   return {
     navigate: async (url) => { await chrome.tabs.update(await tabId(windowId), { url }); },
     newTab: async (url) => { const k = await chrome.tabs.create({ url }); return { tabId: k.id }; },
-    click: (selector) => doContent<boolean>(windowId, { kind: 'click', selector }),
-    fill: (fields: FormField[]) => doContent<number>(windowId, { kind: 'fill', fields }),
-    read: () => doContent<Partial<PageContext>>(windowId, { kind: 'read' }),
+    click: (selector) => sendToContent<boolean>(windowId, { kind: 'click', selector }),
+    fill: (fields: FormField[]) => sendToContent<number>(windowId, { kind: 'fill', fields }),
+    read: () => sendToContent<Partial<PageContext>>(windowId, { kind: 'read' }),
   };
 }

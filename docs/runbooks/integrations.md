@@ -16,7 +16,6 @@ Moduł `danaco_too.integrations` w `services/core` oraz worker `danaco_too_worke
 | `DANACO_TOO_MAIL_ENV_FILE` | plik `mail.env` w formacie `EnvironmentFile` | — |
 | `DANACO_TOO_CALDAV_URL`, `_USER`, `_PASSWORD` | kalendarz CalDAV (kolekcja) | pusto = kalendarz wyłączony |
 | `DANACO_TOO_KNOWN_SENDERS`, `DANACO_TOO_OWN_DOMAINS` | listy JSON nadawców znanych i domen własnych | — / `danaco-group.pl`, `danaco.pl` |
-| `DANACO_TOO_REPLY_DELAY_LEVEL2_S`, `_LEVEL3_S` | opóźnienie wysyłki (okno „cofnij”) | 300 / 60 |
 | `DANACO_TOO_INTEGRATIONS_SYNC_INTERVAL_S` | odstęp planisty | 300 |
 | `DANACO_TOO_MIN_CONFIDENCE` | próg pewności klasyfikacji | 0,7 |
 
@@ -25,13 +24,11 @@ bez modelu działają reguły i szablony.
 
 ## Zasady (egzekwowane w kodzie)
 
-- Treść wiadomości i SMS jest danymi: do modelu trafia w bloku `<data-external>`, osobno od instrukcji; wyjście przechodzi `policy.check_model_output`
+- Treść wiadomości i SMS jest danymi: do modelu trafia w bloku `<<EXTERNAL-DATA … EXTERNAL-DATA>>`, osobno od instrukcji; wyjście przechodzi `policy.check_model_output`
   (pola `tool`, `action` itp. = odrzucenie jako `injection_suspected`); proces modelu nie ma narzędzi.
-- Kategorie bez odpowiedzi (kod w `mail.CATEGORIES_WITHOUT_ANSWERS`, niezależnie od `autonomy_settings`): klienci i sprawy prawne, finanse, zobowiązania,
-  kody i hasła (treści nie zapisujemy), spam, nadawca nieznany, pewność < 0,7. Model nie może poluzować kategorii ścisłej z reguł.
-- Poziomy: 0 — tylko podsumowanie; 1 — szkic czeka na zatwierdzenie (`jobs.state = pending_approval`, `/api/queue/{id}/approve`);
-  2–3 — zadanie `mail.send` z opóźnieniem (2: 300 s, 3: 60 s), cofnięcie = odrzucenie zadania, treść z etykietą „Odpowiedź przygotował asystent Danaco Official”.
-- Przy wysyłce zasady są sprawdzane ponownie (zmiana poziomu lub blokada w międzyczasie → szkic `blocked`, wpis audytu `blocked:policy`).
+- Model nie działa samodzielnie (ADR-15, migracja 014): poziom i górna granica autonomii wynoszą 0 w każdej kategorii, a próba ich podniesienia kończy się odpowiedzią 403 (`E_FORBIDDEN`). Każdy szkic odpowiedzi czeka na zatwierdzenie właściciela (`jobs.state = pending_approval`, `/api/queue/{id}/approve`), także w kategoriach klientów i spraw prawnych, finansów, zobowiązań, kodów i haseł, spamu oraz nadawcy nieznanego; samoczynnej wysyłki nie ma.
+- Wiadomość z kodem jednorazowym nie ma zapisanej treści. Model nie może poluzować kategorii ścisłej z reguł.
+- Przy wysyłce zasady są sprawdzane ponownie (blokada w międzyczasie → szkic `blocked`, wpis audytu `blocked:policy`).
 
 ## Trasy (kontrakt `contracts/schemas/contract.json`)
 

@@ -46,7 +46,7 @@ class TestSec03RevocationDevices(unittest.TestCase):
         self.assertEqual(context.exception.code, 4403)
         self.assertLessEqual(time_s, WS_CLOSE_LIMIT_S, f"zamknięcie WS po {time_s:.2f} s")
         # kolejne żądania: 403 E_DEVICE_REVOKED, także na trasach tylko do odczytu i na SSE
-        for path in ("/api/devices", "/api/status", "/api/conversations", "/api/events?mode=read"):
+        for path in ("/api/devices", "/api/status", "/api/conversations", "/api/events?mode=readout"):
             with self.subTest(path=path):
                 answer = phone.get(path)
                 self.assertEqual((answer.status_code, answer.json()["code"]), (403, "E_DEVICE_REVOKED"))
@@ -70,8 +70,8 @@ class TestSec03RevocationDevices(unittest.TestCase):
         for method, path in (("POST", "/api/devices/pairing"), ("POST", f"/api/queue/{task}/approve"),
                                 ("POST", "/api/conversations")):  # fmt: skip
             with self.subTest(path=path):
-                self.assertEqual(phone.task(method, path, {}).status_code, 403)
-        self.assertEqual(self.s.base.sql("SELECT state FROM jobs WHERE id = $1", task, one=True)["state"], "pending_approval")
+                self.assertEqual(phone.request(method, path, {}).status_code, 403)
+        self.assertEqual(self.s.database.sql("SELECT state FROM jobs WHERE id = $1", task, one=True)["state"], "pending_approval")
 
     def test_revocation_is_idempotent_and_audited(self) -> None:
         panel, phone = self.s.device("windows"), self.s.device("android")
@@ -79,9 +79,9 @@ class TestSec03RevocationDevices(unittest.TestCase):
         second = panel.post(f"/api/devices/{phone.id}/revoke")
         self.assertEqual((first.status_code, second.status_code), (200, 200))
         self.assertEqual(first.json()["revokedAt"], second.json()["revokedAt"], "ponowne odwołanie zmienia znacznik czasu")
-        entries = self.s.base.sql("SELECT count(*) FROM audit_log WHERE action = 'device.revoke' AND level = 'change'", value=True)
+        entries = self.s.database.sql("SELECT count(*) FROM audit_log WHERE action = 'device.revoke' AND level = 'change'", value=True)
         self.assertGreaterEqual(entries, 2)
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM audit_log WHERE action = 'device.revoke' AND level = 'critical'", value=True), 0)
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM audit_log WHERE action = 'device.revoke' AND level = 'critical'", value=True), 0)
 
     def test_revocation_cancels_queued_tasks_and_those_approved_by_revoked_device(self) -> None:
         panel, phone = self.s.device("windows"), self.s.device("android")
@@ -93,32 +93,32 @@ class TestSec03RevocationDevices(unittest.TestCase):
         self.assertEqual(approved_by_phone.json()["state"], "queued")
         panel_own = panel.post("/api/queue", {"kind": "test.zadanie", "delaySeconds": 3600}).json()["id"]
         self.assertEqual(panel.post(f"/api/devices/{phone.id}/revoke").status_code, 200)
-        states = {w["id"]: w["state"] for w in self.s.base.sql("SELECT id, state FROM jobs")}
+        states = {w["id"]: w["state"] for w in self.s.database.sql("SELECT id, state FROM jobs")}
         for number in (scheduled["id"], pending, foreign):
             self.assertEqual(states[number], "rejected", number)
         self.assertEqual(states[panel_own], "queued", "zadanie innego urządzenia nie może zostać anulowane")
-        cancelled = self.s.base.sql("SELECT decided_by, finished_at FROM jobs WHERE id = $1", scheduled["id"], one=True)
+        cancelled = self.s.database.sql("SELECT decided_by, finished_at FROM jobs WHERE id = $1", scheduled["id"], one=True)
         self.assertIsNotNone(cancelled["finished_at"])
         self.assertTrue(cancelled["decided_by"].startswith("device:"))
 
     def test_revocation_cancels_open_mail_drafts_linked_to_tasks(self) -> None:
         panel, phone = self.s.device("windows"), self.s.device("android")
-        message = self.s.base.sql(
+        message = self.s.database.sql(
             "INSERT INTO mail_messages (account, jmap_id, received_at, label, category, confidence)"
             " VALUES ('test', 'jmap-1', now(), 'info', 'info', 0.9) RETURNING id", one=True,
         )["id"]  # fmt: skip
-        task = self.s.base.sql(
+        task = self.s.database.sql(
             "INSERT INTO jobs (kind, state, created_by, run_at) VALUES ('mail.send', 'queued', $1, now() + interval '1 hour') RETURNING id",
             f"device:{phone.id}", one=True,
         )["id"]  # fmt: skip
-        draft = self.s.base.sql(
+        draft = self.s.database.sql(
             "INSERT INTO mail_drafts (message_id, account, to_addr, subject, body, category, level, state, job_id)"
             " VALUES ($1, 'test', 'a@example.org', 'Re: x', 'treść', 'info', 2, 'scheduled', $2) RETURNING id",
             message, task, one=True,
         )["id"]  # fmt: skip
         self.assertEqual(panel.post(f"/api/devices/{phone.id}/revoke").status_code, 200)
-        self.assertEqual(self.s.base.sql("SELECT state FROM jobs WHERE id = $1", task, one=True)["state"], "rejected")
-        self.assertEqual(self.s.base.sql("SELECT state FROM mail_drafts WHERE id = $1", draft, one=True)["state"], "cancelled")
+        self.assertEqual(self.s.database.sql("SELECT state FROM jobs WHERE id = $1", task, one=True)["state"], "rejected")
+        self.assertEqual(self.s.database.sql("SELECT state FROM mail_drafts WHERE id = $1", draft, one=True)["state"], "cancelled")
 
 
 @require_db
@@ -133,7 +133,7 @@ class TestSystemTasksNotFromApiLevel(unittest.TestCase):
         cls.s.stop()
 
     def test_system_kinds_are_rejected_with_audit_and_refreshes_allowed(self) -> None:
-        before = self.s.base.sql("SELECT count(*) FROM jobs", value=True)
+        before = self.s.database.sql("SELECT count(*) FROM jobs", value=True)
         reserved = ("exec.server", "exec.computer", "mail.send", "calendar.propose", "sms.send", "phone.dial",
                        "integrations.cleanup", "memory.review", "retention.run", "agents.start", "credential.check",
                        " EXEC.server")  # fmt: skip
@@ -141,8 +141,8 @@ class TestSystemTasksNotFromApiLevel(unittest.TestCase):
             with self.subTest(kind=kind):
                 answer = self.u.post("/api/queue", {"kind": kind, "payload": {"server": "x", "command": ["id"]}})
                 self.assertEqual((answer.status_code, answer.json()["code"]), (403, "E_FORBIDDEN"), answer.text)
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM jobs", value=True), before, "odrzucone zadanie trafiło do kolejki")
-        entry = self.s.base.sql(
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM jobs", value=True), before, "odrzucone zadanie trafiło do kolejki")
+        entry = self.s.database.sql(
             "SELECT result, params_redacted FROM audit_log WHERE action = 'queue.enqueue' AND result = 'error:E_FORBIDDEN' ORDER BY id DESC LIMIT 1",
             one=True,
         )  # fmt: skip
@@ -173,10 +173,10 @@ class TestHardDeletionsRequireConfirmation(unittest.TestCase):
         entry = self.u.post("/api/memory", {"kind": "long_term", "text": "wpis do usunięcia"}).json()["id"]
         without = self.u.delete(f"/api/memory/{entry}?hard=1")
         self.assertEqual((without.status_code, without.json()["code"]), (403, "E_CONFIRMATION_REQUIRED"), without.text)
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(entry), value=True), 1)
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(entry), value=True), 1)
         with_confirmation = self.u.hard_delete(entry)
         self.assertEqual(with_confirmation.status_code, 200, with_confirmation.text)
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(entry), value=True), 0)
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(entry), value=True), 0)
 
     def test_confirmation_does_not_transfer_to_other_entry_or_plain_deletion(self) -> None:
         a = self.u.post("/api/memory", {"kind": "long_term", "text": "wpis a"}).json()["id"]
@@ -184,7 +184,7 @@ class TestHardDeletionsRequireConfirmation(unittest.TestCase):
         foreign = {"confirmation": self.u.confirmation("memory.delete_hard", {"id": a, "hard": True})}
         answer = self.u.delete(f"/api/memory/{b}?hard=1", data=foreign)
         self.assertEqual((answer.status_code, answer.json()["code"]), (403, "E_CONFIRMATION_REQUIRED"))
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(b), value=True), 1)
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(b), value=True), 1)
 
 
 @require_db
@@ -212,17 +212,17 @@ class TestCriticalActions(unittest.TestCase):
         ]
         for method, path, data in attempts:
             with self.subTest(path=path):
-                self.assertEqual(self.browser.task(method, path, data).status_code, 403)
-        self.assertIsNone(self.s.base.sql("SELECT revoked_at FROM devices WHERE id = $1", target.id, one=True)["revoked_at"])
+                self.assertEqual(self.browser.request(method, path, data).status_code, 403)
+        self.assertIsNone(self.s.database.sql("SELECT revoked_at FROM devices WHERE id = $1", target.id, one=True)["revoked_at"])
         self.assertIsNotNone(self.full.get("/api/memory/search?q=fact").json())
-        refusals = self.s.base.sql("SELECT action, result FROM audit_log WHERE result LIKE '%E_FORBIDDEN'")
+        refusals = self.s.database.sql("SELECT action, result FROM audit_log WHERE result LIKE '%E_FORBIDDEN'")
         self.assertGreaterEqual(len(refusals), len(attempts), refusals)
 
     def test_voice_text_command_alone_does_not_bypass_level_3_attestation(self) -> None:
         """Poziom 3 autonomii to działanie krytyczne: do czasu klientów z biometrią każde żądanie jest odrzucane (403)."""
         answer = self.full.put("/api/autonomy/personal_family", {"level": 3})
         self.assertEqual(answer.status_code, 403)
-        event = self.s.base.sql("SELECT result FROM audit_log WHERE action = 'autonomy.update' ORDER BY id DESC LIMIT 1", one=True)
+        event = self.s.database.sql("SELECT result FROM audit_log WHERE action = 'autonomy.update' ORDER BY id DESC LIMIT 1", one=True)
         self.assertTrue(event["result"].startswith("error:"), event)
 
 
@@ -245,7 +245,7 @@ class TestRegistrationCode(unittest.TestCase):
         old = self.s.new_code(expires_in_s=-1)
         expired = self._new("c").register(old)
         self.assertEqual((expired.status_code, expired.json()["code"]), (403, "E_PAIRING_CODE_EXPIRED"))
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM devices", value=True), 1)
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM devices", value=True), 1)
 
     def test_parallel_use_of_same_code_gives_one_device(self) -> None:
         import concurrent.futures
@@ -255,24 +255,24 @@ class TestRegistrationCode(unittest.TestCase):
         with concurrent.futures.ThreadPoolExecutor(8) as pool:
             statuses = list(pool.map(lambda u: u.register(code).status_code, devices))
         self.assertEqual(statuses.count(201), 1, statuses)
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM devices", value=True), 1)
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM devices", value=True), 1)
 
     def test_20_guess_attempts_trigger_limit(self) -> None:
         results = [self._new(f"z{i}").register(f"ZLY{i:07d}").json().get("code") for i in range(20)]
         self.assertEqual(results[:10], ["E_PAIRING_CODE_INVALID"] * 10)
         self.assertEqual(set(results[10:]), {"E_RATE_LIMITED"}, results)
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM devices", value=True), 0)
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM devices", value=True), 0)
 
     def test_blocked_limit_does_not_consume_nonce_and_does_not_flood_audit(self) -> None:
         for i in range(10):
             self.assertEqual(self._new(f"z{i}").register(f"ZLY{i:07d}").json()["code"], "E_PAIRING_CODE_INVALID")
-        nonce_before = self.s.base.sql("SELECT count(*) FROM request_nonces", value=True)
-        audit_before = self.s.base.sql("SELECT count(*) FROM audit_log WHERE action = 'device.register'", value=True)
+        nonce_before = self.s.database.sql("SELECT count(*) FROM request_nonces", value=True)
+        audit_before = self.s.database.sql("SELECT count(*) FROM audit_log WHERE action = 'device.register'", value=True)
         for i in range(30):
             answer = self._new(f"b{i}").register(f"ZLY{i:07d}")
             self.assertEqual((answer.status_code, answer.json()["code"]), (429, "E_RATE_LIMITED"), answer.text)
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM request_nonces", value=True), nonce_before, "zablokowana rejestracja zużywa nonce")
-        increment = self.s.base.sql("SELECT count(*) FROM audit_log WHERE action = 'device.register'", value=True) - audit_before
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM request_nonces", value=True), nonce_before, "zablokowana rejestracja zużywa nonce")
+        increment = self.s.database.sql("SELECT count(*) FROM audit_log WHERE action = 'device.register'", value=True) - audit_before
         self.assertLessEqual(increment, 3, f"{increment} wpisów audytu za 30 zablokowanych prób (limit: jeden na sekundę)")
 
     @known_issue("ERROR-C6-01", "Limit nieudanych kodów jest globalny: 10 złych prób anonimowego klienta blokuje na 10 min rejestrację "
@@ -288,7 +288,7 @@ class TestRegistrationCode(unittest.TestCase):
         self.assertEqual(len(codes), 2000)
         self.assertTrue(all(len(k) == auth.CODE_LENGTH and set(k) <= set(auth.CODE_ALPHABET) for k in codes))
         code = self.s.new_code()
-        stored = self.s.base.sql("SELECT code_hash FROM pairing_codes", one=True)["code_hash"]
+        stored = self.s.database.sql("SELECT code_hash FROM pairing_codes", one=True)["code_hash"]
         self.assertNotIn(code.encode(), bytes(stored))
 
 
@@ -318,13 +318,13 @@ class TestSec07IntegrityIReplays(unittest.TestCase):
             "nonce": ("POST", "/api/queue", body, {**h, "X-Too-Nonce": auth.new_nonce()}),
             "device": ("POST", "/api/queue", body, {**h, "X-Too-Device": self.other.id}),
         }
-        tasks_before = self.s.base.sql("SELECT count(*) FROM jobs", value=True)
+        tasks_before = self.s.database.sql("SELECT count(*) FROM jobs", value=True)
         for name, (method, path, content, headers) in variants.items():
             with self.subTest(change=name):
                 answer = self.s.client.request(method, path, content=content, follow_redirects=False,
                                                   headers={**headers, "content-type": "application/json"})  # fmt: skip
                 self.assertIn(answer.status_code, (307, 401, 404, 405), answer.text)
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM jobs", value=True), tasks_before, "zmienione żądanie utworzyło zadanie")
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM jobs", value=True), tasks_before, "zmienione żądanie utworzyło zadanie")
 
     def test_repeating_request_is_replay_409(self) -> None:
         nonce = auth.new_nonce()
@@ -347,8 +347,8 @@ class TestSec07IntegrityIReplays(unittest.TestCase):
         second = self.u.post("/api/commands", envelope).json()
         self.assertEqual((first["duplicate"], second["duplicate"]), (False, True))
         self.assertEqual(first["messageId"], second["messageId"])
-        self.s.services.conversations and self.s.w_loop(self.s.services.conversations.wait_idle)
-        user = self.s.base.sql("SELECT count(*) FROM messages WHERE conversation_id = $1 AND role = 'user'",
+        self.s.services.conversations and self.s.in_loop(self.s.services.conversations.wait_idle)
+        user = self.s.database.sql("SELECT count(*) FROM messages WHERE conversation_id = $1 AND role = 'user'",
                                       uuid.UUID(conversation), value=True)  # fmt: skip
         self.assertEqual(user, 1)
 
@@ -361,7 +361,7 @@ class TestSec07IntegrityIReplays(unittest.TestCase):
         for envelope in invalid:
             with self.subTest(kind=envelope["type"]):
                 self.assertEqual(self.u.post("/api/commands", envelope).status_code, 400)
-        self.assertIsNone(self.s.base.sql("SELECT revoked_at FROM devices WHERE id = $1", self.other.id, one=True)["revoked_at"])
+        self.assertIsNone(self.s.database.sql("SELECT revoked_at FROM devices WHERE id = $1", self.other.id, one=True)["revoked_at"])
 
     @known_issue("ERROR-C6-08", "POST /api/commands przyjmuje kopertę z id, które nie jest UUID (np. „nie-uuid”, megabajtowy napis) i ze znacznikiem czasu, "
                               "który nie jest RFC 3339 — Envelope.from_dict nie sprawdza formatów, a id trafia jako klucz idempotencji do bazy.")  # fmt: skip
@@ -418,15 +418,15 @@ class TestSpoofingAndFuzzing(unittest.TestCase):
                 self.assertIn(answer.status_code, (400, 401, 431), answer.text)
 
     def test_malicious_inputs_never_give_500(self) -> None:
-        paths = ["/api/conversations/' OR 1=1--/wiadomosci", "/api/conversations/../../etc/passwd/wiadomosci",
+        paths = ["/api/conversations/' OR 1=1--/messages", "/api/conversations/../../etc/passwd/messages",
                    "/api/memory/%00", "/api/queue/9999999999/approve", "/api/queue/-1/reject",
                    "/api/audit?limit=-5&before=abc", "/api/memory/search?q=" + "A" * 50_000,
                    "/api/memory/search?q=%27%3B%20DROP%20TABLE%20memory%3B--&maxDistance=nan",
-                   "/api/decisions?status=%00", "/api/events?mode=read&last_event_id=9999999999999999999999"]  # fmt: skip
+                   "/api/decisions?status=%00", "/api/events?mode=readout&last_event_id=9999999999999999999999"]  # fmt: skip
         for path in paths:
             for method in ("GET", "POST", "DELETE"):
                 with self.subTest(method=method, path=path[:60]):
-                    answer = self.u.task(method, path, {} if method == "POST" else None)
+                    answer = self.u.request(method, path, {} if method == "POST" else None)
                     self.assertLess(answer.status_code, 500, answer.text[:200])
 
     def test_malicious_bodies_do_not_give_500(self) -> None:
@@ -483,11 +483,11 @@ class TestSpoofingAndFuzzing(unittest.TestCase):
         self.assertIn(429, codes)
 
     def test_flood_of_bad_signatures_does_not_flood_audit_log(self) -> None:
-        before = self.s.base.sql("SELECT count(*) FROM audit_log", value=True)
+        before = self.s.database.sql("SELECT count(*) FROM audit_log", value=True)
         foreign = auth.DeviceKey()
         for _ in range(150):
             self.u.get("/api/status", sign_with_key=foreign)
-        after = self.s.base.sql("SELECT count(*) FROM audit_log", value=True)
+        after = self.s.database.sql("SELECT count(*) FROM audit_log", value=True)
         self.assertLess(after - before, 30, f"{after - before} wpisów audytu po 150 błędnych podpisach")
 
 

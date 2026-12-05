@@ -82,7 +82,7 @@ import pl.danaco.too.ui.theme.TooTokens
  */
 class AssistantActivity : FragmentActivity() {
     private val microphoneConsent = registerForActivityResult(ActivityResultContracts.RequestPermission()) { consent ->
-        if (consent) conversation().mow()
+        if (consent) conversation().speak()
     }
 
     private var locked by mutableStateOf(false)
@@ -104,7 +104,7 @@ class AssistantActivity : FragmentActivity() {
                     store = container().assistant,
                     locked = locked,
                     message = message,
-                    onMow = ::mow,
+                    onSpeak = ::speak,
                     onClose = ::close,
                     onOpen = ::openApp,
                 )
@@ -127,7 +127,7 @@ class AssistantActivity : FragmentActivity() {
         val text = intent?.getStringExtra(EXTRA_TEXT)?.takeIf { fromTrustedSource(intent) }
         when {
             !text.isNullOrBlank() -> conversation().write(text)
-            intent?.getBooleanExtra(EXTRA_LISTENER, true) != false && conversation().phase.value == Phase.READY -> mow()
+            intent?.getBooleanExtra(EXTRA_LISTENER, true) != false && conversation().phase.value == Phase.READY -> speak()
         }
     }
 
@@ -137,9 +137,9 @@ class AssistantActivity : FragmentActivity() {
         return runCatching { callingActivity?.packageName == packageName }.getOrDefault(false)
     }
 
-    private fun mow() {
+    private fun speak() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            conversation().mow()
+            conversation().speak()
         } else {
             microphoneConsent.launch(Manifest.permission.RECORD_AUDIO)
         }
@@ -153,7 +153,7 @@ class AssistantActivity : FragmentActivity() {
     private fun openApp() {
         afterUnlock(
             Action.APP_OPENING,
-            cancelled = { message = Texts.t("asystent.unlockCancelled") },
+            cancelled = { message = Texts.t("assistant.unlockCancelled") },
         ) {
             conversation().interrupt()
             startActivity(
@@ -190,7 +190,7 @@ class AssistantActivity : FragmentActivity() {
         const val EXTRA_SOURCE = "source"
         const val EXTRA_LISTENER = "listener"
         const val EXTRA_TEXT = "text"
-        const val EXTRA_SESSION_FLAGS = "flagsSession"
+        const val EXTRA_SESSION_FLAGS = "sessionFlags"
 
         fun intent(context: Context, source: String, listener: Boolean = true): Intent =
             Intent(context, AssistantActivity::class.java)
@@ -209,7 +209,7 @@ fun AssistantPanel(
     store: AssistantStore,
     locked: Boolean,
     message: String?,
-    onMow: () -> Unit,
+    onSpeak: () -> Unit,
     onClose: () -> Unit,
     onOpen: () -> Unit,
 ) {
@@ -224,7 +224,7 @@ fun AssistantPanel(
     Box(
         Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)
-            .testTag("background_assistant"),
+            .testTag("assistant_background"),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Column(
@@ -235,70 +235,70 @@ fun AssistantPanel(
                 .navigationBarsPadding()
                 .imePadding()
                 .padding(horizontal = 20.dp, vertical = 16.dp)
-                .testTag("panel_assistant"),
+                .testTag("assistant_panel"),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 40.dp, height = 4.dp).background(c.strongLine, RoundedCornerShape(2.dp)))
+            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 40.dp, height = 4.dp).background(c.lineStrong, RoundedCornerShape(2.dp)))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(32.dp).background(Brush.linearGradient(TooTokens.aurora), CircleShape), contentAlignment = Alignment.Center) {
                     Text("T", color = c.onAccent, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(Texts.t("asystent.tytul"), style = MaterialTheme.typography.titleMedium, color = c.text)
+                    Text(Texts.t("assistant.title"), style = MaterialTheme.typography.titleMedium, color = c.text)
                     Text(
                         Texts.t(
                             when (phase) {
-                                Phase.READY -> "asystent.gotowy"
-                                Phase.LISTENS -> "asystent.slucha"
-                                Phase.THINKS -> "asystent.mysli"
-                                Phase.SPEAKS -> "asystent.mowi"
+                                Phase.READY -> "assistant.ready"
+                                Phase.LISTENS -> "assistant.listens"
+                                Phase.THINKS -> "assistant.thinks"
+                                Phase.SPEAKS -> "assistant.speaks"
                             },
                         ),
-                        color = if (phase == Phase.READY) c.tekst3 else c.accent,
+                        color = if (phase == Phase.READY) c.text3 else c.accent,
                         fontSize = 13.sp,
                         modifier = Modifier.testTag("assistant_phase").semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
-                TextButton(onClick = onClose, modifier = Modifier.testTag("assistant_close")) { Text(Texts.t("asystent.zamknij"), color = c.tekst2) }
+                TextButton(onClick = onClose, modifier = Modifier.testTag("assistant_close")) { Text(Texts.t("assistant.closeAction"), color = c.text2) }
             }
             if (locked) {
                 Text(
-                    Texts.t("asystent.zablokowany"),
-                    color = c.attention,
+                    Texts.t("assistant.locked"),
+                    color = c.warning,
                     fontSize = 12.sp,
-                    modifier = Modifier.fillMaxWidth().background(c.attentionBackground, RoundedCornerShape(TooTokens.Radius.md)).padding(10.dp).testTag("assistant_lock"),
+                    modifier = Modifier.fillMaxWidth().background(c.warningBackground, RoundedCornerShape(TooTokens.Radius.md)).padding(10.dp).testTag("assistant_lock"),
                 )
             }
             Column(Modifier.fillMaxWidth().heightIn(max = 280.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (command.isNotBlank()) {
-                    Text(Texts.t("asystent.polecenie"), color = c.tekst3, fontSize = 11.sp)
+                    Text(Texts.t("assistant.command"), color = c.text3, fontSize = 11.sp)
                     Text(
                         command,
-                        color = c.onUserBubble,
-                        modifier = Modifier.background(c.userBubble, RoundedCornerShape(TooTokens.Radius.lg)).padding(horizontal = 12.dp, vertical = 8.dp).testTag("assistant_command"),
+                        color = c.onBubbleUser,
+                        modifier = Modifier.background(c.bubbleUser, RoundedCornerShape(TooTokens.Radius.lg)).padding(horizontal = 12.dp, vertical = 8.dp).testTag("assistant_command"),
                     )
                 }
                 if (answer.isNotBlank()) {
-                    Text(Texts.t("asystent.odpowiedz"), color = c.tekst3, fontSize = 11.sp)
+                    Text(Texts.t("assistant.answer"), color = c.text3, fontSize = 11.sp)
                     Text(answer, color = c.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("assistant_answer"))
                 }
                 val error = message ?: problem?.let { Texts.t(it.key) }
                 if (error != null) Text(error, color = c.error, fontSize = 13.sp, modifier = Modifier.testTag("assistant_problem"))
                 if (command.isBlank() && answer.isBlank() && error == null) {
-                    Text(Texts.t("asystent.podpowiedz"), color = c.tekst2, fontSize = 13.sp)
+                    Text(Texts.t("assistant.hint"), color = c.text2, fontSize = 13.sp)
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 val label = Texts.t(
                     when (phase) {
-                        Phase.LISTENS -> "asystent.utteranceEnd"
-                        Phase.THINKS, Phase.SPEAKS -> "asystent.przerwij"
-                        Phase.READY -> "asystent.mow"
+                        Phase.LISTENS -> "assistant.utteranceEnd"
+                        Phase.THINKS, Phase.SPEAKS -> "assistant.interrupt"
+                        Phase.READY -> "assistant.speak"
                     },
                 )
                 FilledIconButton(
-                    onClick = { if (phase == Phase.THINKS) conversation.interrupt() else onMow() },
+                    onClick = { if (phase == Phase.THINKS) conversation.interrupt() else onSpeak() },
                     modifier = Modifier.size(72.dp).testTag("assistant_speak").semantics { contentDescription = label },
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = if (phase == Phase.LISTENS) c.too else c.accent),
                 ) {
@@ -309,7 +309,7 @@ fun AssistantPanel(
                 OutlinedTextField(
                     value = field,
                     onValueChange = { field = it },
-                    placeholder = { Text(Texts.t("asystent.fieldHint")) },
+                    placeholder = { Text(Texts.t("assistant.fieldHint")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { conversation.write(field); field = "" }),
@@ -320,7 +320,7 @@ fun AssistantPanel(
                     onClick = { conversation.write(field); field = "" },
                     enabled = field.isNotBlank(),
                     modifier = Modifier.padding(start = 8.dp).size(46.dp).testTag("assistant_send"),
-                ) { Icon(painterResource(R.drawable.ic_send), contentDescription = Texts.t("asystent.wyslij")) }
+                ) { Icon(painterResource(R.drawable.ic_send), contentDescription = Texts.t("assistant.send")) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(
@@ -329,8 +329,8 @@ fun AssistantPanel(
                     modifier = Modifier.testTag("assistant_continuous"),
                 )
                 Spacer(Modifier.width(8.dp))
-                Text(Texts.t("asystent.continuousConversation"), color = c.tekst2, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = onOpen, modifier = Modifier.testTag("assistant_open")) { Text(Texts.t("asystent.openApp"), color = c.accent) }
+                Text(Texts.t("assistant.continuousConversation"), color = c.text2, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = onOpen, modifier = Modifier.testTag("assistant_open")) { Text(Texts.t("assistant.openApp"), color = c.accent) }
             }
         }
     }

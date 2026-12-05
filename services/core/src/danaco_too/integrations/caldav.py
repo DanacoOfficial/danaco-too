@@ -201,7 +201,7 @@ def proposal_text(subject: str, deadlines: list[tuple[datetime, datetime]], zone
     if not deadlines:
         return f"Dzień dobry,\n\nw najbliższym czasie nie mam wolnych terminów w sprawie: {subject}. Odezwę się z nowymi propozycjami."
     tz = ZoneInfo(zone)
-    days = ["poniedziałek", "tuesday", "środa", "czwartek", "piątek", "sobota", "niedziela"]
+    days = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"]
     lines = [
         f"- {days[a.astimezone(tz).weekday()]} {a.astimezone(tz):%d.%m.%Y}, {a.astimezone(tz):%H:%M}–{b.astimezone(tz):%H:%M}"
         for a, b in deadlines

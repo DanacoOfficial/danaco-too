@@ -38,7 +38,7 @@ ALLOWED_TARGETS: dict[str, frozenset[str]] = {
     "session_password": frozenset({"session.unlock", "credential.check"}),
 }
 FILE_MARKERS = ("{key_file}", "{password_file}", "{askpass}")
-LIMIT_OUTPUT = 4000
+OUTPUT_LIMIT = 4000
 MIN_SECRET_LENGTH_FOR_MASK = 4
 
 
@@ -132,7 +132,7 @@ def clean_output(data: bytes, secrets: list[str]) -> str:
     text = data.decode("utf-8", errors="replace")
     for secret in secrets:
         text = text.replace(secret, MASK)
-    return text[:LIMIT_OUTPUT]
+    return text[:OUTPUT_LIMIT]
 
 
 class PrivilegeBroker:
@@ -158,7 +158,7 @@ class PrivilegeBroker:
             raise
         await self.vault.mark_used(readout.id)
         await self.audit.record(
-            actor, "credential.use", "change", "ok", plane="system", params={**params, "credentialId": readout.id}
+            actor, "credential.use", "change", "ok", plane="system", params={**params, "accessId": readout.id}
         )  # fmt: skip
         return Credential(readout.id, readout.kind, readout.name, readout.scope, readout.payload)
 

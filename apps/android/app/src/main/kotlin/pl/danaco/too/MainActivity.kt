@@ -84,7 +84,7 @@ class MainActivity : FragmentActivity() {
         /** Dawny klucz ekranu z powiadomień telefonu (`sms`, `log`). */
         const val EXTRA_OPEN = "open"
         const val EXTRA_SCREEN = "screen"
-        const val EXTRA_FOCUS_INPUT = "pisz"
+        const val EXTRA_FOCUS_INPUT = "focus_input"
         const val SCREEN_CHAT = "conversation"
         const val SCREEN_DAY = "day"
         const val SCREEN_MEMORY = "memory"

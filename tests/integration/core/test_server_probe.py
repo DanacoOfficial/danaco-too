@@ -35,15 +35,15 @@ def free_port() -> int:
 class TestProbeInstance(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.base = TestDatabase()
-        cls.config = cls.base.create()
+        cls.database = TestDatabase()
+        cls.config = cls.database.create()
         cls.port = free_port()
         cls.environment = {
             **{k: os.environ[k] for k in ("PATH", "HOME", "LANG", "LC_ALL") if k in os.environ},
             "PYTHONPATH": f"{ROOT / 'services/core/src'}:{ROOT / 'packages/python'}", "PYTHONDONTWRITEBYTECODE": "1",
             "DANACO_TOO_HOST": "127.0.0.1", "DANACO_TOO_PORT": str(cls.port), "DANACO_TOO_LOG_LEVEL": "INFO",
             "DANACO_TOO_PG_HOST": cls.config.pg_host, "DANACO_TOO_PG_PORT": str(cls.config.pg_port),
-            "DANACO_TOO_PG_USER": cls.config.pg_user, "DANACO_TOO_PG_DATABASE": cls.base.name,
+            "DANACO_TOO_PG_USER": cls.config.pg_user, "DANACO_TOO_PG_DATABASE": cls.database.name,
             "DANACO_TOO_EMBEDDER": "hash", "DANACO_TOO_SYNC_INTERVAL_S": "0",
             "DANACO_TOO_MODEL_MODE": "cli",
             "DANACO_TOO_MODEL_COMMAND": json.dumps([sys.executable, str(MODEL_MOCK), "--name", "stream_long"]),
@@ -82,11 +82,11 @@ class TestProbeInstance(unittest.TestCase):
             except subprocess.TimeoutExpired:
                 cls.process.kill()
         cls.log.close()
-        cls.base.remove()
+        cls.database.remove()
 
     # --- pomocnicze ------------------------------------------------------------------------------------------
 
-    def task(self, key: auth.DeviceKey, device_id: str, method: str, path: str, data=None):
+    def request(self, key: auth.DeviceKey, device_id: str, method: str, path: str, data=None):
         body = b"" if data is None else json.dumps(data, separators=(",", ":")).encode()
         headers = key.headers(method, path, body, device_id)
         task = urllib.request.Request(f"{self.address}{path}", data=body or None, method=method,
@@ -105,7 +105,7 @@ class TestProbeInstance(unittest.TestCase):
         code = console.stdout.split("Kod rejestracji: ")[1].split()[0]
         key = auth.DeviceKey()
         data = {"pairingCode": code, "deviceName": "próbne", "deviceType": "windows", "publicKey": key.public_b64}
-        status, answer = self.task(key, auth.REGISTRATION, "POST", "/api/devices/registration", data)
+        status, answer = self.request(key, auth.REGISTRATION, "POST", "/api/devices/registration", data)
         self.assertEqual(status, 201, answer)
         return key, answer["deviceId"]
 
@@ -123,13 +123,13 @@ class TestProbeInstance(unittest.TestCase):
         self.assertEqual(context.exception.code, 401)
 
     def test_full_client_path_registration_message_live_sse_stream(self) -> None:
-        key, id_devices = self.register()
-        status, conversation = self.task(key, id_devices, "POST", "/api/conversations", {"title": "próba"})
+        key, device_id = self.register()
+        status, conversation = self.request(key, device_id, "POST", "/api/conversations", {"title": "próba"})
         self.assertEqual(status, 201)
         conversation_id = conversation["conversationId"]
 
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
-        connection.request("GET", "/api/events", headers=key.headers("GET", "/api/events", b"", id_devices))
+        connection.request("GET", "/api/events", headers=key.headers("GET", "/api/events", b"", device_id))
         answer = connection.getresponse()
         self.assertEqual(answer.status, 200)
         self.assertTrue(answer.getheader("Content-Type").startswith("text/event-stream"))
@@ -147,7 +147,7 @@ class TestProbeInstance(unittest.TestCase):
 
         try:
             self.assertEqual(next_event()[0], "stream.ready")
-            status, accepted = self.task(key, id_devices, "POST", f"/api/conversations/{conversation_id}/messages",
+            status, accepted = self.request(key, device_id, "POST", f"/api/conversations/{conversation_id}/messages",
                                             {"text": "SECRET-CONTENT-SERVER-TRIAL", "clientId": "p-1"})  # fmt: skip
             self.assertEqual(status, 202, accepted)
             fragments = []
@@ -161,9 +161,9 @@ class TestProbeInstance(unittest.TestCase):
             self.assertGreaterEqual(len(fragments), 3)
         finally:
             connection.close()
-        status, history = self.task(key, id_devices, "GET", f"/api/conversations/{conversation_id}/messages")
+        status, history = self.request(key, device_id, "GET", f"/api/conversations/{conversation_id}/messages")
         self.assertEqual([m["role"] for m in history["items"]], ["user", "assistant"])
-        audit_count = self.base.sql("SELECT count(*) FROM audit_log WHERE conversation_id = $1", uuid.UUID(conversation_id), value=True)
+        audit_count = self.database.sql("SELECT count(*) FROM audit_log WHERE conversation_id = $1", uuid.UUID(conversation_id), value=True)
         self.assertGreaterEqual(audit_count, 2)  # dowód z planu: ≥ 2 wpisy audytu na rozmowę
 
     def test_zzz_technical_log_contains_no_content_and_shutdown_is_graceful(self) -> None:

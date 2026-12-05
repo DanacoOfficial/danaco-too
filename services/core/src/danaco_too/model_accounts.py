@@ -12,7 +12,7 @@ wykluczenie konta na 300 s po 401/403/429 i jedno ponowienie). Rdzeń dokłada w
 - **przełączenie** — ponowienie tury, zanim klient dostał pierwszy fragment: brama wykluczyła konto po odmowie, więc
   kolejne żądanie dostaje następne konto z kolejki; po wyczerpaniu prób albo bez dostępnych kont — tryb zdegradowany
   (`E_MODEL_UNAVAILABLE`, wiadomość nie ginie: tura kończy się błędem, klient może ponowić);
-- **zapis stanu** — `<data_dir>/konta-modelu/rotacja.json` (0640, zapis atomowy): ostatnie przełączenia, liczniki, tryb;
+- **zapis stanu** — `<data_dir>/model-accounts/rotation.json` (0640, zapis atomowy): ostatnie przełączenia, liczniki, tryb;
   stan trafia do `GET /api/status` (`modelAccounts`) i do panelu Danaco Diagnostic.
 
 Treść promptu ani tekst błędu modelu nie trafiają do pliku stanu ani do dziennika (tylko klasa błędu).
@@ -40,7 +40,7 @@ log = logging.getLogger("danaco_too.model_accounts")
 
 ACCOUNT_STATE = "/danaco-nexus/danaco-cache/system/model-accounts/state.json"
 ACCOUNT_RULES = "/etc/danaco/model-accounts/rules.json"
-PROG = 0.9
+THRESHOLD = 0.9
 MAX_STATE_AGE_S = 900
 HISTORY_LIMIT = 50
 COUNTER_WINDOW_S = 24 * 3600
@@ -68,8 +68,8 @@ class ModelAccount:
         values = [w for w in (self.usage_5h, self.usage_7d) if w is not None]
         return max(values) if values else 0.0
 
-    def available(self, prog: float) -> bool:
-        return self.state == "ok" and self.usage < prog
+    def available(self, threshold: float) -> bool:
+        return self.state == "ok" and self.usage < threshold
 
 
 def classify_error(data: dict[str, Any] | None, text: str = "") -> str | None:
@@ -113,12 +113,12 @@ class AccountQueue:
 
     def __init__(
         self, state_path: str = ACCOUNT_STATE, save_directory: str = "", *, path_rules: str = ACCOUNT_RULES,
-        prog: float = PROG, max_age_s: float = MAX_STATE_AGE_S, now: Callable[[], float] = time.time,
+        threshold: float = THRESHOLD, max_age_s: float = MAX_STATE_AGE_S, now: Callable[[], float] = time.time,
     ) -> None:
         self.state_path = state_path
         self.path_rules = path_rules
-        self.save_file = Path(save_directory) / "accounts-model" / "rotacja.json" if save_directory else None
-        self.prog = prog
+        self.save_file = Path(save_directory) / "model-accounts" / "rotation.json" if save_directory else None
+        self.threshold = threshold
         self.max_age_s = max_age_s
         self.now = now
         self._lock = threading.Lock()
@@ -132,7 +132,7 @@ class AccountQueue:
             return set()
         return {str(k) for k in (data.get("disabled") or [])} if isinstance(data, dict) else set()
 
-    def readAloud(self) -> tuple[list[ModelAccount], float | None]:
+    def read_accounts(self) -> tuple[list[ModelAccount], float | None]:
         """Konta w kolejności wyboru (dostępne od najmniejszego wykorzystania, potem pozostałe) i czas pomiaru."""
         try:
             data = json.loads(Path(self.state_path).read_text(encoding="utf-8"))
@@ -152,45 +152,45 @@ class AccountQueue:
                 usage_7d=_count(entry.get("util_7d")),
                 renewal=_integer(renewal),
             ))  # fmt: skip
-        accounts.sort(key=lambda k: (not k.available(self.prog), k.usage, k.name))
+        accounts.sort(key=lambda k: (not k.available(self.threshold), k.usage, k.name))
         measured = data.get("updated_at")
         measured = _count(measured) if isinstance(measured, (int, float)) else None
         return accounts, measured
 
-    def current_state(self, measured: float | None) -> bool:
+    def is_fresh(self, measured: float | None) -> bool:
         return measured is not None and self.now() - measured <= self.max_age_s
 
     def can_invoke(self) -> bool:
         """Fałsz tylko wtedy, gdy aktualny pomiar mówi, że żadne konto nie jest dostępne (stan nieaktualny = próbujemy)."""
-        accounts, measured = self.readAloud()
-        if not accounts or not self.current_state(measured):
+        accounts, measured = self.read_accounts()
+        if not accounts or not self.is_fresh(measured):
             return True
-        return any(k.available(self.prog) for k in accounts)
+        return any(k.available(self.threshold) for k in accounts)
 
     def attempt_count(self, maximum: int) -> int:
         """Prób tury: tyle, ile kont dostępnych (co najmniej 1, najwyżej `max`); brak pomiaru → `max`."""
-        accounts, measured = self.readAloud()
-        if not accounts or not self.current_state(measured):
+        accounts, measured = self.read_accounts()
+        if not accounts or not self.is_fresh(measured):
             return max(1, maximum)
-        return max(1, min(maximum, sum(1 for k in accounts if k.available(self.prog))))
+        return max(1, min(maximum, sum(1 for k in accounts if k.available(self.threshold))))
 
     # --- zapis historii przełączeń ---
     def _load_rotation(self) -> dict[str, Any]:
-        empty: dict[str, Any] = {"version": 1, "toggle": [], "mode": "normal", "last_error": None}
+        empty: dict[str, Any] = {"version": 1, "switches": [], "mode": "normal", "last_error": None}
         if self.save_file is None:
             return empty
         try:
             data = json.loads(self.save_file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return empty
-        return data if isinstance(data, dict) and isinstance(data.get("toggle"), list) else empty
+        return data if isinstance(data, dict) and isinstance(data.get("switches"), list) else empty
 
     def _save(self) -> None:
         if self.save_file is None:
             return
         try:
             self.save_file.parent.mkdir(parents=True, exist_ok=True, mode=0o750)
-            descriptor, temporary = tempfile.mkstemp(dir=self.save_file.parent, prefix=".rotacja-", suffix=".json")
+            descriptor, temporary = tempfile.mkstemp(dir=self.save_file.parent, prefix=".rotation-", suffix=".json")
             with os.fdopen(descriptor, "w", encoding="utf-8") as file:
                 json.dump(self._rotation, file, ensure_ascii=False, indent=2)
             os.chmod(temporary, 0o640)
@@ -198,18 +198,18 @@ class AccountQueue:
         except OSError:
             log.warning("nie udało się zapisać stanu rotacji kont modelu")
 
-    def save_event(self, kind: str, className: str, attempt: int) -> None:
-        """`kind`: przelaczenie | wyczerpane | brak_kont | powrot; `class`: limit | uwierzytelnienie | proces | brak."""
+    def save_event(self, kind: str, error_class: str, attempt: int) -> None:
+        """`kind`: switch | exhausted | no_accounts | return; `class`: limit | authentication | process | none."""
         with self._lock:
-            entry = {"time": int(self.now()), "kind": kind, "class": className, "attempt": attempt}
-            self._rotation["toggle"] = ([entry] + self._rotation.get("toggle", []))[:HISTORY_LIMIT]
-            if kind in {"exhausted", "none_accounts"}:
+            entry = {"time": int(self.now()), "kind": kind, "class": error_class, "attempt": attempt}
+            self._rotation["switches"] = ([entry] + self._rotation.get("switches", []))[:HISTORY_LIMIT]
+            if kind in {"exhausted", "no_accounts"}:
                 self._rotation["mode"] = "degraded"
                 self._rotation["last_error"] = entry
             elif kind == "return":
                 self._rotation["mode"] = "normal"
             self._save()
-        log.info("rotacja kont modelu", extra={"kind": kind, "class": className, "attempt": attempt})
+        log.info("rotacja kont modelu", extra={"kind": kind, "class": error_class, "attempt": attempt})
 
     def confirm_success(self) -> None:
         if self._rotation.get("mode") == "degraded":
@@ -217,11 +217,11 @@ class AccountQueue:
 
     def snapshot(self) -> dict[str, Any]:
         """Stan dla `GET /api/status` i panelu: kolejka (bez sekretów), tryb, przełączenia z ostatniej doby."""
-        accounts, measured = self.readAloud()
+        accounts, measured = self.read_accounts()
         boundary = self.now() - COUNTER_WINDOW_S
-        toggle = [p for p in self._rotation.get("toggle", []) if p.get("time", 0) >= boundary]
-        available = sum(1 for k in accounts if k.available(self.prog))
-        current = self.current_state(measured)
+        switches = [p for p in self._rotation.get("switches", []) if p.get("time", 0) >= boundary]
+        available = sum(1 for k in accounts if k.available(self.threshold))
+        current = self.is_fresh(measured)
         mode = self._rotation.get("mode", "normal")
         if current and accounts and available == 0:
             mode = "degraded"
@@ -231,14 +231,14 @@ class AccountQueue:
             "fresh": current,
             "available": available,
             "total": len(accounts),
-            "threshold": self.prog,
+            "threshold": self.threshold,
             "queue": [
                 {"account": k.name, "state": k.state, "util5h": k.usage_5h, "util7d": k.usage_7d,
-                 "resetAt": k.renewal, "available": k.available(self.prog)}
+                 "resetAt": k.renewal, "available": k.available(self.threshold)}
                 for k in accounts
             ],
-            "switches24h": sum(1 for p in toggle if p.get("kind") == "przelaczenie"),
-            "recent": toggle[:10],
+            "switches24h": sum(1 for p in switches if p.get("kind") == "switch"),
+            "recent": switches[:10],
         }  # fmt: skip
 
 
@@ -254,10 +254,10 @@ class RotatingGate:
         self, *, conversation_id: str, prompt: str, resume_session: str | None, owner_initiated: bool = False
     ) -> AsyncIterator[ModelEvent]:
         if not self.queue.can_invoke():
-            self.queue.save_event("none_accounts", "none", 0)
+            self.queue.save_event("no_accounts", "none", 0)
             raise ModelUnavailable("brak dostępnego konta modelu (wszystkie na limicie albo wyłączone)")
-        prob = self.queue.attempt_count(self.max_attempts)
-        for attempt in range(1, prob + 1):
+        attempt_limit = self.queue.attempt_count(self.max_attempts)
+        for attempt in range(1, attempt_limit + 1):
             text_sent = False
             retry: str | None = None
             buffer: list[ModelEvent] = []
@@ -268,9 +268,9 @@ class RotatingGate:
                     if event.kind in {"delta", "final"} and event.text:
                         text_sent = True
                     if event.kind == "result" and event.data.get("is_error") and not text_sent:
-                        className = classify_error(event.data, event.text)
-                        if className is not None:
-                            retry = className
+                        error_class = classify_error(event.data, event.text)
+                        if error_class is not None:
+                            retry = error_class
                             break
                     if not text_sent and event.kind == "init":
                         buffer.append(event)  # inicjalizacja przechodzi dalej tylko z próby, która się udała
@@ -280,7 +280,7 @@ class RotatingGate:
                     buffer.clear()
                     yield event
             except ModelUnavailable:
-                if text_sent or attempt >= prob:
+                if text_sent or attempt >= attempt_limit:
                     if not text_sent:
                         self.queue.save_event("exhausted", "process", attempt)
                     raise
@@ -295,7 +295,7 @@ class RotatingGate:
                     yield z
                 self.queue.confirm_success()
                 return
-            if attempt >= prob:
+            if attempt >= attempt_limit:
                 self.queue.save_event("exhausted", retry, attempt)
                 raise ModelUnavailable(f"konta modelu wyczerpane ({retry})")
-            self.queue.save_event("przelaczenie", retry, attempt)
+            self.queue.save_event("switch", retry, attempt)

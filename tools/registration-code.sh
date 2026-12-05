@@ -32,7 +32,7 @@ PYTHON="${PYTHON%% *}"
 ARGUMENTS=(--quiet --pipe --wait --collect -p "User=$USER")
 [ -n "$DIRECTORY" ] && ARGUMENTS+=(-p "WorkingDirectory=$DIRECTORY")
 [ -n "$ENVIRONMENT_FILE" ] && ARGUMENTS+=(-p "EnvironmentFile=$ENVIRONMENT_FILE")
-read -r -a ZMIENNE <<< "$(value Environment)"
-for variable in "${ZMIENNE[@]}"; do ARGUMENTS+=(-E "$variable"); done
+read -r -a VARIABLES <<< "$(value Environment)"
+for variable in "${VARIABLES[@]}"; do ARGUMENTS+=(-E "$variable"); done
 
 exec sudo -n systemd-run "${ARGUMENTS[@]}" "$PYTHON" -m danaco_too.admin pair --by "$WHO"

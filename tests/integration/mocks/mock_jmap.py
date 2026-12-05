@@ -85,10 +85,10 @@ class JmapStub:
             return JSONResponse({"type": "unauthorized"}, status_code=401)
         result: list[list[Any]] = []
         reported = False
-        for name, args, id_calls in (await request.json())["methodCalls"]:
+        for name, args, call_id in (await request.json())["methodCalls"]:
             self.queries.append((user, name))
             args = self._expand_revocations(args, result)
-            result.append([name, getattr(self, "_" + name.replace("/", "_"))(user, args), id_calls])
+            result.append([name, getattr(self, "_" + name.replace("/", "_"))(user, args), call_id])
             reported = reported or (name == "EmailSubmission/set" and bool(result[-1][1].get("created")))
         if reported and self.send_response_loss > 0:
             self.send_response_loss -= 1

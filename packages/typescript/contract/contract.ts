@@ -1,10 +1,10 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/schemas/contract.json i generate.mjs).
-// Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash dc4fcc9cf640a829.
+// Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash 0beeb7d0c551795b.
 
 export const CONTRACT_VERSION = '0.5.0';
-export const CONTRACT_HASH = 'dc4fcc9cf640a829';
+export const CONTRACT_HASH = '0beeb7d0c551795b';
 
-export type JsonValue = string | number | boolean | null | JsonValue[] | { [klucz: string]: JsonValue };
+export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
 /** Stan koperty. */
 export const EnvelopeStatus = {
@@ -594,7 +594,7 @@ export interface AuditEntry {
   actor: string;
   /** command, content lub system. */
   plane: string;
-  /** obszar.czynnosc. */
+  /** area.action. */
   action: string;
   /** read, change lub critical. */
   level: string;
@@ -974,9 +974,9 @@ export interface CredentialConfirmation {
   signature: string;
 }
 
-/** Ciało żądania DELETE /api/memory/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr twarde=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {"id": <id wpisu>, "twarde": true} (działanie podpisu: memory.delete_hard). */
+/** Ciało żądania DELETE /api/memory/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr hard=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {"id": <id wpisu>, "hard": true} (działanie podpisu: memory.delete_hard). */
 export interface MemoryDeleteRequest {
-  /** Wymagane przy twarde=1; podpis nad {id, hard:true}. */
+  /** Wymagane przy hard=1; podpis nad {id, hard:true}. */
   confirmation?: CredentialConfirmation;
 }
 

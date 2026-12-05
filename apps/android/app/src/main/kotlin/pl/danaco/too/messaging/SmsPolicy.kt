@@ -11,16 +11,16 @@ import pl.danaco.too.contract.AutonomyLevel
  * [needsConsent] = poziom domyślny 0, wysyłka możliwa tylko po osobnej zgodzie użytkownika na kategorię.
  */
 enum class SmsCategory(val id: String, val defaultLevel: Int, val maxLevel: Int, val lockedZero: Boolean = false, val needsConsent: Boolean = false) {
-    PERSONAL("personal", 1, 3),
-    LOGISTICS("logistyka", 1, 3),
-    RECEIPTS("confirmations", 1, 3),
-    WORK("work", 1, 2),
-    LEGAL("legal", 0, 1, needsConsent = true),
-    FINANCE("finanse", 0, 1, needsConsent = true),
+    PERSONAL("personal_family", 1, 3),
+    LOGISTICS("scheduling", 1, 3),
+    RECEIPTS("acknowledgements", 1, 3),
+    WORK("work_admin", 1, 2),
+    LEGAL("clients_legal", 0, 1, needsConsent = true),
+    FINANCE("finance", 0, 1, needsConsent = true),
     COMMITMENTS("commitments", 0, 1, needsConsent = true),
-    ONE_TIME_CODES("codes", 0, 0, lockedZero = true),
+    ONE_TIME_CODES("one_time_codes", 0, 0, lockedZero = true),
     SPAM("spam", 0, 0, lockedZero = true),
-    UNKNOWN_SENDER("unknown", 0, 0, lockedZero = true),
+    UNKNOWN_SENDER("unknown_sender", 0, 0, lockedZero = true),
     UNCERTAIN("uncertain", 0, 0, lockedZero = true),
     ;
 

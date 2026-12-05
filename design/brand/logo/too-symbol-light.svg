@@ -12,6 +12,6 @@
   </defs>
   <path d="M512 0C860 0 1024 164 1024 512S860 1024 512 1024 0 860 0 512 164 0 512 0Z" fill="#FFFFFF"/>
   <path d="M512 2C858 2 1022 166 1022 512S858 1022 512 1022 2 858 2 512 166 2 512 2Z" fill="none" stroke="#191B25" stroke-opacity=".10" stroke-width="4"/>
-  <path d="M752 512A240 240 0 1 1 512 272" fill="none" stroke="url(#zorza)" stroke-width="100" stroke-linecap="round"/>
+  <path d="M752 512A240 240 0 1 1 512 272" fill="none" stroke="url(#aurora)" stroke-width="100" stroke-linecap="round"/>
   <circle cx="682" cy="342" r="62" fill="#0B9483"/>
 </svg>

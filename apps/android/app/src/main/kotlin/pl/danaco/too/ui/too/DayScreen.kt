@@ -100,10 +100,10 @@ object DayLogic {
         val start = runCatching { Instant.parse(startIso) }.getOrNull() ?: return ""
         val minutes = Duration.between(now, start).toMinutes()
         return when {
-            minutes <= 0 -> "ongoing"
+            minutes <= 0 -> "trwa"
             minutes < 60 -> "za $minutes min"
             minutes < 1440 -> "za ${Math.round(minutes / 60.0)} h"
-            else -> "tomorrow"
+            else -> "jutro"
         }
     }
 }
@@ -173,7 +173,7 @@ private fun DayContent(
                 Overline("Co się dzieje w systemie")
                 Text(DayLogic.sentence(k, agents, version), color = c.text, style = MaterialTheme.typography.titleMedium)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Stan z ${hour(k.generatedAt)} · odświeżanie co 30 s", color = c.tekst3, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text("Stan z ${hour(k.generatedAt)} · odświeżanie co 30 s", color = c.text3, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = onReload) { Text("Odśwież") }
                 }
             }
@@ -192,28 +192,28 @@ private fun DayContent(
             Overline("Najbliższe 24 godziny")
             val events = DayLogic.calendar(k)
             if (events.isEmpty()) {
-                Text("Brak wydarzeń w ciągu najbliższych 24 godzin.", color = c.tekst3, style = MaterialTheme.typography.bodyMedium)
+                Text("Brak wydarzeń w ciągu najbliższych 24 godzin.", color = c.text3, style = MaterialTheme.typography.bodyMedium)
             } else {
                 events.forEach { e ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Text(if (e.allDay) "cały dzień" else hour(e.start), color = c.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text("  ${e.summary}", color = c.tekst2, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                        Text(DayLogic.whenLabel(e.start), color = c.tekst3, fontSize = 12.sp)
+                        Text("  ${e.summary}", color = c.text2, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Text(DayLogic.whenLabel(e.start), color = c.text3, fontSize = 12.sp)
                     }
                 }
             }
             Card {
                 Overline("Agenci")
                 if (running.isEmpty()) {
-                    Text("Żaden agent nie pracuje.", color = c.tekst3, style = MaterialTheme.typography.bodyMedium)
+                    Text("Żaden agent nie pracuje.", color = c.text3, style = MaterialTheme.typography.bodyMedium)
                 } else {
                     running.forEach { o ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(o.title ?: o.id, color = c.text, maxLines = 1, fontSize = 14.sp)
-                                Text(o.role.orEmpty(), color = c.tekst3, fontSize = 12.sp)
+                                Text(o.role.orEmpty(), color = c.text3, fontSize = 12.sp)
                             }
-                            o.costUsd?.let { Text(usd(it), color = c.tekst2, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                            o.costUsd?.let { Text(usd(it), color = c.text2, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
                         }
                     }
                 }
@@ -221,7 +221,7 @@ private fun DayContent(
             Card(Modifier.padding(bottom = 20.dp)) {
                 Overline("Pilne wiadomości")
                 if (unread.urgentFrom.isEmpty()) {
-                    Text("Brak pilnych wiadomości.", color = c.tekst3, style = MaterialTheme.typography.bodyMedium)
+                    Text("Brak pilnych wiadomości.", color = c.text3, style = MaterialTheme.typography.bodyMedium)
                 } else {
                     unread.urgentFrom.forEach { from ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -246,6 +246,6 @@ private fun Tile(modifier: Modifier, value: String, label: String, badge: Pair<S
     ) {
         Badge(badge.first, badge.second)
         Text(value, color = c.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = c.tekst3, fontSize = 12.sp, maxLines = 2)
+        Text(label, color = c.text3, fontSize = 12.sp, maxLines = 2)
     }
 }

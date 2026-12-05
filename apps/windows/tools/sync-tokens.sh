@@ -6,7 +6,7 @@
 # (packages/typescript/design-tokens/dist/too.css — te same zmienne --too-* co w kliencie webowym).
 # Zwykle wystarczy `node tools/generate-tokens.mjs` w korzeniu repozytorium: generator sam emituje tę kopię.
 #   tools/sync-tokens.sh                    kopia z dist/too.css z bieżącego drzewa
-#   tools/sync-tokens.sh web-client-3       kopia z gałęzi (np. origin/web-client-3) bez przełączania drzewa
+#   tools/sync-tokens.sh origin/main         kopia z gałęzi (np. origin/main) bez przełączania drzewa
 #   tools/sync-tokens.sh ścieżka/too.css    kopia z pliku
 # Komponenty (kit.css) i układ (application.css) okno główne importuje wprost z apps/web, więc idą za klientem webowym same.
 set -euo pipefail

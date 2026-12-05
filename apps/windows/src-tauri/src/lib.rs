@@ -34,7 +34,7 @@ use settings::Settings;
 
 pub struct AppState {
     store: KeyStore,
-    path_ustawien: PathBuf,
+    settings_path: PathBuf,
     settings: Mutex<Settings>,
     selection: Mutex<String>,
     /// Pomocnik ma zacząć słuchać (odbiera go raz polecenie `helper_take_voice`).
@@ -44,7 +44,7 @@ pub struct AppState {
     /// Poprawka zegara wobec rdzenia (s) dla podpisów żądań wykonywanych w Rust (pomocnik).
     clock_offset: AtomicI64,
     autostart_entry: Mutex<Option<CheckMenuItem<Wry>>>,
-    toolbox_position: Mutex<Option<CheckMenuItem<Wry>>>,
+    toolbox_entry: Mutex<Option<CheckMenuItem<Wry>>>,
     /// Bieżący tryb przybornika krawędzi i numer animacji (nowsza przerywa starszą).
     toolbox_mode: Mutex<Mode>,
     toolbox_animation: AtomicU64,
@@ -73,7 +73,7 @@ struct Configuration {
     key_protection: &'static str,
     window_shortcut: &'static str,
     helper_shortcut: &'static str,
-    hash_voice: &'static str,
+    voice_shortcut: &'static str,
     toolbox_shortcut: &'static str,
 }
 
@@ -89,7 +89,7 @@ fn window_shortcut() -> Shortcut {
     Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::Space)
 }
 /// Rozmowa głosowa: pomocnik przy kursorze od razu słucha.
-fn hash_voice() -> Shortcut {
+fn voice_shortcut() -> Shortcut {
     Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyM)
 }
 fn toolbox_shortcut() -> Shortcut {
@@ -247,9 +247,9 @@ fn show_helper_from(app: &AppHandle, voice: bool) {
     let _ = window.set_position(PhysicalPosition::new(px, py));
     let _ = window.show();
     let _ = window.set_focus();
-    let _ = window.emit("pomocnik:zaznaczenie", text);
+    let _ = window.emit("helper:selection", text);
     if voice {
-        let _ = window.emit("pomocnik:glos", ());
+        let _ = window.emit("helper:voice", ());
     }
     log(app, "pomocnik: okno pokazane");
 }
@@ -414,7 +414,7 @@ fn arrange_toolbox(app: &AppHandle, mode: Mode) {
     }
     *state.toolbox_mode.lock().unwrap() = mode;
     let number = state.toolbox_animation.fetch_add(1, Ordering::SeqCst) + 1;
-    let _ = window.emit("przybornik:tryb", toolbox_snapshot(app));
+    let _ = window.emit("toolbox:mode", toolbox_snapshot(app));
     let visible = window.is_visible().unwrap_or(false);
     match window_rect(&window).filter(|_| visible) {
         Some(start) if start != target => {
@@ -456,10 +456,10 @@ fn change_toolbox(app: &AppHandle, change: impl FnOnce(&mut toolbox::ToolboxSett
     let enabled = {
         let mut u = state.settings.lock().unwrap();
         change(&mut u.toolbox);
-        settings::save(&state.path_ustawien, &u)?;
+        settings::save(&state.settings_path, &u)?;
         u.toolbox.enabled
     };
-    if let Some(p) = state.toolbox_position.lock().unwrap().as_ref() {
+    if let Some(p) = state.toolbox_entry.lock().unwrap().as_ref() {
         let _ = p.set_checked(enabled);
     }
     if enabled {
@@ -516,7 +516,7 @@ fn configuration(state: Common<'_>) -> Configuration {
         key_protection: state.store.protection(),
         window_shortcut: WINDOW_SHORTCUT_DESCRIPTION,
         helper_shortcut: HELPER_SHORTCUT_DESCRIPTION,
-        hash_voice: VOICE_SHORTCUT_DESCRIPTION,
+        voice_shortcut: VOICE_SHORTCUT_DESCRIPTION,
         toolbox_shortcut: TOOLBOX_SHORTCUT_DESCRIPTION,
     }
 }
@@ -550,7 +550,7 @@ async fn key_create(app: AppHandle, state: Common<'_>) -> Result<String, String>
     tauri::async_runtime::spawn_blocking(move || {
         if !state.store.exists() {
             let consent = state.consent.confirm(&texts::text(&["deviceFeatures", "hello", "creation"]));
-            log(&app, &format!("zgoda ({}): utworzenie klucza {}", state.consent.name(), if consent { "confirmed" } else { "rejected" }));
+            log(&app, &format!("zgoda ({}): utworzenie klucza {}", state.consent.name(), if consent { "potwierdzone" } else { "odrzucone" }));
             if !consent {
                 return Err(texts::text(&["deviceFeatures", "hello", "denial"]));
             }
@@ -590,7 +590,7 @@ async fn identity_save(
         let sensitive_change = matches!(&current, Some(o) if Some(o) != device_id.as_ref());
         if sensitive_change {
             let consent = state.consent.confirm(&texts::text(&["deviceFeatures", "hello", "confirmation"]));
-            log(&app, &format!("zgoda ({}): zmiana tożsamości urządzenia {}", state.consent.name(), if consent { "confirmed" } else { "rejected" }));
+            log(&app, &format!("zgoda ({}): zmiana tożsamości urządzenia {}", state.consent.name(), if consent { "potwierdzona" } else { "odrzucona" }));
             if !consent {
                 return Err(texts::text(&["deviceFeatures", "hello", "denial"]));
             }
@@ -607,7 +607,7 @@ async fn identity_remove(app: AppHandle, state: Common<'_>) -> Result<(), String
     let state = Arc::clone(&state);
     tauri::async_runtime::spawn_blocking(move || {
         let consent = state.consent.confirm(&texts::text(&["deviceFeatures", "hello", "removal"]));
-        log(&app, &format!("zgoda ({}): usunięcie klucza {}", state.consent.name(), if consent { "confirmed" } else { "rejected" }));
+        log(&app, &format!("zgoda ({}): usunięcie klucza {}", state.consent.name(), if consent { "potwierdzone" } else { "odrzucone" }));
         if !consent {
             return Err(texts::text(&["deviceFeatures", "hello", "denial"]));
         }
@@ -628,7 +628,7 @@ async fn identity_invalidate(app: AppHandle, state: Common<'_>) -> Result<(), St
         let address = state.settings.lock().unwrap().core_url.clone();
         let id = state.store.device_id().ok_or("Urządzenie nie jest sparowane z rdzeniem")?;
         let time = signature::unix_time().saturating_add_signed(state.clock_offset.load(Ordering::Relaxed));
-        let o = core_client::task(&address, "GET", "/api/status", None, &state.store, &id, time)?;
+        let o = core_client::json_request(&address, "GET", "/api/status", None, &state.store, &id, time)?;
         if !signature::response_means_revocation(o.status, &o.body) {
             return Err("Rdzeń nie potwierdza odwołania tego urządzenia".into());
         }
@@ -672,7 +672,7 @@ async fn sign_confirmation(app: AppHandle, state: Common<'_>, action: String, bo
             format!("{base_reason}\n\n[{action}]\n{summary}")
         };
         let consent = state.consent.confirm(&reason);
-        log(&app, &format!("zgoda ({}): potwierdzenie działania {action} {}", state.consent.name(), if consent { "confirmed" } else { "rejected" }));
+        log(&app, &format!("zgoda ({}): potwierdzenie działania {action} {}", state.consent.name(), if consent { "potwierdzone" } else { "odrzucone" }));
         if !consent {
             return Err(texts::text(&["deviceFeatures", "hello", "denial"]));
         }
@@ -699,7 +699,7 @@ async fn core_request(state: Common<'_>, method: String, target: String, body: O
         let address = state.settings.lock().unwrap().core_url.clone();
         let id = state.store.device_id().ok_or("Urządzenie nie jest sparowane z rdzeniem")?;
         let time = signature::unix_time().saturating_add_signed(state.clock_offset.load(Ordering::Relaxed));
-        let o = core_client::task(&address, &method, &target, body.as_deref(), &state.store, &id, time)?;
+        let o = core_client::json_request(&address, &method, &target, body.as_deref(), &state.store, &id, time)?;
         Ok(HttpResult { status: o.status, body: o.body })
     })
     .await
@@ -873,7 +873,7 @@ async fn device_execute(app: AppHandle, state: Common<'_>, tool: String, args: s
     })
     .await
     .map_err(|e| e.to_string())?;
-    log(&app_to_log, &format!("narzędzie urządzenia: {}", if result.is_ok() { "executed" } else { "błąd" }));
+    log(&app_to_log, &format!("narzędzie urządzenia: {}", if result.is_ok() { "wykonane" } else { "błąd" }));
     result
 }
 
@@ -884,14 +884,14 @@ fn write_to_log(app: AppHandle, line: String) {
 }
 
 pub fn run() {
-    let component = tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main_window(app)))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_http::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, hash, event| {
+                .with_handler(|app, shortcut, event| {
                     if event.state() != ShortcutState::Pressed {
                         return;
                     }
@@ -899,14 +899,14 @@ pub fn run() {
                         return;
                     }
                     let app = app.clone();
-                    if *hash == helper_shortcut() {
+                    if *shortcut == helper_shortcut() {
                         std::thread::spawn(move || show_helper(&app));
-                    } else if *hash == hash_voice() {
+                    } else if *shortcut == voice_shortcut() {
                         log(&app, "skrót: rozmowa głosowa");
                         std::thread::spawn(move || show_helper_from(&app, true));
-                    } else if *hash == toolbox_shortcut() {
+                    } else if *shortcut == toolbox_shortcut() {
                         std::thread::spawn(move || toolbox_shortcut_pressed(&app));
-                    } else if *hash == window_shortcut() {
+                    } else if *shortcut == window_shortcut() {
                         log(&app, "skrót: okno główne");
                         toggle_main_window(&app);
                     }
@@ -915,18 +915,18 @@ pub fn run() {
         )
         .setup(|app| {
             let directory = app.path().app_data_dir()?;
-            let path_ustawien = directory.join("ustawienia.json");
+            let settings_path = directory.join("settings.json");
             let state = Arc::new(AppState {
                 store: KeyStore::new(key::default_store()),
-                settings: Mutex::new(settings::load(&path_ustawien)),
-                path_ustawien,
+                settings: Mutex::new(settings::load(&settings_path)),
+                settings_path,
                 selection: Mutex::new(String::new()),
                 voice_pending: AtomicBool::new(false),
                 consent: key::default_consent(),
                 shortcut_suspended: AtomicBool::new(false),
                 clock_offset: AtomicI64::new(0),
                 autostart_entry: Mutex::new(None),
-                toolbox_position: Mutex::new(None),
+                toolbox_entry: Mutex::new(None),
                 toolbox_mode: Mutex::new(Mode::Hidden),
                 toolbox_animation: AtomicU64::new(0),
                 appbar: AtomicBool::new(false),
@@ -951,13 +951,13 @@ pub fn run() {
                 allow_microphone(&handle, &o);
             }
 
-            for (hash, description) in [
+            for (shortcut, description) in [
                 (window_shortcut(), WINDOW_SHORTCUT_DESCRIPTION),
                 (helper_shortcut(), HELPER_SHORTCUT_DESCRIPTION),
-                (hash_voice(), VOICE_SHORTCUT_DESCRIPTION),
+                (voice_shortcut(), VOICE_SHORTCUT_DESCRIPTION),
                 (toolbox_shortcut(), TOOLBOX_SHORTCUT_DESCRIPTION),
             ] {
-                match app.global_shortcut().register(hash) {
+                match app.global_shortcut().register(shortcut) {
                     Ok(()) => log(&handle, &format!("skrót {description}: zarejestrowany")),
                     Err(e) => log(&handle, &format!("skrót {description}: nie zarejestrowano ({e})")),
                 }
@@ -967,10 +967,10 @@ pub fn run() {
             let autostart_entry = CheckMenuItem::with_id(app, "autostart", "Uruchamiaj przy logowaniu", true, autostart_enabled, None::<&str>)?;
             let shortcut_entry = CheckMenuItem::with_id(app, "pause", "Wstrzymaj skróty globalne", true, false, None::<&str>)?;
             let toolbox_enabled = state.settings.lock().unwrap().toolbox.enabled;
-            let toolbox_position = CheckMenuItem::with_id(
+            let toolbox_entry = CheckMenuItem::with_id(
                 app,
                 "toolbox",
-                format!("{}\t{TOOLBOX_SHORTCUT_DESCRIPTION}", texts::text(&["funkcjeUrzadzen", "przybornik", "nazwa"])),
+                format!("{}\t{TOOLBOX_SHORTCUT_DESCRIPTION}", texts::text(&["deviceFeatures", "toolbox", "name"])),
                 true,
                 toolbox_enabled,
                 None::<&str>,
@@ -982,11 +982,11 @@ pub fn run() {
                 .item(&MenuItem::with_id(
                     app,
                     "voice",
-                    format!("{}\t{VOICE_SHORTCUT_DESCRIPTION}", texts::text(&["funkcjeUrzadzen", "glos", "przycisk"])),
+                    format!("{}\t{VOICE_SHORTCUT_DESCRIPTION}", texts::text(&["deviceFeatures", "voice", "button"])),
                     true,
                     None::<&str>,
                 )?)
-                .item(&toolbox_position)
+                .item(&toolbox_entry)
                 .separator()
                 .item(&autostart_entry)
                 .item(&shortcut_entry)
@@ -995,7 +995,7 @@ pub fn run() {
                 .item(&MenuItem::with_id(app, "disable", "Wyłącz awaryjnie", true, None::<&str>)?)
                 .build()?;
             *state.autostart_entry.lock().unwrap() = Some(autostart_entry);
-            *state.toolbox_position.lock().unwrap() = Some(toolbox_position);
+            *state.toolbox_entry.lock().unwrap() = Some(toolbox_entry);
             let mut tray = TrayIconBuilder::with_id("tray")
                 .tooltip("Danaco Too")
                 .menu(&menu)
@@ -1094,7 +1094,7 @@ pub fn run() {
             device_execute,
             write_to_log,
         ]);
-    component
+    builder
         .run(tauri::generate_context!())
         .expect("błąd uruchomienia aplikacji Danaco Too");
 }

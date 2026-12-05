@@ -12,9 +12,9 @@ import kotlinx.serialization.json.jsonObject
 
 /**
  * Teksty klienta Android z jednego źródła: `contracts/schemas/text-pl.json` (eksport `apps/web/src/text/pl.ts`), blok
- * `teksty.android`. Plik trafia do APK jako `assets/text-pl.json` (zadanie Gradle `copyPolishTexts`).
- * Klucz to ścieżka z kropkami względem `teksty.android`, np. `asystent.mow`. Typografię (spacje niełamliwe) nakłada
- * eksport; parametry `{nazwa}` podstawia [t].
+ * `texts.android`. Plik trafia do APK jako `assets/text-pl.json` (zadanie Gradle `copyPolishTexts`).
+ * Klucz to ścieżka z kropkami względem `texts.android`, np. `assistant.speak`. Typografię (spacje niełamliwe) nakłada
+ * eksport; parametry `{name}` podstawia [t].
  */
 object Texts {
     @Volatile
@@ -33,7 +33,7 @@ object Texts {
     }
 
     /** Czy klucz istnieje (testy). */
-    fun ma(key: String): Boolean = find(key) is JsonPrimitive
+    fun has(key: String): Boolean = find(key) is JsonPrimitive
 
     /** Tekst dla klucza; brak klucza zwraca sam klucz (widoczny błąd zamiast awarii). */
     fun t(key: String, vararg params: Pair<String, Any>): String {

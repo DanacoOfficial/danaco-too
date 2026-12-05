@@ -45,12 +45,12 @@ enum class BadgeKind { Neutral, Ok, Too, Accent, Decision, Warning, Error }
 fun Badge(text: String, kind: BadgeKind = BadgeKind.Neutral, modifier: Modifier = Modifier) {
     val c = LocalTooColors.current
     val (bg, fg) = when (kind) {
-        BadgeKind.Neutral -> c.powierzchnia2 to c.tekst2
+        BadgeKind.Neutral -> c.surface2 to c.text2
         BadgeKind.Ok -> c.okBackground to c.ok
         BadgeKind.Too -> c.tooBackground to c.too
         BadgeKind.Accent -> c.accentBackground to c.accent
         BadgeKind.Decision -> c.decision.copy(alpha = 0.18f) to c.decisionText
-        BadgeKind.Warning -> c.attentionBackground to c.attention
+        BadgeKind.Warning -> c.warningBackground to c.warning
         BadgeKind.Error -> c.errorBackground to c.error
     }
     Row(
@@ -98,7 +98,7 @@ fun Overline(text: String, modifier: Modifier = Modifier) {
     Text(
         text.uppercase(),
         modifier = modifier,
-        color = LocalTooColors.current.tekst3,
+        color = LocalTooColors.current.text3,
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 1.sp,
@@ -138,11 +138,11 @@ fun ErrorBox(title: String, detail: String?, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(title, color = c.error, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-        if (!detail.isNullOrBlank()) Text(detail, color = c.tekst2, fontSize = 13.sp)
+        if (!detail.isNullOrBlank()) Text(detail, color = c.text2, fontSize = 13.sp)
     }
 }
 
-val Muted: Color @Composable get() = LocalTooColors.current.tekst3
+val Muted: Color @Composable get() = LocalTooColors.current.text3
 
 private val hourFormat = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
 private val dateFormat = DateTimeFormatter.ofPattern("d.MM.yyyy").withZone(ZoneId.systemDefault())
@@ -159,7 +159,7 @@ fun relative(iso: String?): String {
         minutes < 1 -> "przed chwilą"
         minutes < 60 -> "$minutes min temu"
         minutes < 24 * 60 -> "${minutes / 60} h temu"
-        minutes < 48 * 60 -> "yesterday"
+        minutes < 48 * 60 -> "wczoraj"
         else -> "${minutes / (24 * 60)} dni temu"
     }
 }

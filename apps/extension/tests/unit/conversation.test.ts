@@ -82,7 +82,7 @@ function handle(u: Layout, k: Envelope): void {
   (u.controller as unknown as { handle(k: Envelope): void }).handle(k);
 }
 
-async function doReadiness(u: Layout, nr: number): Promise<SocketStub> {
+async function untilReady(u: Layout, nr: number): Promise<SocketStub> {
   await waitFor(() => u.sockets.length > nr, `gniazdo ${nr}`);
   const g = u.sockets[nr]!;
   g.receive('stream.ready', { deviceId: 'dev-1', resumed: false });
@@ -95,7 +95,7 @@ test('4401 po stream.ready (timeout okresowego wyzwania) to zwykłe rozłączeni
   const u = await build();
   t.after(() => u.controller.stop());
   u.controller.start();
-  const g = await doReadiness(u, 0);
+  const g = await untilReady(u, 0);
   await waitFor(() => u.controller.connection === 'ok', 'stan ok');
   g.onclose?.({ code: 4401 });
   await waitFor(() => u.controller.connection === 'offline', 'rozłączenie');
@@ -108,7 +108,7 @@ test('4403 (urządzenie odwołane) wylogowuje panel', async (t: TestContext) => 
   const u = await build();
   t.after(() => u.controller.stop());
   u.controller.start();
-  const g = await doReadiness(u, 0);
+  const g = await untilReady(u, 0);
   g.onclose?.({ code: 4403 });
   await waitFor(() => u.logouts.length === 1, 'logout');
   assert.match(u.logouts[0]!, /odwołane/);

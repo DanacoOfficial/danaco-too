@@ -8,7 +8,7 @@ import unittest
 
 from danaco_too.errors import ApiError
 from danaco_too.tools import (
-    MostEventsDevices,
+    DeviceEventBridge,
     ToolExecutor,
     list_for_model,
     specification,
@@ -35,14 +35,14 @@ class TestExecutor(unittest.IsolatedAsyncioTestCase):
     async def test_server_tool_calls_handler(self) -> None:
         seen = {}
 
-        async def handler(args, actor, cid):
-            seen["args"], seen["actor"], seen["cid"] = args, actor, cid
+        async def handler(args, actor, conversation_id):
+            seen["args"], seen["actor"], seen["conversation_id"] = args, actor, conversation_id
             return {"items": []}
 
         w = ToolExecutor({"memory.search": handler})
         result = await w.execute("memory.search", {"query": "x"}, actor="device:1", conversation_id="c1")
         self.assertEqual(result, {"items": []})
-        self.assertEqual((seen["actor"], seen["cid"]), ("device:1", "c1"))
+        self.assertEqual((seen["actor"], seen["conversation_id"]), ("device:1", "c1"))
 
     async def test_missing_required_arguments(self) -> None:
         w = ToolExecutor({"memory.search": lambda *a: None})
@@ -64,8 +64,8 @@ class TestExecutor(unittest.IsolatedAsyncioTestCase):
 
     async def test_device_channel_sends_and_receives_result(self) -> None:
         sent: list[tuple[str, dict]] = []
-        most = MostEventsDevices(lambda dev, payload: sent.append((dev, payload)), timeout_s=2.0)
-        w = ToolExecutor({}, most)
+        bridge = DeviceEventBridge(lambda dev, payload: sent.append((dev, payload)), timeout_s=2.0)
+        w = ToolExecutor({}, bridge)
 
         async def call():
             return await w.execute("sms.send", {"to": "1", "text": "cześć"}, actor="device:1",
@@ -78,41 +78,41 @@ class TestExecutor(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(dev, "phone")
         self.assertEqual((payload["tool"], payload["deviceId"]), ("sms.send", "phone"))
         # urządzenie odsyła wynik (device.action.result)
-        self.assertTrue(most.resolve({"actionId": payload["actionId"], "ok": True, "result": {"ok": True}}))
+        self.assertTrue(bridge.resolve({"actionId": payload["actionId"], "ok": True, "result": {"ok": True}}))
         self.assertEqual(await task, {"ok": True})
 
     async def test_most_error_devices(self) -> None:
-        most = MostEventsDevices(lambda dev, payload: most.resolve(
+        bridge = DeviceEventBridge(lambda dev, payload: bridge.resolve(
             {"actionId": payload["actionId"], "ok": False, "error": "brak uprawnień"}), timeout_s=2.0)  # fmt: skip
-        w = ToolExecutor({}, most)
+        w = ToolExecutor({}, bridge)
         with self.assertRaises(ApiError):
             await w.execute("app.launch", {"program": "x"}, actor="device:1", conversation_id=None, device_id="pc")
 
     async def test_resolve_unknown_actionid(self) -> None:
-        most = MostEventsDevices(lambda dev, payload: None)
-        self.assertFalse(most.resolve({"actionId": "nie-ma"}))
+        bridge = DeviceEventBridge(lambda dev, payload: None)
+        self.assertFalse(bridge.resolve({"actionId": "nie-ma"}))
 
 
 class TestWsResultReceipt(unittest.IsolatedAsyncioTestCase):
     """Strona odbioru device.action.result w warstwie WS (ws._wynik_dzialania) — bez bazy."""
 
     class _ConnectionStub:
-        def __init__(self, most: MostEventsDevices | None, device_id: str = "phone") -> None:
+        def __init__(self, bridge: DeviceEventBridge | None, device_id: str = "phone") -> None:
             self.device = type("D", (), {"id": device_id})()  # urządzenie oddające wynik (kontrola pochodzenia)
-            self.s = type("U", (), {"most": most})()
+            self.s = type("U", (), {"bridge": bridge})()
 
     async def test_ws_resolves_pending_action(self) -> None:
         from danaco_too import ws
 
         sent: list[tuple[str, dict]] = []
-        most = MostEventsDevices(lambda dev, payload: sent.append((dev, payload)), timeout_s=2.0)
-        w = ToolExecutor({}, most)
+        bridge = DeviceEventBridge(lambda dev, payload: sent.append((dev, payload)), timeout_s=2.0)
+        w = ToolExecutor({}, bridge)
         task = asyncio.create_task(
             w.execute("sms.send", {"to": "1", "text": "cześć"}, actor="device:1", conversation_id=None, device_id="phone")
         )
         await asyncio.sleep(0.05)
         action_id = sent[0][1]["actionId"]
-        connection = self._ConnectionStub(most, "phone")
+        connection = self._ConnectionStub(bridge, "phone")
         # klient odsyła wynik kopertą device.action.result (payload: actionId, ok, result)
         ws._action_result(connection, {"type": "device.action.result",
                                          "payload": {"actionId": action_id, "ok": True, "result": {"sent": True}}})  # fmt: skip
@@ -123,28 +123,28 @@ class TestWsResultReceipt(unittest.IsolatedAsyncioTestCase):
         from danaco_too import ws
 
         sent: list[tuple[str, dict]] = []
-        most = MostEventsDevices(lambda dev, payload: sent.append((dev, payload)), timeout_s=2.0)
-        w = ToolExecutor({}, most)
+        bridge = DeviceEventBridge(lambda dev, payload: sent.append((dev, payload)), timeout_s=2.0)
+        w = ToolExecutor({}, bridge)
         task = asyncio.create_task(
             w.execute("sms.send", {"to": "1", "text": "cześć"}, actor="device:1", conversation_id=None, device_id="phone")
         )
         await asyncio.sleep(0.05)
         action_id = sent[0][1]["actionId"]
         # komputer podszywa się pod wynik działania wysłanego do telefonu — odrzucone (działanie nadal czeka)
-        ws._action_result(self._ConnectionStub(most, "computer"),
+        ws._action_result(self._ConnectionStub(bridge, "computer"),
                             {"type": "device.action.result", "payload": {"actionId": action_id, "ok": True, "result": {"x": 1}}})  # fmt: skip
         self.assertFalse(task.done())
         # właściwe urządzenie oddaje wynik poprawnie
-        ws._action_result(self._ConnectionStub(most, "phone"),
+        ws._action_result(self._ConnectionStub(bridge, "phone"),
                             {"type": "device.action.result", "payload": {"actionId": action_id, "ok": True, "result": {"sent": True}}})  # fmt: skip
         self.assertEqual(await task, {"sent": True})
 
     async def test_ws_rejects_payload_without_actionid(self) -> None:
         from danaco_too import ws
 
-        most = MostEventsDevices(lambda dev, payload: None)
+        bridge = DeviceEventBridge(lambda dev, payload: None)
         with self.assertRaises(ApiError) as k:
-            ws._action_result(self._ConnectionStub(most), {"type": "device.action.result", "payload": {"ok": True}})
+            ws._action_result(self._ConnectionStub(bridge), {"type": "device.action.result", "payload": {"ok": True}})
         self.assertEqual(k.exception.code, "E_BAD_REQUEST")
 
     async def test_ws_without_channel_reports_unavailability(self) -> None:

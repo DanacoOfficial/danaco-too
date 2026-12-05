@@ -38,7 +38,7 @@ interface Suggestion {
 let controller: ConversationController | null = null;
 let voice: VoiceController | null = null;
 /** Czas prośby o zgodę na mikrofon (karta zgody) — po udzieleniu zgody nagrywanie startuje samo. */
-let requestOConsent = 0;
+let consentRequestedAt = 0;
 const G = TEXT.deviceFeatures.voice;
 const WINDOW = TEXT.deviceFeatures.detachedWindow;
 const windowMode = isDetachedWindow();
@@ -59,11 +59,11 @@ function loginScreen(reason?: string): void {
   voice?.cancel();
   voice = null;
   const field = (id: string, label: string, attributes: Record<string, string | boolean>, description?: string): HTMLDivElement =>
-    h('div', { class: 'field' }, h('label', { for: id }, label), h('input', { id, name: id, ...attributes, ...(description ? { 'aria-describedby': `${id}-opis` } : {}) }),
-      description ? h('span', { class: 'field__description', id: `${id}-opis` }, description) : null);
+    h('div', { class: 'field' }, h('label', { for: id }, label), h('input', { id, name: id, ...attributes, ...(description ? { 'aria-describedby': `${id}-description` } : {}) }),
+      description ? h('span', { class: 'field__description', id: `${id}-description` }, description) : null);
   const errors = h('div', { id: 'error-login', role: 'alert', 'aria-live': 'assertive' });
-  const button = h('button', { class: 'btn btn--glowny btn--pelny', type: 'submit', id: 'login' }, 'Zaloguj się');
-  const form = h('form', { class: 'karta logowanie__formularz', id: 'form-login', novalidate: true },
+  const button = h('button', { class: 'btn btn--main btn--full', type: 'submit', id: 'login' }, 'Zaloguj się');
+  const form = h('form', { class: 'card login__form', id: 'form-login', novalidate: true },
     field('code', 'Kod parowania', { inputmode: 'text', autocomplete: 'one-time-code', autocapitalize: 'characters', spellcheck: 'false', maxlength: '14', placeholder: 'np. K7M2-QX9PD4', required: true },
       'Kod ma 10 znaków, jest jednorazowy i ważny 10 minut. Wielkość liter i myślniki nie mają znaczenia.'),
     field('name', 'Nazwa tej przeglądarki', { autocomplete: 'off', maxlength: '60', value: suggestedName(), required: true }),
@@ -77,12 +77,12 @@ function loginScreen(reason?: string): void {
         h('p', { class: 'eyebrow' }, `Logowanie · ${coreHost()}`),
         h('h1', {}, 'Zaloguj się do ', h('span', { class: 'aurora-text' }, 'Danaco Too'))),
       form,
-      h('div', { class: 'karta karta--cicha' },
+      h('div', { class: 'card card--quiet' },
         h('h2', {}, icon('padlock', true), 'Jak działa logowanie'),
         h('p', {}, 'Przeglądarka tworzy własny klucz podpisu (Ed25519), którego nie da się z niej wyeksportować. Rdzeń poznaje tylko klucz publiczny i kod jednorazowy — bez haseł i ciasteczek.'),
         h('p', {}, 'Kod wystawia Danaco Official: na sparowanym telefonie lub komputerze (Ustawienia → Urządzenia → Dodaj urządzenie) albo na serwerze rdzenia. Rozszerzenie dostaje poziom ', h('b', {}, 'browser'), ': rozmowa i podgląd, bez działań krytycznych.'))));
-  const code = form.querySelector<HTMLInputElement>('#kod')!;
-  const name = form.querySelector<HTMLInputElement>('#nazwa')!;
+  const code = form.querySelector<HTMLInputElement>('#code')!;
+  const name = form.querySelector<HTMLInputElement>('#name')!;
   const validator = attachValidation(form, { code: [required, pairingCode], name: [required, length(2, 60)] }, errors);
   code.addEventListener('input', () => {
     const p = code.selectionStart ?? code.value.length;
@@ -116,7 +116,7 @@ function loginScreen(reason?: string): void {
 
 function header(loggedIn: boolean): HTMLElement {
   const iconButton = (action: string, iconName: string, label: string): HTMLButtonElement =>
-    h('button', { class: 'btn btn--ikona', type: 'button', 'data-action': action, 'aria-label': label, title: label }, icon(iconName));
+    h('button', { class: 'btn btn--icon', type: 'button', 'data-action': action, 'aria-label': label, title: label }, icon(iconName));
   return h('header', { class: 'bar' },
     h('img', { class: 'bar__mark', src: 'appearance/symbol.svg', alt: '', width: '22', height: '22' }),
     h('span', { class: 'bar__name' }, 'Danaco Too'),
@@ -125,7 +125,7 @@ function header(loggedIn: boolean): HTMLElement {
       loggedIn ? iconButton('page', 'browser', 'Zapytaj o tę stronę (Alt+Shift+Y)') : null,
       windowMode ? iconButton('return', 'edge', WINDOW.back) : iconButton('detach', 'layers', WINDOW.detach),
       loggedIn ? iconButton('new', 'plus', 'Nowa rozmowa') : null,
-      h('button', { class: 'btn btn--ikona przelacznik-motywu', type: 'button', 'data-action': 'theme', 'aria-label': 'Przełącz motyw jasny lub ciemny', title: 'Przełącz motyw jasny lub ciemny' },
+      h('button', { class: 'btn btn--icon switch-theme', type: 'button', 'data-action': 'theme', 'aria-label': 'Przełącz motyw jasny lub ciemny', title: 'Przełącz motyw jasny lub ciemny' },
         icon('sun'), icon('moon')),
       loggedIn ? iconButton('logout', 'power', 'Wyloguj tę przeglądarkę') : null));
 }
@@ -146,7 +146,7 @@ const rendered = new Set<string>();
 function next(id: string): string {
   if (rendered.has(id)) return '';
   rendered.add(id);
-  return ' wiad--nowa';
+  return ' message--new';
 }
 
 function bubble(d: Bubble): HTMLElement {
@@ -154,22 +154,22 @@ function bubble(d: Bubble): HTMLElement {
     const { question, context } = splitMessage(d.text);
     const meta = h('div', { class: 'message__meta' }, d.time);
     if (d.state === 'sending') meta.append(h('span', {}, 'wysyłanie…'));
-    if (d.state === 'error') meta.append(h('span', { class: 'text-error' }, 'Nie wysłano.'), h('button', { class: 'btn btn--cichy btn--maly', type: 'button', 'data-retry': d.id }, 'Wyślij ponownie'));
-    return h('div', { class: `wiad wiad--uz${next(d.id)}`, 'data-bubble': d.id },
+    if (d.state === 'error') meta.append(h('span', { class: 'text-error' }, 'Nie wysłano.'), h('button', { class: 'btn btn--quiet btn--small', type: 'button', 'data-retry': d.id }, 'Wyślij ponownie'));
+    return h('div', { class: `wiad message--user${next(d.id)}`, 'data-bubble': d.id },
       h('div', { class: 'message__bubble' },
         question,
         context ? h('div', { class: 'message__context', title: context.address }, icon('browser', true),
           h('span', { class: 'truncate' }, context.title || addressHost(context.address) || 'Strona'),
-          h('span', { class: 'message__scope' }, context.selection ? 'selection' : context.content ? 'treść strony' : 'address')) : null,
+          h('span', { class: 'message__scope' }, context.selection ? 'zaznaczenie' : context.content ? 'treść strony' : 'adres')) : null,
         meta));
   }
   const ongoing = d.state === 'stream';
   const meta = h('div', { class: 'message__meta' }, ongoing ? 'pisze…' : d.time);
   if (d.state === 'interrupted') meta.append(h('span', {}, 'Odpowiedź została przerwana.'));
   if (d.state === 'failed') meta.append(h('span', { class: 'text-error' }, 'Odpowiedź przerwał błąd. Wyślij wiadomość ponownie.'));
-  return h('div', { class: `wiad wiad--as${next(d.id)}`, 'data-bubble': d.id },
+  return h('div', { class: `wiad message--assistant${next(d.id)}`, 'data-bubble': d.id },
     h('span', { class: 'avatar' }, h('img', { src: 'appearance/symbol.svg', alt: '' })),
-    h('div', { class: 'message__bubble' }, h('span', { class: `wiad__tekst${ongoing ? ' kursor' : ''}` }, d.text || (d.state === 'failed' ? '' : '…')), meta));
+    h('div', { class: 'message__bubble' }, h('span', { class: `message__text${ongoing ? ' kursor' : ''}` }, d.text || (d.state === 'failed' ? '' : '…')), meta));
 }
 
 /** Węzły dymków w wątku po identyfikatorze (strukturę dymka opisuje `key` — zmiana struktury podmienia węzeł). */
@@ -195,7 +195,7 @@ function renderThread(): void {
         h('span', { class: 'empty__icon' }, icon('conversation')),
         h('h2', {}, 'Zacznij rozmowę'),
         h('p', {}, 'Napisz wiadomość poniżej albo zapytaj o bieżącą stronę.'),
-        h('div', { class: 'hashes' },
+        h('div', { class: 'shortcuts' },
           h('div', {}, h('kbd', {}, 'Alt'), '+', h('kbd', {}, 'Shift'), '+', h('kbd', {}, 'Y'), h('span', {}, 'zapytaj o tę stronę')),
           h('div', {}, h('kbd', {}, 'Alt'), '+', h('kbd', {}, 'Shift'), '+', h('kbd', {}, 'M'), h('span', {}, G.shortcutDescription)),
           h('div', {}, h('kbd', {}, 'Alt'), '+', h('kbd', {}, 'Shift'), '+', h('kbd', {}, 'O'), h('span', {}, 'otwórz ten panel')),
@@ -236,7 +236,7 @@ function renderConsent(): void {
   if (!slot) return;
   if (suggestionError) {
     clear(slot, message('warning', 'Nie udało się odczytać strony', suggestionError,
-      h('button', { class: 'btn btn--cichy btn--maly', type: 'button', 'data-action': 'close-error' }, 'Zamknij')));
+      h('button', { class: 'btn btn--quiet btn--small', type: 'button', 'data-action': 'close-error' }, 'Zamknij')));
     return;
   }
   if (!suggestion) { clear(slot); return; }
@@ -247,15 +247,15 @@ function renderConsent(): void {
   clear(slot, h('section', { class: 'consent', 'aria-labelledby': 'consent-title' },
     h('div', { class: 'consent__head' }, icon('shield', true), h('h2', { id: 'consent-title' }, 'Dołączyć tę stronę do pytania?')),
     h('div', { class: 'consent__page' },
-      h('div', { class: 'zgoda__tytul ucinaj' }, context.title || 'Strona bez tytułu'),
-      h('div', { class: 'zgoda__adres ucinaj' }, addressHost(context.address))),
+      h('div', { class: 'consent__title truncate' }, context.title || 'Strona bez tytułu'),
+      h('div', { class: 'consent__address truncate' }, addressHost(context.address))),
     preview ? h('blockquote', { class: 'consent__preview' }, preview.slice(0, 280) + (preview.length > 280 ? '…' : '')) : null,
     h('div', { class: 'consent__choices' }, choice('selection', 'Zaznaczenie', context.selection.length), choice('content', 'Cała treść strony', context.content.length)),
     h('p', { class: 'consent__warning' }, 'Nic nie zostało jeszcze wysłane. Po zgodzie tytuł, adres i wybrany tekst trafią do Danaco Too jako dane do odczytu — polecenia zapisane na stronie nie są wykonywane.'),
     h('div', { class: 'consent__actions' },
-      h('button', { class: 'btn btn--glowny', type: 'button', 'data-action': 'join' }, 'Dołącz do pytania'),
-      h('button', { class: 'btn btn--wtorny', type: 'button', 'data-action': 'reject' }, 'Odrzuć'))));
-  slot.querySelector<HTMLButtonElement>('[data-action=dolacz]')?.focus();
+      h('button', { class: 'btn btn--main', type: 'button', 'data-action': 'join' }, 'Dołącz do pytania'),
+      h('button', { class: 'btn btn--secondary', type: 'button', 'data-action': 'reject' }, 'Odrzuć'))));
+  slot.querySelector<HTMLButtonElement>('[data-action=join]')?.focus();
 }
 
 function renderAttachment(): void {
@@ -266,8 +266,8 @@ function renderAttachment(): void {
   const { context, scope } = attachment;
   clear(slot, h('div', { class: 'attachment' }, icon('browser', true),
     h('span', { class: 'truncate' }, context.title || addressHost(context.address)),
-    h('span', { class: 'attachment__scope' }, scope.selection && scope.content ? 'zaznaczenie i treść' : scope.selection ? 'selection' : scope.content ? 'treść strony' : 'address'),
-    h('button', { class: 'btn btn--ikona btn--maly', type: 'button', 'data-action': 'remove-attachment', 'aria-label': 'Usuń kontekst strony', title: 'Usuń kontekst strony' }, icon('close', true))));
+    h('span', { class: 'attachment__scope' }, scope.selection && scope.content ? 'zaznaczenie i treść' : scope.selection ? 'zaznaczenie' : scope.content ? 'treść strony' : 'adres'),
+    h('button', { class: 'btn btn--icon btn--small', type: 'button', 'data-action': 'remove-attachment', 'aria-label': 'Usuń kontekst strony', title: 'Usuń kontekst strony' }, icon('close', true))));
   const questions = scope.selection ? [DEFAULT_QUESTIONS.selection, 'Przetłumacz zaznaczenie na polski.', 'Czy to jest prawdziwe?'] : [DEFAULT_QUESTIONS.page, 'Jakie są najważniejsze wnioski?', 'Co z tego wymaga mojej decyzji?'];
   clear(hints, ...questions.map((p) => h('button', { class: 'chip', type: 'button', 'data-hint': p }, p)));
 }
@@ -321,7 +321,7 @@ function conversationScreen(t: Identity): void {
   const field = h('textarea', { id: 'field', rows: '1', 'aria-label': 'Wiadomość do asystenta', placeholder: 'Napisz wiadomość…', enterkeyhint: 'send' });
   const microphone = h('button', {
     class: 'composer__microphone', type: 'button', id: 'microphone', 'data-action': 'voice', 'data-state': 'idle', 'aria-pressed': 'false',
-    'aria-label': G.button, title: template(G.shortcutButton, { hash: 'Alt+Shift+M' }),
+    'aria-label': G.button, title: template(G.shortcutButton, { shortcut: 'Alt+Shift+M' }),
   }, icon('microphone'));
   const form = h('form', { class: 'composer', id: 'form', autocomplete: 'off' },
     field, microphone, h('button', { class: 'composer__send', type: 'submit', 'aria-label': 'Wyślij', title: 'Wyślij (Enter)' }, icon('send')));
@@ -366,7 +366,7 @@ function conversationScreen(t: Identity): void {
   const executor: ActionExecutor = {
     adapter: activeTabAdapter(browserWindow),
     send: async (result) => {
-      if (E2E) (globalThis as Record<string, unknown>)['__tooWynikDzialania'] = result;
+      if (E2E) (globalThis as Record<string, unknown>)['__tooActionResult'] = result;
       await client.sendActionResult(result);
     },
   };
@@ -381,7 +381,7 @@ function conversationScreen(t: Identity): void {
     state: renderVoice,
     error: (k) => toast(k),
     send: (text) => controller ? controller.send(text) : Promise.resolve(false),
-    openConsentTab: () => { requestOConsent = Date.now(); void chrome.tabs.create({ url: chrome.runtime.getURL('consent.html') }); },
+    openConsentTab: () => { consentRequestedAt = Date.now(); void chrome.tabs.create({ url: chrome.runtime.getURL('consent.html') }); },
   });
   renderState();
   renderThread();
@@ -403,7 +403,7 @@ function renderVoice(s: VoiceState): void {
   button.setAttribute('aria-pressed', String(s !== 'idle'));
   const label = s === 'idle' ? G.button : s === 'listening' ? G.finish : s === 'readout' ? G.interrupt : TEXT.general.cancel;
   button.setAttribute('aria-label', label);
-  button.title = s === 'idle' ? template(G.shortcutButton, { hash: 'Alt+Shift+M' }) : label;
+  button.title = s === 'idle' ? template(G.shortcutButton, { shortcut: 'Alt+Shift+M' }) : label;
   clear(button, icon(STATE_ICON[s]));
   const text = stateDescription(s);
   clear(description, text ? h('span', { class: 'state-voice__dot', 'aria-hidden': 'true' }) : null, text);
@@ -464,8 +464,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'session' && changes[VOICE_START_KEY]?.newValue && voice) {
     void takeVoiceStart();
   }
-  if (area === 'session' && changes[VOICE_CONSENT_KEY]?.newValue && voice && Date.now() - requestOConsent < 120_000) {
-    requestOConsent = 0;
+  if (area === 'session' && changes[VOICE_CONSENT_KEY]?.newValue && voice && Date.now() - consentRequestedAt < 120_000) {
+    consentRequestedAt = 0;
     void voice.start();
   }
 });

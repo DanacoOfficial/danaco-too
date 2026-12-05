@@ -19,7 +19,7 @@ test('Chromium: poziom full — uprawnienia maksymalne, stały skrypt treści, p
   assert.equal(m.optional_host_permissions, undefined);
   assert.equal(m.side_panel.default_path, 'panel.html');
   assert.equal(m.action.default_popup, 'popup.html');
-  assert.deepEqual(Object.keys(m.commands).sort(), ['_execute_action', 'open-panel', 'conversation-voice', 'ask-about-page']);
+  assert.deepEqual(Object.keys(m.commands).sort(), ['_execute_action', 'ask-about-page', 'conversation-voice', 'open-panel']);
   assert.equal(m.commands['conversation-voice'].suggested_key.default, 'Alt+Shift+M');
   assert.ok(Object.values(m.commands).filter((k) => (k as { suggested_key?: unknown }).suggested_key).length <= 4, 'Chromium przyjmuje najwyżej 4 sugerowane skróty');
   assert.match(m.content_security_policy.extension_pages, /media-src blob:;/);

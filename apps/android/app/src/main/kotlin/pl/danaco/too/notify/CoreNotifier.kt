@@ -51,7 +51,7 @@ class CoreNotifier(private val context: Context) : SessionObserver {
                 .addAction(
                     NotificationCompat.Action.Builder(
                         R.drawable.ic_mic,
-                        Texts.t("powiadomienie.mow"),
+                        Texts.t("notification.speak"),
                         PendingIntent.getActivity(
                             context,
                             43,
@@ -66,14 +66,14 @@ class CoreNotifier(private val context: Context) : SessionObserver {
     /** „Odpowiedz” z polem tekstowym w powiadomieniu (RemoteInput) — wiadomość trafia do tej samej rozmowy. */
     private fun replyAction(conversationId: String): NotificationCompat.Action {
         val input = RemoteInput.Builder(NotificationAnswerReceiver.ANSWER_KEY)
-            .setLabel(Texts.t("powiadomienie.answerHint"))
+            .setLabel(Texts.t("notification.answerHint"))
             .build()
         val intent = Intent(context, NotificationAnswerReceiver::class.java)
             .setAction(NotificationAnswerReceiver.ACTION_ANSWER)
             .putExtra(NotificationAnswerReceiver.EXTRA_CONVERSATION, conversationId)
         // RemoteInput wymaga PendingIntent zmiennego (system dopisuje wpisany tekst); intencja jest jawna.
         val pending = PendingIntent.getBroadcast(context, 42, intent, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return NotificationCompat.Action.Builder(R.drawable.ic_send, Texts.t("powiadomienie.odpowiedz"), pending)
+        return NotificationCompat.Action.Builder(R.drawable.ic_send, Texts.t("notification.answer"), pending)
             .addRemoteInput(input)
             .setAllowGeneratedReplies(false)
             .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)

@@ -76,7 +76,7 @@ pub fn confirmation_body_hash(body: &Value) -> Result<String, String> {
 }
 
 /// Klucze pól, których wartości są wrażliwe i nie trafiają do podsumowania pokazywanego w oknie zgody (Windows Hello).
-const SENSITIVE_FIELDS: [&str; 6] = ["secret", "confirmation", "privatekey", "password", "token", "password"];
+const SENSITIVE_FIELDS: [&str; 5] = ["secret", "confirmation", "privatekey", "password", "token"];
 
 /// Krótkie, czytelne podsumowanie ciała działania do okna zgody — żeby właściciel widział, CO potwierdza (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Potwierdzenia”).
 /// Pokazuje tylko płytkie pola skalarne (napis/liczba/bool) spoza listy wrażliwej; zagnieżdżone obiekty i tablice pomija
@@ -116,7 +116,7 @@ pub fn action_valid(action: &str) -> bool {
     !action.is_empty() && action.len() <= 64 && action.chars().all(|c| c.is_ascii_lowercase() || c == '.' || c == '_')
 }
 
-/// Metoda potwierdzenia dla rdzenia wynika ze sposobu zgody (`Zgoda::nazwa`), nie z wyboru interfejsu:
+/// Metoda potwierdzenia dla rdzenia wynika ze sposobu zgody (`Consent::name`), nie z wyboru interfejsu:
 /// Windows Hello to `biometric`, awaryjne okno potwierdzenia (Hello niedostępne) to `device_password`.
 pub fn confirmation_method(consent_method: &str) -> &'static str {
     if consent_method == "windows-hello" {
@@ -194,7 +194,7 @@ mod tests {
     #[test]
     fn challenge_and_rotation() {
         assert_eq!(challenge_text("abc", "d1"), b"DANACO-TOO-WS-V1\nabc\nd1");
-        assert_eq!(rotation_text("d1", "KEY"), b"DANACO-TOO-KEY-V1\nd1\nKLUCZ");
+        assert_eq!(rotation_text("d1", "KLUCZ"), b"DANACO-TOO-KEY-V1\nd1\nKLUCZ");
     }
 
     #[test]
@@ -202,14 +202,14 @@ mod tests {
         let task = String::from_utf8(request_text("GET", "/api/status", b"", 1, "n", "d")).unwrap();
         assert!(allowed_text(&task));
         assert!(allowed_text("DANACO-TOO-WS-V1\nnonce\ndev"));
-        assert!(!allowed_text("DANACO-TOO-CONFIRM-V1\ndev\naccess.add\nabc\n1"), "potwierdzeń nie podpisuje podpisz_tekst");
+        assert!(!allowed_text("DANACO-TOO-CONFIRM-V1\ndev\naccess.add\nabc\n1"), "potwierdzeń nie podpisuje sign_text");
         assert!(!allowed_text("DANACO-TOO-KEY-V1\ndev\nklucz"), "rotacji klucza interfejs nie podpisuje");
         assert!(!allowed_text("dowolny tekst"));
         assert!(!allowed_text("DANACO-TOO-WS-V1\nnonce"));
     }
 
     // Wektor złotego wzorca z apps/web/tests/confirmation.test.ts, policzony w Pythonie jak w rdzeniu
-    // (auth.skrot_ciala_potwierdzenia): json.dumps(bez_confirmation, sort_keys=True, ensure_ascii=False, separators=(",", ":")).
+    // (auth.confirmation_body_hash): json.dumps(without_confirmation, sort_keys=True, ensure_ascii=False, separators=(",", ":")).
     const CANON: &str = r#"{"kind":"computer_tunnel","name":"Komputer biurowy","secret":{"extra":null,"flag":true,"host":"192.168.1.5","lista":[3,1,{"a":1,"b":2}],"port":22,"privateKey":"-----BEGIN-----\nżółw \"x\"\n-----END-----","user":"zażółć"}}"#;
     const HASH: &str = "a1b7da3e107ac43667480834bdd1767ffb797b39425e34fbea3d83ad806779a0";
 
@@ -246,9 +246,9 @@ mod tests {
         assert!(!p.contains("192.168.1.5"));
         assert!(!p.contains("privateKey"));
         // potwierdzenie i pola wrażliwe są pomijane po nazwie (bez względu na wielkość liter)
-        let z = serde_json::json!({ "action": "x", "Password": "secret", "token": "t", "flag": true, "ile": 3 });
+        let z = serde_json::json!({ "action": "x", "Password": "secret", "token": "t", "flag": true, "count": 3 });
         let s = body_summary(&z);
-        assert!(s.contains("akcja: x") && s.contains("flaga: true") && s.contains("ile: 3"));
+        assert!(s.contains("action: x") && s.contains("flag: true") && s.contains("count: 3"));
         assert!(!s.contains("secret") && !s.contains("token"));
         assert_eq!(body_summary(&serde_json::json!([1, 2])), "");
     }
@@ -268,7 +268,7 @@ mod tests {
         assert!(!action_valid("Access.Add"));
         assert!(!action_valid(&"a".repeat(65)));
         assert_eq!(confirmation_method("windows-hello"), "biometric");
-        assert_eq!(confirmation_method("window-confirmations"), "device_password");
+        assert_eq!(confirmation_method("confirmation-window"), "device_password");
         assert_eq!(confirmation_method("stub"), "device_password");
     }
 

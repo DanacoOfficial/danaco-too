@@ -309,4 +309,4 @@ class MailService:
                                 params={"draftId": identifier, "level": int(draft["level"]), "recovered": recovered})  # fmt: skip
 
 
-Handling = Callable[[asyncpg.Record], Awaitable[None]]
+Handler = Callable[[asyncpg.Record], Awaitable[None]]

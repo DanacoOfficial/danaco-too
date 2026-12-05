@@ -105,7 +105,7 @@ class TestKinds(unittest.TestCase):
     def test_unknown_fields_and_empty_passwords_are_rejected_without_value_in_message(self) -> None:
         with self.assertRaises(ApiError) as context:
             access_vault.KINDS["session_password"].validate("session", {"password": PASSPHRASE, "other": PASSPHRASE})
-        self.assertIn("secret.inne", context.exception.message)
+        self.assertIn("secret.other", context.exception.message)
         self.assertNotIn(PASSPHRASE, context.exception.message)
         self.assertEqual(error_code(access_vault.KINDS["session_password"].validate, "s", {"password": ""}), "E_BAD_REQUEST")
         self.assertEqual(error_code(access_vault.KINDS["session_password"].validate, "s", "text"), "E_BAD_REQUEST")
@@ -200,8 +200,8 @@ class FakeVault:
             raise ApiError(value)
         return value
 
-    async def mark_used(self, id_access: str) -> None:
-        self.usage.append(id_access)
+    async def mark_used(self, access_id: str) -> None:
+        self.usage.append(access_id)
 
 
 class FakeAudit:

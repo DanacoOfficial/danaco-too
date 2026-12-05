@@ -11,7 +11,7 @@ from pathlib import Path
 from helpers import Environment, receive_until, require_db
 
 
-def exportData(pending: list[dict], resolved: list[dict] | None = None, **session) -> dict:
+def export_data(pending: list[dict], resolved: list[dict] | None = None, **session) -> dict:
     return {
         "version": 1, "updated_at": "2026-10-14T10:00:00Z",
         "session": {"id": "09ee9d16-0000-4000-8000-000000000001", "account": "admin", "place": "danaco-official/admin",
@@ -51,7 +51,7 @@ class TestDecisionsIntegration(unittest.TestCase):
 
     def test_new_decision_goes_to_list_and_event_channel(self) -> None:
         with self.u.open_ws() as (ws, _):
-            self.save("admin-aaaaaaaa.json", exportData([decision(3, summary="Klucz " + "sk" + "-ant-abcdefghijklmnop w streszczeniu")]))
+            self.save("admin-aaaaaaaa.json", export_data([decision(3, summary="Klucz " + "sk" + "-ant-abcdefghijklmnop w streszczeniu")]))
             answer = self.u.post("/api/decisions/refresh")
             self.assertEqual(answer.status_code, 200, answer.text)
             received = receive_until(ws, "notify.created")
@@ -64,7 +64,7 @@ class TestDecisionsIntegration(unittest.TestCase):
         self.assertNotIn("abcdefghijklmnop", decision_api["summary"])  # sekret w streszczeniu zamaskowany
 
     def test_rereading_same_file_does_not_duplicate_notifications(self) -> None:
-        self.save("admin-bbbbbbbb.json", exportData([decision(1)]))
+        self.save("admin-bbbbbbbb.json", export_data([decision(1)]))
         before = self.s.services.hub.last_seq
         self.u.post("/api/decisions/refresh")
         after_first = self.s.services.hub.last_seq
@@ -73,19 +73,19 @@ class TestDecisionsIntegration(unittest.TestCase):
         self.assertEqual(self.s.services.hub.last_seq, after_first)
 
     def test_resolved_decision_goes_to_resolved_and_vanishing_to_withdrawn(self) -> None:
-        self.save("admin-cccccccc.json", exportData([decision(5), decision(6)]))
+        self.save("admin-cccccccc.json", export_data([decision(5), decision(6)]))
         self.u.post("/api/decisions/refresh")
         self.assertTrue({"admin-cccccccc:p5", "admin-cccccccc:p6"} <= set(self.items()))
-        self.save("admin-cccccccc.json", exportData([decision(6)], [{"id": "p5", "resolution": "accepted", "resolved_at": "2026-10-14T10:30:00Z"}]))
+        self.save("admin-cccccccc.json", export_data([decision(6)], [{"id": "p5", "resolution": "accepted", "resolved_at": "2026-10-14T10:30:00Z"}]))
         self.u.post("/api/decisions/refresh")
         self.assertNotIn("admin-cccccccc:p5", self.items())
         resolved = self.items("resolved")["admin-cccccccc:p5"]
         self.assertEqual(resolved["state"], "resolved")
-        self.save("admin-cccccccc.json", exportData([]))  # p6 zniknęło bez wpisu w resolved_recent
+        self.save("admin-cccccccc.json", export_data([]))  # p6 zniknęło bez wpisu w resolved_recent
         self.u.post("/api/decisions/refresh")
         self.assertEqual(self.items("withdrawn")["admin-cccccccc:p6"]["state"], "withdrawn")
         # usunięcie pliku wycofuje oczekujące decyzje
-        self.save("admin-dddddddd.json", exportData([decision(9)]))
+        self.save("admin-dddddddd.json", export_data([decision(9)]))
         self.u.post("/api/decisions/refresh")
         self.assertIn("admin-dddddddd:p9", self.items())
         (self.directory / "admin-dddddddd.json").unlink()
@@ -93,7 +93,7 @@ class TestDecisionsIntegration(unittest.TestCase):
         self.assertNotIn("admin-dddddddd:p9", self.items())
 
     def test_truncated_file_and_missing_directory_do_not_withdraw_decisions(self) -> None:
-        self.save("admin-abababab.json", exportData([decision(21)]))
+        self.save("admin-abababab.json", export_data([decision(21)]))
         self.u.post("/api/decisions/refresh")
         self.assertIn("admin-abababab:p21", self.items())
         (self.directory / "admin-abababab.json").write_text('{"version": 1, "pending": [{"id"', encoding="utf-8")  # zapis w toku
@@ -107,14 +107,14 @@ class TestDecisionsIntegration(unittest.TestCase):
             self.assertIn("admin-abababab:p21", self.items())
         finally:
             shifted.rename(self.directory)
-        self.save("admin-abababab.json", exportData([decision(21)]))
+        self.save("admin-abababab.json", export_data([decision(21)]))
         before = self.s.services.hub.last_seq
         self.u.post("/api/decisions/refresh")
         self.assertEqual(self.s.services.hub.last_seq, before, "decyzja nie zostaje ogłoszona drugi raz")
 
     def test_item_number_out_of_range_does_not_block_other_files(self) -> None:
-        self.save("admin-cdcdcdcd.json", exportData([decision(2**31)]))
-        self.save("admin-efefefef.json", exportData([decision(22)]))
+        self.save("admin-cdcdcdcd.json", export_data([decision(2**31)]))
+        self.save("admin-efefefef.json", export_data([decision(22)]))
         answer = self.u.post("/api/decisions/refresh")
         self.assertEqual(answer.status_code, 200, answer.text)
         self.assertIn("admin-efefefef:p22", self.items())
@@ -122,15 +122,15 @@ class TestDecisionsIntegration(unittest.TestCase):
 
     def test_corrupted_file_does_not_spoil_others(self) -> None:
         (self.directory / "admin-eeeeeeee.json").write_text("{zepsuty", encoding="utf-8")
-        self.save("admin-ffffffff.json", exportData([decision(2)]))
+        self.save("admin-ffffffff.json", export_data([decision(2)]))
         answer = self.u.post("/api/decisions/refresh")
         self.assertEqual(answer.status_code, 200)
         self.assertIn("admin-ffffffff:p2", self.items())
-        audit = self.s.base.sql("SELECT params_redacted FROM audit_log WHERE action = 'decisions.refresh' ORDER BY id DESC LIMIT 1", one=True)
+        audit = self.s.database.sql("SELECT params_redacted FROM audit_log WHERE action = 'decisions.refresh' ORDER BY id DESC LIMIT 1", one=True)
         self.assertGreaterEqual(audit["params_redacted"]["invalid"], 1)
 
     def test_show_in_session_gives_command_and_saves_marker(self) -> None:
-        self.save("admin-11111111.json", exportData([decision(7), {"id": "e1", "kind": "supervisor-escalation", "title": "Eskalacja"}]))
+        self.save("admin-11111111.json", export_data([decision(7), {"id": "e1", "kind": "supervisor-escalation", "title": "Eskalacja"}]))
         self.u.post("/api/decisions/refresh")
         p7 = self.u.post("/api/decisions/admin-11111111:p7/show-in-session")
         self.assertEqual(p7.status_code, 200, p7.text)
@@ -138,7 +138,7 @@ class TestDecisionsIntegration(unittest.TestCase):
         self.assertEqual((p7.json()["account"], p7.json()["pointNr"]), ("admin", 7))
         e1 = self.u.post("/api/decisions/admin-11111111:e1/show-in-session")
         self.assertIn("e1", e1.json()["instruction"])
-        self.assertIsNotNone(self.s.base.sql("SELECT shown_at FROM decisions WHERE id = 'admin-11111111:p7'", value=True))
+        self.assertIsNotNone(self.s.database.sql("SELECT shown_at FROM decisions WHERE id = 'admin-11111111:p7'", value=True))
         self.assertEqual(self.u.post("/api/decisions/nie-ma:p1/show-in-session").status_code, 404)
 
     def test_core_only_reads_and_does_not_create_reply_mailbox(self) -> None:
@@ -153,7 +153,7 @@ class TestDecisionsIntegration(unittest.TestCase):
             s = Environment(decisions_dir=directory, orders_dir=Path(d) / "wo", sync_interval_s=0.2).start()
             try:
                 u = s.device()
-                (directory / "admin-22222222.json").write_text(json.dumps(exportData([decision(4)])), encoding="utf-8")
+                (directory / "admin-22222222.json").write_text(json.dumps(export_data([decision(4)])), encoding="utf-8")
                 s.wait(lambda: "admin-22222222:p4" in {x["id"] for x in u.get("/api/decisions").json()["items"]}, limit_s=10)
             finally:
                 s.stop()
@@ -180,12 +180,12 @@ class TestOrders(unittest.TestCase):
         file = self.directory / "admin-33333333.json"
         file.write_text(json.dumps(data), encoding="utf-8")
         with self.u.open_ws() as (ws, _):
-            self.assertTrue(self.s.w_loop(self.s.services.orders.poll))
+            self.assertTrue(self.s.in_loop(self.s.services.orders.poll))
             event = receive_until(ws, "agents.state")[-1]
-            self.assertFalse(self.s.w_loop(self.s.services.orders.poll))  # bez zmian = bez zdarzenia
+            self.assertFalse(self.s.in_loop(self.s.services.orders.poll))  # bez zmian = bez zdarzenia
             data["orders"][0].update(state="completed", cost_usd=1.25)
             file.write_text(json.dumps(data), encoding="utf-8")
-            self.assertTrue(self.s.w_loop(self.s.services.orders.poll))
+            self.assertTrue(self.s.in_loop(self.s.services.orders.poll))
             second = receive_until(ws, "agents.state")[-1]
         self.assertEqual(event["payload"]["items"][0]["state"], "running")
         self.assertEqual(second["payload"]["items"][0]["state"], "completed")
@@ -211,22 +211,22 @@ class TestBackgroundAgents(unittest.TestCase):
             "effort": "medium", "maxTurns": 120, "budgetUsd": 8, "writeScope": ["/repo/services/core"], "worktree": "wt-1",
         })  # fmt: skip
         self.assertEqual(answer.status_code, 201, answer.text)
-        self.assertEqual((answer.json()["sessionId"], answer.json()["number"], answer.json()["state"]), ("session-a", 1, "working"))
+        self.assertEqual((answer.json()["sessionId"], answer.json()["number"], answer.json()["state"]), ("session-a", 1, "pracuje"))
         name, args, additional = self.s.agents.calls[-1]
         self.assertEqual((name, args), ("start", ("session-a", "wykonawca")))
         self.assertEqual(additional["params"], {"role": "wykonawca", "effort": "medium", "max_turns": 120, "budget_usd": 8.0,
                                                "write_scope": ["/repo/services/core"], "worktree": "wt-1"})  # fmt: skip
-        entries = json.dumps(self.s.base.sql("SELECT action, params_redacted::text AS p FROM audit_log WHERE action LIKE 'agents.%'"))
+        entries = json.dumps(self.s.database.sql("SELECT action, params_redacted::text AS p FROM audit_log WHERE action LIKE 'agents.%'"))
         self.assertNotIn("TAJNE ZADANIE", entries)
         self.assertIn("agents.start", entries)
 
     def test_state_message_stop(self) -> None:
         self.u.post("/api/agents", {"sessionId": "session-b", "agentType": "ogolny", "task": "task"})
         state = self.u.get("/api/agents/session-b/1")
-        self.assertEqual((state.status_code, state.json()["state"]), (200, "working"))
+        self.assertEqual((state.status_code, state.json()["state"]), (200, "pracuje"))
         self.assertEqual(self.u.post("/api/agents/session-b/1/message", {"text": "dopisz test"}).status_code, 200)
         stopped = self.u.post("/api/agents/session-b/1/stop")
-        self.assertEqual(stopped.json()["state"], "stopped")
+        self.assertEqual(stopped.json()["state"], "zatrzymany")
         self.assertEqual([w[0] for w in self.s.agents.calls if w[1] == ("session-b", 1)], ["message", "stop"])
 
     def test_limit_of_eight_agents_per_session(self) -> None:
@@ -265,22 +265,23 @@ class TestAutonomy(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls.s.stop()
 
-    def test_list_contains_categories_from_plan_and_default_level_1(self) -> None:
+    def test_list_contains_categories_and_all_levels_are_zero(self) -> None:
+        # migracja 014: model nie działa samodzielnie, więc poziom i górna granica wynoszą 0 w każdej kategorii
         data = self.u.get("/api/autonomy").json()
-        self.assertEqual(data["defaultLevel"], 1)
+        self.assertEqual(data["defaultLevel"], 0)
         categories = {k["category"]: k for k in data["items"]}
         self.assertEqual(len(categories), 11)
-        self.assertEqual((categories["personal_family"]["level"], categories["personal_family"]["lockedMaxLevel"]), (1, 3))
-        for disabled in ("clients_legal", "finance", "commitments", "one_time_codes", "spam", "unknown_sender", "uncertain"):
-            self.assertEqual((categories[disabled]["level"], categories[disabled]["lockedMaxLevel"]), (0, 0), disabled)
+        for category, item in categories.items():
+            self.assertEqual((item["level"], item["lockedMaxLevel"]), (0, 0), category)
 
-    def test_level_change_within_allowed_bounds(self) -> None:
+    def test_level_cannot_be_raised_and_zero_is_accepted(self) -> None:
         answer = self.u.put("/api/autonomy/scheduling", {"level": 2})
-        self.assertEqual((answer.status_code, answer.json()["level"]), (200, 2), answer.text)
+        self.assertEqual((answer.status_code, answer.json()["code"]), (403, "E_FORBIDDEN"), answer.text)
+        answer = self.u.put("/api/autonomy/scheduling", {"level": 0})
+        self.assertEqual((answer.status_code, answer.json()["level"]), (200, 0), answer.text)
         categories = {k["category"]: k["level"] for k in self.u.get("/api/autonomy").json()["items"]}
-        self.assertEqual(categories["scheduling"], 2)
-        self.assertEqual(self.u.put("/api/autonomy/scheduling", {"level": 0}).json()["level"], 0)
-        entry = self.s.base.sql("SELECT updated_by FROM autonomy_settings WHERE category = 'scheduling'", value=True)
+        self.assertEqual(categories["scheduling"], 0)
+        entry = self.s.database.sql("SELECT updated_by FROM autonomy_settings WHERE category = 'scheduling'", value=True)
         self.assertEqual(entry, f"device:{self.u.id}")
 
     def test_disabled_categories_cannot_be_raised(self) -> None:
@@ -289,11 +290,11 @@ class TestAutonomy(unittest.TestCase):
             self.assertEqual((answer.status_code, answer.json()["code"]), (403, "E_FORBIDDEN"), category)
         self.assertEqual(self.u.put("/api/autonomy/work_admin", {"level": 3}).status_code, 403)  # maksimum 2
 
-    def test_level_3_is_critical_and_rejected_until_biometric_clients(self) -> None:
+    def test_level_3_is_rejected_and_level_stays_zero(self) -> None:
         answer = self.u.put("/api/autonomy/personal_family", {"level": 3})
         self.assertEqual(answer.status_code, 403)
-        self.assertIn("biometr", answer.json()["message"])
-        self.assertEqual({k["category"]: k["level"] for k in self.u.get("/api/autonomy").json()["items"]}["personal_family"], 1)
+        self.assertIn("zablokowana", answer.json()["message"])
+        self.assertEqual({k["category"]: k["level"] for k in self.u.get("/api/autonomy").json()["items"]}["personal_family"], 0)
         browser = self.s.device("browser")
         self.assertEqual(browser.put("/api/autonomy/personal_family", {"level": 2}).status_code, 403)
 
@@ -304,7 +305,7 @@ class TestAutonomy(unittest.TestCase):
 
     def test_refusal_events_are_in_audit_log(self) -> None:
         self.u.put("/api/autonomy/finance", {"level": 1})
-        entry = self.s.base.sql("SELECT result FROM audit_log WHERE action = 'autonomy.update' AND result LIKE 'error:%' ORDER BY id DESC LIMIT 1", one=True)
+        entry = self.s.database.sql("SELECT result FROM audit_log WHERE action = 'autonomy.update' AND result LIKE 'error:%' ORDER BY id DESC LIMIT 1", one=True)
         self.assertEqual(entry["result"], "error:E_FORBIDDEN")
 
 

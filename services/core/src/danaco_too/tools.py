@@ -60,11 +60,11 @@ class DeviceActionBridge(Protocol):
 
 
 class ToolExecutor:
-    """Dyspozytor narzędzi. `handlers` to narzędzia serwerowe; `most` obsługuje narzędzia urządzeń."""
+    """Dyspozytor narzędzi. `handlers` to narzędzia serwerowe; `bridge` obsługuje narzędzia urządzeń."""
 
-    def __init__(self, handlers: dict[str, Handler], most: DeviceActionBridge | None = None) -> None:
+    def __init__(self, handlers: dict[str, Handler], bridge: DeviceActionBridge | None = None) -> None:
         self.handlers = handlers
-        self.most = most
+        self.bridge = bridge
 
     async def execute(
         self, name: str, args: Any, *, actor: str, conversation_id: str | None, device_id: str | None = None
@@ -79,14 +79,14 @@ class ToolExecutor:
                 raise ApiError("E_NOT_FOUND", f"Narzędzie serwerowe {name} nie jest podłączone w tym rdzeniu.")
             return await handler(args, actor, conversation_id)
         # narzędzie urządzenia: koperta device.action → urządzenie, oczekiwanie na wynik
-        if self.most is None:
+        if self.bridge is None:
             raise ApiError("E_INTEGRATION_UNAVAILABLE", f"Narzędzie urządzenia {name} wymaga sparowanego urządzenia.")
         if not device_id:
             raise ApiError("E_BAD_REQUEST", f"Narzędzie urządzenia {name} wymaga wskazania urządzenia docelowego.")
-        return await self.most.send(tool=name, args=args, device_id=device_id, actor=actor)
+        return await self.bridge.send(tool=name, args=args, device_id=device_id, actor=actor)
 
 
-class MostEventsDevices:
+class DeviceEventBridge:
     """Most device.action/device.action.result przez centrum zdarzeń.
 
     `publish` wysyła kopertę device.action do sesji urządzenia; `resolve` wołane przez warstwę WS/SSE po odebraniu
@@ -146,15 +146,15 @@ def build_server_handlers(services: Any, *, integration_provider: Callable[[], A
 
     handlers: dict[str, Handler] = {}
 
-    async def memory_search(a: dict[str, Any], actor: str, cid: str | None) -> dict[str, Any]:
+    async def memory_search(a: dict[str, Any], actor: str, conversation_id: str | None) -> dict[str, Any]:
         lines, _ = await services.memory.search(str(a["query"]), limit=int(a.get("limit", 10)))
         return {"items": [entry_description(w) for w in lines]}
 
-    async def memory_write(a: dict[str, Any], actor: str, cid: str | None) -> dict[str, Any]:
-        line = await services.memory.write(str(a["kind"]), str(a["text"]), source="assistant", conversation_id=cid)
+    async def memory_write(a: dict[str, Any], actor: str, conversation_id: str | None) -> dict[str, Any]:
+        line = await services.memory.write(str(a["kind"]), str(a["text"]), source="assistant", conversation_id=conversation_id)
         return {"ok": True, "id": str(line["id"])}
 
-    async def orders_list(a: dict[str, Any], actor: str, cid: str | None) -> dict[str, Any]:
+    async def orders_list(a: dict[str, Any], actor: str, conversation_id: str | None) -> dict[str, Any]:
         return {"orders": load_orders(services.config.orders_dir)}
 
     handlers["memory.search"] = memory_search
@@ -164,10 +164,10 @@ def build_server_handlers(services: Any, *, integration_provider: Callable[[], A
     if services.agents is not None:
         session = services.config.agents_session
 
-        async def agents_status(a: dict[str, Any], actor: str, cid: str | None) -> dict[str, Any]:
+        async def agents_status(a: dict[str, Any], actor: str, conversation_id: str | None) -> dict[str, Any]:
             return {"agents": await services.agents.list(session)}
 
-        async def agents_start(a: dict[str, Any], actor: str, cid: str | None) -> dict[str, Any]:
+        async def agents_start(a: dict[str, Any], actor: str, conversation_id: str | None) -> dict[str, Any]:
             data = await services.agents.start(session, str(a["agentType"]), str(a["task"]), description=str(a.get("description", "")))
             return {"ok": True, "agent": data}
 
@@ -179,7 +179,7 @@ def build_server_handlers(services: Any, *, integration_provider: Callable[[], A
 
         executor = Executor(services.broker, services.config)
 
-        async def exec_run(a: dict[str, Any], actor: str, cid: str | None) -> dict[str, Any]:
+        async def exec_run(a: dict[str, Any], actor: str, conversation_id: str | None) -> dict[str, Any]:
             target = str(a["target"])
             kind, _, name = target.partition(":")
             if not name:
@@ -203,12 +203,12 @@ def build_server_handlers(services: Any, *, integration_provider: Callable[[], A
                 raise ApiError("E_INTEGRATION_UNAVAILABLE", f"Integracja {name} nie jest dostępna w tym rdzeniu.")
             return record
 
-        async def mail_list(a: dict[str, Any], actor: str, cid: str | None) -> dict[str, Any]:
+        async def mail_list(a: dict[str, Any], actor: str, conversation_id: str | None) -> dict[str, Any]:
             return {"messages": await integration_service("mail").list(
                 label=a.get("label"), unread_only=bool(a.get("unreadOnly", False)), limit=int(a.get("limit", 50)),
             )}  # fmt: skip
 
-        async def calendar_list(a: dict[str, Any], actor: str, cid: str | None) -> dict[str, Any]:
+        async def calendar_list(a: dict[str, Any], actor: str, conversation_id: str | None) -> dict[str, Any]:
             return {"events": await integration_service("calendar").list()}
 
         handlers["mail.list"] = mail_list

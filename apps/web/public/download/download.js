@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Strony pobierania Danaco Too: wersje, rozmiary i sumy SHA-256 z manifestu /releases/latest.json (podpisanego minisign).
-// Elementy: [data-plik="<prefix>"] — odnośnik do pliku, [data-sha="<prefix>"], [data-rozmiar], [data-wersja], #tabela-sum.
+// Elementy: [data-file="<prefix>"] — odnośnik do pliku, [data-sha="<prefix>"], [data-size], [data-version], #table-sum.
 // Bez JavaScriptu działają odnośniki statyczne (bieżąca wersja wpisana w HTML) i manifest pod /releases/latest.json.
 (() => {
   'use strict';
@@ -24,9 +24,9 @@
       for (const p of m.files || []) {
         const key = Object.keys(PREFIXES).find((k) => PREFIXES[k].test(p.file));
         if (key) {
-          document.querySelectorAll(`[data-plik="${key}"]`).forEach((a) => { a.href = `/releases/${p.file}`; a.dataset.downloaded = p.file; });
+          document.querySelectorAll(`[data-file="${key}"]`).forEach((a) => { a.href = `/releases/${p.file}`; a.dataset.downloaded = p.file; });
           document.querySelectorAll(`[data-sha="${key}"]`).forEach((el) => { el.textContent = p.sha256; });
-          document.querySelectorAll(`[data-rozmiar="${key}"]`).forEach((el) => { el.textContent = kb(p.size); });
+          document.querySelectorAll(`[data-size="${key}"]`).forEach((el) => { el.textContent = kb(p.size); });
         }
         if (table) {
           const w = table.insertRow();

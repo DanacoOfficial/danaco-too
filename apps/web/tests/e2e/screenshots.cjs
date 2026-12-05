@@ -17,31 +17,31 @@ const [port, directory, mockScript] = [process.argv[2], process.argv[3], process
   await page.screenshot({ path: `${directory}/01-pairing.png` });
   await page.fill('#code', 'ABCDE-23456');
   await page.click('#button-pairing');
-  await page.waitForSelector('.too-rail');
+  await page.waitForSelector('.too-side');
   await page.waitForSelector('text=Połączono');
   await page.fill('#field', 'Pokaż koszty agentów z dzisiaj');
-  await page.press('#pole', 'Enter');
-  await page.waitForSelector('.too-banka--as .too-as-tekst:has-text("przesyłana strumieniem")');
+  await page.press('#field', 'Enter');
+  await page.waitForSelector('.too-message--assistant .app-answer-text:has-text("przesyłana strumieniem")');
   await page.waitForTimeout(400);
   await page.fill('#field', 'Wstrzymaj go, gdy dojdzie do 8 zł');
-  await page.press('#pole', 'Enter');
+  await page.press('#field', 'Enter');
   await page.waitForTimeout(250);
   await page.screenshot({ path: `${directory}/02-conversation-stream.png` });
   await page.waitForTimeout(2500);
   await page.screenshot({ path: `${directory}/03-conversation.png` });
   for (const appScreen of ['history', 'decisions', 'log', 'apps', 'settings']) {
-    await page.click(`.too-rail a[data-screen=${appScreen}]`);
+    await page.click(`.too-side a[data-screen=${appScreen}]`);
     await page.waitForTimeout(700);
     await page.screenshot({ path: `${directory}/04-${appScreen}.png` });
   }
   await page.click('[data-action=theme]');
-  await page.click('.too-rail a[data-screen=conversation]');
+  await page.click('.too-side a[data-screen=conversation]');
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${directory}/05-conversation-light.png` });
   await page.setViewportSize({ width: 390, height: 780 });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${directory}/06-phone.png` });
-  console.log('bledy konsoli:', JSON.stringify(errors));
+  console.log('błędy konsoli:', JSON.stringify(errors));
   await browser.close();
   server.stop();
 })().catch((e) => { console.error(e); process.exit(1); });

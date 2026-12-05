@@ -63,7 +63,7 @@ fun MoreScreen(session: TooSession, onOpen: (MoreTarget) -> Unit) {
             }
             Card {
                 Overline("Telefon")
-                Entry(Texts.t("ustawienia.tytul"), Texts.t("ustawienia.wpis"), "more_assistant") { onOpen(MoreTarget.Assistant) }
+                Entry(Texts.t("settings.title"), Texts.t("settings.entry"), "more_assistant") { onOpen(MoreTarget.Assistant) }
                 HorizontalDivider(color = c.line)
                 Entry("Tryb w samochodzie", "Głos i duże przyciski", "more_car") { onOpen(MoreTarget.Car) }
                 HorizontalDivider(color = c.line)
@@ -81,14 +81,14 @@ fun MoreScreen(session: TooSession, onOpen: (MoreTarget) -> Unit) {
                 Overline("To urządzenie")
                 device?.let { d ->
                     Text(d.name, style = MaterialTheme.typography.titleMedium, color = c.text)
-                    Text("Poziom: ${d.level} · identyfikator ${d.deviceId.take(8)}", color = c.tekst2, fontSize = 13.sp)
-                    Text("Rdzeń: ${d.coreUrl}${if (version.isNotEmpty()) " (wersja $version)" else ""}", color = c.tekst3, fontSize = 12.sp)
+                    Text("Poziom: ${d.level} · identyfikator ${d.deviceId.take(8)}", color = c.text2, fontSize = 13.sp)
+                    Text("Rdzeń: ${d.coreUrl}${if (version.isNotEmpty()) " (wersja $version)" else ""}", color = c.text3, fontSize = 12.sp)
                 }
                 TextButton(onClick = { confirmForget = true }, modifier = Modifier.testTag("button_logout")) { Text("Wyloguj i zapomnij urządzenie", color = c.error) }
             }
             Text(
                 "Wyglądem Too steruje plik tokenów (ui/theme/TooTokens.kt) — ten sam zestaw co w kliencie web.",
-                color = c.tekst3,
+                color = c.text3,
                 fontSize = 11.sp,
                 modifier = Modifier.padding(bottom = 24.dp),
             )
@@ -114,9 +114,9 @@ private fun Entry(title: String, subtitle: String, tag: String, onClick: () -> U
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, color = c.text, style = MaterialTheme.typography.titleSmall)
-            Text(subtitle, color = c.tekst3, fontSize = 12.sp)
+            Text(subtitle, color = c.text3, fontSize = 12.sp)
         }
-        Text("›", color = c.tekst3, fontSize = 22.sp)
+        Text("›", color = c.text3, fontSize = 22.sp)
     }
 }
 
@@ -142,7 +142,7 @@ fun HistoryScreen(session: TooSession, onBack: () -> Unit, onOpened: () -> Unit)
         }
         if (error != null) ErrorBox("Nie udało się pobrać rozmów", error, Modifier.padding(16.dp))
         val list = items
-        if (list != null && list.isEmpty()) Text("Brak rozmów.", color = c.tekst3, modifier = Modifier.padding(20.dp))
+        if (list != null && list.isEmpty()) Text("Brak rozmów.", color = c.text3, modifier = Modifier.padding(20.dp))
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(list.orEmpty(), key = { it.conversationId }) { conv ->
                 Card(Modifier.clickable {
@@ -153,7 +153,7 @@ fun HistoryScreen(session: TooSession, onBack: () -> Unit, onOpened: () -> Unit)
                     }
                 }) {
                     Text(conv.title?.ifBlank { null } ?: "Rozmowa bez tytułu", color = c.text, maxLines = 1)
-                    Text("${shortDate(conv.updatedAt)} · ${relative(conv.updatedAt)}", color = c.tekst3, fontSize = 12.sp)
+                    Text("${shortDate(conv.updatedAt)} · ${relative(conv.updatedAt)}", color = c.text3, fontSize = 12.sp)
                 }
             }
         }

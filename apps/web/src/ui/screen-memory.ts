@@ -6,12 +6,12 @@
 import type { MemoryItem, MemoryKind } from '@danaco-too/contract';
 import { form, t, TEXT } from '../text/pl.ts';
 import { relativeTime, esc, icon, badge, emptyState, skeletonState, type BadgeKind } from './html.ts';
-import { errorMessageFrom, titleZError } from './text-html.ts';
+import { errorMessageFrom, titleFromError } from './text-html.ts';
 import { length, check, setError, required } from './validation.ts';
 import { generationCounter } from './screen-messages.ts';
 import type { App } from './types.ts';
 
-type KindFilter = 'wszystko' | MemoryKind;
+type KindFilter = 'all' | MemoryKind;
 
 const T = TEXT.memory;
 export const KINDS: { kind: MemoryKind; name: string; badge: BadgeKind; description: string }[] = [
@@ -31,7 +31,7 @@ export function kindName(kind: string): string {
 }
 
 export function filterEntries(entries: MemoryItem[], filter: KindFilter): MemoryItem[] {
-  return filter === 'wszystko' ? entries : entries.filter((w) => w.kind === filter);
+  return filter === 'all' ? entries : entries.filter((w) => w.kind === filter);
 }
 
 export function entryTitle(text: string): string {
@@ -41,7 +41,7 @@ export function entryTitle(text: string): string {
 
 function entryCard(w: MemoryItem, selected: boolean, hit: boolean): string {
   const r = KINDS.find((x) => x.kind === w.kind);
-  return `<button type="button" class="app-wpis${hit ? ' app-wpis--trafienie' : ''}" data-wpis="${esc(w.id)}"${selected ? ' aria-current="true"' : ''}>
+  return `<button type="button" class="app-entry${hit ? ' app-entry--hit' : ''}" data-entry="${esc(w.id)}"${selected ? ' aria-current="true"' : ''}>
     <span class="app-entry__head"><span class="app-entry__title">${esc(entryTitle(w.text))}</span>${badge(r?.badge ?? '', r?.name ?? w.kind, true)}</span>
     <span class="app-entry__description">${esc(sourceName(w.source))} · ${esc(relativeTime(w.createdAt))}${typeof w.distance === 'number' ? ` · ${esc(t(T.match, { n: (Math.max(0, 1 - w.distance) * 100).toFixed(0) }))}` : ''}</span></button>`;
 }
@@ -49,29 +49,29 @@ function entryCard(w: MemoryItem, selected: boolean, hit: boolean): string {
 export function mountMemory(app: App, root: HTMLElement): () => void {
   root.innerHTML = `
     <div class="too-screen-head"><h2>${esc(T.title)}</h2><div class="too-screen-head__end">
-      <button class="too-btn too-btn--main too-btn--small" type="button" data-akcja="add">${icon('plus', true)}${esc(T.add)}</button></div></div>
-    <div class="app-content app-content--two" id="layout" data-widok="list">
-      <div class="app-column-lists">
-        <div class="app-search">${icon('search', true)}<input id="search" type="search" aria-label="${esc(T.searchAria)}" placeholder="${esc(T.searchHint)}" autocomplete="off"><span class="too-kbd" aria-hidden="true">${esc(T.hash)}</span></div>
+      <button class="too-btn too-btn--main too-btn--small" type="button" data-action="add">${icon('plus', true)}${esc(T.add)}</button></div></div>
+    <div class="app-content app-content--two" id="layout" data-view="list">
+      <div class="app-list-column">
+        <div class="app-search">${icon('search', true)}<input id="search" type="search" aria-label="${esc(T.searchAria)}" placeholder="${esc(T.searchHint)}" autocomplete="off"><span class="too-kbd" aria-hidden="true">${esc(T.shortcut)}</span></div>
         <div class="too-tabs" role="group" aria-label="${esc(T.kindAria)}">
-          <button type="button" data-rodzaj="wszystko" aria-pressed="true">${esc(T.all)}</button>
-          ${KINDS.map((r) => `<button type="button" data-rodzaj="${r.kind}" aria-pressed="false">${esc(r.name)}</button>`).join('')}</div>
+          <button type="button" data-kind="all" aria-pressed="true">${esc(T.all)}</button>
+          ${KINDS.map((r) => `<button type="button" data-kind="${r.kind}" aria-pressed="false">${esc(r.name)}</button>`).join('')}</div>
         <div id="list" class="app-stack" aria-live="polite" aria-busy="true"></div>
       </div>
       <section class="app-detail" id="detail" aria-label="${esc(T.content)}"></section>
     </div>
     <div id="undo-place"></div>`;
-  const layout = root.querySelector<HTMLElement>('#uklad')!;
-  const searchField = root.querySelector<HTMLInputElement>('#szukaj')!;
-  const list = root.querySelector<HTMLElement>('#lista')!;
-  const detail = root.querySelector<HTMLElement>('#szczegol')!;
+  const layout = root.querySelector<HTMLElement>('#layout')!;
+  const searchField = root.querySelector<HTMLInputElement>('#search')!;
+  const list = root.querySelector<HTMLElement>('#list')!;
+  const detail = root.querySelector<HTMLElement>('#detail')!;
   const undoSlot = root.querySelector<HTMLElement>('#undo-place')!;
 
   let active = true;
   let entries: MemoryItem[] = [];
   let mode: 'overview' | 'search' = 'overview';
   let query = '';
-  let filter: KindFilter = 'wszystko';
+  let filter: KindFilter = 'all';
   let selectedId: string | null = null;
   let next = false;
   let delay: number | undefined;
@@ -91,7 +91,7 @@ export function mountMemory(app: App, root: HTMLElement): () => void {
         ? emptyState('search', T.noHits.title, T.noHits.description)
         : emptyState('memory', T.start.title, T.start.description);
     } else {
-      list.innerHTML = `<div class="app-meta">${esc(mode === 'search' ? `${visible.length} ${form(visible.length, T.hits)}` : T.doOverview)}</div>${visible.map((w) => entryCard(w, w.id === selectedId, mode === 'search')).join('')}`;
+      list.innerHTML = `<div class="app-meta">${esc(mode === 'search' ? `${visible.length} ${form(visible.length, T.hits)}` : T.toReview)}</div>${visible.map((w) => entryCard(w, w.id === selectedId, mode === 'search')).join('')}`;
     }
     list.setAttribute('aria-busy', 'false');
   }
@@ -100,11 +100,11 @@ export function mountMemory(app: App, root: HTMLElement): () => void {
     layout.dataset['view'] = selectedId || next ? 'detail' : 'list';
     if (next) {
       detail.innerHTML = `
-        <button class="too-btn too-btn--quiet too-btn--small app-back" type="button" data-akcja="back">${icon('arrow', true)}${esc(TEXT.general.back)}</button>
+        <button class="too-btn too-btn--quiet too-btn--small app-back" type="button" data-action="back">${icon('arrow', true)}${esc(TEXT.general.back)}</button>
         <h3 class="app-detail__title">${esc(T.newEntry)}</h3>
         <div class="too-field"><label for="content-new">${esc(T.content)}</label><textarea id="content-new" rows="5" maxlength="2000" placeholder="${esc(T.contentHint)}"></textarea></div>
         <div><div class="too-eyebrow" style="margin-bottom:8px">${esc(T.kind)}</div>${kindSegment('short_term')}</div>
-        <div class="app-buttons"><button class="too-btn too-btn--main" type="button" data-akcja="save-new">${esc(T.saveEntry)}</button><button class="too-btn too-btn--wtorny" type="button" data-akcja="back">${esc(TEXT.general.cancel)}</button></div>`;
+        <div class="app-buttons"><button class="too-btn too-btn--main" type="button" data-action="save-new">${esc(T.saveEntry)}</button><button class="too-btn too-btn--secondary" type="button" data-action="back">${esc(TEXT.general.cancel)}</button></div>`;
       return;
     }
     const w = selected();
@@ -114,24 +114,24 @@ export function mountMemory(app: App, root: HTMLElement): () => void {
     }
     const r = KINDS.find((x) => x.kind === w.kind);
     detail.innerHTML = `
-      <button class="too-btn too-btn--quiet too-btn--small app-back" type="button" data-akcja="back">${icon('arrow', true)}${esc(TEXT.general.back)}</button>
+      <button class="too-btn too-btn--quiet too-btn--small app-back" type="button" data-action="back">${icon('arrow', true)}${esc(TEXT.general.back)}</button>
       <div class="app-row">${badge(r?.badge ?? '', r?.name ?? w.kind, true)}<span class="app-meta">${esc(r?.description ?? '')}</span></div>
       <div class="too-field"><label for="content">${esc(T.content)}</label><textarea id="content" rows="5" maxlength="2000">${esc(w.text)}</textarea></div>
       <div class="app-fields"><div class="app-field"><span>${esc(T.fieldSource)}</span><b>${esc(sourceName(w.source))}</b></div><div class="app-field"><span>${esc(T.fieldSaved)}</span><b>${esc(relativeTime(w.createdAt))}</b></div>
         <div class="app-field"><span>${esc(T.fieldConfidence)}</span><b class="too-num">${Math.round(w.confidence * 100)} %</b></div><div class="app-field"><span>${esc(T.fieldIdentifier)}</span><b class="too-mono app-truncate">${esc(w.id.slice(0, 8))}</b></div></div>
       <div><div class="too-eyebrow" style="margin-bottom:8px">${esc(T.kind)}</div>${kindSegment(w.kind)}</div>
-      <div class="app-buttons"><button class="too-btn too-btn--main" type="button" data-akcja="save" style="flex:1">${esc(T.saveChanges)}</button>
-        <button class="too-btn too-btn--remove" type="button" data-akcja="remove">${icon('trash', true)}${esc(TEXT.general.remove)}</button></div>
+      <div class="app-buttons"><button class="too-btn too-btn--main" type="button" data-action="save" style="flex:1">${esc(T.saveChanges)}</button>
+        <button class="too-btn too-btn--remove" type="button" data-action="remove">${icon('trash', true)}${esc(TEXT.general.remove)}</button></div>
       <div id="dialog-place"></div>`;
   }
 
   function kindSegment(current: MemoryKind): string {
     return `<div class="too-segment" role="group" aria-label="${esc(T.kindAria)}" id="segment-kind" style="display:flex">${KINDS.map((r) =>
-      `<button type="button" data-rodzaj-wpisu="${r.kind}" aria-pressed="${r.kind === current}" style="flex:1">${esc(r.name)}</button>`).join('')}</div>`;
+      `<button type="button" data-entry-kind="${r.kind}" aria-pressed="${r.kind === current}" style="flex:1">${esc(r.name)}</button>`).join('')}</div>`;
   }
 
   function showError(error: unknown, fallback: string): void {
-    app.toast(titleZError(error, fallback), 'error');
+    app.toast(titleFromError(error, fallback), 'error');
   }
 
   async function loadBrowse(): Promise<void> {
@@ -177,7 +177,7 @@ export function mountMemory(app: App, root: HTMLElement): () => void {
     let remaining = LIMIT_UNDO_S;
     window.clearInterval(undoCounter);
     const renderToast = (): void => {
-      undoSlot.innerHTML = `<div class="app-toast-undo too-toast too-glass" role="status">${icon('trash')}<span style="flex:1;font-size:13.5px">${esc(T.removed)}</span><button class="too-btn too-btn--quiet too-btn--small" type="button" data-cofnij-usuniecie="${undoAuditId}" data-id-wpisu="${esc(id)}">${esc(t(T.undoCounter, { n: remaining }))}</button></div>`;
+      undoSlot.innerHTML = `<div class="app-toast-undo too-toast too-glass" role="status">${icon('trash')}<span style="flex:1;font-size:13.5px">${esc(T.removed)}</span><button class="too-btn too-btn--quiet too-btn--small" type="button" data-undo-removal="${undoAuditId}" data-entry-id="${esc(id)}">${esc(t(T.undoCounter, { n: remaining }))}</button></div>`;
     };
     renderToast();
     undoCounter = window.setInterval(() => {
@@ -198,9 +198,9 @@ export function mountMemory(app: App, root: HTMLElement): () => void {
     }
     const entry = target.closest<HTMLElement>('[data-entry]');
     if (entry) { selectedId = entry.dataset['entry']!; next = false; renderList(); renderDetail(); return; }
-    const entryKind = target.closest<HTMLElement>('[data-kind-entry]');
+    const entryKind = target.closest<HTMLElement>('[data-entry-kind]');
     if (entryKind) {
-      for (const b of root.querySelectorAll<HTMLElement>('[data-kind-entry]')) b.setAttribute('aria-pressed', String(b === entryKind));
+      for (const b of root.querySelectorAll<HTMLElement>('[data-entry-kind]')) b.setAttribute('aria-pressed', String(b === entryKind));
       return;
     }
     const undoRemoval = target.closest<HTMLElement>('[data-undo-removal]');
@@ -209,22 +209,22 @@ export function mountMemory(app: App, root: HTMLElement): () => void {
       window.clearInterval(undoCounter);
       undoSlot.innerHTML = '';
       void app.client.undo(auditId).then(() => { app.toast(T.restored); return searchOrBrowse(); })
-        .catch((e) => showError(e, T.errorUndo));
+        .catch((e) => showError(e, T.undoError));
       return;
     }
     const action = target.closest<HTMLElement>('[data-action]')?.dataset['action'];
     if (!action) return;
-    const content = (): string => root.querySelector<HTMLTextAreaElement>('#tresc, #tresc-nowy')?.value.trim() ?? '';
+    const content = (): string => root.querySelector<HTMLTextAreaElement>('#content, #content-new')?.value.trim() ?? '';
     /** Walidacja treści wpisu w polu (komunikat pod polem, ognisko na polu); `true`, gdy treść jest poprawna. */
     const contentValid = (): boolean => {
-      const field = root.querySelector<HTMLTextAreaElement>('#tresc, #tresc-nowy');
+      const field = root.querySelector<HTMLTextAreaElement>('#content, #content-new');
       if (!field) return false;
       const message = check(field.value, [required, length(2, 2000)]);
       setError(field, message, { signal: true });
       if (message) field.focus();
       return message === null;
     };
-    const kindFromForm = (): MemoryKind => (root.querySelector<HTMLElement>('[data-kind-entry][aria-pressed=true]')?.dataset['entryKind'] ?? 'short_term') as MemoryKind;
+    const kindFromForm = (): MemoryKind => (root.querySelector<HTMLElement>('[data-entry-kind][aria-pressed=true]')?.dataset['entryKind'] ?? 'short_term') as MemoryKind;
     switch (action) {
       case 'add': next = true; selectedId = null; renderList(); renderDetail(); root.querySelector<HTMLElement>('#content-new')?.focus(); break;
       case 'back': next = false; selectedId = null; renderList(); renderDetail(); break;
@@ -248,7 +248,7 @@ export function mountMemory(app: App, root: HTMLElement): () => void {
       }
       case 'remove': {
         const slot = root.querySelector<HTMLElement>('#dialog-place');
-        if (slot) slot.innerHTML = `<div class="app-dialog too-glass" role="alertdialog" aria-labelledby="dialog-title"><h3 id="dialog-title">${esc(T.removeTitle)}</h3><p>${esc(t(T.removeDescription, { n: LIMIT_UNDO_S }))}</p><div class="app-buttons"><button class="too-btn app-remove-yes" type="button" data-akcja="remove-yes" style="flex:1">${esc(TEXT.general.remove)}</button><button class="too-btn too-btn--wtorny" type="button" data-akcja="remove-no" style="flex:1">${esc(TEXT.general.cancel)}</button></div></div>`;
+        if (slot) slot.innerHTML = `<div class="app-dialog too-glass" role="alertdialog" aria-labelledby="dialog-title"><h3 id="dialog-title">${esc(T.removeTitle)}</h3><p>${esc(t(T.removeDescription, { n: LIMIT_UNDO_S }))}</p><div class="app-buttons"><button class="too-btn app-remove-yes" type="button" data-action="remove-yes" style="flex:1">${esc(TEXT.general.remove)}</button><button class="too-btn too-btn--secondary" type="button" data-action="remove-no" style="flex:1">${esc(TEXT.general.cancel)}</button></div></div>`;
         break;
       }
       case 'remove-no': { const m = root.querySelector<HTMLElement>('#dialog-place'); if (m) m.innerHTML = ''; break; }
@@ -258,7 +258,7 @@ export function mountMemory(app: App, root: HTMLElement): () => void {
         void app.client.memoryRemove(w.id).then((result) => {
           entries = entries.filter((x) => x.id !== w.id); selectedId = null; renderList(); renderDetail();
           if (typeof result.undoAuditId === 'number') showUndo(w.id, result.undoAuditId);
-        }).catch((e) => showError(e, T.errorDeletion));
+        }).catch((e) => showError(e, T.deletionError));
         break;
       }
       default: break;
@@ -275,10 +275,10 @@ export function mountMemory(app: App, root: HTMLElement): () => void {
     delay = window.setTimeout(() => void search(), 350);
   });
   searchField.addEventListener('keydown', (z) => { if (z.key === 'Enter') { window.clearTimeout(delay); void search(); } });
-  const hash = (z: KeyboardEvent): void => { if ((z.ctrlKey || z.metaKey) && z.key.toLowerCase() === 'k') { z.preventDefault(); searchField.focus(); } };
-  document.addEventListener('keydown', hash);
+  const shortcutHandler = (z: KeyboardEvent): void => { if ((z.ctrlKey || z.metaKey) && z.key.toLowerCase() === 'k') { z.preventDefault(); searchField.focus(); } };
+  document.addEventListener('keydown', shortcutHandler);
 
   renderDetail();
   void loadBrowse();
-  return () => { active = false; window.clearTimeout(delay); window.clearInterval(undoCounter); document.removeEventListener('keydown', hash); };
+  return () => { active = false; window.clearTimeout(delay); window.clearInterval(undoCounter); document.removeEventListener('keydown', shortcutHandler); };
 }

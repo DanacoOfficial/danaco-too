@@ -5,7 +5,7 @@
 """Lokalna usługa osadzeń dla rdzenia Danaco Too (decyzja o osadzeniach liczonych lokalnie: osadzenia liczone na CPU, treść nie opuszcza infrastruktury).
 
 Protokół zgodny z OpenAI (`HttpEmbedder` w rdzeniu): POST /v1/embeddings {"model": "...", "input": ["...", ...]}
-→ {"data": [{"index": 0, "embedding": [...]}, ...], "model": "..."}; GET /zdrowie → {"status": "ok", ...}.
+→ {"data": [{"index": 0, "embedding": [...]}, ...], "model": "..."}; GET /health → {"status": "ok", ...}.
 
 Tryby:
   --model KATALOG   prawdziwy model sentence-transformers (bge-m3, 1024 wymiary, wektory znormalizowane); wymaga
@@ -32,8 +32,8 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
-LIMIT_BODY_B = 4_000_000
-LIMIT_TEXTS = 128
+BODY_LIMIT_B = 4_000_000
+TEXTS_LIMIT = 128
 
 
 class EncoderStub:
@@ -53,24 +53,24 @@ class EncoderStub:
 
 
 class ModelEncoder:
-    def __init__(self, path: str, package: int) -> None:
+    def __init__(self, path: str, batch_size: int) -> None:
         from sentence_transformers import (
             SentenceTransformer,  # import tutaj: tryb --mock nie wymaga zależności
         )
 
         self.model = SentenceTransformer(path, device="cpu")
         self.dim = int(self.model.get_sentence_embedding_dimension())
-        self.package = package
+        self.batch_size = batch_size
         self.lock = threading.Lock()  # jeden przebieg modelu naraz (CPU)
 
     def encode(self, texts: list[str]) -> list[list[float]]:
         with self.lock:
-            vectors = self.model.encode(texts, batch_size=self.package, normalize_embeddings=True, show_progress_bar=False)
+            vectors = self.model.encode(texts, batch_size=self.batch_size, normalize_embeddings=True, show_progress_bar=False)
         return [[float(x) for x in w] for w in vectors]
 
 
 def build_server(encoder: Any, name: str, host: str, port: int) -> ThreadingHTTPServer:
-    class Handling(BaseHTTPRequestHandler):
+    class Handler(BaseHTTPRequestHandler):
         def _answer(self, code: int, data: dict[str, Any]) -> None:
             body = json.dumps(data).encode()
             self.send_response(code)
@@ -80,7 +80,7 @@ def build_server(encoder: Any, name: str, host: str, port: int) -> ThreadingHTTP
             self.wfile.write(body)
 
         def do_GET(self) -> None:
-            if self.path == "/zdrowie":
+            if self.path == "/health":
                 self._answer(200, {"status": "ok", "model": name, "dim": encoder.dim})
             else:
                 self._answer(404, {"error": "not_found"})
@@ -90,15 +90,15 @@ def build_server(encoder: Any, name: str, host: str, port: int) -> ThreadingHTTP
                 self._answer(404, {"error": "not_found"})
                 return
             length = int(self.headers.get("Content-Length") or 0)
-            if length <= 0 or length > LIMIT_BODY_B:
+            if length <= 0 or length > BODY_LIMIT_B:
                 self._answer(400, {"error": "bad_length"})
                 return
             try:
-                task = json.loads(self.rfile.read(length))
-                texts = task["input"]
+                request_body = json.loads(self.rfile.read(length))
+                texts = request_body["input"]
                 if isinstance(texts, str):
                     texts = [texts]
-                if not isinstance(texts, list) or not texts or len(texts) > LIMIT_TEXTS or not all(isinstance(t, str) for t in texts):
+                if not isinstance(texts, list) or not texts or len(texts) > TEXTS_LIMIT or not all(isinstance(t, str) for t in texts):
                     raise ValueError("input")
             except (ValueError, KeyError, TypeError):
                 self._answer(400, {"error": "bad_request"})
@@ -110,7 +110,7 @@ def build_server(encoder: Any, name: str, host: str, port: int) -> ThreadingHTTP
         def log_message(self, format: str, *args: Any) -> None:
             return
 
-    return ThreadingHTTPServer((host, port), Handling)
+    return ThreadingHTTPServer((host, port), Handler)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -122,9 +122,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dim", type=int, default=1024, help="wymiar wektora w trybie --mock")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=18482)
-    parser.add_argument("--batch-size", dest="package", type=int, default=16)
+    parser.add_argument("--batch-size", dest="batch_size", type=int, default=16)
     args = parser.parse_args(argv)
-    encoder = EncoderStub(args.dim) if args.stub else ModelEncoder(args.model, args.package)
+    encoder = EncoderStub(args.dim) if args.stub else ModelEncoder(args.model, args.batch_size)
     server = build_server(encoder, args.name, args.host, args.port)
     print(f"embedding-server: {args.name}, wymiar {encoder.dim}, nasłuch {args.host}:{server.server_address[1]}", flush=True)
     try:

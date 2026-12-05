@@ -3,8 +3,8 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Budowa rozszerzenia dla dwóch celów: esbuild (iife, bez eval) + manifest + statyczne zasoby + paczki ZIP.
 //   node scripts/build.mjs                                   → dist/chromium, dist/firefox (rdzeń produkcyjny)
-//   node scripts/build.mjs --pakuj                           → + out/danaco-too-{chromium,firefox}-<wersja>.zip
-//   node scripts/build.mjs --e2e --rdzen=http://127.0.0.1:N  → dist-e2e/{chromium,firefox} (atrapa rdzenia, tylko testy)
+//   node scripts/build.mjs --pack                           → + out/danaco-too-{chromium,firefox}-<wersja>.zip
+//   node scripts/build.mjs --e2e --core=http://127.0.0.1:N  → dist-e2e/{chromium,firefox} (atrapa rdzenia, tylko testy)
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -26,7 +26,7 @@ const PACKAGE_LIMIT = 500 * 1024;
 
 const icons = readFileSync(join(root, 'src/appearance/icons.svg'), 'utf8')
   .replace(/<!--[\s\S]*?-->/g, '')
-  .replace('<svg xmlns="http://www.w3.org/2000/svg">', '<svg xmlns="http://www.w3.org/2000/svg" class="set-icons" aria-hidden="true" focusable="false">')
+  .replace('<svg xmlns="http://www.w3.org/2000/svg">', '<svg xmlns="http://www.w3.org/2000/svg" class="icon-set" aria-hidden="true" focusable="false">')
   .trim();
 
 rmSync(base, { recursive: true, force: true });
@@ -49,7 +49,7 @@ for (const target of ['chromium', 'firefox']) {
   });
   // zestaw ikon wstawiony do stron (bez zewnętrznego <use href>, który CSP mogłaby zablokować)
   for (const page of ['panel.html', 'popup.html', 'consent.html']) {
-    const html = readFileSync(join(root, 'src', page), 'utf8').replace('<!--IKONY-->', icons);
+    const html = readFileSync(join(root, 'src', page), 'utf8').replace('<!--ICONS-->', icons);
     writeFileSync(join(output, page), html);
   }
   mkdirSync(join(output, 'appearance'), { recursive: true });

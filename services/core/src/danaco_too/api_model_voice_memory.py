@@ -4,7 +4,7 @@
 """Trasy modelu, głosu i pamięci: przerwanie odpowiedzi modelu, koszt, przegląd pamięci, lista agentów, głos (STT/TTS).
 
 Osobny moduł (rozdzielone od `api.py`), żeby równoległe prace nad rozmowami i kalendarzem nie zmieniały tych samych
-plików; trasy dołącza `api.trasy()`. Każda trasa przechodzi ten sam dekorator `route` (podpis, zasady, audyt).
+plików; trasy dołącza `api.routes()`. Każda trasa przechodzi ten sam dekorator `route` (podpis, zasady, audyt).
 """
 
 from __future__ import annotations
@@ -117,7 +117,7 @@ async def synthesize_speech(request: Request, s: Services, device: Device) -> Re
     )  # fmt: skip
 
 
-def routes_c5b() -> list[Route]:
+def routes_model_voice_memory() -> list[Route]:
     return [
         Route("/api/conversations/{id}/cancel", interrupt_answer, methods=["POST"]),
         Route("/api/cost", model_cost, methods=["GET"]),

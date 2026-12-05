@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Kodowanie i skróty pomocnicze (WebCrypto, bez zależności).
 
-export function doBase64(data: ArrayBuffer | Uint8Array): string {
+export function toBase64(data: ArrayBuffer | Uint8Array): string {
   const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
   let text = '';
   for (const b of bytes) text += String.fromCharCode(b);
@@ -30,7 +30,7 @@ export async function sha256Hex(data: string | Uint8Array): Promise<string> {
 /** Jednorazowa wartość 32 znaków [A-Za-z0-9_-] (wzorzec nonce rdzenia: 16–64 znaków). */
 export function randomNonce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(24));
-  return doBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return toBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 export function randomId(): string {

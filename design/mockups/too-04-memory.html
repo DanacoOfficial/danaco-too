@@ -13,28 +13,28 @@
 <link rel="stylesheet" href="too-kit.css">
 <script src="too-mockup.js"></script>
 <style>
-  .pm-szukaj { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: var(--too-r-pelny); background: var(--too-powierzchnia-wglebiona); border: 1px solid var(--too-linia-mocna); color: var(--too-tekst-3); font-size: 14px; }
-  .pm-szukaj b { color: var(--too-tekst); font-weight: 500; }
-  .pm-wpis { padding: 12px 14px; border-radius: var(--too-r-lg); background: var(--too-powierzchnia); border: 1px solid var(--too-linia); display: grid; gap: 4px; transition: border-color var(--too-t-krotki), transform var(--too-t-zwykly) var(--too-ease-standard); cursor: pointer; }
-  .pm-wpis:hover { border-color: var(--too-linia-mocna); transform: translateX(2px); }
-  .pm-wpis__glowa { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
-  .pm-wpis__tytul { font-size: 14px; font-weight: 500; }
-  .pm-wpis__opis { font-size: 12px; color: var(--too-tekst-3); }
-  .pm-trafienie { box-shadow: inset 3px 0 0 var(--too-too); }
-  .pm-pola { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .pm-pole { padding: 10px 12px; border-radius: var(--too-r-md); background: var(--too-powierzchnia-wglebiona); }
-  .pm-pole span { display: block; font-size: 11px; color: var(--too-tekst-3); }
-  .pm-pole b { font-size: 13.5px; font-weight: 500; }
-  .pm-okno { width: 980px; height: 640px; }
-  .pm-okno__cialo { display: flex; flex: 1; min-height: 0; }
-  .pm-okno__lista { width: 400px; border-right: 1px solid var(--too-linia); padding: 16px; display: grid; gap: 8px; align-content: start; }
-  .pm-okno__szczegol { flex: 1; padding: 24px 28px; display: grid; gap: 16px; align-content: start; }
-  .pm-dialog { position: absolute; inset: auto 14px 90px; padding: 18px; border-radius: var(--too-r-xl); z-index: 3; animation: too-pojawienie var(--too-t-umiarkowany) var(--too-ease-sprezyna) both; }
-  .pm-toast { position: absolute; left: 14px; right: 14px; bottom: 96px; z-index: 3; background: var(--too-tekst); color: var(--too-tlo); }
+  .memory-search { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: var(--too-r-full); background: var(--too-surface-inset); border: 1px solid var(--too-line-strong); color: var(--too-text-3); font-size: 14px; }
+  .memory-search b { color: var(--too-text); font-weight: 500; }
+  .memory-entry { padding: 12px 14px; border-radius: var(--too-r-lg); background: var(--too-surface); border: 1px solid var(--too-line); display: grid; gap: 4px; transition: border-color var(--too-t-short), transform var(--too-t-normal) var(--too-ease-standard); cursor: pointer; }
+  .memory-entry:hover { border-color: var(--too-line-strong); transform: translateX(2px); }
+  .memory-entry__head { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+  .memory-entry__title { font-size: 14px; font-weight: 500; }
+  .memory-entry__description { font-size: 12px; color: var(--too-text-3); }
+  .memory-hit { box-shadow: inset 3px 0 0 var(--too-too); }
+  .memory-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .memory-field { padding: 10px 12px; border-radius: var(--too-r-md); background: var(--too-surface-inset); }
+  .memory-field span { display: block; font-size: 11px; color: var(--too-text-3); }
+  .memory-field b { font-size: 13.5px; font-weight: 500; }
+  .memory-window { width: 980px; height: 640px; }
+  .memory-window__body { display: flex; flex: 1; min-height: 0; }
+  .memory-window__list { width: 400px; border-right: 1px solid var(--too-line); padding: 16px; display: grid; gap: 8px; align-content: start; }
+  .memory-window__detail { flex: 1; padding: 24px 28px; display: grid; gap: 16px; align-content: start; }
+  .memory-dialog { position: absolute; inset: auto 14px 90px; padding: 18px; border-radius: var(--too-r-xl); z-index: 3; animation: too-appearance var(--too-t-moderate) var(--too-ease-spring) both; }
+  .memory-toast { position: absolute; left: 14px; right: 14px; bottom: 96px; z-index: 3; background: var(--too-text); color: var(--too-background); }
 </style>
 </head>
 <body>
-<header data-too-pasek></header>
+<header data-too-bar></header>
 <section class="too-mockup-header">
   <p class="too-eyebrow">04 · moduł pamięci</p>
   <h1>Pamięć — <span class="too-aurora-text">pod Twoją kontrolą</span></h1>
@@ -47,15 +47,15 @@
         <div class="too-phone__status"><span class="too-num">9:41</span><span class="too-phone__island"></span><span>5G · 82 %</span></div>
         <div class="too-screen-head"><h2>Pamięć</h2><div class="too-screen-head__end"><button class="too-btn too-btn--quiet too-btn--icon" type="button" aria-label="Dodaj wpis"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-plus"/></svg></button></div></div>
         <div class="too-screen-content">
-          <div class="pm-search"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-search"/></svg><b>terminy w sądzie</b><span style="margin-left:auto;font-size:12px">3 trafienia</span></div>
+          <div class="memory-search"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-search"/></svg><b>terminy w sądzie</b><span style="margin-left:auto;font-size:12px">3 trafienia</span></div>
           <div class="too-tabs" role="group" aria-label="Rodzaj pamięci"><button type="button" aria-pressed="true">Krótko</button><button type="button" aria-pressed="false">Długo</button><button type="button" aria-pressed="false">Procesy</button></div>
           <div class="too-sequence" style="display:grid;gap:8px">
-            <div class="pm-entry pm-hit"><div class="pm-entry__head"><span class="pm-entry__title">Termin K-2026/114 na wtorek</span><span class="too-badge too-badge--accent too-badge--without-dots">Krótko</span></div><span class="pm-entry__description">Rozmowa 12.10 · wygasa za 6 dni</span></div>
-            <div class="pm-entry"><div class="pm-entry__head"><span class="pm-entry__title">Raporty kosztów w złotych</span><span class="too-badge too-badge--accent too-badge--without-dots">Krótko</span></div><span class="pm-entry__description">Rozmowa 11.10 · wygasa za 3 dni</span></div>
-            <div class="pm-entry"><div class="pm-entry__head"><span class="pm-entry__title">Okno serwisowe czw. 22:00</span><span class="too-badge too-badge--accent too-badge--without-dots">Krótko</span></div><span class="pm-entry__description">SMS 13.10 · wygasa jutro</span></div>
-            <div class="pm-entry pm-hit"><div class="pm-entry__head"><span class="pm-entry__title">Rozprawy: przypomnienie dzień wcześniej</span><span class="too-badge too-badge--too too-badge--without-dots">Długo</span></div><span class="pm-entry__description">Rozmowa 28.09 · 12 mies.</span></div>
-            <div class="pm-entry"><div class="pm-entry__head"><span class="pm-entry__title">Odpowiedzi głosowe do 2 zdań</span><span class="too-badge too-badge--too too-badge--without-dots">Długo</span></div><span class="pm-entry__description">Rozmowa 02.10 · bez wygaśnięcia</span></div>
-            <div class="pm-entry pm-hit"><div class="pm-entry__head"><span class="pm-entry__title">Odpowiedź na pismo</span><span class="too-badge too-badge--decision too-badge--without-dots">Proces</span></div><span class="pm-entry__description">Projekt → zatwierdzenie → wysyłka</span></div>
+            <div class="memory-entry memory-hit"><div class="memory-entry__head"><span class="memory-entry__title">Termin K-2026/114 na wtorek</span><span class="too-badge too-badge--accent too-badge--without-dots">Krótko</span></div><span class="memory-entry__description">Rozmowa 12.10 · wygasa za 6 dni</span></div>
+            <div class="memory-entry"><div class="memory-entry__head"><span class="memory-entry__title">Raporty kosztów w złotych</span><span class="too-badge too-badge--accent too-badge--without-dots">Krótko</span></div><span class="memory-entry__description">Rozmowa 11.10 · wygasa za 3 dni</span></div>
+            <div class="memory-entry"><div class="memory-entry__head"><span class="memory-entry__title">Okno serwisowe czw. 22:00</span><span class="too-badge too-badge--accent too-badge--without-dots">Krótko</span></div><span class="memory-entry__description">SMS 13.10 · wygasa jutro</span></div>
+            <div class="memory-entry memory-hit"><div class="memory-entry__head"><span class="memory-entry__title">Rozprawy: przypomnienie dzień wcześniej</span><span class="too-badge too-badge--too too-badge--without-dots">Długo</span></div><span class="memory-entry__description">Rozmowa 28.09 · 12 mies.</span></div>
+            <div class="memory-entry"><div class="memory-entry__head"><span class="memory-entry__title">Odpowiedzi głosowe do 2 zdań</span><span class="too-badge too-badge--too too-badge--without-dots">Długo</span></div><span class="memory-entry__description">Rozmowa 02.10 · bez wygaśnięcia</span></div>
+            <div class="memory-entry memory-hit"><div class="memory-entry__head"><span class="memory-entry__title">Odpowiedź na pismo</span><span class="too-badge too-badge--decision too-badge--without-dots">Proces</span></div><span class="memory-entry__description">Projekt → zatwierdzenie → wysyłka</span></div>
           </div>
         </div>
         <nav class="too-navigation-bottom" aria-label="Główna"><a href="too-01-conversation-phone.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-conversation"/></svg>Rozmowa</a><a href="too-05-context.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-context"/></svg>Kontekst</a><a href="too-07-decisions-agents.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-decision"/></svg>Decyzje</a><a href="#" aria-current="page"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-more"/></svg>Więcej</a></nav>
@@ -67,12 +67,12 @@
         <div class="too-phone__status"><span class="too-num">9:41</span><span class="too-phone__island"></span><span>5G · 82 %</span></div>
         <div class="too-screen-head"><button class="too-btn too-btn--quiet too-btn--icon too-btn--small" type="button" aria-label="Wstecz" style="transform:rotate(180deg)"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-arrow"/></svg></button><h2>Wpis</h2></div>
         <div class="too-screen-content">
-          <div class="too-field"><label for="pm-t">Treść wpisu</label><textarea id="pm-t" style="height:96px;padding:12px 14px;resize:none">Termin rozprawy w sprawie K-2026/114 (spółka Alfa Bud) przeniesiony na wtorek, godz. 10:30.</textarea></div>
-          <div class="pm-fields"><div class="pm-field"><span>Źródło</span><b>Rozmowa 12.10, 09:14</b></div><div class="pm-field"><span>Rodzaj</span><b>Krótko</b></div><div class="pm-field"><span>Wygasa</span><b>20.10.2026</b></div><div class="pm-field"><span>Użyto</span><b>3 razy</b></div></div>
+          <div class="too-field"><label for="memory-t">Treść wpisu</label><textarea id="memory-t" style="height:96px;padding:12px 14px;resize:none">Termin rozprawy w sprawie K-2026/114 (spółka Alfa Bud) przeniesiony na wtorek, godz. 10:30.</textarea></div>
+          <div class="memory-fields"><div class="memory-field"><span>Źródło</span><b>Rozmowa 12.10, 09:14</b></div><div class="memory-field"><span>Rodzaj</span><b>Krótko</b></div><div class="memory-field"><span>Wygasa</span><b>20.10.2026</b></div><div class="memory-field"><span>Użyto</span><b>3 razy</b></div></div>
           <div><div class="too-eyebrow" style="margin-bottom:8px">Zachowaj</div><div class="too-segment" role="group" aria-label="Retencja" style="display:flex"><button type="button" aria-pressed="true" style="flex:1">7 dni</button><button type="button" aria-pressed="false" style="flex:1">30 dni</button><button type="button" aria-pressed="false" style="flex:1">Rok</button><button type="button" aria-pressed="false" style="flex:1">Zawsze</button></div></div>
           <div style="display:flex;gap:8px;margin-top:4px"><button class="too-btn too-btn--main" type="button" style="flex:1">Zapisz poprawkę</button><button class="too-btn too-btn--remove" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-trash"/></svg>Usuń</button></div>
         </div>
-        <div class="pm-dialog too-glass" role="alertdialog" aria-labelledby="pm-d"><h3 id="pm-d" style="font-size:17px">Usunąć wpis?</h3><p style="font-size:13px;color:var(--too-tekst-2);margin:4px 0 14px">Wpis zniknie z pamięci. Można cofnąć przez 30 s.</p><div style="display:flex;gap:8px"><button class="too-btn too-btn--remove" type="button" style="flex:1;background:var(--too-blad);color:#FFFFFF;border-color:transparent">Usuń</button><button class="too-btn too-btn--wtorny" type="button" style="flex:1">Anuluj</button></div></div>
+        <div class="memory-dialog too-glass" role="alertdialog" aria-labelledby="memory-d"><h3 id="memory-d" style="font-size:17px">Usunąć wpis?</h3><p style="font-size:13px;color:var(--too-text-2);margin:4px 0 14px">Wpis zniknie z pamięci. Można cofnąć przez 30 s.</p><div style="display:flex;gap:8px"><button class="too-btn too-btn--remove" type="button" style="flex:1;background:var(--too-error);color:#FFFFFF;border-color:transparent">Usuń</button><button class="too-btn too-btn--secondary" type="button" style="flex:1">Anuluj</button></div></div>
         <nav class="too-navigation-bottom" aria-label="Główna"><a href="too-01-conversation-phone.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-conversation"/></svg>Rozmowa</a><a href="too-05-context.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-context"/></svg>Kontekst</a><a href="too-07-decisions-agents.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-decision"/></svg>Decyzje</a><a href="#" aria-current="page"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-more"/></svg>Więcej</a></nav>
       </div></div>
       <p class="too-scene__description"><b>B · Poprawianie i usuwanie</b>Edycja treści, retencja per wpis, usunięcie z potwierdzeniem w szklanym oknie.</p>
@@ -82,37 +82,37 @@
         <div class="too-phone__status"><span class="too-num">9:41</span><span class="too-phone__island"></span><span>5G · 82 %</span></div>
         <div class="too-screen-head"><h2>Pamięć</h2></div>
         <div class="too-screen-content">
-          <div class="pm-search"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-search"/></svg><b>faktura VAT luty</b></div>
-          <div style="text-align:center;padding:18px 10px"><svg class="too-i" aria-hidden="true" style="width:40px;height:40px;color:var(--too-tekst-3)"><use href="too-icons.svg#i-search"/></svg><h3 style="font-size:17px;margin-top:8px">Brak trafień</h3><p style="font-size:13px;color:var(--too-tekst-2)">Spróbuj innego słowa lub zapytaj asystenta.</p></div>
+          <div class="memory-search"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-search"/></svg><b>faktura VAT luty</b></div>
+          <div style="text-align:center;padding:18px 10px"><svg class="too-i" aria-hidden="true" style="width:40px;height:40px;color:var(--too-text-3)"><use href="too-icons.svg#i-search"/></svg><h3 style="font-size:17px;margin-top:8px">Brak trafień</h3><p style="font-size:13px;color:var(--too-text-2)">Spróbuj innego słowa lub zapytaj asystenta.</p></div>
           <div class="too-card" style="padding:6px 14px">
             <div class="too-row-settings"><div class="too-row-settings__text"><div class="too-list__title">Krótkoterminowa</div><div class="too-list__description">Wygasa automatycznie</div></div><b class="too-num" style="font-size:13px">30 dni</b></div>
             <div class="too-row-settings"><div class="too-row-settings__text"><div class="too-list__title">Długoterminowa</div><div class="too-list__description">Do ręcznego usunięcia</div></div><b class="too-num" style="font-size:13px">12 mies.</b></div>
             <div class="too-row-settings"><div class="too-row-settings__text"><div class="too-list__title">Procesy</div><div class="too-list__description">Przeglądane co kwartał</div></div><b style="font-size:13px">Zawsze</b></div>
           </div>
-          <div class="too-message too-message--warning"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-warning"/></svg><div style="flex:1"><div class="too-message__title">Pamięć pełna w 82 %</div><div class="too-message__description">Usuń stare wpisy lub skróć retencję.</div><div class="too-progress" style="--too-postep:82%;margin-top:10px"><span></span></div></div></div>
+          <div class="too-message too-message--warning"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-warning"/></svg><div style="flex:1"><div class="too-message__title">Pamięć pełna w 82 %</div><div class="too-message__description">Usuń stare wpisy lub skróć retencję.</div><div class="too-progress" style="--too-progress:82%;margin-top:10px"><span></span></div></div></div>
         </div>
-        <div class="too-toast pm-toast" role="status"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-trash"/></svg><span style="flex:1;font-size:13.5px">Wpis usunięty</span><button class="too-btn too-btn--small" type="button" style="background:transparent;color:var(--too-tlo);font-weight:600">Cofnij · 28 s</button></div>
+        <div class="too-toast memory-toast" role="status"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-trash"/></svg><span style="flex:1;font-size:13.5px">Wpis usunięty</span><button class="too-btn too-btn--small" type="button" style="background:transparent;color:var(--too-background);font-weight:600">Cofnij · 28 s</button></div>
         <nav class="too-navigation-bottom" aria-label="Główna"><a href="too-01-conversation-phone.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-conversation"/></svg>Rozmowa</a><a href="too-05-context.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-context"/></svg>Kontekst</a><a href="too-07-decisions-agents.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-decision"/></svg>Decyzje</a><a href="#" aria-current="page"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-more"/></svg>Więcej</a></nav>
       </div></div>
       <p class="too-scene__description"><b>C · Pusty wynik, retencja, cofnięcie</b>Brak trafień, reguły retencji, ostrzeżenie o zapełnieniu i toast „Cofnij” z odliczaniem.</p>
     </div>
     <div>
-      <div class="too-window pm-window">
-        <div class="too-window__bar"><img src="logo/too-symbol.svg" width="20" height="20" alt="">Danaco Too · Pamięć<div class="too-window__controls"><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-minus"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-zamknij"/></svg></span></div></div>
-        <div class="pm-window__body">
-          <div class="pm-window__list">
-            <div class="pm-search"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-search"/></svg>Szukaj po znaczeniu…<span class="too-kbd" style="margin-left:auto">Ctrl K</span></div>
+      <div class="too-window memory-window">
+        <div class="too-window__bar"><img src="logo/too-symbol.svg" width="20" height="20" alt="">Danaco Too · Pamięć<div class="too-window__controls"><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-minus"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-close"/></svg></span></div></div>
+        <div class="memory-window__body">
+          <div class="memory-window__list">
+            <div class="memory-search"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-search"/></svg>Szukaj po znaczeniu…<span class="too-kbd" style="margin-left:auto">Ctrl K</span></div>
             <div class="too-tabs" role="group" aria-label="Rodzaj"><button type="button" aria-pressed="false">Krótko</button><button type="button" aria-pressed="true">Długo</button><button type="button" aria-pressed="false">Procesy</button></div>
-            <div class="pm-entry" style="border-color:var(--too-akcent);background:var(--too-akcent-tlo)"><div class="pm-entry__head"><span class="pm-entry__title">danaco-kvm-gra2: aplikacje; danaco-nexus: obliczenia</span></div><span class="pm-entry__description">Kontekst · bez wygaśnięcia</span></div>
-            <div class="pm-entry"><div class="pm-entry__head"><span class="pm-entry__title">Odpowiedzi głosowe do 2 zdań</span></div><span class="pm-entry__description">Rozmowa 02.10 · bez wygaśnięcia</span></div>
-            <div class="pm-entry"><div class="pm-entry__head"><span class="pm-entry__title">Rozprawy: przypomnienie dzień wcześniej</span></div><span class="pm-entry__description">Rozmowa 28.09 · 12 mies.</span></div>
+            <div class="memory-entry" style="border-color:var(--too-accent);background:var(--too-accent-background)"><div class="memory-entry__head"><span class="memory-entry__title">danaco-kvm-gra2: aplikacje; danaco-nexus: obliczenia</span></div><span class="memory-entry__description">Kontekst · bez wygaśnięcia</span></div>
+            <div class="memory-entry"><div class="memory-entry__head"><span class="memory-entry__title">Odpowiedzi głosowe do 2 zdań</span></div><span class="memory-entry__description">Rozmowa 02.10 · bez wygaśnięcia</span></div>
+            <div class="memory-entry"><div class="memory-entry__head"><span class="memory-entry__title">Rozprawy: przypomnienie dzień wcześniej</span></div><span class="memory-entry__description">Rozmowa 28.09 · 12 mies.</span></div>
           </div>
-          <div class="pm-window__detail">
-            <div style="display:flex;align-items:center;gap:10px"><span class="too-badge too-badge--too too-badge--without-dots">Długo</span><span style="font-size:12.5px;color:var(--too-tekst-3)">Użyto 41 razy · ostatnio dziś 09:38</span></div>
+          <div class="memory-window__detail">
+            <div style="display:flex;align-items:center;gap:10px"><span class="too-badge too-badge--too too-badge--without-dots">Długo</span><span style="font-size:12.5px;color:var(--too-text-3)">Użyto 41 razy · ostatnio dziś 09:38</span></div>
             <h2 style="font-size:24px">danaco-kvm-gra2: aplikacje; danaco-nexus: obliczenia</h2>
             <p style="color:var(--too-text-2)">Too kieruje zadania obliczeniowe (render, transkrypcja, modele) na danaco-nexus, a usługi aplikacji uruchamia i sprawdza na danaco-kvm-gra2.</p>
-            <div class="pm-fields" style="grid-template-columns:repeat(3,1fr)"><div class="pm-field"><span>Źródło</span><b>Kontekst systemu</b></div><div class="pm-field"><span>Utworzono</span><b>02.10.2026</b></div><div class="pm-field"><span>Wygasa</span><b>nigdy</b></div></div>
-            <div style="display:flex;gap:8px"><button class="too-btn too-btn--wtorny" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-edit"/></svg>Popraw</button><button class="too-btn too-btn--remove" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-trash"/></svg>Usuń</button></div>
+            <div class="memory-fields" style="grid-template-columns:repeat(3,1fr)"><div class="memory-field"><span>Źródło</span><b>Kontekst systemu</b></div><div class="memory-field"><span>Utworzono</span><b>02.10.2026</b></div><div class="memory-field"><span>Wygasa</span><b>nigdy</b></div></div>
+            <div style="display:flex;gap:8px"><button class="too-btn too-btn--secondary" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-edit"/></svg>Popraw</button><button class="too-btn too-btn--remove" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-trash"/></svg>Usuń</button></div>
           </div>
         </div>
       </div>

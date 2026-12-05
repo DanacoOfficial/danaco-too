@@ -44,7 +44,7 @@ export function openPanel(windowId?: number): Promise<void> {
  */
 export async function activeTab(windowId?: number): Promise<chrome.tabs.Tab | undefined> {
   if (E2E) {
-    const target = (await chrome.storage.session.get('e2eKartaDocelowa'))['e2eKartaDocelowa'];
+    const target = (await chrome.storage.session.get('e2eTargetTab'))['e2eTargetTab'];
     if (typeof target === 'number') return chrome.tabs.get(target);
   }
   const [tab] = await chrome.tabs.query(windowId === undefined ? { active: true, lastFocusedWindow: true } : { active: true, windowId: windowId });

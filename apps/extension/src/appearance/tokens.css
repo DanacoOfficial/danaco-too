@@ -1,8 +1,5 @@
-/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
-/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
-/* https://github.com/DanacoOfficial | support@danaco-group.pl */
 /* PLIK PODMIENIALNY — generuje scripts/sync-tokens.mjs, nie edytuj ręcznie.
-   Źródło (drzewo robocze): packages/typescript/design-tokens/dist/too.css; skrót 9fa767613777f8e4.
+   Źródło (drzewo robocze): packages/typescript/design-tokens/dist/too.css; skrót 9e7a9a2c3f5ad98f.
    Kroje: inter.woff2, figtree.woff2, cascadia.woff2. Arkusz rozszerzenia czyta wyłącznie zmienne --too-*. */
 
 @font-face { font-family: Inter; src: url("fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
@@ -10,7 +7,7 @@
 @font-face { font-family: "Cascadia Code"; src: url("fonts/cascadia.woff2") format("woff2"); font-weight: 200 700; font-display: swap; }
 
 /* WYTWÓR GENERATORA — nie edytuj ręcznie (tools/generate-tokens.mjs). */
-/* Źródło: contracts/schemas/design-tokens.json, hash a7653ad656b93804. Prefiks --too-*, jasny :root, ciemny [data-theme=dark]. */
+/* Źródło: contracts/schemas/design-tokens.json, hash a8b34be089af6b59. Prefiks --too-*, jasny :root, ciemny [data-theme=dark]. */
 :root {
   --too-background: #F9FAFE;
   --too-surface: #FFFFFF;
@@ -30,7 +27,7 @@
   --too-too: #0A7468;
   --too-too-background: #D7FBF4;
   --too-decision: #FFBE45;
-  --too-on-decisions: #0D0F17;
+  --too-on-decision: #0D0F17;
   --too-decision-text: #8A5300;
   --too-ok: #037146;
   --too-ok-background: #E3FFEE;
@@ -39,8 +36,8 @@
   --too-error: #D02A56;
   --too-error-background: #FEF4F5;
   --too-focus: #754DF7;
-  --too-banka-user: #754DF7;
-  --too-on-banka-user: #FFFFFF;
+  --too-bubble-user: #754DF7;
+  --too-on-bubble-user: #FFFFFF;
   --too-sh-1: 0 1px 2px rgba(25,27,37,.06), 0 1px 1px rgba(25,27,37,.04);
   --too-sh-2: 0 4px 12px -2px rgba(25,27,37,.10), 0 1px 3px rgba(25,27,37,.06);
   --too-sh-3: 0 16px 40px -8px rgba(25,27,37,.18), 0 4px 12px -4px rgba(25,27,37,.08);
@@ -49,12 +46,12 @@
   --too-sh-glow: 0 0 24px -6px rgba(117,77,247,.35);
   --too-g-glow: radial-gradient(60% 50% at 15% 0%, #8A72FE24 0%, transparent 70%), radial-gradient(50% 45% at 95% 15%, #2EE6C81F 0%, transparent 70%), radial-gradient(60% 60% at 60% 110%, #3BA7FF1A 0%, transparent 70%);
   --too-font-ui: Inter, "Segoe UI", Roboto, system-ui, sans-serif;
-  --too-font-header: Figtree, Inter, system-ui, sans-serif;
+  --too-font-heading: Figtree, Inter, system-ui, sans-serif;
   --too-font-mono: "Cascadia Code", "JetBrains Mono", "Roboto Mono", ui-monospace, monospace;
   --too-fw-normal: 400;
-  --too-fw-average: 500;
+  --too-fw-medium: 500;
   --too-fw-semibold: 600;
-  --too-fw-thick: 700;
+  --too-fw-bold: 700;
   --too-fw-black: 800;
   --too-fs-label: 12px;
   --too-lh-label: 16px;
@@ -64,10 +61,10 @@
   --too-lh-small: 20px;
   --too-fw-text-small: 400;
   --too-ff-small: var(--too-font-ui);
-  --too-fs-database: 14px;
-  --too-lh-database: 24px;
-  --too-fw-text-database: 400;
-  --too-ff-database: var(--too-font-ui);
+  --too-fs-base: 14px;
+  --too-lh-base: 24px;
+  --too-fw-text-base: 400;
+  --too-ff-base: var(--too-font-ui);
   --too-fs-large: 16px;
   --too-lh-large: 26px;
   --too-fw-text-large: 500;
@@ -75,33 +72,33 @@
   --too-fs-title: 20px;
   --too-lh-title: 28px;
   --too-fw-text-title: 600;
-  --too-ff-title: var(--too-font-header);
+  --too-ff-title: var(--too-font-heading);
   --too-fs-screen: 28px;
   --too-lh-screen: 34px;
   --too-fw-text-screen: 700;
-  --too-ff-screen: var(--too-font-header);
-  --too-fs-wystawa: 56px;
-  --too-lh-wystawa: 48px;
-  --too-fw-text-wystawa: 700;
-  --too-ff-wystawa: var(--too-font-header);
+  --too-ff-screen: var(--too-font-heading);
+  --too-fs-display: 56px;
+  --too-lh-display: 48px;
+  --too-fw-text-display: 700;
+  --too-ff-display: var(--too-font-heading);
   --too-fs-mono: 13px;
   --too-lh-mono: 20px;
   --too-fw-text-mono: 400;
   --too-ff-mono: var(--too-font-mono);
-  --too-od-0: 0px;
-  --too-od-05: 2px;
-  --too-od-1: 4px;
-  --too-od-2: 8px;
-  --too-od-3: 12px;
-  --too-od-4: 16px;
-  --too-od-5: 20px;
-  --too-od-6: 24px;
-  --too-od-8: 32px;
-  --too-od-10: 40px;
-  --too-od-12: 48px;
-  --too-od-16: 64px;
+  --too-space-0: 0px;
+  --too-space-05: 2px;
+  --too-space-1: 4px;
+  --too-space-2: 8px;
+  --too-space-3: 12px;
+  --too-space-4: 16px;
+  --too-space-5: 20px;
+  --too-space-6: 24px;
+  --too-space-8: 32px;
+  --too-space-10: 40px;
+  --too-space-12: 48px;
+  --too-space-16: 64px;
   --too-size-touch-min: 48px;
-  --too-size-indicator-min: 32px;
+  --too-size-pointer-min: 32px;
   --too-size-bar-phone: 64px;
   --too-size-bar-monitor: 48px;
   --too-size-panel-extension: 380px;
@@ -115,30 +112,30 @@
   --too-r-xl: 20px;
   --too-r-xxl: 28px;
   --too-r-full: 9999px;
-  --too-t-immediately: 80ms;
+  --too-t-instant: 80ms;
   --too-t-short: 140ms;
-  --too-t-plain: 200ms;
-  --too-t-umiarkowany: 280ms;
+  --too-t-normal: 200ms;
+  --too-t-moderate: 280ms;
   --too-t-long: 420ms;
   --too-t-mark: 640ms;
   --too-t-breath: 2400ms;
   --too-ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --too-ease-input: cubic-bezier(0, 0, 0, 1);
-  --too-ease-output: cubic-bezier(0.3, 0, 1, 1);
+  --too-ease-enter: cubic-bezier(0, 0, 0, 1);
+  --too-ease-exit: cubic-bezier(0.3, 0, 1, 1);
   --too-ease-spring: cubic-bezier(0.2, 0, 0, 1.25);
-  --too-from-database: 0;
-  --too-from-pinned: 10;
-  --too-from-drawer: 20;
-  --too-from-overlay: 30;
+  --too-z-base: 0;
+  --too-z-sticky: 10;
+  --too-z-drawer: 20;
+  --too-z-overlay: 30;
   --too-z-modal: 40;
   --too-z-toast: 50;
-  --too-from-toolbox: 60;
-  --too-from-helper: 70;
+  --too-z-toolbox: 60;
+  --too-z-helper: 70;
   --too-blur-sm: 8px;
   --too-blur-md: 20px;
   --too-blur-lg: 48px;
-  --too-coverage-disabled: 0.4;
-  --too-coverage-waiting: 0.6;
+  --too-opacity-disabled: 0.4;
+  --too-opacity-pending: 0.6;
   --too-g-aurora: linear-gradient(120deg, #8A72FE 0%, #3BA7FF 55%, #2EE6C8 100%);
   --too-g-aurora-fill: linear-gradient(120deg, #754DF7 0%, #1F6FD1 100%);
   --too-g-nexus: linear-gradient(120deg, #FF8A5B 0%, #F2528F 38%, #7B5CFF 72%, #3BA7FF 100%);
@@ -163,7 +160,7 @@
   --too-too: #2EE6C8;
   --too-too-background: #2EE6C824;
   --too-decision: #FFBE45;
-  --too-on-decisions: #0D0F17;
+  --too-on-decision: #0D0F17;
   --too-decision-text: #FFD27A;
   --too-ok: #44C384;
   --too-ok-background: #002816;
@@ -172,8 +169,8 @@
   --too-error: #FE758B;
   --too-error-background: #430014;
   --too-focus: #2EE6C8;
-  --too-banka-user: #754DF7;
-  --too-on-banka-user: #FFFFFF;
+  --too-bubble-user: #754DF7;
+  --too-on-bubble-user: #FFFFFF;
   --too-sh-1: 0 1px 2px rgba(0,0,0,.30);
   --too-sh-2: 0 4px 12px -2px rgba(0,0,0,.40), 0 1px 3px rgba(0,0,0,.25);
   --too-sh-3: 0 16px 40px -8px rgba(0,0,0,.60), 0 4px 12px -4px rgba(0,0,0,.35);
@@ -185,11 +182,11 @@
 
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --too-t-immediately: 0ms;
+    --too-t-instant: 0ms;
     --too-t-short: 0ms;
-    --too-t-plain: 0ms;
+    --too-t-normal: 0ms;
+    --too-t-moderate: 0ms;
     --too-t-long: 0ms;
-    --too-t-umiarkowany: 0ms;
     --too-t-mark: 0ms;
     --too-t-breath: 0ms;
   }

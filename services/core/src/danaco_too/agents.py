@@ -105,36 +105,36 @@ class BackgroundAgentsAdapter:
         params: dict[str, Any] | None = None,
     ) -> dict[str, Any]:  # fmt: skip
         module = self._load()
-        accepted = set(inspect.signature(module.run).parameters)
+        accepted = set(inspect.signature(module.uruchom).parameters)
         additional = {k: v for k, v in (params or {}).items() if k in TEAM_PARAMS and v is not None}
         passed = {k: v for k, v in additional.items() if k in accepted}
         skipped = sorted(set(additional) - set(passed))
         data = await asyncio.to_thread(
-            self._call, module.run, session, agent_type, task, description, model, **passed
+            self._call, module.uruchom, session, agent_type, task, description, model, **passed
         )
         return agent_description(data, session, skipped)
 
     async def result(self, session: str, number: int) -> dict[str, Any]:
         module = self._load()
-        return agent_description(await asyncio.to_thread(self._call, module.result, session, number, 0), session)
+        return agent_description(await asyncio.to_thread(self._call, module.wynik, session, number, 0), session)
 
     async def message(self, session: str, number: int, text: str, sender: str = "Danaco Too") -> dict[str, Any]:
         module = self._load()
-        data = await asyncio.to_thread(self._call, module.message, session, number, text, sender)
+        data = await asyncio.to_thread(self._call, module.wiadomosc, session, number, text, sender)
         return agent_description(data, session)
 
     async def stop(self, session: str, number: int) -> dict[str, Any]:
         module = self._load()
-        return agent_description(await asyncio.to_thread(self._call, module.stop, session, number), session)
+        return agent_description(await asyncio.to_thread(self._call, module.zatrzymaj, session, number), session)
 
     async def list(self, session: str) -> list[dict[str, Any]]:
         module = self._load()
-        agents = await asyncio.to_thread(self._call, module.session_agents, session)
+        agents = await asyncio.to_thread(self._call, module.agenci_sesji, session)
         return [agent_description(a, session) for a in agents]
 
     async def active_count(self, session: str) -> int:
         module = self._load()
-        agents = await asyncio.to_thread(self._call, module.session_agents, session)
+        agents = await asyncio.to_thread(self._call, module.agenci_sesji, session)
         return sum(1 for a in agents if a.get("stan") in WORK_STATES)
 
 

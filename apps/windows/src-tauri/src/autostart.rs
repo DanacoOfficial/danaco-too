@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //! Autostart po zalogowaniu: wartość „Danaco Too” w `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` z poleceniem
-//! `"<ścieżka exe>" --ukryty` (start w zasobniku). Tylko bieżący użytkownik — jak instalator NSIS (`currentUser`);
+//! `"<ścieżka exe>" --hidden` (start w zasobniku). Tylko bieżący użytkownik — jak instalator NSIS (`currentUser`);
 //! plugin autostartu Tauri w trybie domyślnym pisze do HKLM, gdy proces ma token administratora.
 
 use auto_launch::{AutoLaunch, AutoLaunchBuilder, WindowsEnableMode};

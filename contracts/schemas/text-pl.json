@@ -1,5 +1,5 @@
 {
-  "jezyk": "pl",
+  "language": "pl",
   "source": "apps/web/src/text/pl.ts",
   "texts": {
     "app": {
@@ -23,7 +23,7 @@
       "yesterday": "wczoraj",
       "noData": "–",
       "newNotification": "Nowe powiadomienie",
-      "errorActions": "Nie udało się wykonać działania.",
+      "actionError": "Nie udało się wykonać działania.",
       "errorCode": "Kod błędu: {code}"
     },
     "navigation": {
@@ -35,7 +35,7 @@
       "messages": "Wiadomości",
       "memory": "Pamięć",
       "log": "Dziennik",
-      "historyItems": "Historia rozmów",
+      "history": "Historia rozmów",
       "apps": "Aplikacje",
       "settings": "Ustawienia",
       "more": "Więcej",
@@ -102,7 +102,7 @@
         "title": "Za dużo nieudanych prób.",
         "description": "Odczekaj 10 minut i spróbuj z nowym kodem."
       },
-      "codeOfError": {
+      "errorCode": {
         "title": "Kod jest błędny lub wygasł.",
         "description": "Poproś o nowy kod i wpisz go w ciągu 10 minut."
       },
@@ -139,7 +139,7 @@
       "pairingCode": "Kod parowania ma 10 znaków: litery i cyfry. Myślniki i spacje nie mają znaczenia.",
       "pairingCodeChars": "Kod parowania zawiera tylko litery A–Z i cyfry.",
       "count": "Wpisz liczbę całkowitą.",
-      "scope": "Wpisz liczbę od {min} do {max}.",
+      "range": "Wpisz liczbę od {min} do {max}.",
       "port": "Port to liczba od 1 do 65535.",
       "host": "Wpisz nazwę hosta albo adres IP, np. serwer.example.pl lub 192.168.1.10.",
       "accountName": "Nazwa konta może zawierać litery, cyfry, kropkę, myślnik, podkreślenie i znak @.",
@@ -252,7 +252,7 @@
     },
     "conversation": {
       "aria": "Rozmowa",
-      "fresh": "Nowa rozmowa",
+      "newConversation": "Nowa rozmowa",
       "titleDefault": "Rozmowa",
       "descriptionEmpty": "Napisz pierwszą wiadomość",
       "counter": [
@@ -291,7 +291,7 @@
       "waits": "Czeka",
       "decision": "Decyzja",
       "pending": "Decyzje do podjęcia: {n}",
-      "isOpen": "Otwórz",
+      "openAction": "Otwórz",
       "server": "Serwer",
       "connection": "Połączenie",
       "active": "Aktywne",
@@ -300,10 +300,10 @@
       "version": "Wersja",
       "conversations": "Rozmowy"
     },
-    "historyItems": {
+    "history": {
       "title": "Historia rozmów",
       "refreshAria": "Odśwież listę rozmów",
-      "fresh": "Nowa rozmowa",
+      "newConversation": "Nowa rozmowa",
       "empty": {
         "title": "Brak rozmów",
         "description": "Pierwsza rozmowa pojawi się tutaj."
@@ -374,8 +374,8 @@
       "header": "Co się dzieje",
       "serverRunningVersion": "Serwer działa (wersja {version}).",
       "serverRunning": "Serwer działa.",
-      "agentow0": "Żaden agent nie pracuje.",
-      "agentow1": "Pracuje jeden agent.",
+      "agents0": "Żaden agent nie pracuje.",
+      "agents1": "Pracuje jeden agent.",
       "agentsN": "Pracujący agenci: {n}.",
       "decisionsToMake": "Decyzje do podjęcia: {n}.",
       "tasksToApprove": "Zadania do zatwierdzenia: {n}.",
@@ -441,7 +441,7 @@
       ],
       "badgeLevel": "Poziom {n} · {description}",
       "blocked": "Polecenia zablokowane",
-      "fresh": "Nowa",
+      "newMessage": "Nowa",
       "withoutSubject": "(bez tematu)",
       "protectionTitle": "Polecenia w treści są ignorowane",
       "protectionDescription": "Wiadomość zawierająca polecenia zostaje oznaczona i niczego nie uruchamia.",
@@ -503,7 +503,7 @@
       "add": "Dodaj wpis",
       "searchAria": "Szukaj w pamięci",
       "searchHint": "Szukaj po znaczeniu…",
-      "hash": "Ctrl K",
+      "shortcut": "Ctrl K",
       "kindAria": "Rodzaj wpisu",
       "all": "Wszystkie",
       "kinds": {
@@ -531,7 +531,7 @@
         "trafienia",
         "trafień"
       ],
-      "doOverview": "Do przeglądu",
+      "toReview": "Do przeglądu",
       "match": "dopasowanie {n} %",
       "noHits": {
         "title": "Brak wyników",
@@ -574,8 +574,8 @@
       },
       "saveError": "Nie udało się zapisać wpisu.",
       "changesError": "Nie udało się zapisać zmian.",
-      "errorDeletion": "Nie udało się usunąć wpisu.",
-      "errorUndo": "Nie udało się cofnąć usunięcia."
+      "deletionError": "Nie udało się usunąć wpisu.",
+      "undoError": "Nie udało się cofnąć usunięcia."
     },
     "log": {
       "title": "Dziennik działań",
@@ -583,9 +583,9 @@
       "refreshAria": "Odśwież dziennik",
       "filterAria": "Filtr",
       "all": "Wszystkie",
-      "doUndo": "Do cofnięcia",
+      "toUndo": "Do cofnięcia",
       "errors": "Błędy",
-      "czynnosci": {
+      "actions": {
         "chat.message": "Wiadomość w rozmowie",
         "conversation.create": "Nowa rozmowa",
         "memory.write": "Zapis w pamięci",
@@ -618,14 +618,14 @@
       "error": "Błąd",
       "columns": {
         "time": "Czas",
-        "czynnosc": "Czynność",
+        "action": "Czynność",
         "source": "Źródło",
         "level": "Poziom",
         "state": "Stan"
       },
       "actors": {
         "system": "System",
-        "toDevice": "To urządzenie",
+        "thisDevice": "To urządzenie",
         "otherDevice": "Inne urządzenie",
         "assistant": "Asystent",
         "agent": "Agent w tle"
@@ -675,7 +675,7 @@
       "messages": "Poczta, ocena ważności i szkice odpowiedzi",
       "memory": "Wyszukiwanie, poprawianie i usuwanie wpisów",
       "log": "Działania asystenta z możliwością cofnięcia",
-      "historyItems": "Wcześniejsze rozmowy",
+      "history": "Wcześniejsze rozmowy",
       "accesses": "Hasła i klucze asystenta",
       "settings": "Wygląd, autonomia, urządzenia",
       "apps": "Wersje testowe do pobrania"
@@ -743,7 +743,7 @@
             "description": "Dla wybranych kontaktów; wymaga potwierdzenia biometrycznego na telefonie"
           }
         ],
-        "poziom3": "Poziomu 3 nie można włączyć w przeglądarce. Wymaga potwierdzenia biometrycznego na telefonie.",
+        "level3": "Poziomu 3 nie można włączyć w przeglądarce. Wymaga potwierdzenia biometrycznego na telefonie.",
         "wasSaved": "Poziom autonomii zapisany.",
         "saveError": "Nie udało się zapisać poziomu autonomii.",
         "loadError": {
@@ -753,14 +753,14 @@
       },
       "devices": {
         "title": "Urządzenia",
-        "toDevice": "To urządzenie",
+        "thisDevice": "To urządzenie",
         "name": "Nazwa",
         "access": "Dostęp",
         "levels": {
           "browser": "Podstawowy",
           "full": "Pełny"
         },
-        "levelsSmall": {
+        "levelsLowercase": {
           "browser": "dostęp podstawowy",
           "full": "dostęp pełny"
         },
@@ -773,7 +773,7 @@
         "revoked": "Odwołane",
         "active": "Aktywne",
         "recentlyActive": "Ostatnio aktywne: {time}",
-        "taBrowser": "Ta przeglądarka",
+        "thisBrowser": "Ta przeglądarka",
         "revocationDescription": "Dostęp urządzenia można odwołać na sparowanym telefonie lub komputerze.",
         "revocationDetails": "Na serwerze służy do tego polecenie `python -m danaco_too.admin revoke <id>`.",
         "loadError": {
@@ -833,7 +833,7 @@
         "revokeTitle": "Odwołać dostęp „{name}”?",
         "revokeDescription": "Asystent od razu przestanie go używać, a zapisana wartość zostanie trwale usunięta.",
         "revoked": "Odwołany",
-        "revokedData": "Odwołany {data}",
+        "revokedDate": "Odwołany {date}",
         "revokedCount": "Odwołane ({n})",
         "empty": {
           "title": "Brak aktywnych dostępów",
@@ -846,7 +846,7 @@
         "formAria": "Dodaj dostęp",
         "formTitle": "Nowy dostęp",
         "kindAria": "Rodzaj dostępu",
-        "outbox": "Skrzynka",
+        "mailbox": "Skrzynka",
         "otherMailbox": "Inna skrzynka",
         "mailboxName": "Nazwa skrzynki",
         "appPassword": "Hasło aplikacji",
@@ -863,10 +863,10 @@
         "privateKeyDescription": "Wklej klucz albo wybierz plik.",
         "keyFile": "Wybierz plik klucza",
         "server": "Serwer",
-        "passwordSudo": "Hasło sudo",
+        "sudoPassword": "Hasło sudo",
         "aliasSsh": "Alias SSH (opcjonalnie)",
         "sessionName": "Nazwa sesji",
-        "passwordUnlocking": "Hasło odblokowujące",
+        "unlockPassword": "Hasło odblokowujące",
         "fields": {
           "name": "nazwa",
           "password": "hasło",
@@ -893,7 +893,7 @@
           "description": "Najpierw odwołaj istniejący dostęp."
         },
         "saveError": "Nie udało się zapisać dostępu.",
-        "errorRevocations": "Nie udało się odwołać dostępu.",
+        "revocationError": "Nie udało się odwołać dostępu.",
         "loadError": {
           "title": "Nie udało się wczytać dostępów.",
           "description": "Spróbuj ponownie za chwilę."
@@ -907,7 +907,7 @@
         "listens": "Too słucha…",
         "thinks": "Too myśli…",
         "speaks": "Too mówi…",
-        "mow": "Mów",
+        "speak": "Mów",
         "utteranceEnd": "Koniec wypowiedzi",
         "interrupt": "Przerwij",
         "closeAction": "Zamknij",
@@ -924,7 +924,7 @@
         "noPairing": "Telefon nie jest sparowany. Otwórz Too i sparuj urządzenie.",
         "speechDisabled": "Rozpoznawanie mowy jest wyłączone na serwerze. Napisz wiadomość.",
         "notHeard": "Nie rozpoznano wypowiedzi. Spróbuj jeszcze raz.",
-        "errorConnections": "Brak połączenia z serwerem. Spróbuj ponownie za chwilę.",
+        "connectionError": "Brak połączenia z serwerem. Spróbuj ponownie za chwilę.",
         "noAnswer": "Asystent nie odpowiedział na czas.",
         "microphoneError": "Nie udało się uruchomić mikrofonu.",
         "continuousConversation": "Rozmowa ciągła"
@@ -957,10 +957,10 @@
           "consent": "Wyświetlanie nad innymi aplikacjami",
           "consentDescription": "Panel wymaga osobnej zgody systemu. Na następnym ekranie włącz „Wyświetlanie nad innymi aplikacjami” dla Danaco Too.",
           "enable": "Pokaż uchwyt",
-          "page": "Strona ekranu",
+          "side": "Strona ekranu",
           "left": "Lewa",
           "right": "Prawa",
-          "pageLocation": "Położenie uchwytu",
+          "location": "Położenie uchwytu",
           "visibility": "Widoczność uchwytu",
           "percent": "{n} %"
         },
@@ -990,7 +990,7 @@
       "wizard": {
         "title": "Too jako asystent",
         "intro": "Kilka ustawień, dzięki którym Too działa jak asystent systemowy. Każde można zmienić później w sekcji „Asystent telefonu”.",
-        "step": "Krok {n} z {razem}",
+        "step": "Krok {n} z {total}",
         "next": "Dalej",
         "skip": "Pomiń",
         "ready": "Gotowe"
@@ -1000,11 +1000,11 @@
         "conversation": "Rozmowa głosowa",
         "latest": "Ostatnie wiadomości",
         "missing": "Brak wiadomości w bieżącej rozmowie.",
-        "isOpen": "Otwórz Too",
+        "openAction": "Otwórz Too",
         "collapse": "Zwiń panel"
       },
       "notification": {
-        "mow": "Mów",
+        "speak": "Mów",
         "answer": "Odpowiedz",
         "answerHint": "Odpowiedź do Too…",
         "sent": "Wysłano: {text}",
@@ -1021,7 +1021,7 @@
     "deviceFeatures": {
       "voice": {
         "button": "Rozmowa głosowa",
-        "shortcutButton": "Rozmowa głosowa ({hash})",
+        "shortcutButton": "Rozmowa głosowa ({shortcut})",
         "finish": "Zakończ wypowiedź",
         "interrupt": "Przerwij odczyt",
         "listening": "Słucham…",
@@ -1087,9 +1087,9 @@
       "toolbox": {
         "name": "Przybornik krawędzi",
         "handle": "Wysuń przybornik Danaco Too",
-        "mow": "Mów",
+        "speak": "Mów",
         "helper": "Pomocnik",
-        "appWindow": "Okno",
+        "window": "Okno",
         "settings": "Ustawienia przybornika",
         "hide": "Schowaj przybornik",
         "closeAction": "Wyłącz przybornik",
@@ -1097,15 +1097,15 @@
         "edges": {
           "left": "Lewa",
           "right": "Prawa",
-          "topValue": "Górna",
+          "top": "Górna",
           "bottom": "Dolna"
         },
         "monitor": "Monitor",
         "monitorNumber": "Monitor {n}",
-        "monitorMain": "Monitor {n} (główny)",
+        "mainMonitor": "Monitor {n} (główny)",
         "reserve": "Rezerwuj miejsce przy krawędzi",
         "reserveDescription": "Okna programów nie zasłaniają wysuniętego przybornika.",
-        "hash": "Wysuń przybornik"
+        "shortcut": "Wysuń przybornik"
       },
       "hello": {
         "creation": "Danaco Too: potwierdź utworzenie klucza zabezpieczeń tego komputera.",
@@ -1114,7 +1114,7 @@
         "unavailable": "Windows Hello nie jest skonfigurowane na tym komputerze, dlatego operację na kluczu trzeba potwierdzić w tym oknie.\n\n{reason}\n\nKontynuować?",
         "confirmation": "Danaco Too: potwierdź to działanie na tym komputerze.",
         "accessConfirmation": "Danaco Too: potwierdź zapis nowego dostępu (hasła lub klucza) dla asystenta.",
-        "changeCore": "Danaco Too: potwierdź zmianę adresu serwera, z którym łączy się ten komputer.",
+        "coreChange": "Danaco Too: potwierdź zmianę adresu serwera, z którym łączy się ten komputer.",
         "refusal": "Operacja na kluczu zabezpieczeń nie została potwierdzona.",
         "refusalDescription": "Spróbuj ponownie i potwierdź operację w oknie Windows Hello albo w oknie potwierdzenia.",
         "methodHello": "Windows Hello",
@@ -1125,7 +1125,7 @@
         "autostart": "Uruchamiaj Danaco Too po zalogowaniu do Windows",
         "autostartDescription": "Aplikacja startuje w zasobniku, bez otwierania okna. Ustawienie można zmienić w menu zasobnika.",
         "toolbox": "Pokaż przybornik przy krawędzi ekranu",
-        "toolboxDescription": "Wąski uchwyt przy krawędzi wysuwa przybornik po najechaniu kursorem albo skrótem {hash}."
+        "toolboxDescription": "Wąski uchwyt przy krawędzi wysuwa przybornik po najechaniu kursorem albo skrótem {shortcut}."
       }
     }
   }

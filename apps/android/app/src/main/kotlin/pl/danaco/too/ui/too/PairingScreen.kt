@@ -109,7 +109,7 @@ fun PairingScreen(session: TooSession, notice: String?) {
         Text(
             "Zaloguj telefon do rdzenia kodem jednorazowym. Kod (10 znaków, ważny 10 minut) wystawia Danaco Official " +
                 "na serwerze albo z zaufanego urządzenia.",
-            color = c.tekst2,
+            color = c.text2,
             style = MaterialTheme.typography.bodyLarge,
         )
         if (notice != null) ErrorBox("Wymagane ponowne parowanie", notice)
@@ -130,7 +130,7 @@ fun PairingScreen(session: TooSession, notice: String?) {
             singleLine = true,
             isError = "name" in errors,
             supportingText = { FieldCaption(errors["name"], "Pod tą nazwą telefon pojawi się na liście urządzeń.") },
-            modifier = Modifier.fillMaxWidth().focusRequester(focus.getValue("name")).fieldError(errors["name"]).testTag("field_names"),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus.getValue("name")).fieldError(errors["name"]).testTag("field_name"),
         )
         OutlinedTextField(
             value = url,
@@ -161,7 +161,7 @@ fun PairingScreen(session: TooSession, notice: String?) {
         Text(
             "Klucz urządzenia (Ed25519) powstaje na telefonie i nie opuszcza go; rdzeń zna tylko klucz publiczny. " +
                 "Każde żądanie jest podpisane.",
-            color = c.tekst3,
+            color = c.text3,
             style = MaterialTheme.typography.bodySmall,
         )
     }

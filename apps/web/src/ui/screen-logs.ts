@@ -5,10 +5,10 @@
 import type { AuditEntry } from '@danaco-too/contract';
 import { TEXT } from '../text/pl.ts';
 import { relativeTime, shortDate, esc, icon, badge, emptyState, skeletonState } from './html.ts';
-import { errorMessageFrom, titleZError } from './text-html.ts';
+import { errorMessageFrom, titleFromError } from './text-html.ts';
 import type { App } from './types.ts';
 
-type Filter = 'wszystko' | 'undo' | 'errors';
+type Filter = 'all' | 'undo' | 'errors';
 
 const T = TEXT.log;
 const ICONS: Record<string, string> = {
@@ -19,7 +19,7 @@ const ICONS: Record<string, string> = {
 };
 
 export function activityDescription(action: string): { description: string; icon: string } {
-  const description = (T.czynnosci as Record<string, string>)[action];
+  const description = (T.actions as Record<string, string>)[action];
   return description ? { description, icon: ICONS[action] ?? 'log' } : { description: action, icon: 'log' };
 }
 
@@ -46,22 +46,22 @@ export function logCsv(entries: AuditEntry[]): string {
     if (/^[=+\-@\t\r]/.test(s) || /^["']?[=+\-@]/.test(s)) s = `'${s}`;
     return `"${s.replace(/"/g, '""')}"`;
   };
-  return ['id,czas,aktor,czynnosc,poziom,wynik', ...entries.map((w) => [w.id, w.ts, w.actor, w.action, w.level, w.result].map(cell).join(','))].join('\n');
+  return ['id,time,actor,action,level,result', ...entries.map((w) => [w.id, w.ts, w.actor, w.action, w.level, w.result].map(cell).join(','))].join('\n');
 }
 
-function akcjaUndo(w: AuditEntry): string {
-  if (w.undoable) return `<button class="app-action" type="button" data-cofnij="${w.id}">${esc(T.undo)}</button>`;
-  return `<span class="app-action app-action--missing">${esc(T.withoutUndo)}</span>`;
+function undoAction(w: AuditEntry): string {
+  if (w.undoable) return `<button class="app-action" type="button" data-undo="${w.id}">${esc(T.undo)}</button>`;
+  return `<span class="app-action app-action--none">${esc(T.withoutUndo)}</span>`;
 }
 
 /** Kto wykonał działanie, w języku użytkownika: to urządzenie, inne urządzenie, system, asystent, agent. */
-export function nazwaAktora(aktor: string, currentDevice?: string): string {
+export function actorName(actor: string, currentDevice?: string): string {
   const A = T.actors;
-  if (aktor === 'system') return A.system;
-  if (aktor.startsWith('device:')) return aktor.slice(7) === currentDevice ? A.toDevice : A.otherDevice;
-  if (aktor.startsWith('agent')) return A.agent;
-  if (aktor === 'model' || aktor === 'assistant' || aktor === 'too') return A.assistant;
-  return aktor;
+  if (actor === 'system') return A.system;
+  if (actor.startsWith('device:')) return actor.slice(7) === currentDevice ? A.thisDevice : A.otherDevice;
+  if (actor.startsWith('agent')) return A.agent;
+  if (actor === 'model' || actor === 'assistant' || actor === 'too') return A.assistant;
+  return actor;
 }
 
 /** Zapis techniczny wpisu (czynność, wykonawca, wynik) — w dymku podpowiedzi wiersza. */
@@ -69,42 +69,42 @@ function technicalRecord(w: AuditEntry): string {
   return `${w.action} · ${w.actor} · ${w.result}`;
 }
 
-function pozycjaOsi(w: AuditEntry, device?: string): string {
+function axisPosition(w: AuditEntry, device?: string): string {
   const n = activityDescription(w.action);
-  return `<div class="too-os-time__item" data-wpis="${w.id}" data-czynnosc="${esc(w.action)}" title="${esc(technicalRecord(w))}"><span class="too-os-time__time">${esc(relativeTime(w.ts))}</span>
-    <span class="too-os-time__dot ${isError(w) ? 'too-timeline__dot--error' : 'too-timeline__dot--ok'}">${icon(n.icon, true)}</span>
-    <div><div class="app-log__title">${esc(n.description)}${akcjaUndo(w)}</div><div class="too-list__description too-log">${esc(nazwaAktora(w.actor, device))} · ${esc(isError(w) ? T.error : T.ready)}</div></div></div>`;
+  return `<div class="too-timeline__item" data-entry="${w.id}" data-audit-action="${esc(w.action)}" title="${esc(technicalRecord(w))}"><span class="too-timeline__time">${esc(relativeTime(w.ts))}</span>
+    <span class="too-timeline__dot ${isError(w) ? 'too-timeline__dot--error' : 'too-timeline__dot--ok'}">${icon(n.icon, true)}</span>
+    <div><div class="app-log__title">${esc(n.description)}${undoAction(w)}</div><div class="too-list__description too-log">${esc(actorName(w.actor, device))} · ${esc(isError(w) ? T.error : T.ready)}</div></div></div>`;
 }
 
-function wierszTabeli(w: AuditEntry, device?: string): string {
+function tableRow(w: AuditEntry, device?: string): string {
   const n = activityDescription(w.action);
-  return `<tr data-wpis="${w.id}" data-czynnosc="${esc(w.action)}" title="${esc(technicalRecord(w))}"><td class="too-mono">${esc(shortDate(w.ts))}</td><td>${esc(n.description)}</td><td class="too-log">${esc(nazwaAktora(w.actor, device))}</td><td>${esc(levelName(w.level))}</td>
-    <td>${isError(w) ? badge('error', T.error) : badge('ok', T.ready)}</td><td>${akcjaUndo(w)}</td></tr>`;
+  return `<tr data-entry="${w.id}" data-audit-action="${esc(w.action)}" title="${esc(technicalRecord(w))}"><td class="too-mono">${esc(shortDate(w.ts))}</td><td>${esc(n.description)}</td><td class="too-log">${esc(actorName(w.actor, device))}</td><td>${esc(levelName(w.level))}</td>
+    <td>${isError(w) ? badge('error', T.error) : badge('ok', T.ready)}</td><td>${undoAction(w)}</td></tr>`;
 }
 
 export function mountLog(app: App, root: HTMLElement): () => void {
   root.innerHTML = `
-    <div class="too-appScreen-head"><h2>${esc(T.title)}</h2><div class="too-appScreen-head__end">
-      <button class="too-btn too-btn--wtorny too-btn--small" type="button" data-akcja="csv">${icon('file', true)}${esc(T.exportData)}</button>
-      <button class="too-btn too-btn--quiet too-btn--small" type="button" data-akcja="refresh" aria-label="${esc(T.refreshAria)}">${esc(TEXT.general.refresh)}</button></div></div>
+    <div class="too-screen-head"><h2>${esc(T.title)}</h2><div class="too-screen-head__end">
+      <button class="too-btn too-btn--secondary too-btn--small" type="button" data-action="csv">${icon('file', true)}${esc(T.exportData)}</button>
+      <button class="too-btn too-btn--quiet too-btn--small" type="button" data-action="refresh" aria-label="${esc(T.refreshAria)}">${esc(TEXT.general.refresh)}</button></div></div>
     <div class="app-content">
       <div class="too-tabs" role="group" aria-label="${esc(T.filterAria)}">
-        <button type="button" data-filtr="everything" aria-pressed="true">${esc(T.all)}</button>
-        <button type="button" data-filtr="undo" aria-pressed="false">${esc(T.doUndo)}</button>
-        <button type="button" data-filtr="errors" aria-pressed="false">${esc(T.errors)}</button></div>
+        <button type="button" data-filter="all" aria-pressed="true">${esc(T.all)}</button>
+        <button type="button" data-filter="undo" aria-pressed="false">${esc(T.toUndo)}</button>
+        <button type="button" data-filter="errors" aria-pressed="false">${esc(T.errors)}</button></div>
       <div id="content" aria-live="polite" aria-busy="true"></div></div>`;
-  const content = root.querySelector<HTMLElement>('#zawartosc')!;
+  const content = root.querySelector<HTMLElement>('#content')!;
   let active = true;
   let entries: AuditEntry[] = [];
-  let filter: Filter = 'wszystko';
+  let filter: Filter = 'all';
 
   function render(): void {
     const list = filterItems(entries, filter);
     const empty = entries.length === 0 ? T.empty : T.emptyFilter;
     content.innerHTML = list.length === 0
       ? emptyState('log', empty.title, empty.description)
-      : `<div class="app-log-os too-os-time too-sequence">${list.map((w) => pozycjaOsi(w, app.identity?.deviceId)).join('')}</div>
-         <div class="too-tab app-log-table" style="padding:4px 8px"><table class="app-table"><thead><tr><th>${esc(T.columns.time)}</th><th>${esc(T.columns.czynnosc)}</th><th>${esc(T.columns.source)}</th><th>${esc(T.columns.level)}</th><th>${esc(T.columns.state)}</th><th></th></tr></thead><tbody>${list.map((w) => wierszTabeli(w, app.identity?.deviceId)).join('')}</tbody></table></div>`;
+      : `<div class="app-log-timeline too-timeline too-sequence">${list.map((w) => axisPosition(w, app.identity?.deviceId)).join('')}</div>
+         <div class="too-tab app-log-table" style="padding:4px 8px"><table class="app-table"><thead><tr><th>${esc(T.columns.time)}</th><th>${esc(T.columns.action)}</th><th>${esc(T.columns.source)}</th><th>${esc(T.columns.level)}</th><th>${esc(T.columns.state)}</th><th></th></tr></thead><tbody>${list.map((w) => tableRow(w, app.identity?.deviceId)).join('')}</tbody></table></div>`;
   }
 
   async function load(): Promise<void> {
@@ -124,10 +124,10 @@ export function mountLog(app: App, root: HTMLElement): () => void {
 
   root.addEventListener('click', (z) => {
     const target = z.target as HTMLElement;
-    const filtrEl = target.closest<HTMLElement>('[data-filter]');
-    if (filtrEl) {
-      filter = filtrEl.dataset['filter'] as Filter;
-      for (const b of root.querySelectorAll<HTMLElement>('[data-filter]')) b.setAttribute('aria-pressed', String(b === filtrEl));
+    const filterElement = target.closest<HTMLElement>('[data-filter]');
+    if (filterElement) {
+      filter = filterElement.dataset['filter'] as Filter;
+      for (const b of root.querySelectorAll<HTMLElement>('[data-filter]')) b.setAttribute('aria-pressed', String(b === filterElement));
       render();
       return;
     }
@@ -136,7 +136,7 @@ export function mountLog(app: App, root: HTMLElement): () => void {
       undo.setAttribute('disabled', '');
       void app.client.undo(Number(undo.dataset['undo']))
         .then(() => { app.toast(T.undone); return load(); })
-        .catch((e) => { undo.removeAttribute('disabled'); app.toast(titleZError(e, T.undoError), 'error'); });
+        .catch((e) => { undo.removeAttribute('disabled'); app.toast(titleFromError(e, T.undoError), 'error'); });
       return;
     }
     const action = target.closest<HTMLElement>('[data-action]')?.dataset['action'];

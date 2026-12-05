@@ -61,8 +61,8 @@ class AssistantPrefs(private val prefs: SharedPreferences) : AssistantStore {
                 .putString("page", n.page.name)
                 .putInt("location", n.location)
                 .putInt("visibility", n.visibility)
-                .putBoolean("conversation_continuous", n.continuousConversation)
-                .putBoolean("interrupting_speech", n.speechInterruption)
+                .putBoolean("continuous_conversation", n.continuousConversation)
+                .putBoolean("speech_interruption", n.speechInterruption)
                 .putBoolean("wizard_shown", n.wizardShown)
                 .apply()
             _state.value = n
@@ -76,8 +76,8 @@ class AssistantPrefs(private val prefs: SharedPreferences) : AssistantStore {
             page = runCatching { Page.valueOf(prefs.getString("page", null) ?: d.page.name) }.getOrDefault(d.page),
             location = prefs.getInt("location", d.location),
             visibility = prefs.getInt("visibility", d.visibility),
-            continuousConversation = prefs.getBoolean("conversation_continuous", d.continuousConversation),
-            speechInterruption = prefs.getBoolean("interrupting_speech", d.speechInterruption),
+            continuousConversation = prefs.getBoolean("continuous_conversation", d.continuousConversation),
+            speechInterruption = prefs.getBoolean("speech_interruption", d.speechInterruption),
             wizardShown = prefs.getBoolean("wizard_shown", d.wizardShown),
         ).corrected()
     }

@@ -116,20 +116,20 @@ async def migrate_up(connection: asyncpg.Connection, configuration: Config) -> l
         for file in migration_list(configuration.migrations_dir):
             content = file.read_text(encoding="utf-8")
             total = checksum(content)
-            ver = version(file)
-            if ver in registry:
-                if registry[ver] not in (None, total):
-                    raise MigrationError(f"Migracja {ver} została zmieniona po zastosowaniu (inna suma kontrolna)")
+            migration_version = version(file)
+            if migration_version in registry:
+                if registry[migration_version] not in (None, total):
+                    raise MigrationError(f"Migracja {migration_version} została zmieniona po zastosowaniu (inna suma kontrolna)")
                 continue
             async with connection.transaction():
                 await connection.execute(sql_after_substitution(content, configuration))
                 await connection.execute(
                     "INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)"
                     " ON CONFLICT (version) DO UPDATE SET checksum = EXCLUDED.checksum",
-                    ver,
+                    migration_version,
                     total,
                 )
-            fresh.append(ver)
+            fresh.append(migration_version)
     finally:
         await connection.execute("SELECT pg_advisory_unlock($1)", MIGRATION_LOCK)
     return fresh
@@ -169,7 +169,7 @@ async def run(command: str, configuration: Config) -> int:
             files = {version(p): p for p in migration_list(configuration.migrations_dir)}
             for name in files:
                 legacy = [] if name in registry else _legacy_versions(registry, files, name)
-                state = "applied" if name in registry or legacy else "oczekuje  "
+                state = "zastosowana" if name in registry or legacy else "oczekuje  "
                 print(f"{state}  {name}" + (f" (w ewidencji jako {legacy[0]})" if legacy else ""))
         elif command == "down":
             undone = await revert_last(connection, configuration)

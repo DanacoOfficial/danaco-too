@@ -9,7 +9,6 @@ uwierzytelnienia: [services/core/README.md](../../services/core/README.md). Podp
 ## Wymagania
 - Python ≥ 3.13 (`requires-python` w `services/core/pyproject.toml`). Środowisko tworzy `tools/setup-venv.sh` (`uv`, Python 3.13)
   w katalogu repozytorium (`.venv`, ignorowane przez git).
-  rdzenia wykonuje się na nexusie (`uv`, Python 3.13), w katalogu tymczasowym `$TMPDIR`.
 - Zależności tylko w `.venv`: starlette, uvicorn, websockets (protokół WebSocket uvicorn), asyncpg, pydantic, cryptography, httpx (+ pytest, ruff, jsonschema do testów).
 - PostgreSQL 18 z pgvector 0.8.1 (rozszerzenie `vector` i `pg_trgm`). Do prób: klaster tymczasowy
   `tools/test-cluster.sh <command>` (programy z `pg_config --bindir`, pgvector z

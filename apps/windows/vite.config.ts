@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const contract = path.resolve(here, '../../packages/typescript/contract/index.ts');
-const sourcesWeb = path.resolve(here, '../web/src');
+const webSources = path.resolve(here, '../web/src');
 
 /**
  * Okno główne to klient webowy apps/web. Dwa jego moduły mają w aplikacji Windows własne odpowiedniki:
@@ -15,16 +15,16 @@ const sourcesWeb = path.resolve(here, '../web/src');
  * Wtyczka podmienia je wyłącznie dla importów z apps/web/src; pliki z src/platform importują oryginały wprost.
  */
 const SUBSTITUTIONS: Record<string, string> = {
-  [path.join(sourcesWeb, 'core/signature.ts')]: path.resolve(here, 'src/platform/signature.ts'),
-  [path.join(sourcesWeb, 'ui/screen-pairing.ts')]: path.resolve(here, 'src/platform/screen-pairing.ts'),
+  [path.join(webSources, 'core/signature.ts')]: path.resolve(here, 'src/platform/signature.ts'),
+  [path.join(webSources, 'ui/screen-pairing.ts')]: path.resolve(here, 'src/platform/screen-pairing.ts'),
 };
 
 function webModuleSubstitution(): Plugin {
   return {
-    name: 'substitution-modules-web',
+    name: 'web-module-substitution',
     enforce: 'pre',
     async resolveId(source, importing, options) {
-      if (!importing || !path.normalize(importing).startsWith(sourcesWeb + path.sep)) return null;
+      if (!importing || !path.normalize(importing).startsWith(webSources + path.sep)) return null;
       const result = await this.resolve(source, importing, { ...options, skipSelf: true });
       return result && SUBSTITUTIONS[path.normalize(result.id)] ? SUBSTITUTIONS[path.normalize(result.id)] : null;
     },

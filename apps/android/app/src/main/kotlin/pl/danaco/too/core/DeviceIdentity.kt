@@ -57,7 +57,7 @@ interface SeedWrapper {
     fun unwrap(wrapped: String): ByteArray
 }
 
-class KeystoreSeedWrapper(private val alias: String = "danaco-too-ziarno-urzadzenia") : SeedWrapper {
+class KeystoreSeedWrapper(private val alias: String = "danaco-too-device-seed") : SeedWrapper {
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(alias, null) as? SecretKey)?.let { return it }

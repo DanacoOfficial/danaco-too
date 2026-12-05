@@ -19,21 +19,21 @@ enum class Phase { READY, LISTENS, THINKS, SPEAKS }
 
 /** Problem do pokazania w panelu (klucz tekstu z `texts.android.assistant`). */
 enum class Problem(val key: String) {
-    MICROPHONE("asystent.noMicrophone"),
-    MICROPHONE_ERROR("asystent.microphoneError"),
-    SPEECH_DISABLED("asystent.speechDisabled"),
-    CONNECTION("asystent.errorConnections"),
-    NOTHING_HEARD("asystent.notHeard"),
-    NO_ANSWER("asystent.noAnswer"),
-    NO_PAIRING("asystent.noPairing"),
+    MICROPHONE("assistant.noMicrophone"),
+    MICROPHONE_ERROR("assistant.microphoneError"),
+    SPEECH_DISABLED("assistant.speechDisabled"),
+    CONNECTION("assistant.connectionError"),
+    NOTHING_HEARD("assistant.notHeard"),
+    NO_ANSWER("assistant.noAnswer"),
+    NO_PAIRING("assistant.noPairing"),
 }
 
 /** Błąd usług głosu i rozmowy przetłumaczony na [Problem]. */
-class ErrorVoice(val problem: Problem, cause: Throwable? = null) : Exception(problem.name, cause)
+class VoiceError(val problem: Problem, cause: Throwable? = null) : Exception(problem.name, cause)
 
 /** Mikrofon: PCM 16-bit, mono, [CZESTOTLIWOSC] Hz. */
 interface Microphone {
-    fun maConsent(): Boolean
+    fun hasConsent(): Boolean
 
     /**
      * Nagrywa jedną wypowiedź: kończy po ciszy następującej po mowie, po [zakoncz] albo po limicie. Zwraca pustą tablicę,
@@ -96,7 +96,7 @@ class VoiceConversation(
     val ongoing: Boolean get() = work?.isActive == true
 
     /** „Mów”: zaczyna nasłuch; w trakcie nasłuchu kończy wypowiedź; w trakcie odczytu przerywa go i słucha. */
-    fun mow() {
+    fun speak() {
         when (_phase.value) {
             Phase.LISTENS -> finishRequest = true
             Phase.SPEAKS -> {
@@ -130,7 +130,7 @@ class VoiceConversation(
                 loop(text)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: ErrorVoice) {
+            } catch (e: VoiceError) {
                 _problem.value = e.problem
             } finally {
                 if (work == null || work === kotlin.coroutines.coroutineContext[Job]) _phase.value = Phase.READY
@@ -143,19 +143,19 @@ class VoiceConversation(
         var automatic = false
         while (true) {
             if (text == null) {
-                if (!microphone.maConsent()) throw ErrorVoice(Problem.MICROPHONE)
+                if (!microphone.hasConsent()) throw VoiceError(Problem.MICROPHONE)
                 finishRequest = false
                 _phase.value = Phase.LISTENS
-                val pcm = microphone.recordUtterance { finishRequest } ?: throw ErrorVoice(Problem.MICROPHONE_ERROR)
+                val pcm = microphone.recordUtterance { finishRequest } ?: throw VoiceError(Problem.MICROPHONE_ERROR)
                 if (pcm.size < MIN_BYTES) {
                     if (automatic) return
-                    throw ErrorVoice(Problem.NOTHING_HEARD)
+                    throw VoiceError(Problem.NOTHING_HEARD)
                 }
                 _phase.value = Phase.THINKS
                 val recognized = server.recognize(pcm).trim()
                 if (recognized.isEmpty()) {
                     if (automatic) return
-                    throw ErrorVoice(Problem.NOTHING_HEARD)
+                    throw VoiceError(Problem.NOTHING_HEARD)
                 }
                 text = recognized
             }
@@ -181,12 +181,12 @@ class VoiceConversation(
         if (text.isBlank()) return Readout.NO_VOICE
         val audio = try {
             server.synthesize(text)
-        } catch (e: ErrorVoice) {
+        } catch (e: VoiceError) {
             if (e.problem != Problem.SPEECH_DISABLED) _problem.value = e.problem
             return Readout.NO_VOICE
         }
         _phase.value = Phase.SPEAKS
-        if (!settings().speechInterruption || !microphone.maConsent()) {
+        if (!settings().speechInterruption || !microphone.hasConsent()) {
             speaker.play(audio)
             return Readout.READ_ALOUD
         }

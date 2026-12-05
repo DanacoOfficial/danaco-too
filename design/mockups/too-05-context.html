@@ -13,24 +13,24 @@
 <link rel="stylesheet" href="too-kit.css">
 <script src="too-mockup.js"></script>
 <style>
-  .kx-zdanie { padding: 16px; border-radius: var(--too-r-xl); position: relative; overflow: hidden; background: linear-gradient(var(--too-powierzchnia), var(--too-powierzchnia)) padding-box, var(--too-g-zorza) border-box; border: 1px solid transparent; }
-  .kx-zdanie h3 { font-size: 15px; margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
-  .kx-zdanie p { font-size: 14px; color: var(--too-tekst-2); }
-  .kx-zdanie__stopka { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; color: var(--too-tekst-3); }
-  .kx-termin { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--too-r-md); background: var(--too-powierzchnia); border: 1px solid var(--too-linia); font-size: 13.5px; }
-  .kx-termin b { font-variant-numeric: tabular-nums; }
-  .kx-termin span { margin-left: auto; font-size: 12px; color: var(--too-tekst-3); }
-  .kx-serwer { padding: 16px; border-radius: var(--too-r-xl); background: var(--too-powierzchnia); border: 1px solid var(--too-linia); display: grid; gap: 10px; }
-  .kx-serwer__glowa { display: flex; align-items: center; gap: 10px; }
-  .kx-serwer__glowa h3 { font-size: 16px; }
-  .kx-okno { width: 1100px; height: 700px; }
-  .kx-okno__cialo { flex: 1; display: grid; grid-template-columns: 1fr 340px; gap: 20px; padding: 24px; min-height: 0; }
-  .kx-okno .too-kafle { grid-template-columns: repeat(3, 1fr); }
-  .kx-sparkline { height: 34px; width: 100%; }
+  .context-sentence { padding: 16px; border-radius: var(--too-r-xl); position: relative; overflow: hidden; background: linear-gradient(var(--too-surface), var(--too-surface)) padding-box, var(--too-g-aurora) border-box; border: 1px solid transparent; }
+  .context-sentence h3 { font-size: 15px; margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
+  .context-sentence p { font-size: 14px; color: var(--too-text-2); }
+  .context-sentence__footer { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; color: var(--too-text-3); }
+  .context-deadline { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--too-r-md); background: var(--too-surface); border: 1px solid var(--too-line); font-size: 13.5px; }
+  .context-deadline b { font-variant-numeric: tabular-nums; }
+  .context-deadline span { margin-left: auto; font-size: 12px; color: var(--too-text-3); }
+  .context-server { padding: 16px; border-radius: var(--too-r-xl); background: var(--too-surface); border: 1px solid var(--too-line); display: grid; gap: 10px; }
+  .context-server__head { display: flex; align-items: center; gap: 10px; }
+  .context-server__head h3 { font-size: 16px; }
+  .context-window { width: 1100px; height: 700px; }
+  .context-window__body { flex: 1; display: grid; grid-template-columns: 1fr 340px; gap: 20px; padding: 24px; min-height: 0; }
+  .context-window .too-tiles { grid-template-columns: repeat(3, 1fr); }
+  .context-sparkline { height: 34px; width: 100%; }
 </style>
 </head>
 <body>
-<header data-too-pasek></header>
+<header data-too-bar></header>
 <section class="too-mockup-header">
   <p class="too-eyebrow">05 · moduł kontekstu</p>
   <h1>Co się dzieje <span class="too-aurora-text">w Nexusie</span></h1>
@@ -43,16 +43,16 @@
         <div class="too-phone__status"><span class="too-num">9:41</span><span class="too-phone__island"></span><span>5G · 82 %</span></div>
         <div class="too-screen-head"><h2>Kontekst</h2><div class="too-screen-head__end"><span class="too-badge too-badge--too">Na żywo</span></div></div>
         <div class="too-screen-content too-sequence">
-          <div class="kx-sentence"><h3><svg class="too-i too-i--s" aria-hidden="true" style="color:var(--too-too)"><use href="too-icons.svg#i-star"/></svg>Co się dzieje w Nexusie</h3><p>Dwa serwery działają. Kolejka poczty ma 3 wiadomości w ponowieniu. Dwóch agentów pracuje, jeden czeka na decyzję.</p><div class="kx-sentence__footer">Stan z 09:41</div></div>
+          <div class="context-sentence"><h3><svg class="too-i too-i--s" aria-hidden="true" style="color:var(--too-too)"><use href="too-icons.svg#i-star"/></svg>Co się dzieje w Nexusie</h3><p>Dwa serwery działają. Kolejka poczty ma 3 wiadomości w ponowieniu. Dwóch agentów pracuje, jeden czeka na decyzję.</p><div class="context-sentence__footer">Stan z 09:41</div></div>
           <div class="too-tiles">
             <div class="too-tile"><span class="too-badge too-badge--ok">OK</span><span class="too-tile__value">2/2</span><span class="too-tile__description">Serwery</span></div>
             <div class="too-tile"><span class="too-badge too-badge--warning">Uwaga</span><span class="too-tile__value">14/15</span><span class="too-tile__description">Usługi · 1 uwaga</span></div>
             <div class="too-tile"><span class="too-tile__value">2</span><span class="too-tile__description">Agenci pracują</span></div>
-            <div class="too-tile"><span class="too-tile__value">12,40 zł</span><span class="too-tile__description">Koszt dziś · z 40 zł</span><div class="too-progress" style="--too-postep:31%;margin-top:6px"><span></span></div></div>
+            <div class="too-tile"><span class="too-tile__value">12,40 zł</span><span class="too-tile__description">Koszt dziś · z 40 zł</span><div class="too-progress" style="--too-progress:31%;margin-top:6px"><span></span></div></div>
           </div>
           <div class="too-eyebrow">Najbliżej</div>
-          <div class="kx-deadline"><svg class="too-i too-i--s" aria-hidden="true" style="color:var(--too-decision-text)"><use href="too-icons.svg#i-calendar"/></svg><b>10:30</b> Rozprawa K-2026/114<span>za 49 min</span></div>
-          <div class="kx-deadline"><svg class="too-i too-i--s" aria-hidden="true" style="color:var(--too-accent)"><use href="too-icons.svg#i-server"/></svg><b>22:00</b> Okno serwisowe<span>dziś</span></div>
+          <div class="context-deadline"><svg class="too-i too-i--s" aria-hidden="true" style="color:var(--too-decision-text)"><use href="too-icons.svg#i-calendar"/></svg><b>10:30</b> Rozprawa K-2026/114<span>za 49 min</span></div>
+          <div class="context-deadline"><svg class="too-i too-i--s" aria-hidden="true" style="color:var(--too-accent)"><use href="too-icons.svg#i-server"/></svg><b>22:00</b> Okno serwisowe<span>dziś</span></div>
         </div>
         <nav class="too-navigation-bottom" aria-label="Główna"><a href="too-01-conversation-phone.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-conversation"/></svg>Rozmowa</a><a href="#" aria-current="page"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-context"/></svg>Kontekst</a><a href="too-07-decisions-agents.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-decision"/></svg>Decyzje<span class="too-counter">1</span></a><a href="too-11-settings.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-more"/></svg>Więcej</a></nav>
       </div></div>
@@ -63,12 +63,12 @@
         <div class="too-phone__status"><span class="too-num">9:41</span><span class="too-phone__island"></span><span>5G · 82 %</span></div>
         <div class="too-screen-head"><h2>Serwery</h2></div>
         <div class="too-screen-content">
-          <div class="kx-server"><div class="kx-server__head"><span class="too-icon-background"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-server"/></svg></span><h3>danaco-kvm-gra2</h3><span class="too-badge too-badge--ok" style="margin-left:auto">OK</span></div>
+          <div class="context-server"><div class="context-server__head"><span class="too-icon-background"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-server"/></svg></span><h3>danaco-kvm-gra2</h3><span class="too-badge too-badge--ok" style="margin-left:auto">OK</span></div>
             <div class="too-gauge"><span>Procesor</span><div class="too-progress" style="--too-progress:23%"><span></span></div><b>23 %</b></div>
             <div class="too-gauge"><span>Pamięć</span><div class="too-progress" style="--too-progress:61%"><span></span></div><b>61 %</b></div>
             <div class="too-gauge"><span>Dysk</span><div class="too-progress" style="--too-progress:62%"><span></span></div><b>62 %</b></div>
             <span class="too-list__description">Działa 41 dni · kopia 03:12</span></div>
-          <div class="kx-server"><div class="kx-server__head"><span class="too-icon-background"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-server"/></svg></span><h3>danaco-nexus</h3><span class="too-badge too-badge--ok" style="margin-left:auto">OK</span></div>
+          <div class="context-server"><div class="context-server__head"><span class="too-icon-background"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-server"/></svg></span><h3>danaco-nexus</h3><span class="too-badge too-badge--ok" style="margin-left:auto">OK</span></div>
             <div class="too-gauge"><span>Procesor</span><div class="too-progress" style="--too-progress:47%"><span></span></div><b>47 %</b></div>
             <div class="too-gauge"><span>Pamięć</span><div class="too-progress" style="--too-progress:72%"><span></span></div><b>72 %</b></div>
             <div class="too-gauge too-gauge--warning"><span>Dysk</span><div class="too-progress" style="--too-progress:88%"><span></span></div><b>88 %</b></div>
@@ -91,36 +91,36 @@
               <div class="too-list__item"><div><div class="too-list__title">Baza wiedzy</div><div class="too-list__description">Odpowiada · 71 ms</div></div><div class="too-list__end"><span class="too-badge too-badge--ok">OK</span></div></div>
             </div>
           </div>
-          <div class="too-message too-message--error" role="alert"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-cloud-off"/></svg><div><div class="too-message__title">Nexus niedostępny od 08:50</div><div class="too-message__description">Pokazuję ostatni znany stan. Spróbuję ponownie za 30 s.</div><button class="too-btn too-btn--wtorny too-btn--small" type="button" style="margin-top:10px">Spróbuj teraz</button></div></div>
+          <div class="too-message too-message--error" role="alert"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-cloud-off"/></svg><div><div class="too-message__title">Nexus niedostępny od 08:50</div><div class="too-message__description">Pokazuję ostatni znany stan. Spróbuję ponownie za 30 s.</div><button class="too-btn too-btn--secondary too-btn--small" type="button" style="margin-top:10px">Spróbuj teraz</button></div></div>
         </div>
         <nav class="too-navigation-bottom" aria-label="Główna"><a href="too-01-conversation-phone.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-conversation"/></svg>Rozmowa</a><a href="#" aria-current="page"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-context"/></svg>Kontekst</a><a href="too-07-decisions-agents.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-decision"/></svg>Decyzje</a><a href="too-11-settings.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-more"/></svg>Więcej</a></nav>
       </div></div>
       <p class="too-scene__description"><b>C · Usługi i błąd</b>Lista usług ze statusem; stan „Nexus niedostępny” z ponowieniem.</p>
     </div>
     <div>
-      <div class="too-window kx-window">
-        <div class="too-window__bar"><img src="logo/too-symbol.svg" width="20" height="20" alt="">Danaco Too · Kontekst<span class="too-badge too-badge--too" style="margin-left:8px">Na żywo</span><div class="too-window__controls"><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-minus"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-zamknij"/></svg></span></div></div>
-        <div class="kx-window__body">
+      <div class="too-window context-window">
+        <div class="too-window__bar"><img src="logo/too-symbol.svg" width="20" height="20" alt="">Danaco Too · Kontekst<span class="too-badge too-badge--too" style="margin-left:8px">Na żywo</span><div class="too-window__controls"><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-minus"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-close"/></svg></span></div></div>
+        <div class="context-window__body">
           <div style="display:grid;gap:16px;align-content:start">
-            <div class="kx-sentence"><h3><svg class="too-i too-i--s" aria-hidden="true" style="color:var(--too-too)"><use href="too-icons.svg#i-star"/></svg>Co się dzieje w Nexusie</h3><p>Dwa serwery działają. Jedna usługa wymaga uwagi: kolejka poczty. Dwóch agentów pracuje, jeden czeka na decyzję.</p><div class="kx-sentence__footer">Odświeżanie co 30 s · ostatnio 09:41 <button class="too-btn too-btn--quiet too-btn--small" type="button" style="margin-left:auto">Odśwież</button></div></div>
+            <div class="context-sentence"><h3><svg class="too-i too-i--s" aria-hidden="true" style="color:var(--too-too)"><use href="too-icons.svg#i-star"/></svg>Co się dzieje w Nexusie</h3><p>Dwa serwery działają. Jedna usługa wymaga uwagi: kolejka poczty. Dwóch agentów pracuje, jeden czeka na decyzję.</p><div class="context-sentence__footer">Odświeżanie co 30 s · ostatnio 09:41 <button class="too-btn too-btn--quiet too-btn--small" type="button" style="margin-left:auto">Odśwież</button></div></div>
             <div class="too-tiles too-sequence">
               <div class="too-tile"><span class="too-badge too-badge--ok">OK</span><span class="too-tile__value">2/2</span><span class="too-tile__description">Serwery</span></div>
               <div class="too-tile"><span class="too-badge too-badge--warning">Uwaga</span><span class="too-tile__value">14/15</span><span class="too-tile__description">Usługi · 1 uwaga</span></div>
               <div class="too-tile"><span class="too-badge too-badge--accent">Aktywne</span><span class="too-tile__value">3</span><span class="too-tile__description">Sesje</span></div>
               <div class="too-tile"><span class="too-badge too-badge--too">Pracują</span><span class="too-tile__value">2</span><span class="too-tile__description">Agenci</span></div>
-              <div class="too-tile"><span class="too-tile__value">12,40 zł</span><span class="too-tile__description">Koszt dziś · z 40 zł</span><svg class="kx-sparkline" viewBox="0 0 120 34" aria-hidden="true"><defs><linearGradient id="kxs" x1="0" x2="1"><stop stop-color="#8A72FE"/><stop offset=".55" stop-color="#3BA7FF"/><stop offset="1" stop-color="#2EE6C8"/></linearGradient></defs><path d="M0 28 L15 26 L30 27 L45 20 L60 22 L75 14 L90 16 L105 8 L120 10" fill="none" stroke="url(#kxs)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="stroke-dasharray:200;animation:too-rysowanie 1.4s var(--too-ease-standard) both;--too-dlugosc:200"/></svg></div>
+              <div class="too-tile"><span class="too-tile__value">12,40 zł</span><span class="too-tile__description">Koszt dziś · z 40 zł</span><svg class="context-sparkline" viewBox="0 0 120 34" aria-hidden="true"><defs><linearGradient id="kxs" x1="0" x2="1"><stop stop-color="#8A72FE"/><stop offset=".55" stop-color="#3BA7FF"/><stop offset="1" stop-color="#2EE6C8"/></linearGradient></defs><path d="M0 28 L15 26 L30 27 L45 20 L60 22 L75 14 L90 16 L105 8 L120 10" fill="none" stroke="url(#kxs)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="stroke-dasharray:200;animation:too-draw 1.4s var(--too-ease-standard) both;--too-length:200"/></svg></div>
               <div class="too-tile"><span class="too-tile__value">7</span><span class="too-tile__description">Poczta · nowych</span></div>
             </div>
           </div>
           <div style="display:grid;gap:16px;align-content:start">
             <div class="too-card" style="padding:16px"><div class="too-eyebrow" style="margin-bottom:8px">Agenci</div>
               <div class="too-list">
-                <div class="too-list__item"><span class="too-icon-background too-icon-background--too" style="width:30px;height:30px"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-agent"/></svg></span><div style="flex:1"><div class="too-list__title">budowa-android</div><div class="too-progress" style="--too-postep:62%;margin:6px 0 2px"><span></span></div><div class="too-list__description">62 % zadania</div></div><b class="too-num" style="font-size:13px">6,90 zł</b></div>
-                <div class="too-list__item"><span class="too-icon-background too-icon-background--too" style="width:30px;height:30px"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-agent"/></svg></span><div style="flex:1"><div class="too-list__title">diagnostic</div><div class="too-progress" style="--too-postep:35%;margin:6px 0 2px"><span></span></div><div class="too-list__description">35 % zadania</div></div><b class="too-num" style="font-size:13px">1,20 zł</b></div>
+                <div class="too-list__item"><span class="too-icon-background too-icon-background--too" style="width:30px;height:30px"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-agent"/></svg></span><div style="flex:1"><div class="too-list__title">budowa-android</div><div class="too-progress" style="--too-progress:62%;margin:6px 0 2px"><span></span></div><div class="too-list__description">62 % zadania</div></div><b class="too-num" style="font-size:13px">6,90 zł</b></div>
+                <div class="too-list__item"><span class="too-icon-background too-icon-background--too" style="width:30px;height:30px"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-agent"/></svg></span><div style="flex:1"><div class="too-list__title">diagnostic</div><div class="too-progress" style="--too-progress:35%;margin:6px 0 2px"><span></span></div><div class="too-list__description">35 % zadania</div></div><b class="too-num" style="font-size:13px">1,20 zł</b></div>
               </div></div>
             <div class="too-card" style="padding:16px;display:grid;gap:8px"><div class="too-eyebrow">Kalendarz</div>
-              <div class="kx-deadline"><b>10:30</b> Rozprawa K-2026/114<span>49 min</span></div>
-              <div class="kx-deadline"><b>22:00</b> Okno serwisowe<span>dziś</span></div></div>
+              <div class="context-deadline"><b>10:30</b> Rozprawa K-2026/114<span>49 min</span></div>
+              <div class="context-deadline"><b>22:00</b> Okno serwisowe<span>dziś</span></div></div>
           </div>
         </div>
       </div>

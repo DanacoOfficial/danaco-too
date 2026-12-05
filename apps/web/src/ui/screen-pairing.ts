@@ -44,7 +44,7 @@ export function mountPairing(app: App, root: HTMLElement, message?: string, mode
   const p = TEXT.pairing;
   const first = mode === 'first';
   const tab = (t: PairingMode, name: string): string =>
-    `<button type="button" data-tryb="${t}" aria-pressed="${t === mode}">${esc(name)}</button>`;
+    `<button type="button" data-mode="${t}" aria-pressed="${t === mode}">${esc(name)}</button>`;
   const howToObtain = first
     ? `<ol class="app-pairing__steps">${p.firstSteps.map((k) => `<li>${esc(k)}</li>`).join('')}</ol>${detailsBlock(p.firstDetails)}`
     : `<p>${esc(p.codeSourceDescription)}</p><p>${esc(p.scopeDescription)}</p>${detailsBlock(p.codeSourceDetails)}`;
@@ -76,8 +76,8 @@ export function mountPairing(app: App, root: HTMLElement, message?: string, mode
       </div>
     </div>`;
   const form = root.querySelector<HTMLFormElement>('#form-pairing')!;
-  const code = root.querySelector<HTMLInputElement>('#kod')!;
-  const name = root.querySelector<HTMLInputElement>('#nazwa')!;
+  const code = root.querySelector<HTMLInputElement>('#code')!;
+  const name = root.querySelector<HTMLInputElement>('#name')!;
   const errorMessage = root.querySelector<HTMLElement>('#error-pairing')!;
   const button = root.querySelector<HTMLButtonElement>('#button-pairing')!;
   for (const modeTab of root.querySelectorAll<HTMLButtonElement>('[data-mode]')) {
@@ -85,7 +85,7 @@ export function mountPairing(app: App, root: HTMLElement, message?: string, mode
       const next = modeTab.dataset.mode as PairingMode;
       if (next === mode) return;
       mountPairing(app, root, undefined, next);
-      root.querySelector<HTMLButtonElement>(`[data-tryb="${next}"]`)?.focus();
+      root.querySelector<HTMLButtonElement>(`[data-mode="${next}"]`)?.focus();
     });
   }
   const validator = attachValidation(form, { code: [required, pairingCode], name: [required, length(2, 60)] });

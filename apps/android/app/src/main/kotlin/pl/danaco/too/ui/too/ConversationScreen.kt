@@ -94,18 +94,18 @@ fun ConversationScreen(session: TooSession, focusInput: Boolean, onHistory: () -
     Column(Modifier.fillMaxSize().background(c.background)) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleLarge, color = c.text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, softWrap = false, modifier = Modifier.testTag("title_conversations"))
+                Text(title, style = MaterialTheme.typography.titleLarge, color = c.text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, softWrap = false, modifier = Modifier.testTag("title_conversation"))
                 Text(
                     if (state.bubbles.isEmpty()) "Napisz pierwszą wiadomość" else messageCount(state.bubbles.size),
-                    color = c.tekst3,
+                    color = c.text3,
                     fontSize = 12.sp,
                 )
             }
             LinkBadge(link)
             IconButton(onClick = onHistory, modifier = Modifier.testTag("button_history")) {
-                Icon(painterResource(R.drawable.ic_chat), contentDescription = "Historia rozmów", tint = c.tekst2)
+                Icon(painterResource(R.drawable.ic_chat), contentDescription = "Historia rozmów", tint = c.text2)
             }
-            IconButton(onClick = { session.newConversation() }, modifier = Modifier.testTag("button_new_conversations")) {
+            IconButton(onClick = { session.newConversation() }, modifier = Modifier.testTag("button_new_conversation")) {
                 Text("+", fontSize = 26.sp, color = c.accent, modifier = Modifier.semantics { contentDescription = "Nowa rozmowa" })
             }
         }
@@ -124,7 +124,7 @@ fun ConversationScreen(session: TooSession, focusInput: Boolean, onHistory: () -
                     Text("Zacznij rozmowę", style = MaterialTheme.typography.titleLarge, color = c.text)
                     Text(
                         "Asystent odpowiada na bieżąco — tekst pojawia się w trakcie pisania.",
-                        color = c.tekst2,
+                        color = c.text2,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -156,7 +156,7 @@ fun ConversationScreen(session: TooSession, focusInput: Boolean, onHistory: () -
                 value = input,
                 onValueChange = { input = it },
                 placeholder = { Text("Napisz wiadomość…") },
-                modifier = Modifier.weight(1f).focusRequester(focus).testTag("field_messages"),
+                modifier = Modifier.weight(1f).focusRequester(focus).testTag("field_message"),
                 maxLines = 5,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { send(input) }),
@@ -168,7 +168,7 @@ fun ConversationScreen(session: TooSession, focusInput: Boolean, onHistory: () -
             FilledIconButton(
                 onClick = { send(input) },
                 enabled = input.isNotBlank(),
-                modifier = Modifier.size(46.dp).testTag("button_sending"),
+                modifier = Modifier.size(46.dp).testTag("button_send"),
             ) {
                 Icon(painterResource(R.drawable.ic_send), contentDescription = "Wyślij")
             }
@@ -192,7 +192,7 @@ private fun BubbleView(bubble: Bubble, onRetry: () -> Unit) {
             Modifier
                 .widthIn(max = 310.dp)
                 .background(
-                    if (user) c.userBubble else c.surface,
+                    if (user) c.bubbleUser else c.surface,
                     RoundedCornerShape(
                         topStart = 18.dp, topEnd = 18.dp,
                         bottomStart = if (user) 18.dp else 4.dp, bottomEnd = if (user) 4.dp else 18.dp,
@@ -200,7 +200,7 @@ private fun BubbleView(bubble: Bubble, onRetry: () -> Unit) {
                 )
                 .then(if (user) Modifier else Modifier.border(1.dp, c.line, RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 4.dp, bottomEnd = 18.dp)))
                 .padding(horizontal = 14.dp, vertical = 10.dp)
-                .testTag(if (user) "bubble_user" else "bubble_answers"),
+                .testTag(if (user) "bubble_user" else "bubble_answer"),
         ) {
             val text = when {
                 bubble.text.isNotEmpty() -> bubble.text + if (bubble.state == BubbleState.Streaming) " ▍" else ""
@@ -209,7 +209,7 @@ private fun BubbleView(bubble: Bubble, onRetry: () -> Unit) {
             }
             if (text.isNotEmpty()) {
                 SelectionContainer {
-                    Text(text, color = if (user) c.onUserBubble else c.text, style = MaterialTheme.typography.bodyLarge)
+                    Text(text, color = if (user) c.onBubbleUser else c.text, style = MaterialTheme.typography.bodyLarge)
                 }
             }
             val meta = when (bubble.state) {
@@ -225,13 +225,13 @@ private fun BubbleView(bubble: Bubble, onRetry: () -> Unit) {
                     meta,
                     color = when {
                         bubble.state == BubbleState.AnswerFailed || bubble.state == BubbleState.Failed -> c.error
-                        user -> c.onUserBubble.copy(alpha = 0.75f)
-                        else -> c.tekst3
+                        user -> c.onBubbleUser.copy(alpha = 0.75f)
+                        else -> c.text3
                     },
                     fontSize = 11.sp,
                 )
                 if (bubble.state == BubbleState.Failed) {
-                    TextButton(onClick = onRetry, modifier = Modifier.testTag("button_retry")) { Text("Wyślij ponownie", color = c.onUserBubble) }
+                    TextButton(onClick = onRetry, modifier = Modifier.testTag("button_retry")) { Text("Wyślij ponownie", color = c.onBubbleUser) }
                 }
             }
         }

@@ -6,7 +6,7 @@
 .faq-section-list { display: grid; gap: var(--interval-3); }
 .faq-section-position { border-radius: var(--radius-m); background: var(--color-pow); border: 1px solid var(--color-line); }
 .faq-section-position[open] { border-color: var(--color-line-strong); }
-.faq-section-position summary { display: flex; justify-content: space-between; gap: var(--interval-4); padding: var(--interval-4) var(--interval-5); cursor: pointer; font: 600 17px/1.4 var(--kroj-nag); list-style: none; }
+.faq-section-position summary { display: flex; justify-content: space-between; gap: var(--interval-4); padding: var(--interval-4) var(--interval-5); cursor: pointer; font: 600 17px/1.4 var(--font-heading); list-style: none; }
 .faq-section-position summary::-webkit-details-marker { display: none; }
 .faq-section-position summary::after { content: "+"; flex: none; color: var(--color-accent); font-size: 22px; line-height: 1; }
 .faq-section-position[open] summary::after { content: "−"; }

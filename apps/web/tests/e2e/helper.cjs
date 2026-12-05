@@ -21,9 +21,9 @@ function awaitPort(port, limitMs = 15000) {
 async function startServer({ dist, port, mockScript, portMock = 18491 }) {
   const args = [path.join(__dirname, 'mock-server.mjs'), '--dist', dist, '--port', String(port), '--mock-core', String(portMock)];
   if (mockScript) args.push('--mock-script', mockScript);
-  const process = spawn(process.execPath, args, { stdio: 'inherit' });
+  const child = spawn(process.execPath, args, { stdio: 'inherit' });
   await awaitPort(port);
-  return { stop: () => process.kill('SIGTERM') };
+  return { stop: () => child.kill('SIGTERM') };
 }
 
 module.exports = { startServer };

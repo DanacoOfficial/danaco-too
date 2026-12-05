@@ -71,7 +71,7 @@ class ModelFixed:
         return self.answer
 
 
-class ModelRzucajacy:
+class ModelThrowing:
     def __init__(self, exception: Exception) -> None:
         self.exception = exception
 
@@ -85,14 +85,14 @@ class TestModel(unittest.IsolatedAsyncioTestCase):
         item = mail("szef@firma.test", "Projekt Danaco", "Wdrożenie")
         without_model = await classify(item, SETTINGS, None)
         with self.assertLogs("danaco_too.integrations.classifier", level="WARNING") as log:
-            w = await classify(item, SETTINGS, ModelRzucajacy(ModelPolicyError("sesja ma narzędzia: TAJNA-TRESC")))
+            w = await classify(item, SETTINGS, ModelThrowing(ModelPolicyError("sesja ma narzędzia: TAJNA-TRESC")))
         self.assertEqual((w.label, w.category, w.by), (without_model.label, without_model.category, "rules"))
         self.assertIn("model: naruszenie zasad", w.reasons)
         self.assertNotIn("SECRET-CONTENT", "\n".join(log.output), "w dzienniku nie ma treści ani komunikatu wyjątku")
 
     async def test_unavailable_model_gives_rules_result(self) -> None:
         item = mail("szef@firma.test", "Projekt Danaco", "Wdrożenie")
-        w = await classify(item, SETTINGS, ModelRzucajacy(ModelUnavailable("none")))
+        w = await classify(item, SETTINGS, ModelThrowing(ModelUnavailable("none")))
         self.assertEqual((w.category, w.by), ("work_admin", "rules"))
         self.assertIn("model niedostępny", w.reasons)
 

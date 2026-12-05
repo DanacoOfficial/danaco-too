@@ -17,7 +17,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from . import access_vault_api, api, ws
-from .body_limit import LIMIT_BODY_B, LimitBody
+from .body_limit import BODY_LIMIT_B, BodyLimit
 from .config import Config, load_config
 from .errors import ApiError
 from .integrations import api as integrations_api  # poczta, kalendarz, kontekst, telefon
@@ -93,7 +93,7 @@ def create_app(configuration: Config | None = None, service_factory: ServiceFact
         lifespan=lifespan,
         middleware=[
             # limit ciała przed uwierzytelnieniem: ogólny 2 MB, dla nagrań mowy wyższy z konfiguracji
-            Middleware(LimitBody, limit_b=LIMIT_BODY_B, path_limits={"/api/voice/recognize": configuration.speech_max_audio_bytes}),
+            Middleware(BodyLimit, limit_b=BODY_LIMIT_B, path_limits={"/api/voice/recognize": configuration.speech_max_audio_bytes}),
         ],
         exception_handlers={
             ApiError: handle_error_api,

@@ -34,7 +34,7 @@ from .privilege_broker import PrivilegeBroker, ProcessResult
 
 log = logging.getLogger("danaco_too.executor")
 EXECUTOR_ACTOR = "system:executor"
-LIMIT_ARGS = 50
+ARGS_LIMIT = 50
 ARGUMENT_LIMIT = 2000
 SSH_OPTIONS = ["-o", "ConnectTimeout=10", "-o", "StrictHostKeyChecking=accept-new", "-o", "LogLevel=ERROR",
              "-o", "ProxyCommand=none", "-o", "PermitLocalCommand=no"]  # fmt: skip
@@ -68,7 +68,7 @@ def validate_server(server: Any) -> str:
 
 def _command_list(value: Any) -> list[str]:
     if (
-        not isinstance(value, list) or not 1 <= len(value) <= LIMIT_ARGS
+        not isinstance(value, list) or not 1 <= len(value) <= ARGS_LIMIT
         or not all(isinstance(a, str) and 0 < len(a) <= ARGUMENT_LIMIT and "\x00" not in a for a in value)
     ):
         raise ApiError("E_BAD_REQUEST", "Pole command musi być niepustą listą tekstów (do 50 argumentów).")

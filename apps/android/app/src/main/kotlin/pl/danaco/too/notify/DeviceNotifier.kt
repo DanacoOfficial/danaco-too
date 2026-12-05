@@ -201,8 +201,8 @@ class AndroidDeviceNotifier(private val context: Context) : DeviceNotifier {
 /** Kanały powiadomień: pilne, ważne, informacyjne (makieta too-13) oraz usługa i sprawy do decyzji. */
 object Channels {
     const val URGENT = "urgent"
-    const val IMPORTANT = "valid"
-    const val INFO = "informational"
+    const val IMPORTANT = "important"
+    const val INFO = "info"
     const val SERVICE = "service"
 
     fun create(context: Context) {

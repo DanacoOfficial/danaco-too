@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  addUserMessage, inProgressAnswerIndex, MAX_HISTORY_PAGES, delayPonowienMs, markSent, emptyConversation, collectHistory, fromHistory,
+  addUserMessage, inProgressAnswerIndex, MAX_HISTORY_PAGES, retryDelayMs, markSent, emptyConversation, collectHistory, fromHistory,
   finishAnswer, applyFragment,
   type ConversationState,
 } from '../src/core/conversation.ts';
@@ -15,7 +15,7 @@ test('fragmenty odpowiedzi składają się w jeden dymek i kończą się statuse
   let s = addUserMessage(base, 'u1', 'Cześć', '10:00');
   s = markSent(s, 'u1', true);
   s = applyFragment(s, 'r1', 0, 'Dzień ', '10:00');
-  s = applyFragment(s, 'r1', 1, 'good', '10:00');
+  s = applyFragment(s, 'r1', 1, 'dobry', '10:00');
   assert.equal(s.bubbles.length, 2);
   assert.equal(s.bubbles[1]!.text, 'Dzień dobry');
   assert.equal(s.bubbles[1]!.state, 'stream');
@@ -60,7 +60,7 @@ test('historia z rdzenia: pomija role systemowe i mapuje statusy', () => {
 });
 
 test('opóźnienie ponowień rośnie wykładniczo do 30 s', () => {
-  assert.deepEqual([0, 1, 2, 3, 10].map(delayPonowienMs), [1000, 2000, 4000, 8000, 30000]);
+  assert.deepEqual([0, 1, 2, 3, 10].map(retryDelayMs), [1000, 2000, 4000, 8000, 30000]);
 });
 
 // --- ustalenie „Wysłanie w trakcie strumienia rozbija odpowiedź”: wiadomość użytkownika w trakcie strumienia nie dzieli odpowiedzi ---
@@ -69,7 +69,7 @@ test('wiadomość użytkownika w trakcie strumienia: kolejne fragmenty dopisują
   let s = addUserMessage(base, 'u1', 'Pierwsze', '10:00');
   s = applyFragment(s, 'r1', 0, 'Odpowiedź ', '10:00');
   s = addUserMessage(s, 'u2', 'Drugie, w trakcie odpowiedzi', '10:00');
-  s = applyFragment(s, 'r1', 1, 'ongoing', '10:01');
+  s = applyFragment(s, 'r1', 1, 'trwa', '10:01');
   assert.equal(s.bubbles.length, 3, 'odpowiedź nie rozpada się na dwa dymki');
   assert.equal(s.bubbles[1]!.text, 'Odpowiedź trwa');
   assert.equal(s.bubbles[1]!.state, 'stream');

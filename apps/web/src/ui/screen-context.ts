@@ -27,7 +27,7 @@ export function unread(context: ContextSnapshot): Unread {
 export function contextSentence(context: ContextSnapshot, activeAgents: number, version: string): string {
   const n = unread(context);
   const parts: string[] = [version ? t(T.serverRunningVersion, { version }) : T.serverRunning];
-  parts.push(activeAgents === 0 ? T.agentow0 : activeAgents === 1 ? T.agentow1 : t(T.agentsN, { n: activeAgents }));
+  parts.push(activeAgents === 0 ? T.agents0 : activeAgents === 1 ? T.agents1 : t(T.agentsN, { n: activeAgents }));
   if (context.openDecisions > 0) parts.push(t(T.decisionsToMake, { n: context.openDecisions }));
   if (context.pendingApprovals > 0) parts.push(t(T.tasksToApprove, { n: context.pendingApprovals }));
   if (n.urgentMail.length > 0) parts.push(t(T.urgentMessages, { n: n.urgentMail.length }));
@@ -50,7 +50,7 @@ export function mountContext(app: App, root: HTMLElement): () => void {
   root.innerHTML = `
     <div class="too-screen-head"><h2>${esc(T.title)}</h2><div class="too-screen-head__end"><span id="badge-live"></span></div></div>
     <div class="app-content" id="content" aria-live="polite" aria-busy="true">${skeletonState()}</div>`;
-  const content = root.querySelector<HTMLElement>('#zawartosc')!;
+  const content = root.querySelector<HTMLElement>('#content')!;
   const badgeLive = root.querySelector<HTMLElement>('#badge-live')!;
   let active = true;
   let context: ContextSnapshot | null = null;
@@ -66,7 +66,7 @@ export function mountContext(app: App, root: HTMLElement): () => void {
     if (!active) return;
     renderLive();
     const warning = error
-      ? `<div class="too-message too-message--error" role="alert">${icon('cloud-off')}<div><div class="too-message__title">${esc(error)}</div><div class="too-message__description">${esc(context ? T.lastState : T.error.description)}</div><button class="too-btn too-btn--wtorny too-btn--small" type="button" data-akcja="refresh" style="margin-top:10px">${esc(TEXT.general.tryAgain)}</button></div></div>`
+      ? `<div class="too-message too-message--error" role="alert">${icon('cloud-off')}<div><div class="too-message__title">${esc(error)}</div><div class="too-message__description">${esc(context ? T.lastState : T.error.description)}</div><button class="too-btn too-btn--secondary too-btn--small" type="button" data-action="refresh" style="margin-top:10px">${esc(TEXT.general.tryAgain)}</button></div></div>`
       : '';
     if (!context) { content.innerHTML = warning || skeletonState(); content.setAttribute('aria-busy', String(!error)); return; }
     const m = app.snapshot;
@@ -78,7 +78,7 @@ export function mountContext(app: App, root: HTMLElement): () => void {
       <div class="app-context">
         <div class="app-stack">
           <div class="app-sentence"><h3>${icon('star', true)}${esc(T.header)}</h3><p>${esc(contextSentence(context, agents, app.coreVersion))}</p>
-            <div class="app-sentence__footer">${esc(t(T.footer, { hour: hour(context.generatedAt) }))}<button class="too-btn too-btn--quiet too-btn--small" type="button" data-akcja="refresh" style="margin-left:auto">${esc(TEXT.general.refresh)}</button></div></div>
+            <div class="app-sentence__footer">${esc(t(T.footer, { hour: hour(context.generatedAt) }))}<button class="too-btn too-btn--quiet too-btn--small" type="button" data-action="refresh" style="margin-left:auto">${esc(TEXT.general.refresh)}</button></div></div>
           <div class="too-tiles app-tiles too-sequence">
             ${tile(context.openDecisions > 0 ? badge('decision', T.badgeToDecide) : badge('ok', T.badgeNone), String(context.openDecisions), T.tileDecisions)}
             ${tile(context.pendingApprovals > 0 ? badge('warning', T.badgeWaiting) : badge('ok', T.badgeNone), String(context.pendingApprovals), T.tileApprovals)}
@@ -92,7 +92,7 @@ export function mountContext(app: App, root: HTMLElement): () => void {
         </div>
         <div class="app-stack">
           <div class="too-card app-card-small"><div class="too-eyebrow" style="margin-bottom:8px">${esc(T.agents)}</div>
-            ${working.length === 0 ? `<div class="too-list__description">${esc(T.agentow0)}</div>` : `<div class="too-list">${working.map((z) => `<div class="too-list__item"><span class="too-icon-background too-icon-background--too" style="width:30px;height:30px">${icon('agent', true)}</span><div style="flex:1;min-width:0"><div class="too-list__title app-truncate">${esc(z.title || z.id)}</div><div class="too-list__description">${esc(z.role || '')}</div></div>${typeof z.costUsd === 'number' ? `<b class="too-num" style="font-size:13px">${esc(usd(z.costUsd))}</b>` : ''}</div>`).join('')}</div>`}</div>
+            ${working.length === 0 ? `<div class="too-list__description">${esc(T.agents0)}</div>` : `<div class="too-list">${working.map((z) => `<div class="too-list__item"><span class="too-icon-background too-icon-background--too" style="width:30px;height:30px">${icon('agent', true)}</span><div style="flex:1;min-width:0"><div class="too-list__title app-truncate">${esc(z.title || z.id)}</div><div class="too-list__description">${esc(z.role || '')}</div></div>${typeof z.costUsd === 'number' ? `<b class="too-num" style="font-size:13px">${esc(usd(z.costUsd))}</b>` : ''}</div>`).join('')}</div>`}</div>
           <div class="too-card app-card-small"><div class="too-eyebrow" style="margin-bottom:8px">${esc(T.urgent)}</div>
             ${n.urgentMail.length === 0 ? `<div class="too-list__description">${esc(T.noUrgent)}</div>` : `<div class="too-list">${n.urgentMail.map((u) => `<div class="too-list__item">${icon('message', true)}<span class="too-list__title app-truncate">${esc(u.from ?? T.unknownSender)}</span><div class="too-list__end">${badge('warning', T.urgent)}</div></div>`).join('')}</div>`}</div>
         </div>

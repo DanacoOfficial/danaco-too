@@ -5,7 +5,7 @@
 import type { DecisionInfo, DecisionShown, OrderInfo } from '@danaco-too/contract';
 import { t, TEXT } from '../text/pl.ts';
 import { shortDate, esc, icon, badge, emptyState, skeletonState, usd, type BadgeKind } from './html.ts';
-import { errorMessageFrom, titleZError } from './text-html.ts';
+import { errorMessageFrom, titleFromError } from './text-html.ts';
 import { listAppearance } from './motion.ts';
 import { generationCounter } from './screen-messages.ts';
 import type { App } from './types.ts';
@@ -25,26 +25,26 @@ const ORDER_STATES: Record<string, { text: string; kind: BadgeKind }> = {
 function decisionCard(d: DecisionInfo, wasShown?: DecisionShown): string {
   const pending = d.state === 'pending';
   const meta = [d.account, d.place, d.pointNr ? t(T.point, { n: d.pointNr }) : ''].filter(Boolean).join(' · ');
-  return `<article class="too-decyzja${d.irreversible ? ' app-krytyczna' : ''}" data-decyzja="${esc(d.id)}">
+  return `<article class="too-decision${d.irreversible ? ' app-critical' : ''}" data-decision="${esc(d.id)}">
     <div class="too-decision__head"><div style="flex:1"><div class="too-eyebrow" style="color:${d.irreversible ? 'var(--too-error)' : 'var(--too-decision-text)'}">${esc(d.irreversible ? T.critical : T.decision)}</div>
       <div class="too-decision__title">${esc(d.title)}</div></div>
       ${pending ? badge('decision', T.pendingStatus, true) : d.state === 'withdrawn' ? badge('', T.withdrawn, true) : badge('ok', T.resolvedStatus, true)}</div>
     <p class="too-decision__description">${esc(d.summary)}</p>
     <div class="app-meta">${esc(meta)}${meta ? ' · ' : ''}${esc(shortDate(d.firstSeenAt))}</div>
     ${d.irreversible ? `<div class="app-fingerprint">${icon('padlock')}${esc(T.irreversibleDescription)}</div>` : ''}
-    ${pending ? `<div class="too-decision__actions"><button class="too-btn too-btn--decision too-btn--small" type="button" data-pokaz="${esc(d.id)}">${icon('decision', true)}${esc(T.howToResolve)}</button></div>` : ''}
+    ${pending ? `<div class="too-decision__actions"><button class="too-btn too-btn--decision too-btn--small" type="button" data-show="${esc(d.id)}">${icon('decision', true)}${esc(T.howToResolve)}</button></div>` : ''}
     ${wasShown ? `<div class="too-message" role="status" style="margin-top:12px">${icon('info')}<div style="flex:1;min-width:0"><div class="too-message__title">${esc(T.inSessionTitle)}</div>
       <div class="too-message__description">${esc(wasShown.place ? t(T.inSessionDescription, { slot: wasShown.place }) : T.inSessionDescriptionNoPlace)}</div>
       <code class="too-mono app-command" id="command-${esc(d.id)}">${esc(wasShown.instruction)}</code>
-      <button class="too-btn too-btn--wtorny too-btn--small" type="button" data-kopiuj="command-${esc(d.id)}" style="margin-top:8px">${icon('copy', true)}${esc(T.copy)}</button></div></div>` : ''}
+      <button class="too-btn too-btn--secondary too-btn--small" type="button" data-copy="command-${esc(d.id)}" style="margin-top:8px">${icon('copy', true)}${esc(T.copy)}</button></div></div>` : ''}
   </article>`;
 }
 
 function orderCard(z: OrderInfo): string {
   const state = ORDER_STATES[z.state] ?? { text: z.state, kind: '' as BadgeKind };
   const working = z.state === 'running';
-  return `<article class="app-agent${working ? ' app-agent--pracuje' : ''}"><div class="app-agent__head">
-      <span class="too-ikona-tlo ${working ? 'too-icon-background--too' : z.state === 'awaiting_decision' ? 'too-icon-background--decision' : ''}">${icon('agent')}</span>
+  return `<article class="app-agent${working ? ' app-agent--working' : ''}"><div class="app-agent__head">
+      <span class="too-icon-background ${working ? 'too-icon-background--too' : z.state === 'awaiting_decision' ? 'too-icon-background--decision' : ''}">${icon('agent')}</span>
       <div style="flex:1;min-width:0"><div class="too-list__title app-truncate">${esc(z.title || z.id)}</div><div class="too-list__description">${esc(z.role || '–')}</div></div>
       ${badge(state.kind, state.text)}</div>
     ${typeof z.costUsd === 'number' ? `<span class="too-num app-meta">${esc(t(T.cost, { amount: usd(z.costUsd) }))}</span>` : ''}</article>`;
@@ -53,7 +53,7 @@ function orderCard(z: OrderInfo): string {
 export function mountDecisions(app: App, root: HTMLElement): () => void {
   root.innerHTML = `
     <div class="too-screen-head"><h2>${esc(T.title)}</h2><div class="too-screen-head__end">
-      <button class="too-btn too-btn--quiet too-btn--small" type="button" data-akcja="refresh" aria-label="${esc(T.refreshAria)}" title="${esc(T.refreshAria)}">${esc(TEXT.general.refresh)}</button></div></div>
+      <button class="too-btn too-btn--quiet too-btn--small" type="button" data-action="refresh" aria-label="${esc(T.refreshAria)}" title="${esc(T.refreshAria)}">${esc(TEXT.general.refresh)}</button></div></div>
     <div class="app-content">
       <div class="too-tabs" role="tablist" aria-label="${esc(T.tabsAria)}">
         <button role="tab" id="tab-pending" aria-selected="true" aria-pressed="true" data-tab="pending">${esc(T.pending)}</button>
@@ -124,7 +124,7 @@ export function mountDecisions(app: App, root: HTMLElement): () => void {
     if (show) {
       const id = show.dataset['show']!;
       void app.client.showInSession(id).then((w) => { shown.set(id, w); render(); })
-        .catch((e) => app.toast(titleZError(e, T.commandsError), 'error'));
+        .catch((e) => app.toast(titleFromError(e, T.commandsError), 'error'));
       return;
     }
     const copy = target.closest<HTMLElement>('[data-copy]');

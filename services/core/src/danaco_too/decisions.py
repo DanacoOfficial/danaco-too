@@ -29,7 +29,7 @@ log = logging.getLogger("danaco_too.decisions")
 
 FILE_LIMIT_B = 1_000_000
 SUMMARY_LIMIT = 300
-LIMIT_TITLE = 200
+TITLE_LIMIT = 200
 MAX_ITEM_NUMBER = 2**31 - 1
 KEY_PATTERN = re.compile(r"^[A-Za-z0-9_.\-]{1,100}$")
 
@@ -79,7 +79,7 @@ class DecisionExport(_Flexible):
 class SyncResult:
     files: int = 0
     invalid: int = 0
-    new_ones: int = 0
+    new_count: int = 0
     resolved: int = 0
     withdrawn_items: int = 0
 
@@ -99,15 +99,15 @@ def load_exports(directory: str | Path) -> tuple[list[tuple[str, DecisionExport]
         try:
             if file.stat().st_size > FILE_LIMIT_B:
                 raise ValueError("plik zbyt duży")
-            exportData = DecisionExport.model_validate(json.loads(file.read_text(encoding="utf-8")))
-            if exportData.version != 1:
-                raise ValueError(f"nieobsługiwana wersja eksportu: {exportData.version}")
+            export_data = DecisionExport.model_validate(json.loads(file.read_text(encoding="utf-8")))
+            if export_data.version != 1:
+                raise ValueError(f"nieobsługiwana wersja eksportu: {export_data.version}")
         except Exception as error:  # noqa: BLE001 - dowolny błąd jednego pliku (np. zbyt głęboki JSON) = plik niepoprawny
             # w dzienniku tylko nazwa pliku i klasa błędu — nie treść eksportu
             log.warning("odrzucono plik eksportu decyzji", extra={"file": file.name, "error": type(error).__name__})
             rejected += 1
             continue
-        result.append((key, exportData))
+        result.append((key, export_data))
     return result, rejected
 
 
@@ -159,11 +159,11 @@ async def synchronize(pool: asyncpg.Pool, directory: str | Path, hub: EventHub |
     exports, rejected = load_exports(directory)
     result = SyncResult(files=len(exports), invalid=rejected)
     notifications: list[dict[str, Any]] = []
-    for key, exportData in exports:
+    for key, export_data in exports:
         partial, new_notifications = SyncResult(), []
         try:
             async with pool.acquire() as connection, connection.transaction():
-                await _reconcile_file(connection, key, exportData, partial, new_notifications)
+                await _reconcile_file(connection, key, export_data, partial, new_notifications)
         except asyncpg.PostgresConnectionError:
             raise  # awaria bazy, nie błąd pliku
         except asyncpg.PostgresError as error:
@@ -172,7 +172,7 @@ async def synchronize(pool: asyncpg.Pool, directory: str | Path, hub: EventHub |
             result.files -= 1
             result.invalid += 1
             continue
-        result.new_ones += partial.new_ones
+        result.new_count += partial.new_count
         result.resolved += partial.resolved
         result.withdrawn_items += partial.withdrawn_items
         notifications.extend(new_notifications)
@@ -195,19 +195,19 @@ async def synchronize(pool: asyncpg.Pool, directory: str | Path, hub: EventHub |
 
 
 async def _reconcile_file(
-    connection: asyncpg.Connection, key: str, exportData: DecisionExport, result: SyncResult,
+    connection: asyncpg.Connection, key: str, export_data: DecisionExport, result: SyncResult,
     notifications: list[dict[str, Any]],
 ) -> None:  # fmt: skip
-    session = exportData.session
+    session = export_data.session
     # Blokada doradcza per plik: dwie równoległe synchronizacje (pętla obserwatora + ręczne decisions.refresh) nie
     # mogą się przeplatać na tych samych decyzjach — inaczej obie odczytują poprzedni != 'pending' i obie publikują
     # to samo powiadomienie. Blokada transakcyjna zwalnia się z COMMIT/ROLLBACK (działa też między procesami).
     await connection.execute("SELECT pg_advisory_xact_lock(hashtext($1)::bigint)", key)
     pending_identifiers: set[str] = set()
-    for p in exportData.pending:
-        id_full = f"{key}:{p.id}"
-        pending_identifiers.add(id_full)
-        previous = await connection.fetchval("SELECT state FROM decisions WHERE id = $1 FOR UPDATE", id_full)
+    for p in export_data.pending:
+        full_id = f"{key}:{p.id}"
+        pending_identifiers.add(full_id)
+        previous = await connection.fetchval("SELECT state FROM decisions WHERE id = $1 FOR UPDATE", full_id)
         line = await connection.fetchrow(
             "INSERT INTO decisions (id, export_key, decision_id, session_id, account, place, session_title,"
             " session_status, kind, point_nr, title, summary, irreversible, options, state, created_at)"
@@ -217,16 +217,16 @@ async def _reconcile_file(
             " kind = EXCLUDED.kind, point_nr = EXCLUDED.point_nr, title = EXCLUDED.title, summary = EXCLUDED.summary,"
             " irreversible = EXCLUDED.irreversible, options = EXCLUDED.options, state = 'pending',"
             " resolution = NULL, resolved_at = NULL, last_seen_at = now() RETURNING *",
-            id_full, key, p.id, session.id, session.account, session.place,
-            truncate_text(session.title or "", LIMIT_TITLE) or None, session.status, p.kind, p.point_nr,
-            truncate_text(p.title or "", LIMIT_TITLE), truncate_text(p.summary or "", SUMMARY_LIMIT), p.irreversible,
+            full_id, key, p.id, session.id, session.account, session.place,
+            truncate_text(session.title or "", TITLE_LIMIT) or None, session.status, p.kind, p.point_nr,
+            truncate_text(p.title or "", TITLE_LIMIT), truncate_text(p.summary or "", SUMMARY_LIMIT), p.irreversible,
             p.options, _time(p.created_at),
         )  # fmt: skip
         if previous != "pending":
-            result.new_ones += 1
+            result.new_count += 1
             notifications.append(decision_description(line))
     # oczekujące w bazie, których już nie ma w pending: rozstrzygnięte (jeśli w resolved_recent) albo wycofane
-    resolved = {r.id: r for r in exportData.resolved_recent}
+    resolved = {r.id: r for r in export_data.resolved_recent}
     overdue = await connection.fetch(
         "SELECT id, decision_id FROM decisions WHERE export_key = $1 AND state = 'pending'", key
     )
@@ -247,14 +247,14 @@ async def _reconcile_file(
             )
             result.withdrawn_items += 1
     # historia: ostatnio rozstrzygnięte, których rdzeń nie widział jako oczekujących
-    for r in exportData.resolved_recent:
+    for r in export_data.resolved_recent:
         await connection.execute(
             "INSERT INTO decisions (id, export_key, decision_id, session_id, account, place, session_title,"
             " session_status, kind, title, state, resolution, resolved_at)"
             " VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'resolved',$11,$12) ON CONFLICT (id) DO NOTHING",
             f"{key}:{r.id}", key, r.id, session.id, session.account, session.place,
-            truncate_text(session.title or "", LIMIT_TITLE) or None, session.status, r.kind or "unknown",
-            truncate_text(r.title or "", LIMIT_TITLE), r.resolution, _time(r.resolved_at),
+            truncate_text(session.title or "", TITLE_LIMIT) or None, session.status, r.kind or "unknown",
+            truncate_text(r.title or "", TITLE_LIMIT), r.resolution, _time(r.resolved_at),
         )  # fmt: skip
 
 

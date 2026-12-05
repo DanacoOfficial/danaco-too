@@ -57,25 +57,25 @@ fun TooColors.toMaterial(dark: Boolean): ColorScheme =
     if (dark) {
         darkColorScheme(
             primary = accent, onPrimary = onAccent, primaryContainer = accentBackground, onPrimaryContainer = text,
-            secondary = accentFilled, onSecondary = onAccent, secondaryContainer = accentBackground, onSecondaryContainer = text,
-            tertiary = decision, onTertiary = onDecision, tertiaryContainer = attentionBackground, onTertiaryContainer = decisionText,
+            secondary = accentFill, onSecondary = onAccent, secondaryContainer = accentBackground, onSecondaryContainer = text,
+            tertiary = decision, onTertiary = onDecision, tertiaryContainer = warningBackground, onTertiaryContainer = decisionText,
             background = background, onBackground = text,
-            surface = surface, onSurface = text, surfaceVariant = powierzchnia2, onSurfaceVariant = tekst2,
+            surface = surface, onSurface = text, surfaceVariant = surface2, onSurfaceVariant = text2,
             surfaceContainerLowest = surfaceInset, surfaceContainerLow = surface, surfaceContainer = surface,
-            surfaceContainerHigh = powierzchnia2, surfaceContainerHighest = powierzchnia2,
-            outline = strongLine, outlineVariant = line,
+            surfaceContainerHigh = surface2, surfaceContainerHighest = surface2,
+            outline = lineStrong, outlineVariant = line,
             error = error, onError = onAccent, errorContainer = errorBackground, onErrorContainer = text,
         )
     } else {
         lightColorScheme(
             primary = accent, onPrimary = onAccent, primaryContainer = accentBackground, onPrimaryContainer = text,
-            secondary = accentFilled, onSecondary = onAccent, secondaryContainer = accentBackground, onSecondaryContainer = text,
-            tertiary = decision, onTertiary = onDecision, tertiaryContainer = attentionBackground, onTertiaryContainer = decisionText,
+            secondary = accentFill, onSecondary = onAccent, secondaryContainer = accentBackground, onSecondaryContainer = text,
+            tertiary = decision, onTertiary = onDecision, tertiaryContainer = warningBackground, onTertiaryContainer = decisionText,
             background = background, onBackground = text,
-            surface = surface, onSurface = text, surfaceVariant = powierzchnia2, onSurfaceVariant = tekst2,
+            surface = surface, onSurface = text, surfaceVariant = surface2, onSurfaceVariant = text2,
             surfaceContainerLowest = surfaceInset, surfaceContainerLow = surface, surfaceContainer = surface,
-            surfaceContainerHigh = powierzchnia2, surfaceContainerHighest = powierzchnia2,
-            outline = strongLine, outlineVariant = line,
+            surfaceContainerHigh = surface2, surfaceContainerHighest = surface2,
+            outline = lineStrong, outlineVariant = line,
             error = error, onError = onAccent, errorContainer = errorBackground, onErrorContainer = text,
         )
     }

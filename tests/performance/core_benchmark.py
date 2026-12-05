@@ -4,14 +4,14 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 """Pomiar wydajności rdzenia: prawdziwy proces uvicorn na tymczasowej bazie PostgreSQL.
 
-    tools/test-cluster.sh python tests/performance/core_benchmark.py [--obciazenie-s 120] [--klienci 20] [--cel-zdarzen 1000]
-                                                                         [--wyniki katalog] [--tylko-raport]
+    tools/test-cluster.sh python tests/performance/core_benchmark.py [--load-s 120] [--clients 20] [--target-events 1000]
+                                                                         [--results katalog] [--only-report]
 
 Mierzy: TTFB GET /api/status (200 prób), czas połączenia WS (30 prób), narzut rdzenia na strumień modelu (mock-model),
 RSS w spoczynku i pod obciążeniem (N klientów WS, wskazana liczba zdarzeń/s przez wskazany czas), kolejkę offline
 (5 wiadomości, powtórzenia po „zabiciu procesu”, brak duplikatów, kolejność, czas opróżnienia).
-Wynik: <wyniki>/wydajnosc-rdzenia.json i tabela „zmierzone vs cel” na wyjściu. Kod wyjścia 1, gdy którykolwiek cel nie jest spełniony
-(chyba że --tylko-raport). Wymaga zależności rdzenia oraz pakietu `websockets` (tests/performance/requirements.txt).
+Wynik: <results>/performance-core.json i tabela „zmierzone vs cel” na wyjściu. Kod wyjścia 1, gdy którykolwiek cel nie jest spełniony
+(chyba że --only-report). Wymaga zależności rdzenia oraz pakietu `websockets` (tests/performance/requirements.txt).
 """
 
 from __future__ import annotations
@@ -61,7 +61,7 @@ async def _sender_asynchronously(address: str, device_id: str, key_hex: str, eve
 
         async def one_item(number: int) -> None:
             nonlocal sent, errors
-            body = json.dumps({"kind": "test.obciazenie", "payload": {"n": number}}, separators=(",", ":")).encode()
+            body = json.dumps({"kind": "test.load", "payload": {"n": number}}, separators=(",", ":")).encode()
             headers = {**key.headers("POST", "/api/queue", body, device_id), "content-type": "application/json"}
             start = time.perf_counter()
             try:
@@ -224,10 +224,10 @@ async def stream_overhead_measurement(server: ProbeServer, attempts: int = 20) -
 
 async def load(server: ProbeServer, clients: int, event_target_s: int, time_s: float) -> dict[str, Any]:
     """N klientów WS; źródło zdarzeń: POST /api/queue (każde = queue.changed rozsyłane do wszystkich klientów)."""
-    senders = [await new_client(server, "windows", f"nadawca-{i}") for i in range(SENDERS)]
+    senders = [await new_client(server, "windows", f"sender-{i}") for i in range(SENDERS)]
     receivers = []
     for i in range(clients):
-        ws = WsClient(server, await new_client(server, "android", f"odbiorca-{i}"))
+        ws = WsClient(server, await new_client(server, "android", f"recipient-{i}"))
         await ws.connect()
         ws.listen()
         receivers.append(ws)
@@ -279,10 +279,10 @@ K6_SCRIPT = """import http from 'k6/http';
 import { check } from 'k6';
 export const options = { vus: 50, duration: '10s' };
 export default function () {
-  const zdrowie = http.get(`${__ENV.ADRES}/api/health`);
-  check(zdrowie, { 'zdrowie 200': (r) => r.status === 200 });
-  const bez_podpisu = http.get(`${__ENV.ADRES}/api/status`);
-  check(bez_podpisu, { 'stan bez podpisu 401': (r) => r.status === 401 });
+  const health = http.get(`${__ENV.ADDRESS}/api/health`);
+  check(health, { 'health 200': (r) => r.status === 200 });
+  const without_signature = http.get(`${__ENV.ADDRESS}/api/status`);
+  check(without_signature, { 'status without signature 401': (r) => r.status === 401 });
 }
 """
 
@@ -295,17 +295,17 @@ def k6_measurement_without_signature(server: ProbeServer) -> dict[str, Any]:
     if shutil.which("k6") is None:
         return {"skipped": "k6 niedostępne"}
     directory = Path(tempfile.mkdtemp(prefix="too-k6-"))
-    (directory / "zdrowie.js").write_text(K6_SCRIPT, encoding="utf-8")
+    (directory / "health.js").write_text(K6_SCRIPT, encoding="utf-8")
     # nosemgrep: dangerous-subprocess-use-audit -- stała lista argumentów, bez powłoki
-    result = subprocess.run(["k6", "run", "--quiet", "-e", f"ADRES={server.address}", "--summary-export", str(directory / "wynik.json"),
-                            str(directory / "zdrowie.js")], capture_output=True, text=True, timeout=120, check=False)  # fmt: skip
+    result = subprocess.run(["k6", "run", "--quiet", "-e", f"ADDRESS={server.address}", "--summary-export", str(directory / "result.json"),
+                            str(directory / "health.js")], capture_output=True, text=True, timeout=120, check=False)  # fmt: skip
     try:
-        summary = json.loads((directory / "wynik.json").read_text(encoding="utf-8"))["metrics"]
+        summary = json.loads((directory / "result.json").read_text(encoding="utf-8"))["metrics"]
     except (OSError, ValueError, KeyError):
         return {"error": f"k6 kod {result.returncode}", "stderr": result.stderr[-300:]}
     times = summary["http_req_duration"]
-    return {"tasks_s": round(summary["http_reqs"]["rate"], 1), "p95_ms": round(times["p(95)"], 2), "checks_ok": summary["checks"].get("passes", 0),
-            "checks_invalid": summary["checks"].get("fails", 0)}  # fmt: skip
+    return {"requests_s": round(summary["http_reqs"]["rate"], 1), "p95_ms": round(times["p(95)"], 2), "checks_ok": summary["checks"].get("passes", 0),
+            "checks_failed": summary["checks"].get("fails", 0)}  # fmt: skip
 
 
 async def offline_queue(server: ProbeServer) -> dict[str, Any]:
@@ -328,24 +328,24 @@ async def offline_queue(server: ProbeServer) -> dict[str, Any]:
 
 
 def rating(results: dict[str, Any], targets: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
-    obc = results["load"]
+    load_result = results["load"]
     lines = [
         ("P14", "TTFB GET /api/status p95", results["ttfb"]["p95_ms"], targets["P14"]["p95_max"], "ms"),
         ("P14", "połączenie WS p95", results["ws"]["p95_ms"], targets["P14"]["ws_max"], "ms"),
         ("P14", "narzut rdzenia na strumień modelu p95 (netto)", results["overhead"]["p95_ms"], targets["P14"]["overhead_max"], "ms"),
         ("P13", "RSS w spoczynku", results["rss_resting_mb"], targets["P13"]["max"], "MB"),
-        ("P13", f"RSS pod obciążeniem ({obc['clients']} WS)", obc["rss_szczyt_mb"], targets["P13"]["max_obciazenie"], "MB"),
+        ("P13", f"RSS pod obciążeniem ({load_result['clients']} WS)", load_result["rss_peak_mb"], targets["P13"]["max_load"], "MB"),
         ("P09", "kolejka offline: utracone", 5 - results["offline"]["delivered"], 0, "szt."),
         ("P09", "kolejka offline: zdublowane", results["offline"]["duplicates"], 0, "szt."),
         ("P09", "kolejka offline: czas opróżnienia", results["offline"]["time_s"], targets["P09"]["max"], "s"),
-        ("P13", f"przepustowość: osiągnięte zdarzenia/s (cel {obc['event_target_s']})", obc["osiagniete_zdarzen_s"], None, "zdarz./s"),
-        ("P13", "klienci WS z utratą zdarzeń / zamknięte gniazda", len(obc["closed_sockets"]) + obc["clients_from_loss"], 0, "szt."),
+        ("P13", f"przepustowość: osiągnięte zdarzenia/s (cel {load_result['event_target_s']})", load_result["reached_events_s"], None, "zdarz./s"),
+        ("P13", "klienci WS z utratą zdarzeń / zamknięte gniazda", len(load_result["closed_sockets"]) + load_result["clients_from_loss"], 0, "szt."),
     ]
     result = []
     for id_, name, measured_items, target, unit in lines:
         if target is None:
-            passed_items = measured_items >= 0.9 * obc["event_target_s"]
-            text_target = f"≥ {int(0.9 * obc['event_target_s'])}"
+            passed_items = measured_items >= 0.9 * load_result["event_target_s"]
+            text_target = f"≥ {int(0.9 * load_result['event_target_s'])}"
         else:
             passed_items = measured_items <= target
             text_target = f"≤ {target}"
@@ -381,9 +381,9 @@ async def run_benchmark(args: argparse.Namespace) -> int:
     for w in table:
         print(f"{w['id']:4} {w['metric']:62} {w['measured']:>10} {w['target']:>10} {w['result']}")
     print(f"start rdzenia: {results['start_core_s']} s; błędy ERROR w dzienniku serwera: {results['log_errors_server']}")
-    obc = results["load"]
-    print(f"obciążenie: {obc['sent_ok']} zdarzeń w {obc['time_s']} s, API p50/p95 = {obc['api_p50_ms']:.0f}/{obc['api_p95_ms']:.0f} ms, "
-          f"CPU rdzenia {obc['cpu_core_cores']} rdzenia, generator {obc['cpu_generator_cores']} rdzenia")  # fmt: skip
+    load_result = results["load"]
+    print(f"obciążenie: {load_result['sent_ok']} zdarzeń w {load_result['time_s']} s, API p50/p95 = {load_result['api_p50_ms']:.0f}/{load_result['api_p95_ms']:.0f} ms, "
+          f"CPU rdzenia {load_result['cpu_core_cores']} rdzenia, generator {load_result['cpu_generator_cores']} rdzenia")  # fmt: skip
     print(f"k6 (bez podpisu): {results['k6_without_signature']}")
     failed_items = [w for w in table if w["result"] != "PASS"]
     return 0 if args.report_only or not failed_items else 1

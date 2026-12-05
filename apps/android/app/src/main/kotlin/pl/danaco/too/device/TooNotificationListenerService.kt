@@ -59,7 +59,7 @@ class TooNotificationListenerService : NotificationListenerService() {
         fun current(): TooNotificationListenerService? = active
 
         /** Czy użytkownik przyznał dostęp do powiadomień dla tej aplikacji. */
-        fun maAccess(context: Context): Boolean {
+        fun hasAccess(context: Context): Boolean {
             val enabled = android.provider.Settings.Secure.getString(
                 context.contentResolver, "enabled_notification_listeners",
             ) ?: return false

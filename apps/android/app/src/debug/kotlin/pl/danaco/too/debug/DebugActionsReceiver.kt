@@ -22,7 +22,7 @@ class DebugActionsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val container = (context.applicationContext as TooApplication).container
         if (intent.action == "pl.danaco.too.debug.OVERLAY") {
-            // `am broadcast … -a pl.danaco.too.debug.NAKLADKA --ez wlacz true --es strona LEWA --ei polozenie 40 --ei widocznosc 80`
+            // `am broadcast … -a pl.danaco.too.debug.OVERLAY --ez enable true --es page LEFT --ei location 40 --ei visibility 80`
             container.assistant.change {
                 it.copy(
                     overlay = intent.getBooleanExtra("enable", true),
@@ -47,7 +47,7 @@ class DebugActionsReceiver : BroadcastReceiver() {
                         commandId = intent.getStringExtra("id") ?: UUID.randomUUID().toString(),
                         to = intent.getStringExtra("to") ?: "+48500100200",
                         body = intent.getStringExtra("body") ?: "Będę za 10 minut.",
-                        category = intent.getStringExtra("category") ?: "personal",
+                        category = intent.getStringExtra("category") ?: "personal_family",
                         level = intent.getIntExtra("level", 1),
                         contactName = intent.getStringExtra("name"),
                     ),

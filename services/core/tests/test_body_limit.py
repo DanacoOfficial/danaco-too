@@ -10,7 +10,7 @@ from typing import Any
 
 try:
     from danaco_too.application import create_app
-    from danaco_too.body_limit import LIMIT_BODY_B, LimitBody
+    from danaco_too.body_limit import BODY_LIMIT_B, BodyLimit
     from danaco_too.config import load_config
     from starlette.applications import Starlette
     from starlette.middleware import Middleware
@@ -23,7 +23,7 @@ try:
 except (ImportError, RuntimeError) as error:  # np. brak starlette albo zależności rdzenia
     MISSING = error
 
-LIMIT_VOICE_B = 10_000_000
+VOICE_LIMIT_B = 10_000_000
 
 
 def build_sample_app(events: list[str]) -> "Starlette":
@@ -36,7 +36,7 @@ def build_sample_app(events: list[str]) -> "Starlette":
 
     return Starlette(
         routes=[Route("/api/queue", route, methods=["POST"]), Route("/api/voice/recognize", route, methods=["POST"])],
-        middleware=[Middleware(LimitBody, limit_b=LIMIT_BODY_B, path_limits={"/api/voice/recognize": LIMIT_VOICE_B})],
+        middleware=[Middleware(BodyLimit, limit_b=BODY_LIMIT_B, path_limits={"/api/voice/recognize": VOICE_LIMIT_B})],
     )
 
 
@@ -47,14 +47,14 @@ class TestHeaderContentLength(unittest.TestCase):
         self.client = TestClient(build_sample_app(self.events))
 
     def test_body_over_limit_is_rejected_before_authentication(self) -> None:
-        answer = self.client.post("/api/queue", content=b"x" * (LIMIT_BODY_B + 1))
+        answer = self.client.post("/api/queue", content=b"x" * (BODY_LIMIT_B + 1))
         self.assertEqual(answer.status_code, 400)
         self.assertEqual(answer.json(), {"code": "E_BAD_REQUEST", "message": "Ciało żądania jest zbyt duże (limit 2 MB).", "status": "error"})
         self.assertEqual(self.events, [], "handler (uwierzytelnienie) nie powinien się wykonać")
         self.assertEqual(answer.headers["content-type"], "application/json")
 
     def test_body_within_limit_passes(self) -> None:
-        answer = self.client.post("/api/queue", content=b"x" * LIMIT_BODY_B)
+        answer = self.client.post("/api/queue", content=b"x" * BODY_LIMIT_B)
         self.assertEqual(answer.status_code, 200)
         self.assertEqual(self.events, ["authentication"])
 
@@ -62,17 +62,17 @@ class TestHeaderContentLength(unittest.TestCase):
         three_mb = b"x" * 3_000_000
         self.assertEqual(self.client.post("/api/voice/recognize", content=three_mb).status_code, 200)
         self.assertEqual(self.client.post("/api/queue", content=three_mb).status_code, 400)
-        too_big = self.client.post("/api/voice/recognize", content=b"x" * (LIMIT_VOICE_B + 1))
+        too_big = self.client.post("/api/voice/recognize", content=b"x" * (VOICE_LIMIT_B + 1))
         self.assertEqual((too_big.status_code, too_big.json()["code"]), (400, "E_BAD_REQUEST"))
         self.assertIn("10 MB", too_big.json()["message"])
         self.assertEqual(self.events, ["authentication"])  # tylko nagranie 3 MB; reszta odrzucona przed handlerem
 
     def test_full_app_rejects_before_authentication_and_voice_limit_comes_from_config(self) -> None:
         client = TestClient(create_app(load_config({"DANACO_TOO_SPEECH_MAX_AUDIO_BYTES": "3000000"})))
-        large = client.post("/api/queue", content=b"x" * (LIMIT_BODY_B + 1))
+        large = client.post("/api/queue", content=b"x" * (BODY_LIMIT_B + 1))
         self.assertEqual((large.status_code, large.json()["code"]), (400, "E_BAD_REQUEST"))  # a nie 503 braku bazy
-        male = client.post("/api/queue", json={"kind": "x"})
-        self.assertEqual((male.status_code, male.json()["code"]), (503, "E_DATABASE_UNAVAILABLE"))
+        small = client.post("/api/queue", json={"kind": "x"})
+        self.assertEqual((small.status_code, small.json()["code"]), (503, "E_DATABASE_UNAVAILABLE"))
         voice = client.post("/api/voice/recognize", content=b"x" * 3_000_001)
         self.assertEqual((voice.status_code, voice.json()["code"]), (400, "E_BAD_REQUEST"))
         voice_ok = client.post("/api/voice/recognize", content=b"x" * 2_500_000)
@@ -144,8 +144,8 @@ class TestStreamWithoutHeader(unittest.TestCase):
         async def send(_: dict[str, Any]) -> None:
             return None
 
-        asyncio.run(LimitBody(app)({"type": "websocket", "path": "/ws"}, nothing, send))
-        asyncio.run(LimitBody(app)({"type": "lifespan"}, nothing, send))
+        asyncio.run(BodyLimit(app)({"type": "websocket", "path": "/ws"}, nothing, send))
+        asyncio.run(BodyLimit(app)({"type": "lifespan"}, nothing, send))
         self.assertEqual(calls, ["websocket", "lifespan"])
 
 

@@ -251,7 +251,7 @@ export class CoreClient {
   checkAccess = (id: string) => this.task<CredentialCheckResult>('POST', `/api/credentials/${encodeURIComponent(id)}/verify`, {});
 
   /** Tożsamość do składania potwierdzeń działań krytycznych (null przed zalogowaniem). */
-  identityDoConfirmations(): Identity2 | null {
+  identityForConfirmations(): Identity2 | null {
     return this.identity;
   }
 

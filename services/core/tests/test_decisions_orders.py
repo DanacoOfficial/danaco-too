@@ -21,7 +21,7 @@ except ImportError as error:  # brak pydantic/asyncpg
 SCHEMA = Path(__file__).resolve().parents[3] / "contracts" / "schemas" / "decisions-v1.schema.json"
 
 
-def exportData(**changes) -> dict:
+def export_data(**changes) -> dict:
     data = {
         "version": 1,
         "updated_at": "2026-10-14T10:00:00Z",
@@ -50,7 +50,7 @@ class TestDecisionReader(unittest.TestCase):
         return file
 
     def test_valid_file_is_loaded_with_key_from_name(self) -> None:
-        self.save("admin-09ee9d16.json", exportData())
+        self.save("admin-09ee9d16.json", export_data())
         result, rejected = decisions.load_exports(self.directory)
         self.assertEqual(rejected, 0)
         self.assertEqual([k for k, _ in result], ["admin-09ee9d16"])
@@ -59,7 +59,7 @@ class TestDecisionReader(unittest.TestCase):
         self.assertEqual(e.resolved_recent[0].resolution, "accepted")
 
     def test_unknown_fields_and_unknown_kinds_are_tolerated(self) -> None:
-        data = exportData()
+        data = export_data()
         data["new_field_v1_1"] = {"x": 1}
         data["pending"][0]["kind"] = "kind-from-future"
         data["pending"][0]["extra"] = True
@@ -70,17 +70,17 @@ class TestDecisionReader(unittest.TestCase):
 
     def test_corrupted_files_are_skipped_and_counted(self) -> None:
         self.save("admin-11111111.json", "{to nie jest json")
-        self.save("admin-22222222.json", exportData(version=2))
+        self.save("admin-22222222.json", export_data(version=2))
         self.save("admin-33333333.json", {"version": 1, "pending": "nie lista"})
-        self.save("admin-44444444.json", exportData(pending=[{"kind": "plan"}]))  # brak id decyzji
-        self.save("zly nazwa.json", exportData())
-        self.save("admin-55555555.json", exportData())
+        self.save("admin-44444444.json", export_data(pending=[{"kind": "plan"}]))  # brak id decyzji
+        self.save("zly nazwa.json", export_data())
+        self.save("admin-55555555.json", export_data())
         result, rejected = decisions.load_exports(self.directory)
         self.assertEqual([k for k, _ in result], ["admin-55555555"])
         self.assertEqual(rejected, 5)
 
     def test_links_directories_and_other_extensions_are_ignored(self) -> None:
-        target = self.save("admin-66666666.json", exportData())
+        target = self.save("admin-66666666.json", export_data())
         os.symlink(target, self.directory / "admin-77777777.json")
         (self.directory / "replies").mkdir()  # wersja 2 — katalog odpowiedzi nie jest czytany ani tworzony
         self.save("notatka.txt", "x")
@@ -90,7 +90,7 @@ class TestDecisionReader(unittest.TestCase):
         self.assertFalse((self.directory / "replies" / "x").exists())
 
     def test_too_large_file_is_rejected(self) -> None:
-        self.save("admin-88888888.json", exportData(updated_at="x" * (decisions.FILE_LIMIT_B + 10)))
+        self.save("admin-88888888.json", export_data(updated_at="x" * (decisions.FILE_LIMIT_B + 10)))
         result, rejected = decisions.load_exports(self.directory)
         self.assertEqual((result, rejected), ([], 1))
 
@@ -111,24 +111,24 @@ class TestDecisionReader(unittest.TestCase):
             import jsonschema
         except ImportError:
             self.skipTest("brak biblioteki jsonschema")
-        scheme = json.loads(SCHEMA.read_text(encoding="utf-8"))
-        jsonschema.Draft202012Validator.check_schema(scheme)
-        validator = jsonschema.Draft202012Validator(scheme, format_checker=jsonschema.FormatChecker())
-        validator.validate(exportData())
-        invalid = exportData()
+        schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+        jsonschema.Draft202012Validator.check_schema(schema)
+        validator = jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker())
+        validator.validate(export_data())
+        invalid = export_data()
         invalid["pending"][0]["summary"] = "x" * 301
         with self.assertRaises(jsonschema.ValidationError):
             validator.validate(invalid)
-        invalid = exportData(version=2)
+        invalid = export_data(version=2)
         with self.assertRaises(jsonschema.ValidationError):
             validator.validate(invalid)
 
     @unittest.skipUnless(SCHEMA.is_file(), "brak schematu")
     def test_schema_has_contract_keys_and_reader_accepts_them(self) -> None:
-        scheme = json.loads(SCHEMA.read_text(encoding="utf-8"))
-        self.assertEqual(set(scheme["required"]), {"version", "updated_at", "session", "pending", "resolved_recent"})
-        self.assertIn("work-decisions", scheme["description"])  # opis ścieżki eksportu
-        self.save("admin-99999999.json", exportData())
+        schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+        self.assertEqual(set(schema["required"]), {"version", "updated_at", "session", "pending", "resolved_recent"})
+        self.assertIn("work-decisions", schema["description"])  # opis ścieżki eksportu
+        self.save("admin-99999999.json", export_data())
         self.assertEqual(len(decisions.load_exports(self.directory)[0]), 1)
 
 
@@ -204,25 +204,25 @@ class TestSyncWithdrawal(unittest.TestCase):
         self.assertEqual(withdrawal, (["admin-11111111"],))  # klucz uszkodzonego pliku jest chroniony
 
     def test_present_file_list_does_not_depend_on_validity(self) -> None:
-        (self.directory / "admin-22222222.json").write_text(json.dumps(exportData(pending=[])), encoding="utf-8")
+        (self.directory / "admin-22222222.json").write_text(json.dumps(export_data(pending=[])), encoding="utf-8")
         (self.directory / "admin-23232323.json").write_text("{zepsuty", encoding="utf-8")
         self.assertEqual(decisions.export_names(self.directory), {"admin-22222222", "admin-23232323"})
         self.assertIsNone(decisions.export_names(self.directory / "nie-ma"))
 
     def test_item_number_out_of_range_breaks_only_its_file(self) -> None:
-        invalid = exportData()
+        invalid = export_data()
         invalid["pending"][0]["point_nr"] = 2**31
         (self.directory / "admin-33333333.json").write_text(json.dumps(invalid), encoding="utf-8")
-        (self.directory / "admin-44444444.json").write_text(json.dumps(exportData()), encoding="utf-8")
+        (self.directory / "admin-44444444.json").write_text(json.dumps(export_data()), encoding="utf-8")
         result = self.synchronize()
-        self.assertEqual((result.files, result.invalid, result.new_ones), (1, 1, 1))
+        self.assertEqual((result.files, result.invalid, result.new_count), (1, 1, 1))
         (withdrawal,) = self.pool.withdrawals()
         self.assertEqual(sorted(withdrawal[0]), ["admin-33333333", "admin-44444444"])
 
     def test_item_number_at_range_boundary(self) -> None:
         file = self.directory / "admin-55555555.json"
         for number, rejected in ((0, 0), (2**31 - 1, 0), (-1, 1), (2**31, 1)):
-            data = exportData()
+            data = export_data()
             data["pending"][0]["point_nr"] = number
             file.write_text(json.dumps(data), encoding="utf-8")
             self.assertEqual(decisions.load_exports(self.directory)[1], rejected, number)

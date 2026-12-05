@@ -14,12 +14,12 @@ from ..config import Config
 from .wiring import Integrations
 
 log = logging.getLogger("danaco_too.integrations.handlers")
-Handling = Callable[[asyncpg.Record], Awaitable[None]]
+Handler = Callable[[asyncpg.Record], Awaitable[None]]
 
 KINDS = ("mail.sync", "mail.send", "calendar.sync", "integrations.cleanup")
 
 
-def integration_handlers(integrations: Integrations, pool: asyncpg.Pool, configuration: Config) -> dict[str, Handling]:
+def integration_handlers(integrations: Integrations, pool: asyncpg.Pool, configuration: Config) -> dict[str, Handler]:
     async def mail_sync(task: asyncpg.Record) -> None:
         indicated = (task["payload"] or {}).get("mailbox")
         names = [indicated] if indicated else [s.name for s in integrations.settings.mailboxes]

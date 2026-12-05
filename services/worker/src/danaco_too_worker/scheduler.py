@@ -29,7 +29,7 @@ async def schedule_once(queue: JobQueue, settings: IntegrationsConfig, *, with_c
     added: list[str] = []
     for kind, title in plan:
         try:
-            await queue.enqueue(kind, {}, title=title, created_by="system:planista", dedupe_key=kind)
+            await queue.enqueue(kind, {}, title=title, created_by="system:scheduler", dedupe_key=kind)
             added.append(kind)
         except ApiError:
             pass  # E_CONFLICT: zadanie tego rodzaju już czeka
@@ -38,34 +38,34 @@ async def schedule_once(queue: JobQueue, settings: IntegrationsConfig, *, with_c
 
 async def loop(queue: JobQueue, settings: IntegrationsConfig) -> None:
     with_calendar = bool(settings.caldav_url)
-    od_cleanup = DAY_S  # pierwsze sprzątanie przy starcie
-    od_overview = DAY_S  # samoleczenie łańcucha memory.review: przy starcie i raz na dobę
+    since_cleanup = DAY_S  # pierwsze sprzątanie przy starcie
+    since_overview = DAY_S  # samoleczenie łańcucha memory.review: przy starcie i raz na dobę
     # sync_interval_s <= 0 wyłącza cykliczny sync integracji (mail/kalendarz/sprzątanie) — bez tego krok spadłby do
-    # KROK_MIN_S i planista zakładałby mail.sync co 1 s. Samoleczenie przeglądu pamięci (raz na dobę) działa dalej.
+    # STEP_MIN_S i planista zakładałby mail.sync co 1 s. Samoleczenie przeglądu pamięci (raz na dobę) działa dalej.
     schedule_integrations = settings.sync_interval_s > 0
     step = max(STEP_MIN_S, settings.sync_interval_s) if schedule_integrations else float(DAY_S)
     while True:
         if schedule_integrations:
             try:
-                added = await schedule_once(queue, settings, with_calendar=with_calendar, cleanup=od_cleanup >= DAY_S)
+                added = await schedule_once(queue, settings, with_calendar=with_calendar, cleanup=since_cleanup >= DAY_S)
                 if "integrations.cleanup" in added:
-                    od_cleanup = 0
+                    since_cleanup = 0
                 log.info("zaplanowano zadania", extra={"kinds": added})
             except asyncio.CancelledError:
                 raise
             except Exception:
                 log.exception("błąd planisty")
-        if od_overview >= DAY_S:
+        if since_overview >= DAY_S:
             try:
                 # samoplanujący się łańcuch przeglądu pamięci mógł się urwać (błąd planowania, usunięte zadanie)
                 if await schedule_review(queue):
                     log.info("zaplanowano przegląd pamięci")
-                od_overview = 0
+                since_overview = 0
             except asyncio.CancelledError:
                 raise
             except Exception:
                 log.exception("błąd planowania przeglądu pamięci")
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(asyncio.Event().wait(), timeout=step)
-        od_cleanup += step
-        od_overview += step
+        since_cleanup += step
+        since_overview += step

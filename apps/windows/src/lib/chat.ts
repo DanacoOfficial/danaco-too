@@ -38,7 +38,7 @@ export function addUserMessage(s: ConversationState, id: string, text: string): 
   return { ...s, messages: [...s.messages, { id, role: 'user', text, status: 'complete', indexes: [] }] };
 }
 
-const streamId = (conversation: string): string => `strumien:${conversation}`;
+const streamId = (conversation: string): string => `stream:${conversation}`;
 
 export function applyFragment(s: ConversationState, c: ChatChunk): ConversationState {
   if (c.conversationId !== s.id) return s;
@@ -46,7 +46,7 @@ export function applyFragment(s: ConversationState, c: ChatChunk): ConversationS
   const list = [...s.messages];
   let i = list.findIndex((w) => w.id === id && w.status === 'ongoing');
   if (i < 0) {
-    list.push({ id, role: 'assistant', text: '', status: 'trwa', indexes: [] });
+    list.push({ id, role: 'assistant', text: '', status: 'ongoing', indexes: [] });
     i = list.length - 1;
   }
   const w = list[i]!;

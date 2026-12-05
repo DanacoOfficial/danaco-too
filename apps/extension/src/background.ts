@@ -46,7 +46,7 @@ export function onCommand(command: string, tab?: chrome.tabs.Tab): Promise<void>
   if (command === 'conversation-voice') return voiceConversation(tab?.windowId);
   if (command === 'ask-about-page') {
     void openPanel(tab?.windowId);
-    return submitQuery(tab, 'hash');
+    return submitQuery(tab, 'shortcut');
   }
   return Promise.resolve();
 }

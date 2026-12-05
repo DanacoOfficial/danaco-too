@@ -11,7 +11,7 @@
     </style>
 
     <!-- Panel asystenta (przycisk boczny, ekran blokady): przezroczyste okno, panel rysuje Compose. -->
-    <style name="Theme.Too.Asystent" parent="Theme.Too">
+    <style name="Theme.Too.Assistant" parent="Theme.Too">
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:backgroundDimEnabled">true</item>

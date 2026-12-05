@@ -20,7 +20,7 @@ from mocks.mock_core import StubServer
 STUB_DIRECTORY = Path(__file__).resolve().parent / "mocks"
 
 
-def task(url: str, method: str = "GET", data: dict | None = None) -> tuple[int, dict]:
+def request(url: str, method: str = "GET", data: dict | None = None) -> tuple[int, dict]:
     content = json.dumps(data).encode() if data is not None else None
     http_request = urllib.request.Request(url, data=content, method=method)
     http_request.add_header("Content-Type", "application/json")
@@ -105,12 +105,12 @@ class TestMockCore(unittest.TestCase):
         cls.server.stop()
 
     def test_health(self) -> None:
-        code, data = task(f"{self.base}/api/health")
+        code, data = request(f"{self.base}/api/health")
         self.assertEqual((code, data["status"]), (200, "ok"))
         self.assertEqual(set(data), {"status", "version", "sha"})
 
     def test_device_registration(self) -> None:
-        code, data = task(
+        code, data = request(
             f"{self.base}/pair",
             "POST",
             {"pairingCode": "ABCDE12345", "deviceName": "Telefon", "deviceType": "android", "publicKey": "a2V5"},
@@ -120,13 +120,13 @@ class TestMockCore(unittest.TestCase):
         self.assertEqual(data["payload"]["level"], "full")
 
     def test_registration_with_wrong_code(self) -> None:
-        code, data = task(f"{self.base}/pair", "POST", {"pairingCode": "ZLYKOD0000"})
+        code, data = request(f"{self.base}/pair", "POST", {"pairingCode": "BADCODE0000"})
         self.assertEqual(code, 403)
         self.assertEqual(data["payload"]["code"], "E_PAIRING_CODE_INVALID")
         self.assertEqual(data["status"], "error")
 
     def test_chat_message_command(self) -> None:
-        code, data = task(
+        code, data = request(
             f"{self.base}/v1/commands",
             "POST",
             {"type": "chat.message", "id": "1", "sessionId": "s", "payload": {}, "status": "ok", "timestamp": "t"},

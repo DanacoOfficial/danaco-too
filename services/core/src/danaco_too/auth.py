@@ -142,7 +142,7 @@ def code_hash(code: str) -> bytes:
     return hashlib.sha256(normalize_code(code).encode("utf-8")).digest()
 
 
-def compare_stale(a: str, b: str) -> bool:
+def compare_constant_time(a: str, b: str) -> bool:
     return hmac.compare_digest(a.encode("utf-8"), b.encode("utf-8"))
 
 
@@ -166,7 +166,7 @@ class RateLimiter:
         self._trim(time.monotonic())
         return len(self._times) >= self.limit
 
-    def save(self) -> None:
+    def record(self) -> None:
         now = time.monotonic()
         self._trim(now)
         self._times.append(now)

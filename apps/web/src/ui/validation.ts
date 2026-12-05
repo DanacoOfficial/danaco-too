@@ -34,7 +34,7 @@ export function numberFromRange(min: number, max: number, message?: string): Rul
     if (!s) return null;
     if (!/^\d+$/.test(s)) return message ?? W.count;
     const n = Number(s);
-    return n >= min && n <= max ? null : (message ?? t(W.scope, { min, max }));
+    return n >= min && n <= max ? null : (message ?? t(W.range, { min, max }));
   };
 }
 

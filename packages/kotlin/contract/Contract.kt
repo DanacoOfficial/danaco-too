@@ -1,5 +1,5 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/schemas/contract.json i generate.mjs).
-// Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash dc4fcc9cf640a829.
+// Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash 0beeb7d0c551795b.
 package pl.danaco.too.contract
 
 import kotlinx.serialization.KSerializer
@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonElement
 
 const val CONTRACT_VERSION: String = "0.5.0"
-const val CONTRACT_HASH: String = "dc4fcc9cf640a829"
+const val CONTRACT_HASH: String = "0beeb7d0c551795b"
 
 /** Stan koperty. */
 @Serializable
@@ -650,7 +650,7 @@ data class AuditEntry(
     val actor: String,
     /** command, content lub system. */
     val plane: String,
-    /** obszar.czynnosc. */
+    /** area.action. */
     val action: String,
     /** read, change lub critical. */
     val level: String,
@@ -1062,10 +1062,10 @@ data class CredentialConfirmation(
     val signature: String
 )
 
-/** Ciało żądania DELETE /api/memory/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr twarde=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {"id": <id wpisu>, "twarde": true} (działanie podpisu: memory.delete_hard). */
+/** Ciało żądania DELETE /api/memory/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr hard=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {"id": <id wpisu>, "hard": true} (działanie podpisu: memory.delete_hard). */
 @Serializable
 data class MemoryDeleteRequest(
-    /** Wymagane przy twarde=1; podpis nad {id, hard:true}. */
+    /** Wymagane przy hard=1; podpis nad {id, hard:true}. */
     val confirmation: CredentialConfirmation? = null
 )
 

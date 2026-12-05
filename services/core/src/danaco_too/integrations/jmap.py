@@ -136,10 +136,10 @@ class JmapClient:
         except (httpx.HTTPError, ValueError) as error:
             raise JmapError(f"wywołanie JMAP nieudane ({type(error).__name__})") from error
         result: dict[str, dict[str, Any]] = {}
-        for name, args, id_calls in data.get("methodResponses", []):
+        for name, args, call_id in data.get("methodResponses", []):
             if name == "error":
-                raise JmapError(f"błąd JMAP: {args.get('type', 'unknown')}")
-            result[id_calls] = args
+                raise JmapError(f"błąd JMAP: {args.get('type', 'nieznany')}")
+            result[call_id] = args
         return result
 
     async def _mailbox(self, role: str) -> str:

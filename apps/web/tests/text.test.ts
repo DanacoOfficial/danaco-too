@@ -52,7 +52,7 @@ test('słownictwo: bez żargonu i nazw wewnętrznych poza blokiem „Szczegóły
 test('etykiety nawigacji, zakładek i przycisków mają najwyżej trzy słowa', () => {
   const N = TEXT.navigation;
   const LABELS = [
-    N.conversation, N.context, N.decisions, N.messages, N.memory, N.log, N.historyItems, N.apps, N.settings, N.more, N.allConversations,
+    N.conversation, N.context, N.decisions, N.messages, N.memory, N.log, N.history, N.apps, N.settings, N.more, N.allConversations,
     TEXT.pairing.button, TEXT.decisions.howToResolve, TEXT.decisions.copy, TEXT.messages.prepareDraft, TEXT.messages.download,
     TEXT.messages.onlyNew, TEXT.memory.add, TEXT.memory.saveChanges, TEXT.log.exportData, TEXT.settings.accesses.add,
     TEXT.settings.devices.detach, TEXT.settings.accesses.confirmButton, TEXT.conversation.sendAgain,
@@ -73,7 +73,7 @@ test('szablony i formy liczebników', () => {
   assert.equal(numeral(1, TEXT.conversation.counter), '1 wiadomość');
   assert.equal(numeral(3, TEXT.conversation.counter), '3 wiadomości');
   assert.equal(numeral(12, TEXT.conversation.counter), '12 wiadomości');
-  assert.equal(form(22, TEXT.memory.hits), 'hits');
+  assert.equal(form(22, TEXT.memory.hits), 'trafienia');
   assert.equal(form(25, TEXT.memory.hits), 'trafień');
   assert.equal(form(112, TEXT.memory.hits), 'trafień');
 });

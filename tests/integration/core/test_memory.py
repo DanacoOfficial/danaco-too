@@ -40,7 +40,7 @@ class TestSemanticMemory(unittest.TestCase):
         cls.s.stop()
 
     def test_write_returns_entry_and_embedding_goes_to_vector_column(self) -> None:
-        line = self.s.base.sql(
+        line = self.s.database.sql(
             "SELECT embedding_model, vector_dims(embedding) AS dimension, kind, retention_class FROM memory_items WHERE id = $1",
             uuid.UUID(self.entries["invoices"]), one=True,
         )  # fmt: skip
@@ -68,11 +68,11 @@ class TestSemanticMemory(unittest.TestCase):
 
     def test_content_change_recalculates_embedding(self) -> None:
         next_item = self.u.post("/api/memory", {"kind": "short_term", "text": "Tymczasowa notatka o kawie"}).json()["id"]
-        before = self.s.base.sql("SELECT embedding::text AS e FROM memory_items WHERE id = $1", uuid.UUID(next_item), value=True)
+        before = self.s.database.sql("SELECT embedding::text AS e FROM memory_items WHERE id = $1", uuid.UUID(next_item), value=True)
         changed = self.u.put(f"/api/memory/{next_item}", {"text": "Notatka o herbacie imbirowej", "confidence": 0.4})
         self.assertEqual(changed.status_code, 200, changed.text)
         self.assertEqual((changed.json()["text"], changed.json()["confidence"]), ("Notatka o herbacie imbirowej", 0.4))
-        after = self.s.base.sql("SELECT embedding::text AS e FROM memory_items WHERE id = $1", uuid.UUID(next_item), value=True)
+        after = self.s.database.sql("SELECT embedding::text AS e FROM memory_items WHERE id = $1", uuid.UUID(next_item), value=True)
         self.assertNotEqual(before, after)
         self.assertEqual(search(self.u, "herbacie imbirowej")["items"][0]["id"], next_item)
 
@@ -122,7 +122,7 @@ class TestDeletionAndRestoration(unittest.TestCase):
     def test_after_7_days_undo_is_impossible(self) -> None:
         entry = self.next_item("Wpis do przedawnienia")
         audit_id = self.u.delete(f"/api/memory/{entry}").json()["undoAuditId"]
-        self.s.base.sql("UPDATE memory_items SET deleted_at = now() - interval '8 days' WHERE id = $1", uuid.UUID(entry))
+        self.s.database.sql("UPDATE memory_items SET deleted_at = now() - interval '8 days' WHERE id = $1", uuid.UUID(entry))
         answer = self.u.post(f"/api/audit/{audit_id}/undo")
         self.assertEqual((answer.status_code, answer.json()["code"]), (404, "E_NOT_FOUND"))
 
@@ -131,8 +131,8 @@ class TestDeletionAndRestoration(unittest.TestCase):
         answer = self.u.hard_delete(entry)
         self.assertEqual(answer.status_code, 200, answer.text)
         self.assertEqual((answer.json()["hard"], "undoAuditId" in answer.json()), (True, False))
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(entry), value=True), 0)
-        audit_entries = self.s.base.sql("SELECT level, action, undo_token FROM audit_log WHERE action = 'memory.delete_hard'")
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(entry), value=True), 0)
+        audit_entries = self.s.database.sql("SELECT level, action, undo_token FROM audit_log WHERE action = 'memory.delete_hard'")
         self.assertEqual((audit_entries[-1]["level"], audit_entries[-1]["undo_token"]), ("critical", None))
 
     def test_hard_deletion_requires_confirmation_from_device(self) -> None:
@@ -153,7 +153,7 @@ class TestDeletionAndRestoration(unittest.TestCase):
         for name, answer in attempts.items():
             with self.subTest(name):
                 self.assertEqual((answer.status_code, answer.json()["code"]), (403, "E_CONFIRMATION_REQUIRED"), answer.text)
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(entry), value=True), 1)
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(entry), value=True), 1)
         self.assertEqual(self.u.hard_delete(entry).status_code, 200)
         # usunięcie miękkie nie wymaga potwierdzenia
         self.assertEqual(self.u.delete(f"/api/memory/{other}").status_code, 200)
@@ -194,10 +194,10 @@ class TestMemoryWithoutEmbeddings(unittest.TestCase):
     def test_text_mode(self) -> None:
         a = self.u.post("/api/memory", {"kind": "process", "text": "Raport tygodniowy wysyłam w poniedziałek"}).json()["id"]
         self.u.post("/api/memory", {"kind": "process", "text": "Zakupy: mleko i chleb"})
-        result = search(self.u, "report")
+        result = search(self.u, "raport")
         self.assertEqual((result["mode"], [w["id"] for w in result["items"]]), ("text", [a]))
         self.assertNotIn("distance", result["items"][0])
-        self.assertIsNone(self.s.base.sql("SELECT embedding FROM memory_items WHERE id = $1", uuid.UUID(a), value=True))
+        self.assertIsNone(self.s.database.sql("SELECT embedding FROM memory_items WHERE id = $1", uuid.UUID(a), value=True))
 
 
 if __name__ == "__main__":

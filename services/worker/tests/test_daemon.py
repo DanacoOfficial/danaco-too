@@ -37,7 +37,7 @@ class PoolStub:
         return _Context()
 
     async def fetchval(self, *_):
-        return True  # zaplanuj_przeglad: zadanie przeglądu już istnieje
+        return True  # schedule_review: zadanie przeglądu już istnieje
 
 
 class QueueStub:
@@ -77,10 +77,10 @@ def task(number: int = 1) -> dict:
     return {"id": number, "kind": "x", "attempts": 1, "payload": {}}
 
 
-class TestDemon(unittest.IsolatedAsyncioTestCase):
-    def prepare(self, queue: QueueStub, handling) -> None:
+class TestDaemon(unittest.IsolatedAsyncioTestCase):
+    def prepare(self, queue: QueueStub, handler) -> None:
         pool = PoolStub()
-        worker = Worker(pool, {"x": handling}, "w-test")
+        worker = Worker(pool, {"x": handler}, "w-test")
         worker.queue = queue
         original = daemon.build_daemon
         daemon.build_daemon = lambda *_a, **_k: (worker, SimpleNamespace(settings=IntegrationsConfig()))
@@ -88,10 +88,10 @@ class TestDemon(unittest.IsolatedAsyncioTestCase):
         self.pool = pool
 
     async def test_db_failure_in_worker_ends_daemon_with_error(self) -> None:
-        async def handling(_):
+        async def handler(_):
             pass
 
-        self.prepare(QueueStub(error_claim=asyncpg.PostgresConnectionError("utrata połączenia")), handling)
+        self.prepare(QueueStub(error_claim=asyncpg.PostgresConnectionError("utrata połączenia")), handler)
         stop = asyncio.Event()  # sygnał nie nadchodzi: demon musi wyjść sam, z błędem
         with self.assertRaises(daemon.DaemonFailure) as context:
             await asyncio.wait_for(daemon.run(self.pool, None, stop, poll_s=0.05), 5)
@@ -103,11 +103,11 @@ class TestDemon(unittest.IsolatedAsyncioTestCase):
         queue = QueueStub([task(7)])
         started, can_finish = asyncio.Event(), asyncio.Event()
 
-        async def handling(_):
+        async def handler(_):
             started.set()
             await can_finish.wait()
 
-        self.prepare(queue, handling)
+        self.prepare(queue, handler)
         stop = asyncio.Event()
         daemon_task = asyncio.create_task(daemon.run(self.pool, None, stop, poll_s=0.05, stop_time_s=5))
         await asyncio.wait_for(started.wait(), 5)
@@ -123,11 +123,11 @@ class TestDemon(unittest.IsolatedAsyncioTestCase):
         queue = QueueStub([task(9)])
         started = asyncio.Event()
 
-        async def handling(_):
+        async def handler(_):
             started.set()
             await asyncio.Event().wait()  # nigdy się nie kończy
 
-        self.prepare(queue, handling)
+        self.prepare(queue, handler)
         stop = asyncio.Event()
         daemon_task = asyncio.create_task(daemon.run(self.pool, None, stop, poll_s=0.05, stop_time_s=0.2))
         await asyncio.wait_for(started.wait(), 5)
@@ -137,10 +137,10 @@ class TestDemon(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(queue.complete_calls, [])
 
     async def test_stop_without_tasks_ends_without_error(self) -> None:
-        async def handling(_):
+        async def handler(_):
             pass
 
-        self.prepare(QueueStub(), handling)
+        self.prepare(QueueStub(), handler)
         stop = asyncio.Event()
         daemon_task = asyncio.create_task(daemon.run(self.pool, None, stop, poll_s=30))
         await asyncio.sleep(0.1)

@@ -3,7 +3,7 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Budowa elementu design (makiety systemu projektowego pod adresem /makiety/) dla danaco-release.
+# Budowa elementu design (makiety systemu projektowego pod adresem /mockups/) dla danaco-release.
 # Użycie: deploy/steps/build-design SOURCE OUTPUT
 #   SOURCE  drzewo commita (git archive)
 #   OUTPUT  katalog wydania; dostaje zawartość design/mockups bez zrzutów ekranu, logo z design/brand/logo

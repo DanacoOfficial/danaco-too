@@ -19,12 +19,12 @@ MIGRATIONS = Path(__file__).resolve().parents[3] / "databases" / "migrations"
 class TestMigrations(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.base = TestDatabase()
-        cls.config = cls.base.create(with_migrations=False)
+        cls.database = TestDatabase()
+        cls.config = cls.database.create(with_migrations=False)
 
     @classmethod
     def tearDownClass(cls) -> None:
-        cls.base.remove()
+        cls.database.remove()
 
     def _execute(self, coroutine_factory):
         async def work():
@@ -41,7 +41,7 @@ class TestMigrations(unittest.TestCase):
         expected = [migrate.version(p) for p in migrate.migration_list(MIGRATIONS)]
         self.assertEqual(fresh, expected)
         self.assertGreaterEqual(len(fresh), 6)
-        lines = self.base.sql("SELECT version, checksum FROM schema_migrations ORDER BY version")
+        lines = self.database.sql("SELECT version, checksum FROM schema_migrations ORDER BY version")
         self.assertEqual([w["version"] for w in lines], expected)
         self.assertTrue(all(len(w["checksum"]) == 64 for w in lines))
 
@@ -55,97 +55,99 @@ class TestMigrations(unittest.TestCase):
                 self._execute(lambda p, t=content: p.execute(t))
 
     def test_04_change_of_applied_migration_is_detected(self) -> None:
-        self.base.sql("UPDATE schema_migrations SET checksum = 'changed' WHERE version LIKE '003\\_%'")
+        self.database.sql("UPDATE schema_migrations SET checksum = 'changed' WHERE version LIKE '003\\_%'")
         with self.assertRaises(migrate.MigrationError):
             self._execute(lambda p: migrate.migrate_up(p, self.config))
-        self.base.sql("UPDATE schema_migrations SET checksum = NULL WHERE version LIKE '003\\_%'")  # NULL = jeszcze nieznana suma
+        self.database.sql("UPDATE schema_migrations SET checksum = NULL WHERE version LIKE '003\\_%'")  # NULL = jeszcze nieznana suma
         self._execute(lambda p: migrate.migrate_up(p, self.config))
 
     def test_04b_registry_is_reconciled_after_file_rename(self) -> None:
         """Wpis z dawną nazwą pliku (ten sam numer i ta sama suma) dostaje nową nazwę bez ponownego stosowania."""
-        self.base.sql("UPDATE schema_migrations SET version = '004_queue' WHERE version = '004_queue'")
+        self.database.sql("UPDATE schema_migrations SET version = '004_queue' WHERE version = '004_queue'")
         self.assertEqual(self._execute(lambda p: migrate.migrate_up(p, self.config)), [])
-        versions = [w["version"] for w in self.base.sql("SELECT version FROM schema_migrations WHERE version LIKE '004\\_%'")]
+        versions = [w["version"] for w in self.database.sql("SELECT version FROM schema_migrations WHERE version LIKE '004\\_%'")]
         self.assertEqual(versions, ["004_queue"])
 
     def test_04c_rename_with_different_checksum_is_rejected(self) -> None:
-        self.base.sql("UPDATE schema_migrations SET version = '004_queue', checksum = 'other' WHERE version = '004_queue'")
+        self.database.sql("UPDATE schema_migrations SET version = '004_queue', checksum = 'other' WHERE version = '004_queue'")
         with self.assertRaises(migrate.MigrationError):
             self._execute(lambda p: migrate.migrate_up(p, self.config))
-        self.base.sql("UPDATE schema_migrations SET version = '004_queue', checksum = NULL WHERE version = '004_queue'")
+        self.database.sql("UPDATE schema_migrations SET version = '004_queue', checksum = NULL WHERE version = '004_queue'")
         self.assertEqual(self._execute(lambda p: migrate.migrate_up(p, self.config)), [])
 
     def test_05_vector_tables_and_hnsw_index_exist(self) -> None:
-        tables = {w["tablename"] for w in self.base.sql("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")}
+        tables = {w["tablename"] for w in self.database.sql("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")}
         self.assertTrue({"devices", "pairing_codes", "request_nonces", "conversations", "messages", "model_usage",
                          "memory_items", "jobs", "outbox", "audit_log", "decisions", "autonomy_settings"} <= tables)  # fmt: skip
-        dimension = self.base.sql(
+        dimension = self.database.sql(
             "SELECT atttypmod FROM pg_attribute WHERE attrelid = 'memory_items'::regclass AND attname = 'embedding'",
             value=True,
         )
         self.assertEqual(dimension, 1024)
-        indexes = {w["indexname"] for w in self.base.sql("SELECT indexname FROM pg_indexes WHERE tablename = 'memory_items'")}
+        indexes = {w["indexname"] for w in self.database.sql("SELECT indexname FROM pg_indexes WHERE tablename = 'memory_items'")}
         self.assertIn("memory_items_embedding_idx", indexes)
-        self.assertEqual(self.base.sql("SELECT extversion FROM pg_extension WHERE extname = 'vector'", value=True)[:3], "0.8")
+        self.assertEqual(self.database.sql("SELECT extversion FROM pg_extension WHERE extname = 'vector'", value=True)[:3], "0.8")
 
     def test_06_autonomy_categories_and_default_level(self) -> None:
-        settings = {w["category"]: w for w in self.base.sql("SELECT * FROM autonomy_settings")}
-        self.assertEqual(settings["*"]["level"], 1)
-        for category in ("clients_legal", "finance", "commitments", "one_time_codes", "spam", "unknown_sender"):
+        settings = {w["category"]: w for w in self.database.sql("SELECT * FROM autonomy_settings")}
+        # migracja 014: model nie działa samodzielnie, więc poziom i górna granica wynoszą 0 w każdej kategorii
+        self.assertEqual(settings["*"]["level"], 0)
+        for category in ("clients_legal", "finance", "commitments", "one_time_codes", "spam", "unknown_sender", "work_admin"):
             self.assertEqual(settings[category]["locked_max_level"], 0, category)
-        self.assertEqual(settings["work_admin"]["locked_max_level"], 2)
 
     def test_07_audit_append_only_and_hash_chain(self) -> None:
         for i in range(5):
-            self.base.sql("INSERT INTO audit_log (actor, plane, action, level, result) VALUES ('system','system',$1,'read','ok')", f"test.akcja{i}")
-        self.assertIsNone(self.base.sql("SELECT audit_log_verify()", value=True))
-        lines = self.base.sql("SELECT id, prev_hash, entry_hash FROM audit_log ORDER BY id")
+            self.database.sql("INSERT INTO audit_log (actor, plane, action, level, result) VALUES ('system','system',$1,'read','ok')", f"test.akcja{i}")
+        self.assertIsNone(self.database.sql("SELECT audit_log_verify()", value=True))
+        lines = self.database.sql("SELECT id, prev_hash, entry_hash FROM audit_log ORDER BY id")
         self.assertIsNone(lines[0]["prev_hash"])
         for previous, current in itertools.pairwise(lines):
             self.assertEqual(current["prev_hash"], previous["entry_hash"])
         for command in ("UPDATE audit_log SET result = 'x'", "DELETE FROM audit_log", "TRUNCATE audit_log"):
             with self.subTest(command=command), self.assertRaises(asyncpg.PostgresError) as context:
-                self.base.sql(command)
+                self.database.sql(command)
             self.assertIn("tylko do dopisywania", str(context.exception))
-        self.assertEqual(self.base.sql("SELECT count(*) FROM audit_log", value=True), len(lines))
+        self.assertEqual(self.database.sql("SELECT count(*) FROM audit_log", value=True), len(lines))
 
     def test_08_chain_violation_is_detected(self) -> None:
-        first = self.base.sql("SELECT id FROM audit_log ORDER BY id LIMIT 1 OFFSET 2", value=True)
+        first = self.database.sql("SELECT id FROM audit_log ORDER BY id LIMIT 1 OFFSET 2", value=True)
         # właściciel bazy może wyłączyć wyzwalacz, ale zmiana zostawia ślad w łańcuchu skrótów
-        self.base.sql("ALTER TABLE audit_log DISABLE TRIGGER audit_log_no_update_delete")
-        self.base.sql("UPDATE audit_log SET result = 'sfałszowany' WHERE id = $1", first)
-        self.base.sql("ALTER TABLE audit_log ENABLE TRIGGER audit_log_no_update_delete")
-        self.assertEqual(self.base.sql("SELECT audit_log_verify()", value=True), first)
+        self.database.sql("ALTER TABLE audit_log DISABLE TRIGGER audit_log_no_update_delete")
+        self.database.sql("UPDATE audit_log SET result = 'sfałszowany' WHERE id = $1", first)
+        self.database.sql("ALTER TABLE audit_log ENABLE TRIGGER audit_log_no_update_delete")
+        self.assertEqual(self.database.sql("SELECT audit_log_verify()", value=True), first)
 
     def test_09_revert_of_last_migration(self) -> None:
-        before = self.base.sql("SELECT count(*) FROM schema_migrations", value=True)
+        before = self.database.sql("SELECT count(*) FROM schema_migrations", value=True)
         undone = self._execute(lambda p: migrate.revert_last(p, self.config))
         self.assertEqual(undone, migrate.version(migrate.migration_list(MIGRATIONS)[-1]))  # ostatnia z katalogu
-        self.assertEqual(self.base.sql("SELECT count(*) FROM schema_migrations", value=True), before - 1)
+        self.assertEqual(self.database.sql("SELECT count(*) FROM schema_migrations", value=True), before - 1)
         self.assertEqual(self._execute(lambda p: migrate.migrate_up(p, self.config)), [undone])
-        self.assertEqual(self.base.sql("SELECT count(*) FROM autonomy_settings", value=True), 12)
+        self.assertEqual(self.database.sql("SELECT count(*) FROM autonomy_settings", value=True), 12)
 
     def _draft_columns(self) -> set[str]:
-        lines = self.base.sql("SELECT column_name FROM information_schema.columns WHERE table_name = 'mail_drafts'")
+        lines = self.database.sql("SELECT column_name FROM information_schema.columns WHERE table_name = 'mail_drafts'")
         return {w["column_name"] for w in lines}
 
     def test_10_migration_013_send_columns_up_and_down(self) -> None:
         fresh = {"sending_started_at", "message_id_header"}
         self.assertLessEqual(fresh, self._draft_columns())
+        self.assertEqual(self._execute(lambda p: migrate.revert_last(p, self.config))[:3], "014")
         self.assertEqual(self._execute(lambda p: migrate.revert_last(p, self.config))[:3], "013")
         self.assertFalse(fresh & self._draft_columns(), "powrót 013 usuwa kolumny wysyłki")
-        self.assertEqual(self._execute(lambda p: migrate.migrate_up(p, self.config))[0][:3], "013")
+        self.assertEqual([v[:3] for v in self._execute(lambda p: migrate.migrate_up(p, self.config))], ["013", "014"])
         self.assertLessEqual(fresh, self._draft_columns())
 
     def test_11_migration_013_backfills_finished_at_of_finished_tasks(self) -> None:
-        self.base.sql(
+        self.database.sql(
             "INSERT INTO jobs (kind, state, run_at, created_at, finished_at) VALUES"
             " ('old-postponed', 'deferred', now() - interval '40 days', now() - interval '41 days', NULL),"
             " ('in-progress', 'queued', now(), now(), NULL)"
         )
         self._execute(lambda p: migrate.revert_last(p, self.config))
+        self._execute(lambda p: migrate.revert_last(p, self.config))
         self._execute(lambda p: migrate.migrate_up(p, self.config))
-        lines = {w["kind"]: w["finished_at"] for w in self.base.sql("SELECT kind, finished_at FROM jobs")}
+        lines = {w["kind"]: w["finished_at"] for w in self.database.sql("SELECT kind, finished_at FROM jobs")}
         self.assertIsNotNone(lines["old-postponed"])
         self.assertIsNone(lines["in-progress"], "zadania niezakończone nie dostają finished_at")
 
@@ -161,7 +163,8 @@ class TestVectorDimension(unittest.TestCase):
                 value=True,
             )
             self.assertEqual(dimension, 64)
-            self.assertEqual(base.sql("SELECT level FROM autonomy_settings WHERE category = '*'", value=True), 2)
+            # migracja 014 ustawia poziom 0 niezależnie od domyślnej autonomii z konfiguracji
+            self.assertEqual(base.sql("SELECT level FROM autonomy_settings WHERE category = '*'", value=True), 0)
         finally:
             base.remove()
 

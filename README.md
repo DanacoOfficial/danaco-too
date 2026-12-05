@@ -35,7 +35,7 @@ contracts/{schemas,fixtures}                contract.json (jedyne źródło), de
 databases/migrations                        PostgreSQL 18 + pgvector (schemat wyłącznie w migracjach NNN_opis.sql)
 tests/{integration,e2e,security,performance} testy przekrojowe (jednostkowe leżą w tests/ składników)
 docs/{architecture,adr,runbooks}            architektura, decyzje, procedury (w tym testy i wydania)
-design/{brand,mockups}                      znak, ikony, animacje i banery marki, makiety HTML (/makiety/)
+design/{brand,mockups}                      znak, ikony, animacje i banery marki, makiety HTML (/mockups/)
 deploy/                                     przepis wydań danaco-release (release.conf, steps/build-web, steps/build-design, steps/activate-server)
 tools/                                      ladder.sh, generatory (tools/contracts), kontrola sekretów, skrypty wydania (tools/release)
 ```

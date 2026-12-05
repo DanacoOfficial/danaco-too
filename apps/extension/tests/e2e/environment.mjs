@@ -23,7 +23,7 @@ export const PAGE = `<!doctype html><html lang="pl"><head><meta charset="utf-8">
 
 export function buildE2E() {
   mkdirSync(screenshotDirectory, { recursive: true });
-  execFileSync(process.execPath, [path.join(appDirectory, 'scripts/build.mjs'), '--e2e', `--rdzen=${CORE}`], { stdio: 'inherit' });
+  execFileSync(process.execPath, [path.join(appDirectory, 'scripts/build.mjs'), '--e2e', `--core=${CORE}`], { stdio: 'inherit' });
 }
 
 export async function awaitPort(address, ms = 20_000) {
@@ -54,5 +54,5 @@ export async function startStubs() {
 }
 
 export async function controlStub(action) {
-  return (await fetch(`${CORE}/__atrapa/${action}`)).json();
+  return (await fetch(`${CORE}/__stub/${action}`)).json();
 }

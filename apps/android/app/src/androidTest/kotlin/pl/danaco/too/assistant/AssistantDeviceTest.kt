@@ -61,24 +61,24 @@ class AssistantDeviceTest {
     }
 
     @Test
-    fun assist_i_voice_command_open_panel_too() {
+    fun assist_and_voice_command_open_too_panel() {
         for (action in listOf(Intent.ACTION_ASSIST, Intent.ACTION_VOICE_COMMAND)) {
             val targets = ctx.packageManager.queryIntentActivities(Intent(action).setPackage(pkg), 0)
             assertEquals(AssistantActivity::class.java.name, targets.single().activityInfo.name, action)
         }
 
         ctx.startActivity(AssistantActivity.intent(ctx, "test", listener = false))
-        assertNotNull(device.wait(Until.findObject(By.res("panel_assistant")), 10_000), "panel asystenta")
+        assertNotNull(device.wait(Until.findObject(By.res("assistant_panel")), 10_000), "panel asystenta")
         assertNotNull(device.findObject(By.res("assistant_speak")))
-        assertNotNull(device.findObject(By.text(Texts.t("asystent.openApp"))))
+        assertNotNull(device.findObject(By.text(Texts.t("assistant.openApp"))))
         device.findObject(By.res("assistant_close")).click()
-        assertTrue(device.wait(Until.gone(By.res("panel_assistant")), 5_000))
+        assertTrue(device.wait(Until.gone(By.res("assistant_panel")), 5_000))
     }
 
     @Test
     fun texts_from_contracts_are_in_apk() {
-        assertTrue(Texts.ma("asystent.mow"))
-        assertEquals("Mów", Texts.t("asystent.mow"))
+        assertTrue(Texts.has("assistant.speak"))
+        assertEquals("Mów", Texts.t("assistant.speak"))
         assertTrue(Texts.t("settings.overlay.consent").startsWith("Wyświetlanie nad innymi"))
     }
 

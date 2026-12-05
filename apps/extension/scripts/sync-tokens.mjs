@@ -8,8 +8,8 @@
 // Arkusz rozszerzenia (extension.css) używa wyłącznie zmiennych --too-*, więc podmiana tego pliku zmienia cały wygląd.
 //
 //   node scripts/sync-tokens.mjs                          → z drzewa roboczego ../web
-//   node scripts/sync-tokens.mjs --zrodlo=/ścieżka/apps/web
-//   node scripts/sync-tokens.mjs --galaz=origin/web-client-3   → z gałęzi gita (git show), bez przełączania drzewa
+//   node scripts/sync-tokens.mjs --source=/ścieżka/apps/web
+//   node scripts/sync-tokens.mjs --branch=origin/main   → z gałęzi gita (git show), bez przełączania drzewa
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -78,9 +78,9 @@ for (const files of typefaces.values()) {
 const hash = createHash('sha256').update(tokens).digest('hex').slice(0, 16);
 const header = `/* PLIK PODMIENIALNY — generuje scripts/sync-tokens.mjs, nie edytuj ręcznie.
    Źródło (${branch ? `gałąź ${branch}` : 'drzewo robocze'}): packages/typescript/design-tokens/dist/too.css; skrót ${hash}.
-   Kroje: ${copied.length ? copied.join(', ') : 'none'}. Arkusz rozszerzenia czyta wyłącznie zmienne --too-*. */\n\n`;
+   Kroje: ${copied.length ? copied.join(', ') : 'brak'}. Arkusz rozszerzenia czyta wyłącznie zmienne --too-*. */\n\n`;
 const result = header + [...typefaces.keys()].join('\n') + '\n\n' + withoutTypefaces(tokens).trim() + '\n';
 writeFileSync(join(root, 'src/appearance/tokens.css'), result);
 
 const unused = readdirSync(typefaceDirectory).filter((p) => !copied.includes(p));
-console.log(`tokens.css: ${result.length} B, skrót ${hash}; kroje: ${copied.join(', ') || 'none'}${unused.length ? `; nieużywane w fonts/: ${unused.join(', ')}` : ''}`);
+console.log(`tokens.css: ${result.length} B, skrót ${hash}; kroje: ${copied.join(', ') || 'brak'}${unused.length ? `; nieużywane w fonts/: ${unused.join(', ')}` : ''}`);

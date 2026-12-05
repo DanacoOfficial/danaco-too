@@ -88,7 +88,7 @@ fun DecisionsScreen(
             stringResource(R.string.decisions_title),
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier
-                .padding(horizontal = TooSpacing.od4, vertical = TooSpacing.od4)
+                .padding(horizontal = TooSpacing.space4, vertical = TooSpacing.space4)
                 .semantics { heading() },
         )
         when (state) {
@@ -109,8 +109,8 @@ fun DecisionsScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().testTag("decision_list"),
-                    contentPadding = PaddingValues(horizontal = TooSpacing.od4, vertical = TooSpacing.od2),
-                    verticalArrangement = Arrangement.spacedBy(TooSpacing.od3),
+                    contentPadding = PaddingValues(horizontal = TooSpacing.space4, vertical = TooSpacing.space2),
+                    verticalArrangement = Arrangement.spacedBy(TooSpacing.space3),
                 ) {
                     items(state.items, key = { it.id }) { DecisionCard(it, onShowInSession) }
                 }
@@ -126,36 +126,36 @@ private fun DecisionCard(decision: Decision, onShowInSession: (Decision) -> Unit
         shape = RoundedCornerShape(TooRadius.lg),
         color = colors.surface,
         border = BorderStroke(1.dp, colors.line),
-        modifier = Modifier.fillMaxWidth().testTag("card_decisions"),
+        modifier = Modifier.fillMaxWidth().testTag("card_decision"),
     ) {
-        Column(Modifier.padding(TooSpacing.od4)) {
-            Surface(shape = RoundedCornerShape(TooRadius.full), color = colors.attentionBackground) {
+        Column(Modifier.padding(TooSpacing.space4)) {
+            Surface(shape = RoundedCornerShape(TooRadius.full), color = colors.warningBackground) {
                 Text(
                     stringResource(
                         if (decision.state == OrderState.AWAITING_DECISION) R.string.decisions_state_awaiting else R.string.decisions_state_other,
                     ),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.decisionText,
-                    modifier = Modifier.padding(horizontal = TooSpacing.od3, vertical = TooSpacing.od1),
+                    modifier = Modifier.padding(horizontal = TooSpacing.space3, vertical = TooSpacing.space1),
                 )
             }
-            Spacer(Modifier.height(TooSpacing.od2))
+            Spacer(Modifier.height(TooSpacing.space2))
             Text(decision.title, style = MaterialTheme.typography.titleMedium, color = colors.text)
             if (decision.summary.isNotBlank()) {
-                Spacer(Modifier.height(TooSpacing.od1))
-                Text(decision.summary, style = MaterialTheme.typography.bodyMedium, color = colors.tekst2)
+                Spacer(Modifier.height(TooSpacing.space1))
+                Text(decision.summary, style = MaterialTheme.typography.bodyMedium, color = colors.text2)
             }
             decision.options.forEach { option ->
-                Spacer(Modifier.height(TooSpacing.od2))
+                Spacer(Modifier.height(TooSpacing.space2))
                 Text(option.label, style = MaterialTheme.typography.labelLarge, color = colors.text)
                 if (option.note.isNotBlank()) {
-                    Text(option.note, style = MaterialTheme.typography.bodySmall, color = colors.tekst3)
+                    Text(option.note, style = MaterialTheme.typography.bodySmall, color = colors.text3)
                 }
             }
-            Spacer(Modifier.height(TooSpacing.od3))
+            Spacer(Modifier.height(TooSpacing.space3))
             Button(
                 onClick = { onShowInSession(decision) },
-                modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("button_show_in_session"),
+                modifier = Modifier.defaultMinSize(minHeight = TooSize.touchMin).testTag("button_show_in_session"),
             ) { Text(stringResource(R.string.decisions_show_in_session)) }
         }
     }

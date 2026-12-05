@@ -8,7 +8,7 @@ export const PENDING_KEY = 'too-pending';
 export const MENU_PAGE = 'too-ask-page';
 export const MENU_SELECTION = 'too-ask-selection';
 
-export type OrderSource = 'menu' | 'hash' | 'popup' | 'panel';
+export type OrderSource = 'menu' | 'shortcut' | 'popup' | 'panel';
 
 export interface Pending {
   id: string;

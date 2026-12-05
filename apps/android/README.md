@@ -71,7 +71,7 @@ gradle --no-daemon assembleDebug testDebugUnitTest
 ```
 
 `testDebugUnitTest` uruchamia też testy `packages/kotlin/client-core`. Wynik: `app/build/outputs/apk/debug/app-debug.apk`.
-Elementy ekranu rozmowy mają `testTag` (widoczne jako `resource-id`): `field_messages`, `button_sending`, `button_microphone`, `list_messages`, `bar_state_connections`.
+Elementy ekranu rozmowy mają `testTag` (widoczne jako `resource-id`): `field_message`, `button_send`, `button_microphone`, `list_messages`, `bar_connection_state`.
 
 ## Moduły Gradle (`packages/kotlin`)
 

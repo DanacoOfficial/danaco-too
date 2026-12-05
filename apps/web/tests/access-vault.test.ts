@@ -9,7 +9,7 @@ import { accessConfirmation } from '../src/ui/screen-access-vault.ts';
 import { TEXT } from '../src/text/pl.ts';
 
 const identity = { deviceId: 'dev-1', privateKey: {} as CryptoKey };
-const BODY = { kind: 'session_password', name: 'session-1', secret: { password: 'x' } };
+const BODY = { kind: 'session_password', name: 'sesja-1', secret: { password: 'x' } };
 
 test('klient webowy nie ma natywnego potwierdzenia, więc domyślnie nie składa confirmation', async () => {
   assert.equal(NATIVE_CONFIRMATION, false);

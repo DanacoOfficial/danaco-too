@@ -19,8 +19,8 @@ import pl.danaco.too.ui.too.AssistantScreen
 import pl.danaco.too.ui.too.AssistantWizard
 
 /**
- * Tylko debug: ekran „Asystent telefonu” (`--es ekran ustawienia`) albo kreator (`--es ekran kreator`) bez parowania,
- * do zrzutów na emulatorze: `am start -n pl.danaco.too/.debug.PodgladAsystentaActivity --es ekran kreator`.
+ * Tylko debug: ekran „Asystent telefonu” (`--es screen settings`) albo kreator (`--es screen wizard`) bez parowania,
+ * do zrzutów na emulatorze: `am start -n pl.danaco.too/.debug.AssistantPreviewActivity --es screen wizard`.
  */
 class AssistantPreviewActivity : FragmentActivity() {
     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)

@@ -10,7 +10,7 @@ import { SignatureRefusalCounter, channelAuthorizationError, errorReaction } fro
 import { clockOffset } from '../../../web/src/core/time.ts';
 import { randomId } from '../../../web/src/core/encoding.ts';
 import {
-  shortTime, addUserMessage, delayPonowienMs, markSent, emptyConversation, fromHistory, finishAnswer,
+  shortTime, addUserMessage, retryDelayMs, markSent, emptyConversation, fromHistory, finishAnswer,
   applyFragment, type ConversationState,
 } from '../../../web/src/core/conversation.ts';
 import { WsChannelError, startWsChannel, type SocketFactory } from '../../../web/src/core/ws.ts';
@@ -59,7 +59,7 @@ export class ConversationController {
   private stopped = false;
   private control: AbortController | null = null;
   private lastSeq: number | null = null;
-  private aktywnosc = Date.now();
+  private lastActivity = Date.now();
   private wsSince = 0;
   private inCycle = false;
   private hadInterruption = false;
@@ -93,7 +93,7 @@ export class ConversationController {
     void this.loop();
     this.clock = setInterval(() => {
       // Niezależnie od stanu „ok”: połączenie, które utknęło przed gotowością, też jest zrywane (poza oczekiwaniem na ponowienie).
-      if (this.inCycle && Date.now() - this.aktywnosc > IDLE_WINDOW_MS) this.control?.abort();
+      if (this.inCycle && Date.now() - this.lastActivity > IDLE_WINDOW_MS) this.control?.abort();
     }, 10_000);
   }
 
@@ -121,7 +121,7 @@ export class ConversationController {
         await startWsChannel(
           {
             address: wsChannelAddress(), deviceId: this.identity.deviceId!, privateKey: this.identity.keys.privateKey,
-            lastId: this.lastSeq, factory: this.wsFactory, onActivity: () => { this.aktywnosc = Date.now(); },
+            lastId: this.lastSeq, factory: this.wsFactory, onActivity: () => { this.lastActivity = Date.now(); },
           },
           (k) => this.handle(k), control.signal, () => { this.transport = 'ws'; onReady(); },
         );
@@ -136,7 +136,7 @@ export class ConversationController {
     }
     if (control.signal.aborted) return;
     await this.client.stream(this.lastSeq, (k) => this.handle(k), control.signal,
-      () => { this.transport = 'sse'; onReady(); }, () => { this.aktywnosc = Date.now(); });
+      () => { this.transport = 'sse'; onReady(); }, () => { this.lastActivity = Date.now(); });
   }
 
   private async loop(): Promise<void> {
@@ -145,11 +145,11 @@ export class ConversationController {
     while (!this.stopped) {
       const control = new AbortController();
       this.control = control;
-      this.aktywnosc = Date.now();
+      this.lastActivity = Date.now();
       const offsetAtStart = clockOffset();
       this.inCycle = true;
       try {
-        await this.cycle(control, () => { attempt = 0; refusals.reset(); this.aktywnosc = Date.now(); });
+        await this.cycle(control, () => { attempt = 0; refusals.reset(); this.lastActivity = Date.now(); });
       } catch (error) {
         const reaction = errorReaction(error);
         if (reaction === 'revoked') {
@@ -167,12 +167,12 @@ export class ConversationController {
       }
       if (this.stopped) return;
       this.setConnection('offline');
-      await wait(delayPonowienMs(attempt++), control.signal.aborted ? new AbortController().signal : control.signal);
+      await wait(retryDelayMs(attempt++), control.signal.aborted ? new AbortController().signal : control.signal);
     }
   }
 
   private handle(envelope: Envelope): void {
-    this.aktywnosc = Date.now();
+    this.lastActivity = Date.now();
     if (typeof envelope.seq === 'number') this.lastSeq = Math.max(this.lastSeq ?? 0, envelope.seq);
     const payload = envelope.payload as Record<string, unknown>;
     switch (envelope.type) {
@@ -222,7 +222,7 @@ export class ConversationController {
     try {
       await exec.send(result);
     } catch (error) {
-      this.zglos(error);
+      this.reportError(error);
     }
   }
 
@@ -301,7 +301,7 @@ export class ConversationController {
       } catch (error) {
         this.conversation = markSent(addUserMessage(this.conversation, id, clean, shortTime(new Date().toISOString())), id, false);
         this.outbox.push({ id, text: clean, conversationId: '' });
-        this.zglos(error);
+        this.reportError(error);
         this.events.change();
         return false;
       }
@@ -322,7 +322,7 @@ export class ConversationController {
     } catch (error) {
       this.conversation = markSent(this.conversation, id, false);
       if (!this.outbox.some((w) => w.id === id)) this.outbox.push({ id, text, conversationId });
-      this.zglos(error);
+      this.reportError(error);
       this.events.change();
       return false;
     }
@@ -354,7 +354,7 @@ export class ConversationController {
     if (!w) return;
     let conversationId = w.conversationId;
     if (!conversationId) {
-      try { conversationId = await this.bindToConversation(w); } catch (error) { this.zglos(error); return; }
+      try { conversationId = await this.bindToConversation(w); } catch (error) { this.reportError(error); return; }
     }
     this.conversation = { ...this.conversation, bubbles: this.conversation.bubbles.map((d) => (d.id === id ? { ...d, state: 'sending' } : d)) };
     this.events.change();
@@ -369,7 +369,7 @@ export class ConversationController {
         if (!this.outbox.includes(w)) continue; // porzucony w trakcie wysyłki
         let conversationId = w.conversationId;
         if (!conversationId) {
-          try { conversationId = await this.bindToConversation(w); } catch (error) { this.zglos(error); continue; }
+          try { conversationId = await this.bindToConversation(w); } catch (error) { this.reportError(error); continue; }
         }
         await this.sendOne(w.id, w.text, conversationId); // błąd jednej pozycji nie wstrzymuje kolejnych
       }
@@ -378,7 +378,7 @@ export class ConversationController {
     }
   }
 
-  private zglos(error: unknown): void {
+  private reportError(error: unknown): void {
     if (error instanceof CoreError) {
       if (error.offline) this.setConnection('offline');
       else this.events.error(error.message);

@@ -125,7 +125,7 @@ fun SettingsScreen(
         modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(TooSpacing.od4)
+            .padding(TooSpacing.space4)
             .testTag("screen_settings"),
     ) {
         Text(
@@ -147,13 +147,13 @@ fun SettingsScreen(
             },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            modifier = Modifier.fillMaxWidth().testTag("field_address_core"),
+            modifier = Modifier.fillMaxWidth().testTag("field_core_address"),
         )
-        Spacer(Modifier.height(TooSpacing.od2))
+        Spacer(Modifier.height(TooSpacing.space2))
         Button(
             onClick = onSaveUrl,
             enabled = state.urlDirty,
-            modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("button_save_address"),
+            modifier = Modifier.defaultMinSize(minHeight = TooSize.touchMin).testTag("button_save_address"),
         ) { Text(stringResource(R.string.settings_core_url_save)) }
 
         SectionTitle(R.string.settings_section_autonomy)
@@ -162,16 +162,16 @@ fun SettingsScreen(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = TooSize.minTouch + TooSpacing.od2)
+                    .defaultMinSize(minHeight = TooSize.touchMin + TooSpacing.space2)
                     .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelectAutonomy(option.level) })
                     .testTag("autonomia_${option.level.value}")
-                    .padding(vertical = TooSpacing.od1),
+                    .padding(vertical = TooSpacing.space1),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RadioButton(selected = selected, onClick = null)
-                Column(Modifier.padding(start = TooSpacing.od3)) {
+                Column(Modifier.padding(start = TooSpacing.space3)) {
                     Text(stringResource(option.title), style = MaterialTheme.typography.titleSmall, color = colors.text)
-                    Text(stringResource(option.description), style = MaterialTheme.typography.bodySmall, color = colors.tekst2)
+                    Text(stringResource(option.description), style = MaterialTheme.typography.bodySmall, color = colors.text2)
                 }
             }
         }
@@ -186,7 +186,7 @@ fun SettingsScreen(
         ).forEach { (screen, label, tag) ->
             OutlinedButton(
                 onClick = { onOpen(screen) },
-                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = TooSize.minTouch).padding(vertical = TooSpacing.od1).testTag(tag),
+                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = TooSize.touchMin).padding(vertical = TooSpacing.space1).testTag(tag),
             ) { Text(stringResource(label)) }
         }
 
@@ -194,33 +194,33 @@ fun SettingsScreen(
         Row(
             Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = TooSize.minTouch)
+                .defaultMinSize(minHeight = TooSize.touchMin)
                 .toggleable(value = state.saved.useMockCore, role = Role.Switch, onValueChange = onMockChange)
-                .testTag("switch_stub"),
+                .testTag("switch_mock_core"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(Modifier.weight(1f).padding(end = TooSpacing.od3)) {
+            Column(Modifier.weight(1f).padding(end = TooSpacing.space3)) {
                 Text(stringResource(R.string.settings_mock_core), style = MaterialTheme.typography.titleSmall)
                 Text(
                     stringResource(R.string.settings_mock_core_desc),
                     style = MaterialTheme.typography.bodySmall,
-                    color = colors.tekst2,
+                    color = colors.text2,
                 )
             }
             Switch(checked = state.saved.useMockCore, onCheckedChange = null)
         }
 
-        HorizontalDivider(Modifier.padding(vertical = TooSpacing.od4))
+        HorizontalDivider(Modifier.padding(vertical = TooSpacing.space4))
         Text(
             stringResource(R.string.settings_about_version, BuildConfig.VERSION_NAME),
             style = MaterialTheme.typography.bodySmall,
-            color = colors.tekst3,
+            color = colors.text3,
         )
         Text(
             stringResource(R.string.settings_about_contract, CONTRACT_VERSION, CONTRACT_HASH),
             style = MaterialTheme.typography.bodySmall,
-            color = colors.tekst3,
+            color = colors.text3,
         )
     }
 
@@ -232,7 +232,7 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(
                     onClick = onDismissCritical,
-                    modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch),
+                    modifier = Modifier.defaultMinSize(minHeight = TooSize.touchMin),
                 ) { Text(stringResource(R.string.settings_critical_ok)) }
             },
         )
@@ -245,7 +245,7 @@ private fun SectionTitle(text: Int) {
         stringResource(text),
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier
-            .padding(top = TooSpacing.od6, bottom = TooSpacing.od2)
+            .padding(top = TooSpacing.space6, bottom = TooSpacing.space2)
             .semantics { heading() },
     )
 }

@@ -19,7 +19,7 @@ Rdzeń z emulatorem Androida, rdzeń z maszyną `windows` oraz rozszerzenie w Pl
 
 | Plik | Zawartość |
 |---|---|
-| `scenarios/test_s01_s15.py` | scenariusze odbioru S01–S15: część rdzeniowa działa zawsze (S01, S02, S07, S11, S12, S13, S15a, S15b), części urządzeniowe są szkieletami z atrapą platformy |
+| `scenarios/test_acceptance_scenarios.py` | scenariusze odbioru S01–S15: część rdzeniowa działa zawsze (S01, S02, S07, S11, S12, S13, S15a, S15b), części urządzeniowe są szkieletami z atrapą platformy |
 | `platforms.py` | atrapy platform Android, Windows i rozszerzenie; `require()` pomija test z opisem tego, co go włączy; przy jawnie włączonej platformie (`DANACO_TOO_E2E_<P>=1`) bez zarejestrowanego adaptera test kończy się porażką |
 | `conftest.py` | ścieżki do pomocnika integracyjnego rdzenia (klaster próbny, klient podpisujący) |
 
@@ -57,7 +57,7 @@ Pomiary wydajności i rozmiaru: 15 metryk z celami w `targets.json`.
 | `size_budgets.sh` | P10 APK, P11 NSIS, P12 ZIP rozszerzenia | `tests/performance/size_budgets.sh [directory]` |
 | procedury poniżej | P01–P08, P15 | pomiar na emulatorze, telefonie i maszynie `windows` z zainstalowanym klientem |
 
-Pomiar rdzenia idzie na prawdziwym procesie uvicorn bez Caddy (127.0.0.1), więc wyznacza dolne ograniczenie opóźnień; pomiar za Caddy wymaga osobnego uruchomienia na serwerze. Źródłem zdarzeń obciążenia jest `POST /api/queue` (każde wywołanie to `queue.changed` do wszystkich klientów WebSocket). Wynik: `core-performance.json` i tabela „zmierzone vs cel”; kod wyjścia różny od 0 przy niespełnionym celu (`--report-only` wyłącza).
+Pomiar rdzenia idzie na prawdziwym procesie uvicorn bez Caddy (127.0.0.1), więc wyznacza dolne ograniczenie opóźnień; pomiar za Caddy wymaga osobnego uruchomienia na serwerze. Źródłem zdarzeń obciążenia jest `POST /api/queue` (każde wywołanie to `queue.changed` do wszystkich klientów WebSocket). Wynik: `core-performance.json` i tabela „zmierzone vs cel”; kod wyjścia różny od 0 przy niespełnionym celu (`--only-report` wyłącza).
 
 ### P01 — czas do pierwszego dźwięku odpowiedzi głosowej
 

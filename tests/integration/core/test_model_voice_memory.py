@@ -15,7 +15,7 @@ from danaco_too.db import init_connections
 from danaco_too.memory_review import TASK_KIND, schedule_review
 from danaco_too.queue import JobQueue
 from danaco_too.voice import FakeSpeech
-from danaco_too.worker import Worker, handlers_default
+from danaco_too.worker import Worker, default_handlers
 from helpers import Environment, receive_until, require_db
 
 
@@ -23,13 +23,13 @@ def run_worker(s: Environment) -> int:
     """Osobny proces logiczny: własna pętla i pula, tak jak `python -m danaco_too.worker`."""
 
     # upłynął czas do zaplanowanego uruchomienia (zadanie planuje się samo za dobę)
-    s.base.sql("UPDATE jobs SET run_at = now() WHERE kind = $1 AND state = 'queued'", TASK_KIND)
+    s.database.sql("UPDATE jobs SET run_at = now() WHERE kind = $1 AND state = 'queued'", TASK_KIND)
 
     async def work() -> int:
-        pool = await asyncpg.create_pool(min_size=1, max_size=2, init=init_connections, **s.base.config.pg_connection())
+        pool = await asyncpg.create_pool(min_size=1, max_size=2, init=init_connections, **s.database.config.pg_connection())
         try:
             await schedule_review(JobQueue(pool))
-            return await Worker(pool, handlers_default(pool, s.base.config)).run_until_empty()
+            return await Worker(pool, default_handlers(pool, s.database.config)).run_until_empty()
         finally:
             await pool.close()
 
@@ -37,7 +37,7 @@ def run_worker(s: Environment) -> int:
 
 
 def audit_actions(s: Environment) -> list[str]:
-    return [w["action"] for w in s.base.sql("SELECT action FROM audit_log ORDER BY id")]
+    return [w["action"] for w in s.database.sql("SELECT action FROM audit_log ORDER BY id")]
 
 
 @require_db
@@ -66,7 +66,7 @@ class TestConversationMemoryCost(unittest.TestCase):
         self.assertGreaterEqual(len(fragments), 8)
         self.assertEqual(envelopes[-1]["payload"]["reason"], "complete")
         # zapis w pamięci: wpis krótkotrwały z osadzeniem, odnajdywany wyszukiwaniem semantycznym
-        entry = self.s.wait(lambda: self.s.base.sql(
+        entry = self.s.wait(lambda: self.s.database.sql(
             "SELECT * FROM memory_items WHERE conversation_id = $1", uuid.UUID(conversation), one=True))  # fmt: skip
         self.assertEqual((entry["kind"], entry["source"], entry["embedding_model"]), ("short_term", "conversation", "hash"))
         self.assertIn("Kiedy płatność za faktury?", entry["content"])
@@ -95,18 +95,18 @@ class TestConversationMemoryCost(unittest.TestCase):
             self.assertTrue(answer["cancelled"])
             end = receive_until(ws, "chat.end")[-1]
         self.assertEqual(end["payload"]["reason"], "interrupted")
-        status = self.s.wait(lambda: self.s.base.sql(
+        status = self.s.wait(lambda: self.s.database.sql(
             "SELECT status FROM messages WHERE conversation_id = $1 AND role = 'assistant'", uuid.UUID(conversation), value=True))  # fmt: skip
         self.assertEqual(status, "interrupted")
-        audit = self.s.base.sql(
+        audit = self.s.database.sql(
             "SELECT result FROM audit_log WHERE action = 'model.call' AND conversation_id = $1", uuid.UUID(conversation), one=True)  # fmt: skip
         self.assertEqual(audit["result"], "interrupted")
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM memory_items WHERE conversation_id = $1", uuid.UUID(conversation), value=True), 0)
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM memory_items WHERE conversation_id = $1", uuid.UUID(conversation), value=True), 0)
         # ponowne przerwanie nic nie robi, a po przerwaniu rozmowa przyjmuje następną wiadomość
         self.assertFalse(self.u.post(f"/api/conversations/{conversation}/cancel").json()["cancelled"])
         self.s.gate.scenario = "welcome"
         self.assertEqual(self.u.post(f"/api/conversations/{conversation}/messages", {"text": "jeszcze raz"}).status_code, 202)
-        self.s.wait(lambda: self.s.base.sql(
+        self.s.wait(lambda: self.s.database.sql(
             "SELECT 1 FROM messages WHERE conversation_id = $1 AND status = 'complete' AND role = 'assistant'", uuid.UUID(conversation), value=True))  # fmt: skip
 
     def _interrupt(self, conversation: str):
@@ -140,25 +140,25 @@ class TestOverviewMemory(unittest.TestCase):
         old2 = self.save("Biuro zamknięte w pierwszy piątek miesiąca")
         fresh = self.save("Nowy numer telefonu księgowej")
         short = self.save("Notatka krótkotrwała", kind="short_term")
-        self.s.base.sql("UPDATE memory_items SET updated_at = now() - interval '100 days' WHERE id = ANY($1::uuid[])",
+        self.s.database.sql("UPDATE memory_items SET updated_at = now() - interval '100 days' WHERE id = ANY($1::uuid[])",
                         [uuid.UUID(old), uuid.UUID(old2), uuid.UUID(short)])  # fmt: skip
         overview = self.u.get("/api/memory/review").json()
         self.assertEqual(sorted(w["id"] for w in overview["items"]), sorted([old, old2]))  # tylko długoterminowe i stare
         self.assertNotIn(fresh, [w["id"] for w in overview["items"]])
 
         with self.u.open_ws() as (ws, _ready):
-            self.s.w_loop(self.s.services.listener.ready.wait)
+            self.s.in_loop(self.s.services.listener.ready.wait)
             self.assertEqual(run_worker(self.s), 1)
             notification = receive_until(ws, "notify.created")[-1]["payload"]
         self.assertEqual(notification["kind"], "memory")
         self.assertEqual(notification["title"], "Pamięć do przeglądu: 2")
         self.assertEqual(audit_actions(self.s).count("memory.review"), 1)
         # zadanie zaplanowało następne uruchomienie za dobę, a kolejny przebieg w okresie 90 dni nie powiadamia ponownie
-        next_item = self.s.base.sql("SELECT state, delay_s, payload FROM jobs WHERE kind = $1 AND state = 'queued'", TASK_KIND, one=True)
+        next_item = self.s.database.sql("SELECT state, delay_s, payload FROM jobs WHERE kind = $1 AND state = 'queued'", TASK_KIND, one=True)
         self.assertEqual((next_item["state"], next_item["delay_s"]), ("queued", 86400))
         self.assertIn(next_item["payload"]["slot"], (0, 1))  # klucze naprzemienne: działające zadanie nie blokuje następnego
         executed_at = run_worker(self.s)
-        self.assertEqual(executed_at, 1, self.s.base.sql("SELECT id, kind, state, run_at, now() AS teraz, last_error FROM jobs"))
+        self.assertEqual(executed_at, 1, self.s.database.sql("SELECT id, kind, state, run_at, now() AS teraz, last_error FROM jobs"))
         self.assertEqual(audit_actions(self.s).count("memory.review"), 1)
 
         # potwierdzenie odnawia termin; wpis krótkotrwały i nieznany nie podlegają potwierdzeniu
@@ -172,7 +172,7 @@ class TestOverviewMemory(unittest.TestCase):
         # usunięcie wpisu zdejmuje go z przeglądu (zwykła trasa pamięci)
         self.assertEqual(self.u.delete(f"/api/memory/{old2}").status_code, 200)
         self.assertEqual(self.u.get("/api/memory/review").json()["items"], [])
-        self.assertIsNone(self.s.base.sql("SELECT audit_log_verify()", value=True))
+        self.assertIsNone(self.s.database.sql("SELECT audit_log_verify()", value=True))
 
     def test_without_review_entries_there_is_no_notification(self) -> None:
         self.save("Świeży wpis długoterminowy")
@@ -203,7 +203,7 @@ class TestVoiceAndAgents(unittest.TestCase):
         data = answer.json()
         self.assertEqual((data["text"], data["language"], data["segments"]), ("Poproszę fakturę dla klienta", "pl-PL", 1))
         self.assertEqual(self.speech.calls[-1], ("stt", len(audio)))
-        entry = self.s.base.sql("SELECT params_redacted::text AS p FROM audit_log WHERE action = 'voice.stt'", one=True)
+        entry = self.s.database.sql("SELECT params_redacted::text AS p FROM audit_log WHERE action = 'voice.stt'", one=True)
         self.assertIn(str(len(audio)), entry["p"])
         self.assertNotIn("faktur", entry["p"])
 
@@ -219,7 +219,7 @@ class TestVoiceAndAgents(unittest.TestCase):
         audio = base64.b64decode(data["audio"])
         self.assertTrue(audio.startswith(b"OggS"))
         self.assertEqual((data["mimeType"], data["bytes"]), ("audio/ogg", len(audio)))
-        entry = self.s.base.sql("SELECT params_redacted::text AS p FROM audit_log WHERE action = 'voice.tts'", one=True)
+        entry = self.s.database.sql("SELECT params_redacted::text AS p FROM audit_log WHERE action = 'voice.tts'", one=True)
         self.assertNotIn("Danaco", entry["p"])
         self.assertEqual(self.u.post("/api/voice/synthesize", {"text": ""}).status_code, 400)
         self.assertEqual(self.u.post("/api/voice/synthesize", {"text": "x", "speakingRate": 9}).status_code, 400)
@@ -229,17 +229,17 @@ class TestVoiceAndAgents(unittest.TestCase):
             answer = self.u_disabled.post(path, data) if data else self.u_disabled.post(path, body=b"abc")
             self.assertEqual(answer.status_code, 503, answer.text)
             self.assertEqual(answer.json()["code"], "E_VOICE_UNAVAILABLE")
-        self.assertIn("error:E_VOICE_UNAVAILABLE", [w["result"] for w in self.disabled.base.sql("SELECT result FROM audit_log")])
+        self.assertIn("error:E_VOICE_UNAVAILABLE", [w["result"] for w in self.disabled.database.sql("SELECT result FROM audit_log")])
 
     def test_agent_list_start_message_stop_via_stub(self) -> None:
         for number in (1, 2):
             answer = self.u.post("/api/agents", {"agentType": "ogolny", "task": f"zadanie {number}", "sessionId": "session-model"})
             self.assertEqual(answer.status_code, 201, answer.text)
         items = self.u.get("/api/agents?session=session-model").json()["items"]
-        self.assertEqual([(a["number"], a["state"]) for a in items], [(1, "working"), (2, "working")])
+        self.assertEqual([(a["number"], a["state"]) for a in items], [(1, "pracuje"), (2, "pracuje")])
         self.assertEqual(self.u.post("/api/agents/session-model/1/message", {"text": "continue"}).status_code, 200)
-        self.assertEqual(self.u.post("/api/agents/session-model/2/stop").json()["state"], "stopped")
-        self.assertEqual([a["state"] for a in self.u.get("/api/agents?session=session-model").json()["items"]], ["working", "stopped"])
+        self.assertEqual(self.u.post("/api/agents/session-model/2/stop").json()["state"], "zatrzymany")
+        self.assertEqual([a["state"] for a in self.u.get("/api/agents?session=session-model").json()["items"]], ["pracuje", "zatrzymany"])
         self.assertEqual(self.u.get("/api/agents?session=other").json()["items"], [])
         actions = audit_actions(self.s)
         for expected in ("agents.start", "agents.message", "agents.stop", "agents.list"):

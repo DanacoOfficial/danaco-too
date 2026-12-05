@@ -55,7 +55,7 @@ private val groups = listOf(
     PermissionGroup("notifications", R.string.perm_notifications, R.string.perm_notifications_why, listOf(Manifest.permission.POST_NOTIFICATIONS)),
     PermissionGroup("microphone", R.string.perm_microphone, R.string.perm_microphone_why, listOf(Manifest.permission.RECORD_AUDIO)),
     PermissionGroup("sms", R.string.perm_sms, R.string.perm_sms_why, listOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.SEND_SMS)),
-    PermissionGroup("connections", R.string.perm_calls, R.string.perm_calls_why, listOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG)),
+    PermissionGroup("calls", R.string.perm_calls, R.string.perm_calls_why, listOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG)),
     // Grupa „kontakty” usunięta razem z uprawnieniem READ_CONTACTS (nazwa rozmówcy pochodzi z CallLog.CACHED_NAME).
 )
 
@@ -75,8 +75,8 @@ fun SecurityScreen(container: AppContainer, onBack: () -> Unit) {
 
     SubScreenFrame(stringResource(R.string.security_title), onBack, "screen_security") {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = TooSpacing.od4),
-            verticalArrangement = Arrangement.spacedBy(TooSpacing.od3),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = TooSpacing.space4),
+            verticalArrangement = Arrangement.spacedBy(TooSpacing.space3),
         ) {
             Text(stringResource(R.string.perm_title), style = MaterialTheme.typography.titleLarge)
             groups.forEach { group ->
@@ -89,7 +89,7 @@ fun SecurityScreen(container: AppContainer, onBack: () -> Unit) {
                     } else {
                         Button(
                             onClick = { launcher.launch(group.permissions.toTypedArray()) },
-                            modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("zezwol_${group.id}"),
+                            modifier = Modifier.defaultMinSize(minHeight = TooSize.touchMin).testTag("allow_${group.id}"),
                         ) { Text(stringResource(R.string.perm_allow)) }
                     }
                 }
@@ -101,7 +101,7 @@ fun SecurityScreen(container: AppContainer, onBack: () -> Unit) {
                         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     )
                 },
-                modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch),
+                modifier = Modifier.defaultMinSize(minHeight = TooSize.touchMin),
             ) { Text(stringResource(R.string.perm_open_app_settings)) }
 
             Text(stringResource(R.string.key_title), style = MaterialTheme.typography.titleLarge)
@@ -139,7 +139,7 @@ fun SecurityScreen(container: AppContainer, onBack: () -> Unit) {
                     Text(stringResource(R.string.key_attestation, info.attestation.size), style = MaterialTheme.typography.bodyMedium)
                 }
                 keyMessage?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("key_message")) }
-                Row(horizontalArrangement = Arrangement.spacedBy(TooSpacing.od2)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(TooSpacing.space2)) {
                     Button(
                         onClick = {
                             scope.launch {
@@ -154,7 +154,7 @@ fun SecurityScreen(container: AppContainer, onBack: () -> Unit) {
                                 }
                             }
                         },
-                        modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("key_create"),
+                        modifier = Modifier.defaultMinSize(minHeight = TooSize.touchMin).testTag("key_create"),
                     ) { Text(stringResource(R.string.key_create)) }
                     if (info(keyInfo)) {
                         OutlinedButton(
@@ -165,7 +165,7 @@ fun SecurityScreen(container: AppContainer, onBack: () -> Unit) {
                                     container.actionLog.record(ActionKind.SECURITY, "Usunięto klucz urządzenia")
                                 }
                             },
-                            modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("key_remove"),
+                            modifier = Modifier.defaultMinSize(minHeight = TooSize.touchMin).testTag("key_remove"),
                         ) { Text(stringResource(R.string.key_delete)) }
                     }
                 }
@@ -189,7 +189,7 @@ fun SecurityScreen(container: AppContainer, onBack: () -> Unit) {
                             }
                         }
                     },
-                    modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("biometrics_attempt"),
+                    modifier = Modifier.defaultMinSize(minHeight = TooSize.touchMin).testTag("biometrics_attempt"),
                 ) { Text(stringResource(R.string.guard_test)) }
             }
         }

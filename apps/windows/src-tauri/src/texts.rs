@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //! Teksty interfejsu warstwy natywnej z `contracts/schemas/text-pl.json` (wspólny zestaw z klientem webowym, Androidem
-//! i rozszerzeniem) — wkompilowane w program, odczyt po ścieżce kluczy, np. `tekst(&["deviceFeatures", "hello", "denial"])`.
+//! i rozszerzeniem) — wkompilowane w program, odczyt po ścieżce kluczy, np. `text(&["deviceFeatures", "hello", "denial"])`.
 
 use serde_json::Value;
 use std::sync::OnceLock;
@@ -23,7 +23,7 @@ pub fn text(path: &[&str]) -> String {
     w.as_str().map(str::to_string).unwrap_or_else(|| path.last().copied().unwrap_or_default().to_string())
 }
 
-/// Podstawia `{nazwa}` w szablonie.
+/// Podstawia `{name}` w szablonie.
 pub fn template(path: &[&str], params: &[(&str, &str)]) -> String {
     params.iter().fold(text(path), |t, (k, v)| t.replace(&format!("{{{k}}}"), v))
 }
@@ -34,9 +34,9 @@ mod tests {
 
     #[test]
     fn device_feature_texts_are_in_bundle() {
-        assert!(text(&["deviceFeatures", "hello", "creation"]).contains("key"));
+        assert!(text(&["deviceFeatures", "hello", "creation"]).contains("klucza"));
         assert_eq!(text(&["deviceFeatures", "toolbox", "edges", "right"]), "Prawa");
-        assert_eq!(text(&["nie", "ma"]), "ma");
+        assert_eq!(text(&["missing", "path"]), "path");
         assert!(template(&["deviceFeatures", "hello", "unavailable"], &[("reason", "POWÓD")]).contains("POWÓD"));
         assert_eq!(template(&["deviceFeatures", "toolbox", "monitorNumber"], &[("n", "2")]), "Monitor 2");
     }

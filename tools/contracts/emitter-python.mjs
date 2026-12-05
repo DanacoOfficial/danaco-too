@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Emiter Python (stdlib: dataclass + enum, bez zależności) → packages/python/danaco_too_contract/
 import { parseType } from './load-contract.mjs';
 
@@ -12,20 +15,20 @@ function annotation(saved) {
   return convert(parseType(saved));
 }
 
-function decode(t, zm) {
+function decode(t, expr) {
   if (t.kind === 'simple') {
-    return { string: `_jako_str(${zm})`, int: `_jako_int(${zm})`, number: `_jako_float(${zm})`, bool: `_jako_bool(${zm})`, timestamp: `_jako_str(${zm})`, json: zm }[t.name];
+    return { string: `_as_str(${expr})`, int: `_as_int(${expr})`, number: `_as_float(${expr})`, bool: `_as_bool(${expr})`, timestamp: `_as_str(${expr})`, json: expr }[t.name];
   }
-  if (t.kind === 'enum') return `${t.name}(${zm})`;
-  if (t.kind === 'kind') return `${t.name}.from_dict(${zm})`;
-  return `[${decode(t.element, 'x')} for x in _jako_lista(${zm})]`;
+  if (t.kind === 'enum') return `${t.name}(${expr})`;
+  if (t.kind === 'kind') return `${t.name}.from_dict(${expr})`;
+  return `[${decode(t.element, 'x')} for x in _as_list(${expr})]`;
 }
 
-function encode(t, zm) {
-  if (t.kind === 'simple') return zm;
-  if (t.kind === 'enum') return `${zm}.value`;
-  if (t.kind === 'kind') return `${zm}.to_dict()`;
-  return `[${encode(t.element, 'x')} for x in ${zm}]`;
+function encode(t, expr) {
+  if (t.kind === 'simple') return expr;
+  if (t.kind === 'enum') return `${expr}.value`;
+  if (t.kind === 'kind') return `${expr}.to_dict()`;
+  return `[${encode(t.element, 'x')} for x in ${expr}]`;
 }
 
 const HELPERS = `
@@ -33,39 +36,39 @@ class ContractValidationError(ValueError):
     """Dane nie spełniają kontraktu (bez treści wiadomości w komunikacie)."""
 
 
-def _wymagane(dane: Any, pola: tuple[str, ...], nazwa: str) -> None:
-    if not isinstance(dane, dict):
-        raise ContractValidationError(f"{nazwa}: oczekiwano obiektu JSON")
-    brak = [p for p in pola if p not in dane]
-    if brak:
-        raise ContractValidationError(f"{nazwa}: brak wymaganych pól: {', '.join(brak)}")
+def _require_fields(data: Any, fields: tuple[str, ...], name: str) -> None:
+    if not isinstance(data, dict):
+        raise ContractValidationError(f"{name}: oczekiwano obiektu JSON")
+    missing = [p for p in fields if p not in data]
+    if missing:
+        raise ContractValidationError(f"{name}: brak wymaganych pól: {', '.join(missing)}")
 
 
-def _jako_str(v: Any) -> str:
+def _as_str(v: Any) -> str:
     if not isinstance(v, str):
         raise ContractValidationError("oczekiwano tekstu")
     return v
 
 
-def _jako_int(v: Any) -> int:
+def _as_int(v: Any) -> int:
     if isinstance(v, bool) or not isinstance(v, int):
         raise ContractValidationError("oczekiwano liczby całkowitej")
     return v
 
 
-def _jako_float(v: Any) -> float:
+def _as_float(v: Any) -> float:
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         raise ContractValidationError("oczekiwano liczby")
     return float(v)
 
 
-def _jako_bool(v: Any) -> bool:
+def _as_bool(v: Any) -> bool:
     if not isinstance(v, bool):
         raise ContractValidationError("oczekiwano wartości logicznej")
     return v
 
 
-def _jako_lista(v: Any) -> list[Any]:
+def _as_list(v: Any) -> list[Any]:
     if not isinstance(v, list):
         raise ContractValidationError("oczekiwano listy")
     return v
@@ -122,33 +125,33 @@ export function emitPython(contract, hash) {
     }
     w.push('');
     w.push('    @classmethod');
-    w.push(`    def from_dict(cls, dane: Any) -> ${name}:`);
+    w.push(`    def from_dict(cls, data: Any) -> ${name}:`);
     const required = fields.filter((p) => p.required).map((p) => JSON.stringify(p.name));
-    w.push(`        _wymagane(dane, (${required.join(', ')}${required.length === 1 ? ',' : ''}), "${name}")`);
+    w.push(`        _require_fields(data, (${required.join(', ')}${required.length === 1 ? ',' : ''}), "${name}")`);
     w.push('        return cls(');
     for (const p of sortedItems) {
       const t = parseType(p.type);
       if (p.required) {
-        w.push(`            ${p.name}=${decode(t, `dane["${p.name}"]`)},`);
+        w.push(`            ${p.name}=${decode(t, `data["${p.name}"]`)},`);
       } else {
-        w.push(`            ${p.name}=(${decode(t, `dane["${p.name}"]`)} if dane.get("${p.name}") is not None else None),`);
+        w.push(`            ${p.name}=(${decode(t, `data["${p.name}"]`)} if data.get("${p.name}") is not None else None),`);
       }
     }
     w.push('        )');
     w.push('');
     w.push('    def to_dict(self) -> dict[str, Any]:');
-    w.push('        wynik: dict[str, Any] = {}');
+    w.push('        result: dict[str, Any] = {}');
     for (const p of sortedItems) {
       const t = parseType(p.type);
       const expression = encode(t, `self.${p.name}`);
       if (p.required) {
-        w.push(`        wynik["${p.name}"] = ${expression}`);
+        w.push(`        result["${p.name}"] = ${expression}`);
       } else {
         w.push(`        if self.${p.name} is not None:`);
-        w.push(`            wynik["${p.name}"] = ${expression}`);
+        w.push(`            result["${p.name}"] = ${expression}`);
       }
     }
-    w.push('        return wynik');
+    w.push('        return result');
     w.push('');
   };
   className(contract.envelope.name, contract.envelope.description, contract.envelope.fields);

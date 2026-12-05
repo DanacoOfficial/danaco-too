@@ -4,7 +4,7 @@
 // Sesja WebSocket z rdzeniem (decyzje „Kanał: WebSocket + SSE/HTTP” i „Uwierzytelnienie urządzeń”): wyzwanie → podpis → strumień, wznowienie od lastEventId, ponawianie.
 import type { Envelope } from '@danaco-too/contract';
 
-export type ConnectionState = 'unpaired' | 'connecting' | 'authentication' | 'connected' | 'offline' | 'revoked';
+export type ConnectionState = 'unpaired' | 'connecting' | 'authenticating' | 'connected' | 'offline' | 'revoked';
 
 export interface SocketLike {
   send(data: string): void;
@@ -37,16 +37,16 @@ export interface WsOptions {
    */
   executeAction?(tool: string, args: unknown): Promise<ActionResult>;
   /** Limit czasu od otwarcia gniazda do stream.ready — obejmuje wyzwanie, podpis i odpowiedź (domyślnie 15 s). */
-  limitReadinessMs?: number;
+  readinessLimitMs?: number;
   /** Limit ciszy w kanale; każda ramka, także system.heartbeat, odnawia odliczanie (domyślnie 35 s). */
   silenceLimitMs?: number;
 }
 
 const CODE_REVOKED = 4403;
-export const LIMIT_READINESS_MS = 15_000;
+export const READINESS_LIMIT_MS = 15_000;
 export const SILENCE_LIMIT_MS = 35_000;
 
-export const delayDefault = (attempt: number): number => Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5));
+export const defaultDelay = (attempt: number): number => Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5));
 
 export function wsAddress(coreUrl: string): string {
   return coreUrl.replace(/^http/, 'ws').replace(/\/+$/, '') + '/ws';
@@ -120,7 +120,7 @@ export class WsSession {
   /** Planuje ponowne połączenie z narastającym opóźnieniem (po zamknięciu gniazda albo zerwaniu przez watchdog). */
   private scheduleRetry(): void {
     this.o.onState('offline');
-    const ms = (this.o.delay ?? delayDefault)(this.attempt++);
+    const ms = (this.o.delay ?? defaultDelay)(this.attempt++);
     this.retryClock = (this.o.schedule ?? ((f, t) => setTimeout(f, t)))(() => {
       this.retryClock = undefined;
       if (!this.stopped) this.connect();
@@ -160,7 +160,7 @@ export class WsSession {
     this.socket = g;
     this.authenticated = false;
     this.disarmClocks();
-    this.readyClock = setTimeout(() => this.drop(g), this.o.limitReadinessMs ?? LIMIT_READINESS_MS);
+    this.readyClock = setTimeout(() => this.drop(g), this.o.readinessLimitMs ?? READINESS_LIMIT_MS);
     this.renewSilence(g);
     g.onmessage = (e) => { this.renewSilence(g); void this.handle(g, String(e.data)); };
     g.onclose = (e) => {
@@ -191,7 +191,7 @@ export class WsSession {
     }
     switch (k.type) {
       case 'auth.challenge': {
-        this.o.onState('authentication');
+        this.o.onState('authenticating');
         const nonce = (k.payload as { nonce: string }).nonce;
         const { deviceId, signature } = await this.o.sign(nonce);
         if (this.socket !== g) return; // gniazdo zerwane w trakcie podpisywania

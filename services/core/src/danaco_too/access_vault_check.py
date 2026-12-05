@@ -37,8 +37,8 @@ class Checker:
         self.jmap_url = jmap_url
         self.jmap_transport = jmap_transport
 
-    async def check(self, id_access: str, actor: str) -> dict[str, Any]:
-        description = await self.broker.vault.description(id_access)
+    async def check(self, access_id: str, actor: str) -> dict[str, Any]:
+        description = await self.broker.vault.description(access_id)
         if description["state"] == "revoked":
             raise ApiError("E_CREDENTIAL_REVOKED")
         kind, name = description["kind"], description["name"]
@@ -46,7 +46,7 @@ class Checker:
         if procedure is None:
             raise ApiError("E_BAD_REQUEST", "Tego rodzaju dostępu nie można jeszcze sprawdzić.")
         result = await procedure(name, actor)
-        return {"id": id_access, "ok": result[0], "mode": result[1] if result[0] else "failed",
+        return {"id": access_id, "ok": result[0], "mode": result[1] if result[0] else "failed",
                 **({} if result[0] else {"reason": result[1]}), "checkedAt": iso(datetime.now(UTC))}  # fmt: skip
 
     async def _mail_app_password(self, name: str, actor: str) -> tuple[bool, str]:
@@ -77,7 +77,7 @@ class Checker:
         def without_password(scope: dict[str, Any]) -> tuple[list[str], dict[str, str]]:
             return server_ssh_argv(program, scope.get("sshTarget") or name, ["sudo", "-n", "true"]), {}
 
-        def z_password(scope: dict[str, Any]) -> tuple[list[str], dict[str, str]]:
+        def with_password(scope: dict[str, Any]) -> tuple[list[str], dict[str, str]]:
             return server_ssh_argv(program, scope.get("sshTarget") or name, ["sudo", "-S", "-p", "", "true"]), {}
 
         first = await self.broker.execute("server_sudo", name, without_password, target="credential.check", actor=actor, timeout_s=limit)
@@ -87,7 +87,7 @@ class Checker:
             return True, "sudo_nopasswd"
         if first.code == CODE_SSH_ERROR:
             return False, "ssh_failed"
-        second = await self.broker.execute("server_sudo", name, z_password, target="credential.check", actor=actor,
+        second = await self.broker.execute("server_sudo", name, with_password, target="credential.check", actor=actor,
                                           stdin_field="password", timeout_s=limit)  # fmt: skip
         if second.timed_out:
             return False, "timeout"

@@ -81,7 +81,7 @@ test('błędy serwera głosu', () => {
 });
 
 test('tekst do odczytu: bez znaczników i kodu, przycięty na granicy zdania, mieści się w limicie syntezy', () => {
-  assert.equal(textToRead('**Ważne:** zobacz [dokument](https://x.pl) i `code`.\n\n```js\nx()\n```\nKoniec.'), 'Ważne: zobacz dokument i kod. Koniec.');
+  assert.equal(textToRead('**Ważne:** zobacz [dokument](https://x.pl) i `kod`.\n\n```js\nx()\n```\nKoniec.'), 'Ważne: zobacz dokument i kod. Koniec.');
   const long = 'To jest zdanie numer jeden. '.repeat(100);
   const result = textToRead(long);
   assert.ok(result.length <= 1_500 && result.endsWith('.'));

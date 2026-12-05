@@ -430,7 +430,7 @@
           }
         }
       },
-      "on-decisions": {
+      "on-decision": {
         "$type": "color",
         "$value": "{primitive.color.neutral-950}",
         "$description": "tekst na wypełnieniu decyzji",
@@ -520,7 +520,7 @@
           }
         }
       },
-      "banka-user": {
+      "bubble-user": {
         "$type": "color",
         "$value": "{primitive.color.iris-600}",
         "$description": "bańka wiadomości użytkownika",
@@ -530,7 +530,7 @@
           }
         }
       },
-      "on-banka-user": {
+      "on-bubble-user": {
         "$type": "color",
         "$value": "{primitive.color.white}",
         "$description": "tekst w bańce użytkownika",
@@ -642,11 +642,11 @@
       "$type": "dimension",
       "$value": "48px"
     },
-    "coverage-disabled": {
+    "opacity-disabled": {
       "$type": "number",
       "$value": 0.4
     },
-    "coverage-waiting": {
+    "opacity-pending": {
       "$type": "number",
       "$value": 0.6
     }
@@ -662,7 +662,7 @@
           "sans-serif"
         ]
       },
-      "header": {
+      "heading": {
         "$value": [
           "Figtree",
           "Inter",
@@ -684,13 +684,13 @@
       "normal": {
         "$value": 400
       },
-      "average": {
+      "medium": {
         "$value": 500
       },
       "semibold": {
         "$value": 600
       },
-      "thick": {
+      "bold": {
         "$value": 700
       },
       "black": {
@@ -731,7 +731,7 @@
         }
       }
     },
-    "database": {
+    "base": {
       "$type": "typography",
       "$value": {
         "fontFamily": "{font.family.ui}",
@@ -766,7 +766,7 @@
     "title": {
       "$type": "typography",
       "$value": {
-        "fontFamily": "{font.family.header}",
+        "fontFamily": "{font.family.heading}",
         "fontSize": "22sp",
         "lineHeight": "28sp",
         "fontWeight": 600
@@ -782,7 +782,7 @@
     "screen": {
       "$type": "typography",
       "$value": {
-        "fontFamily": "{font.family.header}",
+        "fontFamily": "{font.family.heading}",
         "fontSize": "28sp",
         "lineHeight": "34sp",
         "fontWeight": 700
@@ -795,10 +795,10 @@
         }
       }
     },
-    "wystawa": {
+    "display": {
       "$type": "typography",
       "$value": {
-        "fontFamily": "{font.family.header}",
+        "fontFamily": "{font.family.heading}",
         "fontSize": "44sp",
         "lineHeight": "48sp",
         "fontWeight": 700
@@ -829,51 +829,51 @@
     }
   },
   "space": {
-    "od-0": {
+    "space-0": {
       "$type": "dimension",
       "$value": "0px"
     },
-    "od-05": {
+    "space-05": {
       "$type": "dimension",
       "$value": "2px"
     },
-    "od-1": {
+    "space-1": {
       "$type": "dimension",
       "$value": "4px"
     },
-    "od-2": {
+    "space-2": {
       "$type": "dimension",
       "$value": "8px"
     },
-    "od-3": {
+    "space-3": {
       "$type": "dimension",
       "$value": "12px"
     },
-    "od-4": {
+    "space-4": {
       "$type": "dimension",
       "$value": "16px"
     },
-    "od-5": {
+    "space-5": {
       "$type": "dimension",
       "$value": "20px"
     },
-    "od-6": {
+    "space-6": {
       "$type": "dimension",
       "$value": "24px"
     },
-    "od-8": {
+    "space-8": {
       "$type": "dimension",
       "$value": "32px"
     },
-    "od-10": {
+    "space-10": {
       "$type": "dimension",
       "$value": "40px"
     },
-    "od-12": {
+    "space-12": {
       "$type": "dimension",
       "$value": "48px"
     },
-    "od-16": {
+    "space-16": {
       "$type": "dimension",
       "$value": "64px"
     }
@@ -883,7 +883,7 @@
       "$value": "48px",
       "$description": "cel dotyku, telefon (dp)"
     },
-    "indicator-min": {
+    "pointer-min": {
       "$value": "32px",
       "$description": "cel wskaźnika, komputer"
     },
@@ -1036,16 +1036,16 @@
   },
   "motion": {
     "duration": {
-      "immediately": {
+      "instant": {
         "$value": "80ms"
       },
       "short": {
         "$value": "140ms"
       },
-      "plain": {
+      "normal": {
         "$value": "200ms"
       },
-      "umiarkowany": {
+      "moderate": {
         "$value": "280ms"
       },
       "long": {
@@ -1068,7 +1068,7 @@
           1
         ]
       },
-      "input": {
+      "enter": {
         "$value": [
           0,
           0,
@@ -1076,7 +1076,7 @@
           1
         ]
       },
-      "output": {
+      "exit": {
         "$value": [
           0.3,
           0,
@@ -1095,10 +1095,10 @@
     }
   },
   "z": {
-    "database": {
+    "base": {
       "$value": 0
     },
-    "pinned": {
+    "sticky": {
       "$value": 10
     },
     "drawer": {

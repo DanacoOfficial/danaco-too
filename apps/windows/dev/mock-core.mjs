@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Atrapa rdzenia w kształcie prawdziwego API (/api/…, WS /ws z wyzwaniem) — BEZ weryfikacji podpisów. Tylko do prób lokalnych.
 // Uruchomienie: node dev/mock-core.mjs [port]   (domyślnie 18491). Wymaga Node ≥ 22 (WebSocket serwerowy przez moduł `ws` niepotrzebny: własna ramka).
 import http from 'node:http';
@@ -48,23 +51,23 @@ function wav(seconds = 1.2, frequency = 24_000) {
   for (let i = 0; i < n; i++) d.writeInt16LE(Math.round(6000 * Math.sin((2 * Math.PI * 330 * i) / frequency)), 44 + i * 2);
   return d;
 }
-/** Dziennik żądań głosu (sprawdzany w próbie na maszynie Windows): GET /__glos. */
-const voiceTasks = [];
+/** Dziennik żądań głosu (sprawdzany w próbie na maszynie Windows): GET /__voice. */
+const voiceRequests = [];
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
   if (p === '/api/health') return json(res, 200, { status: 'ok', version: '0.2.0', sha: 'mock' });
-  if (p === '/__glos') return json(res, 200, { items: voiceTasks });
+  if (p === '/__voice') return json(res, 200, { items: voiceRequests });
   if (p === '/api/voice/recognize' && req.method === 'POST') {
     const audio = await raw(req);
-    voiceTasks.push({ route: 'voice.stt', codec: url.searchParams.get('codec'), frequency: url.searchParams.get('frequency'), kind: req.headers['content-type'], bytes: audio.length, signature: Boolean(req.headers['x-too-signature']), start: audio.subarray(0, 4).toString('hex') });
+    voiceRequests.push({ route: 'voice.stt', codec: url.searchParams.get('codec'), frequency: url.searchParams.get('frequency'), kind: req.headers['content-type'], bytes: audio.length, signature: Boolean(req.headers['x-too-signature']), start: audio.subarray(0, 4).toString('hex') });
     if (audio.length === 0) return json(res, 400, { code: 'E_BAD_REQUEST', message: 'Puste nagranie.', status: 'error' });
     return json(res, 200, { text: 'Jaka jest pogoda w Warszawie?', language: 'pl-PL', segments: 1, confidence: 0.92 });
   }
   if (p === '/api/voice/synthesize' && req.method === 'POST') {
     const c = await read(req);
-    voiceTasks.push({ route: 'voice.tts', chars: String(c.text ?? '').length, text: String(c.text ?? '').slice(0, 80) });
+    voiceRequests.push({ route: 'voice.tts', chars: String(c.text ?? '').length, text: String(c.text ?? '').slice(0, 80) });
     const d = wav();
     return json(res, 200, { audio: d.toString('base64'), mimeType: 'audio/wav', bytes: d.length });
   }
@@ -96,8 +99,8 @@ const server = http.createServer(async (req, res) => {
 
 server.on('upgrade', (req, socket) => {
   if (req.url !== '/ws') return socket.destroy();
-  const action = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + GUID).digest('base64');
-  socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${action}\r\n\r\n`);
+  const accept = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + GUID).digest('base64');
+  socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
   socket.write(frame(JSON.stringify(envelope('auth.challenge', { nonce: crypto.randomBytes(18).toString('base64url'), expiresInSeconds: 30 }))));
   let authenticated = false;
   socket.on('data', (buf) => {

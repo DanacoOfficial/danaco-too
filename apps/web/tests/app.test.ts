@@ -40,18 +40,18 @@ test('wyslijWiadomosc: dwie szybkie wiadomości nowej rozmowy zakładają tylko 
   } as unknown as CoreClient;
   const app = new TooApp(client, storeStub());
 
-  await Promise.all([app.sendMessage('first'), app.sendMessage('second')]);
+  await Promise.all([app.sendMessage('pierwsza'), app.sendMessage('druga')]);
 
   assert.equal(assumptions, 1, 'zalozRozmowe wywołane dokładnie raz');
   assert.equal(app.conversation.conversationId, 'r1');
   assert.equal(app.conversation.bubbles.length, 2);
-  assert.deepEqual(sent.sort(), ['second', 'first']);
+  assert.deepEqual(sent.sort(), ['druga', 'pierwsza']);
 });
 
 test('otworzRozmowe: nowsze otwarcie wygrywa — starsze nie nadpisuje stanu (wyścig, licznik generacji)', async () => {
   const dA = deferred<{ items: MessageInfo[]; hasMore: boolean }>();
   const client = {
-    fullHistory: async (id: string) => (id === 'A' ? dA.p : { items: [message('m1', 'user', 'B-question', 1)], hasMore: false }),
+    fullHistory: async (id: string) => (id === 'A' ? dA.p : { items: [message('m1', 'user', 'B-pytanie', 1)], hasMore: false }),
     conversations: async () => ({ items: [] }),
   } as unknown as CoreClient;
   const app = new TooApp(client, storeStub());
@@ -61,7 +61,7 @@ test('otworzRozmowe: nowsze otwarcie wygrywa — starsze nie nadpisuje stanu (wy
   await pB;
   assert.equal(app.conversation.conversationId, 'B');
 
-  dA.resolve({ items: [message('m0', 'user', 'A-question', 1)], hasMore: false });
+  dA.resolve({ items: [message('m0', 'user', 'A-pytanie', 1)], hasMore: false });
   await pA; // starsze otwarcie: generacja nieaktualna → bez nadpisania
   assert.equal(app.conversation.conversationId, 'B', 'starsze otworzRozmowe nie nadpisało nowszego');
 });
@@ -71,7 +71,7 @@ test('otworzRozmowe: fragment z koperty w trakcie pobierania historii zostaje na
     fullHistory: async (id: string) => {
       // Fragment strumienia dociera, zanim historia zostanie zbudowana — buforujemy go i nakładamy po odbudowie.
       (app as unknown as { handle(k: Envelope): void }).handle(fragmentEnvelope(id, 0, 'strumień-tekst'));
-      return { items: [message('m1', 'user', 'question', 1)], hasMore: false };
+      return { items: [message('m1', 'user', 'pytanie', 1)], hasMore: false };
     },
     conversations: async () => ({ items: [] }),
   } as unknown as CoreClient;

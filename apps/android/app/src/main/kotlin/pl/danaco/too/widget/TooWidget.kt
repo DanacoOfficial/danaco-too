@@ -69,14 +69,14 @@ class TooWidget : AppWidgetProvider() {
                 R.id.widget_state,
                 when {
                     !paired -> "Niesparowane"
-                    online -> "Na żywo · ${p.getString("czas", "").orEmpty()}"
+                    online -> "Na żywo · ${p.getString("time", "").orEmpty()}"
                     else -> "Rozłączono"
                 },
             )
             views.setTextColor(R.id.widget_state, if (online) 0xFF2EE6C8.toInt() else 0xFFFE758B.toInt())
             views.setTextViewText(
                 R.id.widget_counts,
-                "Decyzje ${p.getLong("decyzje", 0)} · Agenci ${p.getLong("agenci", 0)} · Zadania ${p.getLong("zadania", 0)}",
+                "Decyzje ${p.getLong("decisions", 0)} · Agenci ${p.getLong("agents", 0)} · Zadania ${p.getLong("tasks", 0)}",
             )
             val answer = p.getString("answer", "").orEmpty().trim()
             views.setTextViewText(

@@ -109,8 +109,8 @@ fun CarModeScreen(container: AppContainer, onClose: () -> Unit) {
     )
 
     Column(
-        Modifier.fillMaxSize().padding(TooSpacing.od4).testTag("screen_car"),
-        verticalArrangement = Arrangement.spacedBy(TooSpacing.od4),
+        Modifier.fillMaxSize().padding(TooSpacing.space4).testTag("screen_car"),
+        verticalArrangement = Arrangement.spacedBy(TooSpacing.space4),
     ) {
         Text(
             phaseText,
@@ -118,7 +118,7 @@ fun CarModeScreen(container: AppContainer, onClose: () -> Unit) {
             modifier = Modifier.fillMaxWidth().testTag("car_state").semantics { liveRegion = LiveRegionMode.Polite },
             textAlign = TextAlign.Center,
         )
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(TooSpacing.od2)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(TooSpacing.space2)) {
             if (transcript.isNotBlank()) {
                 Text(stringResource(R.string.car_you_said), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(transcript, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("car_transcript"))

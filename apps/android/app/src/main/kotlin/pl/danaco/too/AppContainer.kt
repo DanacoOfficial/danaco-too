@@ -12,7 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import pl.danaco.too.assistant.SpeakerAndroid
+import pl.danaco.too.assistant.AndroidSpeaker
 import pl.danaco.too.assistant.AssistantStore
 import pl.danaco.too.assistant.AndroidMicrophone
 import pl.danaco.too.assistant.AssistantPrefs
@@ -179,7 +179,7 @@ class AppContainer(context: Context) {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
         microphone = AndroidMicrophone(capture),
         server = TooServer(session),
-        speaker = SpeakerAndroid(appContext),
+        speaker = AndroidSpeaker(appContext),
         settings = { assistant.state.value },
     )
 

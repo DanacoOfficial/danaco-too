@@ -103,13 +103,13 @@ class AndroidDeviceToolkit(
 
     override suspend fun setting(name: String, value: String?): ToolResult = withContext(Dispatchers.Main) {
         when (name) {
-            "flashlight", "flashlight" -> toggleTorch(value.toBooleanOn())
-            "sound", "sound", "ringer" -> setRinger(value)
+            "flashlight" -> toggleTorch(value.toBooleanOn())
+            "sound", "ringer" -> setRinger(value)
             "wifi" -> startExternal(
                 Intent(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Settings.Panel.ACTION_WIFI else Settings.ACTION_WIFI_SETTINGS),
                 "Nie udało się otworzyć ustawień Wi-Fi",
             )
-            "brightness", "brightness" -> setBrightness(value)
+            "brightness" -> setBrightness(value)
             else -> ToolResult.fail("Nieznane ustawienie: $name")
         }
     }
@@ -137,9 +137,9 @@ class AndroidDeviceToolkit(
     private fun setRinger(value: String?): ToolResult {
         val am = context.getSystemService(AudioManager::class.java) ?: return ToolResult.fail("Brak usługi dźwięku.")
         val mode = when (value?.lowercase()) {
-            "silent", "silence", "mute" -> AudioManager.RINGER_MODE_SILENT
-            "vibrate", "vibration" -> AudioManager.RINGER_MODE_VIBRATE
-            "normal", "sound", "on" -> AudioManager.RINGER_MODE_NORMAL
+            "silent", "mute" -> AudioManager.RINGER_MODE_SILENT
+            "vibrate" -> AudioManager.RINGER_MODE_VIBRATE
+            "normal", "on" -> AudioManager.RINGER_MODE_NORMAL
             else -> return ToolResult.fail("Nieznany tryb dźwięku: $value")
         }
         return runCatching { am.ringerMode = mode; ok() }
@@ -171,7 +171,7 @@ class AndroidDeviceToolkit(
 
     override suspend fun notificationReply(key: String, text: String): ToolResult = withContext(Dispatchers.Main) {
         val service = TooNotificationListenerService.current()
-            ?: return@withContext if (TooNotificationListenerService.maAccess(context)) {
+            ?: return@withContext if (TooNotificationListenerService.hasAccess(context)) {
                 ToolResult.fail("Usługa powiadomień jeszcze nie połączona — spróbuj ponownie za chwilę.")
             } else {
                 ToolResult.fail("Brak dostępu do powiadomień — włącz go w ustawieniach systemu.")

@@ -47,7 +47,7 @@ async function httpClient(): Promise<{ client: CoreClient; tasks: CapturedReques
     });
     return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({}) } as unknown as Response;
   };
-  const client = new CoreClient('https://rdzen.test', fetcher);
+  const client = new CoreClient('https://core.test', fetcher);
   client.setIdentity({ deviceId: 'dev-1', privateKey: pair.privateKey });
   return { client, tasks };
 }
@@ -85,7 +85,7 @@ test('wyslijWynikDzialania POST-uje DeviceActionResult na /api/devices/action-re
   assert.equal(tasks.length, 1);
   const z = tasks[0]!;
   assert.equal(z.method, 'POST');
-  assert.equal(z.address, 'https://rdzen.test/api/devices/action-result');
+  assert.equal(z.address, 'https://core.test/api/devices/action-result');
   assert.deepEqual(z.body, { actionId: 'akt-7', ok: true, result: { ok: true } });
   assert.equal(z.headers['X-Too-Device'], 'dev-1');
   assert.ok(z.headers['X-Too-Signature'], 'żądanie podpisane kluczem urządzenia');
@@ -98,7 +98,7 @@ test('device.action → wynik trafia trasą HTTP z actionId z koperty (round-tri
   handle(controller, envelope('device.action', { actionId: 'akt-8', tool: 'browser.navigate', args: { url: 'https://docs.example/' } }));
   await waitFor(() => tasks.length === 1, 'odesłany wynik na trasę HTTP');
   const z = tasks[0]!;
-  assert.equal(z.address, 'https://rdzen.test/api/devices/action-result');
+  assert.equal(z.address, 'https://core.test/api/devices/action-result');
   assert.deepEqual(z.body, { actionId: 'akt-8', ok: true, result: { ok: true } });
 });
 
@@ -113,7 +113,7 @@ test('device.action: błąd wykonania narzędzia jedzie na trasę jako {ok:false
 });
 
 test('wyslijWynikDzialania bez tożsamości rzuca (koperta nie wychodzi bez podpisu)', async () => {
-  const client = new CoreClient('https://rdzen.test', (async () => { throw new Error('nie powinno wyjść'); }) as Fetcher);
+  const client = new CoreClient('https://core.test', (async () => { throw new Error('nie powinno wyjść'); }) as Fetcher);
   await assert.rejects(() => client.sendActionResult({ actionId: 'akt-0', ok: true }));
   await immediately();
 });

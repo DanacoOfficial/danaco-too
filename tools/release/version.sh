@@ -4,8 +4,8 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 # Wersja wydań Danaco Too — jedno źródło: contracts/schemas/version.json ("version", "codeVersion").
 #   tools/release/version.sh                 wypisuje wersję
-#   tools/release/version.sh sprawdz         sprawdza zgodność z plikami składników (Tauri, Cargo, package.json); kod ≠ 0 przy rozbieżności
-#   tools/release/version.sh ustaw X.Y.Z [kodWersji]   zapisuje wersję w version.json i we wszystkich składnikach
+#   tools/release/version.sh check           sprawdza zgodność z plikami składników (Tauri, Cargo, package.json); kod ≠ 0 przy rozbieżności
+#   tools/release/version.sh set X.Y.Z [codeVersion]   zapisuje wersję w version.json i we wszystkich składnikach
 # Android czyta contracts/schemas/version.json bezpośrednio (apps/android/app/build.gradle.kts), więc nie wymaga zmian pliku.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -19,9 +19,9 @@ case "${1:-}" in
   "")
     jq -er '.version' "$V"
     ;;
-  sprawdz)
+  check)
     W="$(jq -er '.version' "$V")"
-    jq -e '.kodWersji | type == "number" and . >= 1' "$V" > /dev/null || { echo "kodWersji musi być liczbą ≥ 1" >&2; exit 1; }
+    jq -e '.codeVersion | type == "number" and . >= 1' "$V" > /dev/null || { echo "codeVersion musi być liczbą ≥ 1" >&2; exit 1; }
     [[ "$W" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "wersja '$W' nie ma postaci X.Y.Z" >&2; exit 1; }
     status=0
     for p in "${JSON_FILES[@]}"; do
@@ -31,19 +31,19 @@ case "${1:-}" in
     [ "$status" -eq 0 ] && echo "wersja $W zgodna we wszystkich składnikach"
     exit "$status"
     ;;
-  ustaw)
+  set)
     N="${2:?podaj wersję X.Y.Z}"
     [[ "$N" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "wersja musi mieć postać X.Y.Z" >&2; exit 2; }
     K="${3:-$(($(jq -er '.codeVersion' "$V") + 1))}"
-    jq -n --arg w "$N" --argjson k "$K" '{wersja:$w, kodWersji:$k}' > "$V"
+    jq -n --arg w "$N" --argjson k "$K" '{version:$w, codeVersion:$k}' > "$V"
     for p in "${JSON_FILES[@]}"; do
       t="$(mktemp)"; jq --arg w "$N" '.version = $w' "$ROOT/$p" > "$t" && cat "$t" > "$ROOT/$p"; rm -f "$t"
     done
     sed -i '/^\[workspace.package\]/,/^\[/s/^version *= *"[^"]*"/version = "'"$N"'"/' "$CARGO"
-    echo "ustawiono wersję $N (kodWersji $K); zaktualizuj Cargo.lock budową"
+    echo "ustawiono wersję $N (codeVersion $K); zaktualizuj Cargo.lock budową"
     ;;
   *)
-    echo "Użycie: version.sh [sprawdz | ustaw X.Y.Z [kodWersji]]" >&2
+    echo "Użycie: version.sh [check | set X.Y.Z [codeVersion]]" >&2
     exit 2
     ;;
 esac

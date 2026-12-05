@@ -34,13 +34,13 @@
   --glow: radial-gradient(55% 60% at 12% 0%, #7B5CFF40 0%, transparent 70%), radial-gradient(45% 50% at 92% 8%, #2EE6C826 0%, transparent 70%);
   --glow-bottom: radial-gradient(60% 80% at 50% 100%, #7B5CFF26 0%, transparent 70%);
 
-  --kroj-ui: Inter, "Segoe UI", Roboto, system-ui, sans-serif;
-  --kroj-nag: Figtree, Inter, system-ui, sans-serif;
+  --font-ui: Inter, "Segoe UI", Roboto, system-ui, sans-serif;
+  --font-heading: Figtree, Inter, system-ui, sans-serif;
 
   --interval-1: 4px; --interval-2: 8px; --interval-3: 12px; --interval-4: 16px; --interval-5: 24px;
   --interval-6: 32px; --interval-7: 48px; --interval-8: 72px; --interval-9: 104px;
   --radius-s: 10px; --radius-m: 16px; --radius-l: 24px; --radius-full: 999px;
-  --szerokosc: 1160px;
+  --width-container: 1160px;
   --shadow-card: 0 24px 60px -24px var(--color-shadow);
   --transition: 160ms ease;
 }

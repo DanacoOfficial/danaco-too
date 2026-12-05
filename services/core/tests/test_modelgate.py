@@ -66,7 +66,7 @@ class TestModelGate(unittest.IsolatedAsyncioTestCase):
     async def test_timeout_kills_process(self) -> None:
         with self.assertRaises(ModelUnavailable) as context:
             await collect(gate("suspended", model_timeout_s=0.5))
-        self.assertIn("time", str(context.exception))
+        self.assertIn("czas", str(context.exception))
 
     async def test_model_error_passes_as_result_with_flag(self) -> None:
         result = (await collect(gate("error_model")))[-1]
@@ -109,7 +109,7 @@ class TestLongLine(unittest.IsolatedAsyncioTestCase):
     async def test_line_above_limit_is_model_unavailability(self) -> None:
         with self.assertRaises(ModelUnavailable) as context:
             await collect(gate_with_line(LINE_LIMIT_B + 1024))
-        self.assertIn("size", str(context.exception))
+        self.assertIn("rozmiar", str(context.exception))
 
 
 def gate_with_tool() -> CodeCliModelGate:

@@ -2,6 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /app/
 Disallow: /api/
-Disallow: /makiety/
+Disallow: /mockups/
 
 Sitemap: https://too.danaco-group.pl/sitemap.xml

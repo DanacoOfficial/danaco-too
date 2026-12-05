@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-// Podmiana modułu apps/web/src/core/signature.ts w aplikacji Windows (wtyczka `substitution-modules-web` w vite.config.ts).
+// Podmiana modułu apps/web/src/core/signature.ts w aplikacji Windows (wtyczka `web-module-substitution` w vite.config.ts).
 // Klucz Ed25519 nie żyje w WebCrypto webview, tylko w Rust: jest zapisany w Menedżerze poświadczeń Windows i nigdy nie
 // trafia do JavaScriptu. Interfejs dostaje nieprzezroczyste uchwyty zamiast CryptoKey, a podpis wykonuje polecenie
 // `sign_text` (Rust przyjmuje wyłącznie teksty protokołu: żądanie i wyzwanie WS). Potwierdzenia działań krytycznych
@@ -20,7 +20,7 @@ export * from '../../../web/src/core/signature.ts';
 
 /** Uchwyt klucza z Menedżera poświadczeń — w miejscu CryptoKey; nie zawiera materiału klucza. */
 function handle(type: 'private' | 'public'): CryptoKey {
-  return Object.freeze({ type, extractable: false, algorithm: { name: 'Ed25519' }, usages: type === 'private' ? ['sign'] : ['verify'], store: 'manager-credentials' }) as unknown as CryptoKey;
+  return Object.freeze({ type, extractable: false, algorithm: { name: 'Ed25519' }, usages: type === 'private' ? ['sign'] : ['verify'], store: 'credential-manager' }) as unknown as CryptoKey;
 }
 
 export const PRIVATE_HANDLE = handle('private');

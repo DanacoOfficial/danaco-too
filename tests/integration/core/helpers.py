@@ -46,10 +46,10 @@ except ImportError as error:  # środowisko bez zależności rdzenia
     raise unittest.SkipTest(f"brak zależności rdzenia: {error}") from error
 
 
-def configuration(base: str, **changes: Any) -> Config:
+def configuration(database: str, **changes: Any) -> Config:
     env = {
         "DANACO_TOO_PG_HOST": HOST, "DANACO_TOO_PG_PORT": str(PORT), "DANACO_TOO_PG_USER": USER,
-        "DANACO_TOO_PG_DATABASE": base, "DANACO_TOO_SYNC_INTERVAL_S": "0", "DANACO_TOO_LOG_LEVEL": "WARNING",
+        "DANACO_TOO_PG_DATABASE": database, "DANACO_TOO_SYNC_INTERVAL_S": "0", "DANACO_TOO_LOG_LEVEL": "WARNING",
     }  # fmt: skip
     env.update({f"DANACO_TOO_{k.upper()}": str(v) for k, v in changes.items()})
     return load_config(env)
@@ -140,7 +140,7 @@ class MockAgents:
                     params: dict[str, Any] | None = None) -> dict[str, Any]:  # fmt: skip
         self.calls.append(("start", (session, agent_type), {"params": params, "model": model}))
         number = len([k for k in self.agents if k[0] == session]) + 1
-        info = {"sessionId": session, "number": number, "state": "working", "agentType": agent_type, "costUsd": 0.0}
+        info = {"sessionId": session, "number": number, "state": "pracuje", "agentType": agent_type, "costUsd": 0.0}
         self.agents[(session, number)] = info
         return dict(info)
 
@@ -153,14 +153,14 @@ class MockAgents:
 
     async def stop(self, session: str, number: int) -> dict[str, Any]:
         self.calls.append(("stop", (session, number), {}))
-        self.agents[(session, number)]["state"] = "stopped"
+        self.agents[(session, number)]["state"] = "zatrzymany"
         return dict(self.agents[(session, number)])
 
     async def list(self, session: str) -> list[dict[str, Any]]:
         return [dict(a) for (s, _), a in sorted(self.agents.items()) if s == session]
 
     async def active_count(self, session: str) -> int:
-        return sum(1 for (s, _), a in self.agents.items() if s == session and a["state"] == "working")
+        return sum(1 for (s, _), a in self.agents.items() if s == session and a["state"] == "pracuje")
 
 
 class Environment:
@@ -169,14 +169,14 @@ class Environment:
     def __init__(self, scenario: str = "welcome", embedder: str = "hash", agents: bool = True, speech: Any = None,
                  **changes: Any) -> None:  # fmt: skip
         self.speech = speech
-        self.base = TestDatabase(embedder=embedder, **changes)
+        self.database = TestDatabase(embedder=embedder, **changes)
         self.scenario = scenario
         self.agents = MockAgents() if agents else None
         self.gate: SwitchableGate | None = None
         self.client: TestClient | None = None
 
     def start(self, model_mode: str = "on") -> Environment:
-        config = self.base.create()
+        config = self.database.create()
         self.gate = SwitchableGate(config, self.scenario) if model_mode == "on" else None
 
         async def factory(cfg: Config):
@@ -191,20 +191,20 @@ class Environment:
     def services(self):
         return self.app.state.services
 
-    def w_loop(self, fn: Callable[..., Any], *args: Any) -> Any:
+    def in_loop(self, fn: Callable[..., Any], *args: Any) -> Any:
         """Wywołuje funkcję w wątku pętli zdarzeń aplikacji (centrum zdarzeń nie jest bezpieczne wątkowo)."""
         return self.client.portal.call(fn, *args)
 
     def stop(self) -> None:
         if self.client is not None:
             self.client.__exit__(None, None, None)
-        self.base.remove()
+        self.database.remove()
 
     # --- kody i urządzenia -------------------------------------------------------------------------------------
 
     def new_code(self, expires_in_s: int = 600, used: bool = False) -> str:
         code = auth.new_registration_code()
-        self.base.sql(
+        self.database.sql(
             "INSERT INTO pairing_codes (code_hash, expires_at, used_at, created_by) VALUES ($1, $2, $3, 'admin:test')",
             auth.code_hash(code), datetime.now(UTC) + timedelta(seconds=expires_in_s), datetime.now(UTC) if used else None,
         )  # fmt: skip
@@ -220,9 +220,9 @@ class Environment:
         """Odwołanie przez osobny DeviceService z własną pulą i własnym centrum zdarzeń (jak konsola admin albo drugi proces)."""
 
         async def work() -> None:
-            pool = await create_pool(self.base.config)
+            pool = await create_pool(self.database.config)
             try:
-                await DeviceService(pool, self.base.config, EventHub()).revoke(device_id, by)
+                await DeviceService(pool, self.database.config, EventHub()).revoke(device_id, by)
             finally:
                 await pool.close()
 
@@ -260,7 +260,7 @@ class Device:
             self.id = answer.json()["deviceId"]
         return answer
 
-    def task(self, method: str, path: str, data: Any = None, *, body: bytes | None = None,
+    def request(self, method: str, path: str, data: Any = None, *, body: bytes | None = None,
                 time: int | None = None, nonce: str | None = None, device_id: str | None = None,
                 sign_with_key: auth.DeviceKey | None = None):  # fmt: skip
         raw = body if body is not None else (b"" if data is None else json.dumps(data, separators=(",", ":"), ensure_ascii=False).encode())
@@ -269,16 +269,16 @@ class Device:
         return self.s.client.request(method, path, content=raw, headers={**headers, "content-type": "application/json"})
 
     def get(self, path: str, **kw: Any):
-        return self.task("GET", path, **kw)
+        return self.request("GET", path, **kw)
 
     def post(self, path: str, data: Any = None, **kw: Any):
-        return self.task("POST", path, data, **kw)
+        return self.request("POST", path, data, **kw)
 
     def put(self, path: str, data: Any = None, **kw: Any):
-        return self.task("PUT", path, data, **kw)
+        return self.request("PUT", path, data, **kw)
 
     def delete(self, path: str, **kw: Any):
-        return self.task("DELETE", path, **kw)
+        return self.request("DELETE", path, **kw)
 
     def confirmation(self, action: str, body: dict[str, Any], **overrides: Any) -> dict[str, Any]:
         """Pole `confirmation` działania krytycznego (podpis kluczem urządzenia nad akcją i skrótem ciała)."""

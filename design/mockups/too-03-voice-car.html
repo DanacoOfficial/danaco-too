@@ -13,31 +13,31 @@
 <link rel="stylesheet" href="too-kit.css">
 <script src="too-mockup.js"></script>
 <style>
-  .gl-scena { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 0 24px; text-align: center; }
-  .gl-orb { position: relative; width: 200px; height: 200px; display: grid; place-items: center; }
-  .gl-orb .too-kula { --too-kula: 150px; }
-  .gl-mysle { width: 150px; height: 150px; border-radius: 50%; position: relative; }
-  .gl-mysle::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 55%, #3BA7FF 75%, #2EE6C8 100%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); animation: too-obrot 1.1s linear infinite; }
-  .gl-mysle::after { content: ""; position: absolute; inset: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.18), transparent 50%), linear-gradient(140deg, #34177B, #0B3A52); animation: too-oddech var(--too-t-oddech) infinite; }
-  .gl-przerwano { width: 150px; height: 150px; border-radius: 50%; border: 3px dashed var(--too-linia-mocna); display: grid; place-items: center; color: var(--too-tekst-2); }
-  .gl-stan { font: 700 30px/1.1 var(--too-font-naglowek); letter-spacing: -0.03em; }
-  .gl-opis { color: var(--too-tekst-2); font-size: 14px; max-width: 280px; }
-  .gl-transkrypcja { padding: 14px 16px; border-radius: var(--too-r-lg); background: var(--too-powierzchnia-2); border: 1px solid var(--too-linia); font-size: 14px; text-align: left; width: 100%; }
-  .gl-akcje { display: flex; gap: 10px; padding: 0 16px 14px; }
-  .gl-akcje .too-btn { flex: 1; }
-  .gl-auto { --too-tlo: #05060A; background: #05060A; color: #F9FAFE; }
-  .gl-auto .too-telefon__status { color: #F9FAFE; }
-  .gl-auto__siatka { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px 22px; }
-  .gl-auto__przycisk { height: 120px; border-radius: 24px; border: 1px solid #292C37; background: #191B25; color: #F9FAFE; display: grid; place-items: center; align-content: center; gap: 8px; font: 600 17px var(--too-font-ui); cursor: pointer; transition: transform var(--too-t-natychmiast), border-color var(--too-t-krotki); }
-  .gl-auto__przycisk:active { transform: scale(.97); }
-  .gl-auto__przycisk svg { width: 34px; height: 34px; color: #A298FE; }
-  .gl-auto__przycisk--cisza { background: #FE758B; color: #0D0F17; border-color: transparent; }
-  .gl-auto__przycisk--cisza svg { color: #0D0F17; }
-  .gl-auto__stopka { text-align: center; color: #9A9EA9; font-size: 12px; padding: 0 20px 22px; }
+  .voice-scene { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 0 24px; text-align: center; }
+  .voice-orb { position: relative; width: 200px; height: 200px; display: grid; place-items: center; }
+  .voice-orb .too-orb { --too-orb: 150px; }
+  .voice-thinking { width: 150px; height: 150px; border-radius: 50%; position: relative; }
+  .voice-thinking::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 55%, #3BA7FF 75%, #2EE6C8 100%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); animation: too-rotate 1.1s linear infinite; }
+  .voice-thinking::after { content: ""; position: absolute; inset: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.18), transparent 50%), linear-gradient(140deg, #34177B, #0B3A52); animation: too-breath var(--too-t-breath) infinite; }
+  .voice-interrupted { width: 150px; height: 150px; border-radius: 50%; border: 3px dashed var(--too-line-strong); display: grid; place-items: center; color: var(--too-text-2); }
+  .voice-state { font: 700 30px/1.1 var(--too-font-heading); letter-spacing: -0.03em; }
+  .voice-description { color: var(--too-text-2); font-size: 14px; max-width: 280px; }
+  .voice-transcript { padding: 14px 16px; border-radius: var(--too-r-lg); background: var(--too-surface-2); border: 1px solid var(--too-line); font-size: 14px; text-align: left; width: 100%; }
+  .voice-actions { display: flex; gap: 10px; padding: 0 16px 14px; }
+  .voice-actions .too-btn { flex: 1; }
+  .voice-auto { --too-background: #05060A; background: #05060A; color: #F9FAFE; }
+  .voice-auto .too-phone__status { color: #F9FAFE; }
+  .voice-auto__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px 22px; }
+  .voice-auto__button { height: 120px; border-radius: 24px; border: 1px solid #292C37; background: #191B25; color: #F9FAFE; display: grid; place-items: center; align-content: center; gap: 8px; font: 600 17px var(--too-font-ui); cursor: pointer; transition: transform var(--too-t-instant), border-color var(--too-t-short); }
+  .voice-auto__button:active { transform: scale(.97); }
+  .voice-auto__button svg { width: 34px; height: 34px; color: #A298FE; }
+  .voice-auto__button--silence { background: #FE758B; color: #0D0F17; border-color: transparent; }
+  .voice-auto__button--silence svg { color: #0D0F17; }
+  .voice-auto__footer { text-align: center; color: #9A9EA9; font-size: 12px; padding: 0 20px 22px; }
 </style>
 </head>
 <body>
-<header data-too-pasek></header>
+<header data-too-bar></header>
 <section class="too-mockup-header">
   <p class="too-eyebrow">03 · moduł głosu</p>
   <h1>Głos i <span class="too-aurora-text">samochód</span></h1>
@@ -49,14 +49,14 @@
       <div class="too-phone"><div class="too-phone__screen">
         <div class="too-phone__status"><span class="too-num">9:41</span><span class="too-phone__island"></span><span>5G · 82 %</span></div>
         <div class="too-screen-head"><img src="logo/too-symbol.svg" width="30" height="30" alt=""><h2>Głos</h2><div class="too-screen-head__end"><span class="too-badge too-badge--too">Słucham</span></div></div>
-        <div class="gl-scene">
-          <div class="gl-orb"><span class="too-pulsar"></span><span class="too-pulsar"></span><span class="too-pulsar"></span><div class="too-orb"></div></div>
-          <p class="gl-state">Słucham</p>
-          <p class="gl-description">Powiedz, co mam zrobić. Cisza przez 3 s kończy nagrywanie.</p>
+        <div class="voice-scene">
+          <div class="voice-orb"><span class="too-pulsar"></span><span class="too-pulsar"></span><span class="too-pulsar"></span><div class="too-orb"></div></div>
+          <p class="voice-state">Słucham</p>
+          <p class="voice-description">Powiedz, co mam zrobić. Cisza przez 3 s kończy nagrywanie.</p>
           <div class="too-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <p class="gl-description too-cursor">„Odczytaj ostatni SMS od kancelarii…”</p>
+          <p class="voice-description too-cursor">„Odczytaj ostatni SMS od kancelarii…”</p>
         </div>
-        <div class="gl-actions"><button class="too-btn too-btn--wtorny too-btn--large" type="button"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-microphone-off"/></svg>Wycisz</button><button class="too-btn too-btn--remove too-btn--large" type="button"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-stop"/></svg>Zakończ</button></div>
+        <div class="voice-actions"><button class="too-btn too-btn--secondary too-btn--large" type="button"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-microphone-off"/></svg>Wycisz</button><button class="too-btn too-btn--remove too-btn--large" type="button"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-stop"/></svg>Zakończ</button></div>
       </div></div>
       <p class="too-scene__description"><b>A · Słucham</b>Kula oddycha, pulsar rozchodzi się falami, fala reaguje na głośność. Przy ograniczonym ruchu — statyczne.</p>
     </div>
@@ -64,14 +64,14 @@
       <div class="too-phone"><div class="too-phone__screen">
         <div class="too-phone__status"><span class="too-num">9:41</span><span class="too-phone__island"></span><span>5G · 82 %</span></div>
         <div class="too-screen-head"><img src="logo/too-symbol.svg" width="30" height="30" alt=""><h2>Głos</h2><div class="too-screen-head__end"><span class="too-badge too-badge--accent">Myślę</span></div></div>
-        <div class="gl-scene">
-          <div class="gl-orb"><div class="gl-mysle" role="progressbar" aria-label="Too przygotowuje odpowiedź"></div></div>
-          <p class="gl-state">Myślę</p>
-          <p class="gl-description">Sprawdzam wiadomości i kalendarz.</p>
-          <div class="gl-transcript" style="display:grid;gap:8px"><div class="too-skeleton" style="width:85%"></div><div class="too-skeleton" style="width:60%"></div></div>
+        <div class="voice-scene">
+          <div class="voice-orb"><div class="voice-thinking" role="progressbar" aria-label="Too przygotowuje odpowiedź"></div></div>
+          <p class="voice-state">Myślę</p>
+          <p class="voice-description">Sprawdzam wiadomości i kalendarz.</p>
+          <div class="voice-transcript" style="display:grid;gap:8px"><div class="too-skeleton" style="width:85%"></div><div class="too-skeleton" style="width:60%"></div></div>
           <div style="display:flex;gap:6px"><span class="too-source"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-message"/></svg>Poczta ✓</span><span class="too-source"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-calendar"/></svg>Kalendarz…</span></div>
         </div>
-        <div class="gl-actions"><button class="too-btn too-btn--wtorny too-btn--large" type="button">Wycisz</button><button class="too-btn too-btn--remove too-btn--large" type="button">Zakończ</button></div>
+        <div class="voice-actions"><button class="too-btn too-btn--secondary too-btn--large" type="button">Wycisz</button><button class="too-btn too-btn--remove too-btn--large" type="button">Zakończ</button></div>
       </div></div>
       <p class="too-scene__description"><b>B · Myślę</b>Łuk gradientu obraca się wokół ciemnej kuli; szkielet odpowiedzi i źródła sprawdzane na żywo.</p>
     </div>
@@ -79,14 +79,14 @@
       <div class="too-phone"><div class="too-phone__screen">
         <div class="too-phone__status"><span class="too-num">9:41</span><span class="too-phone__island"></span><span>5G · 82 %</span></div>
         <div class="too-screen-head"><img src="logo/too-symbol.svg" width="30" height="30" alt=""><h2>Głos</h2><div class="too-screen-head__end"><span class="too-badge too-badge--too">Mówię</span></div></div>
-        <div class="gl-scene">
-          <div class="gl-orb"><div class="too-orb" style="--too-orb:120px"></div></div>
+        <div class="voice-scene">
+          <div class="voice-orb"><div class="too-orb" style="--too-orb:120px"></div></div>
           <div class="too-wave" aria-hidden="true" style="height:56px"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <p class="gl-state">Mówię</p>
-          <p class="gl-description">Możesz mi przerwać w każdej chwili.</p>
-          <div class="gl-transcript"><span class="too-cursor">Masz jedną wiadomość: przeniesienie terminu rozprawy na wtorek, godz. 10:30…</span></div>
+          <p class="voice-state">Mówię</p>
+          <p class="voice-description">Możesz mi przerwać w każdej chwili.</p>
+          <div class="voice-transcript"><span class="too-cursor">Masz jedną wiadomość: przeniesienie terminu rozprawy na wtorek, godz. 10:30…</span></div>
         </div>
-        <div class="gl-actions"><button class="too-btn too-btn--wtorny too-btn--large" type="button"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-pause"/></svg>Przerwij</button><button class="too-btn too-btn--remove too-btn--large" type="button">Zakończ</button></div>
+        <div class="voice-actions"><button class="too-btn too-btn--secondary too-btn--large" type="button"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-pause"/></svg>Przerwij</button><button class="too-btn too-btn--remove too-btn--large" type="button">Zakończ</button></div>
       </div></div>
       <p class="too-scene__description"><b>C · Mówię</b>Fala w gradiencie Zorzy i transkrypcja odpowiedzi z kursorem; przerwanie głosem („stop”) lub dotknięciem.</p>
     </div>
@@ -94,31 +94,31 @@
       <div class="too-phone"><div class="too-phone__screen">
         <div class="too-phone__status"><span class="too-num">9:41</span><span class="too-phone__island"></span><span>5G · 82 %</span></div>
         <div class="too-screen-head"><img src="logo/too-symbol.svg" width="30" height="30" alt=""><h2>Głos</h2><div class="too-screen-head__end"><span class="too-badge">Przerwano</span></div></div>
-        <div class="gl-scene">
-          <div class="gl-orb"><div class="gl-interrupted"><svg class="too-i" aria-hidden="true" style="width:40px;height:40px"><use href="too-icons.svg#i-pause"/></svg></div></div>
-          <p class="gl-state">Przerwano</p>
-          <p class="gl-description">Zatrzymałam odpowiedź. Słucham dalej.</p>
+        <div class="voice-scene">
+          <div class="voice-orb"><div class="voice-interrupted"><svg class="too-i" aria-hidden="true" style="width:40px;height:40px"><use href="too-icons.svg#i-pause"/></svg></div></div>
+          <p class="voice-state">Przerwano</p>
+          <p class="voice-description">Zatrzymałam odpowiedź. Słucham dalej.</p>
           <button class="too-btn too-btn--main too-btn--large" type="button"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-start"/></svg>Wznów od miejsca</button>
         </div>
-        <div class="gl-actions"><button class="too-btn too-btn--wtorny too-btn--large" type="button">Wycisz</button><button class="too-btn too-btn--remove too-btn--large" type="button">Zakończ</button></div>
+        <div class="voice-actions"><button class="too-btn too-btn--secondary too-btn--large" type="button">Wycisz</button><button class="too-btn too-btn--remove too-btn--large" type="button">Zakończ</button></div>
       </div></div>
       <p class="too-scene__description"><b>D · Przerwano</b>Przerywana obwódka bez ruchu i „Wznów od miejsca”.</p>
     </div>
     <div>
-      <div class="too-phone"><div class="too-phone__screen gl-auto">
+      <div class="too-phone"><div class="too-phone__screen voice-auto">
         <div class="too-phone__status"><span class="too-num">9:41</span><span class="too-phone__island"></span><span>5G · 82 %</span></div>
         <div class="too-screen-head" style="color:#F9FAFE"><svg class="too-i" aria-hidden="true" style="color:#2EE6C8"><use href="too-icons.svg#i-car"/></svg><h2>W samochodzie</h2><div class="too-screen-head__end"><span class="too-badge too-badge--too">Słucham</span></div></div>
-        <div class="gl-scene" style="gap:10px">
-          <div class="gl-orb" style="width:150px;height:150px"><span class="too-pulsar"></span><span class="too-pulsar"></span><div class="too-orb" style="--too-orb:110px"></div></div>
-          <p class="gl-description" style="color:#C8CCD6;font-size:16px">Mów normalnie. Odpowiem głosem.</p>
+        <div class="voice-scene" style="gap:10px">
+          <div class="voice-orb" style="width:150px;height:150px"><span class="too-pulsar"></span><span class="too-pulsar"></span><div class="too-orb" style="--too-orb:110px"></div></div>
+          <p class="voice-description" style="color:#C8CCD6;font-size:16px">Mów normalnie. Odpowiem głosem.</p>
         </div>
-        <div class="gl-auto__grid">
-          <button class="gl-auto__button" type="button"><svg aria-hidden="true" class="too-i"><use href="too-icons.svg#i-message"/></svg>Wiadomości</button>
-          <button class="gl-auto__button" type="button"><svg aria-hidden="true" class="too-i"><use href="too-icons.svg#i-calendar"/></svg>Terminy</button>
-          <button class="gl-auto__button" type="button"><svg aria-hidden="true" class="too-i"><use href="too-icons.svg#i-phone"/></svg>Oddzwoń</button>
-          <button class="gl-auto__button gl-auto__button--silence" type="button"><svg aria-hidden="true" class="too-i"><use href="too-icons.svg#i-microphone-off"/></svg>Cisza</button>
+        <div class="voice-auto__grid">
+          <button class="voice-auto__button" type="button"><svg aria-hidden="true" class="too-i"><use href="too-icons.svg#i-message"/></svg>Wiadomości</button>
+          <button class="voice-auto__button" type="button"><svg aria-hidden="true" class="too-i"><use href="too-icons.svg#i-calendar"/></svg>Terminy</button>
+          <button class="voice-auto__button" type="button"><svg aria-hidden="true" class="too-i"><use href="too-icons.svg#i-phone"/></svg>Oddzwoń</button>
+          <button class="voice-auto__button voice-auto__button--silence" type="button"><svg aria-hidden="true" class="too-i"><use href="too-icons.svg#i-microphone-off"/></svg>Cisza</button>
         </div>
-        <p class="gl-auto__footer">Odpowiedzi ≤ 2 zdania · akcje krytyczne wyłączone</p>
+        <p class="voice-auto__footer">Odpowiedzi ≤ 2 zdania · akcje krytyczne wyłączone</p>
       </div></div>
       <p class="too-scene__description"><b>E · Ekran trybu</b>Stale ciemne tło niezależnie od motywu, cztery cele ≥ 88 dp, „Cisza” kończy mówienie i wycisza powiadomienia.</p>
     </div>

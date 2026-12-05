@@ -105,7 +105,7 @@ class ChatReducerTest {
         state = ChatReducer.event(state, chunk("e1", 0, "Dzień "), conv)
         assertTrue(state.isStreaming)
         assertEquals(MessageStatus.STREAMING, state.messages.single().status)
-        state = ChatReducer.event(state, chunk("e2", 1, "good"), conv)
+        state = ChatReducer.event(state, chunk("e2", 1, "dobry"), conv)
         assertEquals("Dzień dobry", state.messages.single().text)
         state = ChatReducer.event(state, end("e3"), conv)
         assertFalse(state.isStreaming)

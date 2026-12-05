@@ -43,7 +43,7 @@ class DeviceService:
         self.pool = pool
         self.configuration = configuration
         self.hub = hub
-        self.limiter_kodow = auth.RateLimiter(configuration.pairing_failures_per_10min, 600)
+        self.code_limiter = auth.RateLimiter(configuration.pairing_failures_per_10min, 600)
         # ograniczanie wpisów audytu błędów anonimowych (api.py): najwyżej jeden na sekundę + licznik pominiętych
         self.last_registration_error = 0.0
         self.skipped_registration_errors = 0
@@ -65,7 +65,7 @@ class DeviceService:
         self, code: str, name: str, kind: str, public_key: str, attestation: list[str] | None
     ) -> asyncpg.Record:
         """Rejestruje urządzenie kodem jednorazowym (atomowo: zużycie kodu + wpis w rejestrze)."""
-        if self.limiter_kodow.locked():
+        if self.code_limiter.locked():
             raise ApiError("E_RATE_LIMITED")
         auth.decode_public_key(public_key)  # E_BAD_REQUEST przy złym kluczu
         level = "browser" if kind == "browser" else "full"
@@ -75,10 +75,10 @@ class DeviceService:
                 "SELECT used_at, expires_at FROM pairing_codes WHERE code_hash = $1 FOR UPDATE", hash_value
             )
             if line is None or line["used_at"] is not None:
-                self.limiter_kodow.save()
+                self.code_limiter.record()
                 raise ApiError("E_PAIRING_CODE_INVALID")
             if line["expires_at"] <= datetime.now(UTC):
-                self.limiter_kodow.save()
+                self.code_limiter.record()
                 raise ApiError("E_PAIRING_CODE_EXPIRED")
             try:
                 device = await connection.fetchrow(

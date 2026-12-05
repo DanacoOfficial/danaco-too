@@ -20,28 +20,28 @@ refusal() {
 # Format: białe znaki w zindeksowanych zmianach (zgodnie z .editorconfig).
 git diff --cached --check || refusal "błędy białych znaków w zindeksowanych zmianach (git diff --cached --check)."
 
-PLIKI_PYTHON=()
-PLIKI_POWLOKI=()
+PYTHON_FILES=()
+SHELL_FILES=()
 while IFS= read -r -d '' file; do
   case "$file" in
-    *.py) PLIKI_PYTHON+=("$file") ;;
-    *.sh | .githooks/* | deploy/steps/*) PLIKI_POWLOKI+=("$file") ;;
+    *.py) PYTHON_FILES+=("$file") ;;
+    *.sh | .githooks/* | deploy/steps/*) SHELL_FILES+=("$file") ;;
   esac
 done < <(git -c core.quotepath=off diff --cached --name-only -z --diff-filter=ACMR)
 
 # Analiza statyczna zmienionych plików Pythona.
-if [ "${#PLIKI_PYTHON[@]}" -gt 0 ]; then
+if [ "${#PYTHON_FILES[@]}" -gt 0 ]; then
   if command -v ruff > /dev/null 2>&1; then
-    ruff check --no-cache "${PLIKI_PYTHON[@]}" || refusal "ruff check zgłasza błędy w zmienionych plikach Pythona."
+    ruff check --no-cache "${PYTHON_FILES[@]}" || refusal "ruff check zgłasza błędy w zmienionych plikach Pythona."
   else
     echo "pre-commit: pominięto ruff (program niedostępny)." >&2
   fi
 fi
 
 # Analiza statyczna zmienionych skryptów powłoki.
-if [ "${#PLIKI_POWLOKI[@]}" -gt 0 ]; then
+if [ "${#SHELL_FILES[@]}" -gt 0 ]; then
   if command -v shellcheck > /dev/null 2>&1; then
-    shellcheck -x -S warning "${PLIKI_POWLOKI[@]}" || refusal "shellcheck zgłasza ostrzeżenia w zmienionych skryptach."
+    shellcheck -x -S warning "${SHELL_FILES[@]}" || refusal "shellcheck zgłasza ostrzeżenia w zmienionych skryptach."
   else
     echo "pre-commit: pominięto shellcheck (program niedostępny)." >&2
   fi

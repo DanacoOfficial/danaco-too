@@ -23,7 +23,7 @@ RETENTION_CLASSES = {
     "process": "memory_process",
 }
 RESTORE_WINDOW = timedelta(days=7)
-LIMIT_CONTENT = 8000
+CONTENT_LIMIT = 8000
 COLUMNS = "id, kind, content, source, confidence, created_at"
 
 
@@ -46,8 +46,8 @@ class MemoryService:
 
     def _check_content(self, text: str) -> str:
         text = text.strip()
-        if not text or len(text) > LIMIT_CONTENT:
-            raise ApiError("E_BAD_REQUEST", f"Treść wpisu pamięci musi mieć od 1 do {LIMIT_CONTENT} znaków.")
+        if not text or len(text) > CONTENT_LIMIT:
+            raise ApiError("E_BAD_REQUEST", f"Treść wpisu pamięci musi mieć od 1 do {CONTENT_LIMIT} znaków.")
         return text
 
     async def _embed(self, text: str) -> tuple[str | None, str | None]:
@@ -146,7 +146,7 @@ class MemoryService:
                 query, limit,
             )  # fmt: skip
             return lines, "text"
-        prog = self.configuration.memory_max_distance if max_distance is None else max_distance
+        threshold = self.configuration.memory_max_distance if max_distance is None else max_distance
         vector = vector_text((await self.embedder.embed([query]))[0])
         lines = await self.pool.fetch(
             f"SELECT {COLUMNS}, distance FROM ("
@@ -154,7 +154,7 @@ class MemoryService:
             "   WHERE deleted_at IS NULL AND embedding IS NOT NULL AND embedding_model = $3"
             "   ORDER BY embedding <=> $1::text::vector LIMIT $2"
             ") t WHERE distance <= $4 ORDER BY distance",
-            vector, limit, self.embedder.label, prog,
+            vector, limit, self.embedder.label, threshold,
         )  # fmt: skip
         return lines, "semantic"
 

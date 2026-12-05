@@ -31,12 +31,12 @@ export class CoreError extends Error {
   }
 }
 
-export type RequestVector = (method: string, target: string, body?: string) => Promise<HttpResult>;
+export type RequestFunction = (method: string, target: string, body?: string) => Promise<HttpResult>;
 
-const defaultRequest: RequestVector = (method, target, body) =>
+const defaultRequest: RequestFunction = (method, target, body) =>
   call<HttpResult>('core_request', { method, target, body: body ?? null });
 
-/** Zamienia odpowiedź HTTP na obiekt albo BladRdzenia (kształt błędu: {code, message, status:"error"}). */
+/** Zamienia odpowiedź HTTP na obiekt albo CoreError (kształt błędu: {code, message, status:"error"}). */
 export function unpack<T>(w: HttpResult): T {
   let data: unknown = null;
   try {
@@ -52,10 +52,10 @@ export function unpack<T>(w: HttpResult): T {
 }
 
 export class CoreApi {
-  constructor(private readonly task: RequestVector = defaultRequest) {}
+  constructor(private readonly request: RequestFunction = defaultRequest) {}
 
   private async invoke<T>(method: string, target: string, body?: unknown): Promise<T> {
-    return unpack<T>(await this.task(method, target, body === undefined ? undefined : JSON.stringify(body)));
+    return unpack<T>(await this.request(method, target, body === undefined ? undefined : JSON.stringify(body)));
   }
 
   conversations(): Promise<ConversationList> {

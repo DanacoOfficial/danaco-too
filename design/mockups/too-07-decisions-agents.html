@@ -13,34 +13,34 @@
 <link rel="stylesheet" href="too-kit.css">
 <script src="too-mockup.js"></script>
 <style>
-  .dg-polecenie { padding: 14px 16px; border-radius: var(--too-r-xl); background: var(--too-too-tlo); color: var(--too-tekst); font-size: 14.5px; display: grid; gap: 8px; }
-  .dg-plan { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .dg-plan div { padding: 10px 12px; border-radius: var(--too-r-md); background: var(--too-powierzchnia-wglebiona); }
-  .dg-plan span { display: block; font-size: 11px; color: var(--too-tekst-3); }
-  .dg-plan b { font-size: 14px; font-weight: 600; }
-  .dg-agent { padding: 14px; border-radius: var(--too-r-lg); background: var(--too-powierzchnia); border: 1px solid var(--too-linia); display: grid; gap: 8px; }
-  .dg-agent__glowa { display: flex; align-items: center; gap: 10px; }
-  .dg-agent__akcje { display: flex; gap: 6px; }
-  .dg-agent--pracuje .too-ikona-tlo { position: relative; }
-  .dg-agent--pracuje .too-ikona-tlo::after { content: ""; position: absolute; inset: -3px; border-radius: 13px; border: 2px solid transparent; border-top-color: var(--too-too); animation: too-obrot 1.2s linear infinite; }
-  .dg-awaryjny { background: var(--too-blad); color: #FFFFFF; border-color: transparent; }
-  .dg-opcja { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: var(--too-r-md); border: 1px solid var(--too-linia); cursor: pointer; }
-  .dg-opcja[aria-checked=true] { border-color: var(--too-decyzja); background: color-mix(in srgb, var(--too-decyzja) 10%, transparent); }
-  .dg-opcja__radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--too-linia-mocna); flex: none; margin-top: 2px; }
-  .dg-opcja[aria-checked=true] .dg-opcja__radio { border: 5px solid var(--too-decyzja); }
-  .dg-odcisk { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--too-r-md); background: var(--too-powierzchnia-wglebiona); font-size: 13px; color: var(--too-tekst-2); }
-  .dg-odcisk svg { color: var(--too-decyzja-tekst); }
-  .dg-krytyczna::before { background: linear-gradient(90deg, var(--too-blad), var(--too-decyzja), transparent); }
-  .dg-okno { width: 1100px; height: 640px; }
-  .dg-okno__cialo { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 22px; min-height: 0; position: relative; }
-  .dg-modal { position: absolute; left: 50%; top: 50%; margin: -150px 0 0 -210px; width: 420px; padding: 22px; border-radius: var(--too-r-xl); z-index: 3; text-align: center; }
-  .dg-modal__ikona { width: 56px; height: 56px; margin: 0 auto 12px; border-radius: 50%; display: grid; place-items: center; background: var(--too-blad-tlo); color: var(--too-blad); position: relative; }
-  .dg-modal__ikona::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--too-blad); animation: too-fala-pierscien 1.8s var(--too-ease-wejscie) infinite; }
-  .dg-zaslona { position: absolute; inset: 0; background: rgba(8,9,15,.6); backdrop-filter: blur(3px); z-index: 2; }
+  .dec-command { padding: 14px 16px; border-radius: var(--too-r-xl); background: var(--too-too-background); color: var(--too-text); font-size: 14.5px; display: grid; gap: 8px; }
+  .dec-plan { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .dec-plan div { padding: 10px 12px; border-radius: var(--too-r-md); background: var(--too-surface-inset); }
+  .dec-plan span { display: block; font-size: 11px; color: var(--too-text-3); }
+  .dec-plan b { font-size: 14px; font-weight: 600; }
+  .dec-agent { padding: 14px; border-radius: var(--too-r-lg); background: var(--too-surface); border: 1px solid var(--too-line); display: grid; gap: 8px; }
+  .dec-agent__head { display: flex; align-items: center; gap: 10px; }
+  .dec-agent__actions { display: flex; gap: 6px; }
+  .dec-agent--working .too-icon-background { position: relative; }
+  .dec-agent--working .too-icon-background::after { content: ""; position: absolute; inset: -3px; border-radius: 13px; border: 2px solid transparent; border-top-color: var(--too-too); animation: too-rotate 1.2s linear infinite; }
+  .dec-emergency { background: var(--too-error); color: #FFFFFF; border-color: transparent; }
+  .dec-option { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: var(--too-r-md); border: 1px solid var(--too-line); cursor: pointer; }
+  .dec-option[aria-checked=true] { border-color: var(--too-decision); background: color-mix(in srgb, var(--too-decision) 10%, transparent); }
+  .dec-option__radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--too-line-strong); flex: none; margin-top: 2px; }
+  .dec-option[aria-checked=true] .dec-option__radio { border: 5px solid var(--too-decision); }
+  .dec-fingerprint { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--too-r-md); background: var(--too-surface-inset); font-size: 13px; color: var(--too-text-2); }
+  .dec-fingerprint svg { color: var(--too-decision-text); }
+  .dec-critical::before { background: linear-gradient(90deg, var(--too-error), var(--too-decision), transparent); }
+  .dec-window { width: 1100px; height: 640px; }
+  .dec-window__body { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 22px; min-height: 0; position: relative; }
+  .dec-modal { position: absolute; left: 50%; top: 50%; margin: -150px 0 0 -210px; width: 420px; padding: 22px; border-radius: var(--too-r-xl); z-index: 3; text-align: center; }
+  .dec-modal__icon { width: 56px; height: 56px; margin: 0 auto 12px; border-radius: 50%; display: grid; place-items: center; background: var(--too-error-background); color: var(--too-error); position: relative; }
+  .dec-modal__icon::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--too-error); animation: too-wave-ring 1.8s var(--too-ease-enter) infinite; }
+  .dec-curtain { position: absolute; inset: 0; background: rgba(8,9,15,.6); backdrop-filter: blur(3px); z-index: 2; }
 </style>
 </head>
 <body>
-<header data-too-pasek></header>
+<header data-too-bar></header>
 <section class="too-mockup-header">
   <p class="too-eyebrow">07 · moduły decyzji i agentów</p>
   <h1>Decyzje i <span class="too-aurora-text">agenci</span></h1>
@@ -53,13 +53,13 @@
         <div class="too-phone__status"><span class="too-num">9:41</span><span class="too-phone__island"></span><span>5G · 82 %</span></div>
         <div class="too-screen-head"><h2>Zleć agentowi</h2></div>
         <div class="too-screen-content too-sequence">
-          <div class="dg-command"><span class="too-badge too-badge--too" style="justify-self:start">Rozpoznano</span>„Zleć agentowi diagnostic: sprawdź, dlaczego kopia bazy rośnie szybciej niż zwykle.”</div>
+          <div class="dec-command"><span class="too-badge too-badge--too" style="justify-self:start">Rozpoznano</span>„Zleć agentowi diagnostic: sprawdź, dlaczego kopia bazy rośnie szybciej niż zwykle.”</div>
           <div class="too-card" style="padding:14px;display:grid;gap:12px"><div class="too-eyebrow">Plan zlecenia</div>
-            <div class="dg-plan"><div><span>Agent</span><b>diagnostic</b></div><div><span>Zakres</span><b>tylko odczyt</b></div><div><span>Budżet</span><b class="too-num">do 5,00 zł</b></div><div><span>Czas</span><b>ok. 8 min</b></div></div>
-            <p style="font-size:12.5px;color:var(--too-tekst-3)">Zakres „tylko odczyt” nie wymaga dodatkowego potwierdzenia.</p>
+            <div class="dec-plan"><div><span>Agent</span><b>diagnostic</b></div><div><span>Zakres</span><b>tylko odczyt</b></div><div><span>Budżet</span><b class="too-num">do 5,00 zł</b></div><div><span>Czas</span><b>ok. 8 min</b></div></div>
+            <p style="font-size:12.5px;color:var(--too-text-3)">Zakres „tylko odczyt” nie wymaga dodatkowego potwierdzenia.</p>
           </div>
           <button class="too-btn too-btn--main too-btn--large" type="button"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-start"/></svg>Uruchom</button>
-          <div style="display:flex;gap:8px"><button class="too-btn too-btn--wtorny" type="button" style="flex:1">Zmień</button><button class="too-btn too-btn--wtorny" type="button" style="flex:1"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-microphone"/></svg>Powiedz inaczej</button></div>
+          <div style="display:flex;gap:8px"><button class="too-btn too-btn--secondary" type="button" style="flex:1">Zmień</button><button class="too-btn too-btn--secondary" type="button" style="flex:1"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-microphone"/></svg>Powiedz inaczej</button></div>
         </div>
         <nav class="too-navigation-bottom" aria-label="Główna"><a href="too-01-conversation-phone.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-conversation"/></svg>Rozmowa</a><a href="too-05-context.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-context"/></svg>Kontekst</a><a href="#" aria-current="page"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-decision"/></svg>Decyzje<span class="too-counter">2</span></a><a href="too-11-settings.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-more"/></svg>Więcej</a></nav>
       </div></div>
@@ -68,11 +68,11 @@
     <div>
       <div class="too-phone"><div class="too-phone__screen">
         <div class="too-phone__status"><span class="too-num">9:41</span><span class="too-phone__island"></span><span>5G · 82 %</span></div>
-        <div class="too-screen-head"><h2>Agenci</h2><div class="too-screen-head__end"><button class="too-btn too-btn--small dg-emergency" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-power"/></svg>Awaryjny</button></div></div>
+        <div class="too-screen-head"><h2>Agenci</h2><div class="too-screen-head__end"><button class="too-btn too-btn--small dec-emergency" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-power"/></svg>Awaryjny</button></div></div>
         <div class="too-screen-content">
-          <div class="dg-agent dg-agent--working"><div class="dg-agent__head"><span class="too-icon-background too-icon-background--too"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-agent"/></svg></span><div style="flex:1"><div class="too-list__title">budowa-android</div><div class="too-list__description">62 % · pisze testy</div></div><span class="too-badge too-badge--too">Pracuje</span></div><div class="too-progress" style="--too-progress:62%"><span></span></div><div style="display:flex;justify-content:space-between;align-items:center"><span class="too-num" style="font-size:12.5px;color:var(--too-tekst-2)">6,90 zł / 10 zł</span><div class="dg-agent__actions"><button class="too-btn too-btn--wtorny too-btn--small" type="button">Wstrzymaj</button><button class="too-btn too-btn--remove too-btn--small" type="button">Zatrzymaj</button></div></div></div>
-          <div class="dg-agent dg-agent--working"><div class="dg-agent__head"><span class="too-icon-background too-icon-background--too"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-agent"/></svg></span><div style="flex:1"><div class="too-list__title">diagnostic</div><div class="too-list__description">35 % · czyta dzienniki</div></div><span class="too-badge too-badge--too">Pracuje</span></div><div class="too-progress" style="--too-progress:35%"><span></span></div><div style="display:flex;justify-content:space-between;align-items:center"><span class="too-num" style="font-size:12.5px;color:var(--too-tekst-2)">1,20 zł / 5 zł</span><div class="dg-agent__actions"><button class="too-btn too-btn--wtorny too-btn--small" type="button">Wstrzymaj</button><button class="too-btn too-btn--remove too-btn--small" type="button">Zatrzymaj</button></div></div></div>
-          <div class="dg-agent"><div class="dg-agent__head"><span class="too-icon-background too-icon-background--decision"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-agent"/></svg></span><div style="flex:1"><div class="too-list__title">projekt-design</div><div class="too-list__description">80 % · czeka na decyzję</div></div><span class="too-badge too-badge--decision">Czeka</span></div><div class="too-progress" style="--too-progress:80%"><span></span></div><span class="too-num" style="font-size:12.5px;color:var(--too-tekst-2)">2,10 zł / 6 zł</span></div>
+          <div class="dec-agent dec-agent--working"><div class="dec-agent__head"><span class="too-icon-background too-icon-background--too"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-agent"/></svg></span><div style="flex:1"><div class="too-list__title">budowa-android</div><div class="too-list__description">62 % · pisze testy</div></div><span class="too-badge too-badge--too">Pracuje</span></div><div class="too-progress" style="--too-progress:62%"><span></span></div><div style="display:flex;justify-content:space-between;align-items:center"><span class="too-num" style="font-size:12.5px;color:var(--too-text-2)">6,90 zł / 10 zł</span><div class="dec-agent__actions"><button class="too-btn too-btn--secondary too-btn--small" type="button">Wstrzymaj</button><button class="too-btn too-btn--remove too-btn--small" type="button">Zatrzymaj</button></div></div></div>
+          <div class="dec-agent dec-agent--working"><div class="dec-agent__head"><span class="too-icon-background too-icon-background--too"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-agent"/></svg></span><div style="flex:1"><div class="too-list__title">diagnostic</div><div class="too-list__description">35 % · czyta dzienniki</div></div><span class="too-badge too-badge--too">Pracuje</span></div><div class="too-progress" style="--too-progress:35%"><span></span></div><div style="display:flex;justify-content:space-between;align-items:center"><span class="too-num" style="font-size:12.5px;color:var(--too-text-2)">1,20 zł / 5 zł</span><div class="dec-agent__actions"><button class="too-btn too-btn--secondary too-btn--small" type="button">Wstrzymaj</button><button class="too-btn too-btn--remove too-btn--small" type="button">Zatrzymaj</button></div></div></div>
+          <div class="dec-agent"><div class="dec-agent__head"><span class="too-icon-background too-icon-background--decision"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-agent"/></svg></span><div style="flex:1"><div class="too-list__title">projekt-design</div><div class="too-list__description">80 % · czeka na decyzję</div></div><span class="too-badge too-badge--decision">Czeka</span></div><div class="too-progress" style="--too-progress:80%"><span></span></div><span class="too-num" style="font-size:12.5px;color:var(--too-text-2)">2,10 zł / 6 zł</span></div>
         </div>
         <nav class="too-navigation-bottom" aria-label="Główna"><a href="too-01-conversation-phone.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-conversation"/></svg>Rozmowa</a><a href="too-05-context.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-context"/></svg>Kontekst</a><a href="#" aria-current="page"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-decision"/></svg>Decyzje</a><a href="too-11-settings.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-more"/></svg>Więcej</a></nav>
       </div></div>
@@ -87,16 +87,16 @@
             <div class="too-decision__head"><div><div class="too-eyebrow" style="color:var(--too-decision-text)">Decyzja</div><div class="too-decision__title">Wybór bazy dla pamięci</div></div></div>
             <p class="too-decision__description" style="margin-bottom:10px">Dwie opcje spełniają wymagania. Rekomendacja: pierwsza (prostsze utrzymanie).</p>
             <div role="radiogroup" aria-label="Opcje" style="display:grid;gap:6px">
-              <div class="dg-option" role="radio" aria-checked="true" tabindex="0"><span class="dg-option__radio"></span><div><div class="too-list__title">Jedna baza z wektorami <span class="too-badge too-badge--too too-badge--without-dots" style="height:20px">Polecana</span></div><div class="too-list__description">Koszt 0 zł · utrzymanie proste</div></div></div>
-              <div class="dg-option" role="radio" aria-checked="false" tabindex="-1"><span class="dg-option__radio"></span><div><div class="too-list__title">Osobny magazyn wektorów</div><div class="too-list__description">Koszt +18 zł/mies. · szybsze wyszukiwanie</div></div></div>
+              <div class="dec-option" role="radio" aria-checked="true" tabindex="0"><span class="dec-option__radio"></span><div><div class="too-list__title">Jedna baza z wektorami <span class="too-badge too-badge--too too-badge--without-dots" style="height:20px">Polecana</span></div><div class="too-list__description">Koszt 0 zł · utrzymanie proste</div></div></div>
+              <div class="dec-option" role="radio" aria-checked="false" tabindex="-1"><span class="dec-option__radio"></span><div><div class="too-list__title">Osobny magazyn wektorów</div><div class="too-list__description">Koszt +18 zł/mies. · szybsze wyszukiwanie</div></div></div>
             </div>
             <div class="too-decision__actions"><button class="too-btn too-btn--decision too-btn--small" type="button">Zatwierdź wybór</button></div>
           </div>
-          <div class="too-decision dg-critical">
+          <div class="too-decision dec-critical">
             <div class="too-decision__head"><div><div class="too-eyebrow" style="color:var(--too-error)">Krytyczna</div><div class="too-decision__title">Wydanie na produkcję</div></div></div>
             <p class="too-decision__description">Zmiana v1.4 po testach (41/41). Wdrożenie nastąpi na danaco-kvm-gra2.</p>
-            <div class="dg-fingerprint" style="margin-top:10px"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-padlock"/></svg>Wymaga odcisku palca na urządzeniu</div>
-            <div class="too-decision__actions"><button class="too-btn too-btn--decision too-btn--small" type="button">Wdróż</button><button class="too-btn too-btn--wtorny too-btn--small" type="button">Wstrzymaj</button><button class="too-btn too-btn--quiet too-btn--small" type="button">Zostaw w testach</button></div>
+            <div class="dec-fingerprint" style="margin-top:10px"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-padlock"/></svg>Wymaga odcisku palca na urządzeniu</div>
+            <div class="too-decision__actions"><button class="too-btn too-btn--decision too-btn--small" type="button">Wdróż</button><button class="too-btn too-btn--secondary too-btn--small" type="button">Wstrzymaj</button><button class="too-btn too-btn--quiet too-btn--small" type="button">Zostaw w testach</button></div>
           </div>
         </div>
         <nav class="too-navigation-bottom" aria-label="Główna"><a href="too-01-conversation-phone.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-conversation"/></svg>Rozmowa</a><a href="too-05-context.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-context"/></svg>Kontekst</a><a href="#" aria-current="page"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-decision"/></svg>Decyzje</a><a href="too-11-settings.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-more"/></svg>Więcej</a></nav>
@@ -104,23 +104,23 @@
       <p class="too-scene__description"><b>C · Karty decyzji</b>Zwykła z rekomendacją (pasek bursztynu); krytyczna z paskiem czerwień → bursztyn i odciskiem palca.</p>
     </div>
     <div>
-      <div class="too-window dg-window">
-        <div class="too-window__bar"><img src="logo/too-symbol.svg" width="20" height="20" alt="">Danaco Too · Decyzje i agenci<span class="too-badge too-num" style="margin-left:8px">Budżet dnia: 10,20 / 40 zł</span><div class="too-window__controls"><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-minus"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-zamknij"/></svg></span></div></div>
-        <div class="dg-window__body">
-          <div style="display:grid;gap:12px;align-content:start"><div style="display:flex;align-items:center"><h3 style="font-size:16px">Agenci</h3><button class="too-btn too-btn--small dg-emergency" type="button" style="margin-left:auto"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-power"/></svg>Wyłącznik awaryjny</button></div>
-            <div class="dg-agent dg-agent--working"><div class="dg-agent__head"><span class="too-icon-background too-icon-background--too"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-agent"/></svg></span><div style="flex:1"><div class="too-list__title">budowa-android</div><div class="too-list__description">62 % · pisze testy · 6,90 zł / 10 zł</div></div></div><div class="too-progress" style="--too-progress:62%"><span></span></div></div>
-            <div class="dg-agent dg-agent--working"><div class="dg-agent__head"><span class="too-icon-background too-icon-background--too"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-agent"/></svg></span><div style="flex:1"><div class="too-list__title">diagnostic</div><div class="too-list__description">35 % · czyta dzienniki · 1,20 zł / 5 zł</div></div></div><div class="too-progress" style="--too-progress:35%"><span></span></div></div>
+      <div class="too-window dec-window">
+        <div class="too-window__bar"><img src="logo/too-symbol.svg" width="20" height="20" alt="">Danaco Too · Decyzje i agenci<span class="too-badge too-num" style="margin-left:8px">Budżet dnia: 10,20 / 40 zł</span><div class="too-window__controls"><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-minus"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-close"/></svg></span></div></div>
+        <div class="dec-window__body">
+          <div style="display:grid;gap:12px;align-content:start"><div style="display:flex;align-items:center"><h3 style="font-size:16px">Agenci</h3><button class="too-btn too-btn--small dec-emergency" type="button" style="margin-left:auto"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-power"/></svg>Wyłącznik awaryjny</button></div>
+            <div class="dec-agent dec-agent--working"><div class="dec-agent__head"><span class="too-icon-background too-icon-background--too"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-agent"/></svg></span><div style="flex:1"><div class="too-list__title">budowa-android</div><div class="too-list__description">62 % · pisze testy · 6,90 zł / 10 zł</div></div></div><div class="too-progress" style="--too-progress:62%"><span></span></div></div>
+            <div class="dec-agent dec-agent--working"><div class="dec-agent__head"><span class="too-icon-background too-icon-background--too"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-agent"/></svg></span><div style="flex:1"><div class="too-list__title">diagnostic</div><div class="too-list__description">35 % · czyta dzienniki · 1,20 zł / 5 zł</div></div></div><div class="too-progress" style="--too-progress:35%"><span></span></div></div>
           </div>
           <div style="display:grid;gap:12px;align-content:start"><h3 style="font-size:16px">Do decyzji</h3>
             <div class="too-decision"><div class="too-decision__title">Wybór bazy dla pamięci</div><p class="too-decision__description">Rekomendacja: jedna baza z wektorami.</p></div>
-            <div class="too-decision dg-critical"><div class="too-decision__title">Wydanie na produkcję</div><p class="too-decision__description">v1.4 · testy 41/41 · odcisk palca</p></div>
+            <div class="too-decision dec-critical"><div class="too-decision__title">Wydanie na produkcję</div><p class="too-decision__description">v1.4 · testy 41/41 · odcisk palca</p></div>
           </div>
-          <div class="dg-curtain"></div>
-          <div class="dg-modal too-glass" role="alertdialog" aria-labelledby="dg-m" style="animation:too-pojawienie var(--too-t-umiarkowany) var(--too-ease-sprezyna) both">
-            <div class="dg-modal__icon"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-power"/></svg></div>
-            <h3 id="dg-m" style="font-size:20px">Zatrzymać wszystko?</h3>
-            <p style="font-size:13.5px;color:var(--too-tekst-2);margin:6px 0 18px">3 agentów zostanie zatrzymanych, wysyłka wiadomości wstrzymana. Wymaga potwierdzenia na telefonie.</p>
-            <div style="display:flex;gap:8px"><button class="too-btn dg-emergency" type="button" style="flex:1">Zatrzymaj wszystko</button><button class="too-btn too-btn--wtorny" type="button" style="flex:1">Anuluj</button></div>
+          <div class="dec-curtain"></div>
+          <div class="dec-modal too-glass" role="alertdialog" aria-labelledby="dec-m" style="animation:too-appearance var(--too-t-moderate) var(--too-ease-spring) both">
+            <div class="dec-modal__icon"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-power"/></svg></div>
+            <h3 id="dec-m" style="font-size:20px">Zatrzymać wszystko?</h3>
+            <p style="font-size:13.5px;color:var(--too-text-2);margin:6px 0 18px">3 agentów zostanie zatrzymanych, wysyłka wiadomości wstrzymana. Wymaga potwierdzenia na telefonie.</p>
+            <div style="display:flex;gap:8px"><button class="too-btn dec-emergency" type="button" style="flex:1">Zatrzymaj wszystko</button><button class="too-btn too-btn--secondary" type="button" style="flex:1">Anuluj</button></div>
           </div>
         </div>
       </div>

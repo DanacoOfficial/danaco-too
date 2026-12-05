@@ -29,14 +29,14 @@ class TestRegistration(unittest.TestCase):
         answer = u.register(self.s.new_code())
         self.assertEqual(answer.status_code, 201, answer.text)
         data = answer.json()
-        self.assertEqual((data["level"], data["contractVersion"]), ("full", "0.3.0"))
+        self.assertEqual((data["level"], data["contractVersion"]), ("full", "0.5.0"))
         uuid.UUID(data["deviceId"])
-        line = self.s.base.sql("SELECT type, level, public_key, revoked_at FROM devices WHERE id = $1", uuid.UUID(data["deviceId"]), one=True)
+        line = self.s.database.sql("SELECT type, level, public_key, revoked_at FROM devices WHERE id = $1", uuid.UUID(data["deviceId"]), one=True)
         self.assertEqual((line["type"], line["level"], line["public_key"]), ("android", "full", u.key.public_b64))
 
     def test_browser_gets_browser_level(self) -> None:
         self.assertEqual(self.s.device("browser").get("/api/devices").status_code, 200)
-        line = self.s.base.sql("SELECT level FROM devices WHERE type = 'browser' LIMIT 1", one=True)
+        line = self.s.database.sql("SELECT level FROM devices WHERE type = 'browser' LIMIT 1", one=True)
         self.assertEqual(line["level"], "browser")
 
     def test_code_is_single_use(self) -> None:
@@ -54,8 +54,8 @@ class TestRegistration(unittest.TestCase):
     def test_code_in_db_is_only_hash(self) -> None:
         code = self.s.new_code()
         auth_device(self.s).register(code)
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM pairing_codes WHERE code_hash = $1", auth.code_hash(code), value=True), 1)
-        columns = {w["column_name"] for w in self.s.base.sql("SELECT column_name FROM information_schema.columns WHERE table_name = 'pairing_codes'")}
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM pairing_codes WHERE code_hash = $1", auth.code_hash(code), value=True), 1)
+        columns = {w["column_name"] for w in self.s.database.sql("SELECT column_name FROM information_schema.columns WHERE table_name = 'pairing_codes'")}
         self.assertNotIn("code", columns)
 
     def test_registration_requires_proof_of_key_possession(self) -> None:
@@ -123,7 +123,7 @@ class TestSignedRequests(unittest.TestCase):
 
     def test_valid_request_passes_and_refreshes_last_seen(self) -> None:
         self.assertEqual(self.u.get("/api/devices").status_code, 200)
-        self.assertIsNotNone(self.s.base.sql("SELECT last_seen FROM devices WHERE id = $1", uuid.UUID(self.u.id), value=True))
+        self.assertIsNotNone(self.s.database.sql("SELECT last_seen FROM devices WHERE id = $1", uuid.UUID(self.u.id), value=True))
 
     def test_without_signature_headers(self) -> None:
         answer = self.s.client.get("/api/devices")
@@ -169,7 +169,7 @@ class TestSignedRequests(unittest.TestCase):
 
     def test_failed_authentication_leaves_audit_entry_without_headers(self) -> None:
         self.s.client.get("/api/devices", headers={"X-Too-Device": "x", "X-Too-Signature": "SECRET-SIGNATURE"})
-        entries = self.s.base.sql("SELECT * FROM audit_log WHERE action = 'auth.failed'")
+        entries = self.s.database.sql("SELECT * FROM audit_log WHERE action = 'auth.failed'")
         self.assertGreaterEqual(len(entries), 1)
         self.assertNotIn("SECRET-SIGNATURE", json.dumps([str(w) for w in entries]))
 
@@ -195,7 +195,7 @@ class TestKeysAndRevocation(unittest.TestCase):
         self.assertEqual(u.get("/api/devices", sign_with_key=old).status_code, 401)
         u.key = next_item
         self.assertEqual(u.get("/api/devices").status_code, 200)
-        self.assertIsNotNone(self.s.base.sql("SELECT key_rotated_at FROM devices WHERE id = $1", uuid.UUID(u.id), value=True))
+        self.assertIsNotNone(self.s.database.sql("SELECT key_rotated_at FROM devices WHERE id = $1", uuid.UUID(u.id), value=True))
 
     def test_refresh_requires_proof_of_possession_of_new_key(self) -> None:
         u = self.s.device()
@@ -223,7 +223,7 @@ class TestKeysAndRevocation(unittest.TestCase):
                 for _ in range(50):
                     ws.receive_json()
             self.assertEqual(context.exception.code, 4403)
-        rejected = self.s.base.sql("SELECT state FROM jobs WHERE id = $1", task.json()["id"], one=True)
+        rejected = self.s.database.sql("SELECT state FROM jobs WHERE id = $1", task.json()["id"], one=True)
         self.assertEqual(rejected["state"], "rejected")
         blocked_items = phone.get("/api/devices")
         self.assertEqual((blocked_items.status_code, blocked_items.json()["code"]), (403, "E_DEVICE_REVOKED"))
@@ -246,11 +246,15 @@ class TestKeysAndRevocation(unittest.TestCase):
             self.assertNotIn("publicKey", element)
 
     def test_everything_leaves_audit_entries_without_content(self) -> None:
-        actions = {w["action"] for w in self.s.base.sql("SELECT DISTINCT action FROM audit_log")}
+        u = self.s.device()
+        next_item = auth.DeviceKey()
+        evidence = next_item.sign(auth.rotation_text(u.id, next_item.public_b64))
+        self.assertEqual(u.post("/api/devices/key", {"newPublicKey": next_item.public_b64, "proof": evidence}).status_code, 200)
+        actions = {w["action"] for w in self.s.database.sql("SELECT DISTINCT action FROM audit_log")}
         self.assertTrue({"device.register", "device.key_rotate"} <= actions, actions)
-        for line in self.s.base.sql("SELECT params_redacted::text AS p FROM audit_log WHERE params_redacted IS NOT NULL"):
+        for line in self.s.database.sql("SELECT params_redacted::text AS p FROM audit_log WHERE params_redacted IS NOT NULL"):
             self.assertNotIn("publicKey", line["p"])
-        self.assertIsNone(self.s.base.sql("SELECT audit_log_verify()", value=True))
+        self.assertIsNone(self.s.database.sql("SELECT audit_log_verify()", value=True))
 
 
 @require_db
@@ -289,7 +293,7 @@ class TestRevocationClosesStreams(unittest.TestCase):
             self.assertTrue(stream.ready.wait(self.LIMIT_S))
             with phone.open_ws() as (socket, _):
                 # odwołanie bez pg_notify: tylko zapis w bazie (np. ręczna zmiana albo utrata powiadomienia)
-                self.s.base.sql("UPDATE devices SET revoked_at = now() WHERE id = $1", uuid.UUID(phone.id))
+                self.s.database.sql("UPDATE devices SET revoked_at = now() WHERE id = $1", uuid.UUID(phone.id))
                 self.assertTrue(stream.end.wait(self.LIMIT_S), "SSE nie zauważył odwołania")
                 with self.assertRaises(WebSocketDisconnect) as context:
                     for _ in range(200):
@@ -305,7 +309,7 @@ class TestRevocationClosesStreams(unittest.TestCase):
             stream = phone.sse_in_background()
             self.assertTrue(stream.ready.wait(self.LIMIT_S))
             for content in (str(uuid.uuid4()), "nie-uuid", ""):
-                self.s.base.sql("SELECT pg_notify('too_revoke', $1)", content, value=True)
+                self.s.database.sql("SELECT pg_notify('too_revoke', $1)", content, value=True)
             time.sleep(0.5)
             self.assertFalse(stream.end.is_set())
             self.s.revoke_like_console(phone.id)

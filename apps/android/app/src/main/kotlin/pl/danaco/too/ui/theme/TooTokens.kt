@@ -8,29 +8,29 @@ import androidx.compose.ui.unit.dp
 import pl.danaco.too.designtokens.TooColors
 
 /**
- * TOKENY WYGLĄDU — PLIK DO PODMIANY.
+ * TOKENY WYGLĄDU.
  *
  * Jedyne miejsce, z którego aplikacja Android bierze kolory, kroje i promienie. Wartości przepisane z
- * `apps/web/src/styles/too.css` (gałąź main, hash źródła a7653ad656b93804). Wygląd Too dopracowuje gałąź
- * `web-client-3`; po jej scaleniu wystarczy przepisać tu wartości `--too-*` z nowego `too.css`
- * (CSS `#RRGGBBAA` → Compose `0xAARRGGBB`). Ekrany nie znają wartości — korzystają z ról poniżej przez `TooTheme`.
+ * `apps/web/src/styles/too.css` (źródło: `contracts/schemas/design-tokens.json`, generator `tools/generate-tokens.mjs`);
+ * po zmianie tokenów trzeba przepisać tu wartości `--too-*` (CSS `#RRGGBBAA` → Compose `0xAARRGGBB`).
+ * Ekrany nie znają wartości — korzystają z ról poniżej przez `TooTheme`.
  */
 object TooTokens {
     /** Motyw jasny (`:root`). */
     val light = TooColors(
         background = Color(0xFFF9FAFE),
         surface = Color(0xFFFFFFFF),
-        powierzchnia2 = Color(0xFFEFF2FB),
+        surface2 = Color(0xFFEFF2FB),
         surfaceInset = Color(0xFFE0E3EC),
         glass = Color(0xB8FFFFFF),
-        glassLine = Color(0x1A191B25),
+        lineGlass = Color(0x1A191B25),
         text = Color(0xFF191B25),
-        tekst2 = Color(0xFF3F4350),
-        tekst3 = Color(0xFF595D69),
+        text2 = Color(0xFF3F4350),
+        text3 = Color(0xFF595D69),
         line = Color(0xFFE0E3EC),
-        strongLine = Color(0xFF787B87),
+        lineStrong = Color(0xFF787B87),
         accent = Color(0xFF5F3ACD),
-        accentFilled = Color(0xFF754DF7),
+        accentFill = Color(0xFF754DF7),
         onAccent = Color(0xFFFFFFFF),
         accentBackground = Color(0xFFEBEBFF),
         too = Color(0xFF0A7468),
@@ -40,30 +40,30 @@ object TooTokens {
         decisionText = Color(0xFF8A5300),
         ok = Color(0xFF037146),
         okBackground = Color(0xFFE3FFEE),
-        attention = Color(0xFF825403),
-        attentionBackground = Color(0xFFFFF5EA),
+        warning = Color(0xFF825403),
+        warningBackground = Color(0xFFFFF5EA),
         error = Color(0xFFD02A56),
         errorBackground = Color(0xFFFEF4F5),
         focus = Color(0xFF754DF7),
-        userBubble = Color(0xFF754DF7),
-        onUserBubble = Color(0xFFFFFFFF),
+        bubbleUser = Color(0xFF754DF7),
+        onBubbleUser = Color(0xFFFFFFFF),
     )
 
     /** Motyw ciemny (`[data-theme=dark]`) — w kliencie web domyślny. */
     val dark = TooColors(
         background = Color(0xFF0D0F17),
         surface = Color(0xFF191B25),
-        powierzchnia2 = Color(0xFF1F2230),
+        surface2 = Color(0xFF1F2230),
         surfaceInset = Color(0xFF08090F),
         glass = Color(0xB811131D),
-        glassLine = Color(0x14FFFFFF),
+        lineGlass = Color(0x14FFFFFF),
         text = Color(0xFFF9FAFE),
-        tekst2 = Color(0xFFC8CCD6),
-        tekst3 = Color(0xFF9A9EA9),
+        text2 = Color(0xFFC8CCD6),
+        text3 = Color(0xFF9A9EA9),
         line = Color(0xFF292C37),
-        strongLine = Color(0xFF787B87),
+        lineStrong = Color(0xFF787B87),
         accent = Color(0xFFA298FE),
-        accentFilled = Color(0xFF754DF7),
+        accentFill = Color(0xFF754DF7),
         onAccent = Color(0xFFFFFFFF),
         accentBackground = Color(0x297B5CFF),
         too = Color(0xFF2EE6C8),
@@ -73,13 +73,13 @@ object TooTokens {
         decisionText = Color(0xFFFFD27A),
         ok = Color(0xFF44C384),
         okBackground = Color(0xFF002816),
-        attention = Color(0xFFDF9728),
-        attentionBackground = Color(0xFF2F1C01),
+        warning = Color(0xFFDF9728),
+        warningBackground = Color(0xFF2F1C01),
         error = Color(0xFFFE758B),
         errorBackground = Color(0xFF430014),
         focus = Color(0xFF2EE6C8),
-        userBubble = Color(0xFF754DF7),
-        onUserBubble = Color(0xFFFFFFFF),
+        bubbleUser = Color(0xFF754DF7),
+        onBubbleUser = Color(0xFFFFFFFF),
     )
 
     /** Gradient „zorza” (`--too-g-aurora`): fiolet → błękit → morska zieleń. */

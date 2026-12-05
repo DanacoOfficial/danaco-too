@@ -18,15 +18,15 @@ from helpers import Environment, TestDatabase, require_db
 class TestQueueSkipLocked(unittest.IsolatedAsyncioTestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.base = TestDatabase()
-        cls.base.create()
+        cls.database = TestDatabase()
+        cls.database.create()
 
     @classmethod
     def tearDownClass(cls) -> None:
-        cls.base.remove()
+        cls.database.remove()
 
     async def asyncSetUp(self) -> None:
-        self.pool = await asyncpg.create_pool(min_size=1, max_size=12, init=init_connections, **self.base.config.pg_connection())
+        self.pool = await asyncpg.create_pool(min_size=1, max_size=12, init=init_connections, **self.database.config.pg_connection())
         self.queue = JobQueue(self.pool)
         await self.pool.execute("DELETE FROM jobs")
 
@@ -35,7 +35,7 @@ class TestQueueSkipLocked(unittest.IsolatedAsyncioTestCase):
 
     async def test_many_workers_never_fetch_the_same_task(self) -> None:
         for i in range(40):
-            await self.queue.enqueue("rownolegle", {"i": i})
+            await self.queue.enqueue("parallel", {"i": i})
 
         async def worker(name: str) -> list[int]:
             taken = []
@@ -92,7 +92,7 @@ class TestQueueSkipLocked(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(state, "failed")
 
     async def test_task_stuck_in_running_returns_to_queue(self) -> None:
-        task = await self.queue.enqueue("utkniete", max_attempts=2)
+        task = await self.queue.enqueue("stuck", max_attempts=2)
         await self.queue.claim("dead-worker")
         self.assertEqual(await self.queue.reclaim_stale(timeout_s=600), 0)
         await self.pool.execute("UPDATE jobs SET locked_at = now() - interval '1 hour' WHERE id = $1", task["id"])
@@ -280,7 +280,7 @@ class TestQueueApi(unittest.TestCase):
         self.assertEqual((repeated_items.status_code, repeated_items.json()["code"]), (409, "E_CONFLICT"))
         self.assertEqual(self.u.post("/api/queue/999999/approve").status_code, 404)
         self.assertEqual(self.u.post("/api/queue/abc/reject").status_code, 404)
-        delay = self.s.base.sql("SELECT extract(epoch FROM run_at - now()) AS s FROM jobs WHERE id = $1", a.json()["id"], value=True)
+        delay = self.s.database.sql("SELECT extract(epoch FROM run_at - now()) AS s FROM jobs WHERE id = $1", a.json()["id"], value=True)
         self.assertGreater(delay, 100)  # 120 s liczone od zatwierdzenia
         self.assertEqual(self.u.get("/api/queue?status=invalid").status_code, 400)
 

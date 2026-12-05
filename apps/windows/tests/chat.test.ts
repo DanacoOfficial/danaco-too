@@ -10,7 +10,7 @@ describe('strumień rozmowy', () => {
   it('skleja fragmenty w jedną wiadomość asystenta i kończy ją', () => {
     let s = emptyConversation('r1');
     s = applyFragment(s, c(0, 'Dzień '));
-    s = applyFragment(s, c(1, 'good'));
+    s = applyFragment(s, c(1, 'dobry'));
     expect(s.messages).toHaveLength(1);
     expect(s.messages[0]).toMatchObject({ role: 'assistant', text: 'Dzień dobry', status: 'ongoing' });
     s = applyEnd(s, { conversationId: 'r1', reason: 'complete', chunks: 2 });
@@ -33,10 +33,10 @@ describe('strumień rozmowy', () => {
 
   it('kolejna odpowiedź po zakończeniu tworzy nową wiadomość', () => {
     let s = emptyConversation('r1');
-    s = applyFragment(s, c(0, 'first'));
+    s = applyFragment(s, c(0, 'pierwsza'));
     s = applyEnd(s, { conversationId: 'r1', reason: 'interrupted', chunks: 1 });
-    s = applyFragment(s, c(0, 'second'));
-    expect(s.messages.map((w) => w.text)).toEqual(['first', 'second']);
+    s = applyFragment(s, c(0, 'druga'));
+    expect(s.messages.map((w) => w.text)).toEqual(['pierwsza', 'druga']);
     expect(s.messages[0]!.status).toBe('interrupted');
   });
 

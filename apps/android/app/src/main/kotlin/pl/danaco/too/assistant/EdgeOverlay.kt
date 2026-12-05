@@ -73,7 +73,7 @@ import pl.danaco.too.ui.theme.TooTokens
 
 /** Zgoda „Wyświetlanie nad innymi aplikacjami” (SYSTEM_ALERT_WINDOW). */
 object OverlayConsent {
-    fun jest(context: Context): Boolean = Settings.canDrawOverlays(context)
+    fun isGranted(context: Context): Boolean = Settings.canDrawOverlays(context)
 
     fun intent(context: Context): Intent =
         Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
@@ -81,7 +81,7 @@ object OverlayConsent {
 }
 
 /** Geometria uchwytu: położenie w pionie z procentu ustawień (testowana jednostkowo). */
-object LayoutOverlay {
+object OverlayLayout {
     const val HANDLE_WIDTH_DP = 18
     const val HANDLE_HEIGHT_DP = 96
 
@@ -98,7 +98,7 @@ object LayoutOverlay {
 }
 
 /** Właściciel cyklu życia dla ComposeView w oknie nakładki (poza aktywnością). */
-private class OwnerOverlay : LifecycleOwner, SavedStateRegistryOwner {
+private class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner {
     private val registry = LifecycleRegistry(this)
     private val state = SavedStateRegistryController.create(this)
     override val lifecycle: Lifecycle get() = registry
@@ -120,14 +120,14 @@ private class OwnerOverlay : LifecycleOwner, SavedStateRegistryOwner {
  * i ostatnimi wiadomościami; przeciągnięcie do krawędzi, „Zwiń” albo dotknięcie poza panelem go chowa.
  * Gospodarzem jest usługa pierwszoplanowa [pl.danaco.too.service.CoreConnectionService].
  */
-class OverlayEdge(
+class EdgeOverlay(
     private val context: Context,
     private val session: TooSession,
     private val store: AssistantStore,
 ) {
     private val wm = context.getSystemService(WindowManager::class.java)
     private var view: ComposeView? = null
-    private var owner: OwnerOverlay? = null
+    private var owner: OverlayOwner? = null
     private var expanded by mutableStateOf(false)
 
     val shown: Boolean get() = view != null
@@ -135,7 +135,7 @@ class OverlayEdge(
     /** Pokazuje albo chowa nakładkę według ustawień i zgody systemu. */
     fun refresh() {
         val u = store.state.value
-        if (u.overlay && OverlayConsent.jest(context)) {
+        if (u.overlay && OverlayConsent.isGranted(context)) {
             if (view == null) show() else view?.let { wm.updateViewLayout(it, params(u)) }
         } else {
             hide()
@@ -156,13 +156,13 @@ class OverlayEdge(
         ).apply {
             gravity = Gravity.TOP or if (u.page == Page.RIGHT) Gravity.END else Gravity.START
             x = 0
-            y = LayoutOverlay.y(u.location, screenHeight, (LayoutOverlay.HANDLE_HEIGHT_DP * density).roundToInt())
+            y = OverlayLayout.y(u.location, screenHeight, (OverlayLayout.HANDLE_HEIGHT_DP * density).roundToInt())
             title = "Danaco Too — nakładka krawędzi"
         }
     }
 
     private fun show() {
-        val w = OwnerOverlay().also { it.resume() }
+        val w = OverlayOwner().also { it.resume() }
         val v = ComposeView(context).apply {
             setViewTreeLifecycleOwner(w)
             setViewTreeSavedStateRegistryOwner(w)
@@ -172,7 +172,7 @@ class OverlayEdge(
             }
             setContent {
                 TooTheme {
-                    ContentOverlay(
+                    OverlayContent(
                         session = session,
                         store = store,
                         expanded = expanded,
@@ -213,7 +213,7 @@ class OverlayEdge(
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun ContentOverlay(
+private fun OverlayContent(
     session: TooSession,
     store: AssistantStore,
     expanded: Boolean,
@@ -228,10 +228,10 @@ private fun ContentOverlay(
     Box(Modifier.semantics { testTagsAsResourceId = true }) {
         if (!expanded) {
             val shape = if (right) RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp) else RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp)
-            val description = Texts.t("nakladka.uchwyt")
+            val description = Texts.t("overlay.handle")
             Box(
                 Modifier
-                    .size(width = LayoutOverlay.HANDLE_WIDTH_DP.dp, height = LayoutOverlay.HANDLE_HEIGHT_DP.dp)
+                    .size(width = OverlayLayout.HANDLE_WIDTH_DP.dp, height = OverlayLayout.HANDLE_HEIGHT_DP.dp)
                     // Uchwyt leży w strefie systemowego gestu „wstecz” — bez wykluczenia przeciągnięcie cofałoby ekran.
                     .systemGestureExclusion()
                     .alpha(u.visibility / 100f)
@@ -242,7 +242,7 @@ private fun ContentOverlay(
                             onDragStart = { dx = 0f },
                             onHorizontalDrag = { _, d ->
                                 dx += d
-                                if (LayoutOverlay.slidesOut(u.page, dx, prog.toPx())) onExpand(true)
+                                if (OverlayLayout.slidesOut(u.page, dx, prog.toPx())) onExpand(true)
                             },
                         )
                     }
@@ -264,7 +264,7 @@ private fun ContentOverlay(
                             onDragStart = { dx = 0f },
                             onHorizontalDrag = { _, d ->
                                 dx += d
-                                if (LayoutOverlay.hides(u.page, dx, prog.toPx() * 2)) onExpand(false)
+                                if (OverlayLayout.hides(u.page, dx, prog.toPx() * 2)) onExpand(false)
                             },
                         )
                     }
@@ -277,34 +277,34 @@ private fun ContentOverlay(
                         Text("T", color = c.onAccent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(Texts.t("asystent.tytul"), color = c.text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { onExpand(false) }, modifier = Modifier.testTag("overlay_collapse")) { Text(Texts.t("nakladka.zwin"), color = c.tekst2, fontSize = 12.sp) }
+                    Text(Texts.t("assistant.title"), color = c.text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { onExpand(false) }, modifier = Modifier.testTag("overlay_collapse")) { Text(Texts.t("overlay.collapse"), color = c.text2, fontSize = 12.sp) }
                 }
                 Button(onClick = onConversation, modifier = Modifier.fillMaxWidth().testTag("overlay_conversation")) {
                     Icon(painterResource(R.drawable.ic_mic), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(Texts.t("nakladka.rozmowa"))
+                    Text(Texts.t("overlay.conversation"))
                 }
-                Text(Texts.t("nakladka.ostatnie").uppercase(), color = c.tekst3, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(Texts.t("overlay.latest").uppercase(), color = c.text3, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 if (latest.isEmpty()) {
-                    Text(Texts.t("nakladka.brak"), color = c.tekst3, fontSize = 12.sp)
+                    Text(Texts.t("overlay.missing"), color = c.text3, fontSize = 12.sp)
                 }
                 latest.forEach { b ->
                     val user = b.role == Role.User
                     Text(
                         b.text,
-                        color = if (user) c.onUserBubble else c.text,
+                        color = if (user) c.onBubbleUser else c.text,
                         fontSize = 13.sp,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(if (user) c.userBubble else c.powierzchnia2, RoundedCornerShape(TooTokens.Radius.md))
+                            .background(if (user) c.bubbleUser else c.surface2, RoundedCornerShape(TooTokens.Radius.md))
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                             .testTag(if (user) "overlay_message_user" else "overlay_message_too"),
                     )
                 }
-                TextButton(onClick = onOpen, modifier = Modifier.testTag("overlay_open")) { Text(Texts.t("nakladka.otworz"), color = c.accent) }
+                TextButton(onClick = onOpen, modifier = Modifier.testTag("overlay_open")) { Text(Texts.t("overlay.openAction"), color = c.accent) }
             }
         }
     }

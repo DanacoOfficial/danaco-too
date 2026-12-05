@@ -110,7 +110,7 @@ export function fromHistory(conversationId: string, messages: HistoryMessage[]):
 }
 
 /** Odstępy ponawiania połączenia strumienia: 1 s, 2 s, 4 s … do 30 s. */
-export function delayPonowienMs(attempt: number): number {
+export function retryDelayMs(attempt: number): number {
   return Math.min(30_000, 1000 * 2 ** Math.max(0, attempt));
 }
 

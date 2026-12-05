@@ -106,7 +106,7 @@ class ChatViewModelTest {
         assertEquals("", vm.state.value.input)
 
         repo.bus.tryEmit(CoreEvent.Chunk("e1", "main", 0, "Dzień "))
-        repo.bus.tryEmit(CoreEvent.Chunk("e2", "main", 1, "good"))
+        repo.bus.tryEmit(CoreEvent.Chunk("e2", "main", 1, "dobry"))
         assertTrue(vm.state.value.isStreaming)
         repo.bus.tryEmit(CoreEvent.End("e3", "main", ChatEndReason.COMPLETE, 2))
         val messages = vm.state.value.messages

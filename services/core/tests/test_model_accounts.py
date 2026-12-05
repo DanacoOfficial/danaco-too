@@ -99,7 +99,7 @@ class TestQueue(Base):
     def test_order_available_from_lowest_usage(self) -> None:
         k = self.queue(state({"account-1": account("limited", 1.0, 1.0), "account-2": account(u5=0.7),
                                "account-3": account(u5=0.2), "account-4": account(u5=0.95)}))  # fmt: skip
-        accounts, _ = k.readAloud()
+        accounts, _ = k.read_accounts()
         self.assertEqual([x.name for x in accounts], ["account-3", "account-2", "account-4", "account-1"])
         self.assertEqual(k.attempt_count(5), 2)
 
@@ -138,9 +138,9 @@ class TestRotation(Base):
         snapshot = k.snapshot()
         self.assertEqual(snapshot["switches24h"], 1)
         self.assertEqual(snapshot["recent"][0]["class"], "limit")
-        saved = json.loads((self.k / "data" / "accounts-model" / "rotacja.json").read_text(encoding="utf-8"))
-        self.assertEqual(saved["toggle"][0]["kind"], "przelaczenie")
-        self.assertEqual(oct((self.k / "data" / "accounts-model" / "rotacja.json").stat().st_mode & 0o777), "0o640")
+        saved = json.loads((self.k / "data" / "model-accounts" / "rotation.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["switches"][0]["kind"], "switch")
+        self.assertEqual(oct((self.k / "data" / "model-accounts" / "rotation.json").stat().st_mode & 0o777), "0o640")
 
     async def test_switch_after_authentication_error(self) -> None:
         k = self.queue(state({"account-1": account(), "account-2": account()}))

@@ -3,7 +3,7 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Danaco Too — karta systemu projektowego (rodzina Danaco Nexus)
 
-Podgląd na żywo: https://too.danaco-group.pl/makiety/too-00-system.html (przełącznik motywu w prawym górnym rogu; `?theme=light` wymusza motyw jasny).
+Podgląd na żywo: https://too.danaco-group.pl/mockups/too-00-system.html (przełącznik motywu w prawym górnym rogu; `?theme=light` wymusza motyw jasny).
 
 ## 1. Zasada rodziny
 
@@ -35,7 +35,7 @@ Pole ochronne = 2 × średnica kropki. Minimalny rozmiar sygnetu 16 px. Napis w 
 
 ## 3. Tokeny
 
-Źródło: `contracts/schemas/design-tokens.json` (DTCG; `$value` = jasny, `$extensions.too.mode.dark` = ciemny). Generator `tools/generate-tokens.mjs` emituje `packages/typescript/design-tokens/dist/too.css` (prefiks `--too-*`) i `packages/kotlin/design-tokens/Theme.kt`. Nowe w generatorze: gradienty (`--too-g-*`, `TooGradient`), szkło i rozmycia (`--too-glass`, `--too-blur-*`), krój nagłówków (`--too-font-header`, `--too-ff-*`), kolory z alfą w Kotlinie (`#RRGGBBAA` → `Color(0xAARRGGBB)`). Nazwy ról sprzed zmiany zostały zachowane, więc klienci (`apps/windows`, `apps/extension`) nie wymagają zmian w kodzie.
+Źródło: `contracts/schemas/design-tokens.json` (DTCG; `$value` = jasny, `$extensions.too.mode.dark` = ciemny). Generator `tools/generate-tokens.mjs` emituje `packages/typescript/design-tokens/dist/too.css` (prefiks `--too-*`) i `packages/kotlin/design-tokens/Theme.kt`. Nowe w generatorze: gradienty (`--too-g-*`, `TooGradient`), szkło i rozmycia (`--too-glass`, `--too-blur-*`), krój nagłówków (`--too-font-heading`, `--too-ff-*`), kolory z alfą w Kotlinie (`#RRGGBBAA` → `Color(0xAARRGGBB)`). Nazwy ról sprzed zmiany zostały zachowane, więc klienci (`apps/windows`, `apps/extension`) nie wymagają zmian w kodzie.
 
 ### Role kolorów (jasny / ciemny)
 
@@ -59,10 +59,10 @@ Pole ochronne = 2 × średnica kropki. Minimalny rozmiar sygnetu 16 px. Napis w 
 
 | Token | Komputer | Telefon | Krój |
 |---|---|---|---|
-| `wystawa` | 56 px / 700 | 44 sp | Figtree, gradient Zorzy |
+| `display` | 56 px / 700 | 44 sp | Figtree, gradient Zorzy |
 | `screen` | 28 px / 700 | 28 sp | Figtree |
 | `title` | 20 px / 600 | 22 sp | Figtree |
-| `large` · `database` · `small` | 16 · 14 · 13 px | 18 · 16 · 14 sp | Inter |
+| `large` · `base` · `small` | 16 · 14 · 13 px | 18 · 16 · 14 sp | Inter |
 | `label` | 12 px / 600, wersaliki +8 % | 12 sp | Inter |
 | `mono` | 13 px | 13 sp | Cascadia Code |
 
@@ -70,15 +70,15 @@ Kwoty i godziny: `font-variant-numeric: tabular-nums`. Kroje w makietach z plik�
 
 ### Promienie, cienie, ruch
 
-Promienie `xs 4 · sm 6 · md 10 · lg 14 · xl 20 · xxl 28 · full` (zagnieżdżenie: wewnętrzny = zewnętrzny − odstęp). Cienie `1, 2, 3, window, glass, glow` — w ciemnym głębię buduje jaśniejsza powierzchnia i obrys 1 px. Ruch: `immediately 80 · short 140 · plain 200 · umiarkowany 280 · long 420 · mark 640 · breath 2400 ms`; krzywe `standard`, `input`, `output`, `spring` (jak Nexus). Przy `prefers-reduced-motion` czasy spadają do 0.
+Promienie `xs 4 · sm 6 · md 10 · lg 14 · xl 20 · xxl 28 · full` (zagnieżdżenie: wewnętrzny = zewnętrzny − odstęp). Cienie `1, 2, 3, window, glass, glow` — w ciemnym głębię buduje jaśniejsza powierzchnia i obrys 1 px. Ruch: `instant 80 · short 140 · normal 200 · moderate 280 · long 420 · mark 640 · breath 2400 ms`; krzywe `standard`, `enter`, `exit`, `spring` (jak Nexus). Przy `prefers-reduced-motion` czasy spadają do 0.
 
 ## 4. Komponenty (`design/mockups/too-kit.css`, przedrostek `too-`)
 
-Przyciski `too-btn` (`--main` gradient Zorzy z poświatą, `--wtorny`, `--quiet`, `--decision`, `--remove`; rozmiary `--small`, `--large`, `--icon`; stany wskazanie, wciśnięcie 0,97, fokus, nieaktywny 40 %, ładowanie), pola `too-field` (z błędem `--error`), `too-switch` (role=switch), `too-segment`, `too-tabs`, `too-levels` (autonomia 0–3), `too-badge` (ok, uwaga, blad, akcent, too, decyzja — zawsze z tekstem), `too-chip`, `too-kbd`, `too-progress`, `too-gauge`, `too-card`, `too-glass`, `too-tile`, `too-list`, `too-row-settings`, `too-timeline`, `too-message`, `too-skeleton`, `too-toast`, rozmowa (`too-thread`, `too-message--user/--as`, `too-source`, `too-typing`, `too-cursor`), `too-decision`, `too-composer`, `too-microphone`, głos (`too-wave`, `too-orb`, `too-pulsar`), ramki (`too-phone`, `too-window`, `too-side`, `too-navigation-bottom`), pasek makiet `too-mockup-bar` z przełącznikiem `too-theme`.
+Przyciski `too-btn` (`--main` gradient Zorzy z poświatą, `--secondary`, `--quiet`, `--decision`, `--remove`; rozmiary `--small`, `--large`, `--icon`; stany wskazanie, wciśnięcie 0,97, fokus, nieaktywny 40 %, ładowanie), pola `too-field` (z błędem `--error`), `too-switch` (role=switch), `too-segment`, `too-tabs`, `too-levels` (autonomia 0–3), `too-badge` (ok, warning, error, accent, too, decision — zawsze z tekstem), `too-chip`, `too-kbd`, `too-progress`, `too-gauge`, `too-card`, `too-glass`, `too-tile`, `too-list`, `too-row-settings`, `too-timeline`, `too-message`, `too-skeleton`, `too-toast`, rozmowa (`too-thread`, `too-message--user/--assistant`, `too-source`, `too-typing`, `too-cursor`), `too-decision`, `too-composer`, `too-microphone`, głos (`too-wave`, `too-orb`, `too-pulsar`), ramki (`too-phone`, `too-window`, `too-side`, `too-navigation-bottom`), pasek makiet `too-mockup-bar` z przełącznikiem `too-theme`.
 
 ## 5. Biblioteka animacji
 
-CSS (`too-kit.css`): `too-input`, `too-appearance`, `too-wjazd`, `too-obrot`, `too-breath`, `too-wave`, `too-wave-ring`, `too-puls`, `too-dots`, `too-mrugniecie`, `too-polysk`, `too-przeplyw`, `too-rysowanie`; sekwencja `too-sequence` (krok 80 ms, jak `stagger` Nexusa). Stany głosu: **słucham** — kula oddycha + pulsar + fala; **myślę** — obracający się łuk Zorzy; **mówię** — fala w gradiencie + transkrypcja z kursorem laguny; **przerwano** — przerywana obwódka bez ruchu.
+CSS (`too-kit.css`): `too-enter`, `too-appearance`, `too-slide-in`, `too-rotate`, `too-breath`, `too-wave`, `too-wave-ring`, `too-pulse`, `too-dots`, `too-blink`, `too-shine`, `too-flow`, `too-draw`; sekwencja `too-sequence` (krok 80 ms, jak `stagger` Nexusa). Stany głosu: **słucham** — kula oddycha + pulsar + fala; **myślę** — obracający się łuk Zorzy; **mówię** — fala w gradiencie + transkrypcja z kursorem laguny; **przerwano** — przerywana obwódka bez ruchu.
 
 Lottie (`design/brand/animations/`, python-lottie): `too-mark-drawing.json` (ekran startowy, 2,4 s, 60 kl./s) i `too-mark-pulse.json` (pętla „mówię”, 2 s; różnica pierwszej i ostatniej klatki 0,49 %). Źródło: `too-mark-animation-source.svg` (grupy `signet`, `dot`).
 
@@ -88,11 +88,11 @@ Zmierzono 23 pary (tabela w makiecie 00): tekst ≥ 4,5 : 1 (najniższe: plakiet
 
 ## 7. Makiety i zrzuty
 
-`design/mockups/too-00…13-*.html` (00 system, 01 rozmowa telefon, 02 rozmowa komputer, 03 głos i samochód, 04 pamięć, 05 kontekst, 06 wiadomości, 07 decyzje i agenci, 08 przybornik krawędzi, 09 pomocnik kursora, 10 nakładka przeglądarki, 11 ustawienia, 12 dziennik działań, 13 powiadomienia). `too.css` i `logo` w katalogu makiet to dowiązania do wytworu generatora (`packages/typescript/design-tokens/dist/too.css`) i do `design/brand/logo`. Zrzuty 1440 px (shot-scraper) w `design/mockups/screenshots/`, w tym warianty jasne 00, 01, 02.
+`design/mockups/too-00…13-*.html` (00 system, 01 rozmowa telefon, 02 rozmowa komputer, 03 głos i samochód, 04 pamięć, 05 kontekst, 06 wiadomości, 07 decyzje i agenci, 08 przybornik krawędzi, 09 pomocnik kursora, 10 nakładka przeglądarki, 11 ustawienia, 12 dziennik działań, 13 powiadomienia). `too.css` i `logo` w katalogu makiet to dowiązania do wytworu generatora (`packages/typescript/design-tokens/dist/too.css`) i do `design/brand/logo`.
 
-Makiety niezastosowanej identyfikacji (`design/mockups/identity/`) usunięto w całości. Aktualny wygląd aplikacji pokazują zrzuty `design/mockups/screenshots/current/` (motyw ciemny `dark-*` i jasny `light-*`); zastosowany znak to `design/brand/logo/too-symbol.svg`. Niezastosowane koncepcje k1–k3 (`design/mockups/concepts/`) usunięto razem ze szkicami znaku i krojami.
+Zastosowany znak to `design/brand/logo/too-symbol.svg`.
 
-Publikacja: element `design` programu `danaco-release` (budowa `deploy/steps/build-design` kopiuje `design/mockups` z rozwiązanymi dowiązaniami). Adres https://too.danaco-group.pl/makiety/ serwuje bieżące wydanie produkcji, https://test-too.danaco-group.pl/makiety/ wydanie etapu staging.
+Publikacja: element `design` programu `danaco-release` (budowa `deploy/steps/build-design` kopiuje `design/mockups` z rozwiązanymi dowiązaniami). Adres https://too.danaco-group.pl/mockups/ serwuje bieżące wydanie produkcji, https://test-too.danaco-group.pl/mockups/ wydanie etapu staging.
 
 ## 8. Układ katalogu `design/`
 
@@ -102,5 +102,3 @@ Publikacja: element `design` programu `danaco-release` (budowa `deploy/steps/bui
 | `design/brand/icons/` | ikony aplikacji (PNG) |
 | `design/brand/animations/` | animacje Lottie znaku i ich źródło SVG |
 | `design/mockups/` | makiety HTML ekranów |
-| `design/mockups/screenshots/` | zrzuty makiet 1440 px |
-| `design/mockups/screenshots/current/` | zrzuty działającego klienta w aktualnym wyglądzie (motyw ciemny i jasny) |

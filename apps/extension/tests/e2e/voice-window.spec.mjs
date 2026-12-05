@@ -101,8 +101,8 @@ test.afterAll(async () => {
 
 test('manifest: skrót rozmowy głosowej Alt+Shift+M, odczyt dźwięku z blob:', async () => {
   const sw = await worker();
-  const hashes = await sw.evaluate(() => chrome.commands.getAll());
-  expect(Object.fromEntries(hashes.map((k) => [k.name, k.shortcut]))).toMatchObject({ 'conversation-voice': 'Alt+Shift+M' });
+  const shortcuts = await sw.evaluate(() => chrome.commands.getAll());
+  expect(Object.fromEntries(shortcuts.map((k) => [k.name, k.shortcut]))).toMatchObject({ 'conversation-voice': 'Alt+Shift+M' });
   const m = await sw.evaluate(() => chrome.runtime.getManifest());
   expect(m.content_security_policy.extension_pages).toContain('media-src blob:;');
 });
@@ -220,7 +220,7 @@ test('okno odłączone: chrome.windows.create typu popup, zapamiętane położen
   await panel.getByRole('button', { name: 'Odłącz panel do okna' }).click();
   const appWindow = await fresh;
   await appWindow.waitForLoadState();
-  expect(appWindow.url()).toBe(`chrome-extension://${extensionId}/panel.html?okno=1`);
+  expect(appWindow.url()).toBe(`chrome-extension://${extensionId}/panel.html?window=1`);
   await expect(appWindow).toHaveTitle('Danaco Too — okno rozmowy');
   await expect(appWindow.getByRole('button', { name: 'Wróć do panelu bocznego' })).toBeVisible();
   await expect(appWindow.locator('#state')).toHaveText('Połączono', { timeout: 15_000 });
@@ -253,12 +253,12 @@ test('okno odłączone: chrome.windows.create typu popup, zapamiętane położen
   });
   const second = context.waitForEvent('page');
   await panel.getByRole('button', { name: 'Odłącz panel do okna' }).click();
-  const okno2 = await second;
-  await okno2.waitForLoadState();
+  const window2 = await second;
+  await window2.waitForLoadState();
   // parametry okna = zapamiętane położenie i rozmiar (tryb bezgłowy sam rozmiaru okien nie odtwarza — sprawdzane są parametry)
   const params = await panel.evaluate(() => window.__createWindow);
-  expect(params).toEqual({ url: `chrome-extension://${extensionId}/panel.html?okno=1`, type: 'popup', focused: true, ...saved });
+  expect(params).toEqual({ url: `chrome-extension://${extensionId}/panel.html?window=1`, type: 'popup', focused: true, ...saved });
   expect(saved).toMatchObject({ width: 460, height: 700 });
-  await okno2.close();
+  await window2.close();
   await panel.close();
 });

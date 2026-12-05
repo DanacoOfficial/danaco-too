@@ -12,43 +12,43 @@ from danaco_too.agents import BackgroundAgentsAdapter, agent_description, create
 from danaco_too.config import load_config
 from danaco_too.errors import ApiError
 
-MODULE_Z_TEAM = textwrap.dedent(
+MODULE_WITH_TEAM = textwrap.dedent(
     '''
     class BladAgenta(Exception):
         pass
 
-    WYWOLANIA = []
-    STAN = {}
+    CALLS = []
+    STATE = {}
 
     def uruchom(sesja, typ, zadanie, opis="", model="", katalog_roboczy="", role="", effort="", max_turns=0):
         if typ == "zly":
             raise BladAgenta("Nieznany typ podagenta 'zly'")
-        if len([a for a in STAN.values() if a["stan"] == "pracuje"]) >= 2:
+        if len([a for a in STATE.values() if a["stan"] == "pracuje"]) >= 2:
             raise BladAgenta("Limit 2 jednocześnie pracujących podagentów w sesji")
-        nr = len(STAN) + 1
-        STAN[nr] = {"nr": nr, "sesja": sesja, "typ": typ, "stan": "pracuje", "koszt_usd": 0.5}
-        WYWOLANIA.append(dict(sesja=sesja, typ=typ, zadanie=zadanie, role=role, effort=effort, max_turns=max_turns))
-        return STAN[nr]
+        nr = len(STATE) + 1
+        STATE[nr] = {"nr": nr, "sesja": sesja, "typ": typ, "stan": "pracuje", "koszt_usd": 0.5}
+        CALLS.append(dict(sesja=sesja, typ=typ, zadanie=zadanie, role=role, effort=effort, max_turns=max_turns))
+        return STATE[nr]
 
     def wynik(sesja, nr, czekaj_s=0):
-        return STAN[nr]
+        return STATE[nr]
 
     def wiadomosc(sesja, nr, tekst, od="Danaco Official"):
-        WYWOLANIA.append(dict(wiadomosc=tekst, od=od))
-        return STAN[nr]
+        CALLS.append(dict(wiadomosc=tekst, od=od))
+        return STATE[nr]
 
     def zatrzymaj(sesja, nr):
-        STAN[nr]["stan"] = "zatrzymany"
-        return STAN[nr]
+        STATE[nr]["stan"] = "zatrzymany"
+        return STATE[nr]
 
     def agenci_sesji(sesja):
-        return list(STAN.values())
+        return list(STATE.values())
     '''
 )
 OLD_MODULE = "def uruchom(sesja, typ, zadanie):\n    return {}\n"  # brak części funkcji interfejsu
 
 
-def adapter_z_module(content: str, directory: str) -> BackgroundAgentsAdapter:
+def adapter_with_module(content: str, directory: str) -> BackgroundAgentsAdapter:
     Path(directory, "agenci_w_tle.py").write_text(content, encoding="utf-8")
     return BackgroundAgentsAdapter(load_config({"DANACO_TOO_AGENTS_MODULE_DIR": directory}))
 
@@ -57,7 +57,7 @@ class TestAdapterAgents(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         self._directory = tempfile.TemporaryDirectory()
         self.addCleanup(self._directory.cleanup)
-        self.adapter = adapter_z_module(MODULE_Z_TEAM, self._directory.name)
+        self.adapter = adapter_with_module(MODULE_WITH_TEAM, self._directory.name)
 
     async def test_start_passes_supported_params_and_reports_the_rest(self) -> None:
         info = await self.adapter.start(
@@ -110,7 +110,7 @@ class TestInterfaceCheck(unittest.IsolatedAsyncioTestCase):
 
     async def test_incompatible_interface_version_lists_missing_functions(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            adapter = adapter_z_module(OLD_MODULE, directory)
+            adapter = adapter_with_module(OLD_MODULE, directory)
             with self.assertRaises(ApiError) as context:
                 await adapter.active_count("s")
             self.assertIn("wynik", context.exception.message)
@@ -118,7 +118,7 @@ class TestInterfaceCheck(unittest.IsolatedAsyncioTestCase):
 
     async def test_module_with_import_error_does_not_crash_core(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            adapter = adapter_z_module("raise RuntimeError('boom')\n", directory)
+            adapter = adapter_with_module("raise RuntimeError('boom')\n", directory)
             with self.assertRaises(ApiError) as context:
                 await adapter.active_count("s")
             self.assertEqual(context.exception.code, "E_AGENT_UNAVAILABLE")

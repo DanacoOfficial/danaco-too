@@ -14,7 +14,7 @@ test('położenie okna: poprawny zapis, przycięcie rozmiaru, odrzucenie śmieci
 });
 
 test('parametry chrome.windows.create: okno typu popup, zapamiętane położenie albo rozmiar domyślny', () => {
-  const address = 'chrome-extension://x/panel.html?okno=1';
+  const address = 'chrome-extension://x/panel.html?window=1';
   assert.deepEqual(windowParams(address, { left: 2000, top: 50, width: 450, height: 800 }), { url: address, type: 'popup', focused: true, left: 2000, top: 50, width: 450, height: 800 });
   assert.deepEqual(windowParams(address, undefined), { url: address, type: 'popup', focused: true, ...DEFAULT_SIZE });
   assert.equal(isDetachedWindow(address), true);

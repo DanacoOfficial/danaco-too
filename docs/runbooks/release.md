@@ -48,17 +48,17 @@ tools/release/build-android.sh     # assembleRelease → zipalign → apksigner 
 tools/release/build-windows.sh     # Tauri NSIS krzyżowo (cargo-xwin); BEZ podpisu Windows: signed:false w manifeście
 tools/release/build-extension.sh   # ZIP rozszerzenia + SHA-256
 tools/release/build-web.sh         # ZIP klienta webowego + SHA-256 (witrynę wydaje element web programu danaco-release)
-tools/release/publish.sh --sucho   # próba: weryfikacja, podpis minisign, latest.json (bez kopiowania do katalogu publikacji)
+tools/release/publish.sh --dry-run   # próba: weryfikacja, podpis minisign, latest.json (bez kopiowania do katalogu publikacji)
 tools/release/publish.sh           # kopia do data/production/web/downloads projektu, kontrola HTTPS
 ```
 
 Wytwory: `artifacts/release/<version>/` (poza repozytorium). `latest.json`:
-`{"version","data","files":[{"name","version","file","sha256","size","signature","signed","methodSignature"}]}`; `signature` to treść `<file>.minisig`
+`{"version","date","files":[{"name","version","file","sha256","size","signature","signed","signingMethod"}]}`; `signature` to treść `<file>.minisig`
 (podpis minisign wytworu); `latest.json.minisig` podpisuje cały manifest. Weryfikacja przez klienta:
 `minisign -V -p updater-signing.pub -m latest.json` (albo `rsign verify -p updater-signing.pub -x latest.json.minisig latest.json`).
 Windows jest niepodpisany (`signed:false`; Smart App Control może blokować instalator).
 
-Zmienne `publish.sh`: `DANACO_TOO_DIRECTORY_RELEASES` (katalog publikacji, domyślnie `data/production/web/downloads` projektu powyżej) i `DANACO_TOO_ADDRESS_RELEASES` (adres kontrolny, domyślnie `https://too.danaco-group.pl/releases`).
+Zmienne `publish.sh`: `DANACO_TOO_RELEASES_DIRECTORY` (katalog publikacji, domyślnie `data/production/web/downloads` projektu powyżej) i `DANACO_TOO_RELEASES_ADDRESS` (adres kontrolny, domyślnie `https://too.danaco-group.pl/releases`).
 Próbę bez produkcji wykonuje się z własnym kluczem próbnym (`DANACO_TOO_SECRETS`), katalogiem wytworów (`DANACO_TOO_RELEASE_RESULT`), katalogiem publikacji w `$TMPDIR` i lokalnym serwerem HTTP jako adresem kontrolnym.
 
 ## Checklista wydania
@@ -79,7 +79,7 @@ Próbę bez produkcji wykonuje się z własnym kluczem próbnym (`DANACO_TOO_SEC
 
 ```
 cd /danaco-nexus/danaco-projects/danaco-too/data/production/web/downloads \
-  && cp -p latest.json.poprzedni latest.json && { [ ! -f latest.json.minisig.poprzedni ] || cp -p latest.json.minisig.poprzedni latest.json.minisig; }
+  && cp -p latest.json.previous latest.json && { [ ! -f latest.json.minisig.previous ] || cp -p latest.json.minisig.previous latest.json.minisig; }
 ```
 
 W katalogu zostają wytwory bieżącej i poprzedniej wersji (starsze usuwa się ręcznie do kosza); wycofanie wersji w rdzeniu: `min_supported`. Po cofnięciu sprawdź

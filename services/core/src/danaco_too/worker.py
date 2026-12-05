@@ -28,19 +28,19 @@ import asyncpg
 from .config import Config, load_config
 from .db import init_connections
 from .logs import configure_logging
-from .memory_review import handling_overview, schedule_review
+from .memory_review import overview_handler, schedule_review
 from .queue import JobQueue
 from .retention import run_retention
 
 log = logging.getLogger("danaco_too.worker")
 
-Handling = Callable[[asyncpg.Record], Awaitable[None]]
+Handler = Callable[[asyncpg.Record], Awaitable[None]]
 
 HEARTBEAT_S = 60.0  # odświeżanie dzierżawy zadania (locked_at); reclaim_stale odbiera zadania nieodświeżane przez 600 s
 
 
 class Worker:
-    def __init__(self, pool: asyncpg.Pool, handlers: dict[str, Handling], worker_id: str | None = None) -> None:
+    def __init__(self, pool: asyncpg.Pool, handlers: dict[str, Handler], worker_id: str | None = None) -> None:
         self.queue = JobQueue(pool)
         self.handlers = handlers
         self.worker_id = worker_id or f"{socket.gethostname()}:{os.getpid()}"
@@ -74,12 +74,12 @@ class Worker:
         task = await self.queue.claim(self.worker_id, list(self.handlers))
         if task is None:
             return False
-        handling = self.handlers[task["kind"]]
+        handler = self.handlers[task["kind"]]
         task_id, attempt = task["id"], task["attempts"]
         heartbeat = asyncio.create_task(self._heartbeat(task_id), name=f"heartbeat-{task_id}")
         try:
             try:
-                await handling(task)
+                await handler(task)
             except asyncio.CancelledError:
                 # zatrzymanie w trakcie zadania: zwolnij je do ponowienia (nie zostawiaj w `running` do reclaim_stale)
                 with contextlib.suppress(Exception):
@@ -128,11 +128,11 @@ class Worker:
                     await listener.remove_listener("too_jobs", wake)
 
 
-def handlers_default(pool: asyncpg.Pool, configuration: Config) -> dict[str, Handling]:
+def default_handlers(pool: asyncpg.Pool, configuration: Config) -> dict[str, Handler]:
     async def retention(task: asyncpg.Record) -> None:
         await run_retention(pool, configuration)
 
-    return {"retention.run": retention, "memory.review": handling_overview(pool, configuration)}
+    return {"retention.run": retention, "memory.review": overview_handler(pool, configuration)}
 
 
 async def _main() -> int:
@@ -145,7 +145,7 @@ async def _main() -> int:
     pool = await asyncpg.create_pool(min_size=1, max_size=4, init=init_connections, **args)
     try:
         await schedule_review(JobQueue(pool))  # przegląd pamięci co 90 dni: samoplanujące się zadanie
-        await Worker(pool, handlers_default(pool, configuration)).run_forever(pool)
+        await Worker(pool, default_handlers(pool, configuration)).run_forever(pool)
     finally:
         await pool.close()
     return 0

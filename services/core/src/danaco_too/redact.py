@@ -14,7 +14,7 @@ from typing import Any
 CONTENT_KEYS = frozenset(
     {
         "text", "content", "body", "message", "message_text", "payload", "transcript",
-        "audio", "summary", "task", "note", "warning", "prompt", "result",
+        "audio", "summary", "task", "note", "prompt", "result",
     }
 )  # fmt: skip
 SECRET_KEYS = frozenset(
@@ -24,7 +24,7 @@ SECRET_KEYS = frozenset(
 # Fragmenty nazwy klucza: wystarczy, że znormalizowana nazwa je zawiera (np. api_token, access_token, aws_secret_key,
 # db_password, x_auth_token, oauth_key) — redakcja woli zamaskować za dużo niż przepuścić sekret.
 SECRET_FRAGMENTS = (
-    "token", "secret", "secret", "key", "key", "pass", "password", "auth", "signature", "signature", "credential",
+    "token", "secret", "key", "pass", "auth", "signature", "credential",
 )
 SECRET_PATTERNS = (
     re.compile(r"sk-ant[-][A-Za-z0-9_\-]{8,}"),

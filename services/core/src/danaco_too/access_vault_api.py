@@ -60,7 +60,7 @@ async def add_access(request: Request, s: Services, device: Device) -> Result:
     data = parse(CredentialCreateIn, raw)
     description = await _vault(s).add(data.kind, data.name, data.secret, f"device:{device.id}")
     s.hub.publish("access.changed", "system", description)
-    return Result(description, 201, params={"credentialId": description["id"], "kind": description["kind"], "name": description["name"],
+    return Result(description, 201, params={"accessId": description["id"], "kind": description["kind"], "name": description["name"],
                                     "confirmMethod": method})  # fmt: skip
 
 
@@ -69,7 +69,7 @@ async def revoke_access(request: Request, s: Services, device: Device) -> Result
     description, was_changed = await _vault(s).revoke(request.path_params["id"])
     if was_changed:
         s.hub.publish("access.changed", "system", description)
-    return Result(description, params={"credentialId": description["id"], "kind": description["kind"], "name": description["name"], "changed": was_changed})
+    return Result(description, params={"accessId": description["id"], "kind": description["kind"], "name": description["name"], "changed": was_changed})
 
 
 @route("access.check")
@@ -77,7 +77,7 @@ async def check_access(request: Request, s: Services, device: Device) -> Result:
     result = await _checker(s).check(request.path_params["id"], f"device:{device.id}")
     description = await _vault(s).description(result["id"])
     s.hub.publish("access.changed", "system", description)
-    return Result(result, params={"credentialId": result["id"], "ok": result["ok"], "mode": result["mode"],
+    return Result(result, params={"accessId": result["id"], "ok": result["ok"], "mode": result["mode"],
                                 "reason": result.get("reason")})  # fmt: skip
 
 

@@ -9,7 +9,7 @@ w `reauth_timeout_s` zamyka gniazdo. Po uwierzytelnieniu: `stream.ready`, ewentu
 lastEventId albo E_RESUME_GAP + `system.snapshot`, potem zdarzenia na żywo, `system.heartbeat` co `heartbeat_s`.
 Polecenia klienta: koperta `chat.message` (ta sama ścieżka co POST /api/commands).
 
-SSE: nagłówki podpisu jak w REST; `Last-Event-ID` albo `?last_event_id=`; `?mode=read` kończy strumień po
+SSE: nagłówki podpisu jak w REST; `Last-Event-ID` albo `?last_event_id=`; `?mode=readout` kończy strumień po
 zaległych zdarzeniach (odpytywanie zamiast połączenia stałego — usługa tła MV3 bywa wstrzymywana).
 
 Odwołanie urządzenia zamyka jego strumienie natychmiast (powiadomienie `too_revoke`, revocations.py), a dodatkowo pętle
@@ -298,13 +298,13 @@ def _action_result(connection: _Connection, raw: dict[str, Any]) -> None:
     """Odbiera device.action.result i rozwiązuje oczekujące działanie w moście (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Wykonanie narzędzi”)."""
     device = connection.device
     assert device is not None
-    if connection.s.most is None:
+    if connection.s.bridge is None:
         raise ApiError("E_INTEGRATION_UNAVAILABLE", "Most działań urządzeń nie jest podłączony.")
     payload = raw.get("payload")
     if not isinstance(payload, dict) or not payload.get("actionId"):
         raise ApiError("E_BAD_REQUEST", "device.action.result wymaga payload z actionId.")
     # wynik przyjmujemy tylko od urządzenia, do którego działanie wysłano (brak podrobienia cudzego actionId)
-    connection.s.most.resolve(payload, device_id=device.id)
+    connection.s.bridge.resolve(payload, device_id=device.id)
 
 
 async def _time_loop(connection: _Connection) -> str:
@@ -354,7 +354,7 @@ async def sse_events(request: Request) -> Response:
             latest = int(raw)
         except ValueError as error:
             raise ApiError("E_BAD_REQUEST", "Last-Event-ID musi być liczbą całkowitą.") from error
-    only_overdue = request.query_params.get("mode") == "read"
+    only_overdue = request.query_params.get("mode") == "readout"
     await s.audit.record(f"device:{device.id}", "events.stream", "read", "ok",
                          params={"transport": "sse", "resume": latest is not None})  # fmt: skip
     # tryb odczytu kończy się po zaległych zdarzeniach, więc nie potrzebuje subskrypcji

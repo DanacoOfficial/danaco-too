@@ -11,11 +11,11 @@ import { STATE_LABELS } from '../lib/session';
 export function tooMessage(w: MessageUi): HTMLElement {
   const bubble = el(
     'div',
-    { class: `too-wiadomosc too-wiadomosc--${w.role}`, 'data-testid': 'message', 'data-role': w.role },
+    { class: `too-message too-message--${w.role}`, 'data-testid': 'message', 'data-role': w.role },
     el('div', { class: 'too-message__text' }, w.text || '…'),
     w.status === 'ongoing' ? el('span', { class: 'too-cursor', 'aria-hidden': 'true' }) : null,
     w.status === 'interrupted' ? el('div', { class: 'too-message__state' }, 'Odpowiedź przerwana') : null,
-    w.status === 'failed' ? el('div', { class: 'too-wiadomosc__stan too-wiadomosc__stan--blad' }, 'Odpowiedź nie powiodła się') : null,
+    w.status === 'failed' ? el('div', { class: 'too-message__state too-message__state--error' }, 'Odpowiedź nie powiodła się') : null,
   );
   return bubble;
 }
@@ -24,17 +24,17 @@ export function tooStatusBar(s: ConnectionState): HTMLElement {
   const className = s === 'connected' ? 'ok' : s === 'offline' || s === 'revoked' ? 'error' : 'warning';
   return el(
     'span',
-    { class: `too-plakietka too-plakietka--${className}`, 'data-testid': 'state-connections', role: 'status' },
+    { class: `too-badge too-badge--${className}`, 'data-testid': 'connection-state', role: 'status' },
     STATE_LABELS[s],
   );
 }
 
 export function tooDecisionCard(d: DecisionInfo, onOpen: (d: DecisionInfo) => void): HTMLElement {
-  const button = el('button', { class: 'too-przycisk too-przycisk--maly', type: 'button' }, 'Otwórz');
+  const button = el('button', { class: 'too-button too-button--small', type: 'button' }, 'Otwórz');
   button.addEventListener('click', () => onOpen(d));
   return el(
     'article',
-    { class: `too-karta too-karta--decyzja${d.irreversible ? ' too-karta--krytyczna' : ''}`, 'data-testid': 'card-decisions' },
+    { class: `too-card too-card--decision${d.irreversible ? ' too-card--critical' : ''}`, 'data-testid': 'decision-card' },
     el('div', { class: 'too-card__label' }, d.irreversible ? 'Decyzja nieodwracalna' : 'Decyzja'),
     el('h3', { class: 'too-card__title' }, d.title),
     el('p', { class: 'too-card__description' }, d.summary),

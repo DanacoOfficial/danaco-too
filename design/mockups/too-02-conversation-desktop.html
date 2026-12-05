@@ -13,39 +13,39 @@
 <link rel="stylesheet" href="too-kit.css">
 <script src="too-mockup.js"></script>
 <style>
-  .kom-okno { width: 1200px; height: 800px; }
-  .kom-cialo { flex: 1; display: flex; min-height: 0; }
-  .kom-rozmowa { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
-  .kom-rozmowa__glowa { display: flex; align-items: center; gap: 12px; padding: 18px 28px; border-bottom: 1px solid var(--too-linia); }
-  .kom-rozmowa__glowa h2 { font-size: 17px; }
-  .kom-rozmowa__glowa p { font-size: 12.5px; color: var(--too-tekst-3); }
-  .kom-watek { flex: 1; overflow: hidden; padding: 28px 28px 120px; max-width: 760px; width: 100%; margin: 0 auto; }
-  .kom-kompozytor { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(704px, calc(100% - 56px)); }
-  .kom-podpowiedzi { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-  .kom-panel { width: 300px; flex: none; border-left: 1px solid var(--too-linia); background: var(--too-powierzchnia-wglebiona); padding: 18px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
-  .kom-panel h3 { font-size: 13px; font-family: var(--too-font-ui); font-weight: 600; letter-spacing: 0; display: flex; align-items: center; gap: 8px; }
-  .kom-mini { padding: 14px; border-radius: var(--too-r-lg); background: var(--too-powierzchnia); border: 1px solid var(--too-linia); }
-  .kom-mini .too-lista__poz { padding: 8px 2px; }
-  .kom-mini .too-lista__poz:hover { background: transparent; }
-  .kom-agent-postep { display: grid; gap: 6px; margin-top: 4px; }
-  .kom-krawedz { width: 420px; height: 720px; }
-  .kom-krawedz .kom-watek { padding: 18px 16px 110px; }
-  .kom-krawedz .kom-kompozytor { width: calc(100% - 28px); bottom: 14px; }
-  .kom-stan-glowa { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--too-linia); }
-  .kom-zasobnik { width: 300px; padding: 8px; border-radius: var(--too-r-lg); }
-  .kom-zasobnik__glowa { display: flex; align-items: center; gap: 10px; padding: 10px 10px 12px; border-bottom: 1px solid var(--too-linia); margin-bottom: 6px; }
-  .kom-zasobnik__poz { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: var(--too-r-md); font-size: 13.5px; color: var(--too-tekst); cursor: pointer; transition: background-color var(--too-t-krotki); }
-  .kom-zasobnik__poz:hover { background: var(--too-powierzchnia-2); }
-  .kom-zasobnik__poz .too-kbd { margin-left: auto; }
-  .kom-zasobnik__poz--blad { color: var(--too-blad); }
-  .kom-pulpit { padding: 28px; border-radius: var(--too-r-xl); background: linear-gradient(135deg, #20163F, #0B2433 60%, #0D0F17); position: relative; min-height: 360px; display: flex; align-items: flex-end; justify-content: flex-end; }
-  .kom-pasek-zadan { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; border-radius: 0 0 var(--too-r-xl) var(--too-r-xl); background: rgba(13,15,23,.72); backdrop-filter: blur(20px); display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 0 16px; color: #C8CCD6; font-size: 12px; }
-  .kom-pasek-zadan img { width: 20px; height: 20px; }
-  .kom-pulpit .kom-zasobnik { margin-bottom: 52px; }
+  .conv-window { width: 1200px; height: 800px; }
+  .conv-body { flex: 1; display: flex; min-height: 0; }
+  .conv-conversation { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
+  .conv-conversation__head { display: flex; align-items: center; gap: 12px; padding: 18px 28px; border-bottom: 1px solid var(--too-line); }
+  .conv-conversation__head h2 { font-size: 17px; }
+  .conv-conversation__head p { font-size: 12.5px; color: var(--too-text-3); }
+  .conv-thread { flex: 1; overflow: hidden; padding: 28px 28px 120px; max-width: 760px; width: 100%; margin: 0 auto; }
+  .conv-composer { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(704px, calc(100% - 56px)); }
+  .conv-hints { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .conv-panel { width: 300px; flex: none; border-left: 1px solid var(--too-line); background: var(--too-surface-inset); padding: 18px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
+  .conv-panel h3 { font-size: 13px; font-family: var(--too-font-ui); font-weight: 600; letter-spacing: 0; display: flex; align-items: center; gap: 8px; }
+  .conv-mini { padding: 14px; border-radius: var(--too-r-lg); background: var(--too-surface); border: 1px solid var(--too-line); }
+  .conv-mini .too-list__item { padding: 8px 2px; }
+  .conv-mini .too-list__item:hover { background: transparent; }
+  .conv-agent-progress { display: grid; gap: 6px; margin-top: 4px; }
+  .conv-edge { width: 420px; height: 720px; }
+  .conv-edge .conv-thread { padding: 18px 16px 110px; }
+  .conv-edge .conv-composer { width: calc(100% - 28px); bottom: 14px; }
+  .conv-stan-glowa { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--too-line); }
+  .conv-tray { width: 300px; padding: 8px; border-radius: var(--too-r-lg); }
+  .conv-tray__head { display: flex; align-items: center; gap: 10px; padding: 10px 10px 12px; border-bottom: 1px solid var(--too-line); margin-bottom: 6px; }
+  .conv-tray__item { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: var(--too-r-md); font-size: 13.5px; color: var(--too-text); cursor: pointer; transition: background-color var(--too-t-short); }
+  .conv-tray__item:hover { background: var(--too-surface-2); }
+  .conv-tray__item .too-kbd { margin-left: auto; }
+  .conv-tray__item--error { color: var(--too-error); }
+  .conv-pulpit { padding: 28px; border-radius: var(--too-r-xl); background: linear-gradient(135deg, #20163F, #0B2433 60%, #0D0F17); position: relative; min-height: 360px; display: flex; align-items: flex-end; justify-content: flex-end; }
+  .conv-bar-tasks { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; border-radius: 0 0 var(--too-r-xl) var(--too-r-xl); background: rgba(13,15,23,.72); backdrop-filter: blur(20px); display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 0 16px; color: #C8CCD6; font-size: 12px; }
+  .conv-bar-tasks img { width: 20px; height: 20px; }
+  .conv-pulpit .conv-tray { margin-bottom: 52px; }
 </style>
 </head>
 <body>
-<header data-too-pasek></header>
+<header data-too-bar></header>
 <section class="too-mockup-header">
   <p class="too-eyebrow">02 · Windows (Tauri) · moduł rozmowy</p>
   <h1>Rozmowa na <span class="too-aurora-text">komputerze</span></h1>
@@ -55,9 +55,9 @@
 <main class="too-mockup-content">
   <div class="too-scene">
     <div>
-      <div class="too-window kom-window">
-        <div class="too-window__bar"><img src="logo/too-symbol.svg" width="20" height="20" alt="">Danaco Too<span class="too-badge too-badge--ok" style="margin-left:8px">Połączono</span><div class="too-window__controls"><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-minus"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-warstwy"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-zamknij"/></svg></span></div></div>
-        <div class="kom-body">
+      <div class="too-window conv-window">
+        <div class="too-window__bar"><img src="logo/too-symbol.svg" width="20" height="20" alt="">Danaco Too<span class="too-badge too-badge--ok" style="margin-left:8px">Połączono</span><div class="too-window__controls"><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-minus"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-layers"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-close"/></svg></span></div></div>
+        <div class="conv-body">
           <nav class="too-side" aria-label="Moduły">
             <a class="too-side__item" href="#" aria-current="page"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-conversation"/></svg>Rozmowa</a>
             <a class="too-side__item" href="too-05-context.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-context"/></svg>Kontekst</a>
@@ -71,36 +71,36 @@
             <a class="too-side__item" href="#">Termin w sądzie</a>
             <div style="margin-top:auto"><a class="too-side__item" href="too-11-settings.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-settings"/></svg>Ustawienia</a></div>
           </nav>
-          <section class="kom-conversation" aria-label="Rozmowa">
-            <div class="kom-conversation__head"><div><h2>Koszty agentów</h2><p>Dzisiaj · 14 wiadomości · kontynuowane z telefonu</p></div><div style="margin-left:auto;display:flex;gap:6px"><button class="too-btn too-btn--quiet too-btn--icon too-btn--small" type="button" aria-label="Szukaj"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-search"/></svg></button><button class="too-btn too-btn--quiet too-btn--icon too-btn--small" type="button" aria-label="Przypnij"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-pin"/></svg></button></div></div>
-            <div class="kom-thread too-thread">
+          <section class="conv-conversation" aria-label="Rozmowa">
+            <div class="conv-conversation__head"><div><h2>Koszty agentów</h2><p>Dzisiaj · 14 wiadomości · kontynuowane z telefonu</p></div><div style="margin-left:auto;display:flex;gap:6px"><button class="too-btn too-btn--quiet too-btn--icon too-btn--small" type="button" aria-label="Szukaj"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-search"/></svg></button><button class="too-btn too-btn--quiet too-btn--icon too-btn--small" type="button" aria-label="Przypnij"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-pin"/></svg></button></div></div>
+            <div class="conv-thread too-thread">
               <div class="too-message too-message--user"><div class="too-message__bubble">Pokaż koszty agentów z dzisiaj<div class="too-message__meta">10:12</div></div></div>
               <div class="too-message too-message--assistant" style="animation-delay:120ms"><span class="too-avatar"><img src="logo/too-symbol.svg" alt=""></span><div class="too-message__bubble">Dzisiaj uruchomiono <b>4 agentów</b>. Łączny koszt <b class="too-num">12,40 zł</b> z budżetu 40 zł. Najdroższy: „budowa-android” — <b class="too-num">6,90 zł</b>, 62 % zadania.
-                <div class="too-progress" style="--too-postep:31%;margin-top:12px"><span></span></div>
+                <div class="too-progress" style="--too-progress:31%;margin-top:12px"><span></span></div>
                 <div class="too-message__meta"><span class="too-source"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-wallet"/></svg>Koszty · sesje</span><span>10:12</span></div></div></div>
               <div class="too-message too-message--user" style="animation-delay:240ms"><div class="too-message__bubble">Wstrzymaj go, gdy dojdzie do 8 zł<div class="too-message__meta">10:13</div></div></div>
               <div class="too-message too-message--assistant" style="animation-delay:360ms"><span class="too-avatar"><img src="logo/too-symbol.svg" alt=""></span><div class="too-message__bubble"><span class="too-cursor">Ustawiam próg: agent „budowa-android” zostanie wstrzymany przy <b class="too-num">8,00 zł</b>. Dostaniesz powiadomienie i kartę decyzji</span></div></div>
             </div>
-            <div class="kom-composer">
-              <div class="kom-hints"><button class="too-chip" type="button">Pokaż wszystkich agentów</button><button class="too-chip" type="button">Ustaw limit dzienny</button><button class="too-chip" type="button">Raport tygodnia</button></div>
+            <div class="conv-composer">
+              <div class="conv-hints"><button class="too-chip" type="button">Pokaż wszystkich agentów</button><button class="too-chip" type="button">Ustaw limit dzienny</button><button class="too-chip" type="button">Raport tygodnia</button></div>
               <div class="too-composer">
                 <svg class="too-i" aria-hidden="true" style="color:var(--too-text-3)"><use href="too-icons.svg#i-plus"/></svg>
                 <input aria-label="Wiadomość do Too" placeholder="Napisz albo powiedz, co zrobić…">
                 <div class="too-wave too-wave--quiet" id="wave-window" style="height:22px;width:56px" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-                <button class="too-microphone" type="button" aria-label="Mów do Too" data-too-mikrofon="#wave-window"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-microphone"/></svg></button>
+                <button class="too-microphone" type="button" aria-label="Mów do Too" data-too-microphone="#wave-window"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-microphone"/></svg></button>
               </div>
             </div>
           </section>
-          <aside class="kom-panel" aria-label="Teraz">
+          <aside class="conv-panel" aria-label="Teraz">
             <h3><svg class="too-i too-i--s" aria-hidden="true" style="color:var(--too-too)"><use href="too-icons.svg#i-too"/></svg>Teraz</h3>
-            <div class="kom-mini too-sequence">
+            <div class="conv-mini too-sequence">
               <div class="too-eyebrow">Agenci</div>
               <div class="too-list">
-                <div class="too-list__item"><span class="too-icon-background too-icon-background--too" style="width:30px;height:30px"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-agent"/></svg></span><div style="flex:1"><div class="too-list__title">budowa-android</div><div class="kom-agent-progress"><div class="too-progress" style="--too-progress:62%"><span></span></div><span class="too-list__description too-num">6,90 / 8,00 zł</span></div></div></div>
+                <div class="too-list__item"><span class="too-icon-background too-icon-background--too" style="width:30px;height:30px"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-agent"/></svg></span><div style="flex:1"><div class="too-list__title">budowa-android</div><div class="conv-agent-progress"><div class="too-progress" style="--too-progress:62%"><span></span></div><span class="too-list__description too-num">6,90 / 8,00 zł</span></div></div></div>
                 <div class="too-list__item"><span class="too-icon-background" style="width:30px;height:30px"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-agent"/></svg></span><div><div class="too-list__title">diagnostic</div><div class="too-list__description">czeka na zatwierdzenie</div></div><div class="too-list__end"><span class="too-badge too-badge--decision">Czeka</span></div></div>
               </div>
             </div>
-            <div class="kom-mini">
+            <div class="conv-mini">
               <div class="too-eyebrow" style="margin-bottom:6px">Serwery</div>
               <div class="too-list">
                 <div class="too-list__item"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-server"/></svg><span class="too-list__title">danaco-kvm-gra2</span><div class="too-list__end"><span class="too-badge too-badge--ok">OK</span></div></div>
@@ -119,19 +119,19 @@
     </div>
 
     <div>
-      <div class="too-window kom-edge">
-        <div class="too-window__bar"><img src="logo/too-symbol.svg" width="20" height="20" alt="">Danaco Too<div class="too-window__controls"><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-minus"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-zamknij"/></svg></span></div></div>
-        <section class="kom-conversation" aria-label="Rozmowa przy krawędzi">
-          <div class="kom-thread too-thread">
+      <div class="too-window conv-edge">
+        <div class="too-window__bar"><img src="logo/too-symbol.svg" width="20" height="20" alt="">Danaco Too<div class="too-window__controls"><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-minus"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-close"/></svg></span></div></div>
+        <section class="conv-conversation" aria-label="Rozmowa przy krawędzi">
+          <div class="conv-thread too-thread">
             <div class="too-message too-message--user"><div class="too-message__bubble">Kto napisał do mnie rano?</div></div>
-            <div class="too-message too-message--assistant"><span class="too-avatar"><img src="logo/too-symbol.svg" alt=""></span><div class="too-message__bubble">Dwie wiadomości: e-mail z <b>Kancelarii Orzeł i Wspólnicy</b> (termin odpowiedzi do piątku) oraz SMS od zespołu serwisu.<div class="too-message__meta"><span class="too-source"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-wiadomosc"/></svg>Poczta</span><span class="too-source">SMS</span></div></div></div>
-            <div class="too-card" style="padding:16px;border-radius:var(--too-r-xl);animation:too-pojawienie var(--too-t-umiarkowany) var(--too-ease-sprezyna) both .3s">
+            <div class="too-message too-message--assistant"><span class="too-avatar"><img src="logo/too-symbol.svg" alt=""></span><div class="too-message__bubble">Dwie wiadomości: e-mail z <b>Kancelarii Orzeł i Wspólnicy</b> (termin odpowiedzi do piątku) oraz SMS od zespołu serwisu.<div class="too-message__meta"><span class="too-source"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-message"/></svg>Poczta</span><span class="too-source">SMS</span></div></div></div>
+            <div class="too-card" style="padding:16px;border-radius:var(--too-r-xl);animation:too-appearance var(--too-t-moderate) var(--too-ease-spring) both .3s">
               <div class="too-eyebrow">Projekt odpowiedzi</div>
               <p style="margin:8px 0 14px;font-size:14px">„Dziękuję, odpowiem do czwartku.”</p>
-              <div style="display:flex;gap:8px"><button class="too-btn too-btn--main too-btn--small" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-send"/></svg>Wyślij</button><button class="too-btn too-btn--wtorny too-btn--small" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-edit"/></svg>Edytuj</button></div>
+              <div style="display:flex;gap:8px"><button class="too-btn too-btn--main too-btn--small" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-send"/></svg>Wyślij</button><button class="too-btn too-btn--secondary too-btn--small" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-edit"/></svg>Edytuj</button></div>
             </div>
           </div>
-          <div class="kom-composer">
+          <div class="conv-composer">
             <div class="too-composer">
               <input aria-label="Wiadomość do Too" placeholder="Zapytaj Too…">
               <button class="too-microphone too-microphone--active" type="button" aria-label="Słucham — zatrzymaj"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-microphone"/></svg></button>
@@ -143,10 +143,10 @@
     </div>
 
     <div>
-      <div class="too-window kom-edge" style="height:520px">
+      <div class="too-window conv-edge" style="height:520px">
         <div class="too-window__bar"><img src="logo/too-symbol.svg" width="20" height="20" alt="">Danaco Too<span class="too-badge too-badge--error" style="margin-left:8px">Offline</span></div>
         <div style="padding:16px;display:grid;gap:16px">
-          <div class="too-message too-message--error" role="alert"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-cloud-off"/></svg><div><div class="too-message__title">Brak połączenia z rdzeniem</div><div class="too-message__description">Zapis lokalny. Wiadomości zostaną wysłane po powrocie sieci.</div><button class="too-btn too-btn--wtorny too-btn--small" type="button" style="margin-top:10px">Spróbuj ponownie</button></div></div>
+          <div class="too-message too-message--error" role="alert"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-cloud-off"/></svg><div><div class="too-message__title">Brak połączenia z rdzeniem</div><div class="too-message__description">Zapis lokalny. Wiadomości zostaną wysłane po powrocie sieci.</div><button class="too-btn too-btn--secondary too-btn--small" type="button" style="margin-top:10px">Spróbuj ponownie</button></div></div>
           <div class="too-message too-message--user"><div class="too-message__bubble" style="opacity:.75">Przypomnij o rozprawie jutro o 9:00<div class="too-message__meta"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-log"/></svg>W kolejce</div></div></div>
           <div class="too-card" style="padding:16px;display:grid;gap:10px" aria-busy="true" aria-label="Ładowanie"><div class="too-skeleton" style="width:40%"></div><div class="too-skeleton" style="width:92%"></div><div class="too-skeleton" style="width:76%"></div></div>
         </div>
@@ -155,15 +155,15 @@
     </div>
 
     <div>
-      <div class="kom-pulpit">
-        <div class="kom-tray too-glass" role="menu" aria-label="Menu zasobnika Danaco Too" style="animation:too-wjazd var(--too-t-umiarkowany) var(--too-ease-sprezyna) both">
-          <div class="kom-tray__head"><img src="logo/too-symbol.svg" width="32" height="32" alt=""><div><div style="font-weight:600;font-size:14px">Danaco Too</div><div style="font-size:12px;color:var(--too-tekst-3)">Słucha · 2 agentów pracuje</div></div><span class="too-badge too-badge--too" style="margin-left:auto">Aktywny</span></div>
-          <div class="kom-tray__item" role="menuitem"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-layers"/></svg>Otwórz okno<span class="too-kbd">Ctrl Spacja</span></div>
-          <div class="kom-tray__item" role="menuitem"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-microphone-off"/></svg>Wstrzymaj słuchanie</div>
-          <div class="kom-tray__item" role="menuitem"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-settings"/></svg>Ustawienia</div>
-          <div class="kom-tray__item kom-tray__item--error" role="menuitem" style="border-top:1px solid var(--too-linia);margin-top:6px;border-radius:0 0 var(--too-r-md) var(--too-r-md)"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-power"/></svg>Wyłącz awaryjnie</div>
+      <div class="conv-pulpit">
+        <div class="conv-tray too-glass" role="menu" aria-label="Menu zasobnika Danaco Too" style="animation:too-slide-in var(--too-t-moderate) var(--too-ease-spring) both">
+          <div class="conv-tray__head"><img src="logo/too-symbol.svg" width="32" height="32" alt=""><div><div style="font-weight:600;font-size:14px">Danaco Too</div><div style="font-size:12px;color:var(--too-text-3)">Słucha · 2 agentów pracuje</div></div><span class="too-badge too-badge--too" style="margin-left:auto">Aktywny</span></div>
+          <div class="conv-tray__item" role="menuitem"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-layers"/></svg>Otwórz okno<span class="too-kbd">Ctrl Spacja</span></div>
+          <div class="conv-tray__item" role="menuitem"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-microphone-off"/></svg>Wstrzymaj słuchanie</div>
+          <div class="conv-tray__item" role="menuitem"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-settings"/></svg>Ustawienia</div>
+          <div class="conv-tray__item conv-tray__item--error" role="menuitem" style="border-top:1px solid var(--too-line);margin-top:6px;border-radius:0 0 var(--too-r-md) var(--too-r-md)"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-power"/></svg>Wyłącz awaryjnie</div>
         </div>
-        <div class="kom-bar-tasks"><span>PL</span><img src="logo/too-symbol.svg" alt="Danaco Too w zasobniku"><span class="too-num">10:14</span></div>
+        <div class="conv-bar-tasks"><span>PL</span><img src="logo/too-symbol.svg" alt="Danaco Too w zasobniku"><span class="too-num">10:14</span></div>
       </div>
       <p class="too-scene__description"><b>D · Menu zasobnika</b>Szklane menu nad paskiem zadań: wstrzymanie słuchania i wyłącznik awaryjny.</p>
     </div>

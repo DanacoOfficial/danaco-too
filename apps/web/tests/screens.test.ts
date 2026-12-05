@@ -20,13 +20,13 @@ import { initials } from '../src/ui/html.ts';
 test('formularz dostępu: poczta składa secret {password, user?} i wymaga hasła', () => {
   assert.deepEqual(buildBody('mail_app_password', { name: 'dnaharnowicz', password: 'x', user: ' ' }).body, { kind: 'mail_app_password', name: 'dnaharnowicz', secret: { password: 'x' } });
   assert.deepEqual(buildBody('mail_app_password', { name: 'dnaharnowicz', password: '' }).missing, ['hasło']);
-  assert.equal(buildBody('mail_app_password', { name: 'a', password: 'x', user: 'account' }).body?.secret['user'], 'account');
+  assert.equal(buildBody('mail_app_password', { name: 'a', password: 'x', user: 'konto' }).body?.secret['user'], 'konto');
 });
 
 test('formularz dostępu: komputer — port domyślny 22, dokładnie jedno z klucz/hasło', () => {
-  const key = buildBody('computer_tunnel', { name: 'office', password: '', host: '10.0.0.5', user: 'admin', port: '', authentication: 'key', privateKey: 'KLUCZ' });
-  assert.deepEqual(key.body?.secret, { host: '10.0.0.5', user: 'admin', port: 22, privateKey: 'KEY' });
-  const password = buildBody('computer_tunnel', { name: 'office', password: 'h', host: '10.0.0.5', user: 'admin', port: '2222', authentication: 'password' });
+  const key = buildBody('computer_tunnel', { name: 'biuro', password: '', host: '10.0.0.5', user: 'admin', port: '', authentication: 'key', privateKey: 'KLUCZ' });
+  assert.deepEqual(key.body?.secret, { host: '10.0.0.5', user: 'admin', port: 22, privateKey: 'KLUCZ' });
+  const password = buildBody('computer_tunnel', { name: 'biuro', password: 'h', host: '10.0.0.5', user: 'admin', port: '2222', authentication: 'password' });
   assert.deepEqual(password.body?.secret, { host: '10.0.0.5', user: 'admin', port: 2222, password: 'h' });
   assert.deepEqual(buildBody('computer_tunnel', { name: '', password: '', host: '', user: '', authentication: 'key', privateKey: '' }).missing, ['nazwa', 'adres', 'użytkownik', 'klucz']);
   assert.ok(buildBody('computer_tunnel', { name: 'x', password: '', host: 'h', user: 'u', port: '70000', authentication: 'key', privateKey: 'k' }).missing.includes('port'));
@@ -34,7 +34,7 @@ test('formularz dostępu: komputer — port domyślny 22, dokładnie jedno z klu
 
 test('formularz dostępu: serwer sudo ma server = nazwa i opcjonalny alias SSH; sesja — samo hasło', () => {
   assert.deepEqual(buildBody('server_sudo', { name: 'danaco-nexus', password: 'p', alias: 'nexus' }).body?.secret, { password: 'p', server: 'danaco-nexus', sshTarget: 'nexus' });
-  assert.deepEqual(buildBody('session_password', { name: 'session-1', password: 'p' }).body, { kind: 'session_password', name: 'session-1', secret: { password: 'p' } });
+  assert.deepEqual(buildBody('session_password', { name: 'sesja-1', password: 'p' }).body, { kind: 'session_password', name: 'sesja-1', secret: { password: 'p' } });
 });
 
 test('komunikaty sprawdzenia dostępu zgodne z tabelą docs/architecture/access-vault.md', () => {
@@ -55,8 +55,8 @@ test('komunikaty sprawdzenia dostępu zgodne z tabelą docs/architecture/access-
 test('jawny zakres dostępu bez sekretów', () => {
   const base = { id: '1', state: 'active', createdAt: 't' } as const;
   assert.equal(scopeDescription({ ...base, kind: 'mail_app_password', name: 'dnaharnowicz', scope: { mailbox: 'dnaharnowicz' } }), 'dnaharnowicz');
-  assert.equal(scopeDescription({ ...base, kind: 'computer_tunnel', name: 'office', scope: { host: 'h', user: 'admin', port: 22, auth: 'key' } }), 'admin@h · klucz SSH');
-  assert.equal(scopeDescription({ ...base, kind: 'computer_tunnel', name: 'office', scope: { host: 'h', user: 'a', port: 2222, auth: 'password' } }), 'a@h:2222 · hasło');
+  assert.equal(scopeDescription({ ...base, kind: 'computer_tunnel', name: 'biuro', scope: { host: 'h', user: 'admin', port: 22, auth: 'key' } }), 'admin@h · klucz SSH');
+  assert.equal(scopeDescription({ ...base, kind: 'computer_tunnel', name: 'biuro', scope: { host: 'h', user: 'a', port: 2222, auth: 'password' } }), 'a@h:2222 · hasło');
   assert.equal(scopeDescription({ ...base, kind: 'server_sudo', name: 'danaco-nexus', scope: { server: 'danaco-nexus', sshTarget: 'nexus' } }), 'danaco-nexus · nexus');
 });
 
@@ -69,12 +69,12 @@ const ENTRIES: AuditEntry[] = [
 test('dziennik: filtry „Do cofnięcia” i „Błędy”, nazwy czynności i eksport CSV', () => {
   assert.deepEqual(filterItems(ENTRIES, 'undo').map((w) => w.id), [3]);
   assert.deepEqual(filterItems(ENTRIES, 'errors').map((w) => w.id), [2]);
-  assert.equal(filterItems(ENTRIES, 'wszystko').length, 3);
+  assert.equal(filterItems(ENTRIES, 'all').length, 3);
   assert.equal(isError(ENTRIES[1]!), true);
   assert.equal(activityDescription('memory.delete').description, 'Usunięcie wpisu pamięci');
   assert.equal(activityDescription('x.nieznana').description, 'x.nieznana');
   const csv = logCsv(ENTRIES).split('\n');
-  assert.equal(csv[0], 'id,czas,aktor,czynnosc,poziom,wynik');
+  assert.equal(csv[0], 'id,time,actor,action,level,result');
   assert.equal(csv[2], '"2","2026-10-14T09:12:00Z","device:a","chat.message","change","error:E_FORBIDDEN"');
 });
 
@@ -93,7 +93,7 @@ test('pamięć: filtr rodzaju, nazwy rodzajów, skrócony tytuł wpisu', () => {
   const w = (kind: MemoryItem['kind'], text: string): MemoryItem => ({ id: text, kind, text, source: 's', confidence: 1, createdAt: 't' });
   const list = [w('short_term', 'a'), w('long_term', 'b'), w('process', 'c')];
   assert.deepEqual(filterEntries(list, 'long_term').map((x) => x.id), ['b']);
-  assert.equal(filterEntries(list, 'wszystko').length, 3);
+  assert.equal(filterEntries(list, 'all').length, 3);
   assert.equal(kindName('short_term'), 'Krótkotrwała');
   assert.equal(kindName('process'), 'Procedury');
   assert.equal(entryTitle('Pierwszy wiersz\ndrugi'), 'Pierwszy wiersz');
@@ -116,9 +116,9 @@ test('kontekst: terminy, nieprzeczytane i jedno zdanie podsumowania', () => {
 
 test('wiadomości: poziom autonomii kategorii (z blokadą) i wykrycie polecenia w treści', () => {
   const autonomy: AutonomyList = { defaultLevel: 1, items: [
-    { category: 'work', level: 2, lockedMaxLevel: 2, description: '' }, { category: 'finanse', level: 2, lockedMaxLevel: 0, description: '' }] };
+    { category: 'work', level: 2, lockedMaxLevel: 2, description: '' }, { category: 'finance', level: 2, lockedMaxLevel: 0, description: '' }] };
   assert.equal(categoryLevel(autonomy, 'work'), 2);
-  assert.equal(categoryLevel(autonomy, 'finanse'), 0);
+  assert.equal(categoryLevel(autonomy, 'finance'), 0);
   assert.equal(categoryLevel(autonomy, 'other'), 1);
   assert.equal(categoryLevel(null, 'x'), 1);
   const m = (reasons: string[]): MailMessageInfo => ({ id: 1, account: 'a', sender: 's', subject: 't', receivedAt: 't', unread: true, label: 'noise', category: 'c', confidence: 1, reasons });
@@ -130,7 +130,7 @@ test('trasy hash i inicjały', () => {
   assert.deepEqual(splitHash('#/settings/accesses'), { appScreen: 'settings', subpath: 'accesses' });
   assert.deepEqual(splitHash('#/memory'), { appScreen: 'memory', subpath: '' });
   assert.deepEqual(splitHash('#/unknown'), { appScreen: 'conversation', subpath: '' });
-  assert.deepEqual(splitHash(''), { appScreen: 'rozmowa', subpath: '' });
+  assert.deepEqual(splitHash(''), { appScreen: 'conversation', subpath: '' });
   assert.equal(groupFromSubpath('accesses'), 'accesses');
   assert.equal(groupFromSubpath('anything'), 'appearance');
   assert.equal(initials('Kancelaria Orzeł i Wspólnicy'), 'KO');
@@ -197,7 +197,7 @@ class Node implements BubbleNode {
     (next as Node).parentNode = this.parentNode;
   }
   querySelector(selector: string): { textContent: string | null } | null {
-    return selector === '.app-text-answers' && this.html.includes('app-text-answers') ? this.text : null;
+    return selector === '.app-answer-text' && this.html.includes('app-answer-text') ? this.text : null;
   }
 }
 class Stub implements ThreadContainer {
@@ -207,7 +207,7 @@ class Stub implements ThreadContainer {
   replaceChildren(...w: BubbleNode[]): void { this.children = []; this.append(...w); }
   setAttribute(n: string, v: string): void { this.attributes[n] = v; }
 }
-const create = (html: string): BubbleNode => new Node(html, { textContent: html.match(/app-tekst-odpowiedzi[^>]*>([^<]*)</)?.[1] ?? null });
+const create = (html: string): BubbleNode => new Node(html, { textContent: html.match(/app-answer-text[^>]*>([^<]*)</)?.[1] ?? null });
 const reply = (text: string, state: Bubble['state']): Bubble => ({ id: 'answer-1-0', role: 'assistant', text, state, time: '10:00' });
 const question: Bubble = { id: 'u1', role: 'user', text: 'Cześć', state: 'sent', time: '10:00' };
 

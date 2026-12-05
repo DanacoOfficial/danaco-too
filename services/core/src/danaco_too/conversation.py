@@ -30,7 +30,7 @@ from .tools import ToolExecutor
 
 log = logging.getLogger("danaco_too.conversation")
 
-LIMIT_MESSAGES = 20_000  # prompt = tekst użytkownika; instrukcje systemowe zawiera miejsce modelu
+MESSAGES_LIMIT = 20_000  # prompt = tekst użytkownika; instrukcje systemowe zawiera miejsce modelu
 MAX_TOOL_CALLS = 8  # limit iteracji pętli wywołań narzędzi w jednej turze właściciela
 
 
@@ -107,8 +107,8 @@ class ConversationService:
         """Zapisuje wiadomość użytkownika (idempotentnie po client_id) i uruchamia turę modelu w tle."""
         conversation = await self.get(conversation_id)
         content = text.strip()
-        if not content or len(content) > LIMIT_MESSAGES:
-            raise ApiError("E_BAD_REQUEST", f"Wiadomość musi mieć od 1 do {LIMIT_MESSAGES} znaków.")
+        if not content or len(content) > MESSAGES_LIMIT:
+            raise ApiError("E_BAD_REQUEST", f"Wiadomość musi mieć od 1 do {MESSAGES_LIMIT} znaków.")
         require_gate(self.gate)  # bez dostępu do modelu wiadomość nie jest przyjmowana (brak cichej utraty)
         conversation_id = conversation["id"]
         try:
@@ -296,19 +296,19 @@ class ConversationService:
 
         text = "".join(fragments)
         status = {"complete": "complete", "interrupted": "interrupted"}.get(reason, "failed")
-        id_messages = None
+        message_id = None
         if text or error_code is None:
             line = await self.pool.fetchrow(
                 "INSERT INTO messages (conversation_id, role, content, status) VALUES ($1,'assistant',$2,$3)"
                 " RETURNING id",
                 uuid.UUID(conversation_id), text, status,
             )  # fmt: skip
-            id_messages = line["id"]
+            message_id = line["id"]
         if result:
             await self.pool.execute(
                 "INSERT INTO model_usage (conversation_id, message_id, model_label, input_tokens, output_tokens,"
                 " cache_read_tokens, cache_write_tokens, cost_usd) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
-                uuid.UUID(conversation_id), id_messages, self.configuration.model_label,
+                uuid.UUID(conversation_id), message_id, self.configuration.model_label,
                 result.get("input_tokens", 0), result.get("output_tokens", 0), result.get("cache_read_tokens", 0),
                 result.get("cache_write_tokens", 0), result.get("cost_usd", 0.0),
             )  # fmt: skip

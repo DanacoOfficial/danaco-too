@@ -13,28 +13,28 @@
 <link rel="stylesheet" href="too-kit.css">
 <script src="too-mockup.js"></script>
 <style>
-  .dz-poz__tytul { font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px; justify-content: space-between; }
-  .dz-poz__opis { font-size: 12px; color: var(--too-tekst-3); margin-top: 2px; }
-  .dz-akcja { font-size: 12px; font-weight: 600; color: var(--too-akcent); background: none; border: 0; padding: 4px 8px; border-radius: var(--too-r-sm); cursor: pointer; white-space: nowrap; }
-  .dz-akcja:hover { background: var(--too-akcent-tlo); }
-  .dz-akcja--stop { color: var(--too-blad); }
-  .dz-akcja--brak { color: var(--too-tekst-3); font-weight: 400; cursor: default; }
-  .dz-akcja--brak:hover { background: none; }
-  .dz-szczegoly { display: grid; grid-template-columns: 90px 1fr; gap: 8px 12px; font-size: 13.5px; }
-  .dz-szczegoly span { color: var(--too-tekst-3); font-size: 12.5px; }
-  .dz-cofniecie { padding: 14px; border-radius: var(--too-r-lg); background: var(--too-akcent-tlo); display: grid; gap: 10px; }
-  .dz-okno { width: 1100px; height: 640px; }
-  .dz-tabela { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-  .dz-tabela th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--too-tekst-3); padding: 10px 12px; border-bottom: 1px solid var(--too-linia); }
-  .dz-tabela td { padding: 11px 12px; border-bottom: 1px solid var(--too-linia); }
-  .dz-tabela tr { transition: background-color var(--too-t-krotki); }
-  .dz-tabela tbody tr:hover { background: var(--too-powierzchnia-2); }
-  .dz-tabela tr.dz-nowy { animation: dz-blysk 2.4s var(--too-ease-standard) both; }
-  @keyframes dz-blysk { 0% { background: var(--too-too-tlo); } 100% { background: transparent; } }
+  .log-item__title { font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+  .log-item__description { font-size: 12px; color: var(--too-text-3); margin-top: 2px; }
+  .log-action { font-size: 12px; font-weight: 600; color: var(--too-accent); background: none; border: 0; padding: 4px 8px; border-radius: var(--too-r-sm); cursor: pointer; white-space: nowrap; }
+  .log-action:hover { background: var(--too-accent-background); }
+  .log-action--stop { color: var(--too-error); }
+  .log-action--none { color: var(--too-text-3); font-weight: 400; cursor: default; }
+  .log-action--none:hover { background: none; }
+  .log-details { display: grid; grid-template-columns: 90px 1fr; gap: 8px 12px; font-size: 13.5px; }
+  .log-details span { color: var(--too-text-3); font-size: 12.5px; }
+  .log-undo { padding: 14px; border-radius: var(--too-r-lg); background: var(--too-accent-background); display: grid; gap: 10px; }
+  .log-window { width: 1100px; height: 640px; }
+  .log-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .log-table th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--too-text-3); padding: 10px 12px; border-bottom: 1px solid var(--too-line); }
+  .log-table td { padding: 11px 12px; border-bottom: 1px solid var(--too-line); }
+  .log-table tr { transition: background-color var(--too-t-short); }
+  .log-table tbody tr:hover { background: var(--too-surface-2); }
+  .log-table tr.log-new { animation: log-flash 2.4s var(--too-ease-standard) both; }
+  @keyframes log-flash { 0% { background: var(--too-too-background); } 100% { background: transparent; } }
 </style>
 </head>
 <body>
-<header data-too-pasek></header>
+<header data-too-bar></header>
 <section class="too-mockup-header">
   <p class="too-eyebrow">12 · dziennik działań</p>
   <h1>Dziennik — <span class="too-aurora-text">każda czynność jawna</span></h1>
@@ -68,9 +68,9 @@
         <div class="too-screen-content">
           <div class="too-card" style="padding:16px;display:grid;gap:12px"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="font-size:17px">Wysłano odpowiedź</h3><span class="too-badge too-badge--ok">Wykonano</span></div>
             <div class="log-details"><span>Czas</span><b class="too-num" style="font-weight:500">14.10, 09:41:07</b><span>Do</span><b style="font-weight:500">Kancelaria Orzeł</b><span>Poziom</span><b style="font-weight:500">1 · ręcznie</b><span>Źródło</span><b style="font-weight:500">Projekt z 09:40</b></div></div>
-          <div class="log-undo"><div class="too-list__title">Cofnięcie</div><p style="font-size:13px;color:var(--too-tekst-2)">Wysyłka jest w kolejce. Możesz ją cofnąć do <b class="too-num">09:42</b>.</p><div class="too-progress" style="--too-progress:70%"><span></span></div><button class="too-btn too-btn--main" type="button">Cofnij wysyłkę</button></div>
+          <div class="log-undo"><div class="too-list__title">Cofnięcie</div><p style="font-size:13px;color:var(--too-text-2)">Wysyłka jest w kolejce. Możesz ją cofnąć do <b class="too-num">09:42</b>.</p><div class="too-progress" style="--too-progress:70%"><span></span></div><button class="too-btn too-btn--main" type="button">Cofnij wysyłkę</button></div>
           <div class="too-toast too-glass" role="status"><span class="too-icon-background too-icon-background--ok" style="width:30px;height:30px"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-ok"/></svg></span><div><div class="too-list__title">Cofnięto</div><div class="too-list__description">Wiadomość wróciła do projektów. Wpis dopisany do dziennika.</div></div></div>
-          <div class="too-card" style="padding:14px;opacity:.85"><div class="too-list__title">Nie do cofnięcia</div><p style="font-size:12.5px;color:var(--too-tekst-3);margin:4px 0 10px">E-mail wysłany wczoraj do zespołu serwisu: można tylko wysłać sprostowanie.</p><button class="too-btn too-btn--wtorny too-btn--small" type="button" disabled>Cofnij</button></div>
+          <div class="too-card" style="padding:14px;opacity:.85"><div class="too-list__title">Nie do cofnięcia</div><p style="font-size:12.5px;color:var(--too-text-3);margin:4px 0 10px">E-mail wysłany wczoraj do zespołu serwisu: można tylko wysłać sprostowanie.</p><button class="too-btn too-btn--secondary too-btn--small" type="button" disabled>Cofnij</button></div>
         </div>
       </div></div>
       <p class="too-scene__description"><b>B · Szczegóły i cofnięcie</b>Pasek pozostałego czasu, potwierdzenie w toaście; czynność nieodwracalna z wyłączonym przyciskiem i wyjaśnieniem.</p>
@@ -83,16 +83,16 @@
           <div class="too-message"><svg class="too-i" aria-hidden="true" style="color:var(--too-ok)"><use href="too-icons.svg#i-ok"/></svg><div style="flex:1"><div class="too-message__title">Cofnięto: zapis do pamięci</div></div><button class="log-action" type="button">Ponów</button></div>
           <div class="too-message too-message--error" role="alert"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-error"/></svg><div><div class="too-message__title">Nie udało się cofnąć</div><div class="too-message__description">Agent już zakończył pracę. Zmiana nie była zapisana na serwerze.</div></div></div>
           <div class="too-card" style="padding:16px;display:grid;gap:10px" aria-busy="true"><div class="too-skeleton" style="width:35%"></div><div class="too-skeleton" style="width:85%"></div><div class="too-skeleton" style="width:60%"></div></div>
-          <div style="text-align:center;padding:20px 10px"><img src="logo/too-symbol-mono.svg" width="52" height="52" alt="" style="opacity:.35;filter:invert(1)"><h3 style="font-size:17px;margin-top:10px">Dziennik pusty</h3><p style="font-size:13px;color:var(--too-tekst-2)">Czynności asystenta pojawią się tutaj.</p></div>
+          <div style="text-align:center;padding:20px 10px"><img src="logo/too-symbol-mono.svg" width="52" height="52" alt="" style="opacity:.35;filter:invert(1)"><h3 style="font-size:17px;margin-top:10px">Dziennik pusty</h3><p style="font-size:13px;color:var(--too-text-2)">Czynności asystenta pojawią się tutaj.</p></div>
         </div>
       </div></div>
       <p class="too-scene__description"><b>C · Stany</b>Potwierdzenie, błąd cofania, ładowanie, pusty dziennik.</p>
     </div>
     <div>
       <div class="too-window log-window">
-        <div class="too-window__bar"><img src="logo/too-symbol.svg" width="20" height="20" alt="">Danaco Too · Dziennik<div class="too-window__controls"><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-minus"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-zamknij"/></svg></span></div></div>
+        <div class="too-window__bar"><img src="logo/too-symbol.svg" width="20" height="20" alt="">Danaco Too · Dziennik<div class="too-window__controls"><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-minus"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-close"/></svg></span></div></div>
         <div style="padding:20px 24px;display:grid;gap:14px">
-          <div style="display:flex;gap:10px;align-items:center"><h2 style="font-size:20px">Dziennik działań</h2><div class="too-segment" role="group" aria-label="Filtr" style="margin-left:auto"><button type="button" aria-pressed="true">Wszystko</button><button type="button" aria-pressed="false">Do cofnięcia</button><button type="button" aria-pressed="false">Błędy</button></div><button class="too-btn too-btn--wtorny too-btn--small" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-file"/></svg>Eksport CSV</button></div>
+          <div style="display:flex;gap:10px;align-items:center"><h2 style="font-size:20px">Dziennik działań</h2><div class="too-segment" role="group" aria-label="Filtr" style="margin-left:auto"><button type="button" aria-pressed="true">Wszystko</button><button type="button" aria-pressed="false">Do cofnięcia</button><button type="button" aria-pressed="false">Błędy</button></div><button class="too-btn too-btn--secondary too-btn--small" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-file"/></svg>Eksport CSV</button></div>
           <div class="too-card" style="padding:4px 8px">
             <table class="log-table">
               <thead><tr><th>Czas</th><th>Czynność</th><th>Szczegóły</th><th>Poziom</th><th>Stan</th><th></th></tr></thead>

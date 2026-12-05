@@ -35,7 +35,7 @@ class ProcessStub:
 
 
 def jmap_stub(password: str, user: str = "dnaharnowicz", seen: list[str] | None = None) -> httpx.MockTransport:
-    def handling(task: httpx.Request) -> httpx.Response:
+    def handler(task: httpx.Request) -> httpx.Response:
         header = task.headers.get("authorization", "")
         if seen is not None:
             seen.append(header)
@@ -43,7 +43,7 @@ def jmap_stub(password: str, user: str = "dnaharnowicz", seen: list[str] | None 
             return httpx.Response(401, json={"type": "unauthorized"})
         return httpx.Response(200, json={"primaryAccounts": {"urn:ietf:params:jmap:mail": "a1"}, "apiUrl": "http://x/api"})
 
-    return httpx.MockTransport(handling)
+    return httpx.MockTransport(handler)
 
 
 @require_db
@@ -64,7 +64,7 @@ class TestAccessesApi(unittest.TestCase):
         cls.directory.cleanup()
 
     def setUp(self) -> None:
-        self.s.base.sql("DELETE FROM credentials")
+        self.s.database.sql("DELETE FROM credentials")
         self.stub.calls.clear()
         self.stub.answers.clear()
         self.s.services.checker.jmap_transport = None
@@ -84,7 +84,7 @@ class TestAccessesApi(unittest.TestCase):
         return answer.json()
 
     def audit_entries(self) -> list[dict[str, Any]]:
-        return self.s.base.sql(
+        return self.s.database.sql(
             "SELECT action, level, result, params_redacted::text AS p FROM audit_log"
             " WHERE action LIKE 'access.%' OR action = 'credential.use' ORDER BY id"
         )
@@ -98,7 +98,7 @@ class TestAccessesApi(unittest.TestCase):
     def test_addition_without_confirmation_is_rejected(self) -> None:
         answer = self.add("server_sudo", "danaco-nexus", {"password": SUDO_PASSPHRASE}, confirm=False)
         self.assertEqual((answer.status_code, answer.json()["code"]), (403, "E_CONFIRMATION_REQUIRED"))
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM credentials", value=True), 0)
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM credentials", value=True), 0)
         self.assertIn("error:E_CONFIRMATION_REQUIRED", [w["result"] for w in self.audit_entries()])
         self.assertNotIn(SUDO_PASSPHRASE, answer.text)
 
@@ -114,7 +114,7 @@ class TestAccessesApi(unittest.TestCase):
         description = answer.json()
         self.assertEqual((description["kind"], description["name"], description["state"], description["scope"]), ("server_sudo", "danaco-nexus", "active", {"server": "danaco-nexus"}))
         self.assertNotIn(SUDO_PASSPHRASE, answer.text)
-        line = self.s.base.sql("SELECT encrypted_payload, scope::text AS scope FROM credentials WHERE id = $1", uuid.UUID(description["id"]), one=True)
+        line = self.s.database.sql("SELECT encrypted_payload, scope::text AS scope FROM credentials WHERE id = $1", uuid.UUID(description["id"]), one=True)
         self.assertNotIn(SUDO_PASSPHRASE.encode(), bytes(line["encrypted_payload"]))
         self.assertNotIn(SUDO_PASSPHRASE, line["scope"])
         items = self.u.get("/api/credentials")
@@ -123,11 +123,11 @@ class TestAccessesApi(unittest.TestCase):
 
     def test_audit_has_critical_addition_without_values(self) -> None:
         description = self.add_sudo()
-        # dziennik audytu jest tylko do dopisywania i wspólny dla testów klasy — wybieramy wpis tego dodania po id dostępu
+        # dziennik audytu is_active tylko do dopisywania i wspólny dla testów klasy — wybieramy wpis tego dodania po id dostępu
         addition = [w for w in self.audit_entries() if w["action"] == "access.add" and description["id"] in (w["p"] or "")]
         self.assertEqual([(w["level"], w["result"]) for w in addition], [("critical", "ok")])
         self.assertIn('"confirmMethod": "biometric"', addition[0]["p"])
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM audit_log WHERE params_redacted::text LIKE '%' || $1 || '%'", SUDO_PASSPHRASE, value=True), 0)
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM audit_log WHERE params_redacted::text LIKE '%' || $1 || '%'", SUDO_PASSPHRASE, value=True), 0)
 
     def test_duplicate_active_access_is_conflict(self) -> None:
         self.add_sudo()
@@ -153,7 +153,7 @@ class TestAccessesApi(unittest.TestCase):
         description = self.add_sudo()
         answer = self.u.delete(f"/api/credentials/{description['id']}")
         self.assertEqual((answer.status_code, answer.json()["state"]), (200, "revoked"))
-        line = self.s.base.sql("SELECT revoked_at, encrypted_payload FROM credentials WHERE id = $1", uuid.UUID(description["id"]), one=True)
+        line = self.s.database.sql("SELECT revoked_at, encrypted_payload FROM credentials WHERE id = $1", uuid.UUID(description["id"]), one=True)
         self.assertIsNotNone(line["revoked_at"])
         self.assertEqual(bytes(line["encrypted_payload"]), b"")
         check = self.u.post(f"/api/credentials/{description['id']}/verify")
@@ -172,7 +172,7 @@ class TestAccessesApi(unittest.TestCase):
                 return getattr(error, "code", type(error).__name__)
             return "issued"
 
-        return self.s.w_loop(work)
+        return self.s.in_loop(work)
 
     def test_after_revocation_same_name_can_be_added_again(self) -> None:
         description = self.add_sudo()
@@ -195,7 +195,7 @@ class TestAccessesApi(unittest.TestCase):
         self.assertIsNone(first["stdin"])
         self.assertEqual(second["stdin"], (SUDO_PASSPHRASE + "\n").encode())
         self.assertNotIn(SUDO_PASSPHRASE, " ".join(second["argv"]) + "".join(second["env"].values()))
-        self.assertIsNotNone(self.s.base.sql("SELECT last_used_at FROM credentials WHERE id = $1", uuid.UUID(description["id"]), one=True)["last_used_at"])
+        self.assertIsNotNone(self.s.database.sql("SELECT last_used_at FROM credentials WHERE id = $1", uuid.UUID(description["id"]), one=True)["last_used_at"])
         self.assertEqual(self.u.get("/api/credentials").json()["items"][0]["lastUsedAt"][-1], "Z")
 
     def test_sudo_check_without_password_and_errors(self) -> None:
@@ -241,7 +241,7 @@ class TestAccessesApi(unittest.TestCase):
         actions = [(w["action"], w["result"]) for w in self.audit_entries()]
         self.assertIn(("access.check", "ok"), actions)
         self.assertIn(("credential.use", "ok"), actions)
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM audit_log WHERE params_redacted::text LIKE '%session-Password%'", value=True), 0)
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM audit_log WHERE params_redacted::text LIKE '%session-Password%'", value=True), 0)
 
     def test_check_of_unknown_access(self) -> None:
         self.assertEqual(self.u.post(f"/api/credentials/{uuid.uuid4()}/verify").status_code, 404)
@@ -253,20 +253,20 @@ class TestAccessesApi(unittest.TestCase):
 
         from danaco_too.integrations.settings import load_settings
 
-        margin = load_settings({})
-        margin = replace(margin, mailboxes=tuple(replace(m, password="z-mail-env") for m in margin.mailboxes))
+        fallback_settings = load_settings({})
+        fallback_settings = replace(fallback_settings, mailboxes=tuple(replace(m, password="mail-env-password") for m in fallback_settings.mailboxes))
 
-        def integrations_with(stub_password: str):
+        def build_integrations_with_password(stub_password: str):
             return build_integrations(
-                self.s.services.pool, self.s.services.queue, self.s.services.audit, self.s.services.config, settings=margin,
+                self.s.services.pool, self.s.services.queue, self.s.services.audit, self.s.services.config, settings=fallback_settings,
                 broker=self.s.services.broker, jmap_transport=jmap_stub(stub_password),
             )  # fmt: skip
 
         # nic w sejfie: zapas z ustawień (mail.env) — logowanie działa tylko z hasłem z mail.env
-        self.s.w_loop(client_and_attempt_with(integrations_with("z-mail-env")))
+        self.s.in_loop(login_check_with(build_integrations_with_password("mail-env-password")))
         # hasło w sejfie ma pierwszeństwo: serwer akceptuje wyłącznie hasło z sejfu
         self.add("mail_app_password", "dnaharnowicz", {"password": MAIL_PASSPHRASE})
-        self.s.w_loop(client_and_attempt_with(integrations_with(MAIL_PASSPHRASE)))
+        self.s.in_loop(login_check_with(build_integrations_with_password(MAIL_PASSPHRASE)))
 
     def test_revoked_mail_access_does_not_return_to_mail_env(self) -> None:
         description = self.add("mail_app_password", "dnaharnowicz", {"password": MAIL_PASSPHRASE}).json()
@@ -283,7 +283,7 @@ class TestAccessesApi(unittest.TestCase):
                 return getattr(error, "code", type(error).__name__)
             return "brak błędu"
 
-        self.assertEqual(self.s.w_loop(attempt), "E_CREDENTIAL_REVOKED")
+        self.assertEqual(self.s.in_loop(attempt), "E_CREDENTIAL_REVOKED")
 
     # --- adapter wykonawczy ------------------------------------------------------------------------------------
 
@@ -294,7 +294,7 @@ class TestAccessesApi(unittest.TestCase):
         async def work():
             return await executor.on_server("danaco-nexus", ["systemctl", "is-active", "danaco-too"], sudo=True)
 
-        result = self.s.w_loop(work)
+        result = self.s.in_loop(work)
         self.assertEqual(result.code, 0)
         call = self.stub.calls[0]
         self.assertEqual(call["argv"][-3:], ["--", "danaco-nexus", "sudo -S -p '' systemctl is-active danaco-too"])
@@ -311,7 +311,7 @@ class TestAccessesApi(unittest.TestCase):
                     return getattr(error, "code", type(error).__name__)
                 return "brak błędu"
 
-            return self.s.w_loop(work)
+            return self.s.in_loop(work)
 
         self.assertEqual(error_code("danaco-nexus", False), "E_NOT_FOUND")  # brak wpisu server_sudo także bez sudo
         self.assertEqual(error_code("-oProxyCommand=x", False), "E_BAD_REQUEST")
@@ -321,7 +321,7 @@ class TestAccessesApi(unittest.TestCase):
         self.assertEqual(error_code("danaco-nexus", False), "brak błędu")
         self.assertEqual(self.stub.calls[0]["argv"][-3:], ["--", "danaco-nexus", "true"])
         self.assertIsNone(self.stub.calls[0]["stdin"])
-        self.assertEqual(self.s.w_loop(lambda: self.s.services.vault.active_scope("server_sudo", "danaco-nexus")), {"server": "danaco-nexus"})
+        self.assertEqual(self.s.in_loop(lambda: self.s.services.vault.active_scope("server_sudo", "danaco-nexus")), {"server": "danaco-nexus"})
         self.u.delete(f"/api/credentials/{description['id']}")
         self.assertEqual(error_code("danaco-nexus", False), "E_CREDENTIAL_REVOKED")
 
@@ -334,20 +334,20 @@ class TestAccessesApi(unittest.TestCase):
             except Exception as error:  # noqa: BLE001
                 return getattr(error, "code", "?")
 
-        self.assertEqual(self.s.w_loop(missing), "E_NOT_FOUND")
+        self.assertEqual(self.s.in_loop(missing), "E_NOT_FOUND")
         self.add("computer_tunnel", "computer", {"host": "h.example", "user": "admin", "password": PASSWORD_SSH, "port": 2200})
 
-        async def jest():
+        async def is_active():
             return await executor.on_computer("computer", ["uptime"])
 
-        self.assertEqual(self.s.w_loop(jest).code, 0)
+        self.assertEqual(self.s.in_loop(is_active).code, 0)
         call = self.stub.calls[-1]
         self.assertEqual(call["env"]["SSH_ASKPASS_REQUIRE"], "force")
         self.assertIn("2200", call["argv"])
         self.assertNotIn(PASSWORD_SSH, " ".join(call["argv"]) + "".join(call["env"].values()))
 
 
-def client_and_attempt_with(integrations):
+def login_check_with(integrations):
     async def work() -> None:
         client = await integrations.mail.jmap_factory("dnaharnowicz")
         await client.check_login()  # 401 → JmapError, gdyby użyto hasła z mail.env zamiast z sejfu
@@ -360,7 +360,7 @@ def client_and_attempt_with(integrations):
 class TestVaultWithoutKey(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.s = Environment(credentials_key_file="/nieistniejacy/katalog/access_vault.key").start(model_mode="off")
+        cls.s = Environment(credentials_key_file="/nonexistent/directory/access_vault.key").start(model_mode="off")
         cls.u = cls.s.device("android")
 
     @classmethod
@@ -373,7 +373,7 @@ class TestVaultWithoutKey(unittest.TestCase):
         body["confirmation"] = self.u.key.confirmation(self.u.id, "access.add", body)
         answer = self.u.post("/api/credentials", body)
         self.assertEqual((answer.status_code, answer.json()["code"]), (503, "E_CREDENTIAL_KEY_UNAVAILABLE"))
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM credentials", value=True), 0)
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM credentials", value=True), 0)
         self.assertNotIn(SUDO_PASSPHRASE, answer.text)
 
 

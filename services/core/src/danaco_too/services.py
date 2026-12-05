@@ -35,7 +35,7 @@ from .modelgate import ModelGate, create_gate
 from .orders import OrderWatcher
 from .privilege_broker import Launcher, PrivilegeBroker
 from .queue import JobQueue
-from .tools import MostEventsDevices, ToolExecutor, build_server_handlers
+from .tools import DeviceEventBridge, ToolExecutor, build_server_handlers
 from .voice import Speech, VoiceService, create_voice
 
 log = logging.getLogger("danaco_too.services")
@@ -60,7 +60,7 @@ class Services:
     broker: PrivilegeBroker | None = None
     checker: Checker | None = None
     model_accounts: AccountQueue | None = None  # kolejka kont modelu i historia rotacji (stan dla /api/status i panelu)
-    most: MostEventsDevices | None = None  # most device.action/device.action.result (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Wykonanie narzędzi”)
+    bridge: DeviceEventBridge | None = None  # most device.action/device.action.result (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Wykonanie narzędzi”)
     integrations: Any = None  # integracje (poczta, kalendarz) — ustawiane po starcie; narzędzia modelu czytają je leniwie
     last_authentication_error: float = 0.0  # ogranicza wpisy auth.failed do jednego na sekundę
     _tasks: list[asyncio.Task[None]] = field(default_factory=list)
@@ -138,7 +138,7 @@ async def build_services(
     embedder = embedder or create_embedder(configuration)
     account_queue = AccountQueue(
         configuration.model_accounts_state_file, configuration.data_dir, path_rules=configuration.model_accounts_rules_file,
-        prog=configuration.model_accounts_threshold,
+        threshold=configuration.model_accounts_threshold,
     )  # fmt: skip
     gate = model_gate or create_gate(configuration)
     if gate is not None and model_gate is None and configuration.model_rotation:
@@ -166,9 +166,9 @@ async def build_services(
     services.conversations.after_turn = services.save_turn_in_memory
     # Wykonawca narzędzi modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): narzędzia serwerowe z usług rdzenia, narzędzia urządzeń przez most
     # device.action. Używany WYŁĄCZNIE w turach właściciela (conversation.py przekazuje owner_initiated=True).
-    most = MostEventsDevices(lambda device_id, payload: hub.publish("device.action", device_id, payload))
-    services.most = most
+    bridge = DeviceEventBridge(lambda device_id, payload: hub.publish("device.action", device_id, payload))
+    services.bridge = bridge
     services.conversations.tools = ToolExecutor(
-        build_server_handlers(services, integration_provider=lambda: services.integrations), most
+        build_server_handlers(services, integration_provider=lambda: services.integrations), bridge
     )  # fmt: skip
     return services

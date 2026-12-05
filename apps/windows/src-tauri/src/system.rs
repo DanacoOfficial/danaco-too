@@ -23,15 +23,15 @@ pub fn send_copy() {
     #[cfg(windows)]
     {
         use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
-        fn keyName(vk: u16, w_up: bool) -> INPUT {
+        fn key_input(vk: u16, key_up: bool) -> INPUT {
             INPUT {
                 r#type: INPUT_KEYBOARD,
                 Anonymous: INPUT_0 {
-                    ki: KEYBDINPUT { wVk: vk, wScan: 0, dwFlags: if w_up { KEYEVENTF_KEYUP } else { 0 }, time: 0, dwExtraInfo: 0 },
+                    ki: KEYBDINPUT { wVk: vk, wScan: 0, dwFlags: if key_up { KEYEVENTF_KEYUP } else { 0 }, time: 0, dwExtraInfo: 0 },
                 },
             }
         }
-        let inputs = [keyName(VK_CONTROL, false), keyName(0x43, false), keyName(0x43, true), keyName(VK_CONTROL, true)];
+        let inputs = [key_input(VK_CONTROL, false), key_input(0x43, false), key_input(0x43, true), key_input(VK_CONTROL, true)];
         // SAFETY: tablica INPUT o poprawnym rozmiarze struktury.
         unsafe {
             SendInput(inputs.len() as u32, inputs.as_ptr(), std::mem::size_of::<INPUT>() as i32);

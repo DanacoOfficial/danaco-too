@@ -14,10 +14,10 @@ export const ICON_SPRITE = '/too-icons.svg';
 
 /** Ikona z zestawu (`#i-<nazwa>` w too-icons.svg), obrys 1,75 px; `small` = 16 px. */
 export function icon(name: string, small = false): string {
-  return `<too-ikona nazwa="${esc(name)}"${small ? ' mala' : ''}></too-ikona>`;
+  return `<too-icon nazwa="${esc(name)}"${small ? ' mala' : ''}></too-icon>`;
 }
 
-/** Rejestruje komponenty `too-*` (element <too-ikona nazwa="…" [mala]>); wywoływane w przeglądarce. */
+/** Rejestruje komponenty `too-*` (element <too-icon nazwa="…" [mala]>); wywoływane w przeglądarce. */
 export function registerComponents(): void {
   if (customElements.get('too-icon')) return;
   class TooIcon extends HTMLElement {
@@ -42,7 +42,7 @@ export type BadgeKind = 'ok' | 'warning' | 'error' | 'accent' | 'too' | 'decisio
 
 /** Plakietka stanu — zawsze z tekstem (nie samym kolorem). `withoutDot` dla liczników. */
 export function badge(kind: BadgeKind, text: string, withoutDot = false): string {
-  return `<span class="too-plakietka${kind ? ` too-plakietka--${kind}` : ''}${withoutDot ? ' too-plakietka--bez-kropki' : ''}">${esc(text)}</span>`;
+  return `<span class="too-badge${kind ? ` too-plakietka--${kind}` : ''}${withoutDot ? ' too-badge--without-dots' : ''}">${esc(text)}</span>`;
 }
 
 export function shortDate(iso: string | undefined): string {
@@ -89,7 +89,7 @@ export function skeletonState(): string {
 /** Komunikat błędu: co się stało, co zrobić, opcjonalny przycisk ponowienia i gotowy HTML bloku „Szczegóły”. */
 export function errorMessage(title: string, description: string, action?: string, detailsHtml = ''): string {
   return `<div class="too-message too-message--error" role="alert">${icon('warning')}<div><div class="too-message__title">${esc(title)}</div><div class="too-message__description">${esc(description)}</div>${detailsHtml}${
-    action ? `<button class="too-btn too-btn--wtorny too-btn--small" type="button" data-akcja="${esc(action)}" style="margin-top:10px">${esc(TEXT.general.tryAgain)}</button>` : ''}</div></div>`;
+    action ? `<button class="too-btn too-btn--secondary too-btn--small" type="button" data-action="${esc(action)}" style="margin-top:10px">${esc(TEXT.general.tryAgain)}</button>` : ''}</div></div>`;
 }
 
 export function emptyState(iconName: string, title: string, description: string): string {

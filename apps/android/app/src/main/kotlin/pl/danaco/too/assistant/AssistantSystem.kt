@@ -33,7 +33,7 @@ import pl.danaco.too.text.Texts
 
 /** Rola domyślnego asystenta (ROLE_ASSISTANT): stan i droga do ustawień systemu. */
 object AssistantRole {
-    fun jest(context: Context): Boolean {
+    fun isHeld(context: Context): Boolean {
         val rm = context.getSystemService(RoleManager::class.java) ?: return false
         return rm.isRoleAvailable(RoleManager.ROLE_ASSISTANT) && rm.isRoleHeld(RoleManager.ROLE_ASSISTANT)
     }
@@ -68,8 +68,8 @@ class TooTileService : TileService() {
     override fun onStartListening() {
         super.onStartListening()
         qsTile?.apply {
-            label = Texts.t("kafelek.etykieta")
-            subtitle = Texts.t("kafelek.opis")
+            label = Texts.t("tile.label")
+            subtitle = Texts.t("tile.description")
             state = Tile.STATE_INACTIVE
             updateTile()
         }
@@ -89,7 +89,7 @@ class TooTileService : TileService() {
             val sbm = context.getSystemService(StatusBarManager::class.java) ?: return result(false)
             sbm.requestAddTileService(
                 ComponentName(context, TooTileService::class.java),
-                Texts.t("kafelek.etykieta"),
+                Texts.t("tile.label"),
                 Icon.createWithResource(context, R.drawable.ic_mic),
                 context.mainExecutor,
             ) { code ->
@@ -137,8 +137,8 @@ class NotificationAnswerReceiver : BroadcastReceiver() {
     private fun confirm(context: Context, text: String, ok: Boolean) {
         val n = NotificationCompat.Builder(context, CoreNotifier.CHANNEL_ANSWERS)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(Texts.t("asystent.tytul"))
-            .setContentText(if (ok) Texts.t("powiadomienie.wyslano", "text" to text) else Texts.t("powiadomienie.notSent"))
+            .setContentTitle(Texts.t("assistant.title"))
+            .setContentText(if (ok) Texts.t("notification.sent", "text" to text) else Texts.t("notification.notSent"))
             .setRemoteInputHistory(if (ok) arrayOf<CharSequence>(text) else null)
             .setSilent(true)
             .setTimeoutAfter(if (ok) 8_000 else 0)

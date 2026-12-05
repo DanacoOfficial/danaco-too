@@ -29,7 +29,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 FRAGMENTS = ["Dzień ", "dobry, ", "Danaco Official."]
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
-BAD_CODE = "ZLYKOD0000"
+BAD_CODE = "BADCODE0000"
 
 
 def marker() -> str:
@@ -78,7 +78,7 @@ def text_frame(text: str) -> bytes:
     return bytes(header) + data
 
 
-class Handling(BaseHTTPRequestHandler):
+class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "MockCore/0.1"
 
@@ -141,7 +141,7 @@ class Handling(BaseHTTPRequestHandler):
             envelope(
                 "device.registered",
                 data.get("sessionId", "mock"),
-                {"deviceId": str(uuid.uuid4()), "level": level, "contractVersion": "0.3.0"},
+                {"deviceId": str(uuid.uuid4()), "level": level, "contractVersion": "0.5.0"},
             ),
         )
 
@@ -178,14 +178,14 @@ class Handling(BaseHTTPRequestHandler):
         self.close_connection = True
         try:
             while True:
-                opkod, content = self._read_frame()
-                if opkod is None or opkod == 0x8:
+                opcode, content = self._read_frame()
+                if opcode is None or opcode == 0x8:
                     self.wfile.write(b"\x88\x00")
                     return
-                if opkod == 0x9:  # ping → pong
+                if opcode == 0x9:  # ping → pong
                     self.wfile.write(bytes([0x8A, len(content)]) + content)
                     continue
-                if opkod != 0x1:
+                if opcode != 0x1:
                     continue
                 try:
                     message = json.loads(content.decode("utf-8"))
@@ -206,7 +206,7 @@ class Handling(BaseHTTPRequestHandler):
         header = self.rfile.read(2)
         if len(header) < 2:
             return None, b""
-        opkod = header[0] & 0x0F
+        opcode = header[0] & 0x0F
         masked = header[1] & 0x80
         length = header[1] & 0x7F
         if length == 126:
@@ -218,14 +218,14 @@ class Handling(BaseHTTPRequestHandler):
         if mask:
             for i in range(len(content)):
                 content[i] ^= mask[i % 4]
-        return opkod, bytes(content)
+        return opcode, bytes(content)
 
 
 class StubServer:
     """Serwer w osobnym wątku; port 0 = system wybiera wolny port."""
 
     def __init__(self, host: str = "127.0.0.1", port: int = 0) -> None:
-        self.server = ThreadingHTTPServer((host, port), Handling)
+        self.server = ThreadingHTTPServer((host, port), Handler)
         self.server.daemon_threads = True
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
 

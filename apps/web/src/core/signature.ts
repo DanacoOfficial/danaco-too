@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Podpisy żądań i wyzwań wg decyzji „Uwierzytelnienie urządzeń” (Ed25519, WebCrypto). Klucz prywatny jest niewyeksportowywalny.
 import { coreTime } from './time.ts';
-import { doBase64, randomNonce, sha256Hex, toHex } from './encoding.ts';
+import { toBase64, randomNonce, sha256Hex, toHex } from './encoding.ts';
 
 export const REQUEST_PREFIX = 'DANACO-TOO-V1';
 export const WS_PREFIX = 'DANACO-TOO-WS-V1';
@@ -25,7 +25,7 @@ export async function generatePair(): Promise<KeyPair> {
 }
 
 export async function publicKeyBase64(publicKey: CryptoKey): Promise<string> {
-  return doBase64(await crypto.subtle.exportKey('raw', publicKey));
+  return toBase64(await crypto.subtle.exportKey('raw', publicKey));
 }
 
 /** Krótki odcisk klucza publicznego (16 znaków hex) do porównania na urządzeniu i po stronie rdzenia. */
@@ -52,7 +52,7 @@ export function challengeText(nonce: string, deviceId: string): string {
 
 export async function sign(privateKey: CryptoKey, text: string): Promise<string> {
   const signature = await crypto.subtle.sign({ name: 'Ed25519' }, privateKey, new TextEncoder().encode(text));
-  return doBase64(signature);
+  return toBase64(signature);
 }
 
 export interface SignatureHeaders {

@@ -41,7 +41,7 @@
           ${SCREENS.map(([n, file, title]) => `<a href="${file}" title="${title}"${file === current ? ' aria-current="page"' : ''}>${n}</a>`).join('')}
         </nav>
         <button class="too-theme" type="button" aria-label="Przełącz motyw jasny lub ciemny">
-          <span class="too-theme__knob">${icon('i-sun', 'too-i too-motyw__slonce')}${icon('i-moon', 'too-i too-motyw__ksiezyc')}</span>
+          <span class="too-theme__knob">${icon('i-sun', 'too-i too-theme__sun')}${icon('i-moon', 'too-i too-theme__moon')}</span>
         </button>`;
       bar.querySelector('.too-theme').addEventListener('click', () => {
         const dark = html.getAttribute('data-theme') === 'dark';

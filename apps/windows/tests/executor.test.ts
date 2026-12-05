@@ -3,20 +3,20 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 import { afterEach, describe, expect, it } from 'vitest';
 import { setBridge } from '../src/lib/bridge';
-import { toolWindows, executeTool } from '../src/lib/executor';
+import { isWindowsTool, executeTool } from '../src/lib/executor';
 
 afterEach(() => setBridge(null));
 
 describe('wykonawca narzędzi urządzenia Windows', () => {
   it('rozpoznaje narzędzia Windows po nazwie i po obszarze przed kropką', () => {
-    expect(toolWindows('app.launch')).toBe(true);
-    expect(toolWindows('clipboard.read')).toBe(true);
-    expect(toolWindows('files.read')).toBe(true);
-    expect(toolWindows('mail.send')).toBe(false);
-    expect(toolWindows('browser.navigate')).toBe(false);
+    expect(isWindowsTool('app.launch')).toBe(true);
+    expect(isWindowsTool('clipboard.read')).toBe(true);
+    expect(isWindowsTool('files.read')).toBe(true);
+    expect(isWindowsTool('mail.send')).toBe(false);
+    expect(isWindowsTool('browser.navigate')).toBe(false);
   });
 
-  it('wywołuje polecenie natywne urzadzenie_wykonaj i zwraca wynik jako ok', async () => {
+  it('wywołuje polecenie natywne device_execute i zwraca wynik jako ok', async () => {
     const calls: { command: string; args?: Record<string, unknown> }[] = [];
     setBridge(async (command, args) => {
       calls.push({ command, args });

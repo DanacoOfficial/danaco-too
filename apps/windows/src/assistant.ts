@@ -11,7 +11,7 @@ import { emptyConversation, applyFragment, applyEnd, fromHistory, type Conversat
 import { el } from './lib/dom';
 import { call } from './lib/bridge';
 import { api, fetchState, startSession } from './lib/session';
-import { buildCommand, waitFor, ACTIONS, LIMIT_CONNECTIONS_MS, type Action } from './lib/assistant';
+import { buildCommand, waitFor, ACTIONS, CONNECTION_LIMIT_MS, type Action } from './lib/assistant';
 import { HelperVoice, voiceCommand, type Message, type VoiceState } from './lib/voice';
 import { stateDescription } from '../../extension/src/lib/voice-logic.ts';
 import { TEXT } from '../../web/src/text/pl.ts';
@@ -32,7 +32,7 @@ let connectionState: ConnectionState = 'unpaired';
 const G = TEXT.deviceFeatures.voice;
 const voice = new HelperVoice({ state: renderVoice, error: showError, utterance: sendUtterance });
 
-const closeAction = () => void call('close_helper_window', { label: 'helper' });
+const closeHelper = () => void call('close_helper_window', { label: 'helper' });
 
 function resultText(): string {
   return conversation.messages.filter((w) => w.role === 'assistant').map((w) => w.text).join('\n');
@@ -73,7 +73,7 @@ const ICON: Record<VoiceState, string> = { idle: 'microphone', listening: 'stop'
 
 function icon(name: string): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('class', 'too-ik');
+  svg.setAttribute('class', 'too-icon');
   svg.setAttribute('aria-hidden', 'true');
   const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
   use.setAttribute('href', `/too-icons.svg#i-${name}`);
@@ -102,7 +102,7 @@ function renderVoice(st: VoiceState): void {
  */
 async function ensureSession(coreUrl: string): Promise<void> {
   session ??= startSession(coreUrl, onEvent, (s) => { connectionState = s; });
-  await waitFor(() => connectionState === 'connected', LIMIT_CONNECTIONS_MS, { interrupt: () => connectionState === 'revoked' });
+  await waitFor(() => connectionState === 'connected', CONNECTION_LIMIT_MS, { interrupt: () => connectionState === 'revoked' });
 }
 
 /** Rozpoznana wypowiedź → nowa rozmowa pomocnika (zaznaczenie jako dane), odpowiedź strumieniem i odczyt. */
@@ -171,21 +171,21 @@ async function run(d: Action): Promise<void> {
 
 function render(): void {
   const buttons = (Object.keys(ACTIONS) as Action[]).map((d) => {
-    const b = el('button', { class: 'too-przycisk too-przycisk--maly', type: 'button', 'data-testid': `pomocnik-${d}` }, ACTIONS[d].label);
+    const b = el('button', { class: 'too-button too-button--small', type: 'button', 'data-testid': `helper-${d}` }, ACTIONS[d].label);
     b.addEventListener('click', () => void run(d));
     return b;
   });
-  const copy = el('button', { class: 'too-przycisk too-przycisk--maly', id: 'too-helper-copy', type: 'button', disabled: true }, 'Kopiuj');
+  const copy = el('button', { class: 'too-button too-button--small', id: 'too-helper-copy', type: 'button', disabled: true }, 'Kopiuj');
   copy.addEventListener('click', () => void navigator.clipboard.writeText(resultText()));
-  const closeAction = el('button', { class: 'too-title__button', type: 'button', 'aria-label': 'Zamknij pomocnika' }, '×');
-  closeAction.addEventListener('click', () => { voice.cancel(); closeAction(); });
-  const microphone = el('button', { class: 'too-przycisk too-przycisk--maly too-mikrofon', id: 'too-helper-microphone', type: 'button', 'data-testid': 'helper-voice', 'data-state': 'idle', 'aria-pressed': 'false' });
+  const closeButton = el('button', { class: 'too-title__button', type: 'button', 'aria-label': 'Zamknij pomocnika' }, '×');
+  closeButton.addEventListener('click', () => { voice.cancel(); closeHelper(); });
+  const microphone = el('button', { class: 'too-button too-button--small too-microphone', id: 'too-helper-microphone', type: 'button', 'data-testid': 'helper-voice', 'data-state': 'idle', 'aria-pressed': 'false' });
   microphone.addEventListener('click', () => voice.toggle());
   root.replaceChildren(
     el(
       'div',
       { class: 'too-helper', 'data-testid': 'helper', 'data-tauri-drag-region': '' },
-      el('div', { class: 'too-helper__top', 'data-tauri-drag-region': '' }, el('strong', {}, 'Danaco Too'), closeAction),
+      el('div', { class: 'too-helper__top', 'data-tauri-drag-region': '' }, el('strong', {}, 'Danaco Too'), closeButton),
       el('blockquote', { class: 'too-helper__quote', 'data-testid': 'helper-selection' }, selection ? selection.slice(0, 400) : 'Brak zaznaczonego tekstu.'),
       el('div', { class: 'too-helper__actions' }, microphone, ...buttons),
       el('div', { class: 'too-helper__voice', id: 'too-helper-voice-state', role: 'status', 'aria-live': 'polite' }),
@@ -198,9 +198,9 @@ function render(): void {
   renderVoice(voice.state);
 }
 
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { voice.cancel(); closeAction(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { voice.cancel(); closeHelper(); } });
 // Utrata ognia zamyka pomocnika — chyba że trwa rozmowa głosowa (nagranie, rozpoznanie, odczyt).
-window.addEventListener('blur', () => setTimeout(() => !document.hasFocus() && voice.state === 'idle' && closeAction(), 150));
+window.addEventListener('blur', () => setTimeout(() => !document.hasFocus() && voice.state === 'idle' && closeHelper(), 150));
 
 /** Start rozmowy głosowej zlecony przez Rust (skrót, przybornik) — flaga odbierana raz, także gdy okno dopiero powstało. */
 async function takeVoiceStart(): Promise<void> {
@@ -213,12 +213,12 @@ void call<string>('current_selection').then((t) => {
   void takeVoiceStart();
 });
 void import('@tauri-apps/api/event').then((m) => {
-  void m.listen<string>('pomocnik:zaznaczenie', (e) => {
+  void m.listen<string>('helper:selection', (e) => {
     voice.cancel();
     selection = e.payload;
     conversation = emptyConversation('');
     render();
   });
-  void m.listen('pomocnik:glos', () => void takeVoiceStart());
+  void m.listen('helper:voice', () => void takeVoiceStart());
 });
 render();

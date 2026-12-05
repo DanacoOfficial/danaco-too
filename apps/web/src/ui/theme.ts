@@ -50,7 +50,7 @@ export function isDark(): boolean {
   return document.documentElement.getAttribute('data-theme') === 'dark';
 }
 
-/** Rozmiar tekstu 100–200 % (skala całego interfejsu przez zmienną --app-skala, bo kroje w zestawie są w pikselach). */
+/** Rozmiar tekstu 100–200 % (skala całego interfejsu przez zmienną --app-scale, bo kroje w zestawie są w pikselach). */
 export function loadTextSize(): number {
   try {
     const w = Number(localStorage.getItem(TEXT_KEY));

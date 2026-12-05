@@ -24,7 +24,7 @@ class VoiceConversationTest {
         var listeners = 0
         var interruption: CompletableDeferred<Unit>? = null
 
-        override fun maConsent() = consent
+        override fun hasConsent() = consent
 
         override suspend fun recordUtterance(finish: () -> Boolean): ByteArray? {
             listeners++
@@ -44,7 +44,7 @@ class VoiceConversationTest {
         var synthesisError: Problem? = null
 
         override suspend fun recognize(pcm: ByteArray): String {
-            recognitionError?.let { throw ErrorVoice(it) }
+            recognitionError?.let { throw VoiceError(it) }
             return recognitions.removeFirstOrNull() ?: ""
         }
 
@@ -54,7 +54,7 @@ class VoiceConversationTest {
         }
 
         override suspend fun synthesize(text: String): ByteArray {
-            synthesisError?.let { throw ErrorVoice(it) }
+            synthesisError?.let { throw VoiceError(it) }
             return byteArrayOf(9)
         }
     }
@@ -86,7 +86,7 @@ class VoiceConversationTest {
         val s = FakeServer().apply { recognitions += "która godzina" }
         val g = FakeSpeaker()
         val r = conversation(m, s, g)
-        r.mow()
+        r.speak()
         advanceUntilIdle()
         assertEquals(listOf("która godzina"), s.questions)
         assertEquals("która godzina", r.command.value)
@@ -100,12 +100,12 @@ class VoiceConversationTest {
     @Test
     fun continuousConversationListensAfterAnswerAndSilenceEndsWithoutMessage() = runTest(StandardTestDispatcher()) {
         val m = FakeMicrophone().apply { recordings += speech; recordings += speech; recordings += ByteArray(0) }
-        val s = FakeServer().apply { recognitions += "first"; recognitions += "second" }
+        val s = FakeServer().apply { recognitions += "pierwsze"; recognitions += "drugie" }
         val g = FakeSpeaker()
         val r = conversation(m, s, g, Assistant(continuousConversation = true, speechInterruption = false))
-        r.mow()
+        r.speak()
         advanceUntilIdle()
-        assertEquals(listOf("first", "second"), s.questions)
+        assertEquals(listOf("pierwsze", "drugie"), s.questions)
         assertEquals(3, m.listeners)
         assertEquals(2, r.turns)
         assertEquals(Phase.READY, r.phase.value)
@@ -121,7 +121,7 @@ class VoiceConversationTest {
         val s = FakeServer().apply { recognitions += "opowiedz długo"; recognitions += "stop, inne pytanie" }
         val g = FakeSpeaker(withoutEnd = true)
         val r = conversation(m, s, g, Assistant(continuousConversation = false, speechInterruption = true))
-        r.mow()
+        r.speak()
         advanceUntilIdle()
         assertTrue(g.stops >= 2, "głośnik zatrzymany po przerwaniu")
         assertEquals(listOf("opowiedz długo", "stop, inne pytanie"), s.questions)
@@ -131,7 +131,7 @@ class VoiceConversationTest {
     @Test
     fun missingMicrophoneConsent() = runTest(StandardTestDispatcher()) {
         val r = conversation(FakeMicrophone(consent = false), FakeServer(), FakeSpeaker())
-        r.mow()
+        r.speak()
         advanceUntilIdle()
         assertEquals(Problem.MICROPHONE, r.problem.value)
         assertEquals(Phase.READY, r.phase.value)
@@ -140,7 +140,7 @@ class VoiceConversationTest {
     @Test
     fun nothingSaidOnFirstListening() = runTest(StandardTestDispatcher()) {
         val r = conversation(FakeMicrophone(), FakeServer(), FakeSpeaker())
-        r.mow()
+        r.speak()
         advanceUntilIdle()
         assertEquals(Problem.NOTHING_HEARD, r.problem.value)
     }
@@ -150,7 +150,7 @@ class VoiceConversationTest {
         val m = FakeMicrophone().apply { recordings += speech }
         val s = FakeServer().apply { recognitionError = Problem.SPEECH_DISABLED }
         val r = conversation(m, s, FakeSpeaker())
-        r.mow()
+        r.speak()
         advanceUntilIdle()
         assertEquals(Problem.SPEECH_DISABLED, r.problem.value)
         assertTrue(s.questions.isEmpty())
@@ -177,7 +177,7 @@ class VoiceConversationTest {
         val s = FakeServer().apply { recognitions += "długa odpowiedź" }
         val g = FakeSpeaker(withoutEnd = true)
         val r = conversation(m, s, g)
-        r.mow()
+        r.speak()
         advanceUntilIdle()
         assertEquals(Phase.SPEAKS, r.phase.value)
         r.interrupt()

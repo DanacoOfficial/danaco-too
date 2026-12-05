@@ -48,14 +48,14 @@ fun ActionLogScreen(container: AppContainer, onBack: () -> Unit) {
     SubScreenFrame(stringResource(R.string.log_title), onBack, "screen_log") {
         Column(Modifier.fillMaxSize()) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = TooSpacing.od4),
-                horizontalArrangement = Arrangement.spacedBy(TooSpacing.od2),
+                Modifier.fillMaxWidth().padding(horizontal = TooSpacing.space4),
+                horizontalArrangement = Arrangement.spacedBy(TooSpacing.space2),
             ) {
                 FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text(stringResource(R.string.log_filter_all)) })
                 listOf(ActionKind.VOICE, ActionKind.SMS_OUT, ActionKind.CALL).forEach { kind ->
                     FilterChip(selected = filter == kind, onClick = { filter = kind }, label = { Text(kindLabel(kind)) })
                 }
-                TextButton(onClick = { container.actionLog.clear() }, modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("log_clear")) {
+                TextButton(onClick = { container.actionLog.clear() }, modifier = Modifier.defaultMinSize(minHeight = TooSize.touchMin).testTag("log_clear")) {
                     Text(stringResource(R.string.log_clear))
                 }
             }
@@ -63,12 +63,12 @@ fun ActionLogScreen(container: AppContainer, onBack: () -> Unit) {
                 Text(
                     stringResource(R.string.log_empty),
                     style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(TooSpacing.od4).testTag("log_empty"),
+                    modifier = Modifier.padding(TooSpacing.space4).testTag("log_empty"),
                 )
             }
             LazyColumn(
-                Modifier.fillMaxSize().padding(horizontal = TooSpacing.od4),
-                verticalArrangement = Arrangement.spacedBy(TooSpacing.od2),
+                Modifier.fillMaxSize().padding(horizontal = TooSpacing.space4),
+                verticalArrangement = Arrangement.spacedBy(TooSpacing.space2),
             ) {
                 items(shown, key = { it.id }) { entry -> LogRow(entry) }
             }

@@ -8,14 +8,14 @@
 ; ExtensionInstallForcelist z niewypełnionym ID rozszerzenia; zaczepy usuwają go przy instalacji i deinstalacji.
 ; Instalacja jest w trybie bieżącego użytkownika (nsis.installMode = currentUser), więc klucze są pod HKCU.
 
-!define HOST_NATYWNY "pl.danaco.too"
+!define NATIVE_HOST "pl.danaco.too"
 
 !macro NSIS_HOOK_POSTINSTALL
-  ; --- Native messaging host: manifest wskazuje na zainstalowaną aplikację uruchamianą z flagą --host-natywny ---
+  ; --- Native messaging host: manifest wskazuje na zainstalowaną aplikację uruchamianą z flagą --native-host ---
   ; (Plik native-host.json jest dostarczony jako zasób do $INSTDIR\\resources\\installer; podmieniamy w nim ścieżkę i ID.)
   DetailPrint "Danaco Too: rejestracja natywnego hosta wiadomości"
-  WriteRegStr HKCU "Software\Google\Chrome\NativeMessagingHosts\${HOST_NATYWNY}" "" "$INSTDIR\resources\installer\native-host.json"
-  WriteRegStr HKCU "Software\Microsoft\Edge\NativeMessagingHosts\${HOST_NATYWNY}" "" "$INSTDIR\resources\installer\native-host.json"
+  WriteRegStr HKCU "Software\Google\Chrome\NativeMessagingHosts\${NATIVE_HOST}" "" "$INSTDIR\resources\installer\native-host.json"
+  WriteRegStr HKCU "Software\Microsoft\Edge\NativeMessagingHosts\${NATIVE_HOST}" "" "$INSTDIR\resources\installer\native-host.json"
 
   ; --- Usunięcie wpisu ExtensionInstallForcelist pozostawionego przez wersje 0.1.x ---
   DeleteRegValue HKCU "Software\Policies\Google\Chrome\ExtensionInstallForcelist" "1"
@@ -24,8 +24,8 @@
 
 !macro NSIS_HOOK_POSTUNINSTALL
   DetailPrint "Danaco Too: usuwanie natywnego hosta i zasad rozszerzenia"
-  DeleteRegKey HKCU "Software\Google\Chrome\NativeMessagingHosts\${HOST_NATYWNY}"
-  DeleteRegKey HKCU "Software\Microsoft\Edge\NativeMessagingHosts\${HOST_NATYWNY}"
+  DeleteRegKey HKCU "Software\Google\Chrome\NativeMessagingHosts\${NATIVE_HOST}"
+  DeleteRegKey HKCU "Software\Microsoft\Edge\NativeMessagingHosts\${NATIVE_HOST}"
   DeleteRegValue HKCU "Software\Policies\Google\Chrome\ExtensionInstallForcelist" "1"
   DeleteRegValue HKCU "Software\Policies\Microsoft\Edge\ExtensionInstallForcelist" "1"
 !macroend

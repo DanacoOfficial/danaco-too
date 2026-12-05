@@ -14,9 +14,9 @@ const G = TEXT.deviceFeatures.voice;
 const root = document.getElementById('app')!;
 
 function render(state?: HTMLElement): void {
-  const button = h('button', { class: 'btn btn--glowny', type: 'button', id: 'allow' }, icon('microphone', true), G.consentButton);
+  const button = h('button', { class: 'btn btn--main', type: 'button', id: 'allow' }, icon('microphone', true), G.consentButton);
   button.addEventListener('click', () => { void ask(button); });
-  clear(root, h('main', { class: 'karta zgoda-mikrofonu__karta' },
+  clear(root, h('main', { class: 'card consent-microphone__card' },
     h('div', { class: 'consent-microphone__head' }, h('img', { src: 'appearance/symbol.svg', alt: '', width: '40', height: '40' }), h('h1', {}, G.consentTitle)),
     h('p', {}, G.consentDescription),
     h('div', { id: 'result', 'aria-live': 'polite' }, state ?? null),

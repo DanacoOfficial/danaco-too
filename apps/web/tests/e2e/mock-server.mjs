@@ -50,7 +50,7 @@ const state = {
     { category: '*', level: 1, lockedMaxLevel: 3, description: 'Poziom domyślny' },
     { category: 'personal', level: 1, lockedMaxLevel: 3, description: 'Wiadomości osobiste' },
     { category: 'work', level: 1, lockedMaxLevel: 2, description: 'Wiadomości służbowe' },
-    { category: 'finanse', level: 0, lockedMaxLevel: 0, description: 'Finanse (zablokowane w kodzie)' },
+    { category: 'finance', level: 0, lockedMaxLevel: 0, description: 'Finanse (zablokowane w kodzie)' },
   ],
   decisions: [
     { id: 'admin-09ee9d16:7', kind: 'plan', title: 'Wybór bazy dla modułu pamięci', summary: 'PostgreSQL z pgvector albo osobny silnik wektorowy.', state: 'pending', pointNr: 4, irreversible: false, account: 'admin', place: 'danaco-too', sessionTitle: 'Plan Danaco Too', firstSeenAt: new Date().toISOString() },
@@ -81,12 +81,12 @@ function broadcast(k) {
 }
 
 // --- WebSocket /ws (RFC 6455, tylko ramki tekstowe) z wyzwaniem Ed25519 jak w rdzeniu (ws.py) ---
-function wsFrame(text, opkod = 0x1) {
+function wsFrame(text, opcode = 0x1) {
   const data = Buffer.from(text);
   let header;
-  if (data.length < 126) header = Buffer.from([0x80 | opkod, data.length]);
-  else if (data.length < 65536) { header = Buffer.alloc(4); header[0] = 0x80 | opkod; header[1] = 126; header.writeUInt16BE(data.length, 2); }
-  else { header = Buffer.alloc(10); header[0] = 0x80 | opkod; header[1] = 127; header.writeBigUInt64BE(BigInt(data.length), 2); }
+  if (data.length < 126) header = Buffer.from([0x80 | opcode, data.length]);
+  else if (data.length < 65536) { header = Buffer.alloc(4); header[0] = 0x80 | opcode; header[1] = 126; header.writeUInt16BE(data.length, 2); }
+  else { header = Buffer.alloc(10); header[0] = 0x80 | opcode; header[1] = 127; header.writeBigUInt64BE(BigInt(data.length), 2); }
   return Buffer.concat([header, data]);
 }
 function closeFrame(code) {
@@ -116,7 +116,7 @@ function handleWs(req, socket) {
     buffer = Buffer.concat([buffer, chunk]);
     for (;;) {
       if (buffer.length < 2) return;
-      const opkod = buffer[0] & 0x0f;
+      const opcode = buffer[0] & 0x0f;
       let len = buffer[1] & 0x7f;
       let offset = 2;
       if (len === 126) { if (buffer.length < 4) return; len = buffer.readUInt16BE(2); offset = 4; }
@@ -126,15 +126,15 @@ function handleWs(req, socket) {
       const content = Buffer.from(buffer.subarray(offset + 4, offset + 4 + len));
       for (let i = 0; i < content.length; i++) content[i] ^= mask[i % 4];
       buffer = buffer.subarray(offset + 4 + len);
-      if (opkod === 0x8) { socket.end(); return; }
-      if (opkod === 0x9) { socket.write(wsFrame(content.toString(), 0xA)); continue; }
-      if (opkod !== 0x1) continue;
+      if (opcode === 0x8) { socket.end(); return; }
+      if (opcode === 0x9) { socket.write(wsFrame(content.toString(), 0xA)); continue; }
+      if (opcode !== 0x1) continue;
       let envelope;
       try { envelope = JSON.parse(content.toString()); } catch { continue; }
       if (envelope.type !== 'auth.response') continue;
       const id = String(envelope.payload?.deviceId ?? '');
       const key = state.devices.get(id);
-      if (!key || !verify(key, `DANACO-TOO-WS-V1\n${nonce}\n${id}`, String(envelope.payload?.signature ?? ''))) {
+      if (!key || !verifySignature(key, `DANACO-TOO-WS-V1\n${nonce}\n${id}`, String(envelope.payload?.signature ?? ''))) {
         sendPrivateEnvelope('error', { code: 'E_UNAUTHORIZED', message: 'Podpis wyzwania jest nieprawidłowy.' });
         socket.write(closeFrame(4401));
         socket.end();
@@ -150,7 +150,7 @@ function handleWs(req, socket) {
     }
   });
 }
-function verify(rawKey, text, signatureB64) {
+function verifySignature(rawKey, text, signatureB64) {
   try {
     const key = createPublicKey({ key: Buffer.concat([SPKI_PREFIX, rawKey]), format: 'der', type: 'spki' });
     return verify(null, Buffer.from(text), key, Buffer.from(signatureB64, 'base64'));
@@ -178,7 +178,7 @@ function checkHeaders(req, body, deviceIdForced, rawKey) {
   if (Math.abs(Date.now() / 1000 - time) > 120) return { code: 'E_UNAUTHORIZED', status: 401 };
   const key = rawKey ?? state.devices.get(deviceId);
   if (!key) return { code: 'E_UNAUTHORIZED', status: 401 };
-  if (!verify(key, requestText(req.method, req.url, body, time, nonce, deviceId), signature)) return { code: 'E_UNAUTHORIZED', status: 401 };
+  if (!verifySignature(key, requestText(req.method, req.url, body, time, nonce, deviceId), signature)) return { code: 'E_UNAUTHORIZED', status: 401 };
   if (state.nonce.has(deviceId + nonce)) return { code: 'E_REPLAY', status: 409 };
   state.nonce.add(deviceId + nonce);
   return { ok: true, deviceId };
@@ -257,7 +257,7 @@ async function handleApi(req, reply) {
   }
   if (path === '/api/decisions/refresh') return sendJson(reply, 200, { items: state.decisions });
   const p = /^\/api\/decisions\/([^/]+)\/show-in-session$/.exec(path);
-  if (p) return sendJson(reply, 200, { id: decodeURIComponent(p[1]), account: 'admin', sessionId: '09ee9d16', place: 'danaco-too', pointNr: 4, instruction: 'nadzor-akceptuj 4' });
+  if (p) return sendJson(reply, 200, { id: decodeURIComponent(p[1]), account: 'admin', sessionId: '09ee9d16', place: 'danaco-too', pointNr: 4, instruction: 'supervision-approve 4' });
   if (path === '/api/work-orders') return sendJson(reply, 200, { items: state.orders });
   if (path === '/api/autonomy' && req.method === 'GET') {
     const d = state.autonomy.find((a) => a.category === '*');
@@ -290,7 +290,7 @@ function checkConfirmation(deviceId, action, body) {
   if (Math.abs(Date.now() / 1000 - p.signedAt) > 120) return false;
   const { confirmation, ...without } = body;
   const hash = createHash('sha256').update(canonicalJson(without), 'utf8').digest('hex');
-  return verify(state.devices.get(deviceId), ['DANACO-TOO-CONFIRM-V1', deviceId, action, hash, String(p.signedAt)].join('\n'), p.signature);
+  return verifySignature(state.devices.get(deviceId), ['DANACO-TOO-CONFIRM-V1', deviceId, action, hash, String(p.signedAt)].join('\n'), p.signature);
 }
 function audit(deviceId, action, level = 'change', undoable = false) {
   state.memoryAudit += 1;
@@ -386,8 +386,8 @@ function handleModules(req, reply, url, data, w) {
     if (s === '/api/credentials' && m === 'GET') return sendJson(reply, 200, { items: state.accesses.map(accessDescription) });
     if (s === '/api/credentials' && m === 'POST') {
       if (!checkConfirmation(w.deviceId, 'access.add', data)) return error(reply, 'E_CONFIRMATION_REQUIRED', 403, 'Potwierdź biometrią lub hasłem urządzenia, aby zapisać dostęp.');
-      const kindy = ['mail_app_password', 'computer_tunnel', 'server_sudo', 'session_password'];
-      if (!kindy.includes(data.kind) || !data.name || typeof data.secret !== 'object') return error(reply, 'E_BAD_REQUEST', 400, 'Nieprawidłowe pola: kind, name, secret.');
+      const kinds = ['mail_app_password', 'computer_tunnel', 'server_sudo', 'session_password'];
+      if (!kinds.includes(data.kind) || !data.name || typeof data.secret !== 'object') return error(reply, 'E_BAD_REQUEST', 400, 'Nieprawidłowe pola: kind, name, secret.');
       if (state.accesses.some((d) => d.state === 'active' && d.kind === data.kind && d.name === data.name)) return error(reply, 'E_CONFLICT', 409, 'Konflikt.');
       state.accessSecrets = { ...(state.accessSecrets ?? {}) };
       const id = crypto.randomUUID();
@@ -440,7 +440,7 @@ function staticFile(req, reply) {
 }
 
 let mock = null;
-if (!args['bez-mock-core']) {
+if (!args['no-mock-core']) {
   const script = resolve(HERE, args['mock-script'] ?? '../../../../tests/integration/mocks/mock_core.py');
   mock = spawn('python3', [script, '--port', String(PORT_MOCK)], { stdio: 'inherit' });
   mock.on('error', (e) => console.error('mock-core:', e.message));
@@ -454,8 +454,8 @@ const server = http.createServer((req, reply) => {
     ] });
   }
   // sterowanie atrapą w testach (nie istnieje w prawdziwym rdzeniu)
-  if (req.url.startsWith('/__atrapa/')) {
-    const action = req.url.slice('/__atrapa/'.length);
+  if (req.url.startsWith('/__stub/')) {
+    const action = req.url.slice('/__stub/'.length);
     if (action === 'ws-disable') { state.wsEnabled = false; for (const g of state.openSockets) g.destroy(); }
     if (action === 'ws-enable') state.wsEnabled = true;
     if (action === 'dump') { for (const g of state.openSockets) g.destroy(); for (const o of state.subscribers) o.end(); }

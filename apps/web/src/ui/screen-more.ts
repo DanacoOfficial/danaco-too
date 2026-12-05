@@ -12,7 +12,7 @@ const ITEMS: { appScreen: ScreenName; name: string; description: string; icon: s
   { appScreen: 'messages', name: N.messages, description: W.messages, icon: 'message' },
   { appScreen: 'memory', name: N.memory, description: W.memory, icon: 'memory' },
   { appScreen: 'log', name: N.log, description: W.log, icon: 'log' },
-  { appScreen: 'history', name: N.historyItems, description: W.historyItems, icon: 'conversation' },
+  { appScreen: 'history', name: N.history, description: W.history, icon: 'conversation' },
   { appScreen: 'settings', name: TEXT.settings.groups.accesses.name, description: W.accesses, icon: 'padlock', subpath: 'accesses' },
   { appScreen: 'settings', name: N.settings, description: W.settings, icon: 'settings' },
   { appScreen: 'apps', name: N.apps, description: W.apps, icon: 'start' },

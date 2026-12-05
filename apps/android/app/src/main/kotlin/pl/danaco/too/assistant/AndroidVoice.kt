@@ -19,7 +19,7 @@ import pl.danaco.too.voice.AudioRecordCapture
 
 /** Mikrofon telefonu (AudioRecord 16 kHz) z detektorem końca wypowiedzi i wykrywaniem przerwania mową. */
 class AndroidMicrophone(private val capture: AudioRecordCapture) : Microphone {
-    override fun maConsent(): Boolean = capture.hasPermission()
+    override fun hasConsent(): Boolean = capture.hasPermission()
 
     override suspend fun recordUtterance(finish: () -> Boolean): ByteArray? {
         val detector = UtteranceDetector()
@@ -48,7 +48,7 @@ class AndroidMicrophone(private val capture: AudioRecordCapture) : Microphone {
 }
 
 /** Odtwarzanie Ogg/Opus z syntezy mowy (MediaPlayer, kanał asystenta). */
-class SpeakerAndroid(private val context: Context) : Speaker {
+class AndroidSpeaker(private val context: Context) : Speaker {
     @Volatile private var player: MediaPlayer? = null
     @Volatile private var end: (() -> Unit)? = null
 
@@ -100,17 +100,17 @@ class TooServer(private val session: TooSession) : VoiceServer {
     override suspend fun synthesize(text: String): ByteArray = convert { session.core.tts(text) }
 
     private suspend fun <T> convert(block: suspend () -> T): T {
-        if (session.device.value == null) throw ErrorVoice(Problem.NO_PAIRING)
+        if (session.device.value == null) throw VoiceError(Problem.NO_PAIRING)
         session.start()
         return try {
             block()
         } catch (e: CoreApiException) {
-            throw ErrorVoice(problemZ(e.code), e)
+            throw VoiceError(problemFor(e.code), e)
         }
     }
 
     companion object {
-        fun problemZ(code: String): Problem = when (code) {
+        fun problemFor(code: String): Problem = when (code) {
             "E_VOICE_UNAVAILABLE" -> Problem.SPEECH_DISABLED
             "E_TIMEOUT" -> Problem.NO_ANSWER
             "E_UNAUTHORIZED", "E_DEVICE_REVOKED" -> Problem.NO_PAIRING

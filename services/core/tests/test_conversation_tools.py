@@ -65,7 +65,7 @@ class TestLoopTools(unittest.IsolatedAsyncioTestCase):
     async def test_model_calls_tool_and_core_executes_it_and_returns_result(self) -> None:
         executed = []
 
-        async def handler(args, actor, cid):
+        async def handler(args, actor, conversation_id):
             executed.append((args, actor))
             return {"items": [{"text": "notatka 1"}]}
 

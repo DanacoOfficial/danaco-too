@@ -53,12 +53,12 @@ class TestVoice(unittest.IsolatedAsyncioTestCase):
     async def test_stt_sends_key_in_header_not_in_address(self) -> None:
         tasks: list[httpx.Request] = []
 
-        def handling(task: httpx.Request) -> httpx.Response:
+        def handler(task: httpx.Request) -> httpx.Response:
             tasks.append(task)
             return httpx.Response(200, json={"results": [{"alternatives": [{"transcript": " Dzień dobry ", "confidence": 0.91}]},
                                                          {"alternatives": [{"transcript": "wszystkim"}]}]})
 
-        speech = GoogleSpeech(self.configuration, httpx.MockTransport(handling))
+        speech = GoogleSpeech(self.configuration, httpx.MockTransport(handler))
         session = SttSession(speech, self.configuration, "OGG_OPUS", 48000)
         session.feed(b"abc")
         session.feed(b"def")
@@ -97,11 +97,11 @@ class TestVoice(unittest.IsolatedAsyncioTestCase):
     async def test_tts_request_and_response(self) -> None:
         tasks: list[httpx.Request] = []
 
-        def handling(task: httpx.Request) -> httpx.Response:
+        def handler(task: httpx.Request) -> httpx.Response:
             tasks.append(task)
             return httpx.Response(200, json={"audioContent": base64.b64encode(b"OggS-sound").decode()})
 
-        service = VoiceService(GoogleSpeech(self.configuration, httpx.MockTransport(handling)), self.configuration)
+        service = VoiceService(GoogleSpeech(self.configuration, httpx.MockTransport(handler)), self.configuration)
         synthesis = await service.tts("Dzień dobry", 1.1)
         self.assertEqual((synthesis.audio, synthesis.mime_type, synthesis.codec), (b"OggS-sound", "audio/ogg", "opus"))
         body = json.loads(tasks[0].content)

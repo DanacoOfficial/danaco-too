@@ -37,8 +37,8 @@ class ValidationTest {
 
     @Test
     fun numeralForms() {
-        assertEquals("mark", Validation.form(1, Validation.Texts.CHARS))
-        assertEquals("chars", Validation.form(22, Validation.Texts.CHARS))
+        assertEquals("znak", Validation.form(1, Validation.Texts.CHARS))
+        assertEquals("znaki", Validation.form(22, Validation.Texts.CHARS))
         assertEquals("znaków", Validation.form(12, Validation.Texts.CHARS))
     }
 

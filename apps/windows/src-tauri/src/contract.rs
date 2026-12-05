@@ -1,11 +1,11 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/schemas/contract.json i generate.mjs).
-// Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash dc4fcc9cf640a829.
+// Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash 0beeb7d0c551795b.
 #![allow(dead_code)]
 
 use serde::{Deserialize, Serialize};
 
 pub const CONTRACT_VERSION: &str = "0.5.0";
-pub const CONTRACT_HASH: &str = "dc4fcc9cf640a829";
+pub const CONTRACT_HASH: &str = "0beeb7d0c551795b";
 
 /// Stan koperty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -884,7 +884,7 @@ pub struct AuditEntry {
     /// command, content lub system.
     #[serde(rename = "plane")]
     pub plane: String,
-    /// obszar.czynnosc.
+    /// area.action.
     #[serde(rename = "action")]
     pub action: String,
     /// read, change lub critical.
@@ -1448,10 +1448,10 @@ pub struct CredentialConfirmation {
     pub signature: String,
 }
 
-/// Ciało żądania DELETE /api/memory/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr twarde=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {"id": <id wpisu>, "hard": true} (działanie podpisu: memory.delete_hard).
+/// Ciało żądania DELETE /api/memory/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr hard=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {"id": <id wpisu>, "hard": true} (działanie podpisu: memory.delete_hard).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MemoryDeleteRequest {
-    /// Wymagane przy twarde=1; podpis nad {id, hard:true}.
+    /// Wymagane przy hard=1; podpis nad {id, hard:true}.
     #[serde(rename = "confirmation")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub confirmation: Option<CredentialConfirmation>,

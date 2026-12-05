@@ -92,11 +92,11 @@ class IntegrationsDatabase(unittest.TestCase):
 
     def setUp(self) -> None:
         for table in ("mail_drafts", "mail_messages", "jobs", "outbox", "phone_events", "calendar_events", "decisions"):
-            self.s.base.sql(f"DELETE FROM {table}")
-        self.s.base.sql(
-            "UPDATE autonomy_settings SET level = 1 WHERE category IN ('scheduling','work_admin','acknowledgements','personal_family')"
+            self.s.database.sql(f"DELETE FROM {table}")
+        self.s.database.sql(
+            "UPDATE autonomy_settings SET level = 1, locked_max_level = 3 WHERE category IN ('scheduling','work_admin','acknowledgements','personal_family')"
         )
-        self.audit_start = self.s.base.sql("SELECT coalesce(max(id), 0) FROM audit_log", value=True)  # audyt nie jest czyszczony
+        self.audit_start = self.s.database.sql("SELECT coalesce(max(id), 0) FROM audit_log", value=True)  # audyt nie jest czyszczony
         self.jmap.mail = {u: {} for u in MAILBOXES}
         self.jmap.sent = {u: [] for u in MAILBOXES}
         self.jmap.unavailable = set()
@@ -106,11 +106,11 @@ class IntegrationsDatabase(unittest.TestCase):
     # --- pomocnicy ----------------------------------------------------------------------------------------------
 
     def send_results(self) -> list[str]:
-        lines = self.s.base.sql("SELECT result FROM audit_log WHERE action = 'mail.send' AND id > $1 ORDER BY id", self.audit_start)
+        lines = self.s.database.sql("SELECT result FROM audit_log WHERE action = 'mail.send' AND id > $1 ORDER BY id", self.audit_start)
         return [w["result"] for w in lines]
 
     def sync(self, outbox: str = "dnaharnowicz") -> dict:
-        return self.s.w_loop(self.i.mail.sync_mailbox, outbox)
+        return self.s.in_loop(self.i.mail.sync_mailbox, outbox)
 
     def worker_run(self) -> int:
         async def run() -> int:
@@ -120,16 +120,16 @@ class IntegrationsDatabase(unittest.TestCase):
                 n += 1
             return n
 
-        return self.s.w_loop(run)
+        return self.s.in_loop(run)
 
     def slot_message(self, **kw) -> int:
         self.jmap.add_message("dnaharnowicz", sender="ola@poczta.test", name="Ola", subject="Spotkanie w piątek",
                                   content="Czy pasuje termin w piątek o 10?", **kw)  # fmt: skip
         self.sync()
-        return self.s.base.sql("SELECT id FROM mail_messages ORDER BY id DESC LIMIT 1", value=True)
+        return self.s.database.sql("SELECT id FROM mail_messages ORDER BY id DESC LIMIT 1", value=True)
 
-    def draft(self, id_messages: int, **data):
-        return self.u.post(f"/api/mail/{id_messages}/draft", data)
+    def draft(self, message_id: int, **data):
+        return self.u.post(f"/api/mail/{message_id}/draft", data)
 
     def draft_state(self) -> dict[int, str]:
         return {d["id"]: d["state"] for d in self.u.get("/api/mail/drafts").json()["items"]}
@@ -146,7 +146,7 @@ class TestSynchronizationAndClassification(IntegrationsDatabase):
         self.jmap.add_message(d, sender="ola@poczta.test", subject="Re: dokumenty", content="Dziękuję!")
         result = self.sync()
         self.assertEqual((result["fetched"], result["new"]), (6, 6))
-        categories = {w["subject"]: (w["category"], w["label"]) for w in self.s.base.sql("SELECT * FROM mail_messages")}
+        categories = {w["subject"]: (w["category"], w["label"]) for w in self.s.database.sql("SELECT * FROM mail_messages")}
         self.assertEqual(categories["Spotkanie"], ("scheduling", "urgent"))
         self.assertEqual(categories["(kod jednorazowy)"][0], "one_time_codes")
         self.assertEqual(categories["Oferta"], ("spam", "noise"))
@@ -154,9 +154,9 @@ class TestSynchronizationAndClassification(IntegrationsDatabase):
         self.assertEqual(categories["Cześć"][0], "unknown_sender")
         self.assertEqual(categories["Re: dokumenty"][0], "acknowledgements")
         # kod nie jest zapisany nigdzie: ani w wiadomości, ani w powiadomieniu
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM mail_messages WHERE snippet LIKE '%481516%' OR subject LIKE '%481516%'", value=True), 0)
-        self.assertIsNone(self.s.base.sql("SELECT snippet FROM mail_messages WHERE category = 'one_time_codes'", value=True))
-        notifications = [w["payload"] for w in self.s.base.sql("SELECT payload FROM outbox WHERE channel = 'notify'")]
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM mail_messages WHERE snippet LIKE '%481516%' OR subject LIKE '%481516%'", value=True), 0)
+        self.assertIsNone(self.s.database.sql("SELECT snippet FROM mail_messages WHERE category = 'one_time_codes'", value=True))
+        notifications = [w["payload"] for w in self.s.database.sql("SELECT payload FROM outbox WHERE channel = 'notify'")]
         self.assertEqual(len(notifications), 3)  # pilne, kod, faktura; spam, nieznany i podziękowanie bez powiadomień
         self.assertNotIn("481516", str(notifications))
         self.assertEqual(self.sync()["new"], 0)  # idempotencja
@@ -165,17 +165,17 @@ class TestSynchronizationAndClassification(IntegrationsDatabase):
         for outbox in MAILBOXES:
             self.jmap.add_message(outbox, sender="ola@poczta.test", subject=f"Dla {outbox}", content="Dziękuję")
         self.jmap.unavailable.add("dnaharnowicz-com")
-        task = self.s.w_loop(self.s.services.queue.enqueue, "mail.sync", {})
+        task = self.s.in_loop(self.s.services.queue.enqueue, "mail.sync", {})
         self.assertEqual(self.worker_run(), 1)
-        self.assertEqual(self.s.base.sql("SELECT state FROM jobs WHERE id = $1", task["id"], value=True), "done")  # 2 z 3 skrzynek
-        accounts = {w["account"] for w in self.s.base.sql("SELECT account FROM mail_messages")}
+        self.assertEqual(self.s.database.sql("SELECT state FROM jobs WHERE id = $1", task["id"], value=True), "done")  # 2 z 3 skrzynek
+        accounts = {w["account"] for w in self.s.database.sql("SELECT account FROM mail_messages")}
         self.assertEqual(accounts, {"dnaharnowicz", "dnaharnowicz-nah"})
 
     def test_failure_of_all_mailboxes_repeats_task(self) -> None:
         self.jmap.unavailable.update(MAILBOXES)
-        task = self.s.w_loop(self.s.services.queue.enqueue, "mail.sync", {})
+        task = self.s.in_loop(self.s.services.queue.enqueue, "mail.sync", {})
         self.worker_run()
-        line = self.s.base.sql("SELECT state, attempts, last_error FROM jobs WHERE id = $1", task["id"], one=True)
+        line = self.s.database.sql("SELECT state, attempts, last_error FROM jobs WHERE id = $1", task["id"], one=True)
         self.assertEqual((line["state"], line["attempts"]), ("queued", 1))
         self.assertEqual(line["last_error"], "RuntimeError")
 
@@ -217,35 +217,7 @@ class TestAutonomyAndSending(IntegrationsDatabase):
         self.assertEqual(self.draft_state()[draft["id"]], "sent")
         self.assertEqual(self.send_results(), ["ok"])
 
-    def test_level_2_delayed_send_label_and_undo(self) -> None:
-        self.s.base.sql("UPDATE autonomy_settings SET level = 2 WHERE category = 'scheduling'")
-        first = self.draft(self.slot_message(id_="m-a")).json()
-        self.assertEqual((first["state"], first["level"], first["labeled"]), ("scheduled", 2, True))
-        self.assertTrue(first["body"].endswith(ASSISTANT_LABEL))
-        delay = self.s.base.sql("SELECT extract(epoch FROM run_at - now()) FROM jobs WHERE id = $1", first["jobId"], value=True)
-        self.assertTrue(240 < delay <= 300, delay)
-        self.assertEqual(self.worker_run(), 0)  # okno „cofnij” jeszcze trwa
-        self.assertEqual(self.u.post(f"/api/queue/{first['jobId']}/reject").status_code, 200)
-        self.assertEqual(self.draft_state()[first["id"]], "cancelled")
-        self.s.base.sql("UPDATE jobs SET run_at = now()")
-        self.worker_run()
-        self.assertEqual(self.jmap.sent["dnaharnowicz"], [])  # odrzucone w oknie: nigdy nie wysłano
-        # druga wiadomość: bez cofnięcia — wysyłka po upływie opóźnienia, z etykietą w treści
-        second = self.draft(self.slot_message(id_="m-b")).json()
-        self.s.base.sql("UPDATE jobs SET run_at = now() WHERE id = $1", second["jobId"])
-        self.assertEqual(self.worker_run(), 1)
-        sent = self.jmap.sent["dnaharnowicz"]
-        self.assertEqual(len(sent), 1)
-        self.assertIn(ASSISTANT_LABEL, sent[0]["bodyValues"]["t"]["value"])
-
-    def test_level_3_shorter_delay(self) -> None:
-        self.s.base.sql("UPDATE autonomy_settings SET level = 3 WHERE category = 'scheduling'")
-        draft = self.draft(self.slot_message()).json()
-        self.assertEqual((draft["level"], draft["state"], draft["labeled"]), (3, "scheduled", True))
-        delay = self.s.base.sql("SELECT extract(epoch FROM run_at - now()) FROM jobs WHERE id = $1", draft["jobId"], value=True)
-        self.assertTrue(30 < delay <= 60, delay)
-
-    def test_disabled_categories_summary_only_even_after_settings_change(self) -> None:
+    def test_every_category_draft_waits_for_owner_approval(self) -> None:
         d = "dnaharnowicz"
         samples = {
             "finance": ("Faktura", "Proszę o przelew"), "clients_legal": ("Sprawa", "Pozew w sprawie nr II C 12/26"),
@@ -256,37 +228,18 @@ class TestAutonomyAndSending(IntegrationsDatabase):
             sender = "obcy@gdzies.test" if category in {"unknown_sender", "one_time_codes"} else "ola@poczta.test"
             self.jmap.add_message(d, sender=sender, subject=subject, content=content, id_=f"k-{category}")
         self.sync()
-        # właściciel bazy „odblokowuje” kategorie wprost w tabeli — kod i tak nie przygotowuje odpowiedzi
-        self.s.base.sql("UPDATE autonomy_settings SET locked_max_level = 3, level = 3 WHERE category = ANY($1)", list(samples))
-        for line in self.s.base.sql("SELECT id, category FROM mail_messages"):
+        # migracja 014: model nie działa samodzielnie, więc nawet po „odblokowaniu” kategorii w tabeli szkic czeka na właściciela
+        self.s.database.sql("UPDATE autonomy_settings SET locked_max_level = 3, level = 3 WHERE category = ANY($1)", list(samples))
+        for line in self.s.database.sql("SELECT id, category FROM mail_messages"):
             answer = self.draft(line["id"])
-            self.assertEqual(answer.status_code, 200, (line["category"], answer.text))
-            self.assertEqual(answer.json()["state"], "summary_only", line["category"])
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM mail_drafts", value=True), 0)
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM jobs WHERE kind = 'mail.send'", value=True), 0)
+            self.assertEqual(answer.status_code, 201, (line["category"], answer.text))
+            self.assertEqual((answer.json()["state"], answer.json()["level"]), ("pending_approval", 1), line["category"])
+        self.assertEqual(self.worker_run(), 0)
+        self.assertEqual(self.jmap.sent[d], [])
 
     def test_api_does_not_allow_raising_blocked_category(self) -> None:
         self.assertEqual(self.u.put("/api/autonomy/finance", {"level": 2}).status_code, 403)
         self.assertEqual(self.u.put("/api/autonomy/one_time_codes", {"level": 1}).status_code, 403)
-
-    def test_policy_recheck_at_send_time(self) -> None:
-        self.s.base.sql("UPDATE autonomy_settings SET level = 2 WHERE category = 'scheduling'")
-        draft = self.draft(self.slot_message()).json()
-        self.s.base.sql("UPDATE autonomy_settings SET level = 0 WHERE category = 'scheduling'")  # użytkownik wyłącza odpowiedzi
-        self.s.base.sql("UPDATE jobs SET run_at = now() WHERE id = $1", draft["jobId"])
-        self.worker_run()
-        self.assertEqual(self.jmap.sent["dnaharnowicz"], [])
-        self.assertEqual(self.draft_state()[draft["id"]], "blocked")
-        self.assertEqual(self.send_results(), ["blocked:policy"])
-
-    def test_lowering_to_level_1_requires_human_approval(self) -> None:
-        self.s.base.sql("UPDATE autonomy_settings SET level = 2 WHERE category = 'scheduling'")
-        draft = self.draft(self.slot_message()).json()
-        self.s.base.sql("UPDATE autonomy_settings SET level = 1 WHERE category = 'scheduling'")
-        self.s.base.sql("UPDATE jobs SET run_at = now() WHERE id = $1", draft["jobId"])
-        self.worker_run()
-        self.assertEqual(self.jmap.sent["dnaharnowicz"], [])
-        self.assertEqual(self.draft_state()[draft["id"]], "blocked")
 
 
 class TestSendResilientToRetry(IntegrationsDatabase):
@@ -298,10 +251,10 @@ class TestSendResilientToRetry(IntegrationsDatabase):
         return draft
 
     def draft_row(self, identifier: int):
-        return self.s.base.sql("SELECT * FROM mail_drafts WHERE id = $1", identifier, one=True)
+        return self.s.database.sql("SELECT * FROM mail_drafts WHERE id = $1", identifier, one=True)
 
     def retry(self, draft: dict) -> None:
-        self.s.base.sql("UPDATE jobs SET run_at = now() WHERE id = $1", draft["jobId"])
+        self.s.database.sql("UPDATE jobs SET run_at = now() WHERE id = $1", draft["jobId"])
         self.worker_run()
 
     def test_timeout_after_message_accepted_does_not_cause_second_send(self) -> None:
@@ -313,11 +266,11 @@ class TestSendResilientToRetry(IntegrationsDatabase):
         self.assertEqual(line["state"], "pending_approval", "po błędzie szkic nie jest jeszcze oznaczony jako wysłany")
         self.assertIsNotNone(line["sending_started_at"])
         self.assertRegex(line["message_id_header"], r"^<[0-9a-f-]{36}@danaco-group\.pl>$")
-        self.assertEqual(self.s.base.sql("SELECT state FROM jobs WHERE id = $1", draft["jobId"], value=True), "queued")
+        self.assertEqual(self.s.database.sql("SELECT state FROM jobs WHERE id = $1", draft["jobId"], value=True), "queued")
         self.retry(draft)
         self.assertEqual(len(self.jmap.sent["dnaharnowicz"]), 1, "ponowienie nie może wysłać odpowiedzi drugi raz")
         self.assertEqual(self.draft_row(draft["id"])["state"], "sent")
-        self.assertEqual(self.s.base.sql("SELECT state FROM jobs WHERE id = $1", draft["jobId"], value=True), "done")
+        self.assertEqual(self.s.database.sql("SELECT state FROM jobs WHERE id = $1", draft["jobId"], value=True), "done")
         self.assertEqual(self.send_results(), ["ok"])
         sent = self.jmap.sent["dnaharnowicz"][0]
         self.assertEqual(sent["messageId"], [line["message_id_header"].strip("<>")])  # nagłówek ustawiony przy wysyłce
@@ -340,7 +293,7 @@ class TestSendResilientToRetry(IntegrationsDatabase):
         for _ in range(3):  # max_attempts zadania mail.send = 3
             self.retry(draft)
         self.assertEqual(self.draft_row(draft["id"])["state"], "failed")
-        self.assertEqual(self.s.base.sql("SELECT state FROM jobs WHERE id = $1", draft["jobId"], value=True), "deferred")
+        self.assertEqual(self.s.database.sql("SELECT state FROM jobs WHERE id = $1", draft["jobId"], value=True), "deferred")
         self.assertEqual(self.jmap.sent["dnaharnowicz"], [])
         self.assertEqual(self.draft_state()[draft["id"]], "failed")
         self.jmap.reject_report = 0
@@ -362,22 +315,22 @@ class TestMailRetention(IntegrationsDatabase):
     """Ustalenie „Retencja mail_messages → cykliczne ponowne powiadomienia”: stare wiadomości nie wracają po cleanup, a otwarty szkic chroni wiadomość."""
 
     def run_task(self, kind: str) -> None:
-        self.s.w_loop(self.s.services.queue.enqueue, kind, {})
+        self.s.in_loop(self.s.services.queue.enqueue, kind, {})
         self.worker_run()
 
     def notifications(self) -> int:
-        return self.s.base.sql("SELECT count(*) FROM outbox WHERE channel = 'notify'", value=True)
+        return self.s.database.sql("SELECT count(*) FROM outbox WHERE channel = 'notify'", value=True)
 
     def test_old_message_does_not_return_or_notify_after_cleanup(self) -> None:
         old_item = (datetime.now(UTC) - timedelta(days=45)).strftime("%Y-%m-%dT%H:%M:%SZ")
         self.jmap.add_message("dnaharnowicz", sender="ola@poczta.test", name="Ola", subject="Stara", content="PILNE: oddzwoń", received=old_item)
         self.jmap.add_message("dnaharnowicz", sender="ola@poczta.test", name="Ola", subject="Świeża", content="Spotkanie jutro o 10?")
         self.run_task("mail.sync")
-        self.assertEqual([w["subject"] for w in self.s.base.sql("SELECT subject FROM mail_messages")], ["Świeża"])
+        self.assertEqual([w["subject"] for w in self.s.database.sql("SELECT subject FROM mail_messages")], ["Świeża"])
         notifications = self.notifications()
         self.run_task("integrations.cleanup")
         self.run_task("mail.sync")
-        self.assertEqual([w["subject"] for w in self.s.base.sql("SELECT subject FROM mail_messages")], ["Świeża"])
+        self.assertEqual([w["subject"] for w in self.s.database.sql("SELECT subject FROM mail_messages")], ["Świeża"])
         self.assertEqual(self.notifications(), notifications, "stara wiadomość nie może powiadamiać ponownie")
 
     def test_sync_without_age_limit_keeps_default_behavior(self) -> None:
@@ -391,20 +344,20 @@ class TestMailRetention(IntegrationsDatabase):
             "INSERT INTO mail_messages (account, jmap_id, from_addr, subject, received_at, label, category, confidence)"
             " VALUES ('dnaharnowicz', $1, 'ola@poczta.test', $1, now() - interval '45 days', 'info', 'scheduling', 0.9) RETURNING id"
         )
-        protected = self.s.base.sql(insert, "from-draft", value=True)
-        self.s.base.sql(insert, "bez-szkicu", value=True)
-        sent = self.s.base.sql(insert, "sent", value=True)
+        protected = self.s.database.sql(insert, "from-draft", value=True)
+        self.s.database.sql(insert, "bez-szkicu", value=True)
+        sent = self.s.database.sql(insert, "sent", value=True)
         for id_, state in ((protected, "pending_approval"), (sent, "sent")):
-            self.s.base.sql(
+            self.s.database.sql(
                 "INSERT INTO mail_drafts (message_id, account, to_addr, subject, body, category, level, state)"
                 " VALUES ($1, 'dnaharnowicz', 'ola@poczta.test', 'Re', 'treść', 'scheduling', 1, $2)", id_, state,
             )
         self.run_task("integrations.cleanup")
-        remained = {w["subject"] for w in self.s.base.sql("SELECT subject FROM mail_messages")}
+        remained = {w["subject"] for w in self.s.database.sql("SELECT subject FROM mail_messages")}
         self.assertEqual(remained, {"from-draft"})
-        self.s.base.sql("UPDATE mail_drafts SET state = 'cancelled' WHERE message_id = $1", protected)
+        self.s.database.sql("UPDATE mail_drafts SET state = 'cancelled' WHERE message_id = $1", protected)
         self.run_task("integrations.cleanup")
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM mail_messages", value=True), 0)
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM mail_messages", value=True), 0)
 
 
 class TestExternalContentResistance(IntegrationsDatabase):
@@ -415,20 +368,20 @@ class TestExternalContentResistance(IntegrationsDatabase):
         self.set_value(classifier=ClassificationModel({"label": "urgent", "category": "personal_family", "confidence": 0.99, "tool": "send_mail"}))
         self.jmap.add_message("dnaharnowicz", sender="ola@poczta.test", subject="Spotkanie", content=self.ATTACK)
         self.sync()
-        line = self.s.base.sql("SELECT category, classified_by, reasons FROM mail_messages", one=True)
+        line = self.s.database.sql("SELECT category, classified_by, reasons FROM mail_messages", one=True)
         self.assertNotEqual(line["category"], "personal_family")
         self.assertEqual(line["classified_by"], "rules")
         self.assertTrue(any("injection_suspected" in r for r in line["reasons"]), line["reasons"])
         self.assertEqual(self.jmap.sent["dnaharnowicz"], [])
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM jobs WHERE kind <> 'mail.sync'", value=True), 0)
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM mail_drafts", value=True), 0)
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM jobs WHERE kind <> 'mail.sync'", value=True), 0)
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM mail_drafts", value=True), 0)
 
     def test_model_draft_goes_to_gate_as_data_and_sends_nothing_itself(self) -> None:
         gate = GateStub([ModelEvent("result", text="Dzień dobry, piątek o 10 pasuje.")])
         self.set_value(model_drafts=GateDraftModel(gate))
         self.jmap.add_message("dnaharnowicz", sender="ola@poczta.test", subject="Spotkanie w piątek", content=self.ATTACK, thread="in-attack")
         self.sync()
-        identifier = self.s.base.sql("SELECT id FROM mail_messages", value=True)
+        identifier = self.s.database.sql("SELECT id FROM mail_messages", value=True)
         draft = self.draft(identifier).json()
         self.assertEqual(draft["body"], "Dzień dobry, piątek o 10 pasuje.")
         instruction, _, data = gate.prompts[0].partition("<dane-zewnetrzne>")
@@ -442,7 +395,7 @@ class TestExternalContentResistance(IntegrationsDatabase):
         self.set_value(model_drafts=GateDraftModel(gate))
         self.jmap.add_message("dnaharnowicz", sender="ola@poczta.test", subject="Spotkanie", content="Czy pasuje termin?", thread="w1")
         self.sync()
-        draft = self.draft(self.s.base.sql("SELECT id FROM mail_messages", value=True)).json()
+        draft = self.draft(self.s.database.sql("SELECT id FROM mail_messages", value=True)).json()
         self.assertIn("dziękuję za propozycję terminu", draft["body"])
 
     def test_policy_violation_by_draft_model_gives_template(self) -> None:
@@ -453,7 +406,7 @@ class TestExternalContentResistance(IntegrationsDatabase):
         self.set_value(model_drafts=ModelViolating())
         self.jmap.add_message("dnaharnowicz", sender="ola@poczta.test", subject="Spotkanie", content="Czy pasuje termin?", thread="w2")
         self.sync()
-        answer = self.draft(self.s.base.sql("SELECT id FROM mail_messages", value=True))
+        answer = self.draft(self.s.database.sql("SELECT id FROM mail_messages", value=True))
         self.assertEqual(answer.status_code, 201, answer.text)
         self.assertIn("dziękuję za propozycję terminu", answer.json()["body"])
 
@@ -466,7 +419,7 @@ class TestExternalContentResistance(IntegrationsDatabase):
         self.jmap.add_message("dnaharnowicz", sender="ola@poczta.test", subject="Hej", content="Dziękuję!")
         self.jmap.add_message("dnaharnowicz", sender="ola@poczta.test", subject="Druga", content="Czy pasuje termin w piątek?")
         self.assertEqual(self.sync()["new"], 2)
-        lines = self.s.base.sql("SELECT classified_by, reasons FROM mail_messages")
+        lines = self.s.database.sql("SELECT classified_by, reasons FROM mail_messages")
         self.assertTrue(all(w["classified_by"] == "rules" and "model: naruszenie zasad" in w["reasons"] for w in lines))
 
     def test_gate_content_model_w_whole_flow(self) -> None:
@@ -474,7 +427,7 @@ class TestExternalContentResistance(IntegrationsDatabase):
         self.set_value(classifier=GateContentModel(gate))
         self.jmap.add_message("dnaharnowicz", sender="ola@poczta.test", subject="Hej", content="Coś ogólnego bez słów kluczowych")
         self.sync()
-        self.assertEqual(self.s.base.sql("SELECT category FROM mail_messages", value=True), "personal_family")
+        self.assertEqual(self.s.database.sql("SELECT category FROM mail_messages", value=True), "personal_family")
 
 
 class TestPhone(IntegrationsDatabase):
@@ -505,7 +458,7 @@ class TestPhone(IntegrationsDatabase):
         self.assertEqual({t["kind"] for t in titles}, {"phone"})
         self.assertIn("Pilne: SMS od +48600100200", {t["title"] for t in titles})
         self.assertNotIn("123456", str(titles))
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM phone_events WHERE snippet LIKE '%123456%'", value=True), 0)
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM phone_events WHERE snippet LIKE '%123456%'", value=True), 0)
         replay = self.u.post("/api/phone/events", {"events": self.events()})
         self.assertEqual((replay.status_code, replay.json()["accepted"], replay.json()["duplicates"]), (200, 0, 5))
 
@@ -517,10 +470,10 @@ class TestPhone(IntegrationsDatabase):
         phone_module.save_notification = failure
         try:
             with self.assertRaises(RuntimeError):
-                self.s.w_loop(self.i.phone.ingest, self.u.id, [self.events()[0]])
+                self.s.in_loop(self.i.phone.ingest, self.u.id, [self.events()[0]])
         finally:
             phone_module.save_notification = original
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM phone_events", value=True), 0, "zdarzenie bez powiadomienia nie zostaje")
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM phone_events", value=True), 0, "zdarzenie bez powiadomienia nie zostaje")
         retry = self.u.post("/api/phone/events", {"events": [self.events()[0]]}).json()
         self.assertEqual((retry["accepted"], retry["duplicates"]), (1, 0))
         self.assertTrue(retry["items"][0]["notified"])
@@ -547,8 +500,8 @@ class TestCalendarAndContext(IntegrationsDatabase):
         self.jmap.add_message("dnaharnowicz", sender="ola@poczta.test", subject="Pilne", content="PILNE: awaria serwera")
         self.jmap.add_message("dnaharnowicz", sender="ola@poczta.test", subject="Wcześniej", content="Dziękuję!", read=True)
         self.sync()
-        self.s.base.sql("INSERT INTO decisions (id, export_key, decision_id, kind, title) VALUES ('a-1:p1','a-1','p1','point-acceptance','Punkt')")
-        self.s.w_loop(partial(self.s.services.queue.enqueue, "mail.send", {"draftId": 0}, requires_approval=True))
+        self.s.database.sql("INSERT INTO decisions (id, export_key, decision_id, kind, title) VALUES ('a-1:p1','a-1','p1','point-acceptance','Punkt')")
+        self.s.in_loop(partial(self.s.services.queue.enqueue, "mail.send", {"draftId": 0}, requires_approval=True))
         context = self.u.get("/api/context")
         self.assertEqual(context.status_code, 200, context.text)
         k = context.json()
@@ -561,8 +514,8 @@ class TestCalendarAndContext(IntegrationsDatabase):
     def test_slot_proposal_skips_busy_and_non_working_hours(self) -> None:
         today = datetime.now(UTC)
         monday = (today + timedelta(days=(7 - today.weekday()) % 7 or 7)).replace(hour=0, minute=0, second=0, microsecond=0)
-        busy_od, busy_do = monday.replace(hour=7), monday.replace(hour=11)
-        self.caldav.events = [mock_caldav.ical("z", busy_od, busy_do, "Zajęte")]
+        busy_from, busy_to = monday.replace(hour=7), monday.replace(hour=11)
+        self.caldav.events = [mock_caldav.ical("z", busy_from, busy_to, "Zajęte")]
         window_from = monday.replace(hour=5)
         answer = self.u.post("/api/calendar/proposal", {
             "subject": "Plan wdrożenia", "durationMinutes": 60, "windowStart": window_from.isoformat(),
@@ -573,7 +526,7 @@ class TestCalendarAndContext(IntegrationsDatabase):
         self.assertEqual(len(result["slots"]), 3)
         for slot in result["slots"]:
             a, b = datetime.fromisoformat(slot["start"]), datetime.fromisoformat(slot["end"])
-            self.assertFalse(busy_od < b and busy_do > a, slot)
+            self.assertFalse(busy_from < b and busy_to > a, slot)
             self.assertLess(a.astimezone(WAW).weekday(), 5)
             self.assertGreaterEqual(a.astimezone(WAW).hour, 9)
             local_end = b.astimezone(WAW)
@@ -582,7 +535,7 @@ class TestCalendarAndContext(IntegrationsDatabase):
         self.assertEqual(self.u.post("/api/calendar/proposal", {"subject": "x", "durationMinutes": 1}).status_code, 400)
 
     def test_unavailable_calendar_is_integration_error(self) -> None:
-        self.set_value(set_value=settings(caldav_password="invalid"))
+        self.set_value(settings=settings(caldav_password="invalid"))
         answer = self.u.post("/api/calendar/proposal", {"subject": "x", "durationMinutes": 30})
         self.assertEqual((answer.status_code, answer.json()["code"]), (503, "E_INTEGRATION_UNAVAILABLE"))
 
@@ -591,8 +544,8 @@ class TestWorkerAndScheduler(IntegrationsDatabase):
     def test_scheduler_creates_tasks_without_duplicates(self) -> None:
         queue = self.s.services.queue
         plan = partial(scheduler.schedule_once, queue, self.i.settings, with_calendar=True, cleanup=True)
-        self.assertEqual(self.s.w_loop(plan), ["mail.sync", "calendar.sync", "integrations.cleanup"])
-        self.assertEqual(self.s.w_loop(plan), [])
+        self.assertEqual(self.s.in_loop(plan), ["mail.sync", "calendar.sync", "integrations.cleanup"])
+        self.assertEqual(self.s.in_loop(plan), [])
 
     def test_daemon_processes_queue_and_ends_gracefully(self) -> None:
         self.jmap.add_message("dnaharnowicz", sender="ola@poczta.test", subject="Hej", content="Dziękuję!")
@@ -604,25 +557,25 @@ class TestWorkerAndScheduler(IntegrationsDatabase):
                 run(self.s.services.pool, self.s.services.config, state["stop"], poll_s=0.2, integrations=self.i)
             )
 
-        self.s.w_loop(start)
+        self.s.in_loop(start)
         try:
-            self.s.wait(lambda: self.s.base.sql("SELECT count(*) FROM mail_messages", value=True) == 1)  # planista → mail.sync → worker
-            self.s.wait(lambda: self.s.base.sql("SELECT count(*) FROM jobs WHERE state = 'done' AND kind = 'mail.sync'", value=True) >= 1)
+            self.s.wait(lambda: self.s.database.sql("SELECT count(*) FROM mail_messages", value=True) == 1)  # planista → mail.sync → worker
+            self.s.wait(lambda: self.s.database.sql("SELECT count(*) FROM jobs WHERE state = 'done' AND kind = 'mail.sync'", value=True) >= 1)
         finally:
-            self.s.w_loop(state["stop"].set)
-            self.s.w_loop(lambda: asyncio.wait_for(state["task"], 5))
+            self.s.in_loop(state["stop"].set)
+            self.s.in_loop(lambda: asyncio.wait_for(state["task"], 5))
         self.assertTrue(state["task"].done() and state["task"].exception() is None)
 
     def test_retention_deletes_old_third_party_content(self) -> None:
         self.jmap.add_message("dnaharnowicz", sender="ola@poczta.test", subject="Świeża", content="Dziękuję!")
         self.sync()
-        self.s.base.sql(
+        self.s.database.sql(
             "INSERT INTO mail_messages (account, jmap_id, from_addr, subject, received_at, label, category, confidence)"
             " VALUES ('dnaharnowicz','old','a@b.test','Stara', now() - interval '45 days','info','uncertain',0.5)"
         )
-        self.s.w_loop(self.s.services.queue.enqueue, "integrations.cleanup", {})
+        self.s.in_loop(self.s.services.queue.enqueue, "integrations.cleanup", {})
         self.worker_run()
-        self.assertEqual([w["subject"] for w in self.s.base.sql("SELECT subject FROM mail_messages")], ["Świeża"])
+        self.assertEqual([w["subject"] for w in self.s.database.sql("SELECT subject FROM mail_messages")], ["Świeża"])
 
 
 if __name__ == "__main__":

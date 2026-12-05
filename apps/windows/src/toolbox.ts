@@ -23,7 +23,7 @@ let hideClock: number | undefined;
 
 function icon(name: string): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('class', 'too-ik');
+  svg.setAttribute('class', 'too-icon');
   svg.setAttribute('aria-hidden', 'true');
   const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
   use.setAttribute('href', `/too-icons.svg#i-${name}`);
@@ -35,7 +35,7 @@ const mode = (t: ToolboxMode): void => void call('set_toolbox_mode', { mode: t }
 const set = (change: Partial<Pick<ToolboxState, 'enabled' | 'edge' | 'monitor' | 'reserve'>>): void => void call('configure_toolbox', change);
 
 function button(id: string, iconName: string, label: string, description: string, action: () => void): HTMLButtonElement {
-  const b = el('button', { class: 'too-toolbox__action', type: 'button', title: description, 'aria-label': description, 'data-testid': `przybornik-${id}` }, icon(iconName), el('span', {}, label));
+  const b = el('button', { class: 'too-toolbox__action', type: 'button', title: description, 'aria-label': description, 'data-testid': `toolbox-${id}` }, icon(iconName), el('span', {}, label));
   b.addEventListener('click', action);
   return b;
 }
@@ -43,26 +43,26 @@ function button(id: string, iconName: string, label: string, description: string
 function renderHandle(s: ToolboxState): void {
   const handle = el('button', { class: 'too-handle', type: 'button', 'aria-label': P.handle, title: `${P.handle} (Ctrl+Alt+P)`, 'data-testid': 'toolbox-handle' });
   handle.addEventListener('click', () => mode('extended'));
-  root.replaceChildren(el('div', { class: `too-przybornik too-przybornik--schowany too-przybornik--${s.edge}` }, handle));
+  root.replaceChildren(el('div', { class: `too-toolbox too-toolbox--hidden too-toolbox--${s.edge}` }, handle));
 }
 
 function renderBar(s: ToolboxState): void {
   const actions = [
-    button('speak', 'microphone', P.mow, `${TEXT.deviceFeatures.voice.button} (Ctrl+Alt+M)`, () => void call('open_helper_voice')),
+    button('speak', 'microphone', P.speak, `${TEXT.deviceFeatures.voice.button} (Ctrl+Alt+M)`, () => void call('open_helper_voice')),
     button('helper', 'cursor', P.helper, 'Pomocnik przy kursorze z zaznaczonym tekstem (Ctrl+Spacja)', () => void call('open_helper')),
-    button('window', 'monitor', P.appWindow, 'Otwórz okno główne (Ctrl+Alt+Spacja)', () => void call('open_main_window')),
-    button('settings', 'settings', '', P.settings, () => mode('ustawienia')),
+    button('window', 'monitor', P.window, 'Otwórz okno główne (Ctrl+Alt+Spacja)', () => void call('open_main_window')),
+    button('settings', 'settings', '', P.settings, () => mode('settings')),
   ];
-  if (!s.reserve) actions.push(button('hide', 'down', '', P.hide, () => mode('schowany')));
+  if (!s.reserve) actions.push(button('hide', 'down', '', P.hide, () => mode('hidden')));
   root.replaceChildren(el('div', {
-    class: `too-przybornik too-przybornik--wysuniety too-przybornik--${s.edge}`, role: 'toolbar', 'aria-label': P.name, 'data-testid': 'toolbox',
+    class: `too-toolbox too-toolbox--extended too-toolbox--${s.edge}`, role: 'toolbar', 'aria-label': P.name, 'data-testid': 'toolbox',
   }, el('img', { class: 'too-toolbox__mark', src: '/logo/too-symbol.svg', alt: '', width: '24', height: '24' }), ...actions));
 }
 
 function renderSettings(s: ToolboxState): void {
   const edges = el('fieldset', { class: 'too-toolbox__group' }, el('legend', {}, P.edge),
     ...EDGES.map((k) => {
-      const choice = el('input', { type: 'radio', name: 'edge', value: k, checked: s.edge === k, 'data-testid': `krawedz-${k}` });
+      const choice = el('input', { type: 'radio', name: 'edge', value: k, checked: s.edge === k, 'data-testid': `edge-${k}` });
       choice.addEventListener('change', () => set({ edge: k as Edge }));
       return el('label', { class: 'too-toolbox__choice' }, choice, edgeLabel(k));
     }));
@@ -71,11 +71,11 @@ function renderSettings(s: ToolboxState): void {
   monitor.addEventListener('change', () => set({ monitor: monitor.value }));
   const reserve = el('input', { type: 'checkbox', id: 'toolbox-reserve', checked: s.reserve, disabled: !s.reservationAvailable, 'data-testid': 'toolbox-reserve' });
   reserve.addEventListener('change', () => set({ reserve: reserve.checked }));
-  const ready = el('button', { class: 'too-przycisk too-przycisk--maly too-przycisk--glowny', type: 'button' }, P.hide);
+  const ready = el('button', { class: 'too-button too-button--small too-button--main', type: 'button' }, P.hide);
   ready.addEventListener('click', () => mode(s.reserve ? 'extended' : 'hidden'));
-  const disable = el('button', { class: 'too-przycisk too-przycisk--maly', type: 'button', 'data-testid': 'toolbox-disable' }, P.closeAction);
+  const disable = el('button', { class: 'too-button too-button--small', type: 'button', 'data-testid': 'toolbox-disable' }, P.closeAction);
   disable.addEventListener('click', () => set({ enabled: false }));
-  root.replaceChildren(el('div', { class: `too-przybornik too-przybornik--ustawienia too-przybornik--${s.edge}`, 'data-testid': 'toolbox-settings' },
+  root.replaceChildren(el('div', { class: `too-toolbox too-toolbox--settings too-toolbox--${s.edge}`, 'data-testid': 'toolbox-settings' },
     el('h1', { class: 'too-toolbox__title' }, P.settings),
     edges,
     el('div', { class: 'too-toolbox__group' }, el('label', { for: 'toolbox-monitor' }, P.monitor), monitor),
@@ -83,7 +83,7 @@ function renderSettings(s: ToolboxState): void {
       el('label', { class: 'too-toolbox__choice' }, reserve, P.reserve),
       el('p', { class: 'too-toolbox__description' }, P.reserveDescription)),
     el('div', { class: 'too-toolbox__bottom' }, disable, ready)));
-  root.querySelector<HTMLInputElement>('input[name=krawedz]:checked')?.focus();
+  root.querySelector<HTMLInputElement>('input[name=edge]:checked')?.focus();
 }
 
 function render(s: ToolboxState): void {
@@ -108,5 +108,5 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && state && state.mode !== 'hidden' && !state.reserve) mode('hidden');
 });
 
-void import('@tauri-apps/api/event').then((m) => m.listen<ToolboxState>('przybornik:tryb', (e) => render(e.payload)));
+void import('@tauri-apps/api/event').then((m) => m.listen<ToolboxState>('toolbox:mode', (e) => render(e.payload)));
 void call<ToolboxState>('get_toolbox_state').then(render);

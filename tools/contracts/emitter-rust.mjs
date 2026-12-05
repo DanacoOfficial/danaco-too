@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // Emiter Rust (serde) → apps/windows/src-tauri/src/contract.rs
 import { toSnake, parseType } from './load-contract.mjs';
 
@@ -47,10 +50,10 @@ export function emitRust(contract, hash) {
       w.push('}\n');
       w.push(`impl<'de> Deserialize<'de> for ${e.name} {`);
       w.push('    fn deserialize<D: serde::Deserializer<\'de>>(deserializer: D) -> Result<Self, D::Error> {');
-      w.push('        let wartosc = i64::deserialize(deserializer)?;');
-      w.push('        match wartosc {');
+      w.push('        let value = i64::deserialize(deserializer)?;');
+      w.push('        match value {');
       for (const v of e.values) w.push(`            ${v.value} => Ok(${e.name}::${pascal(v.name)}),`);
-      w.push(`            inna => Err(serde::de::Error::custom(format!("nieznana wartość ${e.name}: {inna}"))),`);
+      w.push(`            other => Err(serde::de::Error::custom(format!("nieznana wartość ${e.name}: {other}"))),`);
       w.push('        }');
       w.push('    }');
       w.push('}\n');

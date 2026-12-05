@@ -12,7 +12,7 @@ import pl.danaco.too.client.SmsSend
 import pl.danaco.too.contract.AutonomyLevel
 
 class SmsPolicyTest {
-    private fun command(category: String = "personal", level: Int = 1, body: String = "Będę za 10 minut.", to: String = "+48500100200") =
+    private fun command(category: String = "personal_family", level: Int = 1, body: String = "Będę za 10 minut.", to: String = "+48500100200") =
         SmsSend("c1", null, to, body, category, level)
 
     private fun settings(level: AutonomyLevel = AutonomyLevel.APPROVE, consent: Set<String> = emptySet(), gateway: Boolean = true) =
@@ -42,15 +42,15 @@ class SmsPolicyTest {
 
     @Test
     fun `work category is capped at level 2 and one time codes are never sent`() {
-        assertEquals(SmsDecision.AutoSchedule(120_000), SmsPolicy.decide(command("work", 3), settings(AutonomyLevel.FULL)))
-        for (locked in listOf("codes", "spam", "unknown", "uncertain", "anything-unknown")) {
+        assertEquals(SmsDecision.AutoSchedule(120_000), SmsPolicy.decide(command("work_admin", 3), settings(AutonomyLevel.FULL)))
+        for (locked in listOf("one_time_codes", "spam", "unknown_sender", "uncertain", "anything-unknown")) {
             assertIs<SmsDecision.Refuse>(SmsPolicy.decide(command(locked, 3), settings(AutonomyLevel.FULL, setOf(locked))), locked)
         }
     }
 
     @Test
     fun `categories disabled by default need explicit consent and then stay at level 1`() {
-        for (category in listOf("legal", "finanse", "commitments")) {
+        for (category in listOf("clients_legal", "finance", "commitments")) {
             assertIs<SmsDecision.Refuse>(SmsPolicy.decide(command(category, 2), settings(AutonomyLevel.RULES)), category)
             assertEquals(
                 SmsDecision.RequireApproval(10_000),

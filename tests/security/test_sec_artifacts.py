@@ -84,14 +84,14 @@ def scan(patterns: dict[str, re.Pattern[bytes]], roots: list[Path]) -> list[str]
     return hits
 
 
-SOURCES_CLIENTS = [APPS, ROOT / "packages" / "typescript", ROOT / "packages" / "kotlin"]
+CLIENT_SOURCES = [APPS, ROOT / "packages" / "typescript", ROOT / "packages" / "kotlin"]
 
 
 class TestKeysDoNotLeaveServer(unittest.TestCase):
     def test_client_sources_without_keys_and_internal_addresses(self) -> None:
-        self.assertEqual(scan(PATTERNS_KEYS, SOURCES_CLIENTS), [], "trafienia (klucze i adresy wewnętrzne) w źródłach klientów")
+        self.assertEqual(scan(PATTERNS_KEYS, CLIENT_SOURCES), [], "trafienia (klucze i adresy wewnętrzne) w źródłach klientów")
 
-    @unittest.skipUnless(ARTIFACTS, "brak DANACO_TOO_ARTEFAKTY (rozpakowane APK/NSIS/ZIP) — krok `ladder release`")
+    @unittest.skipUnless(ARTIFACTS, "brak DANACO_TOO_ARTIFACTS (rozpakowane APK/NSIS/ZIP) — krok `ladder release`")
     def test_unpacked_artifacts_without_keys_and_internal_addresses(self) -> None:
         self.assertEqual(scan(PATTERNS_KEYS, ARTIFACTS), [], "trafienia (klucze i adresy wewnętrzne) w artefaktach")
 
@@ -114,7 +114,7 @@ class TestClientWithoutPrivilegeEscalationAndSshKeys(unittest.TestCase):
     def test_client_sources_clean(self) -> None:
         self.assertEqual(scan(PATTERNS_PRIVILEGE, [APPS]), [], "trafienia (sudo, klucze SSH) w źródłach klientów")
 
-    @unittest.skipUnless(ARTIFACTS, "brak DANACO_TOO_ARTEFAKTY — krok `ladder release`")
+    @unittest.skipUnless(ARTIFACTS, "brak DANACO_TOO_ARTIFACTS — krok `ladder release`")
     def test_unpacked_artifacts_clean(self) -> None:
         self.assertEqual(scan(PATTERNS_PRIVILEGE, ARTIFACTS), [])
 

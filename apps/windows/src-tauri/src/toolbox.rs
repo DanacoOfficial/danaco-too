@@ -53,7 +53,7 @@ impl Mode {
     }
 }
 
-/// Ustawienia przybornika zapisywane w `ustawienia.json`.
+/// Ustawienia przybornika zapisywane w `settings.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ToolboxSettings {
@@ -212,7 +212,7 @@ mod tests {
         assert_eq!(Edge::from_string("top"), Some(Edge::Top));
         assert_eq!(Edge::from_string("center"), None);
         assert_eq!(Mode::from_string("settings"), Some(Mode::Settings));
-        let u: ToolboxSettings = serde_json::from_str(r#"{"wlaczony":true,"krawedz":"lewa"}"#).unwrap();
+        let u: ToolboxSettings = serde_json::from_str(r#"{"enabled":true,"edge":"left"}"#).unwrap();
         assert_eq!(u, ToolboxSettings { enabled: true, edge: Edge::Left, monitor: None, reserve: false });
         assert_eq!(serde_json::from_str::<ToolboxSettings>("{}").unwrap(), ToolboxSettings::default());
     }

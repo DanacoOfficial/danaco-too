@@ -10,35 +10,35 @@
 set -u
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT" || exit 1
-ZDALNE="${1:-origin}"
+REMOTE="${1:-origin}"
 ZERO=0000000000000000000000000000000000000000
 ERRORS=0
-WYPYCHA_KOD=0
+PUSHES_CODE=0
 
 command -v gitleaks > /dev/null 2>&1 || {
   echo "pre-push: odmowa — brak programu gitleaks." >&2
   exit 1
 }
 
-while read -r _lokalna_ref lokalny_sha zdalna_ref zdalny_sha; do
-  [ -n "${zdalna_ref:-}" ] || continue
-  if [ "$zdalna_ref" = refs/heads/main ]; then
+while read -r _local_ref local_sha remote_ref remote_sha; do
+  [ -n "${remote_ref:-}" ] || continue
+  if [ "$remote_ref" = refs/heads/main ]; then
     echo "pre-push: push do main jest zakazany; zmiana idzie gałęzią i pull requestem." >&2
     ERRORS=1
     continue
   fi
-  [ "$lokalny_sha" != "$ZERO" ] || continue
-  if [ "$zdalny_sha" != "$ZERO" ]; then
-    if ! git cat-file -e "$zdalny_sha^{commit}" 2> /dev/null || ! git merge-base --is-ancestor "$zdalny_sha" "$lokalny_sha"; then
-      echo "pre-push: $zdalna_ref nie jest przodkiem wypychanego commita; nadpisanie historii jest zakazane (pobierz i scal)." >&2
+  [ "$local_sha" != "$ZERO" ] || continue
+  if [ "$remote_sha" != "$ZERO" ]; then
+    if ! git cat-file -e "$remote_sha^{commit}" 2> /dev/null || ! git merge-base --is-ancestor "$remote_sha" "$local_sha"; then
+      echo "pre-push: $remote_ref nie jest przodkiem wypychanego commita; nadpisanie historii jest zakazane (pobierz i scal)." >&2
       ERRORS=1
       continue
     fi
-    scope="$zdalny_sha..$lokalny_sha"
+    scope="$remote_sha..$local_sha"
   else
-    scope="$lokalny_sha --not --remotes=$ZDALNE"
+    scope="$local_sha --not --remotes=$REMOTE"
   fi
-  WYPYCHA_KOD=1
+  PUSHES_CODE=1
   if ! gitleaks git --no-banner --redact --log-opts="$scope" "$ROOT" > /dev/null 2>&1; then
     echo "pre-push: gitleaks zgłasza trafienia w zakresie $scope; raport: gitleaks git --redact --log-opts=\"$scope\"." >&2
     ERRORS=1
@@ -46,7 +46,7 @@ while read -r _lokalna_ref lokalny_sha zdalna_ref zdalny_sha; do
 done
 
 [ "$ERRORS" -eq 0 ] || exit 1
-[ "$WYPYCHA_KOD" -eq 1 ] || exit 0
+[ "$PUSHES_CODE" -eq 1 ] || exit 0
 bash tools/ladder.sh fast || {
   echo "pre-push: odmowa — tools/ladder.sh fast zakończyło się błędem." >&2
   exit 1

@@ -6,10 +6,10 @@
 Wymaga klastra PostgreSQL z `tools/test-cluster.sh` (zmienne DANACO_TOO_TEST_PG_*) oraz zależności rdzenia
 (+ `websockets` dla gniazda /ws w uvicorn). Proces ma własną bazę (tworzoną z migracjami i usuwaną po teście).
 
-    with SerwerProba(model_scenariusz="welcome") as serwer:
-        klient = serwer.klient()           # zarejestrowane urządzenie typu full, podpisuje żądania Ed25519
-        odpowiedz = klient.get("/api/status")
-        print(serwer.rss_mb(), serwer.dziennik())
+    with ProbeServer(model_scenario="welcome") as server:
+        client = server.client()           # zarejestrowane urządzenie typu full, podpisuje żądania Ed25519
+        answer = client.get("/api/status")
+        print(server.rss_mb(), server.log())
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ def free_port() -> int:
 class HttpClient:
     """Urządzenie referencyjne dla prawdziwego serwera: podpisuje żądania jak klienty."""
 
-    def __init__(self, address: str, kind: str = "windows", name: str = "attempt") -> None:
+    def __init__(self, address: str, kind: str = "windows", name: str = "trial") -> None:
         self.address = address
         self.kind = kind
         self.name = name
@@ -70,36 +70,36 @@ class HttpClient:
     def headers(self, method: str, target: str, body: bytes) -> dict[str, str]:
         return {**self.key.headers(method, target, body, self.id or ""), "content-type": "application/json"}
 
-    def task(self, method: str, target: str, data: Any = None) -> httpx.Response:
+    def request(self, method: str, target: str, data: Any = None) -> httpx.Response:
         body = b"" if data is None else json.dumps(data, separators=(",", ":"), ensure_ascii=False).encode()
         return self.http.request(method, target, content=body, headers=self.headers(method, target, body))
 
     def get(self, target: str) -> httpx.Response:
-        return self.task("GET", target)
+        return self.request("GET", target)
 
     def post(self, target: str, data: Any = None) -> httpx.Response:
-        return self.task("POST", target, data)
+        return self.request("POST", target, data)
 
 
 class ProbeServer:
     def __init__(self, model_scenario: str | None = "welcome", log_level: str = "INFO", **configuration: Any) -> None:
-        self.base = TestDatabase(**configuration)
+        self.database = TestDatabase(**configuration)
         self.model_scenario = model_scenario
         self.log_level = log_level
         self.port = free_port()
         self.address = f"http://127.0.0.1:{self.port}"
         self.process: subprocess.Popen[bytes] | None = None
-        self._log_file = Path(tempfile.mkdtemp(prefix="too-serwer-", dir=os.environ.get("TMPDIR") or None)) / "serwer.log"
+        self._log_file = Path(tempfile.mkdtemp(prefix="too-server-", dir=os.environ.get("TMPDIR") or None)) / "server.log"
         self.start_time_s = 0.0
 
     def __enter__(self) -> Self:
-        self.base.create()
+        self.database.create()
         environment = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "LANG", "TMPDIR")}
         environment.update({
             "DANACO_TOO_PG_HOST": os.environ["DANACO_TOO_TEST_PG_HOST"],
             "DANACO_TOO_PG_PORT": os.environ["DANACO_TOO_TEST_PG_PORT"],
             "DANACO_TOO_PG_USER": os.environ.get("DANACO_TOO_TEST_PG_USER", "admin"),
-            "DANACO_TOO_PG_DATABASE": self.base.name, "DANACO_TOO_PORT": str(self.port),
+            "DANACO_TOO_PG_DATABASE": self.database.name, "DANACO_TOO_PORT": str(self.port),
             "DANACO_TOO_LOG_LEVEL": self.log_level, "DANACO_TOO_SYNC_INTERVAL_S": "0", "DANACO_TOO_EMBEDDER": "hash",
             "PYTHONPATH": os.pathsep.join(str(p) for p in (ROOT / "services" / "core" / "src", ROOT / "packages" / "python")),
             "PYTHONDONTWRITEBYTECODE": "1",
@@ -130,13 +130,13 @@ class ProbeServer:
                 self.process.wait(10)
             except subprocess.TimeoutExpired:
                 self.process.kill()
-        self.base.remove()
+        self.database.remove()
 
-    def client(self, kind: str = "windows", name: str = "attempt") -> HttpClient:
+    def client(self, kind: str = "windows", name: str = "trial") -> HttpClient:
         code = auth.new_registration_code()
         from datetime import UTC, datetime, timedelta
 
-        self.base.sql("INSERT INTO pairing_codes (code_hash, expires_at, created_by) VALUES ($1, $2, 'admin:test')",
+        self.database.sql("INSERT INTO pairing_codes (code_hash, expires_at, created_by) VALUES ($1, $2, 'admin:test')",
                       auth.code_hash(code), datetime.now(UTC) + timedelta(seconds=600))  # fmt: skip
         client = HttpClient(self.address, kind, name)
         answer = client.register(code)

@@ -17,10 +17,10 @@ export type FrameResult = 'next' | 'end' | 'silence';
 
 /**
  * Detektor ciszy po energii (RMS próbek −1…1), jak `EnergyVad` w Androidzie: wypowiedź kończy [ciszaMs] ciszy po mowie,
- * twardy limit [maksMs]; brak mowy przez [bezMowyMs] od startu daje „cisza” (nic nie zostanie wysłane).
+ * twardy limit [maksMs]; brak mowy przez [withoutSpeechMs] od startu daje „cisza” (nic nie zostanie wysłane).
  */
 export class SilenceDetector {
-  private slyszanoSpeech = false;
+  private heardSpeech = false;
   private silenceSince = -1;
   private start = -1;
 
@@ -37,19 +37,19 @@ export class SilenceDetector {
   }
 
   get speech(): boolean {
-    return this.slyszanoSpeech;
+    return this.heardSpeech;
   }
 
   frame(rms: number, nowMs: number): FrameResult {
     if (this.start < 0) this.start = nowMs;
     if (rms >= this.prog) {
-      this.slyszanoSpeech = true;
+      this.heardSpeech = true;
       this.silenceSince = -1;
     } else if (this.silenceSince < 0) {
       this.silenceSince = nowMs;
     }
-    if (nowMs - this.start >= this.maxMs) return this.slyszanoSpeech ? 'end' : 'silence';
-    if (!this.slyszanoSpeech) return nowMs - this.start >= this.withoutSpeechMs ? 'silence' : 'next';
+    if (nowMs - this.start >= this.maxMs) return this.heardSpeech ? 'end' : 'silence';
+    if (!this.heardSpeech) return nowMs - this.start >= this.withoutSpeechMs ? 'silence' : 'next';
     return this.silenceSince >= 0 && nowMs - this.silenceSince >= this.silenceMs ? 'end' : 'next';
   }
 }

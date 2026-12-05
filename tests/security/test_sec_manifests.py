@@ -72,7 +72,7 @@ class TestAndroidPermissions(unittest.TestCase):
     # Systemowe punkty wejścia asystenta: system (Android) wywołuje je przez akcje ASSIST/VOICE_COMMAND
     # i RecognitionService, więc muszą być `exported` z intent-filterem i nie mogą być chronione uprawnieniem
     # (żadna aplikacja nie posiada uprawnienia systemu). Treść przychodząca tą drogą jest traktowana jak dane
-    # (ochrona przed wstrzyknięciem w AsystentActivity: nie przyjmuje dowolnego EXTRA_TEKST od obcych aplikacji).
+    # (ochrona przed wstrzyknięciem w AssistantActivity: nie przyjmuje dowolnego EXTRA_TEXT od obcych aplikacji).
     SYSTEM_ENTRIES: ClassVar[set[str]] = {".assistant.AssistantActivity", ".assistant.TooRecognitionService"}
 
     def test_externally_accessible_components_are_protected(self) -> None:
@@ -213,11 +213,11 @@ class TestCspTauri(unittest.TestCase):
                 self.assertNotIn(forbidden, text, f"{file.name}: szerokie uprawnienie {forbidden}")
             # http:default jest dopuszczone wyłącznie z zawężeniem `allow` do adresu rdzenia (decyzja „Windows: Tauri 2, aktualizacje, pomocnik przy kursorze”: HTTP rdzenia
             # wykonuje Rust, nie webview). Bez listy `allow` oznacza dostęp do dowolnego hosta i jest zakazane.
-            for upr in data.get("permissions", []):
-                if isinstance(upr, dict) and upr.get("identifier") == "http:default":
-                    self.assertTrue(upr.get("allow"), f"{file.name}: http:default bez zawężenia allow")
+            for permission in data.get("permissions", []):
+                if isinstance(permission, dict) and permission.get("identifier") == "http:default":
+                    self.assertTrue(permission.get("allow"), f"{file.name}: http:default bez zawężenia allow")
                 else:
-                    self.assertNotEqual(upr, "http:default", f"{file.name}: http:default bez zawężenia allow")
+                    self.assertNotEqual(permission, "http:default", f"{file.name}: http:default bez zawężenia allow")
 
 
 @unittest.skipUnless(shutil.which("git") and shutil.which("bash"), "brak git albo bash")

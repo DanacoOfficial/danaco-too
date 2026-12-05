@@ -824,9 +824,9 @@
     },
     {
       "name": "MemoryDeleteRequest",
-      "description": "Ciało żądania DELETE /api/memory/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr twarde=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {\"id\": <id wpisu>, \"twarde\": true} (działanie podpisu: memory.delete_hard).",
+      "description": "Ciało żądania DELETE /api/memory/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr hard=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {\"id\": <id wpisu>, \"hard\": true} (działanie podpisu: memory.delete_hard).",
       "fields": [
-        { "name": "confirmation", "type": "type:CredentialConfirmation", "required": false, "description": "Wymagane przy twarde=1; podpis nad {id, hard:true}." }
+        { "name": "confirmation", "type": "type:CredentialConfirmation", "required": false, "description": "Wymagane przy hard=1; podpis nad {id, hard:true}." }
       ]
     },
     {
@@ -943,7 +943,7 @@
     { "type": "system.snapshot", "direction": "core_to_client", "payload": "SystemSnapshot", "route": "GET /api/status", "response": "SystemSnapshot", "description": "Stan rdzenia (także po E_RESUME_GAP)." },
     { "type": "system.heartbeat", "direction": "core_to_client", "payload": "Heartbeat", "description": "Sygnał żywotności." },
     { "type": "system.health", "direction": "client_to_core", "payload": "Empty", "response": "HealthStatus", "route": "GET /api/health", "description": "Punkt zdrowia rdzenia (bez podpisu)." },
-    { "type": "stream.open", "direction": "client_to_core", "payload": "Empty", "response": "StreamReady", "route": "GET /api/events", "description": "Zapas SSE dla kanału WebSocket: strumień zdarzeń (Last-Event-ID albo last_event_id, tryb=odczyt kończy po zaległych)." },
+    { "type": "stream.open", "direction": "client_to_core", "payload": "Empty", "response": "StreamReady", "route": "GET /api/events", "description": "Zapas SSE dla kanału WebSocket: strumień zdarzeń (Last-Event-ID albo last_event_id, mode=readout kończy po zaległych)." },
     { "type": "auth.challenge", "direction": "core_to_client", "payload": "AuthChallenge", "description": "Wyzwanie uwierzytelniające gniazdo (przy otwarciu i co 15 minut)." },
     { "type": "auth.response", "direction": "client_to_core", "payload": "AuthResponse", "description": "Odpowiedź na wyzwanie: podpis kluczem urządzenia i opcjonalnie lastEventId." },
     { "type": "stream.ready", "direction": "core_to_client", "payload": "StreamReady", "description": "Gniazdo uwierzytelnione; od tej chwili płyną zdarzenia." },

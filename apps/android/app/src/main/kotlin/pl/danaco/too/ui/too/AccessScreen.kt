@@ -114,7 +114,7 @@ object AccessLogic {
     fun body(kind: CredentialKind, p: Fields): Pair<JsonObject?, List<String>> {
         val missing = mutableListOf<String>()
         val name = p.name.trim()
-        if (name.isEmpty()) missing += "name"
+        if (name.isEmpty()) missing += "nazwa"
         val secret = buildJsonObject {
             when (kind) {
                 CredentialKind.MAIL_APP_PASSWORD -> {
@@ -123,7 +123,7 @@ object AccessLogic {
                     if (p.user.isNotBlank()) put("user", p.user.trim())
                 }
                 CredentialKind.COMPUTER_TUNNEL -> {
-                    if (p.host.isBlank()) missing += "address"
+                    if (p.host.isBlank()) missing += "adres"
                     if (p.user.isBlank()) missing += "użytkownik"
                     val port = p.port.trim().ifEmpty { "22" }.toIntOrNull()
                     if (port == null || port !in 1..65535) missing += "port"
@@ -131,7 +131,7 @@ object AccessLogic {
                     put("user", p.user.trim())
                     put("port", port ?: 22)
                     if (p.useKey) {
-                        if (p.privateKey.isBlank()) missing += "key"
+                        if (p.privateKey.isBlank()) missing += "klucz"
                         put("privateKey", p.privateKey)
                     } else {
                         if (p.password.isEmpty()) missing += "hasło"
@@ -227,7 +227,7 @@ fun AccessScreen(session: TooSession, guard: CriticalActionGuard, onBack: () -> 
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
                 "Hasła i klucze, których asystent używa do pracy z pocztą, komputerem i serwerami. Zapisanej wartości nie można później odczytać.",
-                color = c.tekst2,
+                color = c.text2,
                 style = MaterialTheme.typography.bodyMedium,
             )
             formKind?.let { kind ->
@@ -267,7 +267,7 @@ fun AccessScreen(session: TooSession, guard: CriticalActionGuard, onBack: () -> 
                     if (active.isEmpty()) {
                         Card {
                             Text("Brak aktywnych dostępów", style = MaterialTheme.typography.titleMedium, color = c.text)
-                            Text("Dodaj pierwszy dostęp przyciskiem „Dodaj dostęp”.", color = c.tekst2)
+                            Text("Dodaj pierwszy dostęp przyciskiem „Dodaj dostęp”.", color = c.text2)
                         }
                     }
                     if (revoked.isNotEmpty()) {
@@ -275,10 +275,10 @@ fun AccessScreen(session: TooSession, guard: CriticalActionGuard, onBack: () -> 
                         revoked.forEach { d ->
                             Card {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(d.name, color = c.tekst3, modifier = Modifier.weight(1f))
+                                    Text(d.name, color = c.text3, modifier = Modifier.weight(1f))
                                     Badge("Odwołany")
                                 }
-                                Text("Odwołany ${shortDate(d.revokedAt)}", color = c.tekst3, fontSize = 12.sp)
+                                Text("Odwołany ${shortDate(d.revokedAt)}", color = c.text3, fontSize = 12.sp)
                             }
                         }
                     }
@@ -320,7 +320,7 @@ private fun AccessCard(d: CredentialInfo, state: CardState?, onCheck: () -> Unit
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(d.name, color = c.text, style = MaterialTheme.typography.titleSmall)
-                Text(AccessLogic.scopeLabel(d), color = c.tekst3, fontSize = 12.sp, maxLines = 1)
+                Text(AccessLogic.scopeLabel(d), color = c.text3, fontSize = 12.sp, maxLines = 1)
             }
             when (state) {
                 CardState.Checking -> Badge("Sprawdzanie…", BadgeKind.Accent)
@@ -328,7 +328,7 @@ private fun AccessCard(d: CredentialInfo, state: CardState?, onCheck: () -> Unit
                 null -> Badge("Aktywny", BadgeKind.Ok)
             }
         }
-        Text(d.lastUsedAt?.let { "Ostatnie użycie: ${relative(it)}" } ?: "Jeszcze nie użyto", color = c.tekst3, fontSize = 12.sp)
+        Text(d.lastUsedAt?.let { "Ostatnie użycie: ${relative(it)}" } ?: "Jeszcze nie użyto", color = c.text3, fontSize = 12.sp)
         if (state is CardState.Result) Text(state.text, color = if (state.ok) c.ok else c.error, fontSize = 13.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onCheck, enabled = state != CardState.Checking) { Text("Sprawdź") }

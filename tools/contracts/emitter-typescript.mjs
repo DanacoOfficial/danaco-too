@@ -20,7 +20,7 @@ export function emitTypescript(contract, hash) {
   const w = [HEADER(contract, hash)];
   w.push(`export const CONTRACT_VERSION = '${contract.contractVersion}';`);
   w.push(`export const CONTRACT_HASH = '${hash}';\n`);
-  w.push('export type JsonValue = string | number | boolean | null | JsonValue[] | { [klucz: string]: JsonValue };\n');
+  w.push('export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };\n');
 
   for (const e of contract.enums) {
     w.push(`/** ${e.description} */`);

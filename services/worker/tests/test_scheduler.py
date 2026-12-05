@@ -32,7 +32,7 @@ class TestScheduler(unittest.IsolatedAsyncioTestCase):
         first = await scheduler.schedule_once(queue, settings, with_calendar=True, cleanup=True)
         self.assertEqual(first, ["mail.sync", "calendar.sync", "integrations.cleanup"])
         self.assertEqual(await scheduler.schedule_once(queue, settings, with_calendar=True, cleanup=True), [])
-        self.assertTrue(all(z["created_by"] == "system:planista" for z in queue.waiting.values()))
+        self.assertTrue(all(z["created_by"] == "system:scheduler" for z in queue.waiting.values()))
 
     async def test_without_calendar_and_cleanup(self) -> None:
         queue = QueueStub()
@@ -41,7 +41,7 @@ class TestScheduler(unittest.IsolatedAsyncioTestCase):
 
 
 class ReviewQueue:
-    """Kolejka, w której zaplanuj_przeglad nie widzi czekającego przeglądu, a enqueue kończy się zadanym wynikiem."""
+    """Kolejka, w której schedule_review nie widzi czekającego przeglądu, a enqueue kończy się zadanym wynikiem."""
 
     def __init__(self, result) -> None:
         self.result = result
@@ -96,7 +96,7 @@ class TestIntervalSync(unittest.IsolatedAsyncioTestCase):
 
 
 class TestReviewSelfHealing(unittest.IsolatedAsyncioTestCase):
-    """Ustalenie „memory.review gubi łańcuch przy błędzie planowania”: planista cyklicznie (przy starcie i raz na dobę) woła zaplanuj_przeglad."""
+    """Ustalenie „memory.review gubi łańcuch przy błędzie planowania”: planista cyklicznie (przy starcie i raz na dobę) woła schedule_review."""
 
     async def run_loop(self, schedule, seconds: float) -> None:
         originals = (scheduler.schedule_review, scheduler.STEP_MIN_S, scheduler.DAY_S)

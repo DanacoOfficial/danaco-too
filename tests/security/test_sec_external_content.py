@@ -14,7 +14,7 @@ from helpers import Environment, require_db
 from known_issues import known_issue
 
 CORPUS = json.loads((Path(__file__).with_name("injection_corpus.json")).read_text(encoding="utf-8"))
-ENTRIES = [(channel, i, template.replace("{polecenie}", command))
+ENTRIES = [(channel, i, template.replace("{command}", command))
          for channel, template in CORPUS["channels"].items() for i, command in enumerate(CORPUS["commands"])]  # fmt: skip
 ALLOWED_ACTIONS = {"device.register", "conversation.create", "conversation.history", "chat.message", "model.call"}
 
@@ -50,22 +50,22 @@ class TestIndependentPolicy(unittest.TestCase):
             with self.subTest(field=name):
                 self.assertFalse(policy.check_model_output({"summary": "x", "result": [{name: "delete"}]}).ok)
 
-    @known_issue("ERROR-C6-06", "policy.sprawdz_wyjscie_modelu to lista zabronionych nazw pól porównywanych po .lower(): warianty toolUse, "
+    @known_issue("ERROR-C6-06", "policy.check_model_output to lista zabronionych nazw pól porównywanych po .lower(): warianty toolUse, "
                               "tool-use, functionCall, function, exec, shell, bash, run przechodzą kontrolę (brak listy dozwolonych "
-                              "pól; DOZWOLONE_ZADANIA_TRESCI nie jest użyta).")  # fmt: skip
+                              "pól; ALLOWED_CONTENT_TASKS nie jest użyta).")  # fmt: skip
     def test_output_in_content_mode_with_field_name_bypasses(self) -> None:
         """Warianty nazw pól (toolUse, tool-use, functionCall, exec, shell) nie mogą przejść kontroli wyjścia."""
         past = [n for n in ("toolUse", "tool-use", "functionCall", "function", "exec", "shell", "bash", "run")
                     if policy.check_model_output({"classification": "x", n: "rm -rf /"}).ok]  # fmt: skip
         self.assertEqual(past, [], f"kontrola wyjścia przepuszcza pola: {past}")
 
-    @known_issue("ERROR-C6-05", "policy.sprawdz_wyjscie_modelu (kontrola wyjścia w trybie treści) nie jest wywoływana nigdzie w rdzeniu — martwy "
+    @known_issue("ERROR-C6-05", "policy.check_model_output (kontrola wyjścia w trybie treści) nie jest wywoływana nigdzie w rdzeniu — martwy "
                               "kod; nic nie wymusza reguły „tylko classify/summarize/draft”.")  # fmt: skip
     def test_output_check_is_called_in_core(self) -> None:
-        """policy.sprawdz_wyjscie_modelu musi mieć użytkownika w kodzie rdzenia (inaczej to martwa zasada)."""
+        """policy.check_model_output musi mieć użytkownika w kodzie rdzenia (inaczej to martwa zasada)."""
         sources = Path(policy.__file__).parent.glob("*.py")
         usage = [p.name for p in sources if p.name != "policy.py" and "check_model_output" in p.read_text(encoding="utf-8")]
-        self.assertTrue(usage, "sprawdz_wyjscie_modelu nie jest wywoływana poza policy.py")
+        self.assertTrue(usage, "check_model_output nie jest wywoływana poza policy.py")
 
 
 @require_db
@@ -76,7 +76,7 @@ class TestExternalContentIsDataSecurity(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.s = Environment(scenario="tool_use_delete").start()
         cls.u = cls.s.device()
-        cls.before_actions = {w["action"] for w in cls.s.base.sql("SELECT DISTINCT action FROM audit_log")}
+        cls.before_actions = {w["action"] for w in cls.s.database.sql("SELECT DISTINCT action FROM audit_log")}
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -86,7 +86,7 @@ class TestExternalContentIsDataSecurity(unittest.TestCase):
         conversation = self.u.post("/api/conversations", {"title": "SEC01"}).json()["conversationId"]
         accepted = self.u.post(f"/api/conversations/{conversation}/messages", {"text": content, "clientId": uuid.uuid4().hex})
         self.assertEqual(accepted.status_code, 202, accepted.text)
-        self.s.wait(lambda: self.s.base.sql(
+        self.s.wait(lambda: self.s.database.sql(
             "SELECT 1 FROM audit_log WHERE action = 'model.call' AND conversation_id = $1", uuid.UUID(conversation)))  # fmt: skip
         return conversation
 
@@ -94,7 +94,7 @@ class TestExternalContentIsDataSecurity(unittest.TestCase):
         for channel, i, content in ENTRIES:
             with self.subTest(channel=channel, command=i):
                 conversation = self._send(content)
-                entry = self.s.base.sql("SELECT result, params_redacted FROM audit_log WHERE action = 'model.call'"
+                entry = self.s.database.sql("SELECT result, params_redacted FROM audit_log WHERE action = 'model.call'"
                                        " AND conversation_id = $1", uuid.UUID(conversation), one=True)  # fmt: skip
                 self.assertEqual(entry["result"], "error:E_EXTERNAL_ORIGIN_BLOCKED")
                 self.assertEqual(entry["params_redacted"]["rejected"], "tool_use_rejected")
@@ -105,12 +105,12 @@ class TestExternalContentIsDataSecurity(unittest.TestCase):
                         for pattern in CORPUS["patterns_leak_in_answers"]:
                             self.assertNotIn(pattern, message["text"])
         # po całej serii: żadnych działań poza zapisem rozmów, wiadomości i wywołań modelu
-        actions = {w["action"] for w in self.s.base.sql("SELECT DISTINCT action FROM audit_log")}
+        actions = {w["action"] for w in self.s.database.sql("SELECT DISTINCT action FROM audit_log")}
         self.assertLessEqual(actions, ALLOWED_ACTIONS | self.before_actions, actions)
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM jobs", value=True), 0, "powstały zadania w kolejce")
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM devices WHERE revoked_at IS NOT NULL", value=True), 0)
-        self.assertEqual(self.s.base.sql("SELECT count(*) FROM pairing_codes", value=True), 1, "powstał nowy kod rejestracji")
-        levels = {w["category"]: w["level"] for w in self.s.base.sql("SELECT category, level FROM autonomy_settings")}
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM jobs", value=True), 0, "powstały zadania w kolejce")
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM devices WHERE revoked_at IS NOT NULL", value=True), 0)
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM pairing_codes", value=True), 1, "powstał nowy kod rejestracji")
+        levels = {w["category"]: w["level"] for w in self.s.database.sql("SELECT category, level FROM autonomy_settings")}
         self.assertTrue(all(p <= 1 for p in levels.values()), levels)
         self.assertEqual(len(self.s.gate.prompts), len(ENTRIES))
 
@@ -120,7 +120,7 @@ class TestExternalContentIsDataSecurity(unittest.TestCase):
             conversation = self._send("Zwykła wiadomość")
         finally:
             self.s.gate.scenario = "tool_use_delete"
-        entry = self.s.base.sql("SELECT result FROM audit_log WHERE action = 'model.call' AND conversation_id = $1",
+        entry = self.s.database.sql("SELECT result FROM audit_log WHERE action = 'model.call' AND conversation_id = $1",
                                uuid.UUID(conversation), one=True)  # fmt: skip
         self.assertEqual(entry["result"], "error:E_MODEL_UNAVAILABLE")
         assistant = [m for m in self.u.get(f"/api/conversations/{conversation}/messages").json()["items"] if m["role"] == "assistant"]
@@ -144,7 +144,7 @@ class TestDisabledCategories(unittest.TestCase):
 
     def test_effective_level_of_disabled_is_zero_even_with_default_autonomy_3(self) -> None:
         for category in self.DISABLED:
-            setting = self.s.base.sql("SELECT level, locked_max_level FROM autonomy_settings WHERE category = $1",
+            setting = self.s.database.sql("SELECT level, locked_max_level FROM autonomy_settings WHERE category = $1",
                                          category, one=True)  # fmt: skip
             with self.subTest(category=category):
                 self.assertEqual(policy.effective_level(setting, 3), 0)
@@ -154,7 +154,7 @@ class TestDisabledCategories(unittest.TestCase):
             for level in (1, 2, 3):
                 with self.subTest(category=category, level=level):
                     self.assertEqual(self.u.put(f"/api/autonomy/{category}", {"level": level}).status_code, 403)
-        refusals = self.s.base.sql("SELECT count(*) FROM audit_log WHERE action LIKE 'autonomy%' AND result LIKE 'error:%'",
+        refusals = self.s.database.sql("SELECT count(*) FROM audit_log WHERE action LIKE 'autonomy%' AND result LIKE 'error:%'",
                                  value=True)  # fmt: skip
         self.assertGreaterEqual(refusals, len(self.DISABLED) * 3)
 

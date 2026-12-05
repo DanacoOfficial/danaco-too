@@ -9,7 +9,7 @@ import { IndexedDbStore, type Store, type Identity } from '../core/storage.ts';
 import { generatePair, publicKeyBase64, handlesEd25519 } from '../core/signature.ts';
 import { randomId } from '../core/encoding.ts';
 import {
-  shortTime, addUserMessage, delayPonowienMs, markSent, emptyConversation, fromHistory, finishAnswer,
+  shortTime, addUserMessage, retryDelayMs, markSent, emptyConversation, fromHistory, finishAnswer,
   applyFragment, type ConversationState,
 } from '../core/conversation.ts';
 import { wsAddress, WsChannelError, startWsChannel, type SocketFactory } from '../core/ws.ts';
@@ -19,7 +19,7 @@ import { screenEntry, notificationEntry, notificationExit } from './motion.ts';
 import type { App, MountScreen, ScreenName, Unmount, ConnectionState, Transport } from './types.ts';
 import { ErrorHandlers, mountPairing } from './screen-pairing.ts';
 import { t, TEXT } from '../text/pl.ts';
-import { titleZError } from './text-html.ts';
+import { titleFromError } from './text-html.ts';
 import { mountConversation, mountNowPanel } from './screen-conversation.ts';
 import { mountHistory } from './screen-history.ts';
 import { mountDecisions } from './screen-decisions.ts';
@@ -49,7 +49,7 @@ const MODULES: NavigationItem[] = [
   { appScreen: 'log', name: TEXT.navigation.log, icon: 'log', mount: mountLog },
 ];
 const REMAINING: NavigationItem[] = [
-  { appScreen: 'history', name: TEXT.navigation.historyItems, icon: 'conversation', mount: mountHistory },
+  { appScreen: 'history', name: TEXT.navigation.history, icon: 'conversation', mount: mountHistory },
   { appScreen: 'apps', name: TEXT.navigation.apps, icon: 'start', mount: mountApp },
   { appScreen: 'settings', name: TEXT.navigation.settings, icon: 'settings', mount: mountSettings },
   { appScreen: 'more', name: TEXT.navigation.more, icon: 'more', mount: mountMore },
@@ -95,7 +95,7 @@ export class TooApp implements App {
   private stopped = false;
   private control: AbortController | null = null;
   private lastSeq: number | null = null;
-  private aktywnosc = Date.now();
+  private lastActivity = Date.now();
   /** Niewysłane wiadomości; `conversationId` pusty = rozmowa jeszcze nie założona (zakłada ją wyslijSkrzynke, nie bieżąca rozmowa). */
   private outbox: { id: string; text: string; conversationId: string }[] = [];
   private inCycle = false;
@@ -148,7 +148,7 @@ export class TooApp implements App {
     this.clocks.push(window.setInterval(() => void this.refreshState(), 30_000));
     this.clocks.push(window.setInterval(() => {
       // Niezależnie od stanu „ok”: połączenie, które utknęło przed gotowością, też jest zrywane (poza oczekiwaniem na ponowienie).
-      if (this.inCycle && Date.now() - this.aktywnosc > IDLE_WINDOW_MS) this.control?.abort();
+      if (this.inCycle && Date.now() - this.lastActivity > IDLE_WINDOW_MS) this.control?.abort();
     }, 10_000));
     void this.client.health().then((z) => { this.coreVersion = z.version; this.notifyChange(); }).catch(() => undefined);
   }
@@ -169,7 +169,7 @@ export class TooApp implements App {
   }
 
   private themeToggle(): string {
-    return `<button type="button" class="too-theme" data-akcja="theme" aria-label="${esc(TEXT.app.themeAria)}" title="${esc(TEXT.app.themeTitle)}"><span class="too-theme__knob"><span class="too-theme__sun">${icon('sun')}</span><span class="too-theme__moon">${icon('moon')}</span></span></button>`;
+    return `<button type="button" class="too-theme" data-action="theme" aria-label="${esc(TEXT.app.themeAria)}" title="${esc(TEXT.app.themeTitle)}"><span class="too-theme__knob"><span class="too-theme__sun">${icon('sun')}</span><span class="too-theme__moon">${icon('moon')}</span></span></button>`;
   }
 
   /** Generuje klucz Ed25519 (niewyeksportowywalny), rejestruje urządzenie kodem jednorazowym i zapisuje tożsamość. */
@@ -233,9 +233,9 @@ export class TooApp implements App {
     const appWindow = document.createElement('div');
     appWindow.className = 'app-window';
     const sidePosition = (p: NavigationItem): string =>
-      `<a class="too-side__item" href="#/${p.appScreen}" data-ekran="${p.appScreen}">${icon(p.icon)}${esc(p.name)}<span class="app-counter" data-licznik="${p.appScreen}" hidden></span></a>`;
+      `<a class="too-side__item" href="#/${p.appScreen}" data-screen="${p.appScreen}">${icon(p.icon)}${esc(p.name)}<span class="app-counter" data-counter="${p.appScreen}" hidden></span></a>`;
     const bottomPosition = (p: NavigationItem): string =>
-      `<a href="#/${p.appScreen}" data-ekran="${p.appScreen}">${icon(p.icon)}${esc(p.name)}<span class="too-counter" data-licznik="${p.appScreen}" hidden></span></a>`;
+      `<a href="#/${p.appScreen}" data-screen="${p.appScreen}">${icon(p.icon)}${esc(p.name)}<span class="too-counter" data-counter="${p.appScreen}" hidden></span></a>`;
     appWindow.innerHTML = `
       <header class="too-window__bar app-bar"><img src="/logo/too-symbol.svg" width="22" height="22" alt="">${esc(TEXT.app.name)}
         <span id="bar-state"></span>
@@ -246,16 +246,16 @@ export class TooApp implements App {
           <div class="too-side__header">${esc(TEXT.navigation.recentConversations)}</div>
           <div id="recent-conversations"></div>
           <div class="app-side__bottom">
-            <a class="too-side__item" href="#/apps" data-ekran="apps">${icon('start')}${esc(TEXT.navigation.apps)}</a>
-            <a class="too-side__item" href="#/settings" data-ekran="settings">${icon('settings')}${esc(TEXT.navigation.settings)}</a>
+            <a class="too-side__item" href="#/apps" data-screen="apps">${icon('start')}${esc(TEXT.navigation.apps)}</a>
+            <a class="too-side__item" href="#/settings" data-screen="settings">${icon('settings')}${esc(TEXT.navigation.settings)}</a>
           </div>
         </nav>
         <main class="app-main" id="screen-root"></main>
-        <aside class="app-panel" id="panel-teraz" aria-label="${esc(TEXT.now.title)}" hidden></aside>
+        <aside class="app-panel" id="panel-now" aria-label="${esc(TEXT.now.title)}" hidden></aside>
       </div>
       <nav class="too-navigation-bottom app-bottom" aria-label="${esc(TEXT.navigation.ariaBottom)}">
         ${[MODULES[0]!, MODULES[1]!, MODULES[2]!].map(bottomPosition).join('')}
-        <a href="#/more" data-ekran="more">${icon('more')}${esc(TEXT.navigation.more)}</a>
+        <a href="#/more" data-screen="more">${icon('more')}${esc(TEXT.navigation.more)}</a>
       </nav>
       <div class="app-toasty" id="toasty" aria-live="polite"></div>`;
     this.root.append(appWindow);
@@ -278,18 +278,18 @@ export class TooApp implements App {
 
   private renderCountersAndConversations(): void {
     const decisions = this.snapshot?.pendingDecisions ?? 0;
-    for (const el of this.root.querySelectorAll<HTMLElement>('[data-counter=decyzje]')) {
+    for (const el of this.root.querySelectorAll<HTMLElement>('[data-counter=decisions]')) {
       el.hidden = decisions === 0;
       el.textContent = String(decisions);
-      el.className = el.classList.contains('too-counter') ? 'too-counter' : 'too-plakietka too-plakietka--decyzja too-plakietka--bez-kropki app-licznik';
+      el.className = el.classList.contains('too-counter') ? 'too-counter' : 'too-badge too-badge--decision too-badge--without-dots app-counter';
     }
     const list = this.root.querySelector<HTMLElement>('#recent-conversations');
     if (list) {
       list.innerHTML = this.recentConversations.length === 0
         ? `<span class="app-side__empty">${esc(TEXT.navigation.noConversations)}</span>`
         : this.recentConversations.slice(0, 5).map((r) =>
-          `<a class="too-side__item app-conversation-item" href="#/conversation" data-rozmowa="${esc(r.conversationId)}"${this.conversation.conversationId === r.conversationId ? ' aria-current="true"' : ''}><span class="app-truncate">${esc(r.title || TEXT.navigation.untitledConversation)}</span></a>`).join('')
-        + `<a class="too-side__item" href="#/history" data-ekran="history">${esc(TEXT.navigation.allConversations)}</a>`;
+          `<a class="too-side__item app-conversation-item" href="#/conversation" data-conversation="${esc(r.conversationId)}"${this.conversation.conversationId === r.conversationId ? ' aria-current="true"' : ''}><span class="app-truncate">${esc(r.title || TEXT.navigation.untitledConversation)}</span></a>`).join('')
+        + `<a class="too-side__item" href="#/history" data-screen="history">${esc(TEXT.navigation.allConversations)}</a>`;
       for (const a of list.querySelectorAll<HTMLElement>('[data-conversation]')) {
         a.addEventListener('click', (z) => { z.preventDefault(); void this.openConversation(a.dataset['conversation']!).then(() => this.go('conversation')).catch(() => this.toast(TEXT.conversation.openError, 'error')); });
       }
@@ -322,7 +322,7 @@ export class TooApp implements App {
       if (a.dataset['screen'] === activeSection || (position.appScreen === 'history' && a.dataset['screen'] === 'history')) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     }
-    const panel = this.root.querySelector<HTMLElement>('#panel-teraz');
+    const panel = this.root.querySelector<HTMLElement>('#panel-now');
     if (panel) {
       panel.hidden = !position.panel;
       panel.innerHTML = '';
@@ -343,9 +343,9 @@ export class TooApp implements App {
     const container = this.root.querySelector('#toasty');
     if (!container) return;
     const el = document.createElement('div');
-    el.className = `too-toast too-szklo app-toast${kind === 'error' ? ' app-toast--blad' : ''}`;
+    el.className = `too-toast too-glass app-toast${kind === 'error' ? ' app-toast--error' : ''}`;
     el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
-    el.innerHTML = `<span class="too-ikona-tlo too-ikona-tlo--${kind === 'error' ? 'error' : 'ok'}" style="width:30px;height:30px">${icon(kind === 'error' ? 'warning' : 'ok', true)}</span><div class="too-list__title"></div>`;
+    el.innerHTML = `<span class="too-icon-background too-ikona-tlo--${kind === 'error' ? 'error' : 'ok'}" style="width:30px;height:30px">${icon(kind === 'error' ? 'warning' : 'ok', true)}</span><div class="too-list__title"></div>`;
     el.querySelector('.too-list__title')!.textContent = text;
     container.append(el);
     notificationEntry(el);
@@ -400,7 +400,7 @@ export class TooApp implements App {
     if (typeof WebSocket !== 'undefined' && Date.now() >= this.wsSince) {
       try {
         await startWsChannel(
-          { address: wsAddress(location), deviceId: identity.deviceId!, privateKey: identity.keys.privateKey, lastId: this.lastSeq, factory: this.wsFactory, onActivity: () => { this.aktywnosc = Date.now(); } },
+          { address: wsAddress(location), deviceId: identity.deviceId!, privateKey: identity.keys.privateKey, lastId: this.lastSeq, factory: this.wsFactory, onActivity: () => { this.lastActivity = Date.now(); } },
           (k) => this.handle(k), control.signal, () => { this.setTransport('ws'); onReady(); },
         );
         return;
@@ -414,7 +414,7 @@ export class TooApp implements App {
     }
     if (control.signal.aborted) return;
     await this.client.stream(this.lastSeq, (k) => this.handle(k), control.signal,
-      () => { this.setTransport('sse'); onReady(); }, () => { this.aktywnosc = Date.now(); });
+      () => { this.setTransport('sse'); onReady(); }, () => { this.lastActivity = Date.now(); });
   }
 
   private async streamLoop(): Promise<void> {
@@ -423,11 +423,11 @@ export class TooApp implements App {
     while (this.identity && !this.stopped) {
       const control = new AbortController();
       this.control = control;
-      this.aktywnosc = Date.now();
+      this.lastActivity = Date.now();
       const offsetAtStart = clockOffset();
       this.inCycle = true;
       try {
-        await this.connectionCycle(control, () => { attempt = 0; refusals.reset(); this.aktywnosc = Date.now(); });
+        await this.connectionCycle(control, () => { attempt = 0; refusals.reset(); this.lastActivity = Date.now(); });
       } catch (error) {
         const reaction = errorReaction(error);
         if (reaction === 'revoked') {
@@ -445,12 +445,12 @@ export class TooApp implements App {
       }
       if (this.stopped) return;
       this.setConnection('offline');
-      await wait(delayPonowienMs(attempt++), control.signal.aborted ? new AbortController().signal : control.signal);
+      await wait(retryDelayMs(attempt++), control.signal.aborted ? new AbortController().signal : control.signal);
     }
   }
 
   private handle(envelope: Envelope): void {
-    this.aktywnosc = Date.now();
+    this.lastActivity = Date.now();
     if (typeof envelope.seq === 'number') this.lastSeq = Math.max(this.lastSeq ?? 0, envelope.seq);
     const payload = envelope.payload as Record<string, unknown>;
     switch (envelope.type) {
@@ -546,7 +546,7 @@ export class TooApp implements App {
   }
 
   private notifyUi(): void {
-    for (const f of this.listeners) f({ type: 'ui.rozmowa', id: '', sessionId: '', payload: {}, status: 'ok', timestamp: new Date().toISOString() });
+    for (const f of this.listeners) f({ type: 'ui.conversation', id: '', sessionId: '', payload: {}, status: 'ok', timestamp: new Date().toISOString() });
   }
 
   async openConversation(id: string): Promise<void> {
@@ -617,7 +617,7 @@ export class TooApp implements App {
       this.conversation = markSent(this.conversation, id, false);
       this.outbox.push({ id, text: clean, conversationId: '' });
       this.notifyUi();
-      this.zglosError(error);
+      this.reportError(error);
       return;
     }
     this.conversation = addUserMessage(this.conversation, id, clean, shortTime(new Date().toISOString()));
@@ -637,17 +637,17 @@ export class TooApp implements App {
       this.conversation = markSent(this.conversation, id, false);
       if (!this.outbox.some((w) => w.id === id)) this.outbox.push({ id, text, conversationId });
       this.notifyUi();
-      this.zglosError(error);
+      this.reportError(error);
       return false;
     }
   }
 
-  private zglosError(error: unknown): void {
+  private reportError(error: unknown): void {
     if (error instanceof CoreError) {
       if (error.offline) this.setConnection('offline');
       else this.toast(error.message, 'error');
     } else {
-      this.toast(titleZError(error, TEXT.general.errorActions), 'error');
+      this.toast(titleFromError(error, TEXT.general.actionError), 'error');
     }
   }
 
@@ -677,7 +677,7 @@ export class TooApp implements App {
     if (!w) return;
     let conversationId = w.conversationId;
     if (!conversationId) {
-      try { conversationId = await this.bindToConversation(w); } catch (error) { this.zglosError(error); return; }
+      try { conversationId = await this.bindToConversation(w); } catch (error) { this.reportError(error); return; }
     }
     this.conversation = { ...this.conversation, bubbles: this.conversation.bubbles.map((d) => (d.id === id ? { ...d, state: 'sending' } : d)) };
     this.notifyUi();
@@ -692,7 +692,7 @@ export class TooApp implements App {
         if (!this.outbox.includes(w)) continue; // porzucony w trakcie wysyłki
         let conversationId = w.conversationId;
         if (!conversationId) {
-          try { conversationId = await this.bindToConversation(w); } catch (error) { this.zglosError(error); continue; }
+          try { conversationId = await this.bindToConversation(w); } catch (error) { this.reportError(error); continue; }
         }
         await this.sendOne(w.id, w.text, conversationId); // błąd jednej pozycji nie wstrzymuje kolejnych
       }

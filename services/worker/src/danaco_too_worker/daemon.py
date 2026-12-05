@@ -17,7 +17,7 @@ from danaco_too.executor import Executor, executor_handlers
 from danaco_too.integrations.handlers import integration_handlers
 from danaco_too.integrations.wiring import Integrations, build_integrations
 from danaco_too.queue import JobQueue
-from danaco_too.worker import Worker, handlers_default
+from danaco_too.worker import Worker, default_handlers
 
 from . import scheduler
 
@@ -28,7 +28,7 @@ STOP_TIME_S = 30.0  # tyle czeka bieżące zadanie po sygnale; potem anulowanie
 def build_daemon(pool: asyncpg.Pool, configuration: Config, integrations: Integrations | None = None) -> tuple[Worker, Integrations]:
     queue = JobQueue(pool)
     integrations = integrations or build_integrations(pool, queue, AuditLog(pool), configuration)
-    handlers = {**handlers_default(pool, configuration), **integration_handlers(integrations, pool, configuration)}
+    handlers = {**default_handlers(pool, configuration), **integration_handlers(integrations, pool, configuration)}
     if integrations.broker is not None:  # zadania na serwerach i komputerze z dostępami z sejfu „Dostępy”
         handlers.update(executor_handlers(Executor(integrations.broker, configuration)))
     return Worker(pool, handlers), integrations

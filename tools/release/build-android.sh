@@ -4,7 +4,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 # Budowa wydania Androida: assembleRelease → zipalign → apksigner sign (keystore z sekretów) → apksigner verify.
 #   tools/release/build-android.sh
-# Wynik: <WYNIK>/<wersja>/danaco-too-<wersja>.apk + .manifest.json (+ .sha256). Wersja: contracts/schemas/version.json
+# Wynik: <RESULT>/<version>/danaco-too-<version>.apk + .manifest.json (+ .sha256). Wersja: contracts/schemas/version.json
 # (apps/android/app/build.gradle.kts czyta ten sam plik). Tylko danaco-nexus; hasła keystore czyta z pliku .pass
 # (zmienne STOREPASS i KEYPASS) i przekazuje apksignerowi przez środowisko — nie trafiają do wiersza poleceń ani na ekran.
 set -euo pipefail
@@ -14,13 +14,13 @@ set -euo pipefail
 required_items gradle apksigner zipalign jq sha256sum
 require_readable "$KEYSTORE"; require_readable "$KEYSTORE_PASSWORD"
 
-WER="$(version)"
+VERSION="$(version)"
 DIRECTORY="$(version_directory)"
-TARGET="$DIRECTORY/danaco-too-$WER.apk"
+TARGET="$DIRECTORY/danaco-too-$VERSION.apk"
 WORKING="$(mktemp -d)"
 trap 'rm -rf "$WORKING"' EXIT
 
-info "Android $WER (versionCode $(version_code)): assembleRelease"
+info "Android $VERSION (versionCode $(version_code)): assembleRelease"
 ( cd "$ROOT/apps/android" && gradle --no-daemon -q assembleRelease )
 UNSIGNED="$(find "$ROOT/apps/android/app/build/outputs/apk/release" -name '*.apk' | head -n1)"
 [ -n "$UNSIGNED" ] || error "gradle nie wytworzył APK release"

@@ -14,7 +14,7 @@ cd "$ROOT"
 
 BASE_TMP="${TMPDIR:-/tmp}"
 [ -d "$BASE_TMP" ] || BASE_TMP=/tmp
-TMP="$(mktemp -d "$BASE_TMP/danaco-too-swiezosc.XXXXXX")"
+TMP="$(mktemp -d "$BASE_TMP/danaco-too-freshness.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 
 node tools/contracts/generate.mjs --root "$TMP" > /dev/null

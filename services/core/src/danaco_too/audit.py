@@ -107,6 +107,6 @@ class AuditLog:
         path.mkdir(parents=True, exist_ok=True)
         file = path / f"audit-{day.isoformat()}.sha256"
         temporary = file.with_suffix(".tmp")
-        temporary.write_text(f"{line['last']}  wpisow={line['n']}  dzien={day.isoformat()}\n", encoding="utf-8")
+        temporary.write_text(f"{line['last']}  entries={line['n']}  day={day.isoformat()}\n", encoding="utf-8")
         temporary.replace(file)
         return file

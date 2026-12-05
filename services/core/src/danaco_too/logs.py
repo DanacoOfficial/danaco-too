@@ -20,7 +20,7 @@ _STANDARD = frozenset(logging.LogRecord("", 0, "", 0, "", (), None).__dict__) | 
 }
 
 
-class FormatterJson(logging.Formatter):
+class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         entry: dict[str, object] = {
             "ts": datetime.fromtimestamp(record.created, UTC).isoformat(timespec="milliseconds"),
@@ -39,8 +39,8 @@ class FormatterJson(logging.Formatter):
 
 def configure_logging(level: str = "INFO") -> None:
     """Ustawia logowanie JSON na standardowym wyjściu dla całego procesu (w tym uvicorn)."""
-    handling = logging.StreamHandler()
-    handling.setFormatter(FormatterJson())
+    handler = logging.StreamHandler()
+    handler.setFormatter(JsonFormatter())
     root = logging.getLogger()
-    root.handlers[:] = [handling]
+    root.handlers[:] = [handler]
     root.setLevel(level)

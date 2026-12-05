@@ -4,7 +4,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 # Budowa wydania klienta web (apps/web, Vite): ZIP zbudowanego katalogu dist + SHA-256 + manifest wytworu.
 #   tools/release/build-web.sh
-# Wynik: <WYNIK>/<wersja>/danaco-too-web-<wersja>.zip (+ .sha256, .manifest.json). Ta sama zawartość trafia na
+# Wynik: <RESULT>/<version>/danaco-too-web-<version>.zip (+ .sha256, .manifest.json). Ta sama zawartość trafia na
 # https://too.danaco-group.pl/ (element web programu danaco-release); paczka w wydaniach pozwala sprawdzić sumą i podpisem minisign,
 # co jest opublikowane, i odtworzyć klienta na własnym serwerze. Paczka statyczna nie ma podpisu własnego.
 set -euo pipefail
@@ -12,14 +12,14 @@ set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 required_items pnpm node jq sha256sum zip unzip
-bash "$ROOT/tools/release/version.sh" sprawdz
+bash "$ROOT/tools/release/version.sh" check
 
-WER="$(version)"
+VERSION="$(version)"
 DIRECTORY="$(version_directory)"
 APP="$ROOT/apps/web"
-TARGET="$DIRECTORY/danaco-too-web-$WER.zip"
+TARGET="$DIRECTORY/danaco-too-web-$VERSION.zip"
 
-info "klient web $WER: testy, budowa (vite build) i paczka"
+info "klient web $VERSION: testy, budowa (vite build) i paczka"
 ( cd "$APP" && node --test tests/*.test.ts > /dev/null && pnpm run build )
 [ -f "$APP/dist/index.html" ] || error "vite nie wytworzył dist/index.html"
 rm -f "$TARGET"

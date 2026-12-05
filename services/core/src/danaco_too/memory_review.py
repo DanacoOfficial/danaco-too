@@ -80,19 +80,19 @@ async def notify_via_pg(pool: asyncpg.Pool, payload: dict[str, Any]) -> None:
 async def overview_memory(pool: asyncpg.Pool, configuration: Config, *, force: bool = False) -> dict[str, Any]:
     """Jedno sprawdzenie: jeśli są wpisy do przeglądu i okres od poprzedniego powiadomienia minął — powiadamia."""
     days = configuration.retention_long_term_review_days
-    do_overview = await count_for_review(pool, days)
-    result: dict[str, Any] = {"due": do_overview, "notified": False}
-    if do_overview == 0:
+    due_count = await count_for_review(pool, days)
+    result: dict[str, Any] = {"due": due_count, "notified": False}
+    if due_count == 0:
         return result
     if not force:
-        lately = await pool.fetchval(
+        recently_notified = await pool.fetchval(
             "SELECT EXISTS (SELECT 1 FROM audit_log WHERE action = $1 AND ts > now() - $2::interval)",
             TASK_KIND, timedelta(days=days),
         )  # fmt: skip
-        if lately:
+        if recently_notified:
             return result
-    await notify_via_pg(pool, {"kind": "memory", "title": f"Pamięć do przeglądu: {do_overview}", "refId": "memory.review"})
-    await AuditLog(pool).record("system", "memory.review", "read", "ok", plane="system", params={"due": do_overview})
+    await notify_via_pg(pool, {"kind": "memory", "title": f"Pamięć do przeglądu: {due_count}", "refId": "memory.review"})
+    await AuditLog(pool).record("system", "memory.review", "read", "ok", plane="system", params={"due": due_count})
     result["notified"] = True
     return result
 
@@ -116,15 +116,15 @@ async def schedule_review(queue: JobQueue, slot: int = 0, delay_s: int = 0) -> b
     return True
 
 
-def handling_overview(pool: asyncpg.Pool, configuration: Config):
+def overview_handler(pool: asyncpg.Pool, configuration: Config):
     """Obsługa zadania dla workera: sprawdza, powiadamia i planuje następne uruchomienie za dobę."""
 
-    async def handling(task: asyncpg.Record) -> None:
+    async def handler(task: asyncpg.Record) -> None:
         await overview_memory(pool, configuration)
         slot = int((task["payload"] or {}).get("slot", 0))
         await schedule_review(JobQueue(pool), 1 - slot, CHECK_PERIOD_S)
 
-    return handling
+    return handler
 
 
 class ListenerNotifications:

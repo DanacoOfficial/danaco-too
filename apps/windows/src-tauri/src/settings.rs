@@ -33,7 +33,7 @@ impl Default for Settings {
 const LOCAL_HOSTS: [&str; 3] = ["127.0.0.1", "localhost", "[::1]"];
 
 /// Rozdziela `host[:port]`; host IPv6 w nawiasach kwadratowych. Port, jeśli jest, to 1–65535.
-fn host_i_port(rest: &str) -> Option<(&str, Option<&str>)> {
+fn host_and_port(rest: &str) -> Option<(&str, Option<&str>)> {
     let (host, port) = if let Some(after_bracket) = rest.strip_prefix('[') {
         let end = after_bracket.find(']')?;
         let host = &rest[..end + 2];
@@ -67,7 +67,7 @@ pub fn normalize_address(input: &str) -> Result<String, String> {
     if rest.is_empty() || rest.contains(['/', '?', '#', '\\', '@']) || rest.contains(char::is_whitespace) {
         return Err("Adres rdzenia ma mieć postać https://host[:port] bez ścieżki".into());
     }
-    let (host, _) = host_i_port(rest).ok_or("Adres rdzenia ma nieprawidłowy host albo port")?;
+    let (host, _) = host_and_port(rest).ok_or("Adres rdzenia ma nieprawidłowy host albo port")?;
     if !https && !LOCAL_HOSTS.iter().any(|h| h.eq_ignore_ascii_case(host)) {
         return Err("Adres rdzenia musi używać https:// (http:// tylko dla 127.0.0.1, localhost i [::1])".into());
     }
@@ -82,8 +82,8 @@ pub fn app_origin(uri: &str) -> bool {
     if !(scheme.eq_ignore_ascii_case("https") || scheme.eq_ignore_ascii_case("http")) {
         return false;
     }
-    let urzad = rest.split(['/', '?', '#']).next().unwrap_or("");
-    urzad.eq_ignore_ascii_case("tauri.localhost")
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    authority.eq_ignore_ascii_case("tauri.localhost")
 }
 
 pub fn load(path: &Path) -> Settings {
@@ -99,7 +99,7 @@ pub fn save(path: &Path, u: &Settings) -> Result<(), String> {
     }
     let text = serde_json::to_string_pretty(u).map_err(|e| e.to_string())?;
     // Zapis atomowy: najpierw plik tymczasowy, potem rename na docelowy. Przerwanie w trakcie (zanik zasilania, wyjątek)
-    // nie zostawia wtedy obciętego `ustawienia.json`, który `load` odrzuciłby i wrócił do adresu domyślnego.
+    // nie zostawia wtedy obciętego `settings.json`, który `load` odrzuciłby i wrócił do adresu domyślnego.
     let temporary = path.with_extension("json.tmp");
     std::fs::write(&temporary, text).map_err(|e| format!("zapis ustawień: {e}"))?;
     std::fs::rename(&temporary, path).map_err(|e| {
@@ -156,7 +156,7 @@ mod tests {
         assert!(app_origin("http://tauri.localhost/index.html?a=1#b"));
         assert!(app_origin("https://tauri.localhost"));
         assert!(app_origin("HTTPS://Tauri.Localhost/"));
-        for foreign_items in [
+        for foreign_origin in [
             "https://tauri.localhost.obcy.pl/",
             "https://obcy.pl/tauri.localhost",
             "https://obcy.pl/?x=tauri.localhost",
@@ -171,20 +171,20 @@ mod tests {
             "tauri.localhost",
             "",
         ] {
-            assert!(!app_origin(foreign_items), "{foreign_items}");
+            assert!(!app_origin(foreign_origin), "{foreign_origin}");
         }
     }
 
     #[test]
     fn write_and_read() {
-        let k = std::env::temp_dir().join(format!("too-ust-{}", std::process::id()));
+        let k = std::env::temp_dir().join(format!("too-settings-{}", std::process::id()));
         let p = k.join("u.json");
         let u = Settings { core_url: "http://a:1".into(), ..Default::default() };
         save(&p, &u).unwrap();
         assert_eq!(load(&p), u);
-        assert_eq!(load(&k.join("brak.json")).core_url, DEFAULT_CORE);
-        std::fs::write(k.join("stary.json"), r#"{"coreUrl":"http://b:2","deviceId":"x"}"#).unwrap();
-        assert_eq!(load(&k.join("stary.json")).core_url, "http://b:2");
+        assert_eq!(load(&k.join("missing.json")).core_url, DEFAULT_CORE);
+        std::fs::write(k.join("old.json"), r#"{"coreUrl":"http://b:2","deviceId":"x"}"#).unwrap();
+        assert_eq!(load(&k.join("old.json")).core_url, "http://b:2");
         let _ = std::fs::remove_dir_all(k);
     }
 }

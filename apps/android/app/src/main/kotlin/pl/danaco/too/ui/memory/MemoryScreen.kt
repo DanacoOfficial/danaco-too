@@ -52,7 +52,7 @@ fun MemoryScreen(state: MemoryUiState, onSelectTab: (MemoryKind) -> Unit, onRetr
             stringResource(R.string.memory_title),
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier
-                .padding(horizontal = TooSpacing.od4, vertical = TooSpacing.od4)
+                .padding(horizontal = TooSpacing.space4, vertical = TooSpacing.space4)
                 .semantics { heading() },
         )
         when (state) {
@@ -70,7 +70,7 @@ fun MemoryScreen(state: MemoryUiState, onSelectTab: (MemoryKind) -> Unit, onRetr
                         Tab(
                             selected = kind == state.tab,
                             onClick = { onSelectTab(kind) },
-                            modifier = Modifier.defaultMinSize(minHeight = TooSize.minTouch).testTag("zakladka_${kind.name.lowercase()}"),
+                            modifier = Modifier.defaultMinSize(minHeight = TooSize.touchMin).testTag("tab_${kind.name.lowercase()}"),
                             text = { Text(stringResource(tabLabel(kind))) },
                         )
                     }
@@ -80,8 +80,8 @@ fun MemoryScreen(state: MemoryUiState, onSelectTab: (MemoryKind) -> Unit, onRetr
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize().testTag("list_memory"),
-                        contentPadding = PaddingValues(TooSpacing.od4),
-                        verticalArrangement = Arrangement.spacedBy(TooSpacing.od2),
+                        contentPadding = PaddingValues(TooSpacing.space4),
+                        verticalArrangement = Arrangement.spacedBy(TooSpacing.space2),
                     ) {
                         items(state.visible, key = { it.id }) { MemoryItem(it) }
                     }
@@ -112,11 +112,11 @@ private fun MemoryItem(entry: MemoryEntry) {
         border = BorderStroke(1.dp, colors.line),
         modifier = Modifier.fillMaxWidth().testTag("entry_memory"),
     ) {
-        Column(Modifier.padding(TooSpacing.od4)) {
+        Column(Modifier.padding(TooSpacing.space4)) {
             Text(entry.title, style = MaterialTheme.typography.titleMedium, color = colors.text)
-            Text(entry.detail, style = MaterialTheme.typography.bodyMedium, color = colors.tekst2)
+            Text(entry.detail, style = MaterialTheme.typography.bodyMedium, color = colors.text2)
             // Rodzaj podany tekstem, nie samym kolorem.
-            Text(stringResource(kindLabel(entry.kind)), style = MaterialTheme.typography.labelMedium, color = colors.tekst3)
+            Text(stringResource(kindLabel(entry.kind)), style = MaterialTheme.typography.labelMedium, color = colors.text3)
         }
     }
 }

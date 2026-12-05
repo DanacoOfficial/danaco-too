@@ -23,7 +23,7 @@ export interface App {
   coreVersion: string;
   firstDecision: { id: string; title: string } | null;
   recentConversations: ConversationInfo[];
-  /** Przejście do ekranu (zmienia hash adresu); `subpath` dla ustawień, np. „dostepy”. */
+  /** Przejście do ekranu (zmienia hash adresu); `subpath` dla ustawień, np. „accesses”. */
   go(appScreen: ScreenName, subpath?: string): void;
   toast(text: string, kind?: 'info' | 'error'): void;
   /** Nasłuch kopert ze strumienia zdarzeń; zwraca funkcję wypisującą. */

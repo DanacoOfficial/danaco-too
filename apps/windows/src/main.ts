@@ -20,7 +20,7 @@ import { installWindow } from './platform/window.ts';
 
 async function start(): Promise<void> {
   const root = document.getElementById('app');
-  if (!root) throw new Error('Brak elementu #aplikacja');
+  if (!root) throw new Error('Brak elementu #app');
   const configuration = await loadConfiguration();
   document.documentElement.dataset['platform'] = 'windows';
   installFetch(configuration.coreUrl);

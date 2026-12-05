@@ -52,9 +52,9 @@ class TestConversationRest(unittest.TestCase):
         self.assertEqual([(m["role"], m["text"], m["status"]) for m in history],
                          [("user", "Dzień dobry", "complete"), ("assistant", "Dzień dobry, Danaco Official.", "complete")])  # fmt: skip
         self.assertEqual(self.s.gate.prompts[-1], "Dzień dobry")
-        cost = self.s.base.sql("SELECT * FROM model_usage WHERE conversation_id = $1", uuid.UUID(conversation), one=True)
+        cost = self.s.database.sql("SELECT * FROM model_usage WHERE conversation_id = $1", uuid.UUID(conversation), one=True)
         self.assertEqual((cost["input_tokens"], cost["output_tokens"], cost["model_label"]), (12, 6, "voice"))
-        session = self.s.base.sql("SELECT model_session_id FROM conversations WHERE id = $1", uuid.UUID(conversation), value=True)
+        session = self.s.database.sql("SELECT model_session_id FROM conversations WHERE id = $1", uuid.UUID(conversation), value=True)
         self.assertEqual(session, "mock-session-1")
 
     def _history_with_answer(self, conversation: str):
@@ -138,7 +138,7 @@ class TestModelPolicies(unittest.TestCase):
         error = next(z for z in events if z["type"] == "error")
         self.assertEqual((error["status"], error["payload"]["code"]), ("error", "E_EXTERNAL_ORIGIN_BLOCKED"))
         self.assertEqual(events[-1]["payload"]["reason"], "failed")
-        audit = self.s.base.sql("SELECT params_redacted, result FROM audit_log WHERE action = 'model.call' ORDER BY id DESC LIMIT 1", one=True)
+        audit = self.s.database.sql("SELECT params_redacted, result FROM audit_log WHERE action = 'model.call' ORDER BY id DESC LIMIT 1", one=True)
         self.assertEqual(audit["params_redacted"]["rejected"], "tool_use_rejected")
         self.assertEqual(audit["result"], "error:E_EXTERNAL_ORIGIN_BLOCKED")
 
@@ -146,7 +146,7 @@ class TestModelPolicies(unittest.TestCase):
         events = self.send("tools_available")
         self.assertEqual(next(z for z in events if z["type"] == "error")["payload"]["code"], "E_MODEL_UNAVAILABLE")
         self.assertNotIn("chat.chunk", [z["type"] for z in events])
-        audit = self.s.base.sql("SELECT params_redacted FROM audit_log WHERE action = 'model.call' ORDER BY id DESC LIMIT 1", one=True)
+        audit = self.s.database.sql("SELECT params_redacted FROM audit_log WHERE action = 'model.call' ORDER BY id DESC LIMIT 1", one=True)
         self.assertEqual(audit["params_redacted"]["rejected"], "tools_available")
 
     def test_model_error_and_missing_result_give_unavailability(self) -> None:
@@ -158,13 +158,13 @@ class TestModelPolicies(unittest.TestCase):
 
     def test_model_call_audit_contains_empty_tool_list_and_no_content(self) -> None:
         self.send("welcome", "SECRET-CONTENT-QUESTIONS")
-        line = self.s.base.sql("SELECT params_redacted, conversation_id FROM audit_log WHERE action = 'model.call' ORDER BY id DESC LIMIT 1", one=True)
+        line = self.s.database.sql("SELECT params_redacted, conversation_id FROM audit_log WHERE action = 'model.call' ORDER BY id DESC LIMIT 1", one=True)
         self.assertEqual(line["params_redacted"]["tools"], [])  # dowód z decyzji „Ścieżka dostępu do modelu”: zdarzenie inicjalizacji miało tools == []
         self.assertEqual(line["params_redacted"]["place"], "danaco-too/voice")
         self.assertEqual(str(line["conversation_id"]), self.conversation)
-        for audit_table in self.s.base.sql("SELECT params_redacted::text AS p, result FROM audit_log"):
+        for audit_table in self.s.database.sql("SELECT params_redacted::text AS p, result FROM audit_log"):
             self.assertNotIn("SECRET-CONTENT", audit_table["p"] or "")
-        whole = json.dumps(self.s.base.sql("SELECT actor, action, result, params_redacted::text AS p FROM audit_log"))
+        whole = json.dumps(self.s.database.sql("SELECT actor, action, result, params_redacted::text AS p FROM audit_log"))
         self.assertNotIn("SECRET-CONTENT", whole)
 
     def test_mode_without_model_rejects_message_and_does_not_save_it(self) -> None:
@@ -194,7 +194,7 @@ class TestChannelWebSocket(unittest.TestCase):
     def test_challenge_signature_readiness_and_answer_stream(self) -> None:
         with self.u.open_ws() as (ws, ready):
             self.assertEqual(ready["payload"]["deviceId"], self.u.id)
-            self.assertEqual(ready["payload"]["contractVersion"], "0.3.0")
+            self.assertEqual(ready["payload"]["contractVersion"], "0.5.0")
             self.assertFalse(ready["payload"]["resumed"])
             ws.send_json({"type": "chat.message", "id": (key := str(uuid.uuid4())), "sessionId": self.conversation, "status": "ok",
                           "timestamp": "2026-10-14T10:00:00.000Z", "payload": {"conversationId": self.conversation, "text": "strumień"}})  # fmt: skip
@@ -205,11 +205,11 @@ class TestChannelWebSocket(unittest.TestCase):
         self.assertEqual("".join(z["payload"]["text"] for z in fragments), "abcdefgh")  # ≥ 3 fragmenty (dowód z planu)
         self.assertGreaterEqual(len(fragments), 3)
         self.assertEqual([z["payload"]["index"] for z in fragments], list(range(8)))
-        seqs = [z["seq"] for z in received if "seq" in z]
-        self.assertEqual(seqs, sorted(seqs))
+        sequences = [z["seq"] for z in received if "seq" in z]
+        self.assertEqual(sequences, sorted(sequences))
         self.assertTrue(all(z["correlationId"] == key for z in fragments))
         self.assertEqual(received[-1]["payload"], {"conversationId": self.conversation, "reason": "complete", "chunks": 8})
-        self.assertGreaterEqual(self.s.base.sql("SELECT count(*) FROM audit_log WHERE conversation_id = $1", uuid.UUID(self.conversation), value=True), 2)
+        self.assertGreaterEqual(self.s.database.sql("SELECT count(*) FROM audit_log WHERE conversation_id = $1", uuid.UUID(self.conversation), value=True), 2)
 
     def test_bad_challenge_signature_closes_socket(self) -> None:
         with self.s.client.websocket_connect("/ws") as ws:
@@ -271,9 +271,9 @@ class TestChannelWebSocket(unittest.TestCase):
             with u.open_ws(last_event_id=last) as (ws, ready):
                 self.assertTrue(ready["payload"]["resumed"])
                 rest = receive_until(ws, "chat.end")
-            seqs = [z["seq"] for z in rest if "seq" in z]
-            self.assertEqual(seqs, sorted(set(seqs)))
-            self.assertTrue(all(q > last for q in seqs))
+            sequences = [z["seq"] for z in rest if "seq" in z]
+            self.assertEqual(sequences, sorted(set(sequences)))
+            self.assertTrue(all(q > last for q in sequences))
             texts = [z["payload"]["text"] for z in first + rest if z["type"] == "chat.chunk"]
             self.assertEqual("".join(texts), "abcdefgh")  # pełna odpowiedź bez luk i duplikatów
         finally:
@@ -288,7 +288,7 @@ class TestChannelWebSocket(unittest.TestCase):
             self.assertEqual(snapshot["type"], "system.snapshot")
             required = {"lastSeq", "pendingDecisions", "pendingJobs", "activeAgents", "conversations"}
             self.assertLessEqual(required, set(snapshot["payload"]))
-            self.assertLessEqual(set(snapshot["payload"]), required | {"modelAccounts"})  # pole opcjonalne kontraktu 0.3.0
+            self.assertLessEqual(set(snapshot["payload"]), required | {"modelAccounts"})  # pole opcjonalne kontraktu 0.5.0
             if "modelAccounts" in snapshot["payload"]:
                 self.assertIn(snapshot["payload"]["modelAccounts"]["mode"], {"normal", "degraded", "unknown"})
 
@@ -328,7 +328,7 @@ class TestSseFallback(unittest.TestCase):
         start = self.s.services.hub.last_seq
         self.u.post(f"/api/conversations/{self.conversation}/messages", {"text": "sse", "clientId": "sse-1"})
         self.s.wait(lambda: self.s.services.hub.last_seq >= start + 9)
-        answer = self.u.get(f"/api/events?mode=read&last_event_id={start}")
+        answer = self.u.get(f"/api/events?mode=readout&last_event_id={start}")
         self.assertEqual(answer.status_code, 200)
         self.assertTrue(answer.headers["content-type"].startswith("text/event-stream"))
         events = sse_events(answer)
@@ -342,19 +342,19 @@ class TestSseFallback(unittest.TestCase):
         start = self.s.services.hub.last_seq
         self.u.post(f"/api/conversations/{self.conversation}/messages", {"text": "sse-2", "clientId": "sse-2"})
         self.s.wait(lambda: self.s.services.hub.last_seq >= start + 9)
-        events = sse_events(self.u.get("/api/events?mode=read&last_event_id=" + str(self.s.services.hub.last_seq - 4)))
+        events = sse_events(self.u.get("/api/events?mode=readout&last_event_id=" + str(self.s.services.hub.last_seq - 4)))
         self.assertEqual(len(events), 1 + 4)
-        ending_only = self.u.task("GET", "/api/events?mode=read")
+        ending_only = self.u.request("GET", "/api/events?mode=readout")
         self.assertEqual([z["type"] for z in sse_events(ending_only)], ["stream.ready"])  # bez wznowienia: tylko gotowość
 
     def test_gap_in_sse_is_error_and_snapshot(self) -> None:
-        events = sse_events(self.u.get("/api/events?mode=read&last_event_id=1"))
+        events = sse_events(self.u.get("/api/events?mode=readout&last_event_id=1"))
         self.assertEqual([z["type"] for z in events], ["stream.ready", "error", "system.snapshot"])
         self.assertEqual(events[1]["payload"]["code"], "E_RESUME_GAP")
 
     def test_sse_requires_signature_and_valid_identifier(self) -> None:
-        self.assertEqual(self.s.client.get("/api/events?mode=read").status_code, 401)
-        self.assertEqual(self.u.get("/api/events?mode=read&last_event_id=abc").status_code, 400)
+        self.assertEqual(self.s.client.get("/api/events?mode=readout").status_code, 401)
+        self.assertEqual(self.u.get("/api/events?mode=readout&last_event_id=abc").status_code, 400)
 
     def test_core_state(self) -> None:
         state = self.u.get("/api/status").json()
@@ -379,7 +379,7 @@ class TestStreamCleanup(unittest.TestCase):
         def count_items() -> int:
             return sum(1 for z in asyncio.all_tasks() if not z.done() and "Queue.get" in repr(z.get_coro()))
 
-        return self.s.w_loop(count_items)
+        return self.s.in_loop(count_items)
 
     def test_sse_snapshot_error_does_not_leave_subscriber(self) -> None:
         async def broken(_services):
@@ -400,7 +400,7 @@ class TestStreamCleanup(unittest.TestCase):
             return original(device_id)
 
         with mock.patch.object(self.s.services.hub, "subscribe", preview):
-            self.assertEqual(self.u.get("/api/events?mode=read").status_code, 200)
+            self.assertEqual(self.u.get("/api/events?mode=readout").status_code, 200)
         self.assertEqual((numbers, self.s.services.hub.subscribers_count()), ([], before))
 
     def test_closed_streams_leave_no_orphaned_queue_receives(self) -> None:

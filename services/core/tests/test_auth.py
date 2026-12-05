@@ -71,12 +71,12 @@ class TestSignatures(unittest.TestCase):
         # żeby jedno urządzenie nie dało się zapisać pod wieloma tożsamościami
         raw = bytes(range(32))
         canon = base64.b64encode(raw).decode()
-        niekanon = canon[:-2] + chr(ord(canon[-2]) + 1) + canon[-1]
-        self.assertEqual(base64.b64decode(niekanon, validate=True), raw)  # te same bajty
-        self.assertNotEqual(niekanon, canon)
+        noncanonical = canon[:-2] + chr(ord(canon[-2]) + 1) + canon[-1]
+        self.assertEqual(base64.b64decode(noncanonical, validate=True), raw)  # te same bajty
+        self.assertNotEqual(noncanonical, canon)
         auth.decode_public_key(canon)  # kanoniczny przechodzi
         with self.assertRaises(ApiError) as context:
-            auth.decode_public_key(niekanon)
+            auth.decode_public_key(noncanonical)
         self.assertEqual(context.exception.code, "E_BAD_REQUEST")
 
     def test_challenge_and_rotation_texts_have_separate_prefixes(self) -> None:
@@ -106,9 +106,9 @@ class TestRegistrationCodes(unittest.TestCase):
         self.assertEqual(len(auth.code_hash("ABCDEFGHJK")), 32)
         self.assertNotEqual(auth.code_hash("ABCDEFGHJK"), auth.code_hash("ABCDEFGHJL"))
 
-    def test_porownanie_stale(self) -> None:
-        self.assertTrue(auth.compare_stale("abc", "abc"))
-        self.assertFalse(auth.compare_stale("abc", "abd"))
+    def test_compare_constant_time(self) -> None:
+        self.assertTrue(auth.compare_constant_time("abc", "abc"))
+        self.assertFalse(auth.compare_constant_time("abc", "abd"))
 
     def test_registration_nonce_depends_on_key(self) -> None:
         self.assertEqual(auth.registration_nonce_identifier("k1"), auth.registration_nonce_identifier("k1"))
@@ -121,7 +121,7 @@ class TestLimiter(unittest.TestCase):
         limiter = auth.RateLimiter(limit=3, window_s=0.15)
         for _ in range(3):
             self.assertFalse(limiter.locked())
-            limiter.save()
+            limiter.record()
         self.assertTrue(limiter.locked())
         time.sleep(0.2)
         self.assertFalse(limiter.locked())

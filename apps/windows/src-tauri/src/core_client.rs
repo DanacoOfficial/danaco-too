@@ -32,7 +32,7 @@ fn method_allowed(method: &str) -> Result<String, String> {
     }
 }
 
-pub fn task(
+pub fn json_request(
     address: &str,
     method: &str,
     target: &str,
@@ -73,14 +73,14 @@ pub fn byte_request(
     let signature = store.sign(&text)?;
     let limit = if kind.starts_with("audio/") { 45 } else { 20 }; // rozpoznanie mowy trwa dłużej niż zwykłe żądanie
     let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(limit)).build();
-    let task = agent
+    let pending = agent
         .request(&method, &format!("{address}{target}"))
         .set("X-Too-Device", device_id)
         .set("X-Too-Timestamp", &time.to_string())
         .set("X-Too-Nonce", &nonce)
         .set("X-Too-Signature", &signature)
         .set("Content-Type", kind);
-    let result = if body.is_some() { task.send_bytes(bytes) } else { task.call() };
+    let result = if body.is_some() { pending.send_bytes(bytes) } else { pending.call() };
     match result {
         Ok(o) => Ok(CoreResponse { status: o.status(), body: o.into_string().map_err(|e| e.to_string())? }),
         Err(ureq::Error::Status(code, o)) => Ok(CoreResponse { status: code, body: o.into_string().unwrap_or_default() }),
@@ -90,19 +90,19 @@ pub fn byte_request(
 
 /// Rejestracja kodem jednorazowym: podpis kluczem z ciała, deviceId = `register`.
 pub fn registration(address: &str, code: &str, name: &str, store: &KeyStore) -> Result<CoreResponse, String> {
-    let publicKey = store.public_b64()?;
+    let public_key = store.public_b64()?;
     let body = serde_json::json!({
         "pairingCode": code.trim(),
         "deviceName": name,
         "deviceType": "windows",
-        "publicKey": publicKey,
+        "publicKey": public_key,
     })
     .to_string();
     registration_request(address, &body, store)
 }
 
 fn registration_request(address: &str, body: &str, store: &KeyStore) -> Result<CoreResponse, String> {
-    task(address, "POST", "/api/devices/registration", Some(body), store, signature::REGISTRATION, signature::unix_time())
+    json_request(address, "POST", "/api/devices/registration", Some(body), store, signature::REGISTRATION, signature::unix_time())
 }
 
 #[cfg(test)]

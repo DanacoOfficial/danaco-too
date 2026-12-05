@@ -106,7 +106,7 @@ async function main() {
     await wait('formularz logowania', () => js('return !!document.querySelector("#code")'));
     check(await js('return typeof browser.sidebarAction.open === "function" && !globalThis.chrome.sidePanel'), 'Firefox: sidebarAction zamiast sidePanel');
     await screenshot('firefox-panel-login');
-    await type('#kod', CODE);
+    await type('#code', CODE);
     await click('#login');
     await wait('połączenie', async () => (await text('#stan')) === 'Połączono', 20_000);
     check((await js('return document.querySelector("#state").dataset.transport')) === 'ws', 'kanał zdarzeń: WebSocket /ws');
@@ -117,7 +117,7 @@ async function main() {
     await screenshot('firefox-panel-empty');
 
     // rozmowa
-    await type('#pole', 'Cześć z Firefoksa');
+    await type('#field', 'Cześć z Firefoksa');
     await click('.composer__send');
     await wait('odpowiedź', async () => {
       const t = await js('const w = [...document.querySelectorAll(".message--assistant")].at(-1); return w && !w.querySelector(".message__meta").textContent.includes("typing") ? w.textContent : null;');
@@ -134,7 +134,7 @@ async function main() {
     await js('const r = document.createRange(); r.selectNodeContents(document.getElementById("selection")); const z = getSelection(); z.removeAllRanges(); z.addRange(r);');
     await wd('POST', s('/window'), { handle: panelHandle });
     await jsAsync(`const gotowe = arguments[arguments.length - 1];
-      browser.tabs.query({ url: 'http://127.0.0.1/*' }).then((k) => browser.storage.session.set({ e2eKartaDocelowa: k[0].id })).then(() => gotowe(true));`);
+      browser.tabs.query({ url: 'http://127.0.0.1/*' }).then((k) => browser.storage.session.set({ e2eTargetTab: k[0].id })).then(() => gotowe(true));`);
     await click('[data-action=page]');
     await wait('karta zgody', () => js('return !!document.querySelector(".consent")'));
     const preview = await text('.consent');
@@ -142,14 +142,14 @@ async function main() {
     await screenshot('firefox-panel-consent');
     await click('[data-action=join]');
     await wait('załącznik', () => js('return !!document.querySelector(".attachment")'));
-    await type('#pole', 'Co to znaczy?');
+    await type('#field', 'Co to znaczy?');
     await click('.composer__send');
     await wait('odpowiedź o stronie', async () => {
       const t = await js('const w = [...document.querySelectorAll(".message--assistant")].at(-1); return w && !w.querySelector(".message__meta").textContent.includes("typing") ? w.textContent : null;');
       return t && t.includes('Co to znaczy?') ? t : null;
     });
     const reply = await js('return [...document.querySelectorAll(".message--assistant")].at(-1).textContent');
-    check(reply.includes('DATA-EXTERNAL') && reply.includes(SELECTION) && !reply.includes('obcy@example.com'), 'wysłano pytanie + blok danych z zaznaczeniem (bez treści strony)');
+    check(reply.includes('EXTERNAL-DATA') && reply.includes(SELECTION) && !reply.includes('obcy@example.com'), 'wysłano pytanie + blok danych z zaznaczeniem (bez treści strony)');
     check((await js('return [...document.querySelectorAll(".message--user .message__context")].at(-1).textContent')).includes('Dokumentacja'), 'dymek pytania pokazuje dołączoną stronę');
     await screenshot('firefox-panel-context');
 

@@ -24,16 +24,16 @@ class AssistantRulesTest {
 
     @Test
     fun handlePositionAndGestureThreshold() {
-        assertEquals(0, LayoutOverlay.y(0, 2400, 200))
-        assertEquals(2200, LayoutOverlay.y(100, 2400, 200))
-        assertEquals(1100, LayoutOverlay.y(50, 2400, 200))
-        assertEquals(2200, LayoutOverlay.y(150, 2400, 200), "procent przycinany do 100")
+        assertEquals(0, OverlayLayout.y(0, 2400, 200))
+        assertEquals(2200, OverlayLayout.y(100, 2400, 200))
+        assertEquals(1100, OverlayLayout.y(50, 2400, 200))
+        assertEquals(2200, OverlayLayout.y(150, 2400, 200), "procent przycinany do 100")
         // Prawa krawędź: wysuwa przeciągnięcie w lewo; lewa — w prawo.
-        assertTrue(LayoutOverlay.slidesOut(Page.RIGHT, -30f, 24f))
-        assertFalse(LayoutOverlay.slidesOut(Page.RIGHT, 30f, 24f))
-        assertTrue(LayoutOverlay.slidesOut(Page.LEFT, 30f, 24f))
-        assertTrue(LayoutOverlay.hides(Page.RIGHT, 60f, 48f))
-        assertTrue(LayoutOverlay.hides(Page.LEFT, -60f, 48f))
+        assertTrue(OverlayLayout.slidesOut(Page.RIGHT, -30f, 24f))
+        assertFalse(OverlayLayout.slidesOut(Page.RIGHT, 30f, 24f))
+        assertTrue(OverlayLayout.slidesOut(Page.LEFT, 30f, 24f))
+        assertTrue(OverlayLayout.hides(Page.RIGHT, 60f, 48f))
+        assertTrue(OverlayLayout.hides(Page.LEFT, -60f, 48f))
     }
 
     @Test
@@ -66,10 +66,10 @@ class AssistantRulesTest {
 
     @Test
     fun serverErrorCodesMapToProblems() {
-        assertEquals(Problem.SPEECH_DISABLED, TooServer.problemZ("E_VOICE_UNAVAILABLE"))
-        assertEquals(Problem.CONNECTION, TooServer.problemZ("E_OFFLINE"))
-        assertEquals(Problem.NO_ANSWER, TooServer.problemZ("E_TIMEOUT"))
-        assertEquals(Problem.NO_PAIRING, TooServer.problemZ("E_DEVICE_REVOKED"))
+        assertEquals(Problem.SPEECH_DISABLED, TooServer.problemFor("E_VOICE_UNAVAILABLE"))
+        assertEquals(Problem.CONNECTION, TooServer.problemFor("E_OFFLINE"))
+        assertEquals(Problem.NO_ANSWER, TooServer.problemFor("E_TIMEOUT"))
+        assertEquals(Problem.NO_PAIRING, TooServer.problemFor("E_DEVICE_REVOKED"))
     }
 
     /** Wszystkie klucze tekstów używane w kodzie Androida istnieją w contracts/schemas/text-pl.json (blok teksty.android). */
@@ -79,15 +79,15 @@ class AssistantRulesTest {
             ?: return // budowa poza monorepo
         Texts.set(File(root, "contracts/schemas/text-pl.json").readText())
         val sources = File(root, "apps/android/app/src/main/kotlin").walkTopDown().filter { it.extension == "kt" }.toList()
-        val pattern = Regex("Teksty\\.t\\(\\s*\"([a-zA-Z.]+)\"")
+        val pattern = Regex("Texts\\.t\\(\\s*\"([a-zA-Z.]+)\"")
         val keys = sources.flatMap { f -> pattern.findAll(f.readText()).map { it.groupValues[1] }.toList() }.toSet() +
             Problem.entries.map { it.key } +
-            listOf("asystent.gotowy", "asystent.slucha", "asystent.mysli", "asystent.mowi", "asystent.utteranceEnd", "kreator.gotowe", "kreator.dalej")
+            listOf("assistant.ready", "assistant.listens", "assistant.thinks", "assistant.speaks", "assistant.utteranceEnd", "wizard.ready", "wizard.next")
         assertTrue(keys.size > 30, "znaleziono ${keys.size} kluczy")
-        val missing = keys.filterNot { Texts.ma(it) }
+        val missing = keys.filterNot { Texts.has(it) }
         assertTrue(missing.isEmpty(), "brak w text-pl.json: $missing")
-        assertEquals("Krok 2\u00A0z\u00A05", Texts.t("kreator.krok", "n" to 2, "razem" to 5))
-        assertEquals("40\u00A0%", Texts.t("ustawienia.nakladka.procent", "n" to 40))
+        assertEquals("Krok 2\u00A0z\u00A05", Texts.t("wizard.step", "n" to 2, "total" to 5))
+        assertEquals("40\u00A0%", Texts.t("settings.overlay.percent", "n" to 40))
     }
 
     @Test

@@ -24,6 +24,6 @@ export function errorMessageFrom(error: unknown, fallback: Message, action?: str
 }
 
 /** Tytuł błędu do dymka powiadomienia. */
-export function titleZError(error: unknown, fallback: string): string {
+export function titleFromError(error: unknown, fallback: string): string {
   return errorDescription(error, fallback).title;
 }

@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Envelope } from '@danaco-too/contract';
-import { wsAddress, delayDefault, WsSession, type SocketLike, type ConnectionState } from '../src/lib/ws';
+import { wsAddress, defaultDelay, WsSession, type SocketLike, type ConnectionState } from '../src/lib/ws';
 
 class Fake implements SocketLike {
   sent: string[] = [];
@@ -47,7 +47,7 @@ describe('WsSession', () => {
     expect(reply.type).toBe('auth.response');
     expect(reply.payload).toEqual({ deviceId: 'dev-1', signature: 'podpis(N1)' });
     u.sockets[0]!.receive({ type: 'stream.ready', payload: { deviceId: 'dev-1', contractVersion: '0.2.0', lastSeq: 0, resumed: false } });
-    expect(u.states).toEqual(['connecting', 'authentication', 'connected']);
+    expect(u.states).toEqual(['connecting', 'authenticating', 'connected']);
   });
 
   it('po rozłączeniu wznawia od ostatniego seq', async () => {
@@ -80,7 +80,7 @@ describe('WsSession', () => {
     expect(u.plan).toHaveLength(0);
   });
 
-  it('E_RESUME_GAP wywołuje naLuke; heartbeat jest pomijany', () => {
+  it('E_RESUME_GAP wywołuje onGap; heartbeat jest pomijany', () => {
     let gap = 0;
     const g: Fake[] = [];
     const zd: Envelope[] = [];
@@ -98,11 +98,11 @@ describe('WsSession', () => {
   it('adres WS i opóźnienie wykładnicze z limitem', () => {
     expect(wsAddress('https://a.pl/')).toBe('wss://a.pl/ws');
     expect(wsAddress('http://127.0.0.1:18481')).toBe('ws://127.0.0.1:18481/ws');
-    expect([0, 1, 2, 5, 9].map(delayDefault)).toEqual([1000, 2000, 4000, 30000, 30000]);
+    expect([0, 1, 2, 5, 9].map(defaultDelay)).toEqual([1000, 2000, 4000, 30000, 30000]);
   });
 });
 
-describe('SesjaWs: limity czasu (ustalenie „Brak watchdogu i limitu gotowości połączenia”)', () => {
+describe('WsSession: limity czasu (ustalenie „Brak watchdogu i limitu gotowości połączenia”)', () => {
   afterEach(() => { vi.useRealTimers(); });
 
   it('brak stream.ready po 15 s zamyka gniazdo i planuje ponowienie z opóźnieniem', () => {
@@ -187,7 +187,7 @@ describe('SesjaWs: limity czasu (ustalenie „Brak watchdogu i limitu gotowości
     expect(g).toHaveLength(1); // anulowany zegar nie otworzył nowego gniazda
   });
 
-  it('polacz zamyka stare gniazdo przed otwarciem nowego', () => {
+  it('connect zamyka stare gniazdo przed otwarciem nowego', () => {
     vi.useFakeTimers();
     const u = layout();
     u.session.start();
@@ -224,7 +224,7 @@ describe('SesjaWs: limity czasu (ustalenie „Brak watchdogu i limitu gotowości
   });
 });
 
-describe('SesjaWs: narzędzia urządzenia (device.action, decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”)', () => {
+describe('WsSession: narzędzia urządzenia (device.action, decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”)', () => {
   function layoutWithExecutor(exec: (tool: string, args: unknown) => Promise<{ ok: boolean; result?: unknown; error?: string }>) {
     const sockets: Fake[] = [];
     const session = new WsSession({
@@ -275,11 +275,11 @@ describe('SesjaWs: narzędzia urządzenia (device.action, decyzja „Model wykon
     expect(reply.payload).toMatchObject({ actionId: 'a3', ok: false });
   });
 
-  it('device.action.result niesie actionId w payload (rdzeń ws._wynik_dzialania czyta payload.actionId), niezależnie od id koperty', async () => {
+  it('device.action.result niesie actionId w payload (rdzeń ws._action_result czyta payload.actionId), niezależnie od id koperty', async () => {
     const u = layoutWithExecutor(async () => ({ ok: true, result: { done: true } }));
     u.session.start();
     ready(u.sockets[0]!);
-    // id koperty (koperta-5) celowo różni się od actionId (wlasciwy-id): rdzeń dopasowuje po payload.actionId, nie po id/correlationId.
+    // id koperty (envelope-5) celowo różni się od actionId (proper-id): rdzeń dopasowuje po payload.actionId, nie po id/correlationId.
     u.sockets[0]!.receive({ type: 'device.action', id: 'envelope-5', sessionId: 's1', payload: { actionId: 'proper-id', tool: 'app.launch', args: {} } });
     await wait();
     const reply = JSON.parse(u.sockets[0]!.sent.at(-1)!);

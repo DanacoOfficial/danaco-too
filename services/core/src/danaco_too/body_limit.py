@@ -22,7 +22,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .errors import ApiError
 
-LIMIT_BODY_B = 2_000_000
+BODY_LIMIT_B = 2_000_000
 
 
 class _LimitExceeded(Exception):
@@ -33,7 +33,7 @@ def limit_message(limit_b: int) -> str:
     return f"Ciało żądania jest zbyt duże (limit {limit_b / 1_000_000:g} MB)."
 
 
-def _length_z_header(scope: Scope) -> int | None:
+def _length_from_header(scope: Scope) -> int | None:
     for name, value in scope.get("headers", []):
         if name == b"content-length":
             try:
@@ -55,8 +55,8 @@ async def _reject(send: Send, limit_b: int) -> None:
     await send({"type": "http.response.body", "body": content})
 
 
-class LimitBody:
-    def __init__(self, app: ASGIApp, limit_b: int = LIMIT_BODY_B, path_limits: Mapping[str, int] | None = None) -> None:
+class BodyLimit:
+    def __init__(self, app: ASGIApp, limit_b: int = BODY_LIMIT_B, path_limits: Mapping[str, int] | None = None) -> None:
         self.app = app
         self.limit_b = limit_b
         self.path_limits: Mapping[str, int] = path_limits or {}
@@ -66,7 +66,7 @@ class LimitBody:
             await self.app(scope, receive, send)
             return
         limit = self.path_limits.get(scope.get("path", ""), self.limit_b)
-        declared = _length_z_header(scope)
+        declared = _length_from_header(scope)
         if declared is not None and declared > limit:
             await _reject(send, limit)
             return

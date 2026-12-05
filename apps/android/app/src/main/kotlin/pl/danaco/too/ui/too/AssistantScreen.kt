@@ -71,10 +71,10 @@ data class SystemState(
 ) {
     companion object {
         fun readAloud(context: Context): SystemState = SystemState(
-            role = AssistantRole.jest(context),
+            role = AssistantRole.isHeld(context),
             microphone = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED,
             notifications = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
-            overlay = OverlayConsent.jest(context),
+            overlay = OverlayConsent.isGranted(context),
             battery = Battery.withoutOptimization(context),
         )
     }
@@ -107,23 +107,23 @@ fun AssistantScreen(container: AppContainer, onBack: () -> Unit) {
     val settings by container.assistant.state.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).testTag("screen_assistant")) {
         Row(Modifier.padding(start = 4.dp, top = 8.dp)) { TextButton(onClick = onBack) { Text("← Wróć") } }
-        ScreenHeader(Texts.t("ustawienia.tytul"))
+        ScreenHeader(Texts.t("settings.title"))
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(Texts.t("ustawienia.opis"), color = c.tekst2, style = MaterialTheme.typography.bodyMedium)
+            Text(Texts.t("settings.description"), color = c.text2, style = MaterialTheme.typography.bodyMedium)
             AssistantStep.entries.forEach { step -> Card { StepSection(step, state, settings, container, refresh) } }
             Card {
                 Overline(Texts.t("settings.conversation.name"))
-                Switch(Texts.t("settings.conversation.continuous"), Texts.t("settings.conversation.continuousDescription"), settings.continuousConversation, "switch_conversation_continuous") { v ->
+                SettingSwitch(Texts.t("settings.conversation.continuous"), Texts.t("settings.conversation.continuousDescription"), settings.continuousConversation, "switch_continuous_conversation") { v ->
                     container.assistant.change { it.copy(continuousConversation = v) }
                 }
                 HorizontalDivider(color = c.line)
-                Switch(Texts.t("settings.conversation.interrupting"), Texts.t("settings.conversation.interruptingDescription"), settings.speechInterruption, "switch_interrupting") { v ->
+                SettingSwitch(Texts.t("settings.conversation.interrupting"), Texts.t("settings.conversation.interruptingDescription"), settings.speechInterruption, "switch_interrupting") { v ->
                     container.assistant.change { it.copy(speechInterruption = v) }
                 }
             }
             Card {
                 Overline(Texts.t("settings.tile.name"))
-                Text(Texts.t("settings.tile.description"), color = c.tekst2, fontSize = 13.sp)
+                Text(Texts.t("settings.tile.description"), color = c.text2, fontSize = 13.sp)
                 val context = LocalContext.current
                 OutlinedButton(onClick = { TooTileService.ask(context) { } }, modifier = Modifier.testTag("button_tile")) {
                     Text(Texts.t("settings.tile.add"))
@@ -131,7 +131,7 @@ fun AssistantScreen(container: AppContainer, onBack: () -> Unit) {
             }
             Card(Modifier.padding(bottom = 24.dp)) {
                 Overline(Texts.t("settings.volume.name"))
-                Text(Texts.t("settings.volume.description"), color = c.tekst2, fontSize = 13.sp)
+                Text(Texts.t("settings.volume.description"), color = c.text2, fontSize = 13.sp)
             }
         }
     }
@@ -153,15 +153,15 @@ fun AssistantWizard(container: AppContainer, onEnd: () -> Unit) {
     fun next() = if (last) onEnd() else index++
     Column(Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).padding(16.dp).testTag("wizard_assistant"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Spacer(Modifier.padding(top = 24.dp))
-        Text(Texts.t("kreator.tytul"), style = MaterialTheme.typography.headlineMedium, color = c.text)
-        Text(Texts.t("kreator.wstep"), color = c.tekst2, style = MaterialTheme.typography.bodyMedium)
-        Text(Texts.t("kreator.krok", "n" to index + 1, "razem" to steps.size), color = c.tekst3, fontSize = 12.sp, modifier = Modifier.testTag("wizard_step"))
+        Text(Texts.t("wizard.title"), style = MaterialTheme.typography.headlineMedium, color = c.text)
+        Text(Texts.t("wizard.intro"), color = c.text2, style = MaterialTheme.typography.bodyMedium)
+        Text(Texts.t("wizard.step", "n" to index + 1, "total" to steps.size), color = c.text3, fontSize = 12.sp, modifier = Modifier.testTag("wizard_step"))
         Card { StepSection(step, state, settings, container, refresh) }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onEnd, modifier = Modifier.testTag("wizard_skip")) { Text(Texts.t("kreator.pomin"), color = c.tekst2) }
+            TextButton(onClick = onEnd, modifier = Modifier.testTag("wizard_skip")) { Text(Texts.t("wizard.skip"), color = c.text2) }
             Spacer(Modifier.weight(1f))
             Button(onClick = { next() }, modifier = Modifier.testTag("wizard_next")) {
-                Text(Texts.t(if (last) "kreator.gotowe" else "kreator.dalej"))
+                Text(Texts.t(if (last) "wizard.ready" else "wizard.next"))
             }
         }
     }
@@ -174,11 +174,11 @@ private fun ColumnScope.StepSection(step: AssistantStep, state: SystemState, u: 
     when (step) {
         AssistantStep.ROLE -> {
             Overline(Texts.t("settings.role.name"))
-            Text(Texts.t("settings.role.description"), color = LocalTooColors.current.tekst2, fontSize = 13.sp)
+            Text(Texts.t("settings.role.description"), color = LocalTooColors.current.text2, fontSize = 13.sp)
             if (state.role) {
                 Badge(Texts.t("settings.role.set"), BadgeKind.Ok, Modifier.testTag("role_set"))
             } else {
-                Text(Texts.t("settings.role.instruction"), color = LocalTooColors.current.tekst3, fontSize = 12.sp)
+                Text(Texts.t("settings.role.instruction"), color = LocalTooColors.current.text3, fontSize = 12.sp)
                 Button(onClick = { AssistantRole.openSettings(context) }, modifier = Modifier.testTag("button_role")) {
                     Text(Texts.t("settings.role.set"))
                 }
@@ -192,17 +192,17 @@ private fun ColumnScope.StepSection(step: AssistantStep, state: SystemState, u: 
         ) { consent.launch(Manifest.permission.POST_NOTIFICATIONS) }
         AssistantStep.OVERLAY -> {
             Overline(Texts.t("settings.overlay.name"))
-            Text(Texts.t("settings.overlay.description"), color = LocalTooColors.current.tekst2, fontSize = 13.sp)
+            Text(Texts.t("settings.overlay.description"), color = LocalTooColors.current.text2, fontSize = 13.sp)
             if (!state.overlay) {
                 Text(Texts.t("settings.overlay.consent"), color = LocalTooColors.current.text, style = MaterialTheme.typography.titleSmall)
-                Text(Texts.t("settings.overlay.consentDescription"), color = LocalTooColors.current.tekst3, fontSize = 12.sp)
-                Button(onClick = { context.startActivity(OverlayConsent.intent(context)) }, modifier = Modifier.testTag("button_consent_overlay")) {
-                    Text(Texts.t("ustawienia.zezwol"))
+                Text(Texts.t("settings.overlay.consentDescription"), color = LocalTooColors.current.text3, fontSize = 12.sp)
+                Button(onClick = { context.startActivity(OverlayConsent.intent(context)) }, modifier = Modifier.testTag("button_overlay_consent")) {
+                    Text(Texts.t("settings.allow"))
                 }
             } else {
-                Badge(Texts.t("ustawienia.zezwolono"), BadgeKind.Ok)
+                Badge(Texts.t("settings.allowed"), BadgeKind.Ok)
             }
-            Switch(Texts.t("settings.overlay.enable"), null, u.overlay && state.overlay, "switch_overlay", enabled = state.overlay) { v ->
+            SettingSwitch(Texts.t("settings.overlay.enable"), null, u.overlay && state.overlay, "switch_overlay", enabled = state.overlay) { v ->
                 container.assistant.change { it.copy(overlay = v) }
                 CoreConnectionService.sync(context, CoreConnectionService.required(context), CoreConnectionService.ACTION_OVERLAY)
             }
@@ -210,7 +210,7 @@ private fun ColumnScope.StepSection(step: AssistantStep, state: SystemState, u: 
         }
         AssistantStep.BATTERY -> {
             Overline(Texts.t("settings.battery.name"))
-            Text(Texts.t("settings.battery.description"), color = LocalTooColors.current.tekst2, fontSize = 13.sp)
+            Text(Texts.t("settings.battery.description"), color = LocalTooColors.current.text2, fontSize = 13.sp)
             if (state.battery) {
                 Badge(Texts.t("settings.battery.disabled"), BadgeKind.Ok, Modifier.testTag("battery_without_optimization"))
             } else {
@@ -225,7 +225,7 @@ private fun ColumnScope.StepSection(step: AssistantStep, state: SystemState, u: 
 @Composable
 private fun OverlaySettings(u: Assistant, container: AppContainer) {
     val c = LocalTooColors.current
-    Text(Texts.t("settings.overlay.page"), color = c.text, style = MaterialTheme.typography.titleSmall)
+    Text(Texts.t("settings.overlay.side"), color = c.text, style = MaterialTheme.typography.titleSmall)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(selected = u.page == Page.LEFT, onClick = { container.assistant.change { it.copy(page = Page.LEFT) } }, label = { Text(Texts.t("settings.overlay.left")) }, modifier = Modifier.testTag("overlay_left"))
         FilterChip(selected = u.page == Page.RIGHT, onClick = { container.assistant.change { it.copy(page = Page.RIGHT) } }, label = { Text(Texts.t("settings.overlay.right")) }, modifier = Modifier.testTag("overlay_right"))
@@ -238,8 +238,8 @@ private fun OverlaySettings(u: Assistant, container: AppContainer) {
 private fun LabeledSlider(name: String, value: Int, start: Int, end: Int, tag: String, onChange: (Int) -> Unit) {
     val c = LocalTooColors.current
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(name, color = c.tekst2, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Text(Texts.t("settings.overlay.percent", "n" to value), color = c.tekst3, fontSize = 12.sp)
+        Text(name, color = c.text2, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(Texts.t("settings.overlay.percent", "n" to value), color = c.text3, fontSize = 12.sp)
     }
     Slider(
         value = value.toFloat(),
@@ -250,24 +250,24 @@ private fun LabeledSlider(name: String, value: Int, start: Int, end: Int, tag: S
 }
 
 @Composable
-private fun ColumnScope.Permission(name: String, description: String, jest: Boolean, tag: String, onAllow: () -> Unit) {
+private fun ColumnScope.Permission(name: String, description: String, granted: Boolean, tag: String, onAllow: () -> Unit) {
     val c = LocalTooColors.current
     Overline(name)
-    Text(description, color = c.tekst2, fontSize = 13.sp)
-    if (jest) {
-        Badge(Texts.t("ustawienia.zezwolono"), BadgeKind.Ok)
+    Text(description, color = c.text2, fontSize = 13.sp)
+    if (granted) {
+        Badge(Texts.t("settings.allowed"), BadgeKind.Ok)
     } else {
-        Button(onClick = onAllow, modifier = Modifier.testTag(tag)) { Text(Texts.t("ustawienia.zezwol")) }
+        Button(onClick = onAllow, modifier = Modifier.testTag(tag)) { Text(Texts.t("settings.allow")) }
     }
 }
 
 @Composable
-private fun Switch(name: String, description: String?, value: Boolean, tag: String, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+private fun SettingSwitch(name: String, description: String?, value: Boolean, tag: String, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val c = LocalTooColors.current
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f)) {
             Text(name, color = c.text, style = MaterialTheme.typography.titleSmall)
-            if (description != null) Text(description, color = c.tekst3, fontSize = 12.sp)
+            if (description != null) Text(description, color = c.text3, fontSize = 12.sp)
         }
         Spacer(Modifier.width(8.dp))
         Switch(checked = value, onCheckedChange = onChange, enabled = enabled, modifier = Modifier.testTag(tag))

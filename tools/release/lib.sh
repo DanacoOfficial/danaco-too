@@ -9,13 +9,13 @@
 # Zmienne poniżej używają skrypty wczytujące ten plik (source).
 # shellcheck disable=SC2034
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-export KORZEN
+export ROOT
 SECRETS="${DANACO_TOO_SECRETS:-/etc/danaco/secrets/danaco-too}"
 KEYSTORE="${DANACO_TOO_KEYSTORE:-$SECRETS/android-keystore/danaco-too-release.jks}"
 KEYSTORE_PASSWORD="${DANACO_TOO_KEYSTORE_PASSWORD:-$SECRETS/android-keystore/android-keystore.pass}"
-UPDATE_KEY="${DANACO_TOO_KEY_UPDATE:-$SECRETS/updater-signing.key}"
-UPDATE_PASSWORD="${DANACO_TOO_PASSWORD_UPDATE:-$SECRETS/updater-signing.pass}"
-PUBLIC_KEY="${DANACO_TOO_KEY_PUBLIC:-$SECRETS/updater-signing.pub}"
+UPDATE_KEY="${DANACO_TOO_UPDATE_KEY:-$SECRETS/updater-signing.key}"
+UPDATE_PASSWORD="${DANACO_TOO_UPDATE_PASSWORD:-$SECRETS/updater-signing.pass}"
+PUBLIC_KEY="${DANACO_TOO_PUBLIC_KEY:-$SECRETS/updater-signing.pub}"
 # `rsign` (rsign2 0.6.7) to minisign w Rust: ten sam format kluczy i podpisów. Kolejność: DANACO_TOO_RSIGN → katalog budów
 # nexusa (układ E5: /danaco-nexus/danaco-cache/build/rsign2) → rsign w PATH. Odtworzenie:
 # cargo install rsign2 --version 0.6.7 --locked --root /danaco-nexus/danaco-cache/build/rsign2
@@ -27,9 +27,9 @@ ALIAS_KEYSTORE="danaco-too"
 
 # Budżet rozmiaru ZIP rozszerzenia (500 KB, metryka „Rozmiar rozszerzenia (ZIP)”) — wspólny dla build-extension.sh i tests/performance/size_budgets.sh.
 EXTENSION_ZIP_BUDGET=512000
-export BUDZET_ZIP_ROZSZERZENIA
+export EXTENSION_ZIP_BUDGET
 
-# Katalog wytworów:<WYNIK>/<wersja>/ (poza repozytorium: artifacts/ jest w .gitignore).
+# Katalog wytworów: <RESULT>/<version>/ (poza repozytorium: artifacts/ jest w .gitignore).
 RESULT="${DANACO_TOO_RELEASE_RESULT:-$ROOT/artifacts/release}"
 
 info() { printf '[wydanie] %s\n' "$*"; }
@@ -56,7 +56,7 @@ require_readable() { # plik — czy konto budowy może odczytać plik z sekretam
 # Podpis minisign: hasło klucza z pliku podaje pomocnik przez pseudoterminal (rsign pyta tylko na terminalu).
 sign_minisign() { # plik [komentarz zaufany] -> plik.minisig
   local file="$1" comment="${2:-}"
-  wymagaj_odczytu "$UPDATE_KEY"; require_readable "$UPDATE_PASSWORD"
+  require_readable "$UPDATE_KEY"; require_readable "$UPDATE_PASSWORD"
   [ -x "$RSIGN" ] || error "brak $RSIGN (cargo install rsign2 --version 0.6.7 --locked --root $(dirname "$(dirname "$RSIGN")"))"
   local args=(sign -p "$PUBLIC_KEY" -s "$UPDATE_KEY" -x "$file.minisig")
   [ -z "$comment" ] || args+=(-t "$comment")
@@ -73,10 +73,10 @@ check_minisign() { # plik [plik.minisig] [klucz publiczny]
 # Zapis manifestu wytworu (obok pliku): <plik>.manifest.json — czyta go publish.sh.
 write_manifest() { # plik nazwa_czytelna podpisane(true|false) sposob_podpisu
   local file="$1" name="$2" signed="$3" method="$4"
-  jq -n --arg nazwa "$name" --arg wersja "$(version)" --arg plik "$(basename "$file")" \
-    --arg sha "$(file_sha256 "$file")" --argjson rozmiar "$(file_size "$file")" \
-    --argjson signed "$signed" --arg sposob "$method" \
-    '{nazwa:$name, wersja:$version, plik:$file, sha256:$sha, rozmiar:$size, signed:$signed, sposobPodpisu:$method}' \
+  jq -n --arg name "$name" --arg version "$(version)" --arg file "$(basename "$file")" \
+    --arg sha "$(file_sha256 "$file")" --argjson size "$(file_size "$file")" \
+    --argjson signed "$signed" --arg signingMethod "$method" \
+    '{name:$name, version:$version, file:$file, sha256:$sha, size:$size, signed:$signed, signingMethod:$signingMethod}' \
     > "$file.manifest.json"
 }
 

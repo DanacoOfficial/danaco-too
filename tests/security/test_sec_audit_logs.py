@@ -36,45 +36,45 @@ class TestAuditLogIntegrity(unittest.TestCase):
         self.u = self.s.device()
         for i in range(6):
             self.u.post("/api/memory", {"kind": "short_term", "text": f"wpis {i}"})
-        self.ids = [w["id"] for w in self.s.base.sql("SELECT id FROM audit_log ORDER BY id")]
-        self.assertIsNone(self.s.base.sql("SELECT audit_log_verify()", value=True))
+        self.ids = [w["id"] for w in self.s.database.sql("SELECT id FROM audit_log ORDER BY id")]
+        self.assertIsNone(self.s.database.sql("SELECT audit_log_verify()", value=True))
 
     def tearDown(self) -> None:
         self.s.stop()
 
     def _violation(self, command: str, index: int) -> None:
-        self.s.base.sql("ALTER TABLE audit_log DISABLE TRIGGER audit_log_no_update_delete")
+        self.s.database.sql("ALTER TABLE audit_log DISABLE TRIGGER audit_log_no_update_delete")
         try:
-            self.s.base.sql(command, self.ids[index])
+            self.s.database.sql(command, self.ids[index])
         finally:
-            self.s.base.sql("ALTER TABLE audit_log ENABLE TRIGGER audit_log_no_update_delete")
+            self.s.database.sql("ALTER TABLE audit_log ENABLE TRIGGER audit_log_no_update_delete")
 
     def test_result_change_is_detected(self) -> None:
         self._violation("UPDATE audit_log SET result = 'ok-fałszywe' WHERE id = $1", 2)
-        self.assertEqual(self.s.base.sql("SELECT audit_log_verify()", value=True), self.ids[2])
+        self.assertEqual(self.s.database.sql("SELECT audit_log_verify()", value=True), self.ids[2])
 
     def test_actor_change_is_detected(self) -> None:
         self._violation("UPDATE audit_log SET actor = 'device:obcy' WHERE id = $1", 3)
-        self.assertEqual(self.s.base.sql("SELECT audit_log_verify()", value=True), self.ids[3])
+        self.assertEqual(self.s.database.sql("SELECT audit_log_verify()", value=True), self.ids[3])
 
     def test_entry_time_change_is_detected(self) -> None:
         self._violation("UPDATE audit_log SET ts = ts - interval '3 days' WHERE id = $1", 4)
-        self.assertIsNotNone(self.s.base.sql("SELECT audit_log_verify()", value=True), "zmiana znacznika czasu niewykryta")
+        self.assertIsNotNone(self.s.database.sql("SELECT audit_log_verify()", value=True), "zmiana znacznika czasu niewykryta")
 
     def test_app_does_not_change_log_with_plain_sql(self) -> None:
         import asyncpg
 
         for command in ("UPDATE audit_log SET result = 'x'", "DELETE FROM audit_log WHERE id > 0", "TRUNCATE audit_log"):
             with self.subTest(command=command), self.assertRaises(asyncpg.PostgresError):
-                self.s.base.sql(command)
+                self.s.database.sql(command)
 
     def test_deleting_row_from_middle_breaks_chain(self) -> None:
-        self.s.base.sql("ALTER TABLE audit_log DISABLE TRIGGER USER")
+        self.s.database.sql("ALTER TABLE audit_log DISABLE TRIGGER USER")
         try:
-            self.s.base.sql("DELETE FROM audit_log WHERE id = $1", self.ids[4])
-            result = self.s.base.sql("SELECT audit_log_verify()", value=True)
+            self.s.database.sql("DELETE FROM audit_log WHERE id = $1", self.ids[4])
+            result = self.s.database.sql("SELECT audit_log_verify()", value=True)
         finally:
-            self.s.base.sql("ALTER TABLE audit_log ENABLE TRIGGER USER")
+            self.s.database.sql("ALTER TABLE audit_log ENABLE TRIGGER USER")
         self.assertIsNotNone(result, "usunięcie wiersza ze środka łańcucha nie zostało wykryte")
 
     def test_daily_hash_detects_tail_truncation(self) -> None:
@@ -82,19 +82,19 @@ class TestAuditLogIntegrity(unittest.TestCase):
         directory = tempfile.mkdtemp(prefix="too-skrot-")
         file = asyncio.run(self._hash(directory))
         saved = Path(file).read_text(encoding="utf-8")
-        self.s.base.sql("ALTER TABLE audit_log DISABLE TRIGGER USER")
+        self.s.database.sql("ALTER TABLE audit_log DISABLE TRIGGER USER")
         try:
-            self.s.base.sql("DELETE FROM audit_log WHERE id = $1", self.ids[-1])
+            self.s.database.sql("DELETE FROM audit_log WHERE id = $1", self.ids[-1])
         finally:
-            self.s.base.sql("ALTER TABLE audit_log ENABLE TRIGGER USER")
-        last = self.s.base.sql("SELECT encode(entry_hash, 'hex') AS h FROM audit_log ORDER BY chain_seq DESC LIMIT 1", one=True)["h"]
+            self.s.database.sql("ALTER TABLE audit_log ENABLE TRIGGER USER")
+        last = self.s.database.sql("SELECT encode(entry_hash, 'hex') AS h FROM audit_log ORDER BY chain_seq DESC LIMIT 1", one=True)["h"]
         self.assertNotIn(last, saved, "skrót dobowy nie rozpoznaje obciętego ogona dziennika")
 
     async def _hash(self, directory: str) -> str:
         import asyncpg
         from danaco_too.audit import AuditLog
 
-        pool = await asyncpg.create_pool(**self.s.base.config.pg_connection(), min_size=1, max_size=1)
+        pool = await asyncpg.create_pool(**self.s.database.config.pg_connection(), min_size=1, max_size=1)
         try:
             return str(await AuditLog(pool).write_daily_digest(directory))
         finally:
@@ -119,8 +119,8 @@ class TestAuditWithoutContent(unittest.TestCase):
         self.u.post("/api/queue", {"kind": "test.zadanie", "title": PRIVATE_CONTENT, "payload": {"text": PRIVATE_CONTENT,
                     "token": SECRETS[3], "key": SECRETS[2], "note": SECRETS[4]}})  # fmt: skip
         self.u.post("/api/agents", {"agentType": "rozpoznanie", "task": PRIVATE_CONTENT + SECRETS[0], "description": SECRETS[3]})
-        self.s.w_loop(self.s.services.conversations.wait_idle)
-        entries = self.s.base.sql("SELECT actor, action, result, params_redacted::text AS p, params_hash FROM audit_log")
+        self.s.in_loop(self.s.services.conversations.wait_idle)
+        entries = self.s.database.sql("SELECT actor, action, result, params_redacted::text AS p, params_hash FROM audit_log")
         self.assertGreater(len(entries), 5)
         screenshot = json.dumps([{k: (bytes(v).hex() if isinstance(v, bytes | memoryview) else v) for k, v in w.items()} for w in entries],
                            ensure_ascii=False, default=str)  # fmt: skip
@@ -155,7 +155,7 @@ class TestAuditWithoutContent(unittest.TestCase):
         candidates = {p for p in names if re.fullmatch(r"(?i)(text|transcript|audio|summary|body|content|message|prompt|task)", p)}
         missing = {p for p in candidates if p.lower() not in CONTENT_KEYS}
         self.assertEqual(missing, set(), f"pola kontraktu z treścią bez redakcji: {missing}")
-        self.assertEqual(redact({"Text": "secret"})["Text"], "[treść: 5]")
+        self.assertEqual(redact({"Text": "secret"})["Text"], "[treść: 6]")
 
     @known_issue("ERROR-C6-03", "Redakcja audytu nie zna kluczy `draft`, `reply`, `subject`, `snippet`, `query`, `q`: wartość z tych pól "
                               "(szkic odpowiedzi, temat, fraza wyszukiwania) trafiłaby do params_redacted bez maski.")  # fmt: skip
@@ -173,7 +173,7 @@ class TestAuditWithoutContent(unittest.TestCase):
             with self.subTest(secret=secret[:12]):
                 self.assertNotIn(secret[8:], mask_secrets(f"klucz: {secret} koniec"))
 
-    @known_issue("ERROR-C6-04", "maskuj_sekrety nie zna wzorców: tokeny Stripe (sk_live_), Slack (xox*-), JWT, Google (AIza…), "
+    @known_issue("ERROR-C6-04", "mask_secrets nie zna wzorców: tokeny Stripe (sk_live_), Slack (xox*-), JWT, Google (AIza…), "
                               "hasła w URL (user:pass@host) — trafiłyby do dziennika bez maski.")  # fmt: skip
     def test_redaction_masks_additional_secret_kinds(self) -> None:
         from danaco_too.redact import mask_secrets
@@ -207,7 +207,7 @@ class TestSecretLeakInLogs(unittest.TestCase):
             self.assertEqual(invalid.status_code, 401)
             HttpClient(server.address, "android", "foreign").register(code)
             for _ in range(60):
-                if server.base.sql("SELECT 1 FROM audit_log WHERE action = 'model.call'"):
+                if server.database.sql("SELECT 1 FROM audit_log WHERE action = 'model.call'"):
                     break
                 time.sleep(0.1)
             log = server.log()

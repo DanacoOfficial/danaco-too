@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-// Klient rdzenia aplikacji Windows: ten sam KlientRdzenia co w kliencie webowym, z rejestracją typu „windows”
+// Klient rdzenia aplikacji Windows: ten sam CoreClient co w kliencie webowym, z rejestracją typu „windows”
 // (rdzeń nadaje wtedy poziom „full”: sejf dostępów, autonomia, potwierdzenia krytyczne).
 import type { DeviceRegistered } from '@danaco-too/contract';
 import { CoreError, CoreClient, type Fetcher } from '../../../web/src/core/client.ts';
@@ -9,12 +9,12 @@ import { REGISTRATION_IDENTIFIER, signatureHeaders } from './signature.ts';
 
 export class WindowsClient extends CoreClient {
   private readonly coreAddress: string;
-  private readonly executor: Fetcher;
+  private readonly transport: Fetcher;
 
   constructor(coreAddress: string, fetcher: Fetcher) {
     super(coreAddress, fetcher);
     this.coreAddress = coreAddress;
-    this.executor = fetcher;
+    this.transport = fetcher;
   }
 
   override async register(code: string, name: string, publicKey: string, privateKey: CryptoKey): Promise<DeviceRegistered> {
@@ -23,7 +23,7 @@ export class WindowsClient extends CoreClient {
     const signature = await signatureHeaders(privateKey, 'POST', path, body, REGISTRATION_IDENTIFIER);
     let answer: Response;
     try {
-      answer = await this.executor(this.coreAddress + path, {
+      answer = await this.transport(this.coreAddress + path, {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...signature }, body: body, signal: AbortSignal.timeout(20_000),
       });
     } catch {
@@ -37,7 +37,7 @@ export class WindowsClient extends CoreClient {
         if (data.code) errorCode = data.code;
         if (data.message) message = data.message;
       } catch { /* ciało nie jest JSON — zostaje komunikat ogólny */ }
-      // Teksty błędów z TEKST.bledy (contracts/schemas/text-pl.json), jak w kliencie webowym.
+      // Teksty błędów z TEXT.errors (contracts/schemas/text-pl.json), jak w kliencie webowym.
       throw new CoreError(errorCode, message, answer.status);
     }
     return (await answer.json()) as DeviceRegistered;

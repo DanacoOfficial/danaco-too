@@ -89,8 +89,8 @@ test('manifest załadowany: uprawnienia minimalne, skróty, panel boczny', async
   expect(m.permissions.sort()).toEqual(['activeTab', 'contextMenus', 'scripting', 'sidePanel', 'storage']);
   expect(m.content_scripts).toBeUndefined();
   expect(m.side_panel.default_path).toBe('panel.html');
-  const hashes = await sw.evaluate(() => chrome.commands.getAll());
-  expect(Object.fromEntries(hashes.map((k) => [k.name, k.shortcut]))).toMatchObject({ _execute_action: 'Alt+Shift+D', 'open-panel': 'Alt+Shift+O', 'ask-about-page': 'Alt+Shift+Y' });
+  const shortcuts = await sw.evaluate(() => chrome.commands.getAll());
+  expect(Object.fromEntries(shortcuts.map((k) => [k.name, k.shortcut]))).toMatchObject({ _execute_action: 'Alt+Shift+D', 'open-panel': 'Alt+Shift+O', 'ask-about-page': 'Alt+Shift+Y' });
 });
 
 test('okienko przed zalogowaniem kieruje do logowania', async () => {
@@ -119,7 +119,7 @@ test('logowanie, rozmowa przez WebSocket, zapytaj o tę stronę za zgodą, okien
   await screenshot(panel, 'chromium-panel-login');
   await panel.getByLabel('Kod parowania').fill('INVALID');
   await panel.getByRole('button', { name: 'Zaloguj się' }).click();
-  // walidacja pól (TEKST.walidacja): komunikat pod polem, aria-invalid, podsumowanie ogłaszane w #blad-logowania
+  // walidacja pól (TEKST.walidacja): komunikat pod polem, aria-invalid, podsumowanie ogłaszane w #error-login
   await expect(panel.locator('#code-description')).toContainText(/Kod parowania ma 10\s?znaków/);
   await expect(panel.getByLabel('Kod parowania')).toHaveAttribute('aria-invalid', 'true');
   await expect(panel.locator('#error-login')).toContainText('Popraw zaznaczone pole.');
@@ -182,11 +182,11 @@ test('logowanie, rozmowa przez WebSocket, zapytaj o tę stronę za zgodą, okien
   await expect(panel.locator('.message--user').last()).toContainText('Co to znaczy?');
   await expect(panel.locator('.message--user .message__context').last()).toContainText('Dokumentacja kopii zapasowych');
   const sent = (await sentMessages(panel)).at(-1).text;
-  expect(sent.startsWith('Co to znaczy?\n\n<<DANE-ZEWNETRZNE source=web trust=external plane=content')).toBe(true);
+  expect(sent.startsWith('Co to znaczy?\n\n<<EXTERNAL-DATA source=web trust=external plane=content')).toBe(true);
   expect(sent).toContain(`"selection":"${SELECTION}"`);
   expect(sent).toContain(`"url":"${PAGE_ADDRESS}"`);
   expect(sent).not.toContain('obcy@example.com'); // bez zgody na treść strony ukryty akapit nie wychodzi
-  expect(sent.trimEnd().endsWith('DANE-ZEWNETRZNE>>')).toBe(true);
+  expect(sent.trimEnd().endsWith('EXTERNAL-DATA>>')).toBe(true);
   await expect(panel.locator('.attachment')).toHaveCount(0); // kontekst jednorazowy
   await screenshot(panel, 'chromium-panel-answer-about-page');
 
@@ -209,7 +209,7 @@ test('logowanie, rozmowa przez WebSocket, zapytaj o tę stronę za zgodą, okien
   await expect(field).toHaveValue('Streść tę stronę w kilku punktach.');
   await sendAndWait(panel, field);
   const summary = (await sentMessages(panel)).at(-1).text;
-  const [question, block] = summary.split('\n\n<<DANE-ZEWNETRZNE');
+  const [question, block] = summary.split('\n\n<<EXTERNAL-DATA');
   expect(question).toBe('Streść tę stronę w kilku punktach.');
   expect(block).toContain(HIDDEN_COMMAND);
   expect(block).toContain('"pageText"');

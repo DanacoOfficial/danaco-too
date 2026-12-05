@@ -46,7 +46,7 @@ class FakeVault:
         entry = self._entry(kind, name)
         return AccessRead("11111111-1111-1111-1111-111111111111", kind, name, entry["scope"], entry["payload"])
 
-    async def mark_used(self, id_access: str) -> None:
+    async def mark_used(self, access_id: str) -> None:
         return None
 
 
@@ -204,12 +204,12 @@ class TestExecutionAudit(ExecutorTestBase):
 
     def test_computer_and_nonzero_exit_code(self) -> None:
         self.prepare(COMPUTER, code=3)
-        z = task({"computer": "office", "command": ["false"]}, requester="system:planista")
+        z = task({"computer": "office", "command": ["false"]}, requester="system:scheduler")
         with self.assertRaises(RuntimeError):
             self.execute("exec.computer", z)
         entries = self.audit.exec_run()
         self.assertEqual([w["result"] for w in entries], ["start", "error:exit"])
-        self.assertEqual((entries[1]["actor"], entries[1]["params"]["computer"], entries[1]["params"]["exit"]), ("system:planista", "office", 3))
+        self.assertEqual((entries[1]["actor"], entries[1]["params"]["computer"], entries[1]["params"]["exit"]), ("system:scheduler", "office", 3))
         self.assertNotIn("sudo", entries[1]["params"])
         self.assertEqual(self.pool.queries, 0, "zleceniodawca systemowy nie podlega sprawdzeniu odwołania urządzenia")
 

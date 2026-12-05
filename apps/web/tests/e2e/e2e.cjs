@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
 // E2E klienta webowego (Playwright, Chromium): parowanie → rozmowa przez WebSocket → pamięć → kontekst → wiadomości → decyzje → dziennik →
 // ustawienia → zapas SSE po utracie /ws → urządzenie pełne: Dostępy (dodawanie zablokowane bez natywnego potwierdzenia, sprawdź, odwołaj) → układ mobilny → offline.
 // Środowisko: atrapa rdzenia (mock-server.mjs: prawdziwa weryfikacja podpisów Ed25519, wyzwanie WebSocket i potwierdzeń) + mock-core (zdrowie).
@@ -33,7 +36,7 @@ async function step(name, work) {
   // Ignorowane: odpowiedzi 4xx na zasoby (np. 403 sejfu dla poziomu browser) oraz celowo wywołany błąd uzgodnienia /ws w kroku zapasu SSE.
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|WebSocket connection to/.test(m.text())) errors.push(m.text()); });
   const address = `http://127.0.0.1:${port}/`;
-  const stub = async (action) => (await fetch(`${address}__atrapa/${action}`)).json();
+  const stub = async (action) => (await fetch(`${address}__stub/${action}`)).json();
   const screenshot = (name) => page.screenshot({ path: path.join(results, `zrzut-${name}.png`) }).catch(() => undefined);
   const go = async (hash) => { await page.evaluate((h) => { location.hash = h; }, hash); };
   let exitCode = 0;
@@ -43,11 +46,11 @@ async function step(name, work) {
       await page.waitForSelector('#code');
       const text = await page.locator('.too-pairing').innerText();
       assert.match(text, /Jak uzyskać kod/);
-      assert.equal(await page.getAttribute('[data-tryb="first"]', 'aria-pressed'), 'true', 'nowe urządzenie: domyślnie „Pierwsze urządzenie”');
+      assert.equal(await page.getAttribute('[data-mode="first"]', 'aria-pressed'), 'true', 'nowe urządzenie: domyślnie „Pierwsze urządzenie”');
       assert.match(text, /Kod rejestracji/);
-      await page.click('[data-tryb="next"]');
+      await page.click('[data-mode="next"]');
       assert.match(await page.locator('.too-pairing').innerText(), /Ustawienia\s→\sUrządzenia/);
-      assert.equal(await page.getAttribute('[data-tryb="next"]', 'aria-pressed'), 'true');
+      assert.equal(await page.getAttribute('[data-mode="next"]', 'aria-pressed'), 'true');
       assert.doesNotMatch(text, /danaco_too|Ed25519|\brdze[nń]/);
       assert.match(await page.locator('.too-pairing').textContent(), /danaco_too\.admin pair/);
       await screenshot('00-pairing');
@@ -56,7 +59,7 @@ async function step(name, work) {
       const data = await page.evaluate(() => {
         const s = getComputedStyle(document.documentElement);
         const all = [...document.styleSheets].flatMap((a) => { try { return [...a.cssRules].map((r) => r.cssText); } catch { return []; } }).join('\n');
-        return { background: s.getPropertyValue('--too-background').trim(), accent: s.getPropertyValue('--too-accent').trim(), theme: document.documentElement.dataset.theme, nexus: /nexus/i.test(all + document.documentElement.outerHTML) };
+        return { background: s.getPropertyValue('--too-background').trim(), accent: s.getPropertyValue('--too-accent').trim(), theme: document.documentElement.dataset.theme, nexus: /nexus/i.test((all + document.documentElement.outerHTML).replaceAll('--too-g-nexus', '')) };
       });
       assert.equal(data.theme, 'dark');
       assert.equal(data.background.toUpperCase(), '#0D0F17');
@@ -113,13 +116,13 @@ async function step(name, work) {
       assert.equal(state.connectionsSse, 0);
     });
     await step('panel „Teraz” pokazuje wersję z mock-core', async () => {
-      await page.waitForSelector('#panel-teraz :text("0.2.0")');
+      await page.waitForSelector('#panel-now :text("0.2.0")');
       await screenshot('01-conversation-empty');
     });
     await step('odpowiedź przychodzi strumieniowo przez WebSocket (fragmenty rosną)', async () => {
       await page.fill('#field', 'Dzień dobry');
-      await page.press('#pole', 'Enter');
-      const reply = page.locator('.too-message--assistant .app-text-answers').last();
+      await page.press('#field', 'Enter');
+      const reply = page.locator('.too-message--assistant .app-answer-text').last();
       await reply.waitFor();
       const length = new Set();
       for (let i = 0; i < 200; i++) {
@@ -134,7 +137,7 @@ async function step(name, work) {
     await step('po odświeżeniu tożsamość i historia rozmowy zostają, lista „Ostatnie rozmowy” w pasku bocznym', async () => {
       await page.reload();
       await page.waitForSelector('.app-side');
-      await page.waitForSelector('.too-wiad--uz:has-text("Dzień dobry")');
+      await page.waitForSelector('.too-message--user:has-text("Dzień dobry")');
       await page.waitForSelector('#recent-conversations .app-conversation-item');
       assert.equal(await page.locator('#code').count(), 0);
     });
@@ -142,9 +145,9 @@ async function step(name, work) {
       await page.click('.app-side a[data-screen=context]');
       await page.waitForSelector('.app-sentence');
       assert.match(await page.locator('.app-sentence').innerText(), /Serwer działa \(wersja 0\.2\.0\)\..*Decyzje do podjęcia: 1\./s);
-      assert.match(await page.locator('.too-kafel:has-text("Nieprzeczytana poczta")').innerText(), /1/);
-      assert.match(await page.locator('.too-kafel:has-text("Koszt asystenta")').innerText(), /1,24 USD/);
-      await page.waitForSelector('.app-termin:has-text("Rozprawa K-2026/114")');
+      assert.match(await page.locator('.too-tile:has-text("Nieprzeczytana poczta")').innerText(), /1/);
+      assert.match(await page.locator('.too-tile:has-text("Koszt asystenta")').innerText(), /1,24 USD/);
+      await page.waitForSelector('.app-deadline:has-text("Rozprawa K-2026/114")');
       await page.waitForSelector('text=Na żywo');
       await screenshot('03-context');
     });
@@ -154,91 +157,91 @@ async function step(name, work) {
       assert.equal(await page.locator('.app-message').count(), 3);
       assert.equal(await page.locator('.app-message--data').count(), 1);
       assert.match(await page.locator('.app-message--data').innerText(), /Polecenia zablokowane/);
-      assert.match(await page.locator('.app-wiad[data-wiad="11"]').innerText(), /Poziom 1 · szkic/);
+      assert.match(await page.locator('.app-message[data-message="11"]').innerText(), /Poziom 1 · szkic/);
       await page.click('[data-label=important]');
       await page.waitForFunction(() => document.querySelectorAll('.app-message').length === 1);
-      await page.click('[data-etykieta=""]');
+      await page.click('[data-label=""]');
       await page.waitForFunction(() => document.querySelectorAll('.app-message').length === 3);
-      await page.click('.app-wiad[data-wiad="11"]');
+      await page.click('.app-message[data-message="11"]');
       await page.click('[data-action=draft]');
-      await page.waitForSelector('#projekt:has-text("potwierdzam czwartek")');
+      await page.waitForSelector('#project:has-text("potwierdzam czwartek")');
       await screenshot('04-messages-draft');
       await page.click('[data-action=send]');
-      await page.waitForSelector('.app-toast:has-text("approved")');
-      await page.waitForSelector('.app-kolejka:has-text("W kolejce")');
-      await page.click('.app-wiad[data-wiad="13"]');
+      await page.waitForSelector('.app-toast:has-text("zatwierdzona")');
+      await page.waitForSelector('.app-queue:has-text("W kolejce")');
+      await page.click('.app-message[data-message="13"]');
       await page.waitForSelector('text=Polecenia w treści zostały zignorowane');
       assert.equal(await page.locator('[data-action=draft]').count(), 0);
     });
     await step('Pamięć: szukanie, poprawka, dodanie wpisu, usunięcie z potwierdzeniem i „Cofnij”', async () => {
       await page.click('.app-side a[data-screen=memory]');
-      await page.waitForSelector('.app-wpis:has-text("Rozprawy: przypomnienie")');
-      await page.fill('#search', 'deadline');
-      await page.waitForSelector('.app-wpis--trafienie:has-text("Termin K-2026/114 na wtorek")');
-      await page.click('.app-wpis:has-text("Termin K-2026/114")');
+      await page.waitForSelector('.app-entry:has-text("Rozprawy: przypomnienie")');
+      await page.fill('#search', 'termin');
+      await page.waitForSelector('.app-entry--hit:has-text("Termin K-2026/114 na wtorek")');
+      await page.click('.app-entry:has-text("Termin K-2026/114")');
       await page.fill('#content', 'Termin K-2026/114 przeniesiony na środę');
       await page.click('[data-action=save]');
       await page.waitForSelector('.app-toast:has-text("Zmiany zapisane")');
-      await page.waitForSelector('.app-wpis:has-text("przeniesiony na środę")');
+      await page.waitForSelector('.app-entry:has-text("przeniesiony na środę")');
       await page.click('[data-action=add]');
       await page.fill('#content-new', 'Nowy wpis testowy E2E');
-      await page.click('[data-kind-entry=long_term]');
+      await page.click('[data-entry-kind=long_term]');
       await page.click('[data-action=save-new]');
       await page.waitForSelector('#layout[data-view=detail] #content');
-      assert.equal(await page.inputValue('#tresc'), 'Nowy wpis testowy E2E');
+      assert.equal(await page.inputValue('#content'), 'Nowy wpis testowy E2E');
       await page.click('[data-action=remove]');
       await page.waitForSelector('.app-dialog:has-text("Usunięcie można cofnąć")');
       await screenshot('05-memory-removing');
       await page.click('[data-action=remove-yes]');
-      await page.waitForSelector('.app-toast-cofnij:has-text("Wpis usunięty")');
+      await page.waitForSelector('.app-toast-undo:has-text("Wpis usunięty")');
       assert.match(await page.locator('.app-toast-undo button').innerText(), /Cofnij · \d+\s+s/);
       await page.click('[data-undo-removal]');
       await page.waitForSelector('.app-toast:has-text("Wpis przywrócony")');
       await page.fill('#search', 'Nowy wpis testowy');
-      await page.waitForSelector('.app-wpis:has-text("Nowy wpis testowy E2E")');
+      await page.waitForSelector('.app-entry:has-text("Nowy wpis testowy E2E")');
       await screenshot('06-memory');
     });
     await step('Decyzje: karta, polecenie do sesji, zakładka agentów', async () => {
       await page.click('.app-side a[data-screen=decisions]');
       await page.waitForSelector('article:has-text("Wybór bazy dla modułu pamięci")');
       await page.click('[data-show]');
-      await page.waitForSelector('text=nadzor-akceptuj 4');
+      await page.waitForSelector('text=supervision-approve 4');
       await page.click('[data-tab=agents]');
       await page.waitForSelector('article:has-text("Budowa klienta Android")');
       await screenshot('07-decisions');
     });
     await step('Dziennik: tabela z czynnościami, filtry „Do cofnięcia”, eksport CSV', async () => {
       await page.click('.app-side a[data-screen=log]');
-      await page.waitForSelector('.app-dz-tabela tr[data-czynnosc="chat.message"]');
-      assert.ok(await page.locator('.app-dz-tabela tr[data-czynnosc="memory.write"]').count() >= 1);
+      await page.waitForSelector('.app-log-table tr[data-audit-action="chat.message"]');
+      assert.ok(await page.locator('.app-log-table tr[data-audit-action="memory.write"]').count() >= 1);
       await page.click('[data-filter=undo]');
-      assert.equal(await page.locator('.app-dz-tabela tr[data-czynnosc="chat.message"]').count(), 0);
-      assert.ok(await page.locator('.app-dz-tabela tr[data-czynnosc^="memory.delete"]').count() >= 1);
-      await page.click('[data-filter=wszystko]');
+      assert.equal(await page.locator('.app-log-table tr[data-audit-action="chat.message"]').count(), 0);
+      assert.ok(await page.locator('.app-log-table tr[data-audit-action^="memory.delete"]').count() >= 1);
+      await page.click('[data-filter=all]');
       const [download] = await Promise.all([page.waitForEvent('download'), page.click('[data-action=csv]')]);
       assert.equal(download.suggestedFilename(), 'log-too.csv');
       await screenshot('08-log');
     });
     await step('Ustawienia: autonomia tylko do odczytu (browser), Dostępy niedostępne z objaśnieniem, motyw jasny i trwałość', async () => {
       await page.click('.app-side a[data-screen=settings]');
-      await page.click('.app-ustawienia__nav a[href="#/settings/autonomy"]');
-      await page.waitForSelector('[data-kategoria="personal"][data-poziom="1"][aria-pressed=true]');
-      assert.equal(await page.locator('[data-kategoria="personal"][data-poziom="2"]').isDisabled(), true);
-      await page.click('.app-ustawienia__nav a[href="#/settings/accesses"]');
+      await page.click('.app-settings__nav a[href="#/settings/autonomy"]');
+      await page.waitForSelector('[data-category="personal"][data-level="1"][aria-pressed=true]');
+      assert.equal(await page.locator('[data-category="personal"][data-level="2"]').isDisabled(), true);
+      await page.click('.app-settings__nav a[href="#/settings/accesses"]');
       await page.waitForSelector('[data-accesses-blocked]');
       assert.equal(await page.locator('#button-add').isDisabled(), true);
-      await page.click('.app-ustawienia__nav a[href="#/settings/devices"]');
+      await page.click('.app-settings__nav a[href="#/settings/devices"]');
       await page.waitForFunction(() => /[0-9a-f]{4} [0-9a-f]{4}/.test(document.querySelector('#fingerprint')?.textContent ?? ''));
-      await page.waitForSelector('#lista-urzadzen :text("Ta przeglądarka")');
-      await page.click('.app-ustawienia__nav a[href="#/settings/appearance"]');
-      await page.click('[data-theme=light]');
+      await page.waitForSelector('#list-devices :text("Ta przeglądarka")');
+      await page.click('.app-settings__nav a[href="#/settings/appearance"]');
+      await page.click('[data-theme-choice=light]');
       assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light');
       await screenshot('09-settings-light');
       await page.reload();
       await page.waitForSelector('.app-side');
       assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light');
       await go('#/settings/appearance');
-      await page.click('[data-theme=dark]');
+      await page.click('[data-theme-choice=dark]');
       assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
     });
     await step('Historia i Aplikacje wczytują dane; lista wydań z linkami do pobrania', async () => {
@@ -252,7 +255,7 @@ async function step(name, work) {
     await step('klawiatura: Tab dociera do pola wiadomości, fokus jest widoczny', async () => {
       await page.click('.app-side a[data-screen=conversation]');
       await page.waitForSelector('#field');
-      await page.focus('.app-boczny a[data-ekran=rozmowa]');
+      await page.focus('.app-side a[data-screen=conversation]');
       for (let i = 0; i < 40; i++) {
         await page.keyboard.press('Tab');
         if (await page.evaluate(() => document.activeElement?.id === 'field')) break;
@@ -261,7 +264,7 @@ async function step(name, work) {
       assert.equal(await page.evaluate(() => document.activeElement.matches(':focus-visible')), true);
       await page.waitForTimeout(400);
       const outline = await page.evaluate(() => getComputedStyle(document.activeElement.closest('.too-composer')).borderTopColor);
-      assert.equal(outline, 'rgb(162, 152, 254)'); // --too-akcent (ciemny) na obwiedni pola w stanie fokusu
+      assert.equal(outline, 'rgb(162, 152, 254)'); // --too-accent (ciemny) na obwiedni pola w stanie fokusu
     });
     await step('utrata /ws: klient przechodzi na zapas SSE i dalej strumieniuje odpowiedzi', async () => {
       await stub('ws-disable');
@@ -269,8 +272,8 @@ async function step(name, work) {
       const state = await stub('state');
       assert.ok(state.connectionsSse >= 1);
       await page.fill('#field', 'Przez zapas SSE');
-      await page.press('#pole', 'Enter');
-      await page.waitForSelector('.too-wiad--as:has-text("Rozumiem: „Przez zapas SSE”")', { timeout: 15000 });
+      await page.press('#field', 'Enter');
+      await page.waitForSelector('.too-message--assistant:has-text("Rozumiem: „Przez zapas SSE”")', { timeout: 15000 });
     });
     await step('urządzenie pełne: ponowne parowanie kodem poziomu full', async () => {
       await stub('ws-enable');
@@ -278,7 +281,7 @@ async function step(name, work) {
       await page.click('[data-action=forget]');
       await page.click('[data-action=forget-yes]');
       await page.waitForSelector('#code');
-      await page.fill('#code', 'FULL-23456');
+      await page.fill('#code', 'PELNY-23456');
       await page.click('#button-pairing');
       await page.waitForSelector('.app-side');
       await page.waitForSelector('text=Połączono');
@@ -286,12 +289,12 @@ async function step(name, work) {
     });
     await step('Autonomia: urządzenie pełne może zmienić poziom (poziom 3 nadal niedostępny)', async () => {
       await go('#/settings/autonomy');
-      await page.waitForSelector('[data-kategoria="personal"][data-poziom="2"]');
-      assert.equal(await page.locator('[data-kategoria="personal"][data-poziom="2"]').isDisabled(), false);
-      assert.equal(await page.locator('[data-kategoria="personal"][data-poziom="3"]').isDisabled(), true);
-      await page.click('[data-kategoria="personal"][data-poziom="2"]');
+      await page.waitForSelector('[data-category="personal"][data-level="2"]');
+      assert.equal(await page.locator('[data-category="personal"][data-level="2"]').isDisabled(), false);
+      assert.equal(await page.locator('[data-category="personal"][data-level="3"]').isDisabled(), true);
+      await page.click('[data-category="personal"][data-level="2"]');
       await page.waitForSelector('.app-toast:has-text("Poziom autonomii zapisany")');
-      await page.waitForSelector('[data-kategoria="personal"][data-poziom="2"][aria-pressed=true]');
+      await page.waitForSelector('[data-category="personal"][data-level="2"][aria-pressed=true]');
       await page.waitForTimeout(500);
       // ekran Ustawień był montowany wielokrotnie: jedno kliknięcie = jedno działanie (słuchacze nie kumulują się)
       assert.equal(await page.locator('.app-toast:has-text("Poziom autonomii zapisany")').count(), 1);
@@ -310,22 +313,22 @@ async function step(name, work) {
     });
     await step('Dostępy: wpisy sejfu (zapisane z aplikacji z natywnym potwierdzeniem) na liście; „Sprawdź” (poczta działa), serwer sudo z błędem sprawdzenia', async () => {
       await stub('accesses-seed'); // access.changed w kanale zdarzeń odświeża listę
-      await page.waitForSelector('.app-dostep:has-text("dnaharnowicz")');
-      await page.waitForSelector('.app-dostep:has-text("danaco-nexus")');
-      assert.match(await page.locator('.app-dostep:has-text("dnaharnowicz")').innerText(), /Jeszcze nieużywany/);
-      await page.click('.app-dostep:has-text("dnaharnowicz") [data-sprawdz]');
-      await page.waitForSelector('.app-wynik--ok:has-text("Działa: logowanie do poczty.")');
-      await page.click('.app-dostep:has-text("danaco-nexus") [data-sprawdz]');
-      await page.waitForSelector('.app-wynik--blad:has-text("Hasło sudo jest nieprawidłowe.")');
+      await page.waitForSelector('.app-access:has-text("dnaharnowicz")');
+      await page.waitForSelector('.app-access:has-text("danaco-nexus")');
+      assert.match(await page.locator('.app-access:has-text("dnaharnowicz")').innerText(), /Jeszcze nieużywany/);
+      await page.click('.app-access:has-text("dnaharnowicz") [data-check]');
+      await page.waitForSelector('.app-result--ok:has-text("Działa: logowanie do poczty.")');
+      await page.click('.app-access:has-text("danaco-nexus") [data-check]');
+      await page.waitForSelector('.app-result--error:has-text("Hasło sudo jest nieprawidłowe.")');
       assert.equal(await page.locator('#button-add').isDisabled(), true);
       await screenshot('11-accesses-list');
     });
     await step('Dostępy: „Odwołaj” z potwierdzeniem; odwołany trafia do zwijanej listy', async () => {
-      await page.click('.app-dostep:has-text("danaco-nexus") [data-odwolaj]');
+      await page.click('.app-access:has-text("danaco-nexus") [data-revoke]');
       await page.waitForSelector('.app-dialog:has-text("Asystent od razu przestanie go używać")');
       await page.click('[data-revoke-yes]');
       await page.waitForSelector('.app-toast:has-text("Dostęp odwołany")');
-      await page.waitForSelector('.app-odwolane summary:has-text("Odwołane (1)")');
+      await page.waitForSelector('.app-revoked summary:has-text("Odwołane (1)")');
       assert.equal(await page.locator('.app-access--revoked [data-revoke]').count(), 0);
     });
     await step('układ mobilny: nawigacja dolna, „Więcej”, lista i szczegół pamięci z powrotem', async () => {
@@ -337,12 +340,12 @@ async function step(name, work) {
       await page.click('.app-bottom a[data-screen=more]');
       await page.waitForSelector('.app-row[data-i]');
       assert.ok((await page.locator('.app-row[data-i]').count()) >= 6);
-      await page.click('.app-wiersz[data-i="1"]');
+      await page.click('.app-row[data-i="1"]');
       await page.waitForSelector('#search');
       await page.fill('#search', 'Rozprawy');
-      await page.click('.app-wpis:has-text("Rozprawy")');
+      await page.click('.app-entry:has-text("Rozprawy")');
       await page.waitForSelector('#layout[data-view=detail]');
-      assert.equal(await page.locator('.app-column-lists').isVisible(), false);
+      assert.equal(await page.locator('.app-list-column').isVisible(), false);
       await screenshot('13-phone-memory');
       await page.click('.app-back');
       await page.waitForSelector('#layout[data-view=list]');
@@ -353,13 +356,13 @@ async function step(name, work) {
       await page.waitForSelector('#field');
       await context.setOffline(true);
       await page.fill('#field', 'Wiadomość offline');
-      await page.press('#pole', 'Enter');
-      await page.waitForSelector('.too-wiad--uz:has-text("Nie wysłano")');
+      await page.press('#field', 'Enter');
+      await page.waitForSelector('.too-message--user:has-text("Nie wysłano")');
       await page.waitForSelector('[role=alert]:has-text("Brak połączenia z serwerem")');
       await screenshot('14-offline');
       await context.setOffline(false);
       await page.click('[data-retry]');
-      await page.waitForSelector('.too-wiad--as:has-text("Wiadomość offline")', { timeout: 15000 });
+      await page.waitForSelector('.too-message--assistant:has-text("Wiadomość offline")', { timeout: 15000 });
     });
     await step('brak błędów w konsoli przeglądarki', async () => {
       assert.deepEqual(errors, []);
