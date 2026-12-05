@@ -32,6 +32,13 @@ from pathlib import Path
 from typing import Any, Self
 
 import httpx
+from config import (
+    LOOPBACK_ADDRESS,
+    PROBE_REQUEST_TIMEOUT_S,
+    database_for_tests,
+    loopback_url,
+    system_environment,
+)
 from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,7 +52,7 @@ from helpers import MODEL_MOCK, TestDatabase
 
 def free_port() -> int:
     with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
+        sock.bind((LOOPBACK_ADDRESS, 0))
         return int(sock.getsockname()[1])
 
 
@@ -58,7 +65,7 @@ class HttpClient:
         self.name = name
         self.key = auth.DeviceKey()
         self.id: str | None = None
-        self.http = httpx.Client(base_url=address, timeout=30)
+        self.http = httpx.Client(base_url=address, timeout=PROBE_REQUEST_TIMEOUT_S)
 
     def register(self, code: str) -> httpx.Response:
         data = {"pairingCode": code, "deviceName": self.name, "deviceType": self.kind, "publicKey": self.key.public_b64}
@@ -94,18 +101,21 @@ class ProbeServer:
         self.model_scenario = model_scenario
         self.log_level = log_level
         self.port = free_port()
-        self.address = f"http://127.0.0.1:{self.port}"
+        self.address = loopback_url(self.port)
         self.process: subprocess.Popen[bytes] | None = None
-        self._log_file = Path(tempfile.mkdtemp(prefix="too-server-", dir=os.environ.get("TMPDIR") or None)) / "server.log"
+        self._log_file = Path(tempfile.mkdtemp(prefix="too-server-", dir=tempfile.gettempdir())) / "server.log"
         self.start_time_s = 0.0
 
     def __enter__(self) -> Self:
         self.database.create()
-        environment = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "LANG", "TMPDIR")}
+        host, port, user = database_for_tests()
+        if not host:
+            raise RuntimeError("brak klastra próbnego PostgreSQL (DANACO_TOO_TEST_PG_HOST; uruchom tools/test-cluster.sh)")
+        environment = system_environment(("PATH", "HOME", "LANG", "TMPDIR"))
         environment.update({
-            "DANACO_TOO_PG_HOST": os.environ["DANACO_TOO_TEST_PG_HOST"],
-            "DANACO_TOO_PG_PORT": os.environ["DANACO_TOO_TEST_PG_PORT"],
-            "DANACO_TOO_PG_USER": os.environ.get("DANACO_TOO_TEST_PG_USER", "admin"),
+            "DANACO_TOO_PG_HOST": host,
+            "DANACO_TOO_PG_PORT": str(port),
+            "DANACO_TOO_PG_USER": user,
             "DANACO_TOO_PG_DATABASE": self.database.name, "DANACO_TOO_PORT": str(self.port),
             "DANACO_TOO_LOG_LEVEL": self.log_level, "DANACO_TOO_SYNC_INTERVAL_S": "0", "DANACO_TOO_EMBEDDER": "hash",
             "PYTHONPATH": os.pathsep.join(str(p) for p in (ROOT / "services" / "core" / "src", ROOT / "packages" / "python")),

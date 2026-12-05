@@ -12,12 +12,12 @@
 
 from __future__ import annotations
 
-import os
 import subprocess
 from functools import lru_cache
 from pathlib import Path
 
 from . import __version__
+from .config import load_config
 
 VERSION = __version__
 
@@ -25,16 +25,16 @@ VERSION = __version__
 @lru_cache(maxsize=1)
 def hash_git() -> str:
     """Skrót commita: DANACO_TOO_SHA (ustawiane przy wydaniu) → `git rev-parse` → "unknown"."""
-    from_environment = os.environ.get("DANACO_TOO_SHA")
-    if from_environment:
-        return from_environment
+    configuration = load_config()
+    if configuration.sha:
+        return configuration.sha
     try:
         result = subprocess.run(
             ["git", "rev-parse", "--short=12", "HEAD"],
             cwd=Path(__file__).resolve().parent,
             capture_output=True,
             text=True,
-            timeout=3,
+            timeout=configuration.version_git_timeout_s,
             check=True,
         )
         return result.stdout.strip() or "unknown"

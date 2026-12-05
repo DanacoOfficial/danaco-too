@@ -29,6 +29,7 @@ import asyncpg
 
 from .audit import AuditLog
 from .config import Config
+from .constants import PAGE_SIZE
 from .db import iso
 from .errors import ApiError
 from .hub import EventHub
@@ -86,7 +87,7 @@ class ConversationService:
             uuid.UUID(device_id), title.strip()[:120] if title else None,
         )  # fmt: skip
 
-    async def list(self, limit: int = 50) -> list[asyncpg.Record]:
+    async def list(self, limit: int = PAGE_SIZE) -> list[asyncpg.Record]:
         return await self.pool.fetch("SELECT * FROM conversations ORDER BY updated_at DESC LIMIT $1", max(1, min(limit, 200)))
 
     async def get(self, conversation_id: str) -> asyncpg.Record:
@@ -99,7 +100,7 @@ class ConversationService:
             raise ApiError("E_NOT_FOUND")
         return line
 
-    async def history(self, conversation_id: str, after: int = 0, limit: int = 50) -> tuple[list[asyncpg.Record], bool]:
+    async def history(self, conversation_id: str, after: int = 0, limit: int = PAGE_SIZE) -> tuple[list[asyncpg.Record], bool]:
         await self.get(conversation_id)
         limit = max(1, min(limit, 200))
         lines = await self.pool.fetch(

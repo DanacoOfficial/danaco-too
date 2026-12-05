@@ -25,14 +25,14 @@ from typing import Any
 
 import asyncpg
 
+from .config import DEFAULTS, Config
+from .constants import BASE_LIMIT, PAGE_SIZE
 from .db import iso
 from .errors import ApiError
 
 log = logging.getLogger("danaco_too.queue")
 
 STATES = ("pending_approval", "queued", "running", "done", "failed", "deferred", "rejected")
-BASE_RETRY_DELAY_S = 30
-BASE_LIMIT = 1000
 
 
 def task_description(w: asyncpg.Record) -> dict[str, Any]:
@@ -43,12 +43,20 @@ def task_description(w: asyncpg.Record) -> dict[str, Any]:
 
 
 class JobQueue:
-    def __init__(self, pool: asyncpg.Pool) -> None:
+    def __init__(
+        self, pool: asyncpg.Pool, *, retry_delay_s: int = DEFAULTS.queue_retry_delay_s, reclaim_timeout_s: int = DEFAULTS.queue_reclaim_timeout_s
+    ) -> None:
         self.pool = pool
+        self.retry_delay_s = retry_delay_s
+        self.reclaim_timeout_s = reclaim_timeout_s
+
+    @classmethod
+    def from_config(cls, pool: asyncpg.Pool, configuration: Config) -> JobQueue:
+        return cls(pool, retry_delay_s=configuration.queue_retry_delay_s, reclaim_timeout_s=configuration.queue_reclaim_timeout_s)
 
     async def enqueue(
         self, kind: str, payload: dict[str, Any] | None = None, *, title: str | None = None, delay_s: int = 0,
-        max_attempts: int = 5, requires_approval: bool = False, created_by: str = "system",
+        max_attempts: int = DEFAULTS.queue_max_attempts, requires_approval: bool = False, created_by: str = "system",
         dedupe_key: str | None = None,
     ) -> asyncpg.Record:  # fmt: skip
         if not kind or len(kind) > 80:
@@ -74,7 +82,7 @@ class JobQueue:
             raise ApiError("E_NOT_FOUND")
         return line
 
-    async def list(self, state: str | None = None, limit: int = 50) -> list[asyncpg.Record]:
+    async def list(self, state: str | None = None, limit: int = PAGE_SIZE) -> list[asyncpg.Record]:
         if state is not None and state not in STATES:
             raise ApiError("E_BAD_REQUEST", "Nieznany stan zadania.")
         return await self.pool.fetch(
@@ -144,7 +152,7 @@ class JobQueue:
             "   THEN now() + ($4 * power(2, attempts - 1)) * interval '1 second' ELSE run_at END,"
             " finished_at = CASE WHEN $3 AND attempts < max_attempts THEN NULL ELSE now() END"
             " WHERE id = $1 AND state = 'running' AND locked_by = $5 AND attempts = $6 RETURNING state",
-            job_id, error[:300], retry, float(BASE_RETRY_DELAY_S), worker_id, attempts,
+            job_id, error[:300], retry, float(self.retry_delay_s), worker_id, attempts,
         )  # fmt: skip
         if line is None:
             log.warning("utrata dzierżawy zadania (fail pominięte)", extra={"job": job_id, "worker": worker_id})
@@ -158,14 +166,14 @@ class JobQueue:
         )
         return result.rsplit(" ", 1)[-1] != "0"
 
-    async def reclaim_stale(self, timeout_s: int = 600) -> int:
+    async def reclaim_stale(self, timeout_s: int | None = None) -> int:
         """Zadania `running` dłużej niż timeout (worker padł) wracają do kolejki albo do listy odłożonych."""
         lines = await self.pool.fetch(
             "UPDATE jobs SET last_error = 'przekroczony czas wykonania (worker nie odpowiedział)', locked_by = NULL,"
             " state = CASE WHEN attempts >= max_attempts THEN 'deferred' ELSE 'queued' END,"
             " finished_at = CASE WHEN attempts >= max_attempts THEN now() ELSE NULL END,"
             " run_at = now() WHERE state = 'running' AND locked_at < now() - $1::interval RETURNING id",
-            timedelta(seconds=timeout_s),
+            timedelta(seconds=self.reclaim_timeout_s if timeout_s is None else timeout_s),
         )
         return len(lines)
 

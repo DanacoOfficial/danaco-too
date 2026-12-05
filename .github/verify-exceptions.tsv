@@ -1,0 +1,67 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Wyjątki testu konfigurowalności (poziom 5 pełnej weryfikacji). Kolumny rozdzielone tabulatorem:
+# reguła (albo *), wzorzec ścieżki (fnmatch), fragment treści ustalenia (może być pusty), uzasadnienie (obowiązkowe).
+# Wiersz bez uzasadnienia jest błędem weryfikacji. Reguły: absolute-path, url, ip-address, host, account-name, port, magic-number,
+# default-outside-config, variable-undocumented, variable-unused.
+variable-unused	.env.example	DANACO_TOO_ADB	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_ANDROID_SDK	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_E2E_ANDROID	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_E2E_EXTENSION	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_E2E_GECKO_PORT	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_E2E_MOCK_PORT	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_E2E_PAGES_PORT	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_E2E_STUB_PORT	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_E2E_WINDOWS	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_EXTENSION_ZIP_BUDGET	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_FIREFOX_BIN	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_HOOK_FULL	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_KEYSTORE	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_KEYSTORE_ALIAS	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_KEYSTORE_PASSWORD	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_LADDER_ANDROID	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_LADDER_EXTENSION	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_LADDER_RELEASE	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_LADDER_WINDOWS	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_LOOPBACK_ADDRESS	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_MIGRATION_ROLE	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_PGVECTOR	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_PG_BIN	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_PUBLIC_KEY	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_PYTHON_BASE	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_PYTHON_VERSION	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_RELEASES_ADDRESS	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_RELEASES_DIRECTORY	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_RELEASE_RESULT	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_RSIGN	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_RSIGN_DEFAULT	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_SCANS_REQUIRED	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_SECRETS	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_SEMGREP_RULES	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_SERVER_PYTHON	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_SERVICE_ACCOUNT	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_STAGING_URL	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_TEST_PG_PORT	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_UPDATE_KEY	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+variable-unused	.env.example	DANACO_TOO_UPDATE_PASSWORD	Zmienna jest czytana przez skrypty powłoki, testy i kod poza zakresem skanera (tools/config.sh, deploy/steps/config.sh, tools/config.py, apps/extension/tests/e2e/environment.mjs); opisana w .env.example.
+ip-address	apps/windows/src-tauri/src/signature.rs	192.168.1.5	Dane przykładowe w module testów jednostkowych (#[cfg(test)] mod tests); adres nie jest używany w działaniu aplikacji.
+magic-number	apps/windows/src-tauri/src/signature.rs	limit	Dane przykładowe zapytania w teście jednostkowym podpisu (#[cfg(test)] mod tests).
+url	apps/windows/src-tauri/src/core_client.rs	http://obcy	Dane przykładowe testu odrzucenia obcego adresu rdzenia (#[cfg(test)] mod tests).
+environment-name	*	PATH	zmienna systemowa; wyjątek od schematu DANACO_TOO_<NAZWA>.
+environment-name	*	HOME	zmienna systemowa; wyjątek od schematu DANACO_TOO_<NAZWA>.
+environment-name	*	USER	zmienna systemowa; wyjątek od schematu DANACO_TOO_<NAZWA>.
+environment-name	*	LANG	zmienna systemowa; wyjątek od schematu DANACO_TOO_<NAZWA>.
+environment-name	*	LC_ALL	zmienna systemowa; wyjątek od schematu DANACO_TOO_<NAZWA>.
+environment-name	*	TMPDIR	zmienna systemowa; wyjątek od schematu DANACO_TOO_<NAZWA>.
+environment-name	*	SUDO_USER	zmienna systemowa ustawiana przez sudo; wyjątek od schematu DANACO_TOO_<NAZWA>.
+environment-name	*	PYTHON	interpreter wskazywany przez operatora; wyjątek od schematu DANACO_TOO_<NAZWA>.
+environment-name	*	PYTHONPATH	zmienna interpretera Pythona; wyjątek od schematu DANACO_TOO_<NAZWA>.
+environment-name	*	PYTHONDONTWRITEBYTECODE	zmienna interpretera Pythona; wyjątek od schematu DANACO_TOO_<NAZWA>.
+environment-name	*	PYTHONPYCACHEPREFIX	zmienna interpretera Pythona; wyjątek od schematu DANACO_TOO_<NAZWA>.
+environment-name	*	ANDROID_HOME	zmienna narzędzi Androida; tools/config.sh ustawia ją z DANACO_TOO_ANDROID_SDK i nie czyta; wyjątek od schematu DANACO_TOO_<NAZWA>.
+environment-name	*	DANACO_PROJECT_DIR	zmienna ustawiana przez program danaco-release dla kroków wydania; wyjątek od schematu DANACO_TOO_<NAZWA>.
+environment-name	*	DANACO_STAGE	zmienna ustawiana przez program danaco-release dla kroków wydania; wyjątek od schematu DANACO_TOO_<NAZWA>.
+environment-name	*	DANACO_ELEMENT	zmienna ustawiana przez program danaco-release dla kroków wydania; wyjątek od schematu DANACO_TOO_<NAZWA>.
+environment-name	*	DANACO_RELEASE_DIR	zmienna ustawiana przez program danaco-release dla kroków wydania; wyjątek od schematu DANACO_TOO_<NAZWA>.

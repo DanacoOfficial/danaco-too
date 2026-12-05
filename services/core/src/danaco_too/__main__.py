@@ -25,6 +25,8 @@ from .version import VERSION, hash_git
 def main() -> None:
     configuration = load_config()
     configure_logging(configuration.log_level)
+    if configuration.unknown_variables:
+        logging.getLogger("danaco_too").warning("nieznane zmienne środowiska", extra={"names": list(configuration.unknown_variables)})
     logging.getLogger("danaco_too").info(
         "start rdzenia", extra={"version": VERSION, "sha": hash_git(), "port": configuration.port}
     )
@@ -34,8 +36,8 @@ def main() -> None:
         port=configuration.port,
         log_config=None,
         access_log=False,  # dziennik dostępu uvicorn zapisywałby query string (np. treść zapytania do pamięci)
-        ws_ping_interval=10,  # heartbeat protokołu WebSocket (decyzja „Kanał: WebSocket + SSE/HTTP”: ping co 10 s, zamknięcie po dwóch nieodebranych)
-        ws_ping_timeout=20,
+        ws_ping_interval=configuration.ws_ping_interval_s,  # heartbeat protokołu WebSocket (decyzja „Kanał: WebSocket + SSE/HTTP”)
+        ws_ping_timeout=configuration.ws_ping_timeout_s,
     )
 
 

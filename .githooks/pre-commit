@@ -6,11 +6,12 @@
 # Hook sprawdza białe znaki w zindeksowanych zmianach, wykonuje analizę statyczną zmienionych plików Pythona (ruff check)
 # i skryptów powłoki (shellcheck), skanuje zindeksowane zmiany programem gitleaks oraz wzorcami z tools/secret-patterns.txt.
 # Brak programu ruff albo shellcheck jest zgłaszany i pomijany; brak programu gitleaks kończy hook odmową.
-# Pełna drabina testów: DANACO_HOOK_FULL=1 git commit … albo bash tools/ladder.sh fast.
+# Pełna drabina testów: DANACO_TOO_HOOK_FULL=1 git commit … albo bash tools/ladder.sh fast.
 # Aktywacja: git config core.hooksPath .githooks
 set -u
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT" || exit 1
+. "$ROOT/tools/config.sh" || exit 1
 
 refusal() {
   echo "pre-commit: odmowa — $1" >&2
@@ -56,5 +57,5 @@ gitleaks git --staged --redact --no-banner "$ROOT" > /dev/null 2>&1 \
   || refusal "gitleaks wykrył sekret w zindeksowanych zmianach (gitleaks git --staged --redact)."
 bash tools/secret-scan.sh || refusal "wykryto wzorzec klucza lub tokenu."
 
-[ "${DANACO_HOOK_FULL:-0}" = 1 ] || exit 0
+[ "$DANACO_TOO_HOOK_FULL" = 1 ] || exit 0
 bash tools/ladder.sh fast || refusal "tools/ladder.sh fast zakończyło się błędem."

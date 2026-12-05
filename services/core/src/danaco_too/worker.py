@@ -32,7 +32,7 @@ from typing import Any
 
 import asyncpg
 
-from .config import Config, load_config
+from .config import DEFAULTS, Config, load_config
 from .db import init_connections
 from .logs import configure_logging
 from .memory_review import overview_handler, schedule_review
@@ -47,8 +47,10 @@ HEARTBEAT_S = 60.0  # odświeżanie dzierżawy zadania (locked_at); reclaim_stal
 
 
 class Worker:
-    def __init__(self, pool: asyncpg.Pool, handlers: dict[str, Handler], worker_id: str | None = None) -> None:
-        self.queue = JobQueue(pool)
+    def __init__(
+        self, pool: asyncpg.Pool, handlers: dict[str, Handler], worker_id: str | None = None, queue: JobQueue | None = None
+    ) -> None:
+        self.queue = queue or JobQueue(pool)
         self.handlers = handlers
         self.worker_id = worker_id or f"{socket.gethostname()}:{os.getpid()}"
         self.heartbeat_s = HEARTBEAT_S
@@ -113,7 +115,7 @@ class Worker:
             count += 1
         return count
 
-    async def run_forever(self, pool: asyncpg.Pool, poll_s: float = 5.0) -> None:
+    async def run_forever(self, pool: asyncpg.Pool, poll_s: float = DEFAULTS.worker_poll_s) -> None:
         """Pętla robocza do `zatrzymaj()`; błąd bazy (claim, reclaim_stale) kończy ją wyjątkiem — decyduje o tym demon."""
         def wake(*_: Any) -> None:
             self._wakeup.set()
@@ -149,7 +151,7 @@ async def _main() -> int:
     if not args:
         print("worker: baza danych nie jest skonfigurowana (pg_host albo pg_dsn)", file=sys.stderr)
         return 1
-    pool = await asyncpg.create_pool(min_size=1, max_size=4, init=init_connections, **args)
+    pool = await asyncpg.create_pool(min_size=1, max_size=configuration.worker_pool_max, init=init_connections, **args)
     try:
         await schedule_review(JobQueue(pool))  # przegląd pamięci co 90 dni: samoplanujące się zadanie
         await Worker(pool, default_handlers(pool, configuration)).run_forever(pool)

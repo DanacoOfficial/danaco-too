@@ -22,7 +22,6 @@ from ..services import Services
 from .wiring import build_integrations
 
 log = logging.getLogger("danaco_too.integrations.runtime")
-INTERVAL_RELAY_S = 2.0
 
 
 async def _loop(app: Starlette, services: Services) -> None:
@@ -39,7 +38,7 @@ async def _loop(app: Starlette, services: Services) -> None:
             raise
         except Exception:
             log.exception("błąd przekaźnika powiadomień")
-        await _pause(INTERVAL_RELAY_S)
+        await _pause(services.config.relay_interval_s)
 
 
 async def _pause(seconds: float) -> None:

@@ -36,7 +36,8 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from .config import Config
+from .config import Config, system_environment
+from .constants import LINE_LIMIT_B
 from .errors import ApiError
 from .policy import check_model_event
 
@@ -44,7 +45,6 @@ from .policy import check_model_event
 STREAM_FLAGS = ["--print", "--output-format", "stream-json", "--include-partial-messages", "--verbose"]
 ALLOWED_ENVIRONMENT = ("PATH", "HOME", "USER", "LANG", "LC_ALL")
 # Limit jednego wiersza strumienia JSON: domyślne 64 KiB asyncio kończyłoby długą turę (duży wiersz `assistant`/`result`).
-LINE_LIMIT_B = 16 * 1024 * 1024
 
 
 class ModelPolicyError(Exception):
@@ -77,7 +77,7 @@ class CodeCliModelGate:
 
     async def _resolve_command(self) -> tuple[list[str], dict[str, str]]:
         """Produkcja: `danaco-code-cli command <miejsce>` zwraca program, argumenty i zmienne środowiska."""
-        environment = {k: os.environ[k] for k in ALLOWED_ENVIRONMENT if k in os.environ}
+        environment = system_environment(ALLOWED_ENVIRONMENT)
         if self.command:
             return list(self.command), environment
         try:
@@ -85,10 +85,10 @@ class CodeCliModelGate:
                 self.configuration.code_cli_program, "command", self.configuration.model_place,
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, env=environment,
             )  # fmt: skip
-            output, _ = await asyncio.wait_for(process.communicate(), timeout=30)
+            output, _ = await asyncio.wait_for(process.communicate(), timeout=self.configuration.model_resolve_timeout_s)
             data = json.loads(output)  # klucze `program`, `argumenty`, `zmienne`: format zewnętrznego programu danaco-code-cli
             command = [data["program"], *data["argumenty"], *STREAM_FLAGS]
-            config_directory = os.path.join(self.configuration.data_dir or os.environ.get("HOME", ""), ".claude")
+            config_directory = os.path.join(self.configuration.data_dir or system_environment(("HOME",)).get("HOME", ""), ".claude")
             for key, value in (data.get("zmienne") or {}).items():
                 if not str(value).startswith("<"):
                     environment[key] = str(value)
@@ -97,7 +97,7 @@ class CodeCliModelGate:
                     environment[key] = config_directory
             environment.setdefault("CLAUDE_CONFIG_DIR", config_directory)
             # Brama Code CLI: silnik dostaje adres lokalny bramy i atrapę tokenu zamiast tokenu konta modelu.
-            gate = _gate_settings()
+            gate = _gate_settings(self.configuration.gate_file)
             if gate:
                 environment["ANTHROPIC_BASE_URL"] = gate["address"]
                 environment["CLAUDE_CODE_OAUTH_TOKEN"] = gate["stub"]
@@ -158,13 +158,10 @@ class CodeCliModelGate:
                     await process.wait()
 
 
-GATE_FILE = "/danaco-nexus/danaco-services/danaco-api-gateway/config/brama.json"
-
-
-def _gate_settings() -> dict[str, str] | None:
-    """Adres i atrapa tokenu bramy API Code CLI z pliku konfiguracji bramy (zmienna DANACO_TOO_GATE_FILE zastępuje domyślną ścieżkę); brak pliku albo brama wyłączona → None."""
+def _gate_settings(path: str) -> dict[str, str] | None:
+    """Adres i atrapa tokenu bramy API Code CLI z pliku konfiguracji bramy (opcja DANACO_TOO_GATE_FILE); brak pliku albo brama wyłączona → None."""
     try:
-        with open(os.environ.get("DANACO_TOO_GATE_FILE", GATE_FILE), encoding="utf-8") as file:
+        with open(path, encoding="utf-8") as file:
             data = json.load(file)
     except (OSError, ValueError):
         return None

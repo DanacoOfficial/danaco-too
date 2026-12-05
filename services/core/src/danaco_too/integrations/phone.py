@@ -21,6 +21,7 @@ from typing import Any
 
 import asyncpg
 
+from ..constants import PAGE_SIZE, PHONE_FRAGMENT_LIMIT
 from ..db import iso
 from .classifier import ContentModel, Incoming, classify
 from .notify import save_notification
@@ -28,7 +29,6 @@ from .settings import IntegrationsConfig
 
 log = logging.getLogger("danaco_too.integrations.phone")
 KINDS = ("sms", "missed_call")
-FRAGMENT_LIMIT = 200
 
 
 def event_description(w: asyncpg.Record) -> dict[str, Any]:
@@ -77,7 +77,7 @@ class PhoneEventService:
                     "INSERT INTO phone_events (device_id, external_id, kind, peer, snippet, occurred_at, label, category, confidence, reasons)"
                     " VALUES ($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (device_id, external_id) DO NOTHING RETURNING *",
                     device_id, external_id, kind, z.get("peerName") or peer,
-                    None if codes or kind != "sms" else text[:FRAGMENT_LIMIT], occurred, rating.label, rating.category,
+                    None if codes or kind != "sms" else text[:PHONE_FRAGMENT_LIMIT], occurred, rating.label, rating.category,
                     rating.confidence, rating.reasons,
                 )  # fmt: skip
                 if line is None:
@@ -91,7 +91,7 @@ class PhoneEventService:
             accepted.append(event_description(line))
         return {"accepted": len(accepted), "duplicates": skipped, "items": accepted}
 
-    async def list(self, limit: int = 50) -> list[dict[str, Any]]:
+    async def list(self, limit: int = PAGE_SIZE) -> list[dict[str, Any]]:
         lines = await self.pool.fetch("SELECT * FROM phone_events ORDER BY occurred_at DESC LIMIT $1", max(1, min(limit, 200)))
         return [event_description(w) for w in lines]
 

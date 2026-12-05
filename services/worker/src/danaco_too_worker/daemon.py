@@ -19,7 +19,7 @@ import signal
 
 import asyncpg
 from danaco_too.audit import AuditLog
-from danaco_too.config import Config
+from danaco_too.config import DEFAULTS, Config
 from danaco_too.executor import Executor, executor_handlers
 from danaco_too.integrations.handlers import integration_handlers
 from danaco_too.integrations.wiring import Integrations, build_integrations
@@ -29,16 +29,15 @@ from danaco_too.worker import Worker, default_handlers
 from . import scheduler
 
 log = logging.getLogger("danaco_too_worker")
-STOP_TIME_S = 30.0  # tyle czeka bieżące zadanie po sygnale; potem anulowanie
 
 
 def build_daemon(pool: asyncpg.Pool, configuration: Config, integrations: Integrations | None = None) -> tuple[Worker, Integrations]:
-    queue = JobQueue(pool)
+    queue = JobQueue.from_config(pool, configuration or DEFAULTS)
     integrations = integrations or build_integrations(pool, queue, AuditLog(pool), configuration)
     handlers = {**default_handlers(pool, configuration), **integration_handlers(integrations, pool, configuration)}
     if integrations.broker is not None:  # zadania na serwerach i komputerze z dostępami z sejfu „Dostępy”
         handlers.update(executor_handlers(Executor(integrations.broker, configuration)))
-    return Worker(pool, handlers), integrations
+    return Worker(pool, handlers, queue=queue), integrations
 
 
 class DaemonFailure(RuntimeError):
@@ -61,8 +60,8 @@ async def _stop_gracefully(worker: Worker, worker_task: asyncio.Task[None], othe
             await task
 
 
-async def run(pool: asyncpg.Pool, configuration: Config, stop: asyncio.Event, *, poll_s: float = 5.0,
-                  integrations: Integrations | None = None, stop_time_s: float = STOP_TIME_S) -> None:  # fmt: skip
+async def run(pool: asyncpg.Pool, configuration: Config, stop: asyncio.Event, *, poll_s: float | None = None,
+                  integrations: Integrations | None = None, stop_time_s: float | None = None) -> None:  # fmt: skip
     """Działa do ustawienia zdarzenia `stop` albo do awarii zadania roboczego.
 
     Zatrzymanie (sygnał): worker nie pobiera nowych zadań i czeka na bieżące najwyżej `stop_time_s` (domyślnie
@@ -71,6 +70,9 @@ async def run(pool: asyncpg.Pool, configuration: Config, stop: asyncio.Event, *,
     Awaria: jeśli worker albo planista zakończy się sam (np. wyjątek po utracie bazy), demon zatrzymuje drugie
     zadanie i zgłasza `DaemonFailure`, żeby proces wyszedł z kodem ≠ 0 i systemd (Restart=on-failure) go wznowił.
     """
+    settings = configuration or DEFAULTS  # testy przekazują None razem z gotowymi integracjami
+    poll_s = settings.worker_poll_s if poll_s is None else poll_s
+    stop_time_s = settings.worker_stop_time_s if stop_time_s is None else stop_time_s
     worker, integrations = build_daemon(pool, configuration, integrations)
     worker_task = asyncio.create_task(worker.run_forever(pool, poll_s), name="worker")
     scheduler_task = asyncio.create_task(scheduler.loop(worker.queue, integrations.settings), name="scheduler")

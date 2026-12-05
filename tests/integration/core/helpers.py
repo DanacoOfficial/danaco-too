@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import sys
 import threading
 import time
@@ -34,9 +33,13 @@ import asyncpg
 
 ROOT = Path(__file__).resolve().parents[3]
 MODEL_MOCK = ROOT / "tests" / "integration" / "mocks" / "mock_model.py"
-HOST = os.environ.get("DANACO_TOO_TEST_PG_HOST", "")
-PORT = int(os.environ.get("DANACO_TOO_TEST_PG_PORT", "5432"))
-USER = os.environ.get("DANACO_TOO_TEST_PG_USER", "admin")
+sys.path.insert(0, str(ROOT / "tools"))
+from config import (  # noqa: F401 - używane przez testy importujące z helpers
+    database_for_tests,
+    system_environment,
+)
+
+HOST, PORT, USER = database_for_tests()
 require_db = unittest.skipUnless(HOST, "brak klastra PostgreSQL (uruchom tests/run-integration.sh core)")
 
 try:

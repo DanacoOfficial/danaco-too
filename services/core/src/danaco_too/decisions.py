@@ -28,6 +28,7 @@ from typing import Any
 import asyncpg
 from pydantic import BaseModel, ConfigDict, Field
 
+from .constants import DECISION_ID_MAX, LONG_PAGE_SIZE, MAX_ITEM_NUMBER, SUMMARY_LIMIT, TITLE_LIMIT
 from .db import iso
 from .hub import EventHub
 from .redact import truncate_text
@@ -35,9 +36,6 @@ from .redact import truncate_text
 log = logging.getLogger("danaco_too.decisions")
 
 FILE_LIMIT_B = 1_000_000
-SUMMARY_LIMIT = 300
-TITLE_LIMIT = 200
-MAX_ITEM_NUMBER = 2**31 - 1
 KEY_PATTERN = re.compile(r"^[A-Za-z0-9_.\-]{1,100}$")
 
 
@@ -56,7 +54,7 @@ class ExportSession(_Flexible):
 
 
 class PendingDecision(_Flexible):
-    id: str = Field(min_length=1, max_length=100)
+    id: str = Field(min_length=1, max_length=DECISION_ID_MAX)
     kind: str = "unknown"
     point_nr: int | None = Field(default=None, ge=0, le=MAX_ITEM_NUMBER)  # kolumna point_nr to int4
     title: str | None = None
@@ -67,7 +65,7 @@ class PendingDecision(_Flexible):
 
 
 class ResolvedDecision(_Flexible):
-    id: str = Field(min_length=1, max_length=100)
+    id: str = Field(min_length=1, max_length=DECISION_ID_MAX)
     kind: str | None = None
     title: str | None = None
     resolution: str | None = None
@@ -265,7 +263,7 @@ async def _reconcile_file(
         )  # fmt: skip
 
 
-async def items(pool: asyncpg.Pool, state: str | None = None, limit: int = 100) -> list[asyncpg.Record]:
+async def items(pool: asyncpg.Pool, state: str | None = None, limit: int = LONG_PAGE_SIZE) -> list[asyncpg.Record]:
     return await pool.fetch(
         "SELECT * FROM decisions WHERE ($1::text IS NULL OR state = $1)"
         " ORDER BY (state = 'pending') DESC, first_seen_at DESC LIMIT $2",

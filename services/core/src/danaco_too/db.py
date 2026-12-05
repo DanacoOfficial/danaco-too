@@ -35,7 +35,7 @@ async def create_pool(configuration: Config) -> asyncpg.Pool:
         raise ApiError("E_DATABASE_UNAVAILABLE", "Baza danych nie jest skonfigurowana (pg_host albo pg_dsn).")
     try:
         return await asyncpg.create_pool(
-            min_size=1, max_size=configuration.pg_pool_max, init=init_connections, command_timeout=30, **args
+            min_size=1, max_size=configuration.pg_pool_max, init=init_connections, command_timeout=configuration.db_command_timeout_s, **args
         )
     except (OSError, asyncpg.PostgresError) as error:
         raise ApiError("E_DATABASE_UNAVAILABLE") from error

@@ -18,12 +18,12 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { zipDirectory } from '../../scripts/zip.mjs';
 import { ID_GECKO } from '../../scripts/manifest.mjs';
-import { appDirectory, screenshotDirectory, CODE, PAGES_PORT, controlStub, startStubs, SELECTION, buildE2E } from './environment.mjs';
+import { appDirectory, screenshotDirectory, CODE, PAGES_PORT, GECKO_PORT, FIREFOX_BIN, processEnvironment, controlStub, startStubs, SELECTION, buildE2E } from './environment.mjs';
 
-// Ścieżka do Firefoksa wyłącznie z FIREFOX_BIN — bez twardego fallbacku do ścieżki jednej maszyny (nieprzenośnej).
-const FIREFOX = process.env.FIREFOX_BIN;
-if (!FIREFOX) throw new Error('Ustaw FIREFOX_BIN na ścieżkę binarki Firefoksa (np. z pakietu Playwright: npx playwright install firefox).');
-const PORT_GD = Number(process.env.TOO_PORT_GECKO ?? 18614);
+// Ścieżka do Firefoksa wyłącznie z DANACO_TOO_FIREFOX_BIN — bez twardego fallbacku do ścieżki jednej maszyny (nieprzenośnej).
+const FIREFOX = FIREFOX_BIN;
+if (!FIREFOX) throw new Error('Ustaw DANACO_TOO_FIREFOX_BIN na ścieżkę binarki Firefoksa (np. z pakietu Playwright: npx playwright install firefox).');
+const PORT_GD = GECKO_PORT;
 const UUID = randomUUID();
 const BASE = `moz-extension://${UUID}`;
 const GD = `http://127.0.0.1:${PORT_GD}`;
@@ -91,7 +91,7 @@ async function main() {
   const bundle = path.join(appDirectory, 'out', 'e2e-firefox.zip');
   zipDirectory(path.join(appDirectory, 'dist-e2e', 'firefox'), bundle);
   const stopStubs = await startStubs();
-  const env = { ...process.env };
+  const env = processEnvironment();
   delete env.DISPLAY;
   const gd = spawn('geckodriver', ['--host', '127.0.0.1', '--port', String(PORT_GD), '--websocket-port', String(PORT_GD + 1), '--log', 'error', '--allow-system-access'], { env, stdio: 'inherit' });
   try {

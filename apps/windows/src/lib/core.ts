@@ -21,6 +21,7 @@ import type {
 } from '@danaco-too/contract';
 import { collectHistory } from '../../../web/src/core/conversation.ts';
 import { call } from './bridge';
+import { HISTORY_PAGE_SIZE } from './config';
 
 export interface HttpResult {
   status: number;
@@ -73,7 +74,7 @@ export class CoreApi {
   }
   /** Jedna strona historii (po = seq ostatniej wiadomości poprzedniej strony); zgodne wstecz z dotychczasowym użyciem. */
   historyItems(id: string, after = 0): Promise<MessageList> {
-    return this.invoke('GET', `/api/conversations/${encodeURIComponent(id)}/messages?after=${after}&limit=100`);
+    return this.invoke('GET', `/api/conversations/${encodeURIComponent(id)}/messages?after=${after}&limit=${HISTORY_PAGE_SIZE}`);
   }
   /** Cała rozmowa: kolejne strony, dopóki hasMore; w wyniku koniec rozmowy (do 2000 ostatnich wiadomości). */
   async fullHistory(id: string): Promise<MessageList> {

@@ -17,6 +17,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildManifest, PRODUCTION_CORE } from './manifest.mjs';
+import { PACKAGE_LIMIT_B } from './config.mjs';
 import { zipDirectory } from './zip.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -29,7 +30,6 @@ const e2e = flag('e2e');
 const core = option('core', PRODUCTION_CORE).replace(/\/$/, '');
 if (!e2e && core !== PRODUCTION_CORE) throw new Error('Inny adres rdzenia dozwolony wyłącznie w kompilacji --e2e.');
 const base = join(root, e2e ? 'dist-e2e' : 'dist');
-const PACKAGE_LIMIT = 500 * 1024;
 
 const icons = readFileSync(join(root, 'src/appearance/icons.svg'), 'utf8')
   .replace(/<!--[\s\S]*?-->/g, '')
@@ -73,7 +73,7 @@ for (const target of ['chromium', 'firefox']) {
     const bundle = join(packageDirectory, `danaco-too-${target}-${pkg.version}.zip`);
     const size = zipDirectory(output, bundle);
     console.log(`paczka: ${bundle} (${(size / 1024).toFixed(1)} KB)`);
-    if (size > PACKAGE_LIMIT) throw new Error(`Paczka ${target} przekracza 500 KB.`);
+    if (size > PACKAGE_LIMIT_B) throw new Error(`Paczka ${target} przekracza 500 KB.`);
   }
   console.log(`zbudowano ${output}`);
 }

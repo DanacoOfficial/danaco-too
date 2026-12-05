@@ -19,6 +19,7 @@ from typing import Any
 import asyncpg
 
 from .config import Config
+from .constants import CONTENT_LIMIT, SEARCH_RESULT_LIMIT
 from .db import iso
 from .embeddings import Embedder, vector_text
 from .errors import ApiError
@@ -30,7 +31,6 @@ RETENTION_CLASSES = {
     "process": "memory_process",
 }
 RESTORE_WINDOW = timedelta(days=7)
-CONTENT_LIMIT = 8000
 COLUMNS = "id, kind, content, source, confidence, created_at"
 
 
@@ -135,7 +135,7 @@ class MemoryService:
             raise ApiError("E_NOT_FOUND", "Nie można przywrócić wpisu: wpis nie istnieje, nie był usunięty albo minęło 7 dni.")
         return line
 
-    async def search(self, query: str, limit: int = 10, max_distance: float | None = None) -> tuple[list[asyncpg.Record], str]:
+    async def search(self, query: str, limit: int = SEARCH_RESULT_LIMIT, max_distance: float | None = None) -> tuple[list[asyncpg.Record], str]:
         """Wyszukiwanie semantyczne po indeksie pgvector; bez osadzeń — zapas tekstowy (pg_trgm)."""
         query = query.strip()
         if not query:

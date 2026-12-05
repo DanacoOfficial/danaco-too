@@ -77,7 +77,7 @@ Wymagające infrastruktury albo urządzeń (na danaco-nexus, przed promocją):
 
 - `bash tests/run-integration.sh core`: rdzeń na tymczasowym klastrze PostgreSQL 18 z pgvector;
 - `bash tools/ladder.sh release`: bezpieczeństwo (`tests/security`), wydajność (`tests/performance`), E2E rdzenia (`tests/e2e`);
-- zestawy platform: emulator Androida (`LADDER_ANDROID=1`), maszyna Windows (`LADDER_WINDOWS=1`), rozszerzenie przeglądarki (`LADDER_EXTENSION=1`).
+- zestawy platform: emulator Androida (`DANACO_TOO_LADDER_ANDROID=1`), maszyna Windows (`DANACO_TOO_LADDER_WINDOWS=1`), rozszerzenie przeglądarki (`DANACO_TOO_LADDER_EXTENSION=1`).
 - Interfejs i dokumentacja po polsku, identyfikatory kodu po angielsku.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

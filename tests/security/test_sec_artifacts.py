@@ -19,12 +19,16 @@ Wyjątki: `tests/security/sec_allowed.txt` (globy ścieżek względem korzenia r
 import fnmatch
 import os
 import re
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-APPS = Path(os.environ.get("DANACO_TOO_APPS", ROOT / "apps"))
-ARTIFACTS = [Path(p) for p in os.environ.get("DANACO_TOO_ARTIFACTS", "").split(":") if p]
+sys.path.insert(0, str(ROOT / "tools"))
+from config import apps_directory, artifact_directories
+
+APPS = apps_directory(ROOT / "apps")
+ARTIFACTS = artifact_directories()
 TEST_DIRECTORY = Path(__file__).parent
 EXTENSIONS = {".kt", ".java", ".rs", ".ts", ".tsx", ".js", ".mjs", ".json", ".xml", ".html", ".toml", ".gradle", ".kts",
                 ".properties", ".yaml", ".yml", ".txt", ".md", ".nsi", ".nsh", ".cfg", ".conf", ".smali"}  # fmt: skip

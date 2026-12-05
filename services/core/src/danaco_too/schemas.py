@@ -16,6 +16,31 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from .constants import (
+    AGENT_DESCRIPTION_MAX,
+    AGENT_EFFORT_MAX,
+    AGENT_MODEL_MAX,
+    AGENT_ROLE_MAX,
+    AGENT_TASK_MAX,
+    AGENT_TYPE_MAX,
+    AGENT_WORKTREE_MAX,
+    AGENT_WRITE_SCOPE_MAX,
+    ATTESTATION_MAX,
+    CLIENT_ID_MAX,
+    CONVERSATION_TITLE_MAX,
+    DEVICE_NAME_MAX,
+    MEMORY_KIND_MAX,
+    MEMORY_TITLE_MAX,
+    MESSAGE_TEXT_MAX,
+    PAIRING_CODE_MAX,
+    PAIRING_CODE_MIN,
+    PROOF_MAX,
+    PROOF_MIN,
+    PUBLIC_KEY_MAX,
+    PUBLIC_KEY_MIN,
+    RETENTION_CLASS_MAX,
+    SESSION_ID_MAX,
+)
 from .errors import ApiError
 
 
@@ -24,20 +49,20 @@ class _Task(BaseModel):
 
 
 class DeviceRegistrationIn(_Task):
-    pairingCode: str = Field(min_length=6, max_length=32)
-    deviceName: str = Field(min_length=1, max_length=80)
+    pairingCode: str = Field(min_length=PAIRING_CODE_MIN, max_length=PAIRING_CODE_MAX)
+    deviceName: str = Field(min_length=1, max_length=DEVICE_NAME_MAX)
     deviceType: Literal["android", "windows", "browser"]
-    publicKey: str = Field(min_length=40, max_length=64)
-    attestation: list[str] | None = Field(default=None, max_length=10)
+    publicKey: str = Field(min_length=PUBLIC_KEY_MIN, max_length=PUBLIC_KEY_MAX)
+    attestation: list[str] | None = Field(default=None, max_length=ATTESTATION_MAX)
 
 
 class KeyRotationIn(_Task):
-    newPublicKey: str = Field(min_length=40, max_length=64)
-    proof: str = Field(min_length=80, max_length=120)
+    newPublicKey: str = Field(min_length=PUBLIC_KEY_MIN, max_length=PUBLIC_KEY_MAX)
+    proof: str = Field(min_length=PROOF_MIN, max_length=PROOF_MAX)
 
 
 class ConversationCreateIn(_Task):
-    title: str | None = Field(default=None, max_length=120)
+    title: str | None = Field(default=None, max_length=CONVERSATION_TITLE_MAX)
 
 
 class ChatUserMessageIn(_Task):
@@ -47,7 +72,7 @@ class ChatUserMessageIn(_Task):
 
 class SendMessageIn(_Task):
     text: str
-    clientId: str | None = Field(default=None, max_length=100)
+    clientId: str | None = Field(default=None, max_length=CLIENT_ID_MAX)
 
 
 class MemoryWriteIn(_Task):
@@ -55,7 +80,7 @@ class MemoryWriteIn(_Task):
     text: str
     source: str = "user"
     confidence: float = 1.0
-    retentionClass: str | None = Field(default=None, max_length=60)
+    retentionClass: str | None = Field(default=None, max_length=RETENTION_CLASS_MAX)
 
 
 class MemoryUpdateIn(_Task):
@@ -65,8 +90,8 @@ class MemoryUpdateIn(_Task):
 
 
 class JobCreateIn(_Task):
-    kind: str = Field(min_length=1, max_length=80)
-    title: str | None = Field(default=None, max_length=200)
+    kind: str = Field(min_length=1, max_length=MEMORY_KIND_MAX)
+    title: str | None = Field(default=None, max_length=MEMORY_TITLE_MAX)
     requiresApproval: bool = False
     delaySeconds: int = 0
     payload: dict[str, Any] | None = None
@@ -74,21 +99,21 @@ class JobCreateIn(_Task):
 
 
 class AgentStartIn(_Task):
-    sessionId: str | None = Field(default=None, max_length=100)
-    agentType: str = Field(min_length=1, max_length=40)
-    task: str = Field(min_length=1, max_length=20000)
-    description: str = Field(default="", max_length=200)
-    model: str = Field(default="", max_length=60)
-    role: str | None = Field(default=None, max_length=40)
-    effort: str | None = Field(default=None, max_length=20)
+    sessionId: str | None = Field(default=None, max_length=SESSION_ID_MAX)
+    agentType: str = Field(min_length=1, max_length=AGENT_TYPE_MAX)
+    task: str = Field(min_length=1, max_length=AGENT_TASK_MAX)
+    description: str = Field(default="", max_length=AGENT_DESCRIPTION_MAX)
+    model: str = Field(default="", max_length=AGENT_MODEL_MAX)
+    role: str | None = Field(default=None, max_length=AGENT_ROLE_MAX)
+    effort: str | None = Field(default=None, max_length=AGENT_EFFORT_MAX)
     maxTurns: int | None = Field(default=None, ge=1, le=1000)
     budgetUsd: float | None = Field(default=None, gt=0, le=1000)
-    writeScope: list[str] | None = Field(default=None, max_length=20)
-    worktree: str | None = Field(default=None, max_length=200)
+    writeScope: list[str] | None = Field(default=None, max_length=AGENT_WRITE_SCOPE_MAX)
+    worktree: str | None = Field(default=None, max_length=AGENT_WORKTREE_MAX)
 
 
 class AgentMessageIn(_Task):
-    text: str = Field(min_length=1, max_length=20000)
+    text: str = Field(min_length=1, max_length=MESSAGE_TEXT_MAX)
 
 
 class AutonomyUpdateIn(_Task):

@@ -15,9 +15,9 @@
 #   tools/ladder.sh full   fast + testy integracyjne (mocki) + testy rdzenia na tymczasowym klastrze PostgreSQL 18
 #                          + testy klientów, gdy narzędzia działają: tsc/vitest Windows, cargo test, gradle test (brak = jawne pominięcie)
 #   tools/ladder.sh release  full + budżety rozmiaru, bezpieczeństwo (SEC01–SEC13), E2E rdzenia, wydajność rdzenia, zestawy platform
-#                            (emulator Androida, maszyna windows, rozszerzenie — gdy LADDER_ANDROID/LADDER_WINDOWS/LADDER_EXTENSION=1)
+#                            (emulator Androida, maszyna windows, rozszerzenie — gdy DANACO_TOO_LADDER_ANDROID/DANACO_TOO_LADDER_WINDOWS/DANACO_TOO_LADDER_EXTENSION=1)
 #                            Na release brak narzędzia (node, ruff, cargo, gradle, skanery zależności i kodu, pnpm) to błąd, nie pominięcie
-#                            (zmienne LADDER_RELEASE=1 i SCANS_REQUIRED=1 ustawia drabina).
+#                            (zmienne DANACO_TOO_LADDER_RELEASE=1 i DANACO_TOO_SCANS_REQUIRED=1 ustawia drabina).
 #                            Tylko na danaco-nexus (klaster próbny, programy skanujące). Wyniki: artifacts/test-runs/release/<sha>-<krok>.log
 # Kod wyjścia: 0 = wszystko zielone, ≠ 0 = pierwszy nieudany krok.
 set -u
@@ -25,6 +25,7 @@ set -o pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
+. "$ROOT/tools/config.sh" || exit 2
 
 MODE="${1:-fast}"
 case "$MODE" in
@@ -39,7 +40,11 @@ esac
 
 TMP="${TMPDIR:-/tmp}"
 [ -d "$TMP" ] || TMP=/tmp
-export PYTHONPYCACHEPREFIX="$TMP/danaco-too-pycache"
+# Katalog roboczy drabiny (dzienniki kroków, pamięć podręczna Pythona): usuwany przy każdym zakończeniu, w katalogu tymczasowym nic nie zostaje.
+WORK="$(mktemp -d "$TMP/danaco-too-ladder.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+export TMPDIR="$WORK" # podprocesy (testy, node, cargo, klaster próbny) zapisują pliki tymczasowe tylko tutaj
+export PYTHONPYCACHEPREFIX="$WORK/pycache"
 export PYTHONDONTWRITEBYTECODE=1
 export PYTHONPATH="$ROOT/services/core/src:$ROOT/services/worker/src:$ROOT/packages/python${PYTHONPATH:+:$PYTHONPATH}"
 # Interpreter: PYTHON z otoczenia, potem .venv (jeśli jest), na końcu python3 z PATH.
@@ -100,7 +105,7 @@ done
 ok "powłoka (bash -n, ${#SHELL_SCRIPTS[@]} plików)"
 if command -v shellcheck > /dev/null 2>&1; then
   # Program shellcheck jest dodatkiem: ostrzeżenia to informacja, nie błąd (nie zatrzymują drabiny)
-  if shellcheck -x -S warning "${SHELL_SCRIPTS[@]}" > "$TMP/danaco-too-shellcheck.log" 2>&1; then
+  if shellcheck -x -S warning "${SHELL_SCRIPTS[@]}" > "$WORK/shellcheck.log" 2>&1; then
     ok "powłoka (shellcheck)"
   else
     skipped "shellcheck zgłosił ostrzeżenia (nie blokują): $TMP/danaco-too-shellcheck.log"
@@ -161,18 +166,18 @@ skipped "Kotlin (ktlint/detekt), Rust (clippy), ESLint — poza drabiną"
 
 # --- 3. Testy jednostkowe Pythona ---------------------------------------------
 show "3. testy jednostkowe Pythona"
-run_tests services/core/tests services/worker/tests tests/integration/contract || error "testy jednostkowe Pythona (rdzeń + worker + kontrakt)"
-ok "testy: services/core/tests, services/worker/tests, tests/integration/contract"
+run_tests services/core/tests services/worker/tests tests/integration/contract tests/tools || error "testy jednostkowe Pythona (rdzeń + worker + kontrakt + narzędzia)"
+ok "testy: services/core/tests, services/worker/tests, tests/integration/contract, tests/tools"
 
 # --- 3b. Testy TypeScript uruchamiane przez node (bez instalacji zależności; node >= 22.18 usuwa typy sam) -------
 show "3b. testy TypeScript (node --test) i zgodność tekstów"
 if command -v node > /dev/null 2>&1 && node -e 'process.exit(process.features.typescript ? 0 : 1)' > /dev/null 2>&1; then
-  node --test 'apps/web/tests/*.test.ts' > "$TMP/danaco-too-node-web.log" 2>&1 \
-    || { tail -n 40 "$TMP/danaco-too-node-web.log"; error "testy klienta webowego (node --test apps/web/tests)"; }
-  ok "testy: apps/web/tests ($(grep -E '^# pass ' "$TMP/danaco-too-node-web.log" | tr -dc '0-9') przeszło)"
-  (cd apps/extension && node --test 'tests/unit/*.test.ts') > "$TMP/danaco-too-node-ext.log" 2>&1 \
-    || { tail -n 40 "$TMP/danaco-too-node-ext.log"; error "testy jednostkowe rozszerzenia (apps/extension: node --test tests/unit)"; }
-  ok "testy: apps/extension/tests/unit ($(grep -E '^# pass ' "$TMP/danaco-too-node-ext.log" | tr -dc '0-9') przeszło)"
+  node --test 'apps/web/tests/*.test.ts' > "$WORK/node-web.log" 2>&1 \
+    || { tail -n 40 "$WORK/node-web.log"; error "testy klienta webowego (node --test apps/web/tests)"; }
+  ok "testy: apps/web/tests ($(grep -E '^# pass ' "$WORK/node-web.log" | tr -dc '0-9') przeszło)"
+  (cd apps/extension && node --test 'tests/unit/*.test.ts') > "$WORK/node-ext.log" 2>&1 \
+    || { tail -n 40 "$WORK/node-ext.log"; error "testy jednostkowe rozszerzenia (apps/extension: node --test tests/unit)"; }
+  ok "testy: apps/extension/tests/unit ($(grep -E '^# pass ' "$WORK/node-ext.log" | tr -dc '0-9') przeszło)"
   node apps/web/tools/export-texts.ts --check || error "teksty interfejsu niezgodne z contracts/schemas/text-pl.json (node apps/web/tools/export-texts.ts)"
   ok "teksty interfejsu zgodne z contracts/schemas/text-pl.json"
 else
@@ -229,11 +234,11 @@ if [ "$MODE" = full ] || [ "$MODE" = release ]; then
     missing_tool "cargo albo biblioteki systemowe Tauri (webkit2gtk-4.1) niedostępne — cargo test (apps/windows/src-tauri)"
   fi
   # Moduły Kotlin zależą od wtyczki Android Library, więc gradle wymaga Android SDK
-  if command -v gradle > /dev/null 2>&1 && { [ -n "${ANDROID_HOME:-}" ] || [ -n "${ANDROID_SDK_ROOT:-}" ]; }; then
+  if command -v gradle > /dev/null 2>&1 && [ -n "$DANACO_TOO_ANDROID_SDK" ]; then
     (cd packages/kotlin && gradle --no-daemon -q test) || error "gradle test (packages/kotlin)"
     ok "testy: packages/kotlin (gradle test)"
   else
-    missing_tool "gradle albo Android SDK (ANDROID_HOME) niedostępne — gradle test (packages/kotlin)"
+    missing_tool "gradle albo Android SDK (DANACO_TOO_ANDROID_SDK) niedostępne — gradle test (packages/kotlin)"
   fi
 fi
 
@@ -245,7 +250,7 @@ if [ "$MODE" = release ]; then
   mkdir -p "$RELEASE_RESULT"
   # Wymagania wydania: klaster próbny i zależności rdzenia (tylko danaco-nexus) — ich brak to błąd, nie pominięcie.
   # Bramka wydania nie przepuszcza pominięć: testy manifestów (node) i skany zależności i kodu traktują brak narzędzia jak błąd.
-  export LADDER_RELEASE=1 SCANS_REQUIRED=1
+  export DANACO_TOO_LADDER_RELEASE=1 DANACO_TOO_SCANS_REQUIRED=1
   command -v initdb > /dev/null 2>&1 || error "release wymaga initdb (klaster próbny) — uruchom na danaco-nexus"
   "$PY" -c 'import pytest, asyncpg, starlette, httpx, websockets' > /dev/null 2>&1 \
     || error "release wymaga pytest, asyncpg, starlette, httpx, websockets w $PY (tools/setup-venv.sh; uv pip install -r tests/performance/requirements.txt)"
@@ -268,14 +273,14 @@ if [ "$MODE" = release ]; then
   # PIPESTATUS w logged_step przekazuje kod skryptu; „ok” dla skanów tylko przy kodzie 0 (błąd skanera = błąd kroku)
   logged_step security-scans bash tests/security/scans.sh "$RELEASE_RESULT/$SHA-scans" || error "skany zależności i kodu (tests/security/scans.sh)"
   ok "SEC11: skany zależności i kodu, sekrety w historii"
-  if [ -n "${DANACO_TOO_STAGING_URL:-}" ]; then
+  if [ -n "$DANACO_TOO_STAGING_URL" ]; then
     logged_step staging bash tests/security/api_staging.sh "$DANACO_TOO_STAGING_URL" "$RELEASE_RESULT/$SHA-staging" \
       || error "kontrola TLS i nagłówków API na staging (tests/security/api_staging.sh)"
     ok "kontrola TLS i nagłówków API: staging"
   else
     skipped "kontrola TLS i nagłówków API — brak DANACO_TOO_STAGING_URL (adres środowiska staging)"
   fi
-  if [ -n "${DANACO_TOO_ARTIFACTS:-}" ]; then
+  if [ -n "$DANACO_TOO_ARTIFACTS" ]; then
     ok "klucze, adresy wewnętrzne, sudo i klucze SSH na rozpakowanych artefaktach: wykonane w kroku testów (DANACO_TOO_ARTIFACTS=$DANACO_TOO_ARTIFACTS)"
   else
     skipped "klucze, adresy wewnętrzne, sudo i klucze SSH na artefaktach (APK, NSIS, ZIP) — brak DANACO_TOO_ARTIFACTS; skanowane tylko źródła klientów"
@@ -292,26 +297,26 @@ if [ "$MODE" = release ]; then
   ok "wydajność rdzenia: cele z targets.json spełnione"
 
   show "11. zestawy platform (emulator Androida, maszyna windows, rozszerzenie)"
-  if [ "${LADDER_ANDROID:-0}" = 1 ]; then
+  if [ "$DANACO_TOO_LADDER_ANDROID" = 1 ]; then
     logged_step android env DANACO_TOO_E2E_ANDROID=1 bash tools/test-cluster.sh "$PY" -m pytest -q -p no:cacheprovider tests/e2e \
       || error "zestaw emulatora Androida (tests/e2e z DANACO_TOO_E2E_ANDROID=1)"
     logged_step android-start bash tests/performance/devices/start_android.sh cold || error "start Androida: zimny (P02)"
     logged_step android-start-warm bash tests/performance/devices/start_android.sh warm || error "start Androida: ciepły (P03)"
     ok "emulator Androida: przepływy E2E i start aplikacji"
   else
-    skipped "emulator Androida — LADDER_ANDROID=1 (instrumentacja, maestro, start, bateria-trend)"
+    skipped "emulator Androida — DANACO_TOO_LADDER_ANDROID=1 (instrumentacja, maestro, start, bateria-trend)"
   fi
-  if [ "${LADDER_WINDOWS:-0}" = 1 ]; then
+  if [ "$DANACO_TOO_LADDER_WINDOWS" = 1 ]; then
     logged_step windows env DANACO_TOO_E2E_WINDOWS=1 bash tools/test-cluster.sh "$PY" -m pytest -q -p no:cacheprovider tests/e2e \
       || error "zestaw maszyny windows (tests/e2e z DANACO_TOO_E2E_WINDOWS=1)"
     ok "maszyna windows: przepływy E2E"
   else
-    skipped "maszyna windows — LADDER_WINDOWS=1 (budowa, WebDriver, start, aktualizacja)"
+    skipped "maszyna windows — DANACO_TOO_LADDER_WINDOWS=1 (budowa, WebDriver, start, aktualizacja)"
   fi
-  if [ "${LADDER_EXTENSION:-0}" = 1 ]; then
+  if [ "$DANACO_TOO_LADDER_EXTENSION" = 1 ]; then
     # Zestaw Playwright rozszerzenia (apps/extension/tests/e2e) na atrapie rdzenia; wynik junit — każde pominięcie to błąd (ustalenie „E2E platform przechodzą pozornie (brak adaptera)”),
     # bo pominięty test rozszerzenia oznacza, że przepływ nie został sprawdzony.
-    command -v pnpm > /dev/null 2>&1 || error "release z LADDER_EXTENSION=1 wymaga pnpm"
+    command -v pnpm > /dev/null 2>&1 || error "release z DANACO_TOO_LADDER_EXTENSION=1 wymaga pnpm"
     JUNIT_EXTENSION="$RELEASE_RESULT/$SHA-extension.xml"
     rm -f "$JUNIT_EXTENSION"
     logged_step extension bash -c 'pnpm --dir apps/extension install --frozen-lockfile \
@@ -330,7 +335,7 @@ END
     [ "$SKIPPED" = 0 ] || error "zestaw rozszerzenia: pominięte testy ($SKIPPED) w $JUNIT_EXTENSION"
     ok "rozszerzenie: przepływy E2E (Playwright, 0 pominiętych)"
   else
-    skipped "rozszerzenie — LADDER_EXTENSION=1 (Playwright, nakładka, CSP)"
+    skipped "rozszerzenie — DANACO_TOO_LADDER_EXTENSION=1 (Playwright, nakładka, CSP)"
   fi
 
   show "12. dostępność, regresja wizualna, aktualizacje"

@@ -22,6 +22,7 @@ import { ParserSse } from './sse.ts';
 import { SILENCE_LIMIT_MS, LIMIT_READINESS_MS } from './ws.ts';
 import { codeMessage, titleError } from '../text/errors.ts';
 import { t, TEXT } from '../text/pl.ts';
+import { CALENDAR_PAGE_SIZE, HISTORY_PAGE_SIZE, PAGE_SIZE, SEARCH_PAGE_SIZE } from './config.ts';
 
 /** Błąd rdzenia: `message` to komunikat dla użytkownika (co się stało), `description` — co zrobić, `details` — kod i komunikat serwera. */
 export class CoreError extends Error {
@@ -205,9 +206,9 @@ export class CoreClient {
 
   // --- trasy ---
   state = () => this.task<SystemSnapshot>('GET', '/api/status');
-  conversations = (limit = 50) => this.task<ConversationList>('GET', `/api/conversations?limit=${limit}`);
+  conversations = (limit = PAGE_SIZE) => this.task<ConversationList>('GET', `/api/conversations?limit=${limit}`);
   createConversation = (title?: string) => this.task<ConversationInfo>('POST', '/api/conversations', title ? { title: title } : {});
-  historyItems = (id: string, after = 0, limit = 200) =>
+  historyItems = (id: string, after = 0, limit = HISTORY_PAGE_SIZE) =>
     this.task<MessageList>('GET', `/api/conversations/${encodeURIComponent(id)}/messages?after=${after}&limit=${limit}`);
   /** Cała rozmowa: kolejne strony (po = seq ostatniej wiadomości), dopóki hasMore; w wyniku koniec rozmowy (do 2000 wiadomości). */
   fullHistory = (id: string, max?: number): Promise<HistoryPage<MessageInfo>> =>
@@ -221,7 +222,7 @@ export class CoreClient {
   autonomy = () => this.task<AutonomyList>('GET', '/api/autonomy');
   setAutonomy = (category: string, level: number) =>
     this.task<AutonomySetting>('PUT', `/api/autonomy/${encodeURIComponent(category)}`, { level: level });
-  audit = (limit = 50) => this.task<AuditList>('GET', `/api/audit?limit=${limit}`);
+  audit = (limit = PAGE_SIZE) => this.task<AuditList>('GET', `/api/audit?limit=${limit}`);
   undo = (auditId: number) => this.task<Record<string, unknown>>('POST', `/api/audit/${auditId}/undo`, {});
   devices = () => this.task<DeviceList>('GET', '/api/devices');
   /** Odesłanie wyniku narzędzia urządzenia (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”) trasą HTTP — dla klientów na kanale SSE (rozszerzenie). Podpisane jak każde żądanie. */
@@ -229,8 +230,8 @@ export class CoreClient {
     this.task<Record<string, never>>('POST', '/api/devices/action-result', result);
 
   // pamięć
-  memorySearch = (q: string, limit = 30) => this.task<MemoryList>('GET', `/api/memory/search?q=${encodeURIComponent(q)}&limit=${limit}`);
-  memoryOverview = (limit = 50) => this.task<MemoryList>('GET', `/api/memory/review?limit=${limit}`);
+  memorySearch = (q: string, limit = SEARCH_PAGE_SIZE) => this.task<MemoryList>('GET', `/api/memory/search?q=${encodeURIComponent(q)}&limit=${limit}`);
+  memoryOverview = (limit = PAGE_SIZE) => this.task<MemoryList>('GET', `/api/memory/review?limit=${limit}`);
   memorySave = (entry: MemoryWrite) => this.task<MemoryItem>('POST', '/api/memory', entry);
   memoryChange = (id: string, change: MemoryUpdate) => this.task<MemoryItem>('PUT', `/api/memory/${encodeURIComponent(id)}`, change);
   memoryRemove = (id: string) => this.task<MemoryDeleted>('DELETE', `/api/memory/${encodeURIComponent(id)}`);
@@ -238,14 +239,14 @@ export class CoreClient {
 
   // kontekst, kalendarz, koszt
   context = () => this.task<ContextSnapshot>('GET', '/api/context');
-  calendar = (limit = 20) => this.task<CalendarEventList>('GET', `/api/calendar?limit=${limit}`);
+  calendar = (limit = CALENDAR_PAGE_SIZE) => this.task<CalendarEventList>('GET', `/api/calendar?limit=${limit}`);
   cost = (days = 1) => this.task<UsageSummary>('GET', `/api/cost?days=${days}`);
 
   // wiadomości (poczta)
-  mail = (label?: string, unread = false, limit = 50) =>
+  mail = (label?: string, unread = false, limit = PAGE_SIZE) =>
     this.task<MailList>('GET', `/api/mail?limit=${limit}${label ? `&label=${encodeURIComponent(label)}` : ''}${unread ? '&unread=1' : ''}`);
   refreshMail = () => this.task<JobInfo>('POST', '/api/mail/refresh', {});
-  mailDrafts = (limit = 50) => this.task<MailDraftList>('GET', `/api/mail/drafts?limit=${limit}`);
+  mailDrafts = (limit = PAGE_SIZE) => this.task<MailDraftList>('GET', `/api/mail/drafts?limit=${limit}`);
   replyDraft = (id: number, instruction?: string) =>
     this.task<MailDraftInfo>('POST', `/api/mail/${id}/draft`, instruction ? { instruction: instruction } : {});
   approveTask = (id: number) => this.task<JobInfo>('POST', `/api/queue/${id}/approve`, {});

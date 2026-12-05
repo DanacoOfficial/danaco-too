@@ -13,14 +13,14 @@
 Korzeń aplikacji można zmienić zmienną `DANACO_TOO_APPS` (np. kopia gałęzi z klientem); rozpakowane artefakty
 rozszerzenia wskazuje `DANACO_TOO_ARTIFACTS` (katalogi rozdzielone dwukropkiem). Testy Androida i Tauri pomijają się, gdy
 odpowiedniego manifestu nie ma. Manifesty rozszerzenia (apps/extension, Chromium i Firefox) powstają z `buildManifest`
-przez `node` (oraz z dist/*/manifest.json, gdy istnieją); bez `node` test się pomija, a przy `LADDER_RELEASE=1` kończy błędem.
+przez `node` (oraz z dist/*/manifest.json, gdy istnieją); bez `node` test się pomija, a przy `DANACO_TOO_LADDER_RELEASE=1` kończy błędem.
 Na końcu regresja `tools/secret-scan.sh` dla nazw plików z polskimi znakami (repozytorium tymczasowe).
 """
 
 import json
-import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -28,8 +28,11 @@ from pathlib import Path
 from typing import ClassVar
 
 ROOT = Path(__file__).resolve().parents[2]
-APPS = Path(os.environ.get("DANACO_TOO_APPS", ROOT / "apps"))
-ARTIFACTS = [Path(p) for p in os.environ.get("DANACO_TOO_ARTIFACTS", "").split(":") if p]
+sys.path.insert(0, str(ROOT / "tools"))
+from config import apps_directory, artifact_directories, release_gate
+
+APPS = apps_directory(ROOT / "apps")
+ARTIFACTS = artifact_directories()
 SKIPPED = {"node_modules", "target", "build", ".gradle", ".git"}
 
 
@@ -98,7 +101,7 @@ class TestAndroidPermissions(unittest.TestCase):
 
 EXTENSION = APPS / "extension"
 MANIFEST_MJS = EXTENSION / "scripts" / "manifest.mjs"
-REQUIRE_NODE = os.environ.get("LADDER_RELEASE") == "1"
+REQUIRE_NODE = release_gate()
 
 
 def _extension_manifests() -> dict[str, dict]:
@@ -139,7 +142,7 @@ def _directives(csp: str) -> dict[str, list[str]]:
 class TestExtensionCsp(unittest.TestCase):
     """CSP i uprawnienia rozszerzenia (decyzja „Rozszerzenie przeglądarki (Manifest V3)”): manifesty Chromium i Firefox z apps/extension.
 
-    Bez `node` testy pomijają się; przy `LADDER_RELEASE=1` (bramka wydania) brak `node` jest błędem.
+    Bez `node` testy pomijają się; przy `DANACO_TOO_LADDER_RELEASE=1` (bramka wydania) brak `node` jest błędem.
     """
 
     manifests: ClassVar[dict[str, dict]] = {}
@@ -148,7 +151,7 @@ class TestExtensionCsp(unittest.TestCase):
     def setUpClass(cls) -> None:
         if not shutil.which("node"):
             if REQUIRE_NODE:
-                raise AssertionError("LADDER_RELEASE=1: brak `node` — nie można zbudować manifestów rozszerzenia")
+                raise AssertionError("DANACO_TOO_LADDER_RELEASE=1: brak `node` — nie można zbudować manifestów rozszerzenia")
             raise unittest.SkipTest("brak `node` — manifesty rozszerzenia nie zostały sprawdzone")
         if not MANIFEST_MJS.exists():
             raise AssertionError(f"brak {MANIFEST_MJS.relative_to(ROOT)}")

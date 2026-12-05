@@ -35,7 +35,11 @@ urządzenie poziomu `full` (`POST /api/devices/pairing`).
 ## Konfiguracja
 
 Kolejność: wartości domyślne ← plik JSON (`DANACO_TOO_CONFIG`) ← plik `environment.env` (`DANACO_TOO_ENV_FILE`) ← zmienne
-środowiska `DANACO_TOO_<FIELD>` (jednostka systemd czyta `environment.env` przez `EnvironmentFile`). Pola: `src/danaco_too/config.py`.
+środowiska `DANACO_TOO_<NAZWA>` (jednostka systemd czyta `environment.env` przez `EnvironmentFile`). Środowisko czyta wyłącznie
+`src/danaco_too/config.py`: lista `OPTIONS` zawiera każdą opcję (pole `Config`, zmienna, opis), typ i wartość domyślną wyznacza pole, a wszystkie
+zmienne są opisane w `.env.example` (test `tests/test_config.py` sprawdza zgodność w obie strony). Zła wartość kończy start błędem `ConfigError`
+z nazwą zmiennej (bez wartości); nieznana zmienna `DANACO_TOO_*` jest zgłaszana w dzienniku; worker wymaga `PG_HOST` albo `PG_DSN`.
+Stałe limity kontraktu API leżą w `src/danaco_too/constants.py`. Poniższa tabela opisuje wybrane opcje przedrostka `DANACO_TOO_`.
 
 | Zmienna | Znaczenie | Domyślnie |
 |---|---|---|

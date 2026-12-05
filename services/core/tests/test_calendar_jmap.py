@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT / "tests" / "integration" / "mocks"))
 try:
     import mock_caldav
     import mock_jmap
+    from danaco_too.config import ConfigError
     from danaco_too.integrations.caldav import (
         CalDavClient,
         CalDavError,
@@ -55,7 +56,8 @@ class TestSettings(unittest.TestCase):
     def test_working_hours_validation_and_lowercase_domains(self) -> None:
         self.assertEqual(load_settings({"DANACO_TOO_WORKING_HOURS": "[8, 16]"}).working_hours, (8, 16))
         for invalid in ("[17, 9]", "[9]", "[-1, 10]", "[9, 25]", '["a", "b"]', "[9, 9]"):
-            self.assertEqual(load_settings({"DANACO_TOO_WORKING_HOURS": invalid}).working_hours, (9, 17), invalid)
+            with self.assertRaises(ConfigError, msg=invalid):
+                load_settings({"DANACO_TOO_WORKING_HOURS": invalid})
         u = load_settings({"DANACO_TOO_OWN_DOMAINS": '["Danaco-Group.PL", "FIRMA.pl"]'})
         self.assertEqual(u.own_domains, ("danaco-group.pl", "firma.pl"))
 

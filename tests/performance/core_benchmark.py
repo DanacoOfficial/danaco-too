@@ -30,6 +30,7 @@ import multiprocessing
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -401,7 +402,7 @@ def main() -> int:
     parser.add_argument("--load-s", type=float, default=120, help="czas obciążenia w sekundach (domyślnie 2 min)")
     parser.add_argument("--clients", type=int, default=20)
     parser.add_argument("--target-events", type=int, default=1000, help="docelowa liczba zdarzeń na sekundę")
-    parser.add_argument("--results", default=str(Path(__import__("os").environ.get("TMPDIR", "/tmp")) / "too-performance"))
+    parser.add_argument("--results", default=str(Path(tempfile.gettempdir()) / "too-performance"))
     parser.add_argument("--only-report", action="store_true", help="nie zwracaj kodu ≠ 0 przy niespełnionych celach")
     return asyncio.run(run_benchmark(parser.parse_args()))
 

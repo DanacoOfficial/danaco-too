@@ -34,6 +34,7 @@ from typing import Any
 import asyncpg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from .constants import PASSWORD_LIMIT
 from .db import iso
 from .errors import ApiError
 
@@ -43,7 +44,6 @@ LENGTH_NONCE = 12
 NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@\-]{0,119}$")
 HOST_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.\-:]{0,252}$")
 USER_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_.\-]{0,63}$")
-PASSWORD_LIMIT = 512
 SSH_KEY_LIMIT = 16_000
 
 

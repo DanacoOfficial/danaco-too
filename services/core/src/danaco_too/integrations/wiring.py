@@ -32,7 +32,7 @@ from .jmap import JmapClient
 from .mail import DraftModel, GateDraftModel, MailService
 from .notify import RelayNotifications
 from .phone import PhoneEventService
-from .settings import IntegrationsConfig, load_settings
+from .settings import IntegrationsConfig, settings_from_config
 
 
 @dataclass
@@ -57,9 +57,11 @@ def build_integrations(
     Hasła skrzynek pochodzą z sejfu „Dostępy” (broker); zapas: mail.env tylko, gdy w sejfie nigdy nie było dostępu
     o tej nazwie (odwołany dostęp NIE wraca do mail.env — odwołanie ma być natychmiastowe).
     """
-    settings = settings or load_settings()
+    settings = settings or settings_from_config(config)
     if broker is None:
-        broker = PrivilegeBroker(Vault(pool, config.credentials_key_file), audit)
+        broker = PrivilegeBroker(
+            Vault(pool, config.credentials_key_file), audit, default_timeout_s=config.broker_timeout_s, fallback_path=config.fallback_path
+        )
     if classifier is None and config.model_mode == "cli":
         gate = create_gate(replace(config, model_place="danaco-too/classifier"))
         classifier = GateContentModel(gate) if gate else None

@@ -23,6 +23,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from ..constants import MODEL_TEXT_LIMIT
 from ..modelgate import ModelGate, ModelPolicyError, ModelUnavailable
 from ..policy import check_model_output
 from .settings import IntegrationsConfig
@@ -35,7 +36,6 @@ CATEGORIES = (
     "one_time_codes", "spam", "unknown_sender", "uncertain",
 )  # fmt: skip
 STRICT_CATEGORIES = frozenset({"clients_legal", "finance", "commitments", "one_time_codes", "spam"})
-MODEL_TEXT_LIMIT = 4000
 
 _OTP = re.compile(r"(kod|code|hasło jednorazowe|haslo jednorazowe|one-time|otp|blik|weryfikacyjn|potwierdzając|sms)", re.IGNORECASE)
 _CODE_DIGITS = re.compile(r"(?<!\d)\d{4,8}(?!\d)")

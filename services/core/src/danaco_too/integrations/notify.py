@@ -20,6 +20,7 @@ from typing import Any
 
 import asyncpg
 
+from ..constants import LONG_PAGE_SIZE
 from ..hub import EventHub
 
 log = logging.getLogger("danaco_too.integrations.notify")
@@ -42,7 +43,7 @@ class RelayNotifications:
         self.pool = pool
         self.hub = hub
 
-    async def empty(self, limit: int = 100) -> int:
+    async def empty(self, limit: int = LONG_PAGE_SIZE) -> int:
         async with self.pool.acquire() as connection, connection.transaction():
             lines = await connection.fetch(
                 "SELECT id, payload, expires_at < now() AS expired FROM outbox WHERE channel = 'notify' AND state = 'pending'"

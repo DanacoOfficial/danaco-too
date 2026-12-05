@@ -24,6 +24,7 @@ from typing import Any
 
 import asyncpg
 
+from .constants import PAGE_SIZE
 from .db import iso
 from .redact import hash_params, redact
 
@@ -71,7 +72,7 @@ class AuditLog:
         return int(identifier), undo
 
     async def list(
-        self, limit: int = 50, before_id: int | None = None, action_prefix: str | None = None
+        self, limit: int = PAGE_SIZE, before_id: int | None = None, action_prefix: str | None = None
     ) -> list[dict[str, Any]]:
         limit = max(1, min(limit, 200))
         lines = await self.pool.fetch(

@@ -31,14 +31,13 @@ from .devices import CHANNEL_REVOCATIONS
 from .hub import EventHub
 
 log = logging.getLogger("danaco_too.revocations")
-RETRY_INTERVAL_S = 5.0
 
 
 class ListenerRevocations:
-    def __init__(self, configuration: Config, hub: EventHub, *, retry_s: float = RETRY_INTERVAL_S) -> None:
+    def __init__(self, configuration: Config, hub: EventHub, *, retry_s: float | None = None) -> None:
         self.configuration = configuration
         self.hub = hub
-        self.retry_s = retry_s
+        self.retry_s = configuration.revocation_retry_interval_s if retry_s is None else retry_s
         self._task: asyncio.Task[None] | None = None
         self.ready = asyncio.Event()
 

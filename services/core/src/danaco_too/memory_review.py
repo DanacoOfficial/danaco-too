@@ -33,6 +33,7 @@ import asyncpg
 
 from .audit import AuditLog
 from .config import Config
+from .constants import PAGE_SIZE
 from .errors import ApiError
 from .hub import EventHub
 from .queue import JobQueue
@@ -45,7 +46,7 @@ CHECK_PERIOD_S = 86400
 ALLOWED_NOTIFICATION_FIELDS = ("kind", "title", "refId")
 
 
-async def entries_for_review(pool: asyncpg.Pool, days: int, limit: int = 50) -> list[asyncpg.Record]:
+async def entries_for_review(pool: asyncpg.Pool, days: int, limit: int = PAGE_SIZE) -> list[asyncpg.Record]:
     return await pool.fetch(
         "SELECT id, kind, content, source, confidence, created_at, NULL::float8 AS distance FROM memory_items"
         " WHERE kind = 'long_term' AND deleted_at IS NULL AND updated_at < now() - $1::interval"
