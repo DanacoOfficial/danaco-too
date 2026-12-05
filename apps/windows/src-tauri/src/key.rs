@@ -11,7 +11,7 @@
 //! Tożsamość urządzenia: klucz Ed25519 (kontrakt wymaga Ed25519; TPM/NCrypt nie wspiera tej krzywej) oraz deviceId,
 //! nazwa i poziom nadane przy parowaniu. Całość jest jednym poświadczeniem w Menedżerze poświadczeń Windows
 //! (`CredWriteW`, typ ogólny, trwałość „komputer lokalny” — dostępne tylko dla zalogowanego konta, szyfrowane przez system).
-//! Poza Windows magazyn jest atrapą w pamięci (testy i budowa na Linuksie). Zgoda użytkownika przed utworzeniem i usunięciem
+//! Poza Windows magazyn jest mockiem w pamięci (testy i budowa na Linuksie). Zgoda użytkownika przed utworzeniem i usunięciem
 //! klucza to interfejs `Consent`: Windows Hello (`WindowsConsent`), a bez Hello — jawne okno potwierdzenia.
 
 use crate::signature;
@@ -31,7 +31,7 @@ pub trait Store: Send + Sync {
     fn remove(&self) -> Result<(), String>;
 }
 
-/// Atrapa w pamięci procesu: NIE jest ochroną. Jest przeznaczona tylko dla testów i hostów innych niż Windows.
+/// Mock w pamięci procesu: NIE jest ochroną. Jest przeznaczona tylko dla testów i hostów innych niż Windows.
 #[derive(Default)]
 pub struct MemoryStore(Mutex<Option<String>>);
 
@@ -154,7 +154,7 @@ pub fn default_store() -> Box<dyn Store> {
 }
 
 /// Zgoda użytkownika przed operacją na kluczu: Windows Hello (`UserConsentVerifier`), a gdy Hello nie jest skonfigurowane —
-/// jawne okno potwierdzenia systemu z komunikatem, że Hello jest niedostępne. Poza Windows — atrapa (testy na Linuksie).
+/// jawne okno potwierdzenia systemu z komunikatem, że Hello jest niedostępne. Poza Windows — mock (testy na Linuksie).
 pub trait Consent: Send + Sync {
     /// Metoda zwraca sposób potwierdzenia: `windows-hello`, `confirmation-window` albo `stub`.
     fn name(&self) -> &'static str;
@@ -279,7 +279,7 @@ impl Consent for WindowsConsent {
     }
 }
 
-/// Funkcja zwraca zgodę właściwą dla systemu: Windows Hello na Windows, atrapę gdzie indziej.
+/// Funkcja zwraca zgodę właściwą dla systemu: Windows Hello na Windows, mock gdzie indziej.
 pub fn default_consent() -> Box<dyn Consent> {
     #[cfg(windows)]
     {

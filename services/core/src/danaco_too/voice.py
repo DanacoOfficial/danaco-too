@@ -11,7 +11,7 @@
 """Głos (decyzja „Głos: STT/TTS Google Cloud przez rdzeń”): rozpoznawanie mowy (STT, pl-PL) i synteza mowy (TTS, Opus) przez REST API Google z kluczem API.
 
 Klucz (decyzja o kluczu: istniejący klucz Google `api/google-api.key`) rdzeń czyta z pliku
-`/etc/danaco/secrets/danaco-too/google-speech.json` (konfiguracja `google_speech_key_file`; plik 0600, właściciel
+`/etc/danaco/secrets/danaco-too/google-speech.json` (konfiguracja `google_speech_key_file`; plik 0600, Danaco Official
 konto rdzenia). Dopuszczalne kształty: obiekt JSON z polem `apiKey` (też `api_key`, `key`) albo sam klucz w pliku
 tekstowym. Klucz idzie wyłącznie w nagłówku `X-Goog-Api-Key` (nie w adresie), nie trafia do dzienników, błędów ani audytu;
 komunikaty błędów zawierają tylko kod odpowiedzi usługi.
@@ -90,7 +90,7 @@ def load_key(path: str) -> str:
 
 
 class GoogleSpeech:
-    """Klient REST Google: speech:recognize i text:synthesize. `transport` pozwala podstawić atrapę HTTP w testach."""
+    """Klient REST Google: speech:recognize i text:synthesize. `transport` pozwala podstawić mock HTTP w testach."""
 
     def __init__(self, configuration: Config, transport: httpx.AsyncBaseTransport | None = None) -> None:
         self.configuration = configuration
@@ -150,7 +150,7 @@ class GoogleSpeech:
 
 
 class FakeSpeech:
-    """Atrapa usługi mowy (testy, środowisko próbne): STT zwraca tekst skonfigurowany, TTS — ustalony strumień Ogg/Opus."""
+    """Mock usługi mowy (testy, środowisko próbne): STT zwraca tekst skonfigurowany, TTS — ustalony strumień Ogg/Opus."""
 
     HEADER_OGG = b"OggS\x00\x02" + b"\x00" * 20 + b"OpusHead"
 

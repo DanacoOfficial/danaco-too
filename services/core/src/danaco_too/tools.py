@@ -8,16 +8,16 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Rejestr i wykonawca narzędzi modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Model ma narzędzia i sam je wywołuje” i „Wykonanie narzędzi”).
+"""Rejestr i wykonawca narzędzi modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkty „Model ma narzędzia i sam je wywołuje” i „Wykonanie narzędzi”).
 
-Model wykonuje wyłącznie polecenia właściciela: narzędzia działają TYLKO w turach rozpoczętych przez właściciela
+Model wykonuje wyłącznie polecenia Danaco Official: narzędzia działają TYLKO w turach rozpoczętych przez Danaco Official
 (owner_initiated), a pętla wywołań narzędzi jest uruchamiana przez `conversation.py`. Rdzeń nigdy nie odpala narzędzia
-na skutek przychodzącej treści osób trzecich (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”) — to rozróżnienie po POCHODZENIU tury, nie przez
+na skutek przychodzącej treści osób trzecich (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Jedyne zabezpieczenie, które zostaje”) — to rozróżnienie po POCHODZENIU tury, nie przez
 potwierdzenia ani opóźnienia.
 
 Narzędzia `server` wykonuje rdzeń od razu (handler, następnie usługa domenowa). Narzędzia urządzeń (`android`, `windows`,
 `browser`) rdzeń przekazuje kopertą `device.action` do wskazanego urządzenia i czeka na `device.action.result`
-(most `DeviceActionBridge`).
+(adapter `DeviceActionBridge`).
 
 Rejestr (nazwy, cele, schematy argumentów, opis wyniku) pochodzi z kontraktu: `danaco_too_contract.TOOLS`.
 """
@@ -49,7 +49,7 @@ def specification(name: str) -> dict[str, Any]:
 
 
 def list_for_model() -> list[dict[str, Any]]:
-    """Funkcja zwraca listę narzędzi przekazywaną modelowi w turze właściciela (nazwa, opis, schemat argumentów)."""
+    """Funkcja zwraca listę narzędzi przekazywaną modelowi w turze Danaco Official (nazwa, opis, schemat argumentów)."""
     return [{"name": t["name"], "description": t["description"], "input_schema": t["argsSchema"]} for t in TOOLS]
 
 
@@ -77,7 +77,7 @@ class ToolExecutor:
     async def execute(
         self, name: str, args: Any, *, actor: str, conversation_id: str | None, device_id: str | None = None
     ) -> dict[str, Any]:
-        """Wykonuje narzędzie i zwraca słownik wyniku. Jest wołane WYŁĄCZNIE z tury właściciela (conversation.py)."""
+        """Wykonuje narzędzie i zwraca słownik wyniku. Jest wołane WYŁĄCZNIE z tury Danaco Official (conversation.py)."""
         spec = specification(name)
         args = _check_arguments(spec, args)
         target = spec["target"]
@@ -95,7 +95,7 @@ class ToolExecutor:
 
 
 class DeviceEventBridge:
-    """Most device.action/device.action.result działa przez centrum zdarzeń.
+    """Adapter device.action/device.action.result działa przez centrum zdarzeń.
 
     `publish` wysyła kopertę device.action do sesji urządzenia; `resolve` jest wołane przez warstwę WS/SSE po odebraniu
     device.action.result. Klient (Android/Windows/przeglądarka) wykonuje narzędzie — to jest poza rdzeniem (decyzja „Model wykonuje działania”).
@@ -128,10 +128,10 @@ class DeviceEventBridge:
     def resolve(self, payload: dict[str, Any], *, device_id: str | None = None) -> bool:
         """Dopasowuje device.action.result do oczekującego działania; zwraca False dla nieznanego actionId.
 
-        Koperta device.action jest rozsyłana do wszystkich sesji właściciela (EventHub nie routuje po urządzeniu),
+        Koperta device.action jest rozsyłana do wszystkich sesji Danaco Official (EventHub nie routuje po urządzeniu),
         więc actionId nie jest sekretem. `device_id` to urządzenie, które oddaje wynik (z uwierzytelnionego
         połączenia): wynik przyjmujemy TYLKO od urządzenia, do którego działanie zostało wysłane — inne urządzenie
-        nie podrobi cudzego actionId (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Model wykonuje wyłącznie polecenia właściciela…”)."""
+        nie podrobi cudzego actionId (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Model wykonuje wyłącznie polecenia Danaco Official…”)."""
         entry = self._pending.get(str(payload.get("actionId")))
         if entry is None:
             return False
@@ -148,7 +148,7 @@ def build_server_handlers(services: Any, *, integration_provider: Callable[[], A
 
     Integracje (poczta, kalendarz) są budowane po starcie usług (`integrations.runtime`/HTTP), więc handlery
     `mail.list`/`calendar.list` rozwiązują je LENIWIE przez `integration_provider()` w chwili wywołania — inaczej
-    pozostałyby na stałe niepodłączone, bo przy budowie wykonawcy integracji jeszcze nie ma (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Model ma narzędzia i sam je wywołuje”)."""
+    pozostałyby na stałe niepodłączone, bo przy budowie wykonawcy integracji jeszcze nie ma (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Model ma narzędzia i sam je wywołuje”)."""
     from .memory import entry_description
     from .orders import load_orders
 

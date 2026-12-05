@@ -8,7 +8,7 @@
 // Author:           Danaco Official
 // Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
-// Rozmowa głosowa w pomocniku (skrót Ctrl+Alt+M, przycisk „Mów” pomocnika i przybornika): nagranie w WebView2
+// Rozmowa głosowa w programie (skrót Ctrl+Alt+M, przycisk „Mów” program i przybornika): nagranie w WebView2
 // (klasa `Recorder` wspólna z rozszerzeniem — getUserMedia, MediaRecorder Opus, VAD), rozpoznanie i synteza przez rdzeń tym samym
 // kanałem co Android i rozszerzenie: voice.stt (polecenie Rust `core_voice_recognize` — podpis nad bajtami nagrania)
 // i voice.tts (`POST /api/voice/synthesize` przez `core_request`). Rozpoznany tekst idzie zwykłą wiadomością rozmowy.

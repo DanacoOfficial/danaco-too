@@ -9,7 +9,7 @@
 // Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 //! Danaco Too — klient Windows (Tauri 2). Interfejs okna głównego to klient webowy `apps/web` (te same ekrany),
-//! a ta warstwa daje funkcje natywne: zasobnik, skróty globalne, powiadomienia, autostart, pomocnik przy kursorze
+//! a ta warstwa daje funkcje natywne: zasobnik, skróty globalne, powiadomienia, autostart, program przy kursorze
 //! (także rozmowa głosowa), przybornik krawędzi (wysuwany, AppBar) i tożsamość urządzenia (klucz Ed25519 + deviceId)
 //! w Menedżerze poświadczeń Windows, chronioną zgodą Windows Hello.
 //! Typy kontraktu są generowane (`contract.rs`) — nie edytuj ich ręcznie.
@@ -46,11 +46,11 @@ pub struct AppState {
     settings_path: PathBuf,
     settings: Mutex<Settings>,
     selection: Mutex<String>,
-    /// Pomocnik ma zacząć słuchać (odbiera go raz polecenie `helper_take_voice`).
+    /// Program ma zacząć słuchać (odbiera go raz polecenie `helper_take_voice`).
     voice_pending: AtomicBool,
     consent: Box<dyn Consent>,
     shortcut_suspended: AtomicBool,
-    /// Pole przechowuje poprawkę zegara wobec rdzenia (s) dla podpisów żądań wykonywanych w Rust (pomocnik).
+    /// Pole przechowuje poprawkę zegara wobec rdzenia (s) dla podpisów żądań wykonywanych w Rust (program).
     clock_offset: AtomicI64,
     autostart_entry: Mutex<Option<CheckMenuItem<Wry>>>,
     toolbox_entry: Mutex<Option<CheckMenuItem<Wry>>>,
@@ -97,7 +97,7 @@ fn helper_shortcut() -> Shortcut {
 fn window_shortcut() -> Shortcut {
     Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::Space)
 }
-/// Rozmowa głosowa: pomocnik przy kursorze od razu słucha.
+/// Rozmowa głosowa: program przy kursorze od razu słucha.
 fn voice_shortcut() -> Shortcut {
     Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyM)
 }
@@ -540,7 +540,7 @@ fn device_status(state: Common<'_>) -> DeviceState {
 
 // Uwaga: celowo nie ma polecenia zmiany adresu rdzenia. Adres jest przypięty do produkcyjnego rdzenia (`DEFAULT_CORE`),
 // a CSP (`connect-src`) i uprawnienie `core-http` dopuszczają tylko ten host — polecenie zmiany adresu byłoby martwe
-// (webview i tak nie połączyłby się z innym hostem) i tylko mnożyłoby ścieżki kodu wokół podpisanych żądań (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedna instalacja na system”).
+// (webview i tak nie połączyłby się z innym hostem) i tylko mnożyłoby ścieżki kodu wokół podpisanych żądań (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Jedna instalacja na system”).
 
 /// Funkcja zwraca tożsamość urządzenia z Menedżera poświadczeń (klucz publiczny, deviceId, nazwa, poziom) — bez klucza prywatnego.
 #[tauri::command]
@@ -666,7 +666,7 @@ async fn sign_confirmation(app: AppHandle, state: Common<'_>, action: String, bo
     let hash = signature::confirmation_body_hash(&body)?;
     let id = state.store.device_id().ok_or("Urządzenie nie jest sparowane z rdzeniem")?;
     // Podsumowanie ciała (bez pól wrażliwych) liczymy, nim przejdziemy do wątku blokującego — żeby okno zgody pokazało,
-    // JAKIE działanie i na jakich danych właściciel potwierdza (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Potwierdzenia”), a nie tylko ogólny komunikat.
+    // JAKIE działanie i na jakich danych Danaco Official potwierdza (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Potwierdzenia”), a nie tylko ogólny komunikat.
     let summary = signature::body_summary(&body);
     let state = Arc::clone(&state);
     tauri::async_runtime::spawn_blocking(move || {
@@ -696,7 +696,7 @@ struct HttpResult {
     body: String,
 }
 
-/// Funkcja wysyła żądanie do rdzenia podpisane w Rust, dla pomocnika przy kursorze.
+/// Funkcja wysyła żądanie do rdzenia podpisane w Rust, dla programu przy kursorze.
 #[tauri::command]
 async fn core_request(state: Common<'_>, method: String, target: String, body: Option<String>) -> Result<HttpResult, String> {
     let state = Arc::clone(&state);
@@ -711,7 +711,7 @@ async fn core_request(state: Common<'_>, method: String, target: String, body: O
     .map_err(|e| e.to_string())?
 }
 
-/// Funkcja rozpoznaje mowę przez rdzeń (voice.stt, `POST /api/voice/recognize`): nagranie Opus w Base64 z pomocnika, podpis
+/// Funkcja rozpoznaje mowę przez rdzeń (voice.stt, `POST /api/voice/recognize`): nagranie Opus w Base64 z programu, podpis
 /// urządzenia nad bajtami nagrania (decyzja „Uwierzytelnienie urządzeń”). Kodek wynika z formatu nagrania (WebM/Opus z WebView2), 48 kHz.
 #[tauri::command]
 async fn core_voice_recognize(state: Common<'_>, mime: String, audio: String) -> Result<HttpResult, String> {
@@ -735,7 +735,7 @@ async fn core_voice_recognize(state: Common<'_>, mime: String, audio: String) ->
     .map_err(|e| e.to_string())?
 }
 
-/// Podpis odpowiedzi na wyzwanie WebSocket (`auth.challenge`) dla pomocnika; zwraca deviceId i podpis.
+/// Podpis odpowiedzi na wyzwanie WebSocket (`auth.challenge`) dla programu; zwraca deviceId i podpis.
 #[tauri::command]
 fn core_sign_challenge(state: Common<'_>, nonce: String) -> Result<(String, String), String> {
     let id = state.store.device_id().ok_or("Urządzenie nie jest sparowane")?;
@@ -773,7 +773,7 @@ fn open_helper(app: AppHandle) {
     std::thread::spawn(move || show_helper(&app));
 }
 
-/// Funkcja otwiera pomocnika od razu w trybie rozmowy głosowej (przycisk „Mów” przybornika).
+/// Funkcja otwiera program od razu w trybie rozmowy głosowej (przycisk „Mów” przybornika).
 #[tauri::command]
 fn open_helper_voice(app: AppHandle) {
     std::thread::spawn(move || show_helper_from(&app, true));
@@ -856,8 +856,8 @@ fn notify(app: AppHandle, title: String, content: String) -> Result<(), String> 
     Ok(())
 }
 
-/// Funkcja jest wykonawcą narzędzia urządzenia target=windows (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Model ma narzędzia i sam je wywołuje” i „Wykonanie narzędzi”). Funkcja jest wołana przez ws.ts dla koperty `device.action`
-/// na uwierzytelnionym (sparowanym) gnieździe — czyli w turze właściciela. Dodatkowa zapora (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”): bez
+/// Funkcja jest wykonawcą narzędzia urządzenia target=windows (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkty „Model ma narzędzia i sam je wywołuje” i „Wykonanie narzędzi”). Funkcja jest wołana przez ws.ts dla koperty `device.action`
+/// na uwierzytelnionym (sparowanym) gnieździe — czyli w turze Danaco Official. Dodatkowa zapora (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Jedyne zabezpieczenie, które zostaje”): bez
 /// sparowania (brak deviceId) nie wykonujemy niczego. Zwraca `result` z rejestru; błąd trafia do `error` wyniku.
 #[tauri::command]
 async fn device_execute(app: AppHandle, state: Common<'_>, tool: String, args: serde_json::Value) -> Result<serde_json::Value, String> {

@@ -20,7 +20,7 @@ Odcisk deklaracji zapisany w środowisku decyduje, czy zostanie odtworzone; śro
 inny interpreter (wybór operatora). Ścieżki pakietów ustawia `pyproject.toml` (`pythonpath`) i drabina, więc ręczny `PYTHONPATH` nie jest potrzebny.
 Każdy test ma limit czasu `timeout = 60` s (pytest-timeout, metoda `signal`).
 
-Poziom `full` wykonuje pełny zestaw w jednym przebiegu: testy jednostkowe, integracyjne z atrapami, testy rdzenia na tymczasowym klastrze PostgreSQL
+Poziom `full` wykonuje pełny zestaw w jednym przebiegu: testy jednostkowe, integracyjne z mockami, testy rdzenia na tymczasowym klastrze PostgreSQL
 (brak `initdb` to błąd, nie pominięcie), `vitest` i `cargo test` klienta Windows. Pominięty zostaje tylko `gradle test` bez Android SDK.
 
 ## Testy integracyjne (`tests/integration`)
@@ -29,7 +29,7 @@ Poziom `full` wykonuje pełny zestaw w jednym przebiegu: testy jednostkowe, inte
 |---|---|
 | `core/` | testy rdzenia na tymczasowym klastrze PostgreSQL 18 + pgvector; uruchomienie: `tests/run-integration.sh core` (w drabinie `full` bez ręcznych ustawień). Strumienie SSE czyta `Environment.live_client`: prawdziwy serwer uvicorn w pętli aplikacji, bo `TestClient` Starlette zwraca odpowiedź dopiero po jej zakończeniu |
 | `contract/` | zgodność koperty i tras rdzenia z `contracts/schemas/contract.json` (bez bazy) |
-| `mocks/` | atrapy usług zewnętrznych używane przez testy rdzenia i bezpieczeństwa |
+| `mocks/` | mocki usług zewnętrznych używane przez testy rdzenia i bezpieczeństwa |
 
 ## Testy end-to-end (`tests/e2e`)
 
@@ -37,9 +37,9 @@ Rdzeń z emulatorem Androida, rdzeń z maszyną `windows` oraz rozszerzenie w Pl
 
 | Plik | Zawartość |
 |---|---|
-| `scenarios/test_acceptance_scenarios.py` | scenariusze odbioru: część rdzeniowa działa zawsze (rejestracja, strumień odpowiedzi, agent w tle, wstrzyknięcia w treści, drugie urządzenie, odwołanie urządzenia, odporność na SMS i kolejka offline), części urządzeniowe są szkieletami z atrapą platformy |
-| `platforms.py` | atrapy platform Android, Windows i rozszerzenie; `require()` pomija test z opisem tego, co go włączy; przy jawnie włączonej platformie (`DANACO_TOO_E2E_<P>=1`) bez zarejestrowanego adaptera test kończy się porażką |
-| `conftest.py` | ścieżki do pomocnika integracyjnego rdzenia (klaster próbny, klient podpisujący) |
+| `scenarios/test_acceptance_scenarios.py` | scenariusze odbioru: część rdzeniowa działa zawsze (rejestracja, strumień odpowiedzi, agent w tle, wstrzyknięcia w treści, drugie urządzenie, odwołanie urządzenia, odporność na SMS i kolejka offline), części urządzeniowe są szkieletami z mockiem platformy |
+| `platforms.py` | mocki platform Android, Windows i rozszerzenie; `require()` pomija test z opisem tego, co go włączy; przy jawnie włączonej platformie (`DANACO_TOO_E2E_<P>=1`) bez zarejestrowanego adaptera test kończy się porażką |
+| `conftest.py` | ścieżki do programu integracyjnego rdzenia (klaster próbny, klient podpisujący) |
 
 Uruchomienie na serwerze: `tools/test-cluster.sh python -m pytest -q tests/e2e`. Część urządzeniową włączają zmienne `DANACO_TOO_E2E_ANDROID=1`, `DANACO_TOO_E2E_WINDOWS=1`, `DANACO_TOO_E2E_EXTENSION=1` oraz rejestracja adaptera przez klienta. Kryteria zaliczenia scenariuszy są w docstringach testów.
 

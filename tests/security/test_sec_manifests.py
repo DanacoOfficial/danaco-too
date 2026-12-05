@@ -51,12 +51,12 @@ class TestAndroidPermissions(unittest.TestCase):
                  "WAKE_LOCK", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "BIND_NOTIFICATION_LISTENER_SERVICE",
                  "BIND_ACCESSIBILITY_SERVICE", "VIBRATE", "READ_CONTACTS", "MODIFY_AUDIO_SETTINGS", "BLUETOOTH_CONNECT",
                  "ACCESS_NOTIFICATION_POLICY", "USE_FULL_SCREEN_INTENT", "SCHEDULE_EXACT_ALARM", "USE_EXACT_ALARM",
-                 # Decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Głos jest trybem głównym”: panel asystenta włącza ekran przy przytrzymaniu przycisku —
+                 # Decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Głos jest trybem głównym”: panel asystenta włącza ekran przy przytrzymaniu przycisku —
                  # wymaga TURN_SCREEN_ON. CoreConnectionService ma typ remoteMessaging (SMS/połączenia do rdzenia w tle),
                  # co na API 34+ wymaga FOREGROUND_SERVICE_REMOTE_MESSAGING. Oba uprawnienia są ograniczone do tych zastosowań.
                  "TURN_SCREEN_ON", "FOREGROUND_SERVICE_REMOTE_MESSAGING",
-                 # ADR-15 (decyzja właściciela — pełna autonomia na jego polecenie): model dzwoni wprost (CALL_PHONE)
-                 # oraz odbiera i odrzuca połączenia (ANSWER_PHONE_CALLS), wyłącznie na polecenie właściciela.
+                 # ADR-15 (decyzja Danaco Official — pełna autonomia na jego polecenie): model dzwoni wprost (CALL_PHONE)
+                 # oraz odbiera i odrzuca połączenia (ANSWER_PHONE_CALLS), wyłącznie na polecenie Danaco Official.
                  "CALL_PHONE", "ANSWER_PHONE_CALLS"}  # fmt: skip
     FORBIDDEN: ClassVar[set[str]] = {"ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "CAMERA", "READ_EXTERNAL_STORAGE",
                 "WRITE_EXTERNAL_STORAGE", "MANAGE_EXTERNAL_STORAGE", "REQUEST_INSTALL_PACKAGES", "QUERY_ALL_PACKAGES", "READ_MEDIA_IMAGES",
@@ -142,7 +142,7 @@ def _directives(csp: str) -> dict[str, list[str]]:
 class TestExtensionCsp(unittest.TestCase):
     """Testy sprawdzają CSP i uprawnienia rozszerzenia (decyzja „Rozszerzenie przeglądarki (Manifest V3)”): manifesty Chromium i Firefox z apps/extension.
 
-    Bez `node` testy pomijają się; przy `DANACO_TOO_LADDER_RELEASE=1` (bramka wydania) brak `node` jest błędem.
+    Bez `node` testy pomijają się; przy `DANACO_TOO_LADDER_RELEASE=1` (kontrola wydania) brak `node` jest błędem.
     """
 
     manifests: ClassVar[dict[str, dict]] = {}
@@ -181,8 +181,8 @@ class TestExtensionCsp(unittest.TestCase):
                 self.assertNotRegex(connections, r"(?<![a-z])(http|ws):", "connect-src dopuszcza ruch jawny")
 
     def test_host_permissions(self) -> None:
-        # Decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Poziom urządzeń”: rozszerzenie ma poziom full i maksymalne uprawnienia — <all_urls>, stały skrypt treści
-        # i `tabs` są świadomie dopuszczone (model wykonuje polecenia właściciela na dowolnej stronie).
+        # Decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Poziom urządzeń”: rozszerzenie ma poziom full i maksymalne uprawnienia — <all_urls>, stały skrypt treści
+        # i `tabs` są świadomie dopuszczone (model wykonuje polecenia Danaco Official na dowolnej stronie).
         # Nadal zakazane pozostają uprawnienia spoza tej potrzeby oraz przyjmowanie wiadomości ze stron.
         for name, manifest in self.manifests.items():
             with self.subTest(manifest=name):
@@ -221,7 +221,7 @@ class TestCspTauri(unittest.TestCase):
             text = json.dumps(data)
             for forbidden in ("shell:allow-execute", "shell:allow-spawn", "fs:allow-write", "fs:scope"):
                 self.assertNotIn(forbidden, text, f"{file.name}: szerokie uprawnienie {forbidden}")
-            # Http:default jest dopuszczone wyłącznie z zawężeniem `allow` do adresu rdzenia (decyzja „Windows: Tauri 2, aktualizacje, pomocnik przy kursorze”: HTTP rdzenia
+            # Http:default jest dopuszczone wyłącznie z zawężeniem `allow` do adresu rdzenia (decyzja „Windows: Tauri 2, aktualizacje, program przy kursorze”: HTTP rdzenia
             # wykonuje Rust, nie webview). Bez listy `allow` oznacza dostęp do dowolnego hosta i jest zakazane.
             for permission in data.get("permissions", []):
                 if isinstance(permission, dict) and permission.get("identifier") == "http:default":

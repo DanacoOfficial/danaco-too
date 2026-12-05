@@ -12,7 +12,7 @@
 
 Każdy scenariusz ma dwie części:
 - `test_core_*`  — to, co rdzeń gwarantuje niezależnie od klienta; działa zawsze (rdzeń w procesie, mock-model, mock-agenci, klaster próbny);
-- `test_device_*` — szkielet z atrapą platformy (tests/e2e/platforms.py): pomijany z opisem, dopóki klient nie jest dostępny.
+- `test_device_*` — szkielet z mockiem platformy (tests/e2e/platforms.py): pomijany z opisem, dopóki klient nie jest dostępny.
 Kryteria zaliczenia są w docstringach.
 """
 
@@ -140,7 +140,7 @@ class TestCoreScenarios(unittest.TestCase):
 
 
 class TestDeviceScenarios(unittest.TestCase):
-    """Szkielety części urządzeniowych scenariuszy odbioru: atrapa platformy pomija test, dopóki klient nie jest dostępny."""
+    """Szkielety części urządzeniowych scenariuszy odbioru: mock platformy pomija test, dopóki klient nie jest dostępny."""
 
     def test_device_registration_code_key_in_keystore_fingerprint(self) -> None:
         """Scenariusz rejestracji na Androidzie obejmuje kod jednorazowy, klucz w Keystore i odcisk palca oraz powtórzenie użytym kodem. Zapisujemy zrzut panelu i zrzut odmowy."""
@@ -171,11 +171,11 @@ class TestDeviceScenarios(unittest.TestCase):
         ANDROID.require("S07", "orkiestracja agentów, BiometricPrompt")
 
     def test_device_toolbox_macro_summarize_selected_text(self) -> None:
-        """Scenariusz przybornika: przeciągnięcie z krawędzi uruchamia makro „podsumuj” w przeglądarce, a podsumowanie pojawia się w nakładce w najwyżej 5 s."""
+        """Scenariusz przybornika: przeciągnięcie z krawędzi uruchamia makro „podsumuj” w przeglądarce, a podsumowanie pojawia się w overlayu w najwyżej 5 s."""
         ANDROID.require("S08", "przybornik krawędzi i nakładka")
 
     def test_device_helper_at_cursor(self) -> None:
-        """Scenariusz pomocnika przy kursorze: zaznaczamy akapit, używamy skrótu globalnego i „przetłumacz”; okienko pojawia się przy kursorze, a wynik jest poprawny w najwyżej 5 s."""
+        """Scenariusz program przy kursorze: zaznaczamy akapit, używamy skrótu globalnego i „przetłumacz”; okienko pojawia się przy kursorze, a wynik jest poprawny w najwyżej 5 s."""
         WINDOWS.require("S09", "pomocnik przy kursorze")
 
     def test_device_toolbox_tray_autostart(self) -> None:

@@ -36,7 +36,7 @@ test('parser SSE łączy wiele wierszy data i zwraca kilka zdarzeń naraz', () =
   assert.equal(z[0]!.eventValue, 'message');
 });
 
-// Poniższe testy sprawdzają ustalenie „Brak watchdogu i limitu gotowości połączenia”: limit na nagłówki i watchdog ciszy strumienia SSE (fałszywe zegary).
+// Poniższe testy sprawdzają ustalenie „Brak monitora i limitu gotowości połączenia”: limit na nagłówki i monitor ciszy strumienia SSE (fałszywe zegary).
 
 function expectedOffline(e: unknown): boolean {
   return e instanceof CoreError && e.offline;

@@ -8,16 +8,16 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Poczta: synchronizacja skrzynek JMAP, klasyfikacja i szkice odpowiedzi z kolejką zatwierdzeń właściciela.
+"""Poczta: synchronizacja skrzynek JMAP, klasyfikacja i szkice odpowiedzi z kolejką zatwierdzeń Danaco Official.
 
-Decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”: model wykonuje wyłącznie polecenia właściciela i nie podejmuje żadnych działań samodzielnie; bez polecenia
-model nie wykonuje akcji. Przychodząca poczta bez polecenia właściciela jest tylko klasyfikowana i zgłaszana
+Decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”: model wykonuje wyłącznie polecenia Danaco Official i nie podejmuje żadnych działań samodzielnie; bez polecenia
+model nie wykonuje akcji. Przychodząca poczta bez polecenia Danaco Official jest tylko klasyfikowana i zgłaszana
 powiadomieniem („masz maila od X”) — żadnego szkicu wysyłanego samoczynnie, żadnej akcji.
 
 Nie ma mechanizmu automatycznej wysyłki po opóźnieniu ani „autonomii”, w której asystent sam odpisuje. Szkic powstaje
-tylko na polecenie właściciela (`mail.draft` z urządzenia albo narzędzie modelu w turze właściciela), a wysyłka wymaga
-zatwierdzenia właściciela (`queue.approve`): bez zatwierdzenia nic nie wychodzi. Wysyłka na polecenie właściciela odbywa
-się też bezpośrednio narzędziem `mail.send` w turze właściciela.
+tylko na polecenie Danaco Official (`mail.draft` z urządzenia albo narzędzie modelu w turze Danaco Official), a wysyłka wymaga
+zatwierdzenia Danaco Official (`queue.approve`): bez zatwierdzenia nic nie wychodzi. Wysyłka na polecenie Danaco Official odbywa
+się też bezpośrednio narzędziem `mail.send` w turze Danaco Official.
 """
 
 from __future__ import annotations
@@ -121,7 +121,7 @@ class MailService:
         self.model_drafts = model_drafts
 
     async def _client(self, name: str) -> JmapClient:
-        """Klient JMAP skrzynki; fabryka może być synchroniczna (testy) albo asynchroniczna (hasło z sejfu „Dostępy”)."""
+        """Klient JMAP skrzynki; fabryka może być synchroniczna (testy) albo asynchroniczna (hasło z magazynu poświadczeń „Dostępy”)."""
         client = self.jmap_factory(name)
         return await client if inspect.isawaitable(client) else client
 
@@ -192,8 +192,8 @@ class MailService:
     # Ta sekcja dotyczy tematu: autonomia i szkice.
 
     async def prepare_draft(self, message_id: int, instruction: str = "", actor: str = "system") -> dict[str, Any]:
-        """Przygotowuje szkic odpowiedzi NA POLECENIE właściciela. Szkic zawsze czeka na zatwierdzenie właściciela
-        (`pending_approval`); nie ma automatycznej wysyłki ani opóźnienia — bez zatwierdzenia nic nie wychodzi (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”)."""
+        """Przygotowuje szkic odpowiedzi NA POLECENIE Danaco Official. Szkic zawsze czeka na zatwierdzenie Danaco Official
+        (`pending_approval`); nie ma automatycznej wysyłki ani opóźnienia — bez zatwierdzenia nic nie wychodzi (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”)."""
         message = await self.pool.fetchrow("SELECT * FROM mail_messages WHERE id = $1", message_id)
         if message is None:
             raise ApiError("E_NOT_FOUND")
@@ -262,10 +262,10 @@ class MailService:
         return f"<{uuid.uuid4()}@{domain}>"
 
     async def send_job(self, task: asyncpg.Record) -> None:
-        """Funkcja obsługuje zadanie `mail.send`: wysyła WYŁĄCZNIE po zatwierdzeniu właściciela, potem JMAP.
+        """Funkcja obsługuje zadanie `mail.send`: wysyła WYŁĄCZNIE po zatwierdzeniu Danaco Official, potem JMAP.
 
-        Model i rdzeń nie wysyłają poczty samodzielnie (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): zadanie bez `decided_by` (brak zatwierdzenia
-        właściciela) blokuje szkic zamiast wysyłać. Wysyłka jest odporna na ponowienie: przed wysłaniem szkic
+        Model i rdzeń nie wysyłają poczty samodzielnie (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”): zadanie bez `decided_by` (brak zatwierdzenia
+        Danaco Official) blokuje szkic zamiast wysyłać. Wysyłka jest odporna na ponowienie: przed wysłaniem szkic
         dostaje (atomowo) `sending_started_at` i własny Message-ID. Jeśli zadanie wraca po błędzie, a szkic ma już
         `sending_started_at`, sprawdzamy w JMAP, czy wiadomość o tym Message-ID została wysłana, i wtedy tylko
         oznaczamy szkic jako `sent`. Błąd w ostatniej próbie oznacza szkic jako `failed`.
@@ -277,7 +277,7 @@ class MailService:
                 return
             approved = task["decided_by"] is not None
             if not approved:
-                # Bez zatwierdzenia właściciela nic nie wychodzi — żadnej samoczynnej wysyłki (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”).
+                # Bez zatwierdzenia Danaco Official nic nie wychodzi — żadnej samoczynnej wysyłki (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”).
                 await connection.execute("UPDATE mail_drafts SET state = 'blocked' WHERE id = $1", identifier)
                 await self.audit.record("system:worker", "mail.send", "change", "blocked:policy", params={"draftId": identifier})
                 return

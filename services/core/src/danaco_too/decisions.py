@@ -8,11 +8,11 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Integracja decyzji: odczyt eksportu work-decisions/*.json i lustro w bazie.
+"""Integracja decyzji: odczyt eksportu work-decisions/*.json i mirror w bazie.
 
 Wersja 1 kontraktu: rdzeń tylko czyta, powiadamia i pokazuje; rozstrzygnięcie wpisuje Danaco Official w oknie sesji
 (nadzor-akceptuj / nadzor-odrzuc). Katalog replies/ (wersja 2) nie jest używany ani tworzony. Plik eksportu jest
-źródłem prawdy — lustro w tabeli decisions służy do listy, powiadomień i historii.
+źródłem prawdy — mirror w tabeli decisions służy do listy, powiadomień i historii.
 """
 
 from __future__ import annotations
@@ -160,7 +160,7 @@ def resolution_instruction(w: asyncpg.Record | dict[str, Any]) -> str:
 
 
 async def synchronize(pool: asyncpg.Pool, directory: str | Path, hub: EventHub | None = None) -> SyncResult:
-    """Wczytuje eksporty i uzgadnia lustro w bazie; nowe oczekujące decyzje trafiają na kanał zdarzeń."""
+    """Wczytuje eksporty i uzgadnia mirror w bazie; nowe oczekujące decyzje trafiają na kanał zdarzeń."""
     exports, rejected = load_exports(directory)
     result = SyncResult(files=len(exports), invalid=rejected)
     notifications: list[dict[str, Any]] = []

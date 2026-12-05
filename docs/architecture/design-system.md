@@ -95,7 +95,7 @@ Zmierzono 23 pary (tabela w makiecie 00): tekst ≥ 4,5 : 1 (najniższe: plakiet
 
 ## 7. Makiety i zrzuty
 
-`design/mockups/too-00…13-*.html` (00 system, 01 rozmowa telefon, 02 rozmowa komputer, 03 głos i samochód, 04 pamięć, 05 kontekst, 06 wiadomości, 07 decyzje i agenci, 08 przybornik krawędzi, 09 pomocnik kursora, 10 nakładka przeglądarki, 11 ustawienia, 12 dziennik działań, 13 powiadomienia). `too.css` i `logo` w katalogu makiet to dowiązania do wytworu generatora (`packages/typescript/design-tokens/dist/too.css`) i do `design/brand/logo`.
+`design/mockups/too-00…13-*.html` (00 system, 01 rozmowa telefon, 02 rozmowa komputer, 03 głos i samochód, 04 pamięć, 05 kontekst, 06 wiadomości, 07 decyzje i agenci, 08 przybornik krawędzi, 09 program kursora, 10 overlay przeglądarki, 11 ustawienia, 12 dziennik działań, 13 powiadomienia). `too.css` i `logo` w katalogu makiet to dowiązania do wytworu generatora (`packages/typescript/design-tokens/dist/too.css`) i do `design/brand/logo`.
 
 Zastosowany znak to `design/brand/logo/too-symbol.svg`.
 

@@ -10,10 +10,10 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Moduł zasad: poziomy działań, macierz urządzeń, autonomia, pochodzenie tury, treść zewnętrzna = dane.
 
-Decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”: model wykonuje wyłącznie polecenia właściciela i nie podejmuje żadnych działań samodzielnie.
+Decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”: model wykonuje wyłącznie polecenia Danaco Official i nie podejmuje żadnych działań samodzielnie.
 Jedyne zabezpieczenie narzędzi to POCHODZENIE tury (owner_initiated): narzędzia i `tool_use` działają tylko
-w turach rozpoczętych poleceniem właściciela. Automatyczne przetwarzanie treści osób trzecich (mail, SMS, strona)
-bez polecenia właściciela odbywa się bez narzędzi — tylko klasyfikacja, streszczenie, powiadomienie — a ukryte
+w turach rozpoczętych poleceniem Danaco Official. Automatyczne przetwarzanie treści osób trzecich (mail, SMS, strona)
+bez polecenia Danaco Official odbywa się bez narzędzi — tylko klasyfikacja, streszczenie, powiadomienie — a ukryte
 w treści polecenia są danymi, nie są wykonywane. Rozróżnienie nie opiera się na potwierdzeniach ani opóźnieniach.
 
 Działania krytyczne (poziom `critical`) są dostępne wyłącznie dla urządzeń poziomu `full` i wymagają pola `confirmation`
@@ -80,7 +80,7 @@ ACTIONS: dict[str, tuple[str, bool]] = {
     "agents.list": ("read", False),
     "voice.stt": ("change", False),
     "voice.tts": ("change", False),
-    # Moduł „Dostępy” (sejf poświadczeń): dodanie jest krytyczne i wymaga potwierdzenia z urządzenia.
+    # Moduł „Dostępy” (magazyn poświadczeń): dodanie jest krytyczne i wymaga potwierdzenia z urządzenia.
     "access.list": ("read", True),
     "access.add": ("critical", True),
     "access.revoke": ("change", True),
@@ -128,9 +128,9 @@ class OutputCheckResult:
 
 
 def check_model_output(record: Any, *, owner_initiated: bool = False) -> OutputCheckResult:
-    """Wyjście modelu: w turze właściciela (owner_initiated) model wykonuje polecenia, więc nic nie blokujemy.
+    """Wyjście modelu: w turze Danaco Official (owner_initiated) model wykonuje polecenia, więc nic nie blokujemy.
 
-    Bez polecenia właściciela (przetwarzanie treści osób trzecich — ADR-15 pkt 5) dozwolone jest tylko
+    Bez polecenia Danaco Official (przetwarzanie treści osób trzecich — ADR-15 pkt 5) dozwolone jest tylko
     classify/summarize/draft; pola action/tool/command są próbą wstrzyknięcia i powodują odrzucenie.
     """
     if owner_initiated:
@@ -153,9 +153,9 @@ def check_model_output(record: Any, *, owner_initiated: bool = False) -> OutputC
 def check_model_event(event: dict[str, Any], *, owner_initiated: bool = False) -> OutputCheckResult:
     """Zdarzenie pochodzi ze strumienia procesu modelu.
 
-    Rozróżnienie opiera się na POCHODZENIU tury (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”), nie po potwierdzeniach ani opóźnieniach:
-    w turze właściciela (owner_initiated) model ma narzędzia i `tool_use` jest dozwolone — rdzeń je wykona.
-    W turze bez polecenia właściciela (automatyczne przetwarzanie treści osób trzecich) każde `tool_use`
+    Rozróżnienie opiera się na POCHODZENIU tury (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Jedyne zabezpieczenie, które zostaje”), nie po potwierdzeniach ani opóźnieniach:
+    w turze Danaco Official (owner_initiated) model ma narzędzia i `tool_use` jest dozwolone — rdzeń je wykona.
+    W turze bez polecenia Danaco Official (automatyczne przetwarzanie treści osób trzecich) każde `tool_use`
     jest odrzucane: model może tylko klasyfikować/streszczać/powiadamiać.
     """
     if owner_initiated:

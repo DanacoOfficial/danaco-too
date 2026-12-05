@@ -8,7 +8,7 @@
 // Author:           Danaco Official
 // Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
-// Pomocniki szablonów: ucieczka znaków, ikony (zestaw too-icons.svg), plakietki i formatowanie czasu.
+// Programy szablonów: ucieczka znaków, ikony (zestaw too-icons.svg), plakietki i formatowanie czasu.
 import { TEXT } from '../text/pl.ts';
 
 const CHARS: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };

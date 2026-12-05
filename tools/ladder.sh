@@ -234,7 +234,7 @@ if [ "$MODE" = full ] || [ "$MODE" = release ]; then
   else
     missing_tool "cargo albo biblioteki systemowe Tauri (webkit2gtk-4.1) niedostępne — cargo test (apps/windows/src-tauri)"
   fi
-  # Moduły Kotlin zależą od wtyczki Android Library, więc gradle wymaga Android SDK
+  # Moduły Kotlin zależą od pluginy Android Library, więc gradle wymaga Android SDK
   # Na full i release brak gradle albo Android SDK to błąd z instrukcją (nie pominięcie): testy Kotlin nie mogą znikać po cichu.
   command -v gradle > /dev/null 2>&1 || error "brak gradle w PATH: gradle test (packages/kotlin) wymaga gradle z JDK 21 (na danaco-nexus: /danaco-nexus/danaco-programs/bin/gradle)"
   if [ -z "$DANACO_TOO_ANDROID_SDK" ] || [ ! -d "$DANACO_TOO_ANDROID_SDK/platforms" ]; then
@@ -316,7 +316,7 @@ if [ "$MODE" = release ]; then
     skipped "maszyna windows — DANACO_TOO_LADDER_WINDOWS=1 (budowa, WebDriver, start, aktualizacja)"
   fi
   if [ "$DANACO_TOO_LADDER_EXTENSION" = 1 ]; then
-    # Zestaw Playwright rozszerzenia (apps/extension/tests/e2e) na atrapie rdzenia; wynik junit — każde pominięcie to błąd (ustalenie „E2E platform przechodzą pozornie (brak adaptera)”),
+    # Zestaw Playwright rozszerzenia (apps/extension/tests/e2e) na mocku rdzenia; wynik junit — każde pominięcie to błąd (ustalenie „E2E platform przechodzą pozornie (brak adaptera)”),
     # bo pominięty test rozszerzenia oznacza, że przepływ nie został sprawdzony.
     command -v pnpm > /dev/null 2>&1 || error "release z DANACO_TOO_LADDER_EXTENSION=1 wymaga pnpm"
     JUNIT_EXTENSION="$RELEASE_RESULT/$SHA-extension.xml"
@@ -337,7 +337,7 @@ END
     [ "$SKIPPED" = 0 ] || error "zestaw rozszerzenia: pominięte testy ($SKIPPED) w $JUNIT_EXTENSION"
     ok "rozszerzenie: przepływy E2E (Playwright, 0 pominiętych)"
   else
-    skipped "rozszerzenie — DANACO_TOO_LADDER_EXTENSION=1 (Playwright, nakładka, CSP)"
+    skipped "rozszerzenie — DANACO_TOO_LADDER_EXTENSION=1 (Playwright, overlay, CSP)"
   fi
 
   show "12. dostępność, regresja wizualna, aktualizacje"

@@ -14,7 +14,7 @@ Dokument uruchomieniowy modelu, głosu, pamięci i agentów (`services/core`). P
 
 ## 1. Droga do modelu (decyzja „Ścieżka dostępu do modelu”, wariant B)
 
-Rdzeń nie woła API modelu. Dla miejsca `danaco-too/voice` (`model_place`) uruchamia proces Code CLI **bez narzędzi** i czyta jego strumień JSON (`CodeCliModelGate`). Połączenie z dostawcą modelu zapewnia brama API `danaco-api-gateway` (127.0.0.1:18480, jednostka `danaco-api-gateway.service`, konfiguracja w `/danaco-nexus/danaco-services/danaco-api-gateway/`): silnik sesji dostaje `ANTHROPIC_BASE_URL=http://127.0.0.1:18480` i atrapę tokenu, brama wybiera konto modelu (`danaco-model-accounts pick`, rotacja po 401/403/429). Rdzeń nie widzi ani tokenu, ani adresu dostawcy.
+Rdzeń nie woła API modelu. Dla miejsca `danaco-too/voice` (`model_place`) uruchamia proces Code CLI **bez narzędzi** i czyta jego strumień JSON (`CodeCliModelGate`). Połączenie z dostawcą modelu zapewnia brama API `danaco-api-gateway` (127.0.0.1:18480, jednostka `danaco-api-gateway.service`, konfiguracja w `/danaco-nexus/danaco-services/danaco-api-gateway/`): Code CLI sesji dostaje `ANTHROPIC_BASE_URL=http://127.0.0.1:18480` i mock tokenu, brama wybiera konto modelu (`danaco-model-accounts pick`, rotacja po 401/403/429). Rdzeń nie widzi ani tokenu, ani adresu dostawcy.
 
 Wzorzec wywołania (jak e-kancelaria, Lynx, eadmin-core): `danaco-code-cli command danaco-too/voice` zwraca JSON (`program`, `arguments`, `variables`, `unit`); rdzeń dopisuje flagi strumienia (`--print --output-format stream-json --include-partial-messages --verbose`, `--resume <session>`) i uruchamia proces kontem rdzenia (grupa `danaco-code-cli`). Zmienne w środowisku procesu ograniczone do `PATH HOME USER LANG LC_ALL` plus zmienne miejsca; wartości zaczynające się od `<` są pomijane.
 
@@ -44,7 +44,7 @@ DANACO_TOO_EMBEDDING_MODEL=bge-m3
 DANACO_TOO_VECTOR_DIM=1024
 ```
 
-Usługa osadzeń działa na danaco-nexus jako `danaco-too-embedding.service` (kopia programu: `tools/embedding-server.py`), nasłuch tylko w sieci prywatnej (10.10.0.2:18490). Tryb próbny bez modelu: `--mock` (wektory haszujące) albo `DANACO_TOO_EMBEDDER=hash`. Testy używają atrapy osadzeń.
+Usługa osadzeń działa na danaco-nexus jako `danaco-too-embedding.service` (kopia programu: `tools/embedding-server.py`), nasłuch tylko w sieci prywatnej (10.10.0.2:18490). Tryb próbny bez modelu: `--mock` (wektory haszujące) albo `DANACO_TOO_EMBEDDER=hash`. Testy używają mocki osadzeń.
 
 Wpisy mają `embedding_model`; wyszukiwanie porównuje tylko wektory tego samego modelu (zmiana modelu = ponowne osadzenie).
 
@@ -56,7 +56,7 @@ Zadanie `memory.review` (worker produkcyjny `danaco_too_worker`; `python -m dana
 
 Rozpoznawanie (`POST /api/voice/recognize?codec=OGG_OPUS|WEBM_OPUS|LINEAR16&frequency=…`, ciało = strumień audio, pl-PL) i synteza (`POST /api/voice/synthesize`, następnie `audio` Ogg/Opus w base64) przez REST Google z kluczem API. REST `speech:recognize` jest synchroniczny: PCM dzielone na okna 55 s, kodeki Opus muszą mieścić się w jednym żądaniu (do ok. 1 min, 10 MB). Synteza: do 4800 bajtów tekstu.
 
-Klucz (decyzja „istniejący klucz Google”): istniejący klucz Google (`api/google-api.key`) administrator zapisuje jako `/etc/danaco/secrets/danaco-too/google-speech.json` (`{"apiKey": "…"}`, 0600, właściciel konto rdzenia; wartość nie jest nigdzie wypisywana). Włączenie: `DANACO_TOO_SPEECH_MODE=google` (domyślnie `off`, następnie `E_VOICE_UNAVAILABLE`). Klucz idzie w nagłówku `X-Goog-Api-Key`, komunikaty błędów zawierają wyłącznie kod odpowiedzi; audyt zapisuje kodek, rozmiar i liczbę znaków, nigdy treść. Wymaga włączonych w projekcie Google API Cloud Speech-to-Text i Cloud Text-to-Speech oraz braku ograniczenia klucza uniemożliwiającego ruch z serwera (testy: atrapa HTTP i `FakeSpeech`).
+Klucz (decyzja „istniejący klucz Google”): istniejący klucz Google (`api/google-api.key`) administrator zapisuje jako `/etc/danaco/secrets/danaco-too/google-speech.json` (`{"apiKey": "…"}`, 0600, Danaco Official konto rdzenia; wartość nie jest nigdzie wypisywana). Włączenie: `DANACO_TOO_SPEECH_MODE=google` (domyślnie `off`, następnie `E_VOICE_UNAVAILABLE`). Klucz idzie w nagłówku `X-Goog-Api-Key`, komunikaty błędów zawierają wyłącznie kod odpowiedzi; audyt zapisuje kodek, rozmiar i liczbę znaków, nigdy treść. Wymaga włączonych w projekcie Google API Cloud Speech-to-Text i Cloud Text-to-Speech oraz braku ograniczenia klucza uniemożliwiającego ruch z serwera (testy: mock HTTP i `FakeSpeech`).
 
 ## 4. Orkiestracja agentów i decyzje
 

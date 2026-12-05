@@ -10,7 +10,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Adapter JMAP (RFC 8620/8621) do Stalwart: lista, odczyt, wątki, wysyłka.
 
-Jedno połączenie = jedna skrzynka (konto + hasło aplikacji). Transport httpx można podmienić (atrapa serwera
+Jedno połączenie = jedna skrzynka (konto + hasło aplikacji). Transport httpx można podmienić (mock serwera
 w testach: ASGITransport). Hasła nie trafiają do wyjątków ani dzienników.
 """
 

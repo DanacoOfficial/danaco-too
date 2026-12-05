@@ -1,11 +1,11 @@
 // @generated: nie edytuj ręcznie, zmiany wprowadza się w contracts/schemas/contract.json i tools/contracts/generate.mjs.
-// Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash 0beeb7d0c551795b.
+// Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash ee3a4bac030f049c.
 #![allow(dead_code)]
 
 use serde::{Deserialize, Serialize};
 
 pub const CONTRACT_VERSION: &str = "0.5.0";
-pub const CONTRACT_HASH: &str = "0beeb7d0c551795b";
+pub const CONTRACT_HASH: &str = "ee3a4bac030f049c";
 
 /// Stan koperty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -155,7 +155,7 @@ pub enum JobState {
     Rejected,
 }
 
-/// Rodzaj dostępu w sejfie (schemat rozszerzalny).
+/// Rodzaj dostępu w magazynie poświadczeń (schemat rozszerzalny).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CredentialKind {
     /// Hasło aplikacji skrzynki Stalwart (JMAP).
@@ -172,13 +172,13 @@ pub enum CredentialKind {
     SessionPassword,
 }
 
-/// Stan dostępu w sejfie.
+/// Stan dostępu w magazynie poświadczeń.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CredentialState {
     /// Aktywny — asystent może go używać.
     #[serde(rename = "active")]
     Active,
-    /// Odwołany — wartość usunięta z sejfu.
+    /// Odwołany — wartość usunięta z magazynu poświadczeń.
     #[serde(rename = "revoked")]
     Revoked,
 }
@@ -636,7 +636,7 @@ pub struct JobList {
     pub items: Vec<JobInfo>,
 }
 
-/// Decyzja oczekująca lub rozstrzygnięta (lustro eksportu decyzji sesji administracyjnych).
+/// Decyzja oczekująca lub rozstrzygnięta (mirror eksportu decyzji sesji administracyjnych).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DecisionInfo {
     /// Identyfikator w postaci konto-sesja8:id decyzji.
@@ -1457,7 +1457,7 @@ pub struct MemoryDeleteRequest {
     pub confirmation: Option<CredentialConfirmation>,
 }
 
-/// Żądanie dodania dostępu do sejfu. secret zależy od rodzaju: mail_app_password {password, user?}; computer_tunnel {host, user, port?, privateKey albo password}; server_sudo {server, password, sshTarget?}; session_password {password}.
+/// Żądanie dodania dostępu do magazynu poświadczeń. secret zależy od rodzaju: mail_app_password {password, user?}; computer_tunnel {host, user, port?, privateKey albo password}; server_sudo {server, password, sshTarget?}; session_password {password}.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CredentialCreate {
     /// Rodzaj dostępu.
@@ -1474,7 +1474,7 @@ pub struct CredentialCreate {
     pub confirmation: CredentialConfirmation,
 }
 
-/// Opis dostępu w sejfie — bez wartości sekretów.
+/// Opis dostępu w magazynie poświadczeń — bez wartości sekretów.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CredentialInfo {
     /// Identyfikator dostępu (UUID).
@@ -1534,7 +1534,7 @@ pub struct CredentialCheckResult {
     pub checked_at: String,
 }
 
-/// Polecenie wykonania narzędzia na urządzeniu (rdzeń → urządzenie). Rdzeń wysyła je tylko w efekcie polecenia właściciela (tura właściciela); nigdy na skutek przychodzącej treści osób trzecich (ADR-15 pkt 5).
+/// Polecenie wykonania narzędzia na urządzeniu (rdzeń → urządzenie). Rdzeń wysyła je tylko w efekcie polecenia Danaco Official (tura Danaco Official); nigdy na skutek przychodzącej treści osób trzecich (ADR-15 pkt 5).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DeviceAction {
     /// Identyfikator działania; urządzenie odsyła go w device.action.result.

@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Kalendarz: lustro wydarzeń CalDAV w bazie i propozycja terminu."""
+"""Kalendarz: mirror wydarzeń CalDAV w bazie i propozycja terminu."""
 
 from __future__ import annotations
 

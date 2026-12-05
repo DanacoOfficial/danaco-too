@@ -42,7 +42,7 @@ System projektowy Too: tokeny `--too-*` z `packages/typescript/design-tokens/dis
 - Kontekst (`/api/context`, `/api/cost`, `/api/work-orders`): zdanie podsumowania, kafle, najbliższe terminy, agenci.
 - Wiadomości (poczta, `/api/mail*`): poziom autonomii kategorii, wiadomość z poleceniem jako dane, szkic odpowiedzi, zatwierdzenie/cofnięcie w kolejce. SMS nie ma trasy listy w rdzeniu — nie jest pokazywany.
 - Decyzje i agenci, Dziennik (oś czasu / tabela, filtry, cofnięcie, eksport CSV), Ustawienia: Wygląd, Autonomia, **Dostępy**, Urządzenia.
-- Ustawienia > Dostępy (`docs/architecture/access-vault.md`, `/api/credentials*`): lista według rodzaju, formularz według rodzaju (poczta, komputer, serwer sudo, sesja), „Sprawdź”, „Odwołaj”, potwierdzenie krytyczne (`confirmation` podpisane kluczem urządzenia: `DANACO-TOO-CONFIRM-V1`, deviceId, `access.add`, SHA-256 kanonicznego ciała, czas). Sejf obsługują wyłącznie urządzenia poziomu `full`; urządzenie `browser` dostaje objaśnienie zamiast listy. Wartości sekretów nie są pokazywane, a pola formularza są zerowane po zapisie.
+- Ustawienia > Dostępy (`docs/architecture/access-vault.md`, `/api/credentials*`): lista według rodzaju, formularz według rodzaju (poczta, komputer, serwer sudo, sesja), „Sprawdź”, „Odwołaj”, potwierdzenie krytyczne (`confirmation` podpisane kluczem urządzenia: `DANACO-TOO-CONFIRM-V1`, deviceId, `access.add`, SHA-256 kanonicznego ciała, czas). Magazyn poświadczeń obsługują wyłącznie urządzenia poziomu `full`; urządzenie `browser` dostaje objaśnienie zamiast listy. Wartości sekretów nie są pokazywane, a pola formularza są zerowane po zapisie.
 - Aplikacje: lista wersji testowych z `/releases/latest.json`.
 - Układ mobilny (nawigacja dolna, lista/szczegół), motyw, rozmiar tekstu do 200 %, ograniczenie ruchu, klawiatura i fokus.
 
@@ -58,7 +58,7 @@ node tools/build-site.mjs --target dist --main-page-as podglad-witryny/index.htm
 tsc --noEmit -p .                # typy
 node --test tests/*.test.ts      # testy jednostkowe
 node tools/export-texts.ts    # contracts/schemas/text-pl.json z src/text/pl.ts (--check: tylko kontrola)
-node tests/e2e/e2e.cjs 4599 .    # E2E Playwright (atrapa rdzenia: mock-server.mjs + tests/integration/mocks/mock_core.py)
+node tests/e2e/e2e.cjs 4599 .    # E2E Playwright (mock rdzenia: mock-server.mjs + tests/integration/mocks/mock_core.py)
 ```
 
 Wdrożenie: element `web` programu `danaco-release` (przepis `deploy/release.conf`, budowa `deploy/steps/build-web`): `danaco-release build web` (z uprawnieniami operatora), `preview web` (https://test-too.danaco-group.pl), `promote web` (https://too.danaco-group.pl), `rollback web`. Opis: `deploy/README.md`. Makiety systemu projektowego (`/mockups/`) nie należą do tego wydania: mają źródło w `design/mockups` i własny element `design` programu `danaco-release`.
@@ -76,8 +76,8 @@ Witryna produktu składa się z komponentów statycznych bez JavaScriptu i zdarz
 | `app-redirect` | moduł bez widoku montowany na stronie głównej; aplikacja web działa pod `/app/` (trasy w części `#…` adresu), a stare odnośniki `/#conversation`, `/#settings/accesses` przekierowuje do `/app/#…` przez `location.replace`; kotwice sekcji witryny zostają na miejscu; ścieżki inne niż `/` obsługuje Caddy (`too.caddy`) |
 | `page-header` | przyklejony pasek: sygnet i nazwa, nawigacja (Funkcje, Platformy, Bezpieczeństwo, Pytania, Pobierz, Instrukcje), przycisk „Otwórz Danaco Too” (`/app/`); `page-header.js` rozwija menu na ekranach do 960 px (`aria-expanded`, Escape zamyka) i oznacza bieżącą stronę `aria-current` |
 | `hero-section` | plakietka, hasło z gradientem zorzy, opis wartości, przyciski „Pobierz” (`/pobierz/index.html`) i „Otwórz w przeglądarce” (`/app/`), trzy fakty oraz scena: zrzut aplikacji web (Kontekst, `srcset` 720/1360, `fetchpriority="high"`) i zrzut telefonu (Pamięć) |
-| `features-section` | sekcja `#funkcje`: osiem kafli (asystent głosowy, pamięć, kontekst, decyzje do zatwierdzenia, wiadomości, dostępy i sejf, telefon w tle i z bocznego przycisku, komputer: zasobnik, panel z krawędzi, wtyczka przeglądarki); ikony ze wspólnego zestawu `/too-icons.svg` |
-| `platforms-section` | sekcja `#platformy`: karty Android, Windows, wtyczka przeglądarki i aplikacja web; zrzut WebP z `srcset` i `loading="lazy"`, opis wymagań, przycisk pobierania (kotwice kart na `/pobierz/index.html`, gdzie odnośniki do plików uzupełnia manifest wydania) i instrukcja instalacji |
+| `features-section` | sekcja `#funkcje`: osiem kafli (asystent głosowy, pamięć, kontekst, decyzje do zatwierdzenia, wiadomości, dostępy i magazyn poświadczeń, telefon w tle i z bocznego przycisku, komputer: zasobnik, panel z krawędzi, plugin przeglądarki); ikony ze wspólnego zestawu `/too-icons.svg` |
+| `platforms-section` | sekcja `#platformy`: karty Android, Windows, plugin przeglądarki i aplikacja web; zrzut WebP z `srcset` i `loading="lazy"`, opis wymagań, przycisk pobierania (kotwice kart na `/pobierz/index.html`, gdzie odnośniki do plików uzupełnia manifest wydania) i instrukcja instalacji |
 | `security-section` | sekcja `#bezpieczenstwo`: klucze urządzeń, szyfrowanie, audyt i podpisy wydań, z odnośnikiem do instrukcji weryfikacji plików |
 | `faq-section` | sekcja `#pytania`: sześć pytań (pierwsze logowanie, kolejne urządzenie, instalacja, zgoda na działania, zgubiony telefon, weryfikacja plików) na elementach `details` i `summary`; działa bez JavaScriptu i z klawiatury |
 | `legal-document` | treść i skład strony `/polityka-prywatnosci/index.html` (element `main` z artykułem) |

@@ -122,7 +122,7 @@ tools/ladder.sh full                       # wszystko razem
 
 - Sterownik bazy: `asyncpg` zamiast `psycopg 3` z decyzji „Rdzeń: język i stos”. Walidacja żądań: `pydantic` v2 (decyzja „Kontrakt: jedno źródło”); pakiet kontraktu pozostaje stdlib.
 - Wyszukiwanie semantyczne działa z osadzeniami lokalnymi przez interfejs `Embedder`; prawdziwy model (bge-m3) i brama modelu
-  (proces Code CLI przez bramę API `danaco-api-gateway`) są sprawdzane testami z atrapami.
+  (proces Code CLI przez bramę API `danaco-api-gateway`) są sprawdzane testami z mockami.
 - Dziennik audytowy nie ma retencji (nienaruszalny); partycjonowanie i archiwizacja nie są zaimplementowane.
 
 Model (brama), głos, pamięć i osadzenia, agenci w tle, przegląd pamięci: [docs/runbooks/core-model-voice-memory-agents.md](../../docs/runbooks/core-model-voice-memory-agents.md).

@@ -85,7 +85,7 @@ pub fn confirmation_body_hash(body: &Value) -> Result<String, String> {
 /// Klucze pól, których wartości są wrażliwe i nie trafiają do podsumowania pokazywanego w oknie zgody (Windows Hello).
 const SENSITIVE_FIELDS: [&str; 5] = ["secret", "confirmation", "privatekey", "password", "token"];
 
-/// Funkcja zwraca krótkie, czytelne podsumowanie ciała działania do okna zgody — żeby właściciel widział, CO potwierdza (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Potwierdzenia”).
+/// Funkcja zwraca krótkie, czytelne podsumowanie ciała działania do okna zgody — żeby Danaco Official widział, CO potwierdza (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Potwierdzenia”).
 /// Pokazuje tylko płytkie pola skalarne (napis/liczba/bool) spoza listy wrażliwej; zagnieżdżone obiekty i tablice pomija
 /// (ich wartości, na przykład `secret`, nie mogą wyciec na ekran). Każda wartość jest przycięta, a całość ograniczona długością.
 pub fn body_summary(body: &Value) -> String {

@@ -28,10 +28,10 @@ Migracje SQL w `databases/migrations` są jedynym źródłem schematu bazy rdzen
 | `003_conversations_memory` | `conversations`, `messages`, `model_usage`, `memory_items` (pamięć: PostgreSQL 18 + pgvector) |
 | `004_queue` | `jobs` (`SKIP LOCKED`), `outbox` |
 | `005_audit` | `audit_log` (łańcuch skrótów, tylko dopisywanie), `audit_log_verify()` |
-| `006_decisions_autonomy` | `decisions` (lustro eksportu), `autonomy_settings` |
+| `006_decisions_autonomy` | `decisions` (mirror eksportu), `autonomy_settings` |
 | `010_mail` | `mail_messages`, `mail_drafts` (poczta JMAP, szkice z kolejką zatwierdzeń) |
-| `011_calendar_phone` | `calendar_events` (lustro CalDAV), `phone_events` (SMS i nieodebrane połączenia) |
-| `012_access_vault` | `credentials` (sejf dostępów: AES-256-GCM w `encrypted_payload`, klucz poza bazą) |
+| `011_calendar_phone` | `calendar_events` (mirror CalDAV), `phone_events` (SMS i nieodebrane połączenia) |
+| `012_access_vault` | `credentials` (magazyn poświadczeń dostępów: AES-256-GCM w `encrypted_payload`, klucz poza bazą) |
 | `013_queue_mail_reliability` | `mail_drafts.sending_started_at`, `mail_drafts.message_id_header` (wysyłka odporna na ponowienie); uzupełnienie `jobs.finished_at` |
 | `014_no_autonomous_actions` | `autonomy_settings`: poziom i górna granica 0 dla wszystkich kategorii (bez samoczynnych działań modelu) |
 

@@ -140,7 +140,7 @@ export class CoreClient {
     // Korekta zegara z nagłówka Date każdej odpowiedzi (także 401): kolejny podpis dostaje poprawiony znacznik czasu.
     const received = Date.now();
     if (received - sent < MAX_RTT_CORRECTION_MS) {
-      try { setFromHeaderDate(answer.headers?.get('date') ?? null, sent, received); } catch { /* Atrapy w testach nie mają nagłówków. */ }
+      try { setFromHeaderDate(answer.headers?.get('date') ?? null, sent, received); } catch { /* Mocki w testach nie mają nagłówków. */ }
     }
     return answer;
   }
@@ -225,7 +225,7 @@ export class CoreClient {
   audit = (limit = PAGE_SIZE) => this.task<AuditList>('GET', `/api/audit?limit=${limit}`);
   undo = (auditId: number) => this.task<Record<string, unknown>>('POST', `/api/audit/${auditId}/undo`, {});
   devices = () => this.task<DeviceList>('GET', '/api/devices');
-  /** Metoda odsyła wynik narzędzia urządzenia (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”) trasą HTTP, dla klientów na kanale SSE (rozszerzenie). Żądanie jest podpisane jak każde inne. */
+  /** Metoda odsyła wynik narzędzia urządzenia (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”) trasą HTTP, dla klientów na kanale SSE (rozszerzenie). Żądanie jest podpisane jak każde inne. */
   sendActionResult = (result: DeviceActionResult) =>
     this.task<Record<string, never>>('POST', '/api/devices/action-result', result);
 
@@ -252,7 +252,7 @@ export class CoreClient {
   approveTask = (id: number) => this.task<JobInfo>('POST', `/api/queue/${id}/approve`, {});
   rejectTask = (id: number) => this.task<JobInfo>('POST', `/api/queue/${id}/reject`, {});
 
-  // Poniższe metody obsługują dostępy (sejf poświadczeń).
+  // Poniższe metody obsługują dostępy (magazyn poświadczeń).
   accesses = () => this.task<CredentialList>('GET', '/api/credentials');
   addAccess = (task: CredentialCreate) => this.task<CredentialInfo>('POST', '/api/credentials', task);
   revokeAccess = (id: string) => this.task<CredentialInfo>('DELETE', `/api/credentials/${encodeURIComponent(id)}`);

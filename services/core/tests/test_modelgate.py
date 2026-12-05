@@ -138,7 +138,7 @@ class TestOwnerTurn(unittest.IsolatedAsyncioTestCase):
         events = [z async for z in gate_with_tool().run(
             conversation_id="c1", prompt="wyślij", resume_session=None, owner_initiated=True)]  # fmt: skip
         init = next(z for z in events if z.kind == "init")
-        self.assertEqual(init.data["tools"], ["mail.send"])  # Decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”: lista narzędzi w turze właściciela.
+        self.assertEqual(init.data["tools"], ["mail.send"])  # Decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”: lista narzędzi w turze Danaco Official.
         calls = [z for z in events if z.kind == "tool_use"]
         self.assertEqual(len(calls), 1)
         self.assertEqual((calls[0].data["name"], calls[0].data["id"]), ("mail.send", "t1"))

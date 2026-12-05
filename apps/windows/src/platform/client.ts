@@ -9,7 +9,7 @@
 // Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Klient rdzenia aplikacji Windows: ten sam CoreClient co w kliencie webowym, z rejestracją typu „windows”
-// (rdzeń nadaje wtedy poziom „full”: sejf dostępów, autonomia, potwierdzenia krytyczne).
+// (rdzeń nadaje wtedy poziom „full”: magazyn poświadczeń dostępów, autonomia, potwierdzenia krytyczne).
 import type { DeviceRegistered } from '@danaco-too/contract';
 import { CoreError, CoreClient, type Fetcher } from '../../../web/src/core/client.ts';
 import { REGISTRATION_IDENTIFIER, signatureHeaders } from './signature.ts';

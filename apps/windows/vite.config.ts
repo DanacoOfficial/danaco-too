@@ -19,7 +19,7 @@ const webSources = path.resolve(here, '../web/src');
 /**
  * Okno główne to klient webowy apps/web. Dwa jego moduły mają w aplikacji Windows własne odpowiedniki:
  * podpis (klucz w Menedżerze poświadczeń zamiast WebCrypto) i ekran parowania (treść dla komputera).
- * Wtyczka podmienia je wyłącznie dla importów z apps/web/src; pliki z src/platform importują oryginały wprost.
+ * Plugin podmienia je wyłącznie dla importów z apps/web/src; pliki z src/platform importują oryginały wprost.
  */
 const SUBSTITUTIONS: Record<string, string> = {
   [path.join(webSources, 'core/signature.ts')]: path.resolve(here, 'src/platform/signature.ts'),

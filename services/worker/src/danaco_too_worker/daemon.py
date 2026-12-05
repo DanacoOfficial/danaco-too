@@ -35,7 +35,7 @@ def build_daemon(pool: asyncpg.Pool, configuration: Config, integrations: Integr
     queue = JobQueue.from_config(pool, configuration or DEFAULTS)
     integrations = integrations or build_integrations(pool, queue, AuditLog(pool), configuration)
     handlers = {**default_handlers(pool, configuration), **integration_handlers(integrations, pool, configuration)}
-    if integrations.broker is not None:  # Zadania działają na serwerach i komputerze z dostępami z sejfu „Dostępy”.
+    if integrations.broker is not None:  # Zadania działają na serwerach i komputerze z dostępami z magazynu poświadczeń „Dostępy”.
         handlers.update(executor_handlers(Executor(integrations.broker, configuration)))
     return Worker(pool, handlers, queue=queue), integrations
 

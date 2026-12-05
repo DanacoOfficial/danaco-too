@@ -8,7 +8,7 @@
 // Author:           Danaco Official
 // Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
-// Most do Rust (polecenia Tauri). Wstrzykiwalny — testy podstawiają własną implementację.
+// Adapter do Rust (polecenia Tauri). Wstrzykiwalny — testy podstawiają własną implementację.
 export type Call = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
 
 let impl: Call | null = null;

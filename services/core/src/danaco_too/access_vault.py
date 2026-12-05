@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Moduł „Dostępy”: sejf poświadczeń Danaco Official (menedżer haseł z automatycznym użyciem przez asystenta).
+"""Moduł „Dostępy”: magazyn poświadczeń Danaco Official (menedżer haseł z automatycznym użyciem przez asystenta).
 
 Wartości sekretne są zapisane wyłącznie jako AES-256-GCM w kolumnie `credentials.encrypted_payload`; klucz leży poza
 bazą w pliku (`credentials_key_file`, 0640 root:danaco-too, tworzy go `python -m danaco_too.admin init-credentials-key`).
@@ -191,7 +191,7 @@ KINDS: dict[str, AccessKind] = {
 }
 
 
-# Ta sekcja dotyczy tematu: sejf.
+# Ta sekcja dotyczy tematu: magazyn poświadczeń.
 
 
 def access_description(w: asyncpg.Record | dict[str, Any]) -> dict[str, Any]:
@@ -228,7 +228,7 @@ class Vault:
         self._cipher = cipher
 
     def cipher(self) -> Cipher:
-        """Klucz wczytywany przy pierwszym użyciu (usługa startuje także bez klucza; wtedy sejf zwraca 503)."""
+        """Klucz wczytywany przy pierwszym użyciu (usługa startuje także bez klucza; wtedy magazyn poświadczeń zwraca 503)."""
         if self._cipher is None:
             self._cipher = Cipher(load_key(self.key_path))
         return self._cipher

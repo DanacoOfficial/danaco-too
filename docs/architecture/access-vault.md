@@ -8,9 +8,9 @@
 <!-- Author:           Danaco Official -->
 <!-- Version:          1.0.0 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
-# Dostępy — sejf poświadczeń Danaco Too
+# Dostępy — magazyn poświadczeń Danaco Too
 
-Moduł „Dostępy” to sejf poświadczeń Danaco Official (jedynego użytkownika systemu). Wpisuje on poświadczenie **raz** w
+Moduł „Dostępy” to magazyn poświadczeń Danaco Official (jedynego użytkownika systemu). Wpisuje on poświadczenie **raz** w
 ustawieniach aplikacji — po biometrii albo haśle urządzenia — a asystent używa go w jego imieniu **aż do odwołania**, tak jak
 menedżer haseł z automatycznym użyciem. Moduł mieszka w rdzeniu (`services/core`), klienci (Android, Windows, rozszerzenie)
 pokazują tylko ekran „Ustawienia → Dostępy”.
@@ -24,7 +24,7 @@ nowy walidator + wpis w `ALLOWED_TARGETS` brokera + procedura w `Sprawdzacz`; mi
 |---|---|---|---|---|
 | `mail_app_password` | nazwa skrzynki Stalwart: `dnaharnowicz`, `dnaharnowicz-com`, `dnaharnowicz-nah` | `password`, `user?` (domyślnie nazwa skrzynki) | `{mailbox}` | logowanie JMAP |
 | `computer_tunnel` | nazwa komputera | `host`, `user`, `port?` (22) i dokładnie jedno z: `privateKey` albo `password` | `{host, user, port, auth: key\|password}` | `ssh … true` |
-| `server_sudo` | nazwa serwera (`danaco-nexus`, `danaco-kvm-gra2`) | `password`, `server?` (= `name`), `sshTarget?` (alias SSH) | `{server, sshTarget?}` | `sudo -n true` przez SSH, a gdy sudo wymaga hasła — `sudo -S` z hasłem z sejfu |
+| `server_sudo` | nazwa serwera (`danaco-nexus`, `danaco-kvm-gra2`) | `password`, `server?` (= `name`), `sshTarget?` (alias SSH) | `{server, sshTarget?}` | `sudo -n true` przez SSH, a gdy sudo wymaga hasła — `sudo -S` z hasłem z magazynu poświadczeń |
 | `session_password` | nazwa sesji / etykieta | `password` | `{}` | odczyt i odszyfrowanie wartości |
 
 Unikalność: jeden **aktywny** dostęp danego rodzaju o danej nazwie (po odwołaniu można dodać ten sam ponownie).
@@ -41,7 +41,7 @@ Unikalność: jeden **aktywny** dostęp danego rodzaju o danej nazwie (po odwoł
 - Wartości **nigdy** nie trafiają do odpowiedzi API, zdarzeń, dziennika technicznego ani audytu (audyt: id, rodzaj, nazwa,
   cel, wynik). Klucze `secret`, `password`, `privateKey`, `passphrase`, `confirmation` są maskowane w `redact.py`.
 - Odwołanie jest natychmiastowe i nieodwracalne: `revoked_at` + nadpisanie `encrypted_payload` pustą wartością. Odwołany dostęp
-  nie wraca do zapasu `mail.env` (zapas działa tylko, gdy w sejfie **nigdy** nie było dostępu o tej nazwie).
+  nie wraca do zapasu `mail.env` (zapas działa tylko, gdy w magazynie poświadczeń **nigdy** nie było dostępu o tej nazwie).
 
 ## 3. Potwierdzenie krytyczne (dodanie)
 
@@ -99,7 +99,7 @@ Kody błędów: `E_CONFIRMATION_REQUIRED` (403), `E_CREDENTIAL_REVOKED` (409 —
 
 ## 5. Broker uprawnień i adaptery
 
-`privilege_broker.py` jest jedyną drogą od sejfu do procesu wykonującego zadanie:
+`privilege_broker.py` jest jedyną drogą od magazynu poświadczeń do procesu wykonującego zadanie:
 
 - poświadczenie wydawane jest tylko na zadeklarowany cel (`mail.jmap`, `exec.computer`, `exec.server`, `session.unlock`,
   `credential.check`) dozwolony dla rodzaju; inny cel = `E_FORBIDDEN` i wpis audytu;
@@ -108,10 +108,10 @@ Kody błędów: `E_CONFIRMATION_REQUIRED` (403), `E_CREDENTIAL_REVOKED` (409 —
 - każde wydanie: `last_used_at` + wpis audytu `credential.use` (aktor, rodzaj, nazwa, cel — bez wartości);
 - wyjście procesu jest czyszczone z wartości sekretów, zanim wróci do wywołującego.
 
-Adapter poczty (`integrations/wiring.py`) bierze hasła skrzynek z sejfu; zapas `mail.env` tylko dla skrzynek, których nigdy nie
-dodano do sejfu. Adapter wykonawczy (`executor.py`, worker) obsługuje zadania kolejki `exec.server`
+Adapter poczty (`integrations/wiring.py`) bierze hasła skrzynek z magazynu poświadczeń; zapas `mail.env` tylko dla skrzynek, których nigdy nie
+dodano do magazynu poświadczeń. Adapter wykonawczy (`executor.py`, worker) obsługuje zadania kolejki `exec.server`
 (`{"server","command":[…],"sudo":bool}`) i `exec.computer` (`{"computer","command":[…]}`); polecenie to lista argumentów.
-Nazwa serwera musi pasować do `^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$` i mieć aktywny wpis `server_sudo` w sejfie (także bez `sudo`);
+Nazwa serwera musi pasować do `^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$` i mieć aktywny wpis `server_sudo` w magazynie poświadczeń (także bez `sudo`);
 cel `ssh` jest poprzedzony `--`, a `ProxyCommand` i `LocalCommand` są wyłączone. Zadanie założone przez odwołane urządzenie
 nie wykona się (`E_DEVICE_REVOKED`, wpis audytu `exec.run` z wynikiem `denied`).
 
@@ -148,17 +148,17 @@ nieodwracalnie usunięta.”, następnie `DELETE /api/credentials/{id}`; bez bio
 
 | Sytuacja | Komunikat |
 |---|---|
-| zapisano | „Dostęp zapisany w sejfie.” |
+| zapisano | „Dostęp zapisany w magazynie poświadczeń.” |
 | odrzucone potwierdzenie (`E_CONFIRMATION_REQUIRED`) | „Potwierdź biometrią lub hasłem urządzenia, aby zapisać dostęp.” |
 | duplikat (`E_CONFLICT`) | „Aktywny dostęp o tej nazwie już istnieje. Odwołaj go najpierw.” |
 | błędne pola (`E_BAD_REQUEST`) | „Sprawdź pola: <nazwy>.” |
-| brak klucza (`E_CREDENTIAL_KEY_UNAVAILABLE`) | „Sejf jest niedostępny na serwerze (brak klucza). Zgłoś administratorowi.” |
+| brak klucza (`E_CREDENTIAL_KEY_UNAVAILABLE`) | „Magazyn poświadczeń jest niedostępny na serwerze (brak klucza). Zgłoś administratorowi.” |
 | sprawdzenie OK | „Działa: logowanie JMAP.” / „Działa: połączenie SSH.” / „Działa: sudo bez hasła.” / „Działa: hasło sudo poprawne.” / „Wartość odczytana poprawnie.” |
 | sprawdzenie — `auth_failed` | „Serwer odrzucił hasło.” |
 | sprawdzenie — `unreachable` / `ssh_failed` | „Brak połączenia z serwerem (SSH).” |
 | sprawdzenie — `sudo_failed` | „Hasło sudo jest nieprawidłowe.” |
 | sprawdzenie — `timeout` | „Przekroczono czas oczekiwania.” |
-| odwołano | „Dostęp odwołany. Wartość usunięto z sejfu.” |
+| odwołano | „Dostęp odwołany. Wartość usunięto z magazynu poświadczeń.” |
 | próba użycia odwołanego (`E_CREDENTIAL_REVOKED`) | „Ten dostęp jest odwołany.” |
 
 Zdarzenie `access.changed` odświeża kartę na wszystkich sparowanych urządzeniach `full`.

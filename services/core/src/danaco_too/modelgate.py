@@ -14,11 +14,11 @@ Rdzeń nie wywołuje API modelu bezpośrednio. Uruchamia proces miejsca `danaco-
 (pusta lista narzędzi w konfiguracji miejsca), przekazuje prompt na standardowe wejście i czyta strumień JSON
 (jedno zdarzenie na wiersz) — ten sam format emituje mock tests/integration/mocks/mock_model.py.
 
-Gwarancje egzekwowane tutaj, zależne od POCHODZENIA tury (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”):
-- w turze bez polecenia właściciela (owner_initiated=False — klasyfikacja/streszczenie treści osób trzecich):
+Gwarancje egzekwowane tutaj, zależne od POCHODZENIA tury (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Jedyne zabezpieczenie, które zostaje”):
+- w turze bez polecenia Danaco Official (owner_initiated=False — klasyfikacja/streszczenie treści osób trzecich):
   zdarzenie inicjalizacji musi mieć pustą listę `tools` (inaczej ModelPolicyError), a każde `tool_use` jest
   odrzucane i zgłaszane — rdzeń niczego nie wykonuje na podstawie takiego wyjścia;
-- w turze właściciela (owner_initiated=True): model ma narzędzia, a `tool_use` jest przekazywane jako zdarzenie
+- w turze Danaco Official (owner_initiated=True): model ma narzędzia, a `tool_use` jest przekazywane jako zdarzenie
   kind="tool_use" do pętli wywołań narzędzi w conversation.py — rdzeń je wykonuje i zwraca wynik modelowi;
 - stderr procesu nie jest czytany ani zapisywany (mógłby zawierać treść), a prompt nie trafia do dzienników.
 
@@ -96,7 +96,7 @@ class CodeCliModelGate:
                     # Zamiennik „<katalog konfiguracji miejsca>” oznacza katalog danych konta programu (ten sam co HOME jednostki).
                     environment[key] = config_directory
             environment.setdefault("CLAUDE_CONFIG_DIR", config_directory)
-            # Brama Code CLI: silnik dostaje adres lokalny bramy i atrapę tokenu zamiast tokenu konta modelu.
+            # Brama Code CLI: Code CLI dostaje adres lokalny bramy i mock tokenu zamiast tokenu konta modelu.
             gate = _gate_settings(self.configuration.gate_file)
             if gate:
                 environment["ANTHROPIC_BASE_URL"] = gate["address"]
@@ -159,13 +159,13 @@ class CodeCliModelGate:
 
 
 def _gate_settings(path: str) -> dict[str, str] | None:
-    """Adres i atrapa tokenu bramy API Code CLI z pliku konfiguracji bramy (opcja DANACO_TOO_GATE_FILE); brak pliku albo brama wyłączona, następnie None."""
+    """Adres i mock tokenu bramy API Code CLI z pliku konfiguracji bramy (opcja DANACO_TOO_GATE_FILE); brak pliku albo brama wyłączona, następnie None."""
     try:
         with open(path, encoding="utf-8") as file:
             data = json.load(file)
     except (OSError, ValueError):
         return None
-    # Klucze `wlaczona`, `adres`, `atrapa` tworzą format zewnętrznego pliku konfiguracji bramy (nie naszą nazwę).
+    # Klucze `wlaczona`, `adres`, `atrapa` tworzą format zewnętrznego pliku konfiguracji bramy (nie naszą nazwę), nazwy-ok.
     if not isinstance(data, dict) or not data.get("wlaczona") or not data.get("adres") or not data.get("atrapa"):
         return None
     return {"address": str(data["adres"]), "stub": str(data["atrapa"])}
@@ -184,7 +184,7 @@ def _translate(event: dict[str, Any], *, owner_initiated: bool = False) -> list[
     if kind == "system" and event.get("subtype") == "init":
         tools = event.get("tools")
         if not owner_initiated and tools != []:
-            # Tura bez polecenia właściciela: brak narzędzi jest wymagany; brak pola `tools` też jest naruszeniem.
+            # Tura bez polecenia Danaco Official: brak narzędzi jest wymagany; brak pola `tools` też jest naruszeniem.
             raise ModelPolicyError("sesja modelu ma dostępne narzędzia (oczekiwano pustej listy)")
         return [ModelEvent("init", data={"tools": list(tools or []), "session_id": event.get("session_id"),
                                          "model": event.get("model")})]  # fmt: skip
@@ -201,7 +201,7 @@ def _translate(event: dict[str, Any], *, owner_initiated: bool = False) -> list[
         text = "".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
         results: list[ModelEvent] = [ModelEvent("final", text=text)] if text else []
         if owner_initiated:
-            # W turze właściciela model wykonuje polecenia: wywołania narzędzi przekazujemy do pętli rdzenia.
+            # W turze Danaco Official model wykonuje polecenia: wywołania narzędzi przekazujemy do pętli rdzenia.
             for b in content:
                 if isinstance(b, dict) and b.get("type") in {"tool_use", "server_tool_use"}:
                     results.append(ModelEvent("tool_use", data={

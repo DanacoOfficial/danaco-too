@@ -8,13 +8,13 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Broker uprawnień: jedyna droga od sejfu („Dostępy”) do procesu wykonującego zadanie.
+"""Broker uprawnień: jedyna droga od magazynu poświadczeń („Dostępy”) do procesu wykonującego zadanie.
 
 Zasady:
 - poświadczenie wydawane jest tylko na zadeklarowany cel dozwolony dla rodzaju (na przykład `server_sudo`, następnie `exec.server`);
 - sekret trafia do procesu przez stdin albo plik tymczasowy 0600 w katalogu 0700, nadpisywany zerami i kasowany po
   użyciu (także po błędzie i przekroczeniu czasu); nigdy przez argv ani zmienne środowiska;
-- każde wydanie to wpis audytu `credential.use` (rodzaj, nazwa, cel — bez wartości) i `last_used_at` w sejfie;
+- każde wydanie to wpis audytu `credential.use` (rodzaj, nazwa, cel — bez wartości) i `last_used_at` w magazynie poświadczeń;
 - wyjście procesu jest czyszczone z wartości sekretów, zanim wróci do wywołującego.
 """
 

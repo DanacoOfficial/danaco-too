@@ -302,7 +302,7 @@ async def _chat_command(connection: _Connection, raw: dict[str, Any]) -> None:
 
 
 def _action_result(connection: _Connection, raw: dict[str, Any]) -> None:
-    """Odbiera device.action.result i rozwiązuje oczekujące działanie w moście (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Wykonanie narzędzi”)."""
+    """Odbiera device.action.result i rozwiązuje oczekujące działanie w moście (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Wykonanie narzędzi”)."""
     device = connection.device
     assert device is not None
     if connection.s.bridge is None:

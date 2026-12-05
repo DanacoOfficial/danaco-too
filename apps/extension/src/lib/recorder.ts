@@ -9,7 +9,7 @@
 // Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Nagrywanie wypowiedzi z mikrofonu (getUserMedia + MediaRecorder Opus) z wykrywaniem końca wypowiedzi (VAD po energii).
-// Wspólne dla panelu rozszerzenia i pomocnika aplikacji Windows (WebView2) — bez zależności od API rozszerzenia.
+// Wspólne dla panelu rozszerzenia i program aplikacji Windows (WebView2) — bez zależności od API rozszerzenia.
 import { SilenceDetector, rms, chooseFormat } from './voice-logic.ts';
 
 /** Klasa nagrywa z mikrofonu i wykrywa koniec wypowiedzi. */

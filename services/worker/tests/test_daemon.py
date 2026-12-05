@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Demon workera (atrapy puli i kolejki, bez bazy): awaria zadania roboczego i łagodne zatrzymanie."""
+"""Demon workera (mocki puli i kolejki, bez bazy): awaria zadania roboczego i łagodne zatrzymanie."""
 
 import asyncio
 import unittest

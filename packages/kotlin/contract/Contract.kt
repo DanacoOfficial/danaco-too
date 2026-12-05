@@ -1,5 +1,5 @@
 // @generated: nie edytuj ręcznie, zmiany wprowadza się w contracts/schemas/contract.json i tools/contracts/generate.mjs.
-// Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash 0beeb7d0c551795b.
+// Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash ee3a4bac030f049c.
 package pl.danaco.too.contract
 
 import kotlinx.serialization.KSerializer
@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonElement
 
 const val CONTRACT_VERSION: String = "0.5.0"
-const val CONTRACT_HASH: String = "0beeb7d0c551795b"
+const val CONTRACT_HASH: String = "ee3a4bac030f049c"
 
 /** Stan koperty. */
 @Serializable
@@ -127,7 +127,7 @@ enum class JobState(val value: String) {
     @SerialName("rejected") REJECTED("rejected");
 }
 
-/** Rodzaj dostępu w sejfie (schemat rozszerzalny). */
+/** Rodzaj dostępu w magazynie poświadczeń (schemat rozszerzalny). */
 @Serializable
 enum class CredentialKind(val value: String) {
     /** Hasło aplikacji skrzynki Stalwart (JMAP). */
@@ -140,12 +140,12 @@ enum class CredentialKind(val value: String) {
     @SerialName("session_password") SESSION_PASSWORD("session_password");
 }
 
-/** Stan dostępu w sejfie. */
+/** Stan dostępu w magazynie poświadczeń. */
 @Serializable
 enum class CredentialState(val value: String) {
     /** Aktywny — asystent może go używać. */
     @SerialName("active") ACTIVE("active"),
-    /** Odwołany — wartość usunięta z sejfu. */
+    /** Odwołany — wartość usunięta z magazynu poświadczeń. */
     @SerialName("revoked") REVOKED("revoked");
 }
 
@@ -482,7 +482,7 @@ data class JobList(
     val items: List<JobInfo>
 )
 
-/** Decyzja oczekująca lub rozstrzygnięta (lustro eksportu decyzji sesji administracyjnych). */
+/** Decyzja oczekująca lub rozstrzygnięta (mirror eksportu decyzji sesji administracyjnych). */
 @Serializable
 data class DecisionInfo(
     /** Identyfikator w postaci konto-sesja8:id decyzji. */
@@ -1069,7 +1069,7 @@ data class MemoryDeleteRequest(
     val confirmation: CredentialConfirmation? = null
 )
 
-/** Żądanie dodania dostępu do sejfu. secret zależy od rodzaju: mail_app_password {password, user?}; computer_tunnel {host, user, port?, privateKey albo password}; server_sudo {server, password, sshTarget?}; session_password {password}. */
+/** Żądanie dodania dostępu do magazynu poświadczeń. secret zależy od rodzaju: mail_app_password {password, user?}; computer_tunnel {host, user, port?, privateKey albo password}; server_sudo {server, password, sshTarget?}; session_password {password}. */
 @Serializable
 data class CredentialCreate(
     /** Rodzaj dostępu. */
@@ -1082,7 +1082,7 @@ data class CredentialCreate(
     val confirmation: CredentialConfirmation
 )
 
-/** Opis dostępu w sejfie — bez wartości sekretów. */
+/** Opis dostępu w magazynie poświadczeń — bez wartości sekretów. */
 @Serializable
 data class CredentialInfo(
     /** Identyfikator dostępu (UUID). */
@@ -1125,7 +1125,7 @@ data class CredentialCheckResult(
     val checkedAt: String
 )
 
-/** Polecenie wykonania narzędzia na urządzeniu (rdzeń → urządzenie). Rdzeń wysyła je tylko w efekcie polecenia właściciela (tura właściciela); nigdy na skutek przychodzącej treści osób trzecich (ADR-15 pkt 5). */
+/** Polecenie wykonania narzędzia na urządzeniu (rdzeń → urządzenie). Rdzeń wysyła je tylko w efekcie polecenia Danaco Official (tura Danaco Official); nigdy na skutek przychodzącej treści osób trzecich (ADR-15 pkt 5). */
 @Serializable
 data class DeviceAction(
     /** Identyfikator działania; urządzenie odsyła go w device.action.result. */

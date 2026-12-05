@@ -47,7 +47,7 @@ async def _pause(seconds: float) -> None:
 
 
 def run(app: Starlette, services: Services | None) -> asyncio.Task[None] | None:
-    """Startuje przekaźnik, gdy obserwator rdzenia jest włączony (sync_interval_s > 0)."""
+    """Startuje relay sesji, gdy obserwator rdzenia jest włączony (sync_interval_s > 0)."""
     if services is None or services.config.sync_interval_s <= 0:
         return None
     return asyncio.create_task(_loop(app, services), name="danaco-too-relay-notifications")

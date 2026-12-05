@@ -33,7 +33,7 @@ bez modelu działają reguły i szablony.
 
 - Treść wiadomości i SMS jest danymi: do modelu trafia w bloku `<<EXTERNAL-DATA … EXTERNAL-DATA>>`, osobno od instrukcji; wyjście przechodzi `policy.check_model_output`
   (pola `tool`, `action` i tym podobne = odrzucenie jako `injection_suspected`); proces modelu nie ma narzędzi.
-- Model nie działa samodzielnie (ADR-15, migracja 014): poziom i górna granica autonomii wynoszą 0 w każdej kategorii, a próba ich podniesienia kończy się odpowiedzią 403 (`E_FORBIDDEN`). Każdy szkic odpowiedzi czeka na zatwierdzenie właściciela (`jobs.state = pending_approval`, `/api/queue/{id}/approve`), także w kategoriach klientów i spraw prawnych, finansów, zobowiązań, kodów i haseł, spamu oraz nadawcy nieznanego; samoczynnej wysyłki nie ma.
+- Model nie działa samodzielnie (ADR-15, migracja 014): poziom i górna granica autonomii wynoszą 0 w każdej kategorii, a próba ich podniesienia kończy się odpowiedzią 403 (`E_FORBIDDEN`). Każdy szkic odpowiedzi czeka na zatwierdzenie Danaco Official (`jobs.state = pending_approval`, `/api/queue/{id}/approve`), także w kategoriach klientów i spraw prawnych, finansów, zobowiązań, kodów i haseł, spamu oraz nadawcy nieznanego; samoczynnej wysyłki nie ma.
 - Wiadomość z kodem jednorazowym nie ma zapisanej treści. Model nie może poluzować kategorii ścisłej z reguł.
 - Przy wysyłce zasady są sprawdzane ponownie (blokada w międzyczasie, następnie szkic `blocked`, wpis audytu `blocked:policy`).
 
@@ -41,7 +41,7 @@ bez modelu działają reguły i szablony.
 
 `GET /api/mail` · `POST /api/mail/refresh` · `POST /api/mail/{id}/draft` · `GET /api/mail/drafts` · `GET /api/calendar` · `POST /api/calendar/refresh` ·
 `POST /api/calendar/proposal` · `GET /api/context` · `POST /api/phone/events` (tylko urządzenie z Androidem). Błąd usługi zewnętrznej: `E_INTEGRATION_UNAVAILABLE` (503).
-Powiadomienia (`notify.created`, rodzaje `mail`, `phone`, `job`) z procesów poza API przechodzą przez tabelę `outbox` (kanał `notify`) i przekaźnik w rdzeniu.
+Powiadomienia (`notify.created`, rodzaje `mail`, `phone`, `job`) z procesów poza API przechodzą przez tabelę `outbox` (kanał `notify`) i relay sesji w rdzeniu.
 
 ## Migracje
 

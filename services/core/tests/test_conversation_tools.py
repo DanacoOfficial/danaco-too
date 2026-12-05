@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Pętla wywołań narzędzi w turze właściciela (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): model, następnie rdzeń wykonuje, następnie wynik, następnie model (bez bazy)."""
+"""Pętla wywołań narzędzi w turze Danaco Official (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”): model, następnie rdzeń wykonuje, następnie wynik, następnie model (bez bazy)."""
 
 import unittest
 import uuid
@@ -85,7 +85,7 @@ class TestLoopTools(unittest.IsolatedAsyncioTestCase):
 
         gate = services.gate
         self.assertEqual(gate.passes, 2)  # Model wywołał narzędzie, dostał wynik, odpowiedział.
-        self.assertTrue(all(gate.owner_flags))  # To jest tura właściciela.
+        self.assertTrue(all(gate.owner_flags))  # To jest tura Danaco Official.
         self.assertEqual(len(executed), 1)
         self.assertEqual(executed[0][0], {"query": "notes"})
         self.assertEqual(executed[0][1], f"device:{DEVICE}")

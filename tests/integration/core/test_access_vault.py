@@ -9,7 +9,7 @@
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Moduł „Dostępy” na prawdziwej bazie: API (lista, dodanie z potwierdzeniem, odwołanie, sprawdzenie), szyfrowanie w bazie,
-audyt bez wartości, broker, adapter poczty z sejfu, adapter wykonawczy — z atrapami JMAP i SSH."""
+audyt bez wartości, broker, adapter poczty z magazynu poświadczeń, adapter wykonawczy — z mockami JMAP i SSH."""
 
 import base64
 import tempfile
@@ -253,7 +253,7 @@ class TestAccessesApi(unittest.TestCase):
     def test_check_of_unknown_access(self) -> None:
         self.assertEqual(self.u.post(f"/api/credentials/{uuid.uuid4()}/verify").status_code, 404)
 
-    # Poniższe testy dotyczą tematu: adapter poczty z sejfu.
+    # Poniższe testy dotyczą tematu: adapter poczty z magazynu poświadczeń.
 
     def test_mail_adapter_takes_password_from_vault_fallback_is_mail_env(self) -> None:
         from dataclasses import replace
@@ -269,9 +269,9 @@ class TestAccessesApi(unittest.TestCase):
                 broker=self.s.services.broker, jmap_transport=jmap_stub(stub_password),
             )  # fmt: skip
 
-        # Nic w sejfie: zapas z ustawień (mail.env) — logowanie działa tylko z hasłem z mail.env.
+        # Nic w magazynie poświadczeń: zapas z ustawień (mail.env) — logowanie działa tylko z hasłem z mail.env.
         self.s.in_loop(login_check_with(build_integrations_with_password("mail-env-password")))
-        # Hasło w sejfie ma pierwszeństwo: serwer akceptuje wyłącznie hasło z sejfu.
+        # Hasło w magazynie poświadczeń ma pierwszeństwo: serwer akceptuje wyłącznie hasło z magazynu poświadczeń.
         self.add("mail_app_password", "dnaharnowicz", {"password": MAIL_PASSPHRASE})
         self.s.in_loop(login_check_with(build_integrations_with_password(MAIL_PASSPHRASE)))
 
@@ -357,7 +357,7 @@ class TestAccessesApi(unittest.TestCase):
 def login_check_with(integrations):
     async def work() -> None:
         client = await integrations.mail.jmap_factory("dnaharnowicz")
-        await client.check_login()  # 401, następnie JmapError, gdyby użyto hasła z mail.env zamiast z sejfu.
+        await client.check_login()  # 401, następnie JmapError, gdyby użyto hasła z mail.env zamiast z magazynu poświadczeń.
         await client.close()
 
     return work

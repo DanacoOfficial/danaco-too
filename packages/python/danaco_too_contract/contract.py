@@ -1,6 +1,6 @@
 """@generated: nie edytuj ręcznie, zmiany wprowadza się w contracts/schemas/contract.json i tools/contracts/generate.mjs.
 
-Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash 0beeb7d0c551795b.
+Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash ee3a4bac030f049c.
 Atrybuty mają nazwy pól JSON (camelCase), dzięki czemu to_dict/from_dict nie tłumaczą nazw.
 """
 
@@ -13,7 +13,7 @@ from enum import Enum, IntEnum
 from typing import Any
 
 CONTRACT_VERSION = "0.5.0"
-CONTRACT_HASH = "0beeb7d0c551795b"
+CONTRACT_HASH = "ee3a4bac030f049c"
 
 class ContractValidationError(ValueError):
     """Dane nie spełniają kontraktu (bez treści wiadomości w komunikacie)."""
@@ -150,7 +150,7 @@ class JobState(str, Enum):
 
 
 class CredentialKind(str, Enum):
-    """Rodzaj dostępu w sejfie (schemat rozszerzalny)."""
+    """Rodzaj dostępu w magazynie poświadczeń (schemat rozszerzalny)."""
 
     MAIL_APP_PASSWORD = "mail_app_password"  # Hasło aplikacji skrzynki Stalwart (JMAP).
     COMPUTER_TUNNEL = "computer_tunnel"  # Tunel SSH do komputera: adres, użytkownik, klucz albo hasło.
@@ -162,10 +162,10 @@ class CredentialKind(str, Enum):
 
 
 class CredentialState(str, Enum):
-    """Stan dostępu w sejfie."""
+    """Stan dostępu w magazynie poświadczeń."""
 
     ACTIVE = "active"  # Aktywny — asystent może go używać.
-    REVOKED = "revoked"  # Odwołany — wartość usunięta z sejfu.
+    REVOKED = "revoked"  # Odwołany — wartość usunięta z magazynu poświadczeń.
 
     def __str__(self) -> str:
         return self.value
@@ -906,7 +906,7 @@ class JobList:
 
 @dataclass
 class DecisionInfo:
-    """Decyzja oczekująca lub rozstrzygnięta (lustro eksportu decyzji sesji administracyjnych)."""
+    """Decyzja oczekująca lub rozstrzygnięta (mirror eksportu decyzji sesji administracyjnych)."""
 
     id: str  # Identyfikator w postaci konto-sesja8:id decyzji.
     kind: str  # Rodzaj decyzji z eksportu (np. plan, point-acceptance, limit).
@@ -2222,7 +2222,7 @@ class MemoryDeleteRequest:
 
 @dataclass
 class CredentialCreate:
-    """Żądanie dodania dostępu do sejfu. secret zależy od rodzaju: mail_app_password {password, user?}; computer_tunnel {host, user, port?, privateKey albo password}; server_sudo {server, password, sshTarget?}; session_password {password}."""
+    """Żądanie dodania dostępu do magazynu poświadczeń. secret zależy od rodzaju: mail_app_password {password, user?}; computer_tunnel {host, user, port?, privateKey albo password}; server_sudo {server, password, sshTarget?}; session_password {password}."""
 
     kind: CredentialKind  # Rodzaj dostępu.
     name: str  # Nazwa dostępu (skrzynka, komputer, serwer, sesja); unikalna wśród aktywnych danego rodzaju.
@@ -2250,7 +2250,7 @@ class CredentialCreate:
 
 @dataclass
 class CredentialInfo:
-    """Opis dostępu w sejfie — bez wartości sekretów."""
+    """Opis dostępu w magazynie poświadczeń — bez wartości sekretów."""
 
     id: str  # Identyfikator dostępu (UUID).
     kind: CredentialKind  # Rodzaj dostępu.
@@ -2343,7 +2343,7 @@ class CredentialCheckResult:
 
 @dataclass
 class DeviceAction:
-    """Polecenie wykonania narzędzia na urządzeniu (rdzeń → urządzenie). Rdzeń wysyła je tylko w efekcie polecenia właściciela (tura właściciela); nigdy na skutek przychodzącej treści osób trzecich (ADR-15 pkt 5)."""
+    """Polecenie wykonania narzędzia na urządzeniu (rdzeń → urządzenie). Rdzeń wysyła je tylko w efekcie polecenia Danaco Official (tura Danaco Official); nigdy na skutek przychodzącej treści osób trzecich (ADR-15 pkt 5)."""
 
     actionId: str  # Identyfikator działania; urządzenie odsyła go w device.action.result.
     tool: str  # Nazwa narzędzia z rejestru (sekcja tools).
