@@ -26,6 +26,7 @@ nazwą wydania (`<RRRRMMDD-GGMMSS>-<commit>`, `danaco-release status`), klienci 
 - `tools/ladder.sh full` i `release` budują `apps/extension/dist` (`pnpm install --frozen-lockfile` i `node scripts/build.mjs`) przed testami jednostkowymi rozszerzenia, więc dwa testy paczki produkcyjnej nie są już pomijane.
   Budowa wykryła błąd w `apps/extension/src/panel.ts` (stała `attachment` przypisywana do samej siebie po przemianowaniu zmiennych: `Cannot assign to "attachment"`); naprawiony.
 - `tools/ladder.sh full` i `release`: brak `gradle` albo Android SDK jest błędem z instrukcją, nie pominięciem. `DANACO_TOO_ANDROID_SDK` ma domyślną wartość `/danaco-nexus/danaco-programs/code/android/sdk` (`tools/config.sh`).
+- `tools/check-freshness.sh` pomija katalogi `build/` (wynik `gradle test` w `packages/kotlin` zostawiał je obok wytworów generatora i `ladder.sh fast` w haku pre-push kończył się błędem po `ladder.sh full`).
 - `tools/test-cluster.sh`: katalog gniazda klastra próbnego leży pod krótką ścieżką w `/tmp`, gdy katalog tymczasowy jest głęboki (limit 107 bajtów ścieżki gniazda Unix; `TMPDIR` konta serwera przekraczał go i klaster nie startował).
 - Migracje `databases/migrations/*.sql` przywrócone bajt w bajt do treści z 80c82a4 (nagłówki producenta z 4d1c93f zmieniły sumy kontrolne zastosowanych migracji i zatrzymały wdrożenie).
   Katalog `databases/migrations/**` i `pnpm-lock.yaml` są w `header_exempt`; wykaz sum `databases/migrations/checksums.tsv` i test `test_migration_checksums.py`

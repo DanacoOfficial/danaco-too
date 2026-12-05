@@ -28,8 +28,8 @@ node tools/contracts/generate.mjs --root "$TMP" > /dev/null
 node tools/generate-tokens.mjs --root "$TMP" > /dev/null
 
 STATUS=0
-# Pliki budowy dopisane ręcznie obok wytworów nie pochodzą z generatora.
-SKIPPED=(-x build.gradle.kts -x __pycache__ -x '*.pyc')
+# Pliki budowy dopisane ręcznie obok wytworów oraz katalogi build/ (wynik gradle test w packages/kotlin) nie pochodzą z generatora.
+SKIPPED=(-x build.gradle.kts -x build -x __pycache__ -x '*.pyc')
 OUTPUTS=(
   packages/typescript/contract
   packages/kotlin/contract
