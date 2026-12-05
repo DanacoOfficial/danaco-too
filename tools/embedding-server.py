@@ -9,12 +9,12 @@ Protokół zgodny z OpenAI (`HttpEmbedder` w rdzeniu): POST /v1/embeddings {"mod
 
 Tryby:
   --model KATALOG   prawdziwy model sentence-transformers (bge-m3, 1024 wymiary, wektory znormalizowane); wymaga
-                    środowiska z `sentence-transformers` i `torch` (na danaco-nexus: polecenie `python-knowledge`,
-                    model /danaco-nexus/danaco-programs/modele/tekst/bge-m3).
+                    środowiska z `sentence-transformers` i `torch` (na danaco-nexus: polecenie `python-wiedza`,
+                    model /danaco-nexus/danaco-programs/models/tekst/bge-m3).
   --mock            deterministyczne wektory haszujące (bez modelu i bez zależności) — testy i środowisko próbne.
 
 Przykład (nexus):
-  OMP_NUM_THREADS=8 python-wiedza tools/embedding-server.py --model /danaco-nexus/danaco-programs/modele/tekst/bge-m3 \
+  OMP_NUM_THREADS=8 python-wiedza tools/embedding-server.py --model /danaco-nexus/danaco-programs/models/tekst/bge-m3 \
       --port 18482 --name bge-m3
 Rdzeń: DANACO_TOO_EMBEDDER=http, DANACO_TOO_EMBEDDING_URL=http://<adres>:18482/v1/embeddings,
 DANACO_TOO_EMBEDDING_MODEL=bge-m3, DANACO_TOO_VECTOR_DIM=1024. Nasłuch domyślnie tylko na 127.0.0.1.

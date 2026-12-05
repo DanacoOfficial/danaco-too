@@ -29,7 +29,7 @@ Wektory 1024 (HNSW, `vector_cosine_ops`) liczy lokalna usługa osadzeń na CPU. 
 ```bash
 # danaco-nexus: usługa z modelem bge-m3 (CPU)
 OMP_NUM_THREADS=8 nice -n 10 python-wiedza tools/embedding-server.py \
-    --model /danaco-nexus/danaco-programs/modele/tekst/bge-m3 --name bge-m3 --host 10.10.0.2 --port 18490
+    --model /danaco-nexus/danaco-programs/models/tekst/bge-m3 --name bge-m3 --host 10.10.0.2 --port 18490
 # rdzeń (environment.env)
 DANACO_TOO_EMBEDDER=http
 DANACO_TOO_EMBEDDING_URL=http://10.10.0.2:18490/v1/embeddings

@@ -1,9 +1,9 @@
 {
   "description": "15 metryk wydajności i jakości: cel, metoda, środowisko. `auto` = mierzone przez tests/performance/core_benchmark.py lub size_budgets.sh na nexusie; `device` = skrypt gotowy do uruchomienia na emulatorze/telefonie/maszynie (szkielety).",
   "metrics": [
-    {"id": "P01", "name": "Czas do pierwszego dźwięku odpowiedzi głosowej", "target": "p50 ≤ 1,5 s, p95 ≤ 2,5 s (Wi-Fi); LTE p50 ≤ 2,0 s", "unit": "ms", "p50_max": 1500, "p95_max": 2500, "mode": "device", "script": "tests/performance/devices/time_to_sound.md", "warning": "znaczniki voice.eos/voice.first_audio w kliencie + stt_ms, model_ttfb_ms, tts_first_chunk_ms w rdzeniu; 30 powtórzeń; potok głosowy wymaga klienta i modułów głosu"},
-    {"id": "P02", "name": "Start aplikacji Android: zimny", "target": "≤ 1,5 s do pierwszej interaktywnej klatki (mediana z 10)", "unit": "ms", "median_max": 1500, "mode": "device", "script": "tests/performance/devices/start_android.sh zimny"},
-    {"id": "P03", "name": "Start aplikacji Android: ciepły", "target": "≤ 0,5 s (mediana z 10)", "unit": "ms", "median_max": 500, "mode": "device", "script": "tests/performance/devices/start_android.sh cieply"},
+    {"id": "P01", "name": "Czas do pierwszego dźwięku odpowiedzi głosowej", "target": "p50 ≤ 1,5 s, p95 ≤ 2,5 s (Wi-Fi); LTE p50 ≤ 2,0 s", "unit": "ms", "p50_max": 1500, "p95_max": 2500, "mode": "device", "script": "docs/runbooks/tests.md", "warning": "znaczniki voice.eos/voice.first_audio w kliencie + stt_ms, model_ttfb_ms, tts_first_chunk_ms w rdzeniu; 30 powtórzeń; potok głosowy wymaga klienta i modułów głosu"},
+    {"id": "P02", "name": "Start aplikacji Android: zimny", "target": "≤ 1,5 s do pierwszej interaktywnej klatki (mediana z 10)", "unit": "ms", "median_max": 1500, "mode": "device", "script": "tests/performance/devices/start_android.sh cold"},
+    {"id": "P03", "name": "Start aplikacji Android: ciepły", "target": "≤ 0,5 s (mediana z 10)", "unit": "ms", "median_max": 500, "mode": "device", "script": "tests/performance/devices/start_android.sh warm"},
     {"id": "P04", "name": "Start Windows: zimny / z zasobnika", "target": "≤ 1,5 s do okna / ≤ 0,2 s", "unit": "ms", "median_max": 1500, "mode": "device", "script": "tests/performance/devices/start_windows.ps1"},
     {"id": "P05", "name": "Rozszerzenie: wstrzyknięcie nakładki", "target": "≤ 150 ms po załadowaniu wyników (20 przebiegów)", "unit": "ms", "median_max": 150, "mode": "device", "script": "tests/performance/devices/overlay_injection.mjs"},
     {"id": "P06", "name": "Bateria: słowo aktywujące", "target": "≤ 250 mAh/dobę", "unit": "mAh/dobę", "max": 250, "mode": "device", "script": "tests/performance/devices/battery.sh slowo", "warning": "noc na telefonie bez ładowania; emulator: tylko trend"},
@@ -15,6 +15,6 @@
     {"id": "P12", "name": "Rozmiar rozszerzenia (ZIP)", "target": "≤ 500 KB", "unit": "KB", "max": 500, "mode": "auto", "script": "tests/performance/size_budgets.sh"},
     {"id": "P13", "name": "Pamięć rdzenia", "target": "RSS w spoczynku ≤ 250 MB; pod obciążeniem 20 klientów WS i 1000 zdarzeń/s przez 2 min ≤ 512 MB", "unit": "MB", "max": 250, "max_load": 512, "mode": "auto", "script": "tests/performance/core_benchmark.py"},
     {"id": "P14", "name": "TTFB API / połączenie WS / narzut strumienia modelu", "target": "GET /api/status p95 ≤ 100 ms; WS ≤ 300 ms; narzut rdzenia na strumień modelu ≤ 150 ms", "unit": "ms", "p95_max": 100, "ws_max": 300, "overhead_max": 150, "mode": "auto", "script": "tests/performance/core_benchmark.py", "warning": "pomiar bezpośredni na 127.0.0.1 (bez Caddy) — dolne ograniczenie; za Caddy mierzy się osobno na serwerze"},
-    {"id": "P15", "name": "Jakość rozpoznawania słowa aktywującego", "target": "fałszywe wyzwolenia ≤ 1/dobę, odrzucenia ≤ 5 % w 50 próbach", "unit": "%", "max": 5, "mode": "device", "script": "tests/performance/devices/wake_word.md"}
+    {"id": "P15", "name": "Jakość rozpoznawania słowa aktywującego", "target": "fałszywe wyzwolenia ≤ 1/dobę, odrzucenia ≤ 5 % w 50 próbach", "unit": "%", "max": 5, "mode": "device", "script": "docs/runbooks/tests.md"}
   ]
 }

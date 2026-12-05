@@ -8,7 +8,7 @@ niezależnie od klienta). Część „urządzeniowa” to szkielet z atrapą: `D
 odpowiedni klient nie jest dostępny; włącza się zmienną `DANACO_TOO_E2E_<PLATFORM>=1` (ANDROID, WINDOWS, EXTENSION)
 oraz podmianą implementacji `ADAPTERS[...]` przez klienta. Gdy zmienna jest ustawiona na 1, a adaptera nie ma,
 `require()` kończy test porażką (AssertionError), a nie pominięciem — bramka wydania (`tools/ladder.sh release`, `LADDER_<PLATFORM>=1`)
-dodatkowo liczy pominięte testy w junit i traktuje je jako błąd (tests/e2e/README.md).
+dodatkowo liczy pominięte testy w junit i traktuje je jako błąd (docs/runbooks/tests.md).
 """
 
 from __future__ import annotations

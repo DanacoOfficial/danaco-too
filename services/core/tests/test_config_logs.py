@@ -44,14 +44,14 @@ class TestConfiguration(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             file = Path(directory) / "environment.env"
             file.write_text(
-                "# komentarz\nDANACO_TOO_PG_HOST=/run/gniazdo\nDANACO_TOO_PG_PORT=\"5440\"\n"
+                "# komentarz\nDANACO_TOO_PG_HOST=/run/socket\nDANACO_TOO_PG_PORT=\"5440\"\n"
                 "DANACO_TOO_VECTOR_DIM=768\nDANACO_TOO_DEFAULT_AUTONOMY=2\n"
                 "DANACO_TOO_MODEL_COMMAND=[\"/usr/bin/prog\", \"--x\"]\nNIE_NASZA=1\n",
                 encoding="utf-8",
             )
             self.assertEqual(load_env_file(file)["DANACO_TOO_PG_PORT"], "5440")
             configuration = load_config({"DANACO_TOO_ENV_FILE": str(file)})
-            self.assertEqual(configuration.pg_connection()["host"], "/run/gniazdo")
+            self.assertEqual(configuration.pg_connection()["host"], "/run/socket")
             self.assertEqual(configuration.pg_connection()["port"], 5440)
             self.assertEqual((configuration.vector_dim, configuration.default_autonomy), (768, 2))
             self.assertEqual(configuration.model_command, ["/usr/bin/prog", "--x"])

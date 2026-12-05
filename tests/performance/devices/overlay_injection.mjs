@@ -1,7 +1,7 @@
 // P05: wstrzyknięcie nakładki rozszerzenia <= 150 ms po załadowaniu wyników (mediana z 20 przebiegów), Playwright + Chrome for Testing.
 // Wzorzec: extension/e2e/panel.e2e.mjs Console).
-//   node tests/performance/devices/naklakda_wstrzykniecie.mjs <katalog_rozszerzenia> <url_strony_wynikow>
-// Rozszerzenie ustawia performance.mark("too.overlay.injected") w skrypcie treści; strona wyników z atrapą SERP (tests/e2e/atrapy).
+//   node tests/performance/devices/overlay_injection.mjs <katalog_rozszerzenia> <url_strony_wynikow>
+// Rozszerzenie ustawia performance.mark("too.overlay.injected") w skrypcie treści; strona wyników z atrapą SERP (adres podany w drugim argumencie).
 import { existsSync } from 'node:fs';
 
 const [directory, address] = process.argv.slice(2);

@@ -16,5 +16,5 @@ Pięć światów (Kotlin, Rust, TypeScript ×2, Python) bez wspólnego kompilato
 ## Skutki
 
 - Test świeżości (`tools/check-freshness.sh`) w `tools/ladder.sh fast` i w hooku `pre-commit`: ręczna zmiana wytworu albo `contract.json` bez generatora zatrzymuje commit.
-- Test zgodności koperty z kontraktem w `tests/contract`.
+- Test zgodności koperty z kontraktem w `tests/integration/contract`.
 - Emiter Pythona generuje klasy `dataclass` ze stdlib (bez `pydantic`), by pakiet działał bez zależności; warstwa `pydantic` może zostać dodana bez zmiany kontraktu.

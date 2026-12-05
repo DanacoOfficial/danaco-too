@@ -154,8 +154,8 @@ skipped "Kotlin (ktlint/detekt), Rust (clippy), ESLint — poza drabiną"
 
 # --- 3. Testy jednostkowe Pythona ---------------------------------------------
 show "3. testy jednostkowe Pythona"
-run_tests services/core/tests services/worker/tests tests/contract || error "testy jednostkowe Pythona (rdzeń + worker + kontrakt)"
-ok "testy: services/core/tests, services/worker/tests, tests/contract"
+run_tests services/core/tests services/worker/tests tests/integration/contract || error "testy jednostkowe Pythona (rdzeń + worker + kontrakt)"
+ok "testy: services/core/tests, services/worker/tests, tests/integration/contract"
 
 # --- 3b. Testy TypeScript uruchamiane przez node (bez instalacji zależności; node >= 22.18 usuwa typy sam) -------
 show "3b. testy TypeScript (node --test) i zgodność tekstów"
