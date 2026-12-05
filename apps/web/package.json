@@ -5,12 +5,12 @@
   "description": "Klient webowy Danaco Too (SPA, TypeScript, bez frameworka).",
   "type": "module",
   "scripts": {
-    "build": "vite build && node tools/build-site.mjs --cel dist",
+    "build": "vite build && node tools/build-site.mjs --target dist",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
     "e2e": "node tests/e2e/e2e.cjs 4599 .",
     "build:app": "vite build",
-    "build:site": "node tools/build-site.mjs --cel dist"
+    "build:site": "node tools/build-site.mjs --target dist"
   },
   "dependencies": {
     "@danaco-too/contract": "workspace:*"

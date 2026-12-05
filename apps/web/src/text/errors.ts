@@ -2,52 +2,52 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Komunikaty błędów dla użytkownika: co się stało (tytuł) i co zrobić (opis); szczegóły techniczne osobno.
-import { TEKST } from './pl.ts';
+import { TEXT } from './pl.ts';
 
-export interface OpisBledu {
-  tytul: string;
-  opis: string;
-  szczegoly?: string;
+export interface ErrorDescription {
+  title: string;
+  description: string;
+  details?: string;
 }
 
-export interface Komunikat {
-  tytul: string;
-  opis: string;
+export interface Message {
+  title: string;
+  description: string;
 }
 
-type KodBledu = keyof typeof TEKST.bledy.kody;
+type ErrorCode = keyof typeof TEXT.errors.codes;
 
 /** Kody, dla których komunikat serwera jest konkretny (np. „Takie zadanie już czeka w kolejce.”) i lepszy od ogólnego. */
-const KODY_Z_KOMUNIKATEM_SERWERA = new Set(['E_BAD_REQUEST', 'E_CONFLICT', 'E_NOT_FOUND']);
+const CODES_WITH_SERVER_MESSAGE = new Set(['E_BAD_REQUEST', 'E_CONFLICT', 'E_NOT_FOUND']);
 
 /** Komunikat dla kodu błędu kontraktu; dla kodów spoza kontraktu (np. HTTP_502) — komunikat ogólny. */
-export function komunikatKodu(kod: string): Komunikat {
-  return (TEKST.bledy.kody as Record<string, Komunikat>)[kod] ?? TEKST.bledy.domyslny;
+export function codeMessage(code: string): Message {
+  return (TEXT.errors.codes as Record<string, Message>)[code] ?? TEXT.errors.default;
 }
 
 /** Tytuł błędu do pokazania użytkownikowi: komunikat serwera tylko dla kodów, w których jest konkretny. */
-export function tytulBledu(kod: string, komunikatSerwera: string | undefined): string {
-  if (komunikatSerwera && KODY_Z_KOMUNIKATEM_SERWERA.has(kod)) return komunikatSerwera;
-  return komunikatKodu(kod as KodBledu).tytul;
+export function titleError(code: string, serverMessage: string | undefined): string {
+  if (serverMessage && CODES_WITH_SERVER_MESSAGE.has(code)) return serverMessage;
+  return codeMessage(code as ErrorCode).title;
 }
 
-interface BladZKodem {
-  kod: string;
+interface ErrorWithCode {
+  code: string;
   message: string;
-  opis: string;
-  szczegoly: string;
+  description: string;
+  details: string;
 }
 
-function maKod(blad: unknown): blad is BladZKodem {
-  return blad instanceof Error && typeof (blad as Partial<BladZKodem>).kod === 'string' && typeof (blad as Partial<BladZKodem>).opis === 'string';
+function hasCode(error: unknown): error is ErrorWithCode {
+  return error instanceof Error && typeof (error as Partial<ErrorWithCode>).code === 'string' && typeof (error as Partial<ErrorWithCode>).description === 'string';
 }
 
 /** Opis dowolnego błędu: błąd serwera według kodu, inny wyjątek — komunikat domyślny ekranu z treścią wyjątku w szczegółach. */
-export function opisBledu(blad: unknown, domyslny: Komunikat | string): OpisBledu {
-  const baza: Komunikat = typeof domyslny === 'string' ? { tytul: domyslny, opis: TEKST.bledy.domyslny.opis } : domyslny;
-  if (maKod(blad)) return { tytul: blad.message, opis: blad.opis, szczegoly: blad.szczegoly };
-  if (blad instanceof Error && blad.message) return { ...baza, szczegoly: blad.message };
-  return { ...baza };
+export function errorDescription(error: unknown, fallback: Message | string): ErrorDescription {
+  const base: Message = typeof fallback === 'string' ? { title: fallback, description: TEXT.errors.default.description } : fallback;
+  if (hasCode(error)) return { title: error.message, description: error.description, details: error.details };
+  if (error instanceof Error && error.message) return { ...base, details: error.message };
+  return { ...base };
 }
 
 /**
@@ -55,13 +55,13 @@ export function opisBledu(blad: unknown, domyslny: Komunikat | string): OpisBled
  * `E_RATE_LIMITED`) i kod błędny, użyty albo wygasły (403, `E_PAIRING_CODE_INVALID`, `E_PAIRING_CODE_EXPIRED`) dostają
  * komunikat z instrukcją; pozostałe — opis ogólny według kodu. Kod i komunikat serwera zostają w „Szczegółach”.
  */
-export function opisBleduParowania(blad: unknown, domyslny: Komunikat): OpisBledu {
-  const ogolny = opisBledu(blad, domyslny);
-  const b = blad as { kod?: unknown; status?: unknown } | null;
-  const kod = typeof b?.kod === 'string' ? b.kod : '';
+export function pairingErrorDescription(error: unknown, fallback: Message): ErrorDescription {
+  const general = errorDescription(error, fallback);
+  const b = error as { code?: unknown; status?: unknown } | null;
+  const code = typeof b?.code === 'string' ? b.code : '';
   const status = typeof b?.status === 'number' ? b.status : 0;
-  const p = TEKST.parowanie;
-  if (kod === 'E_RATE_LIMITED' || status === 429) return { ...p.bladLimit, szczegoly: ogolny.szczegoly };
-  if (kod === 'E_PAIRING_CODE_INVALID' || kod === 'E_PAIRING_CODE_EXPIRED' || status === 403) return { ...p.bladKod, szczegoly: ogolny.szczegoly };
-  return ogolny;
+  const p = TEXT.pairing;
+  if (code === 'E_RATE_LIMITED' || status === 429) return { ...p.errorLimit, details: general.details };
+  if (code === 'E_PAIRING_CODE_INVALID' || code === 'E_PAIRING_CODE_EXPIRED' || status === 403) return { ...p.errorCode, details: general.details };
+  return general;
 }

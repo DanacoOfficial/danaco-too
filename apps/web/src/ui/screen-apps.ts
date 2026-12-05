@@ -2,70 +2,70 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Aplikacje: wersje testowe do pobrania (Android, Windows, rozszerzenie przeglądarki) z /releases/latest.json.
-import { t, TEKST } from '../text/pl.ts';
-import { esc, ikona, komunikatBledu, plakietka, stanPusty, stanSzkieletu } from './html.ts';
-import { blokSzczegolow } from './text-html.ts';
-import type { Aplikacja } from './types.ts';
+import { t, TEXT } from '../text/pl.ts';
+import { esc, icon, errorMessage, badge, emptyState, skeletonState } from './html.ts';
+import { detailsBlock } from './text-html.ts';
+import type { App } from './types.ts';
 
-export interface PlikWydania {
-  nazwa: string;
-  wersja: string;
-  plik: string;
-  opis?: string;
-  rozmiar?: number;
+export interface ReleaseFile {
+  name: string;
+  version: string;
+  file: string;
+  description?: string;
+  size?: number;
   sha256?: string;
 }
 
-const T = TEKST.aplikacje;
-const OPISY: Record<string, string> = { android: T.android, windows: T.windows, rozszerzenie: T.rozszerzenie };
+const T = TEXT.apps;
+const DESCRIPTIONS: Record<string, string> = { android: T.android, windows: T.windows, extension: T.extension };
 
-export function opisPliku(p: PlikWydania): string {
-  if (p.opis) return p.opis;
-  const n = p.nazwa.toLowerCase();
-  return n.includes('android') ? OPISY['android']! : n.includes('windows') ? OPISY['windows']! : n.includes('rozszerz') || n.includes('extension') ? OPISY['rozszerzenie']! : T.wersjaTestowa;
+export function fileDescription(p: ReleaseFile): string {
+  if (p.description) return p.description;
+  const n = p.name.toLowerCase();
+  return n.includes('android') ? DESCRIPTIONS['android']! : n.includes('windows') ? DESCRIPTIONS['windows']! : n.includes('expand') || n.includes('extension') ? DESCRIPTIONS['extension']! : T.testVersion;
 }
 
-export function formatRozmiaru(bajty?: number): string {
-  if (!bajty) return '';
-  return bajty >= 1_048_576 ? `${(bajty / 1_048_576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(bajty / 1024))} KB`;
+export function formatSize(bytes?: number): string {
+  if (!bytes) return '';
+  return bytes >= 1_048_576 ? `${(bytes / 1_048_576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-export function poprawnaListaWydan(dane: unknown): PlikWydania[] {
-  const lista = (dane as { pliki?: unknown })?.pliki;
-  if (!Array.isArray(lista)) throw new Error(T.zlyFormat);
-  return lista.filter((p): p is PlikWydania => !!p && typeof p.nazwa === 'string' && typeof p.plik === 'string' && typeof p.wersja === 'string'
-    && /^[A-Za-z0-9._-]+$/.test(p.plik));
+export function validReleaseList(data: unknown): ReleaseFile[] {
+  const list = (data as { files?: unknown })?.files;
+  if (!Array.isArray(list)) throw new Error(T.invalidFormat);
+  return list.filter((p): p is ReleaseFile => !!p && typeof p.name === 'string' && typeof p.file === 'string' && typeof p.version === 'string'
+    && /^[A-Za-z0-9._-]+$/.test(p.file));
 }
 
-export function montujAplikacje(_aplikacja: Aplikacja, korzen: HTMLElement): () => void {
-  korzen.innerHTML = `
-    <div class="too-ekran-glowa"><h2>${esc(T.tytul)}</h2></div>
-    <div class="app-tresc" id="aplikacje" aria-live="polite" aria-busy="true">${stanSzkieletu()}</div>`;
-  const kontener = korzen.querySelector<HTMLElement>('#aplikacje')!;
-  let aktywny = true;
-  async function wczytaj(): Promise<void> {
+export function mountApp(_app: App, root: HTMLElement): () => void {
+  root.innerHTML = `
+    <div class="too-screen-head"><h2>${esc(T.title)}</h2></div>
+    <div class="app-content" id="apps" aria-live="polite" aria-busy="true">${skeletonState()}</div>`;
+  const container = root.querySelector<HTMLElement>('#apps')!;
+  let active = true;
+  async function load(): Promise<void> {
     try {
-      const odp = await fetch('/releases/latest.json', { cache: 'no-cache' });
-      if (!odp.ok) throw new Error(odp.status === 404 ? 'brak' : `HTTP ${odp.status}`);
-      const pliki = poprawnaListaWydan(await odp.json());
-      if (!aktywny) return;
-      kontener.innerHTML = pliki.length === 0
-        ? stanPusty('start', T.pusty.tytul, T.pusty.opis)
-        : `<p class="app-pomoc">${esc(T.wstep)}</p><div class="too-siatka">${pliki.map((p) => `
-          <article class="too-karta app-karta-wydania"><div class="app-rzad"><h3>${esc(p.nazwa)}</h3>${plakietka('akcent', p.wersja, true)}</div>
-            <p class="app-pomoc">${esc(opisPliku(p))}</p>
-            <div class="app-rzad"><a class="too-btn too-btn--glowny too-btn--maly" href="/releases/${encodeURIComponent(p.plik)}" download>${ikona('start', true)}${esc(p.rozmiar ? t(T.pobierzRozmiar, { rozmiar: formatRozmiaru(p.rozmiar) }) : T.pobierz)}</a></div>
-            ${blokSzczegolow([t(T.plik, { plik: p.plik }), p.sha256 ? t(T.suma, { suma: p.sha256 }) : ''].filter(Boolean).join(' · '))}</article>`).join('')}</div>`;
-    } catch (blad) {
-      if (!aktywny) return;
-      const brak = blad instanceof Error && blad.message === 'brak';
-      const k = brak ? T.brak : T.blad;
-      kontener.innerHTML = komunikatBledu(k.tytul, k.opis, 'ponow', brak ? '' : blokSzczegolow(blad instanceof Error ? blad.message : ''));
+      const reply = await fetch('/releases/latest.json', { cache: 'no-cache' });
+      if (!reply.ok) throw new Error(reply.status === 404 ? 'none' : `HTTP ${reply.status}`);
+      const files = validReleaseList(await reply.json());
+      if (!active) return;
+      container.innerHTML = files.length === 0
+        ? emptyState('start', T.empty.title, T.empty.description)
+        : `<p class="app-help">${esc(T.intro)}</p><div class="too-grid">${files.map((p) => `
+          <article class="too-card app-card-releases"><div class="app-row"><h3>${esc(p.name)}</h3>${badge('accent', p.version, true)}</div>
+            <p class="app-help">${esc(fileDescription(p))}</p>
+            <div class="app-row"><a class="too-btn too-btn--main too-btn--small" href="/releases/${encodeURIComponent(p.file)}" download>${icon('start', true)}${esc(p.size ? t(T.downloadSize, { size: formatSize(p.size) }) : T.download)}</a></div>
+            ${detailsBlock([t(T.file, { file: p.file }), p.sha256 ? t(T.sum, { sum: p.sha256 }) : ''].filter(Boolean).join(' · '))}</article>`).join('')}</div>`;
+    } catch (error) {
+      if (!active) return;
+      const missing = error instanceof Error && error.message === 'none';
+      const k = missing ? T.missing : T.error;
+      container.innerHTML = errorMessage(k.title, k.description, 'retry', missing ? '' : detailsBlock(error instanceof Error ? error.message : ''));
     } finally {
-      kontener.setAttribute('aria-busy', 'false');
+      container.setAttribute('aria-busy', 'false');
     }
   }
-  korzen.addEventListener('click', (z) => { if ((z.target as HTMLElement).closest('[data-akcja=ponow]')) void wczytaj(); });
-  void wczytaj();
-  return () => { aktywny = false; };
+  root.addEventListener('click', (z) => { if ((z.target as HTMLElement).closest('[data-action=retry]')) void load(); });
+  void load();
+  return () => { active = false; };
 }

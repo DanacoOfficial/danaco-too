@@ -3,186 +3,186 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BladRdzenia, KlientRdzenia, LicznikOdmowPodpisu, bladAutoryzacjiKanalu, reakcjaNaBlad } from '../src/core/client.ts';
-import { generujPare } from '../src/core/signature.ts';
-import { poprawnaListaWydan, formatRozmiaru } from '../src/ui/screen-apps.ts';
-import { TEKST } from '../src/text/pl.ts';
+import { CoreError, CoreClient, SignatureRefusalCounter, channelAuthorizationError, errorReaction } from '../src/core/client.ts';
+import { generatePair } from '../src/core/signature.ts';
+import { validReleaseList, formatSize } from '../src/ui/screen-apps.ts';
+import { TEXT } from '../src/text/pl.ts';
 
-function odpowiedz(status: number, ciało: unknown): Response {
+function answer(status: number, ciało: unknown): Response {
   return new Response(JSON.stringify(ciało), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
 test('zdrowie: poprawna odpowiedź', async () => {
-  const k = new KlientRdzenia('', async () => odpowiedz(200, { status: 'ok', version: '0.2.0', sha: 'x' }));
-  assert.equal((await k.zdrowie()).version, '0.2.0');
+  const k = new CoreClient('', async () => answer(200, { status: 'ok', version: '0.2.0', sha: 'x' }));
+  assert.equal((await k.health()).version, '0.2.0');
 });
 
 test('błąd sieci to BladRdzenia E_OFFLINE', async () => {
-  const k = new KlientRdzenia('', async () => { throw new TypeError('fetch failed'); });
-  await assert.rejects(k.zdrowie(), (e: unknown) => e instanceof BladRdzenia && e.offline && e.status === 0);
+  const k = new CoreClient('', async () => { throw new TypeError('fetch failed'); });
+  await assert.rejects(k.health(), (e: unknown) => e instanceof CoreError && e.offline && e.status === 0);
 });
 
 test('błąd rdzenia zachowuje kod i komunikat z kontraktu', async () => {
-  const k = new KlientRdzenia('', async () => odpowiedz(403, { code: 'E_PAIRING_CODE_INVALID', message: 'Kod rejestracji jest nieprawidłowy lub został już użyty.', status: 'error' }));
-  const para = await generujPare();
-  await assert.rejects(k.zarejestruj('ZLYKOD0000', 'Test', 'AAAA', para.prywatny), (e: unknown) =>
-    e instanceof BladRdzenia && e.kod === 'E_PAIRING_CODE_INVALID' && e.status === 403);
+  const k = new CoreClient('', async () => answer(403, { code: 'E_PAIRING_CODE_INVALID', message: 'Kod rejestracji jest nieprawidłowy lub został już użyty.', status: 'error' }));
+  const pair = await generatePair();
+  await assert.rejects(k.register('ZLYKOD0000', 'Test', 'AAAA', pair.privateKey), (e: unknown) =>
+    e instanceof CoreError && e.code === 'E_PAIRING_CODE_INVALID' && e.status === 403);
 });
 
 test('żądanie bez tożsamości kończy się E_UNAUTHORIZED bez wysyłania', async () => {
-  let wywolano = false;
-  const k = new KlientRdzenia('', async () => { wywolano = true; return odpowiedz(200, {}); });
-  await assert.rejects(k.stan(), (e: unknown) => e instanceof BladRdzenia && e.kod === 'E_UNAUTHORIZED');
-  assert.equal(wywolano, false);
+  let called = false;
+  const k = new CoreClient('', async () => { called = true; return answer(200, {}); });
+  await assert.rejects(k.state(), (e: unknown) => e instanceof CoreError && e.code === 'E_UNAUTHORIZED');
+  assert.equal(called, false);
 });
 
 test('podpisane żądanie niesie nagłówki X-Too-* i treść JSON', async () => {
-  const para = await generujPare();
-  let naglowki: Record<string, string> = {};
+  const pair = await generatePair();
+  let headers: Record<string, string> = {};
   let ciało = '';
-  const k = new KlientRdzenia('', async (_a, o) => { naglowki = o?.headers as Record<string, string>; ciało = String(o?.body ?? ''); return odpowiedz(202, { conversationId: 'r', messageId: 'm', duplicate: false }); });
-  k.ustawTozsamosc({ deviceId: 'dev-1', prywatny: para.prywatny });
-  await k.wyslij('r', 'cześć', 'klient-1');
-  assert.equal(naglowki['X-Too-Device'], 'dev-1');
-  assert.match(naglowki['X-Too-Nonce']!, /^[A-Za-z0-9_-]{16,64}$/);
-  assert.ok(naglowki['X-Too-Signature']);
-  assert.deepEqual(JSON.parse(ciało), { text: 'cześć', clientId: 'klient-1' });
+  const k = new CoreClient('', async (_a, o) => { headers = o?.headers as Record<string, string>; ciało = String(o?.body ?? ''); return answer(202, { conversationId: 'r', messageId: 'm', duplicate: false }); });
+  k.setIdentity({ deviceId: 'dev-1', privateKey: pair.privateKey });
+  await k.send('r', 'cześć', 'client-1');
+  assert.equal(headers['X-Too-Device'], 'dev-1');
+  assert.match(headers['X-Too-Nonce']!, /^[A-Za-z0-9_-]{16,64}$/);
+  assert.ok(headers['X-Too-Signature']);
+  assert.deepEqual(JSON.parse(ciało), { text: 'cześć', clientId: 'client-1' });
 });
 
 test('strumień zdarzeń odczytuje koperty z SSE i przekazuje Last-Event-ID', async () => {
-  const para = await generujPare();
-  let naglowki: Record<string, string> = {};
-  const tekst = 'id: 3\nevent: chat.chunk\ndata: {"type":"chat.chunk","id":"1","sessionId":"s","payload":{"index":0,"text":"A","conversationId":"r"},"status":"ok","timestamp":"t","seq":3}\n\n';
-  const k = new KlientRdzenia('', async (_a, o) => { naglowki = o?.headers as Record<string, string>; return new Response(tekst, { status: 200 }); });
-  k.ustawTozsamosc({ deviceId: 'dev-1', prywatny: para.prywatny });
-  const odebrane: string[] = [];
-  await k.strumien(2, (kop) => odebrane.push(`${kop.type}:${kop.seq}`), new AbortController().signal);
-  assert.deepEqual(odebrane, ['chat.chunk:3']);
-  assert.equal(naglowki['Last-Event-ID'], '2');
+  const pair = await generatePair();
+  let headers: Record<string, string> = {};
+  const text = 'id: 3\nevent: chat.chunk\ndata: {"type":"chat.chunk","id":"1","sessionId":"s","payload":{"index":0,"text":"A","conversationId":"r"},"status":"ok","timestamp":"t","seq":3}\n\n';
+  const k = new CoreClient('', async (_a, o) => { headers = o?.headers as Record<string, string>; return new Response(text, { status: 200 }); });
+  k.setIdentity({ deviceId: 'dev-1', privateKey: pair.privateKey });
+  const received: string[] = [];
+  await k.stream(2, (kop) => received.push(`${kop.type}:${kop.seq}`), new AbortController().signal);
+  assert.deepEqual(received, ['chat.chunk:3']);
+  assert.equal(headers['Last-Event-ID'], '2');
 });
 
 test('strumień: przerwanie podczas podpisywania (po wejściu, przed podpięciem słuchacza) nie wysyła żądania', async () => {
-  const para = await generujPare();
-  let wywolan = 0;
-  const k = new KlientRdzenia('', async () => { wywolan += 1; return new Response('', { status: 200 }); });
-  k.ustawTozsamosc({ deviceId: 'dev-1', prywatny: para.prywatny });
+  const pair = await generatePair();
+  let calls = 0;
+  const k = new CoreClient('', async () => { calls += 1; return new Response('', { status: 200 }); });
+  k.setIdentity({ deviceId: 'dev-1', privateKey: pair.privateKey });
   const ster = new AbortController();
-  const p = k.strumien(null, () => {}, ster.signal);
+  const p = k.stream(null, () => {}, ster.signal);
   ster.abort(); // sygnał przerwany w oknie wyścigu: w trakcie await podpisane, zanim podpięto słuchacz „abort”
   await p;
-  assert.equal(wywolan, 0, 'żądanie strumienia nie zostało wysłane po przerwaniu');
+  assert.equal(calls, 0, 'żądanie strumienia nie zostało wysłane po przerwaniu');
 });
 
 test('lista wydań: filtruje wpisy bez poprawnej nazwy pliku', () => {
-  const l = poprawnaListaWydan({ pliki: [
-    { nazwa: 'A', wersja: '1', plik: 'a.apk' },
-    { nazwa: 'B', wersja: '1', plik: '../etc/passwd' },
-    { nazwa: 'C', wersja: '1' },
+  const l = validReleaseList({ files: [
+    { name: 'A', version: '1', file: 'a.apk' },
+    { name: 'B', version: '1', file: '../etc/passwd' },
+    { name: 'C', version: '1' },
   ] });
-  assert.deepEqual(l.map((p) => p.plik), ['a.apk']);
-  assert.throws(() => poprawnaListaWydan({}));
-  assert.equal(formatRozmiaru(2_097_152), '2,0 MB');
+  assert.deepEqual(l.map((p) => p.file), ['a.apk']);
+  assert.throws(() => validReleaseList({}));
+  assert.equal(formatSize(2_097_152), '2,0 MB');
 });
 
 test('błąd rdzenia: komunikat dla użytkownika z pliku tekstów, komunikat serwera w szczegółach', async () => {
-  const k = new KlientRdzenia('', async () => odpowiedz(403, { code: 'E_PAIRING_CODE_INVALID', message: 'Kod rejestracji jest nieprawidłowy lub został już użyty.', status: 'error' }));
-  const para = await generujPare();
-  await assert.rejects(k.zarejestruj('ZLYKOD0000', 'Test', 'AAAA', para.prywatny), (e: unknown) =>
-    e instanceof BladRdzenia && e.message === TEKST.bledy.kody.E_PAIRING_CODE_INVALID.tytul && e.opis === TEKST.bledy.kody.E_PAIRING_CODE_INVALID.opis
-    && e.szczegoly === 'E_PAIRING_CODE_INVALID: Kod rejestracji jest nieprawidłowy lub został już użyty.');
-  const konflikt = new KlientRdzenia('', async () => odpowiedz(409, { code: 'E_CONFLICT', message: 'Takie zadanie już czeka w kolejce.', status: 'error' }));
-  konflikt.ustawTozsamosc({ deviceId: 'dev-1', prywatny: para.prywatny });
-  await assert.rejects(konflikt.stan(), (e: unknown) => e instanceof BladRdzenia && e.message === 'Takie zadanie już czeka w kolejce.' && e.szczegoly === 'Kod błędu: E_CONFLICT');
-  const nieznany = new KlientRdzenia('', async () => new Response('bramka', { status: 502 }));
-  nieznany.ustawTozsamosc({ deviceId: 'dev-1', prywatny: para.prywatny });
-  await assert.rejects(nieznany.stan(), (e: unknown) => e instanceof BladRdzenia && e.kod === 'HTTP_502' && e.message === TEKST.bledy.domyslny.tytul);
+  const k = new CoreClient('', async () => answer(403, { code: 'E_PAIRING_CODE_INVALID', message: 'Kod rejestracji jest nieprawidłowy lub został już użyty.', status: 'error' }));
+  const pair = await generatePair();
+  await assert.rejects(k.register('ZLYKOD0000', 'Test', 'AAAA', pair.privateKey), (e: unknown) =>
+    e instanceof CoreError && e.message === TEXT.errors.codes.E_PAIRING_CODE_INVALID.title && e.description === TEXT.errors.codes.E_PAIRING_CODE_INVALID.description
+    && e.details === 'E_PAIRING_CODE_INVALID: Kod rejestracji jest nieprawidłowy lub został już użyty.');
+  const conflict = new CoreClient('', async () => answer(409, { code: 'E_CONFLICT', message: 'Takie zadanie już czeka w kolejce.', status: 'error' }));
+  conflict.setIdentity({ deviceId: 'dev-1', privateKey: pair.privateKey });
+  await assert.rejects(conflict.state(), (e: unknown) => e instanceof CoreError && e.message === 'Takie zadanie już czeka w kolejce.' && e.details === 'Kod błędu: E_CONFLICT');
+  const unknown = new CoreClient('', async () => new Response('bramka', { status: 502 }));
+  unknown.setIdentity({ deviceId: 'dev-1', privateKey: pair.privateKey });
+  await assert.rejects(unknown.state(), (e: unknown) => e instanceof CoreError && e.code === 'HTTP_502' && e.message === TEXT.errors.default.title);
 });
 
 // --- ustalenie „401/4401 traktowane jak odwołanie: kasowanie tożsamości”: tożsamość znika wyłącznie po odwołaniu urządzenia ---
 
 test('reakcja na błąd: kasowanie tożsamości tylko dla E_DEVICE_REVOKED, 401 to odmowa podpisu', () => {
-  assert.equal(reakcjaNaBlad(new BladRdzenia('E_DEVICE_REVOKED', undefined, 403)), 'odwolane');
-  assert.equal(reakcjaNaBlad(new BladRdzenia('E_UNAUTHORIZED', undefined, 401)), 'odmowa-podpisu');
-  assert.equal(reakcjaNaBlad(new BladRdzenia('HTTP_401', undefined, 401)), 'odmowa-podpisu');
-  assert.equal(reakcjaNaBlad(new BladRdzenia('E_FORBIDDEN', undefined, 403)), 'inny', '403 z innym kodem nie jest odwołaniem');
-  assert.equal(reakcjaNaBlad(new BladRdzenia('HTTP_403', undefined, 403)), 'inny');
-  assert.equal(reakcjaNaBlad(new BladRdzenia('E_OFFLINE', undefined, 0)), 'inny');
-  assert.equal(reakcjaNaBlad(new Error('x')), 'inny');
+  assert.equal(errorReaction(new CoreError('E_DEVICE_REVOKED', undefined, 403)), 'revoked');
+  assert.equal(errorReaction(new CoreError('E_UNAUTHORIZED', undefined, 401)), 'denial-signature');
+  assert.equal(errorReaction(new CoreError('HTTP_401', undefined, 401)), 'denial-signature');
+  assert.equal(errorReaction(new CoreError('E_FORBIDDEN', undefined, 403)), 'other', '403 z innym kodem nie jest odwołaniem');
+  assert.equal(errorReaction(new CoreError('HTTP_403', undefined, 403)), 'other');
+  assert.equal(errorReaction(new CoreError('E_OFFLINE', undefined, 0)), 'other');
+  assert.equal(errorReaction(new Error('x')), 'other');
 });
 
 test('HTTP: 401 daje błąd odmowy podpisu, 403 E_DEVICE_REVOKED błąd odwołania', async () => {
-  const para = await generujPare();
-  const k401 = new KlientRdzenia('', async () => odpowiedz(401, { code: 'E_UNAUTHORIZED', message: 'x', status: 'error' }));
-  k401.ustawTozsamosc({ deviceId: 'dev-1', prywatny: para.prywatny });
-  await assert.rejects(k401.stan(), (e: unknown) => reakcjaNaBlad(e) === 'odmowa-podpisu');
-  const k403 = new KlientRdzenia('', async () => odpowiedz(403, { code: 'E_DEVICE_REVOKED', message: 'x', status: 'error' }));
-  k403.ustawTozsamosc({ deviceId: 'dev-1', prywatny: para.prywatny });
-  await assert.rejects(k403.stan(), (e: unknown) => reakcjaNaBlad(e) === 'odwolane');
+  const pair = await generatePair();
+  const k401 = new CoreClient('', async () => answer(401, { code: 'E_UNAUTHORIZED', message: 'x', status: 'error' }));
+  k401.setIdentity({ deviceId: 'dev-1', privateKey: pair.privateKey });
+  await assert.rejects(k401.state(), (e: unknown) => errorReaction(e) === 'denial-signature');
+  const k403 = new CoreClient('', async () => answer(403, { code: 'E_DEVICE_REVOKED', message: 'x', status: 'error' }));
+  k403.setIdentity({ deviceId: 'dev-1', privateKey: pair.privateKey });
+  await assert.rejects(k403.state(), (e: unknown) => errorReaction(e) === 'revoked');
 });
 
 test('kanał WebSocket: 4403 to odwołanie, 4401 przed gotowością odmowa podpisu, 4401 po gotowości zwykłe rozłączenie', () => {
-  assert.equal(reakcjaNaBlad(bladAutoryzacjiKanalu({ kod: 4403, przedGotowoscia: false })), 'odwolane');
-  assert.equal(reakcjaNaBlad(bladAutoryzacjiKanalu({ kod: 4403, przedGotowoscia: true })), 'odwolane');
-  assert.equal(reakcjaNaBlad(bladAutoryzacjiKanalu({ kod: 4401, przedGotowoscia: true })), 'odmowa-podpisu');
-  assert.equal(bladAutoryzacjiKanalu({ kod: 4401, przedGotowoscia: false }), null, 'timeout okresowego wyzwania po uśpieniu nie jest odmową');
-  assert.equal(bladAutoryzacjiKanalu({ kod: 1006, przedGotowoscia: true }), null);
+  assert.equal(errorReaction(channelAuthorizationError({ code: 4403, beforeReady: false })), 'revoked');
+  assert.equal(errorReaction(channelAuthorizationError({ code: 4403, beforeReady: true })), 'revoked');
+  assert.equal(errorReaction(channelAuthorizationError({ code: 4401, beforeReady: true })), 'denial-signature');
+  assert.equal(channelAuthorizationError({ code: 4401, beforeReady: false }), null, 'timeout okresowego wyzwania po uśpieniu nie jest odmową');
+  assert.equal(channelAuthorizationError({ code: 1006, beforeReady: true }), null);
 });
 
 test('propozycja ponownego parowania dopiero po trzech kolejnych odmowach przy skorygowanym zegarze', () => {
-  const licznik = new LicznikOdmowPodpisu();
-  assert.equal(licznik.odmowa(false), false);
-  assert.equal(licznik.odmowa(false), false);
-  assert.equal(licznik.odmowa(false), true, 'trzecia odmowa');
-  assert.equal(licznik.odmowa(false), false);
-  assert.equal(licznik.odmowa(true), false, 'odmowa wyjaśniona korektą zegara zeruje licznik');
-  assert.equal(licznik.odmowa(false), false);
-  assert.equal(licznik.odmowa(false), false);
-  licznik.reset();
-  assert.equal(licznik.odmowa(false), false, 'po osiągnięciu gotowości licznik jest zerowany');
+  const counter = new SignatureRefusalCounter();
+  assert.equal(counter.refusal(false), false);
+  assert.equal(counter.refusal(false), false);
+  assert.equal(counter.refusal(false), true, 'trzecia odmowa');
+  assert.equal(counter.refusal(false), false);
+  assert.equal(counter.refusal(true), false, 'odmowa wyjaśniona korektą zegara zeruje licznik');
+  assert.equal(counter.refusal(false), false);
+  assert.equal(counter.refusal(false), false);
+  counter.reset();
+  assert.equal(counter.refusal(false), false, 'po osiągnięciu gotowości licznik jest zerowany');
 });
 
 // --- ustalenie „Historia ładuje tylko pierwszą stronę”: historia stronami ---
 
-function strona(od: number, ile: number, hasMore: boolean): Response {
-  const items = Array.from({ length: ile }, (_, i) => ({ messageId: `m${od + i}`, seq: od + i, role: 'user', text: 't', status: 'complete', createdAt: 't' }));
-  return odpowiedz(200, { conversationId: 'r1', items, hasMore });
+function page(start: number, count: number, hasMore: boolean): Response {
+  const items = Array.from({ length: count }, (_, i) => ({ messageId: `m${start + i}`, seq: start + i, role: 'user', text: 't', status: 'complete', createdAt: 't' }));
+  return answer(200, { conversationId: 'r1', items, hasMore });
 }
 
 test('historiaPelna pobiera kolejne strony z po = ostatni seq, dopóki hasMore', async () => {
-  const para = await generujPare();
-  const adresy: string[] = [];
-  const k = new KlientRdzenia('', async (a) => {
-    adresy.push(a);
-    const po = Number(/po=(\d+)/.exec(a)![1]);
-    return po === 0 ? strona(1, 200, true) : po === 200 ? strona(201, 200, true) : strona(401, 50, false);
+  const pair = await generatePair();
+  const addresses: string[] = [];
+  const k = new CoreClient('', async (a) => {
+    addresses.push(a);
+    const after = Number(/after=(\d+)/.exec(a)![1]);
+    return after === 0 ? page(1, 200, true) : after === 200 ? page(201, 200, true) : page(401, 50, false);
   });
-  k.ustawTozsamosc({ deviceId: 'dev-1', prywatny: para.prywatny });
-  const wynik = await k.historiaPelna('r1');
-  assert.equal(wynik.items.length, 450);
-  assert.equal(wynik.items[449]!.seq, 450);
-  assert.equal(wynik.hasMore, false);
-  assert.deepEqual(adresy.map((a) => /po=(\d+)/.exec(a)![1]), ['0', '200', '400']);
+  k.setIdentity({ deviceId: 'dev-1', privateKey: pair.privateKey });
+  const result = await k.fullHistory('r1');
+  assert.equal(result.items.length, 450);
+  assert.equal(result.items[449]!.seq, 450);
+  assert.equal(result.hasMore, false);
+  assert.deepEqual(addresses.map((a) => /after=(\d+)/.exec(a)![1]), ['0', '200', '400']);
 });
 
-test('historiaPelna trzyma koniec rozmowy: co najwyżej `maks` ostatnich wiadomości', async () => {
-  const para = await generujPare();
-  const k = new KlientRdzenia('', async (a) => {
-    const po = Number(/po=(\d+)/.exec(a)![1]);
-    return po === 0 ? strona(1, 200, true) : po === 200 ? strona(201, 200, true) : strona(401, 100, false);
+test('historiaPelna trzyma koniec rozmowy: co najwyżej `max` ostatnich wiadomości', async () => {
+  const pair = await generatePair();
+  const k = new CoreClient('', async (a) => {
+    const after = Number(/after=(\d+)/.exec(a)![1]);
+    return after === 0 ? page(1, 200, true) : after === 200 ? page(201, 200, true) : page(401, 100, false);
   });
-  k.ustawTozsamosc({ deviceId: 'dev-1', prywatny: para.prywatny });
-  const wynik = await k.historiaPelna('r1', 300);
-  assert.equal(wynik.items.length, 300);
-  assert.equal(wynik.items[0]!.seq, 201);
-  assert.equal(wynik.items[299]!.seq, 500);
+  k.setIdentity({ deviceId: 'dev-1', privateKey: pair.privateKey });
+  const result = await k.fullHistory('r1', 300);
+  assert.equal(result.items.length, 300);
+  assert.equal(result.items[0]!.seq, 201);
+  assert.equal(result.items[299]!.seq, 500);
 });
 
 test('historiaPelna nie zapętla się, gdy rdzeń zgłasza hasMore bez postępu seq', async () => {
-  const para = await generujPare();
-  let wywolania = 0;
-  const k = new KlientRdzenia('', async () => { wywolania += 1; return strona(1, 3, true); });
-  k.ustawTozsamosc({ deviceId: 'dev-1', prywatny: para.prywatny });
-  const wynik = await k.historiaPelna('r1');
-  assert.equal(wywolania, 2, 'drugie pobranie z po=3 zwraca te same seq, więc przerywamy');
-  assert.equal(wynik.hasMore, true);
+  const pair = await generatePair();
+  let calls = 0;
+  const k = new CoreClient('', async () => { calls += 1; return page(1, 3, true); });
+  k.setIdentity({ deviceId: 'dev-1', privateKey: pair.privateKey });
+  const result = await k.fullHistory('r1');
+  assert.equal(calls, 2, 'drugie pobranie z po=3 zwraca te same seq, więc przerywamy');
+  assert.equal(result.hasMore, true);
 });

@@ -6,33 +6,33 @@
 // faktycznie wykonuje działanie na komputerze, i zwracamy wynik odsyłany rdzeniowi kopertą device.action.result.
 //
 // Wszystkie narzędzia Windows (uruchamianie programów, pliki, schowek, wpisywanie tekstu i klawisze, okna) trafiają
-// do jednego polecenia Rust `urzadzenie_wykonaj`, które waliduje argumenty i dobiera implementację po nazwie narzędzia.
+// do jednego polecenia Rust `device_execute`, które waliduje argumenty i dobiera implementację po nazwie narzędzia.
 // Dzięki temu lista narzędzi jest jednym źródłem w kontrakcie, a warstwa TS nie musi znać szczegółów każdego z nich.
-import type { WynikDzialania } from './ws';
-import { wywolaj } from './bridge';
+import type { ActionResult } from './ws';
+import { call } from './bridge';
 
 /** Prefiks narzędzi wykonywanych na tym urządzeniu (target=windows w rejestrze kontraktu). */
-const NARZEDZIA_WINDOWS = new Set(['app.launch', 'files', 'clipboard', 'type', 'keys', 'windows']);
+const WINDOWS_TOOLS = new Set(['app.launch', 'files', 'clipboard', 'type', 'keys', 'windows']);
 
 /** Czy narzędzie o tej nazwie należy do urządzenia Windows (nazwa albo jej obszar przed kropką). */
-export function narzedzieWindows(tool: string): boolean {
-  if (NARZEDZIA_WINDOWS.has(tool)) return true;
-  const obszar = tool.split('.')[0] ?? '';
-  return NARZEDZIA_WINDOWS.has(obszar);
+export function isWindowsTool(tool: string): boolean {
+  if (WINDOWS_TOOLS.has(tool)) return true;
+  const area = tool.split('.')[0] ?? '';
+  return WINDOWS_TOOLS.has(area);
 }
 
 /**
- * Wykonawca przekazywany do SesjaWs jako `wykonajDzialanie`. Wywołuje polecenie natywne i sprowadza odpowiedź do
+ * Wykonawca przekazywany do WsSession jako `executeAction`. Wywołuje polecenie natywne i sprowadza odpowiedź do
  * kształtu DeviceActionResult ({ ok, result | error }). Nieznane narzędzie kończy się błędem, nie wyjątkiem.
  */
-export async function wykonajNarzedzie(tool: string, args: unknown): Promise<WynikDzialania> {
-  if (!narzedzieWindows(tool)) {
+export async function executeTool(tool: string, args: unknown): Promise<ActionResult> {
+  if (!isWindowsTool(tool)) {
     return { ok: false, error: `Narzędzie ${tool} nie jest obsługiwane na tym urządzeniu` };
   }
   try {
-    const result = await wywolaj<unknown>('urzadzenie_wykonaj', { tool, args: args ?? {} });
+    const result = await call<unknown>('device_execute', { tool, args: args ?? {} });
     return { ok: true, result };
-  } catch (blad) {
-    return { ok: false, error: String(blad).slice(0, 300) };
+  } catch (error) {
+    return { ok: false, error: String(error).slice(0, 300) };
   }
 }

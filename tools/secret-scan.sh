@@ -7,14 +7,14 @@
 #   tools/secret-scan.sh --tree     sprawdza całe śledzone drzewo (git grep)
 set -u
 
-KORZEN="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$KORZEN" || exit 2
-WZORCE="$(grep -vE '^[[:space:]]*(#|$)' tools/secret-patterns.txt | paste -sd'|')"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT" || exit 2
+PATTERNS="$(grep -vE '^[[:space:]]*(#|$)' tools/secret-patterns.txt | paste -sd'|')"
 
 if [ "${1:-}" = "--tree" ]; then
-  if git grep -qIE -e "$WZORCE" -- . ':!tools/secret-patterns.txt'; then
+  if git grep -qIE -e "$PATTERNS" -- . ':!tools/secret-patterns.txt'; then
     echo "KONTROLA SEKRETÓW: trafienia w pliki (wartości ukryte):" >&2
-    git grep -lIE -e "$WZORCE" -- . ':!tools/secret-patterns.txt' >&2
+    git grep -lIE -e "$PATTERNS" -- . ':!tools/secret-patterns.txt' >&2
     exit 1
   fi
   echo "kontrola sekretów (drzewo): 0 trafień"
@@ -24,10 +24,10 @@ fi
 STATUS=0
 # Lista plików rozdzielona znakiem NUL i bez cytowania ścieżek (core.quotepath=off): nazwy z polskimi znakami i spacjami nie giną.
 # Filtr dodanych wierszy odrzuca tylko nagłówek „+++ ”, a nie każdy wiersz zaczynający się od „++”.
-while IFS= read -r -d '' plik; do
-  [ -n "$plik" ] || continue
-  if git -c core.quotepath=off diff --cached -U0 -- "$plik" | grep -E '^\+' | grep -vE '^\+\+\+ ' | grep -qE -e "$WZORCE"; then
-    echo "KONTROLA SEKRETÓW: wzorzec klucza/tokenu w dodawanych wierszach pliku: $plik" >&2
+while IFS= read -r -d '' file; do
+  [ -n "$file" ] || continue
+  if git -c core.quotepath=off diff --cached -U0 -- "$file" | grep -E '^\+' | grep -vE '^\+\+\+ ' | grep -qE -e "$PATTERNS"; then
+    echo "KONTROLA SEKRETÓW: wzorzec klucza/tokenu w dodawanych wierszach pliku: $file" >&2
     STATUS=1
   fi
 done < <(git -c core.quotepath=off diff --cached --name-only -z --diff-filter=ACMR -- . ':!tools/secret-patterns.txt')

@@ -3,150 +3,150 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Decyzje i agenci (makieta too-07): karty decyzji oczekujących/rozstrzygniętych, zlecenia agentów w tle. Rozstrzygnięcie zapada w sesji. Teksty: TEKST.decyzje.
 import type { DecisionInfo, DecisionShown, OrderInfo } from '@danaco-too/contract';
-import { t, TEKST } from '../text/pl.ts';
-import { dataKrotka, esc, ikona, plakietka, stanPusty, stanSzkieletu, usd, type RodzajPlakietki } from './html.ts';
-import { komunikatZBledu, tytulZBledu } from './text-html.ts';
-import { pojawienieListy } from './motion.ts';
-import { licznikGeneracji } from './screen-messages.ts';
-import type { Aplikacja } from './types.ts';
+import { t, TEXT } from '../text/pl.ts';
+import { shortDate, esc, icon, badge, emptyState, skeletonState, usd, type BadgeKind } from './html.ts';
+import { errorMessageFrom, titleFromError } from './text-html.ts';
+import { listAppearance } from './motion.ts';
+import { generationCounter } from './screen-messages.ts';
+import type { App } from './types.ts';
 
-type Zakladka = 'oczekujace' | 'rozstrzygniete' | 'agenci';
+type Tab = 'pending' | 'resolved' | 'agents';
 
-const T = TEKST.decyzje;
-const STANY_ZLECEN: Record<string, { tekst: string; rodzaj: RodzajPlakietki }> = {
-  running: { tekst: T.stanyZlecen.running, rodzaj: 'too' },
-  queued: { tekst: T.stanyZlecen.queued, rodzaj: '' },
-  awaiting_decision: { tekst: T.stanyZlecen.awaiting_decision, rodzaj: 'decyzja' },
-  completed: { tekst: T.stanyZlecen.completed, rodzaj: 'ok' },
-  failed: { tekst: T.stanyZlecen.failed, rodzaj: 'blad' },
-  cancelled: { tekst: T.stanyZlecen.cancelled, rodzaj: '' },
+const T = TEXT.decisions;
+const ORDER_STATES: Record<string, { text: string; kind: BadgeKind }> = {
+  running: { text: T.orderStates.running, kind: 'too' },
+  queued: { text: T.orderStates.queued, kind: '' },
+  awaiting_decision: { text: T.orderStates.awaiting_decision, kind: 'decision' },
+  completed: { text: T.orderStates.completed, kind: 'ok' },
+  failed: { text: T.orderStates.failed, kind: 'error' },
+  cancelled: { text: T.orderStates.cancelled, kind: '' },
 };
 
-function kartaDecyzji(d: DecisionInfo, pokazano?: DecisionShown): string {
-  const oczekuje = d.state === 'pending';
-  const meta = [d.account, d.place, d.pointNr ? t(T.punkt, { n: d.pointNr }) : ''].filter(Boolean).join(' · ');
-  return `<article class="too-decyzja${d.irreversible ? ' app-krytyczna' : ''}" data-decyzja="${esc(d.id)}">
-    <div class="too-decyzja__glowa"><div style="flex:1"><div class="too-nadtytul" style="color:${d.irreversible ? 'var(--too-blad)' : 'var(--too-decyzja-tekst)'}">${esc(d.irreversible ? T.krytyczna : T.decyzja)}</div>
-      <div class="too-decyzja__tytul">${esc(d.title)}</div></div>
-      ${oczekuje ? plakietka('decyzja', T.oczekuje, true) : d.state === 'withdrawn' ? plakietka('', T.wycofana, true) : plakietka('ok', T.rozstrzygnieta, true)}</div>
-    <p class="too-decyzja__opis">${esc(d.summary)}</p>
-    <div class="app-meta">${esc(meta)}${meta ? ' · ' : ''}${esc(dataKrotka(d.firstSeenAt))}</div>
-    ${d.irreversible ? `<div class="app-odcisk">${ikona('klodka')}${esc(T.nieodwracalnaOpis)}</div>` : ''}
-    ${oczekuje ? `<div class="too-decyzja__akcje"><button class="too-btn too-btn--decyzja too-btn--maly" type="button" data-pokaz="${esc(d.id)}">${ikona('decyzja', true)}${esc(T.jakRozstrzygnac)}</button></div>` : ''}
-    ${pokazano ? `<div class="too-komunikat" role="status" style="margin-top:12px">${ikona('info')}<div style="flex:1;min-width:0"><div class="too-komunikat__tytul">${esc(T.wSesjiTytul)}</div>
-      <div class="too-komunikat__opis">${esc(pokazano.place ? t(T.wSesjiOpis, { miejsce: pokazano.place }) : T.wSesjiOpisBezMiejsca)}</div>
-      <code class="too-mono app-polecenie" id="polecenie-${esc(d.id)}">${esc(pokazano.instruction)}</code>
-      <button class="too-btn too-btn--wtorny too-btn--maly" type="button" data-kopiuj="polecenie-${esc(d.id)}" style="margin-top:8px">${ikona('kopiuj', true)}${esc(T.kopiuj)}</button></div></div>` : ''}
+function decisionCard(d: DecisionInfo, wasShown?: DecisionShown): string {
+  const pending = d.state === 'pending';
+  const meta = [d.account, d.place, d.pointNr ? t(T.point, { n: d.pointNr }) : ''].filter(Boolean).join(' · ');
+  return `<article class="too-decision${d.irreversible ? ' app-critical' : ''}" data-decision="${esc(d.id)}">
+    <div class="too-decision__head"><div style="flex:1"><div class="too-eyebrow" style="color:${d.irreversible ? 'var(--too-error)' : 'var(--too-decision-text)'}">${esc(d.irreversible ? T.critical : T.decision)}</div>
+      <div class="too-decision__title">${esc(d.title)}</div></div>
+      ${pending ? badge('decision', T.pendingStatus, true) : d.state === 'withdrawn' ? badge('', T.withdrawn, true) : badge('ok', T.resolvedStatus, true)}</div>
+    <p class="too-decision__description">${esc(d.summary)}</p>
+    <div class="app-meta">${esc(meta)}${meta ? ' · ' : ''}${esc(shortDate(d.firstSeenAt))}</div>
+    ${d.irreversible ? `<div class="app-fingerprint">${icon('padlock')}${esc(T.irreversibleDescription)}</div>` : ''}
+    ${pending ? `<div class="too-decision__actions"><button class="too-btn too-btn--decision too-btn--small" type="button" data-show="${esc(d.id)}">${icon('decision', true)}${esc(T.howToResolve)}</button></div>` : ''}
+    ${wasShown ? `<div class="too-message" role="status" style="margin-top:12px">${icon('info')}<div style="flex:1;min-width:0"><div class="too-message__title">${esc(T.inSessionTitle)}</div>
+      <div class="too-message__description">${esc(wasShown.place ? t(T.inSessionDescription, { slot: wasShown.place }) : T.inSessionDescriptionNoPlace)}</div>
+      <code class="too-mono app-command" id="command-${esc(d.id)}">${esc(wasShown.instruction)}</code>
+      <button class="too-btn too-btn--secondary too-btn--small" type="button" data-copy="command-${esc(d.id)}" style="margin-top:8px">${icon('copy', true)}${esc(T.copy)}</button></div></div>` : ''}
   </article>`;
 }
 
-function kartaZlecenia(z: OrderInfo): string {
-  const stan = STANY_ZLECEN[z.state] ?? { tekst: z.state, rodzaj: '' as RodzajPlakietki };
-  const pracuje = z.state === 'running';
-  return `<article class="app-agent${pracuje ? ' app-agent--pracuje' : ''}"><div class="app-agent__glowa">
-      <span class="too-ikona-tlo ${pracuje ? 'too-ikona-tlo--too' : z.state === 'awaiting_decision' ? 'too-ikona-tlo--decyzja' : ''}">${ikona('agent')}</span>
-      <div style="flex:1;min-width:0"><div class="too-lista__tytul app-ucinaj">${esc(z.title || z.id)}</div><div class="too-lista__opis">${esc(z.role || '–')}</div></div>
-      ${plakietka(stan.rodzaj, stan.tekst)}</div>
-    ${typeof z.costUsd === 'number' ? `<span class="too-num app-meta">${esc(t(T.koszt, { kwota: usd(z.costUsd) }))}</span>` : ''}</article>`;
+function orderCard(z: OrderInfo): string {
+  const state = ORDER_STATES[z.state] ?? { text: z.state, kind: '' as BadgeKind };
+  const working = z.state === 'running';
+  return `<article class="app-agent${working ? ' app-agent--working' : ''}"><div class="app-agent__head">
+      <span class="too-icon-background ${working ? 'too-icon-background--too' : z.state === 'awaiting_decision' ? 'too-icon-background--decision' : ''}">${icon('agent')}</span>
+      <div style="flex:1;min-width:0"><div class="too-list__title app-truncate">${esc(z.title || z.id)}</div><div class="too-list__description">${esc(z.role || '–')}</div></div>
+      ${badge(state.kind, state.text)}</div>
+    ${typeof z.costUsd === 'number' ? `<span class="too-num app-meta">${esc(t(T.cost, { amount: usd(z.costUsd) }))}</span>` : ''}</article>`;
 }
 
-export function montujDecyzje(aplikacja: Aplikacja, korzen: HTMLElement): () => void {
-  korzen.innerHTML = `
-    <div class="too-ekran-glowa"><h2>${esc(T.tytul)}</h2><div class="too-ekran-glowa__koniec">
-      <button class="too-btn too-btn--cichy too-btn--maly" type="button" data-akcja="odswiez" aria-label="${esc(T.odswiezAria)}" title="${esc(T.odswiezAria)}">${esc(TEKST.ogolne.odswiez)}</button></div></div>
-    <div class="app-tresc">
-      <div class="too-zakladki" role="tablist" aria-label="${esc(T.zakladkiAria)}">
-        <button role="tab" id="tab-oczekujace" aria-selected="true" aria-pressed="true" data-tab="oczekujace">${esc(T.oczekujace)}</button>
-        <button role="tab" id="tab-rozstrzygniete" aria-selected="false" aria-pressed="false" data-tab="rozstrzygniete" tabindex="-1">${esc(T.rozstrzygniete)}</button>
-        <button role="tab" id="tab-agenci" aria-selected="false" aria-pressed="false" data-tab="agenci" tabindex="-1">${esc(T.agenci)}</button></div>
-      <div id="panel" role="tabpanel" aria-live="polite" aria-busy="true" class="app-stos"></div></div>`;
-  const panel = korzen.querySelector<HTMLElement>('#panel')!;
-  let zakladka: Zakladka = 'oczekujace';
-  let decyzje: DecisionInfo[] = [];
-  let zlecenia: OrderInfo[] = [];
-  const pokazane = new Map<string, DecisionShown>();
-  let aktywny = true;
-  let pierwszeLadowanie = true;
-  const generacja = licznikGeneracji();
+export function mountDecisions(app: App, root: HTMLElement): () => void {
+  root.innerHTML = `
+    <div class="too-screen-head"><h2>${esc(T.title)}</h2><div class="too-screen-head__end">
+      <button class="too-btn too-btn--quiet too-btn--small" type="button" data-action="refresh" aria-label="${esc(T.refreshAria)}" title="${esc(T.refreshAria)}">${esc(TEXT.general.refresh)}</button></div></div>
+    <div class="app-content">
+      <div class="too-tabs" role="tablist" aria-label="${esc(T.tabsAria)}">
+        <button role="tab" id="tab-pending" aria-selected="true" aria-pressed="true" data-tab="pending">${esc(T.pending)}</button>
+        <button role="tab" id="tab-resolved" aria-selected="false" aria-pressed="false" data-tab="resolved" tabindex="-1">${esc(T.resolved)}</button>
+        <button role="tab" id="tab-agents" aria-selected="false" aria-pressed="false" data-tab="agents" tabindex="-1">${esc(T.agents)}</button></div>
+      <div id="panel" role="tabpanel" aria-live="polite" aria-busy="true" class="app-stack"></div></div>`;
+  const panel = root.querySelector<HTMLElement>('#panel')!;
+  let tab: Tab = 'pending';
+  let decisions: DecisionInfo[] = [];
+  let orders: OrderInfo[] = [];
+  const shown = new Map<string, DecisionShown>();
+  let active = true;
+  let firstLoading = true;
+  const generation = generationCounter();
 
-  function rysuj(): void {
-    if (!aktywny) return;
-    if (zakladka === 'agenci') {
-      panel.innerHTML = zlecenia.length === 0
-        ? stanPusty('agent', T.pustyAgenci.tytul, T.pustyAgenci.opis)
-        : zlecenia.map(kartaZlecenia).join('');
+  function render(): void {
+    if (!active) return;
+    if (tab === 'agents') {
+      panel.innerHTML = orders.length === 0
+        ? emptyState('agent', T.emptyAgents.title, T.emptyAgents.description)
+        : orders.map(orderCard).join('');
       return;
     }
-    const lista = decyzje.filter((d) => (zakladka === 'oczekujace' ? d.state === 'pending' : d.state !== 'pending'));
-    const pusty = zakladka === 'oczekujace' ? T.pustyOczekujace : T.pustyRozstrzygniete;
-    panel.innerHTML = lista.length === 0
-      ? stanPusty('decyzja', pusty.tytul, pusty.opis)
-      : lista.map((d) => kartaDecyzji(d, pokazane.get(d.id))).join('');
+    const list = decisions.filter((d) => (tab === 'pending' ? d.state === 'pending' : d.state !== 'pending'));
+    const empty = tab === 'pending' ? T.emptyPending : T.emptyResolved;
+    panel.innerHTML = list.length === 0
+      ? emptyState('decision', empty.title, empty.description)
+      : list.map((d) => decisionCard(d, shown.get(d.id))).join('');
   }
 
-  async function wczytaj(odswiez = false): Promise<void> {
-    const g = generacja.nastepna();
+  async function load(refresh = false): Promise<void> {
+    const g = generation.next();
     panel.setAttribute('aria-busy', 'true');
     // Szkielet tylko przy pierwszym ładowaniu — odświeżenie wywołane zdarzeniem (decisions.pending/agents.state) nie zastępuje
     // widocznej listy pustym szkieletem, tylko podmienia ją po cichu, gdy dojdą nowe dane.
-    if (pierwszeLadowanie) panel.innerHTML = stanSzkieletu();
+    if (firstLoading) panel.innerHTML = skeletonState();
     try {
-      const [d, z] = await Promise.all([odswiez ? aplikacja.klient.odswiezDecyzje() : aplikacja.klient.decyzje(), aplikacja.klient.zlecenia()]);
-      if (!aktywny || !generacja.aktualna(g)) return; // starsza odpowiedź nie nadpisuje nowszej
-      decyzje = d.items;
-      zlecenia = z.items;
-      pierwszeLadowanie = false;
-      rysuj();
-      pojawienieListy(panel);
-    } catch (blad) {
-      if (!aktywny || !generacja.aktualna(g)) return;
-      panel.innerHTML = komunikatZBledu(blad, T.blad, 'odswiez');
+      const [d, z] = await Promise.all([refresh ? app.client.refreshDecisions() : app.client.decisions(), app.client.orders()]);
+      if (!active || !generation.current(g)) return; // starsza odpowiedź nie nadpisuje nowszej
+      decisions = d.items;
+      orders = z.items;
+      firstLoading = false;
+      render();
+      listAppearance(panel);
+    } catch (error) {
+      if (!active || !generation.current(g)) return;
+      panel.innerHTML = errorMessageFrom(error, T.error, 'refresh');
     } finally {
-      if (generacja.aktualna(g)) panel.setAttribute('aria-busy', 'false');
+      if (generation.current(g)) panel.setAttribute('aria-busy', 'false');
     }
   }
 
-  korzen.addEventListener('click', (z) => {
-    const cel = z.target as HTMLElement;
-    const tab = cel.closest<HTMLElement>('[data-tab]');
-    if (tab) {
-      zakladka = tab.dataset['tab'] as Zakladka;
-      for (const t of korzen.querySelectorAll<HTMLElement>('[role=tab]')) {
-        const wybrana = t === tab;
-        t.setAttribute('aria-selected', String(wybrana));
-        t.setAttribute('aria-pressed', String(wybrana));
-        t.tabIndex = wybrana ? 0 : -1;
+  root.addEventListener('click', (z) => {
+    const target = z.target as HTMLElement;
+    const tabElement = target.closest<HTMLElement>('[data-tab]');
+    if (tabElement) {
+      tab = tabElement.dataset['tab'] as Tab;
+      for (const t of root.querySelectorAll<HTMLElement>('[role=tab]')) {
+        const selected = t === tabElement;
+        t.setAttribute('aria-selected', String(selected));
+        t.setAttribute('aria-pressed', String(selected));
+        t.tabIndex = selected ? 0 : -1;
       }
-      rysuj();
+      render();
       return;
     }
-    const pokaz = cel.closest<HTMLElement>('[data-pokaz]');
-    if (pokaz) {
-      const id = pokaz.dataset['pokaz']!;
-      void aplikacja.klient.pokazWSesji(id).then((w) => { pokazane.set(id, w); rysuj(); })
-        .catch((e) => aplikacja.toast(tytulZBledu(e, T.poleceniaBlad), 'blad'));
+    const show = target.closest<HTMLElement>('[data-show]');
+    if (show) {
+      const id = show.dataset['show']!;
+      void app.client.showInSession(id).then((w) => { shown.set(id, w); render(); })
+        .catch((e) => app.toast(titleFromError(e, T.commandsError), 'error'));
       return;
     }
-    const kopiuj = cel.closest<HTMLElement>('[data-kopiuj]');
-    if (kopiuj) {
-      const tekst = document.getElementById(kopiuj.dataset['kopiuj']!)?.textContent ?? '';
-      void navigator.clipboard?.writeText(tekst).then(() => aplikacja.toast(T.skopiowano), () => aplikacja.toast(T.kopiowanieBlad, 'blad'));
+    const copy = target.closest<HTMLElement>('[data-copy]');
+    if (copy) {
+      const text = document.getElementById(copy.dataset['copy']!)?.textContent ?? '';
+      void navigator.clipboard?.writeText(text).then(() => app.toast(T.copied), () => app.toast(T.copyError, 'error'));
       return;
     }
-    if (cel.closest('[data-akcja=odswiez]')) void wczytaj(true);
+    if (target.closest('[data-action=refresh]')) void load(true);
   });
-  korzen.addEventListener('keydown', (z) => {
+  root.addEventListener('keydown', (z) => {
     const t = z.target as HTMLElement;
     if (t.getAttribute('role') !== 'tab' || (z.key !== 'ArrowRight' && z.key !== 'ArrowLeft')) return;
-    const taby = [...korzen.querySelectorAll<HTMLElement>('[role=tab]')];
-    const nastepny = taby[(taby.indexOf(t) + (z.key === 'ArrowRight' ? 1 : -1) + taby.length) % taby.length]!;
-    nastepny.focus();
-    nastepny.click();
+    const tabs = [...root.querySelectorAll<HTMLElement>('[role=tab]')];
+    const next = tabs[(tabs.indexOf(t) + (z.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length]!;
+    next.focus();
+    next.click();
   });
 
-  const wypisz = aplikacja.nasluchuj((k) => {
-    if (k.type === 'decisions.pending' || k.type === 'agents.state') void wczytaj();
+  const list = app.listen((k) => {
+    if (k.type === 'decisions.pending' || k.type === 'agents.state') void load();
   });
-  void wczytaj();
-  return () => { aktywny = false; wypisz(); };
+  void load();
+  return () => { active = false; list(); };
 }

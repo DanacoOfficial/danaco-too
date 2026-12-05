@@ -14,61 +14,61 @@ from pathlib import Path
 try:
     from danaco_too import auth
 
-    BRAK = None
-except ImportError as blad:  # brak pakietu cryptography
-    BRAK = blad
+    MISSING = None
+except ImportError as error:  # brak pakietu cryptography
+    MISSING = error
 
-WEKTORY = json.loads((Path(__file__).resolve().parents[3] / "contracts" / "fixtures" / "signatures.json").read_text(encoding="utf-8"))
+VECTORS = json.loads((Path(__file__).resolve().parents[3] / "contracts" / "fixtures" / "signatures.json").read_text(encoding="utf-8"))
 
 
-@unittest.skipIf(BRAK is not None, f"brak zależności: {BRAK}")
-class TestWektoryPodpisow(unittest.TestCase):
-    def test_plik_wektorow_ma_wszystkie_rodzaje(self) -> None:
-        for sekcja in ("zadania", "wyzwania", "rotacje", "potwierdzenia", "podpisy"):
-            self.assertTrue(WEKTORY[sekcja], f"pusta sekcja {sekcja}")
-        self.assertEqual({p["rodzaj"] for p in WEKTORY["podpisy"]}, {"zadanie", "wyzwanie", "rotacja", "potwierdzenie"})
+@unittest.skipIf(MISSING is not None, f"brak zależności: {MISSING}")
+class TestSignatureVectors(unittest.TestCase):
+    def test_vector_file_has_all_kinds(self) -> None:
+        for section in ("requests", "challenges", "rotations", "confirmations", "signatures"):
+            self.assertTrue(VECTORS[section], f"pusta sekcja {section}")
+        self.assertEqual({p["kind"] for p in VECTORS["signatures"]}, {"request", "challenge", "rotation", "confirmation"})
 
-    def test_tekst_zadania_i_skrot_ciala(self) -> None:
-        for w in WEKTORY["zadania"]:
-            with self.subTest(w["nazwa"]):
-                we = w["wejscie"]
-                cialo = we["cialo"].encode("utf-8")
-                tekst = auth.tekst_zadania(we["metoda"], we["cel"], cialo, we["czas"], we["nonce"], we["deviceId"]).decode()
-                self.assertEqual(tekst, w["tekst"])
-                self.assertEqual(tekst.split("\n")[3], w["skrotCiala"])
-                self.assertTrue(auth.WZORZEC_NONCE.match(we["nonce"]), "nonce poza wzorcem rdzenia")
+    def test_request_text_and_body_hash(self) -> None:
+        for w in VECTORS["requests"]:
+            with self.subTest(w["name"]):
+                we = w["input"]
+                body = we["body"].encode("utf-8")
+                text = auth.request_text(we["method"], we["target"], body, we["time"], we["nonce"], we["deviceId"]).decode()
+                self.assertEqual(text, w["text"])
+                self.assertEqual(text.split("\n")[3], w["bodyHash"])
+                self.assertTrue(auth.NONCE_PATTERN.match(we["nonce"]), "nonce poza wzorcem rdzenia")
 
-    def test_tekst_wyzwania_ws(self) -> None:
-        for w in WEKTORY["wyzwania"]:
-            with self.subTest(w["nazwa"]):
-                self.assertEqual(auth.tekst_wyzwania(w["wejscie"]["nonce"], w["wejscie"]["deviceId"]).decode(), w["tekst"])
+    def test_ws_challenge_text(self) -> None:
+        for w in VECTORS["challenges"]:
+            with self.subTest(w["name"]):
+                self.assertEqual(auth.challenge_text(w["input"]["nonce"], w["input"]["deviceId"]).decode(), w["text"])
 
-    def test_tekst_rotacji_klucza(self) -> None:
-        for w in WEKTORY["rotacje"]:
-            with self.subTest(w["nazwa"]):
-                self.assertEqual(auth.tekst_rotacji(w["wejscie"]["deviceId"], w["wejscie"]["nowyKlucz"]).decode(), w["tekst"])
+    def test_key_rotation_text(self) -> None:
+        for w in VECTORS["rotations"]:
+            with self.subTest(w["name"]):
+                self.assertEqual(auth.rotation_text(w["input"]["deviceId"], w["input"]["newPublicKey"]).decode(), w["text"])
 
-    def test_potwierdzenie_kanon_skrot_i_tekst(self) -> None:
-        for w in WEKTORY["potwierdzenia"]:
-            with self.subTest(w["nazwa"]):
-                we = w["wejscie"]
-                bez = {k: v for k, v in we["cialo"].items() if k != "confirmation"}
-                self.assertEqual(json.dumps(bez, sort_keys=True, ensure_ascii=False, separators=(",", ":")), w["kanonicznyJson"])
-                skrot = auth.skrot_ciala_potwierdzenia(we["cialo"])
-                self.assertEqual(skrot, w["skrotCiala"])
-                self.assertEqual(auth.tekst_potwierdzenia(we["deviceId"], we["akcja"], skrot, we["czas"]).decode(), w["tekst"])
+    def test_confirmation_canon_hash_and_text(self) -> None:
+        for w in VECTORS["confirmations"]:
+            with self.subTest(w["name"]):
+                we = w["input"]
+                without = {k: v for k, v in we["body"].items() if k != "confirmation"}
+                self.assertEqual(json.dumps(without, sort_keys=True, ensure_ascii=False, separators=(",", ":")), w["canonicalJson"])
+                hash_value = auth.confirmation_body_hash(we["body"])
+                self.assertEqual(hash_value, w["bodyHash"])
+                self.assertEqual(auth.confirmation_text(we["deviceId"], we["action"], hash_value, we["time"]).decode(), w["text"])
 
-    def test_pole_confirmation_nie_zmienia_skrotu(self) -> None:
-        sa = {w["nazwa"]: w for w in WEKTORY["potwierdzenia"]}
-        self.assertEqual(sa["cialo-z-polskimi-znakami"]["skrotCiala"], sa["pole-confirmation-poza-skrotem"]["skrotCiala"])
+    def test_confirmation_field_does_not_change_hash(self) -> None:
+        sa = {w["name"]: w for w in VECTORS["confirmations"]}
+        self.assertEqual(sa["body-with-polish-characters"]["bodyHash"], sa["confirmation-field-outside-hash"]["bodyHash"])
 
-    def test_podpisy_ed25519_przechodza_weryfikacje_rdzenia(self) -> None:
-        teksty = {w["tekst"] for sekcja in ("zadania", "wyzwania", "rotacje", "potwierdzenia") for w in WEKTORY[sekcja]}
-        for p in WEKTORY["podpisy"]:
-            with self.subTest(p["nazwa"]):
-                self.assertIn(p["tekst"], teksty, "podpis dotyczy tekstu spoza wektorów")
-                self.assertTrue(auth.sprawdz_podpis(p["kluczPubliczny"], p["tekst"].encode("utf-8"), p["podpis"]))
-                self.assertFalse(auth.sprawdz_podpis(p["kluczPubliczny"], (p["tekst"] + "x").encode("utf-8"), p["podpis"]), "zmieniony tekst nie może przejść")
+    def test_ed25519_signatures_pass_core_verification(self) -> None:
+        texts = {w["text"] for section in ("requests", "challenges", "rotations", "confirmations") for w in VECTORS[section]}
+        for p in VECTORS["signatures"]:
+            with self.subTest(p["name"]):
+                self.assertIn(p["text"], texts, "podpis dotyczy tekstu spoza wektorów")
+                self.assertTrue(auth.verify_signature(p["publicKey"], p["text"].encode("utf-8"), p["signature"]))
+                self.assertFalse(auth.verify_signature(p["publicKey"], (p["text"] + "x").encode("utf-8"), p["signature"]), "zmieniony tekst nie może przejść")
 
 
 if __name__ == "__main__":

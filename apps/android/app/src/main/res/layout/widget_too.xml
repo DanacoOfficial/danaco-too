@@ -3,7 +3,7 @@
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_korzen"
+    android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_background"
@@ -26,7 +26,7 @@
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/widget_stan"
+            android:id="@+id/widget_state"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Łączenie…"
@@ -35,7 +35,7 @@
     </LinearLayout>
 
     <TextView
-        android:id="@+id/widget_liczby"
+        android:id="@+id/widget_counts"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
@@ -44,7 +44,7 @@
         android:textSize="13sp" />
 
     <TextView
-        android:id="@+id/widget_odpowiedz"
+        android:id="@+id/widget_answer"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_marginTop="6dp"
@@ -56,7 +56,7 @@
         android:textSize="13sp" />
 
     <TextView
-        android:id="@+id/widget_napisz"
+        android:id="@+id/widget_write"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"

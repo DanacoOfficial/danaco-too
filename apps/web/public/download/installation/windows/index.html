@@ -14,7 +14,7 @@
 <script src="/pobierz/download.js" defer></script>
 </head>
 <body>
-<header class="s-belka">
+<header class="s-bar">
   <img src="/logo/too-symbol.svg" alt="">
   <b>Danaco Too</b>
   <nav aria-label="Strony Danaco Too">
@@ -30,13 +30,13 @@
 <main>
 
   <h1>Instalacja w&nbsp;<span>Windows</span></h1>
-  <p class="s-wstep">Instalator działa w&nbsp;Windows 10 i&nbsp;11 (64-bitowym) i&nbsp;nie wymaga uprawnień administratora: aplikacja instaluje się na koncie bieżącego użytkownika.</p>
-  <p><a class="s-przycisk" data-plik="windows" href="/releases/Danaco-Too_0.1.4_x64-setup.exe" download>Pobierz instalator (EXE)</a>
-     <a class="s-przycisk s-przycisk--obrys" data-plik="msi" href="/releases/Danaco-Too_0.1.4_x64_pl-PL.msi" download>Instalator MSI</a></p>
+  <p class="s-intro">Instalator działa w&nbsp;Windows 10 i&nbsp;11 (64-bitowym) i&nbsp;nie wymaga uprawnień administratora: aplikacja instaluje się na koncie bieżącego użytkownika.</p>
+  <p><a class="s-button" data-file="windows" href="/releases/Danaco-Too_0.1.4_x64-setup.exe" download>Pobierz instalator (EXE)</a>
+     <a class="s-button s-button--outline" data-file="msi" href="/releases/Danaco-Too_0.1.4_x64_pl-PL.msi" download>Instalator MSI</a></p>
   <p class="s-meta">SHA-256 (EXE): <code data-sha="windows">–</code><br>SHA-256 (MSI): <code data-sha="msi">–</code></p>
-  <div class="s-uwaga" role="note"><b>Brak podpisu cyfrowego instalatora.</b> Instalator nie ma jeszcze podpisu Authenticode, dlatego filtr SmartScreen może wyświetlić komunikat „System Windows ochronił ten komputer”, a&nbsp;przeglądarka — ostrzeżenie, że plik jest rzadko pobierany. Integralność pliku potwierdza suma SHA-256 i&nbsp;podpis minisign (<a href="/pobierz/weryfikacja/index.html">jak sprawdzić</a>). Podpis cyfrowy zostanie dodany w&nbsp;kolejnym etapie wydań.</div>
+  <div class="s-warning" role="note"><b>Brak podpisu cyfrowego instalatora.</b> Instalator nie ma jeszcze podpisu Authenticode, dlatego filtr SmartScreen może wyświetlić komunikat „System Windows ochronił ten komputer”, a&nbsp;przeglądarka — ostrzeżenie, że plik jest rzadko pobierany. Integralność pliku potwierdza suma SHA-256 i&nbsp;podpis minisign (<a href="/pobierz/weryfikacja/index.html">jak sprawdzić</a>). Podpis cyfrowy zostanie dodany w&nbsp;kolejnym etapie wydań.</div>
   <h2>Kroki</h2>
-  <ol class="s-kroki">
+  <ol class="s-steps">
     <li>Pobierz instalator EXE. Jeśli przeglądarka zablokuje pobieranie, wybierz „Zachowaj”.</li>
     <li>Sprawdź sumę pliku w&nbsp;PowerShellu: <code>Get-FileHash .\Danaco-Too_*_x64-setup.exe</code> — wynik musi być taki jak powyżej.</li>
     <li>Uruchom instalator. Jeśli pojawi się okno SmartScreen, wybierz „Więcej informacji”, a&nbsp;potem „Uruchom mimo to”.</li>
@@ -46,7 +46,7 @@
     <li>Utworzenie klucza urządzenia potwierdź w&nbsp;Windows Hello (twarz, odcisk palca albo PIN). Jeśli Windows Hello nie jest skonfigurowane, pojawi się okno potwierdzenia z&nbsp;taką informacją. Klucz zostanie zapisany w&nbsp;Menedżerze poświadczeń Windows.</li>
   </ol>
   <h2>Głos i&nbsp;przybornik krawędzi</h2>
-  <ul class="s-kroki">
+  <ul class="s-steps">
     <li>Ctrl+Alt+M otwiera pomocnika przy kursorze, który od razu słucha. Wypowiedź kończy się sama po chwili ciszy, a&nbsp;odpowiedź jest czytana na głos. Zaznaczony tekst (np. „przetłumacz to”) trafia do polecenia jako dane.</li>
     <li>Przybornik to wąski uchwyt przy krawędzi ekranu: po najechaniu kursorem albo skrótem Ctrl+Alt+P wysuwa się pasek z&nbsp;przyciskami Mów, Pomocnik i&nbsp;Okno. W&nbsp;jego ustawieniach można wybrać krawędź i&nbsp;monitor oraz zarezerwować miejsce przy krawędzi, tak by okna programów go nie zasłaniały.</li>
     <li>Mikrofon musi być dozwolony dla aplikacji klasycznych: Ustawienia → Prywatność i&nbsp;zabezpieczenia → Mikrofon.</li>
@@ -56,6 +56,6 @@
   <h2>Odinstalowanie</h2>
   <p>Ustawienia → Aplikacje → Zainstalowane aplikacje → Danaco Too → Odinstaluj. Przed odinstalowaniem warto odwołać dostęp urządzenia na innym sparowanym urządzeniu.</p>
 </main>
-<footer>© 2026 Danaco Holding Group Sp. z o.o. · Wersja <span data-wersja>0.1.4</span> · <a href="/releases/latest.json">manifest wydania</a></footer>
+<footer>© 2026 Danaco Holding Group Sp. z o.o. · Wersja <span data-version>0.1.4</span> · <a href="/releases/latest.json">manifest wydania</a></footer>
 </body>
 </html>

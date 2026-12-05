@@ -5,37 +5,37 @@
 // gniazdo WebSocket do rdzenia, powiadomienia i dziennik techniczny.
 import { invoke } from '@tauri-apps/api/core';
 import { fetch as fetchTauri } from '@tauri-apps/plugin-http';
-import { ustawZNaglowkaDate } from './time.ts';
+import { setFromHeaderDate } from './time.ts';
 
-export interface Konfiguracja {
+export interface Configuration {
   coreUrl: string;
-  wersja: string;
-  ochronaKlucza: string;
-  skrotOkna: string;
-  skrotPomocnika: string;
+  version: string;
+  keyProtection: string;
+  windowShortcut: string;
+  helperShortcut: string;
 }
 
-let konfiguracja: Konfiguracja | null = null;
+let configuration: Configuration | null = null;
 
-export async function wczytajKonfiguracje(): Promise<Konfiguracja> {
-  konfiguracja ??= await invoke<Konfiguracja>('konfiguracja');
-  return konfiguracja;
+export async function loadConfiguration(): Promise<Configuration> {
+  configuration ??= await invoke<Configuration>('configuration');
+  return configuration;
 }
 
-export function biezacaKonfiguracja(): Konfiguracja | null {
-  return konfiguracja;
+export function currentConfiguration(): Configuration | null {
+  return configuration;
 }
 
 /** Adres gniazda zdarzeń rdzenia: https://host → wss://host/ws. */
-export function adresWsRdzenia(coreUrl: string): string {
+export function coreWsAddress(coreUrl: string): string {
   return `${coreUrl.replace(/^http/, 'ws')}/ws`;
 }
 
 /** Żądanie HTTP do rdzenia wykonywane przez Rust (plugin http, zakres wyłącznie too.danaco-group.pl). */
-export function fetchRdzenia(adres: string, opcje?: RequestInit): Promise<Response> {
-  return fetchTauri(adres, opcje).catch((blad: unknown) => {
-    if (!(opcje?.signal?.aborted)) dziennik(`http: ${String(blad).slice(0, 160)}`);
-    throw blad;
+export function coreFetch(address: string, options?: RequestInit): Promise<Response> {
+  return fetchTauri(address, options).catch((error: unknown) => {
+    if (!(options?.signal?.aborted)) log(`http: ${String(error).slice(0, 160)}`);
+    throw error;
   });
 }
 
@@ -43,32 +43,32 @@ export function fetchRdzenia(adres: string, opcje?: RequestInit): Promise<Respon
  * Ekrany klienta webowego wołają `fetch('/releases/…')` względnie do własnego hosta. W aplikacji tym hostem jest rdzeń,
  * więc względne adresy rdzenia (/api, /releases) idą przez plugin http; zasoby lokalne (fonty, ikony) zostają w webview.
  */
-export function zainstalujFetch(coreUrl: string): void {
-  const oryginalny = window.fetch.bind(window);
-  window.fetch = ((wejscie: RequestInfo | URL, opcje?: RequestInit) => {
-    if (typeof wejscie === 'string' && /^\/(api|releases)\//.test(wejscie)) return fetchRdzenia(coreUrl + wejscie, opcje);
-    return oryginalny(wejscie, opcje);
+export function installFetch(coreUrl: string): void {
+  const original = window.fetch.bind(window);
+  window.fetch = ((input: RequestInfo | URL, options?: RequestInit) => {
+    if (typeof input === 'string' && /^\/(api|releases)\//.test(input)) return coreFetch(coreUrl + input, options);
+    return original(input, options);
   }) as typeof window.fetch;
 }
 
-export function powiadom(tytul: string, tresc: string): void {
-  void invoke('powiadom', { tytul, tresc }).catch(() => undefined);
+export function notify(title: string, content: string): void {
+  void invoke('notify', { title, content }).catch(() => undefined);
 }
 
 /** Wiersz dziennika technicznego aplikacji (%LOCALAPPDATA%\pl.danaco.too.windows\logs\too.log) — bez treści rozmów. */
-export function dziennik(wiersz: string): void {
-  void invoke('zapisz_w_dzienniku', { wiersz }).catch(() => undefined);
+export function log(line: string): void {
+  void invoke('write_to_log', { line }).catch(() => undefined);
 }
 
-/** Porównuje zegar z rdzeniem (nagłówek Date z /api/zdrowie) i ustawia poprawkę czasu podpisów — w interfejsie i w Rust. */
-export async function zsynchronizujCzas(coreUrl: string): Promise<void> {
+/** Porównuje zegar z rdzeniem (nagłówek Date z /api/health) i ustawia poprawkę czasu podpisów — w interfejsie i w Rust. */
+export async function syncTime(coreUrl: string): Promise<void> {
   try {
-    const wyslano = Date.now();
-    const odpowiedz = await fetchTauri(`${coreUrl}/api/zdrowie`, { signal: AbortSignal.timeout(5_000) });
-    const odebrano = Date.now();
-    const przesuniecie = ustawZNaglowkaDate(odpowiedz.headers.get('date'), wyslano, odebrano);
-    await invoke('ustaw_przesuniecie_zegara', { sekundy: przesuniecie });
-    if (przesuniecie !== 0) dziennik(`zegar: przesunięcie wobec rdzenia ${przesuniecie} s`);
+    const sent = Date.now();
+    const answer = await fetchTauri(`${coreUrl}/api/health`, { signal: AbortSignal.timeout(5_000) });
+    const received = Date.now();
+    const offset = setFromHeaderDate(answer.headers.get('date'), sent, received);
+    await invoke('set_clock_offset', { seconds: offset });
+    if (offset !== 0) log(`zegar: przesunięcie wobec rdzenia ${offset} s`);
   } catch {
     /* brak sieci — podpisy z zegarem komputera; ponowienie przy następnej synchronizacji */
   }

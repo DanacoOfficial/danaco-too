@@ -9,49 +9,49 @@
 # Pełna drabina testów: DANACO_HOOK_FULL=1 git commit … albo bash tools/ladder.sh fast.
 # Aktywacja: git config core.hooksPath .githooks
 set -u
-KORZEN="$(git rev-parse --show-toplevel)"
-cd "$KORZEN" || exit 1
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT" || exit 1
 
-odmowa() {
+refusal() {
   echo "pre-commit: odmowa — $1" >&2
   exit 1
 }
 
 # Format: białe znaki w zindeksowanych zmianach (zgodnie z .editorconfig).
-git diff --cached --check || odmowa "błędy białych znaków w zindeksowanych zmianach (git diff --cached --check)."
+git diff --cached --check || refusal "błędy białych znaków w zindeksowanych zmianach (git diff --cached --check)."
 
-PLIKI_PYTHON=()
-PLIKI_POWLOKI=()
-while IFS= read -r -d '' plik; do
-  case "$plik" in
-    *.py) PLIKI_PYTHON+=("$plik") ;;
-    *.sh | .githooks/* | deploy/steps/*) PLIKI_POWLOKI+=("$plik") ;;
+PYTHON_FILES=()
+SHELL_FILES=()
+while IFS= read -r -d '' file; do
+  case "$file" in
+    *.py) PYTHON_FILES+=("$file") ;;
+    *.sh | .githooks/* | deploy/steps/*) SHELL_FILES+=("$file") ;;
   esac
 done < <(git -c core.quotepath=off diff --cached --name-only -z --diff-filter=ACMR)
 
 # Analiza statyczna zmienionych plików Pythona.
-if [ "${#PLIKI_PYTHON[@]}" -gt 0 ]; then
+if [ "${#PYTHON_FILES[@]}" -gt 0 ]; then
   if command -v ruff > /dev/null 2>&1; then
-    ruff check --no-cache "${PLIKI_PYTHON[@]}" || odmowa "ruff check zgłasza błędy w zmienionych plikach Pythona."
+    ruff check --no-cache "${PYTHON_FILES[@]}" || refusal "ruff check zgłasza błędy w zmienionych plikach Pythona."
   else
     echo "pre-commit: pominięto ruff (program niedostępny)." >&2
   fi
 fi
 
 # Analiza statyczna zmienionych skryptów powłoki.
-if [ "${#PLIKI_POWLOKI[@]}" -gt 0 ]; then
+if [ "${#SHELL_FILES[@]}" -gt 0 ]; then
   if command -v shellcheck > /dev/null 2>&1; then
-    shellcheck -x -S warning "${PLIKI_POWLOKI[@]}" || odmowa "shellcheck zgłasza ostrzeżenia w zmienionych skryptach."
+    shellcheck -x -S warning "${SHELL_FILES[@]}" || refusal "shellcheck zgłasza ostrzeżenia w zmienionych skryptach."
   else
     echo "pre-commit: pominięto shellcheck (program niedostępny)." >&2
   fi
 fi
 
 # Sekrety: gitleaks na zindeksowanych zmianach i wzorce repozytorium.
-command -v gitleaks > /dev/null 2>&1 || odmowa "brak programu gitleaks."
-gitleaks git --staged --redact --no-banner "$KORZEN" > /dev/null 2>&1 \
-  || odmowa "gitleaks wykrył sekret w zindeksowanych zmianach (gitleaks git --staged --redact)."
-bash tools/secret-scan.sh || odmowa "wykryto wzorzec klucza lub tokenu."
+command -v gitleaks > /dev/null 2>&1 || refusal "brak programu gitleaks."
+gitleaks git --staged --redact --no-banner "$ROOT" > /dev/null 2>&1 \
+  || refusal "gitleaks wykrył sekret w zindeksowanych zmianach (gitleaks git --staged --redact)."
+bash tools/secret-scan.sh || refusal "wykryto wzorzec klucza lub tokenu."
 
 [ "${DANACO_HOOK_FULL:-0}" = 1 ] || exit 0
-bash tools/ladder.sh fast || odmowa "tools/ladder.sh fast zakończyło się błędem."
+bash tools/ladder.sh fast || refusal "tools/ladder.sh fast zakończyło się błędem."

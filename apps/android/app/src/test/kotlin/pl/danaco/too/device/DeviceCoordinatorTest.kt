@@ -66,7 +66,7 @@ class DeviceCoordinatorTest {
         fun types() = repo.sentEnvelopes.map { it.type }
     }
 
-    private fun sendCommand(level: Int, category: String = "osobiste") = CoreEvent.Typed(
+    private fun sendCommand(level: Int, category: String = "personal_family") = CoreEvent.Typed(
         "e1",
         DeviceEvents.SMS_SEND,
         kotlinx.serialization.json.Json.parseToJsonElement(
@@ -124,7 +124,7 @@ class DeviceCoordinatorTest {
     fun `disabled category is refused and reported without any send`() = runTest {
         val h = Harness(this)
         h.settings = h.settings.copy(autonomy = AutonomyLevel.RULES)
-        h.coordinator.handle(sendCommand(level = 2, category = "finanse"))
+        h.coordinator.handle(sendCommand(level = 2, category = "finance"))
         h.now += 10 * 60_000
         h.coordinator.processNow()
         advanceTimeBy(10)
@@ -173,7 +173,7 @@ class DeviceCoordinatorTest {
     }
 
     @Test
-    fun `voice commands flow through the controller and the atrapa core answers`() = runTest {
+    fun `voice commands flow through the controller and the stub core answers`() = runTest {
         val h = Harness(this)
         val id = h.coordinator.voice.beginUtterance(speakReply = false)
         h.coordinator.voice.audio(byteArrayOf(1, 2))

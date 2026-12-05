@@ -8,58 +8,58 @@ import textwrap
 import unittest
 from pathlib import Path
 
-from danaco_too.agents import BackgroundAgentsAdapter, opis_agenta, utworz_adapter_agentow
-from danaco_too.config import wczytaj_konfiguracje
+from danaco_too.agents import BackgroundAgentsAdapter, agent_description, create_adapter_agents
+from danaco_too.config import load_config
 from danaco_too.errors import ApiError
 
-MODUL_Z_ZESPOLEM = textwrap.dedent(
+MODULE_WITH_TEAM = textwrap.dedent(
     '''
     class BladAgenta(Exception):
         pass
 
-    WYWOLANIA = []
-    STAN = {}
+    CALLS = []
+    STATE = {}
 
     def uruchom(sesja, typ, zadanie, opis="", model="", katalog_roboczy="", role="", effort="", max_turns=0):
         if typ == "zly":
             raise BladAgenta("Nieznany typ podagenta 'zly'")
-        if len([a for a in STAN.values() if a["stan"] == "pracuje"]) >= 2:
+        if len([a for a in STATE.values() if a["stan"] == "pracuje"]) >= 2:
             raise BladAgenta("Limit 2 jednocześnie pracujących podagentów w sesji")
-        nr = len(STAN) + 1
-        STAN[nr] = {"nr": nr, "sesja": sesja, "typ": typ, "stan": "pracuje", "koszt_usd": 0.5}
-        WYWOLANIA.append(dict(sesja=sesja, typ=typ, zadanie=zadanie, role=role, effort=effort, max_turns=max_turns))
-        return STAN[nr]
+        nr = len(STATE) + 1
+        STATE[nr] = {"nr": nr, "sesja": sesja, "typ": typ, "stan": "pracuje", "koszt_usd": 0.5}
+        CALLS.append(dict(sesja=sesja, typ=typ, zadanie=zadanie, role=role, effort=effort, max_turns=max_turns))
+        return STATE[nr]
 
     def wynik(sesja, nr, czekaj_s=0):
-        return STAN[nr]
+        return STATE[nr]
 
     def wiadomosc(sesja, nr, tekst, od="Danaco Official"):
-        WYWOLANIA.append(dict(wiadomosc=tekst, od=od))
-        return STAN[nr]
+        CALLS.append(dict(wiadomosc=tekst, od=od))
+        return STATE[nr]
 
     def zatrzymaj(sesja, nr):
-        STAN[nr]["stan"] = "zatrzymany"
-        return STAN[nr]
+        STATE[nr]["stan"] = "zatrzymany"
+        return STATE[nr]
 
     def agenci_sesji(sesja):
-        return list(STAN.values())
+        return list(STATE.values())
     '''
 )
-MODUL_STARY = "def uruchom(sesja, typ, zadanie):\n    return {}\n"  # brak części funkcji interfejsu
+OLD_MODULE = "def uruchom(sesja, typ, zadanie):\n    return {}\n"  # brak części funkcji interfejsu
 
 
-def adapter_z_modulem(tresc: str, katalog: str) -> BackgroundAgentsAdapter:
-    Path(katalog, "agenci_w_tle.py").write_text(tresc, encoding="utf-8")
-    return BackgroundAgentsAdapter(wczytaj_konfiguracje({"DANACO_TOO_AGENTS_MODULE_DIR": katalog}))
+def adapter_with_module(content: str, directory: str) -> BackgroundAgentsAdapter:
+    Path(directory, "agenci_w_tle.py").write_text(content, encoding="utf-8")
+    return BackgroundAgentsAdapter(load_config({"DANACO_TOO_AGENTS_MODULE_DIR": directory}))
 
 
-class TestAdapterAgentow(unittest.IsolatedAsyncioTestCase):
+class TestAdapterAgents(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
-        self._katalog = tempfile.TemporaryDirectory()
-        self.addCleanup(self._katalog.cleanup)
-        self.adapter = adapter_z_modulem(MODUL_Z_ZESPOLEM, self._katalog.name)
+        self._directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self._directory.cleanup)
+        self.adapter = adapter_with_module(MODULE_WITH_TEAM, self._directory.name)
 
-    async def test_uruchomienie_przekazuje_obslugiwane_parametry_a_reszte_zglasza(self) -> None:
+    async def test_start_passes_supported_params_and_reports_the_rest(self) -> None:
         info = await self.adapter.start(
             "s1", "wykonawca", "zrób X", description="opis", model="sonnet-5-5",
             params={"role": "wykonawca", "effort": "medium", "max_turns": 120, "budget_usd": 8.0,
@@ -68,73 +68,73 @@ class TestAdapterAgentow(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((info["sessionId"], info["number"], info["state"], info["agentType"]), ("s1", 1, "pracuje", "wykonawca"))
         # moduł (jeszcze) nie przyjmuje budget_usd i write_scope — adapter je pomija i zgłasza
         self.assertEqual(info["ignoredParams"], ["budget_usd", "write_scope"])
-        modul = self.adapter._modul
-        self.assertIsNotNone(modul)
-        self.assertEqual(modul.WYWOLANIA[0]["max_turns"], 120)
-        self.assertEqual(modul.WYWOLANIA[0]["role"], "wykonawca")
+        module = self.adapter._module
+        self.assertIsNotNone(module)
+        self.assertEqual(module.CALLS[0]["max_turns"], 120)
+        self.assertEqual(module.CALLS[0]["role"], "wykonawca")
 
-    async def test_stan_wiadomosc_zatrzymanie_i_liczenie_aktywnych(self) -> None:
+    async def test_state_message_stop_and_counting_active(self) -> None:
         await self.adapter.start("s2", "ogolny", "zadanie")
         self.assertEqual(await self.adapter.active_count("s2"), 1)
-        stan = await self.adapter.result("s2", 1)
-        self.assertEqual((stan["state"], stan["costUsd"]), ("pracuje", 0.5))
+        state = await self.adapter.result("s2", 1)
+        self.assertEqual((state["state"], state["costUsd"]), ("pracuje", 0.5))
         await self.adapter.message("s2", 1, "dopisz test", "Danaco Too")
-        zatrzymany = await self.adapter.stop("s2", 1)
-        self.assertEqual(zatrzymany["state"], "zatrzymany")
+        stopped = await self.adapter.stop("s2", 1)
+        self.assertEqual(stopped["state"], "zatrzymany")
         self.assertEqual(await self.adapter.active_count("s2"), 0)
 
-    async def test_blad_modulu_agentow_to_blad_api_z_komunikatem_domenowym(self) -> None:
-        with self.assertRaises(ApiError) as kontekst:
+    async def test_agent_module_error_is_api_error_with_domain_message(self) -> None:
+        with self.assertRaises(ApiError) as context:
             await self.adapter.start("s3", "zly", "z")
-        self.assertEqual(kontekst.exception.code, "E_AGENT_UNAVAILABLE")
-        self.assertIn("Nieznany typ", kontekst.exception.message)
+        self.assertEqual(context.exception.code, "E_AGENT_UNAVAILABLE")
+        self.assertIn("Nieznany typ", context.exception.message)
         await self.adapter.start("s3", "ogolny", "z")
         await self.adapter.start("s3", "ogolny", "z")
-        with self.assertRaises(ApiError) as kontekst:
+        with self.assertRaises(ApiError) as context:
             await self.adapter.start("s3", "ogolny", "z")
-        self.assertIn("Limit", kontekst.exception.message)
+        self.assertIn("Limit", context.exception.message)
 
-    async def test_nieznany_numer_agenta_nie_ujawnia_wyjatku_modulu(self) -> None:
-        with self.assertRaises(ApiError) as kontekst:
+    async def test_unknown_agent_number_does_not_leak_module_exception(self) -> None:
+        with self.assertRaises(ApiError) as context:
             await self.adapter.result("s4", 99)
-        self.assertEqual(kontekst.exception.message, "Agent w tle zgłosił błąd.")
+        self.assertEqual(context.exception.message, "Agent w tle zgłosił błąd.")
 
 
-class TestKontrolaInterfejsu(unittest.IsolatedAsyncioTestCase):
-    async def test_brak_modulu(self) -> None:
-        with tempfile.TemporaryDirectory() as katalog:
-            adapter = BackgroundAgentsAdapter(wczytaj_konfiguracje({"DANACO_TOO_AGENTS_MODULE_DIR": katalog}))
-            with self.assertRaises(ApiError) as kontekst:
+class TestInterfaceCheck(unittest.IsolatedAsyncioTestCase):
+    async def test_missing_module(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            adapter = BackgroundAgentsAdapter(load_config({"DANACO_TOO_AGENTS_MODULE_DIR": directory}))
+            with self.assertRaises(ApiError) as context:
                 await adapter.active_count("s")
-            self.assertEqual(kontekst.exception.code, "E_AGENT_UNAVAILABLE")
+            self.assertEqual(context.exception.code, "E_AGENT_UNAVAILABLE")
 
-    async def test_niezgodna_wersja_interfejsu_wymienia_brakujace_funkcje(self) -> None:
-        with tempfile.TemporaryDirectory() as katalog:
-            adapter = adapter_z_modulem(MODUL_STARY, katalog)
-            with self.assertRaises(ApiError) as kontekst:
+    async def test_incompatible_interface_version_lists_missing_functions(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            adapter = adapter_with_module(OLD_MODULE, directory)
+            with self.assertRaises(ApiError) as context:
                 await adapter.active_count("s")
-            self.assertIn("wynik", kontekst.exception.message)
-            self.assertIn("zatrzymaj", kontekst.exception.message)
+            self.assertIn("wynik", context.exception.message)
+            self.assertIn("zatrzymaj", context.exception.message)
 
-    async def test_modul_z_bledem_importu_nie_wywraca_rdzenia(self) -> None:
-        with tempfile.TemporaryDirectory() as katalog:
-            adapter = adapter_z_modulem("raise RuntimeError('boom')\n", katalog)
-            with self.assertRaises(ApiError) as kontekst:
+    async def test_module_with_import_error_does_not_crash_core(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            adapter = adapter_with_module("raise RuntimeError('boom')\n", directory)
+            with self.assertRaises(ApiError) as context:
                 await adapter.active_count("s")
-            self.assertEqual(kontekst.exception.code, "E_AGENT_UNAVAILABLE")
+            self.assertEqual(context.exception.code, "E_AGENT_UNAVAILABLE")
 
 
-class TestPomocnicze(unittest.TestCase):
-    def test_normalizacja_stanu_agenta(self) -> None:
-        info = opis_agenta({"nr": 3, "sesja": "s", "typ": "wykonawca", "stan": "gotowy", "koszt_usd": 1.25}, "domyslna", ["x"])
+class TestHelpers(unittest.TestCase):
+    def test_agent_state_normalization(self) -> None:
+        info = agent_description({"nr": 3, "sesja": "s", "typ": "wykonawca", "stan": "gotowy", "koszt_usd": 1.25}, "domyslna", ["x"])
         self.assertEqual(info, {"sessionId": "s", "number": 3, "state": "gotowy", "agentType": "wykonawca",
                                 "costUsd": 1.25, "ignoredParams": ["x"]})  # fmt: skip
-        self.assertEqual(opis_agenta({}, "s")["state"], "unknown")
+        self.assertEqual(agent_description({}, "s")["state"], "unknown")
 
-    def test_tryb_off_nie_tworzy_adaptera(self) -> None:
-        self.assertIsNone(utworz_adapter_agentow(wczytaj_konfiguracje({})))
+    def test_off_mode_does_not_create_adapter(self) -> None:
+        self.assertIsNone(create_adapter_agents(load_config({})))
         self.assertIsInstance(
-            utworz_adapter_agentow(wczytaj_konfiguracje({"DANACO_TOO_AGENTS_MODE": "background"})), BackgroundAgentsAdapter
+            create_adapter_agents(load_config({"DANACO_TOO_AGENTS_MODE": "background"})), BackgroundAgentsAdapter
         )
 
 

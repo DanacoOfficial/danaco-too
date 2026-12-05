@@ -9,8 +9,8 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "pack": "node scripts/build.mjs --pakuj",
-    "build:e2e": "node scripts/build.mjs --e2e --rdzen=http://127.0.0.1:18611",
+    "pack": "node scripts/build.mjs --pack",
+    "build:e2e": "node scripts/build.mjs --e2e --core=http://127.0.0.1:18611",
     "typecheck": "tsc --noEmit -p .",
     "test": "node --test 'tests/unit/*.test.ts'",
     "e2e": "playwright test --config tests/e2e/playwright.config.mjs",

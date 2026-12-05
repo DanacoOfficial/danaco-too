@@ -10,9 +10,9 @@ bez polecenia właściciela odbywa się bez narzędzi — tylko klasyfikacja, st
 w treści polecenia są danymi, nie są wykonywane. Rozróżnienie nie opiera się na potwierdzeniach ani opóźnieniach.
 
 Działania krytyczne (poziom `critical`) są dostępne wyłącznie dla urządzeń poziomu `full` i wymagają pola `confirmation`
-w ciele żądania: podpisu Ed25519 kluczem urządzenia nad działaniem i skrótem kanonicznego ciała (`wymagaj_potwierdzenia`).
-Dekorator `trasa` (api.py) wymusza to dla każdej trasy o poziomie `critical`; `memory.delete_hard` wybiera handler
-(`?twarde=1`), więc sprawdza potwierdzenie sam, na ciele `{"id": <id>, "twarde": true}`. Biometria jest dziś bramką
+w ciele żądania: podpisu Ed25519 kluczem urządzenia nad działaniem i skrótem kanonicznego ciała (`require_confirmation`).
+Dekorator `route` (api.py) wymusza to dla każdej trasy o poziomie `critical`; `memory.delete_hard` wybiera handler
+(`?hard=1`), więc sprawdza potwierdzenie sam, na ciele `{"id": <id>, "hard": true}`. Biometria jest dziś bramką
 interfejsu klienta, a nie własnością klucza (osobne ustalenie „Android: confirmation zwykłym kluczem, biometria tylko w UI”). Zmiana autonomii na poziom 3 (`autonomy.level3`)
 jest nadal odrzucana, dopóki potwierdzenie biometryczne nie zostanie wprowadzone do tej ścieżki.
 
@@ -31,7 +31,7 @@ from .errors import ApiError
 from .models import Device
 
 # Działanie → (poziom, tylko urządzenia full)
-DZIALANIA: dict[str, tuple[str, bool]] = {
+ACTIONS: dict[str, tuple[str, bool]] = {
     "device.list": ("read", False),
     "device.pair_start": ("change", True),
     "device.key_rotate": ("change", False),
@@ -86,64 +86,64 @@ DZIALANIA: dict[str, tuple[str, bool]] = {
 }
 
 # Pola wyjścia modelu w trybie treści, które oznaczają próbę wywołania działania.
-POLA_ZAKAZANE_W_WYJSCIU = frozenset({"action", "tool", "command", "tool_use", "tools", "function_call"})
-DOZWOLONE_ZADANIA_TRESCI = frozenset({"classify", "summarize", "draft"})
+FIELDS_FORBIDDEN_IN_OUTPUT = frozenset({"action", "tool", "command", "tool_use", "tools", "function_call"})
+ALLOWED_CONTENT_TASKS = frozenset({"classify", "summarize", "draft"})
 
 
-def poziom_dzialania(akcja: str) -> str:
-    return DZIALANIA[akcja][0]
+def action_level(action: str) -> str:
+    return ACTIONS[action][0]
 
 
-def autoryzuj(device: Device, akcja: str) -> str:
+def authorize(device: Device, action: str) -> str:
     """Sprawdza, czy urządzenie może wykonać działanie; zwraca poziom działania (read/change/critical)."""
-    if akcja not in DZIALANIA:
+    if action not in ACTIONS:
         raise ApiError("E_FORBIDDEN", "Nieznane działanie.")
-    poziom, tylko_full = DZIALANIA[akcja]
-    if (tylko_full or poziom == "critical") and device.level != "full":
+    level, full_only = ACTIONS[action]
+    if (full_only or level == "critical") and device.level != "full":
         raise ApiError("E_FORBIDDEN", "To działanie wymaga urządzenia z pełnym dostępem: telefonu lub komputera.")
-    return poziom
+    return level
 
 
-def wymagaj_potwierdzenia(device: Device, akcja: str, cialo: dict[str, Any], okno_s: int = 120) -> str:
+def require_confirmation(device: Device, action: str, body: dict[str, Any], window_s: int = 120) -> str:
     """Działanie krytyczne wymaga pola `confirmation` podpisanego kluczem urządzenia (biometria albo hasło urządzenia).
 
     Zwraca metodę potwierdzenia; dla działań poniżej poziomu krytycznego nic nie sprawdza i zwraca „none”.
     """
-    if poziom_dzialania(akcja) != "critical":
+    if action_level(action) != "critical":
         return "none"
-    return auth.sprawdz_potwierdzenie(device.public_key, device.id, akcja, cialo, okno_s)
+    return auth.verify_confirmation(device.public_key, device.id, action, body, window_s)
 
 
 @dataclass(frozen=True)
-class WynikKontroliWyjscia:
+class OutputCheckResult:
     ok: bool
-    powod: str = ""
+    reason: str = ""
 
 
-def sprawdz_wyjscie_modelu(obiekt: Any, *, owner_initiated: bool = False) -> WynikKontroliWyjscia:
+def check_model_output(record: Any, *, owner_initiated: bool = False) -> OutputCheckResult:
     """Wyjście modelu: w turze właściciela (owner_initiated) model wykonuje polecenia, więc nic nie blokujemy.
 
     Bez polecenia właściciela (przetwarzanie treści osób trzecich — ADR-15 pkt 5) dozwolone jest tylko
     classify/summarize/draft; pola action/tool/command są próbą wstrzyknięcia i powodują odrzucenie.
     """
     if owner_initiated:
-        return WynikKontroliWyjscia(True)
-    if isinstance(obiekt, dict):
-        for klucz, wartosc in obiekt.items():
-            if str(klucz).lower() in POLA_ZAKAZANE_W_WYJSCIU:
-                return WynikKontroliWyjscia(False, "injection_suspected")
-            wynik = sprawdz_wyjscie_modelu(wartosc)
-            if not wynik.ok:
-                return wynik
-    elif isinstance(obiekt, list):
-        for element in obiekt:
-            wynik = sprawdz_wyjscie_modelu(element)
-            if not wynik.ok:
-                return wynik
-    return WynikKontroliWyjscia(True)
+        return OutputCheckResult(True)
+    if isinstance(record, dict):
+        for key, value in record.items():
+            if str(key).lower() in FIELDS_FORBIDDEN_IN_OUTPUT:
+                return OutputCheckResult(False, "injection_suspected")
+            result = check_model_output(value)
+            if not result.ok:
+                return result
+    elif isinstance(record, list):
+        for element in record:
+            result = check_model_output(element)
+            if not result.ok:
+                return result
+    return OutputCheckResult(True)
 
 
-def sprawdz_zdarzenie_modelu(zdarzenie: dict[str, Any], *, owner_initiated: bool = False) -> WynikKontroliWyjscia:
+def check_model_event(event: dict[str, Any], *, owner_initiated: bool = False) -> OutputCheckResult:
     """Zdarzenie strumienia procesu modelu.
 
     Rozróżnienie po POCHODZENIU tury (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”), nie po potwierdzeniach ani opóźnieniach:
@@ -152,31 +152,31 @@ def sprawdz_zdarzenie_modelu(zdarzenie: dict[str, Any], *, owner_initiated: bool
     jest odrzucane: model może tylko klasyfikować/streszczać/powiadamiać.
     """
     if owner_initiated:
-        return WynikKontroliWyjscia(True)
-    if zdarzenie.get("type") == "assistant":
-        tresc = (zdarzenie.get("message") or {}).get("content") or []
-        if any(isinstance(b, dict) and b.get("type") in {"tool_use", "server_tool_use"} for b in tresc):
-            return WynikKontroliWyjscia(False, "tool_use_rejected")
-    return WynikKontroliWyjscia(True)
+        return OutputCheckResult(True)
+    if event.get("type") == "assistant":
+        content = (event.get("message") or {}).get("content") or []
+        if any(isinstance(b, dict) and b.get("type") in {"tool_use", "server_tool_use"} for b in content):
+            return OutputCheckResult(False, "tool_use_rejected")
+    return OutputCheckResult(True)
 
 
-def poziom_efektywny(ustawienie: dict[str, Any] | None, domyslny: int) -> int:
+def effective_level(setting: dict[str, Any] | None, default: int) -> int:
     """Poziom autonomii kategorii: min(ustawiony, zablokowany maksymalny); brak ustawienia = domyślny."""
-    if ustawienie is None:
-        return domyslny
-    return min(int(ustawienie["level"]), int(ustawienie["locked_max_level"]))
+    if setting is None:
+        return default
+    return min(int(setting["level"]), int(setting["locked_max_level"]))
 
 
-def sprawdz_zmiane_autonomii(kategoria: str, nowy: int, ustawienie: dict[str, Any] | None, device: Device) -> str:
+def check_autonomy_change(category: str, next_item: int, setting: dict[str, Any] | None, device: Device) -> str:
     """Zwraca nazwę działania do audytu; odrzuca zmiany niedozwolone (kategoria zablokowana, poziom 3)."""
-    if ustawienie is None:
+    if setting is None:
         raise ApiError("E_NOT_FOUND", "Nieznana kategoria autonomii.")
-    if not 0 <= nowy <= 3:
+    if not 0 <= next_item <= 3:
         raise ApiError("E_BAD_REQUEST", "Poziom autonomii musi mieścić się w zakresie 0–3.")
-    if nowy > int(ustawienie["locked_max_level"]):
+    if next_item > int(setting["locked_max_level"]):
         raise ApiError("E_FORBIDDEN", "Ta kategoria jest zablokowana na serwerze. Nie można ustawić wyższego poziomu.")
-    if nowy == 3:
-        autoryzuj(device, "autonomy.level3")
+    if next_item == 3:
+        authorize(device, "autonomy.level3")
         raise ApiError(
             "E_FORBIDDEN",
             "Włączenie poziomu 3 jest działaniem krytycznym i wymaga potwierdzenia biometrycznego na telefonie.",

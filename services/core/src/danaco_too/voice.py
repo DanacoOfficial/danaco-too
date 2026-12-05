@@ -28,14 +28,14 @@ import httpx
 from .config import Config
 from .errors import ApiError
 
-dziennik = logging.getLogger("danaco_too.voice")
+log = logging.getLogger("danaco_too.voice")
 
-ADRES_STT = "https://speech.googleapis.com/v1/speech:recognize"
-ADRES_TTS = "https://texttospeech.googleapis.com/v1/text:synthesize"
-KODEKI_STT = ("LINEAR16", "OGG_OPUS", "WEBM_OPUS")
-CZESTOTLIWOSCI_OPUS = (8000, 12000, 16000, 24000, 48000)
-OKNO_PCM_S = 55
-LIMIT_TEKSTU_TTS_B = 4800  # limit usługi: 5000 bajtów na żądanie
+STT_ADDRESS = "https://speech.googleapis.com/v1/speech:recognize"
+TTS_ADDRESS = "https://texttospeech.googleapis.com/v1/text:synthesize"
+STT_CODECS = ("LINEAR16", "OGG_OPUS", "WEBM_OPUS")
+FREQUENCIES_OPUS = (8000, 12000, 16000, 24000, 48000)
+PCM_WINDOW_S = 55
+TTS_TEXT_LIMIT_B = 4800  # limit usługi: 5000 bajtów na żądanie
 MIME_TTS = "audio/ogg"
 
 
@@ -46,7 +46,7 @@ class Segment:
 
 
 @dataclass
-class Transkrypcja:
+class Transcript:
     text: str
     language: str
     segments: list[Segment] = field(default_factory=list)
@@ -54,176 +54,176 @@ class Transkrypcja:
 
 
 @dataclass
-class Synteza:
+class Synthesis:
     audio: bytes
     mime_type: str = MIME_TTS
     codec: str = "opus"
 
 
-class Mowa(Protocol):
+class Speech(Protocol):
     async def recognize(self, audio: bytes, encoding: str, rate: int, language: str) -> list[Segment]: ...
 
     async def synthesize(self, text: str, language: str, voice: str, rate: float) -> bytes: ...
 
 
-def wczytaj_klucz(sciezka: str) -> str:
+def load_key(path: str) -> str:
     """Czyta klucz API z pliku; błąd nie zawiera ani klucza, ani zawartości pliku."""
     try:
-        surowe = Path(sciezka).read_text(encoding="utf-8").strip()
-    except OSError as blad:
-        raise ApiError("E_VOICE_UNAVAILABLE", "Klucz usługi mowy nie jest dostępny.") from blad
-    klucz = surowe
-    if surowe.startswith("{"):
+        raw = Path(path).read_text(encoding="utf-8").strip()
+    except OSError as error:
+        raise ApiError("E_VOICE_UNAVAILABLE", "Klucz usługi mowy nie jest dostępny.") from error
+    key = raw
+    if raw.startswith("{"):
         try:
-            dane = json.loads(surowe)
-        except ValueError as blad:
-            raise ApiError("E_VOICE_UNAVAILABLE", "Plik klucza usługi mowy ma nieprawidłowy format.") from blad
-        klucz = next((str(dane[n]).strip() for n in ("apiKey", "api_key", "key") if dane.get(n)), "")
-    if not klucz or any(c.isspace() for c in klucz):
+            data = json.loads(raw)
+        except ValueError as error:
+            raise ApiError("E_VOICE_UNAVAILABLE", "Plik klucza usługi mowy ma nieprawidłowy format.") from error
+        key = next((str(data[n]).strip() for n in ("apiKey", "api_key", "key") if data.get(n)), "")
+    if not key or any(c.isspace() for c in key):
         raise ApiError("E_VOICE_UNAVAILABLE", "Plik klucza usługi mowy nie zawiera klucza.")
-    return klucz
+    return key
 
 
 class GoogleSpeech:
     """Klient REST Google: speech:recognize i text:synthesize. `transport` pozwala podstawić atrapę HTTP w testach."""
 
-    def __init__(self, konfiguracja: Config, transport: httpx.AsyncBaseTransport | None = None) -> None:
-        self.konfiguracja = konfiguracja
+    def __init__(self, configuration: Config, transport: httpx.AsyncBaseTransport | None = None) -> None:
+        self.configuration = configuration
         self.transport = transport
-        self._klucz: str | None = None
+        self._key: str | None = None
 
-    def _naglowki(self) -> dict[str, str]:
-        if self._klucz is None:
-            self._klucz = wczytaj_klucz(self.konfiguracja.google_speech_key_file)
-        return {"X-Goog-Api-Key": self._klucz, "Content-Type": "application/json"}
+    def _headers(self) -> dict[str, str]:
+        if self._key is None:
+            self._key = load_key(self.configuration.google_speech_key_file)
+        return {"X-Goog-Api-Key": self._key, "Content-Type": "application/json"}
 
-    async def _post(self, adres: str, cialo: dict[str, Any]) -> dict[str, Any]:
-        naglowki = self._naglowki()
+    async def _post(self, address: str, body: dict[str, Any]) -> dict[str, Any]:
+        headers = self._headers()
         try:
-            async with httpx.AsyncClient(timeout=self.konfiguracja.speech_timeout_s, transport=self.transport) as klient:
-                odpowiedz = await klient.post(adres, json=cialo, headers=naglowki)
-        except httpx.HTTPError as blad:
+            async with httpx.AsyncClient(timeout=self.configuration.speech_timeout_s, transport=self.transport) as client:
+                answer = await client.post(address, json=body, headers=headers)
+        except httpx.HTTPError as error:
             # klasa wyjątku bez treści (adres i nagłówki nie trafiają do komunikatu)
-            raise ApiError("E_VOICE_UNAVAILABLE", f"Usługa mowy nie odpowiada ({type(blad).__name__}).") from None
-        if odpowiedz.status_code == 400:
+            raise ApiError("E_VOICE_UNAVAILABLE", f"Usługa mowy nie odpowiada ({type(error).__name__}).") from None
+        if answer.status_code == 400:
             raise ApiError("E_BAD_REQUEST", "Usługa mowy odrzuciła dane (format audio lub tekst).")
-        if odpowiedz.status_code != 200:
-            dziennik.warning("usługa mowy zwróciła błąd", extra={"status": odpowiedz.status_code})
-            raise ApiError("E_VOICE_UNAVAILABLE", f"Usługa mowy zwróciła błąd {odpowiedz.status_code}.")
+        if answer.status_code != 200:
+            log.warning("usługa mowy zwróciła błąd", extra={"status": answer.status_code})
+            raise ApiError("E_VOICE_UNAVAILABLE", f"Usługa mowy zwróciła błąd {answer.status_code}.")
         try:
-            dane = odpowiedz.json()
-        except ValueError as blad:
-            raise ApiError("E_VOICE_UNAVAILABLE", "Usługa mowy zwróciła nieprawidłową odpowiedź.") from blad
-        return dane if isinstance(dane, dict) else {}
+            data = answer.json()
+        except ValueError as error:
+            raise ApiError("E_VOICE_UNAVAILABLE", "Usługa mowy zwróciła nieprawidłową odpowiedź.") from error
+        return data if isinstance(data, dict) else {}
 
     async def recognize(self, audio: bytes, encoding: str, rate: int, language: str) -> list[Segment]:
-        konfiguracja: dict[str, Any] = {
+        configuration: dict[str, Any] = {
             "encoding": encoding, "sampleRateHertz": rate, "languageCode": language,
             "enableAutomaticPunctuation": True, "audioChannelCount": 1,
         }  # fmt: skip
-        dane = await self._post(ADRES_STT, {"config": konfiguracja, "audio": {"content": base64.b64encode(audio).decode()}})
-        segmenty = []
-        for wynik in dane.get("results") or []:
-            alternatywy = wynik.get("alternatives") or []
-            if alternatywy and alternatywy[0].get("transcript"):
-                pewnosc = alternatywy[0].get("confidence")
-                segmenty.append(Segment(str(alternatywy[0]["transcript"]).strip(), float(pewnosc) if pewnosc is not None else None))
-        return segmenty
+        data = await self._post(STT_ADDRESS, {"config": configuration, "audio": {"content": base64.b64encode(audio).decode()}})
+        segments = []
+        for result in data.get("results") or []:
+            alternatives = result.get("alternatives") or []
+            if alternatives and alternatives[0].get("transcript"):
+                confidence = alternatives[0].get("confidence")
+                segments.append(Segment(str(alternatives[0]["transcript"]).strip(), float(confidence) if confidence is not None else None))
+        return segments
 
     async def synthesize(self, text: str, language: str, voice: str, rate: float) -> bytes:
-        glos: dict[str, Any] = {"languageCode": language}
+        voice_config: dict[str, Any] = {"languageCode": language}
         if voice:
-            glos["name"] = voice
-        dane = await self._post(
-            ADRES_TTS,
-            {"input": {"text": text}, "voice": glos, "audioConfig": {"audioEncoding": "OGG_OPUS", "speakingRate": rate}},
+            voice_config["name"] = voice
+        data = await self._post(
+            TTS_ADDRESS,
+            {"input": {"text": text}, "voice": voice_config, "audioConfig": {"audioEncoding": "OGG_OPUS", "speakingRate": rate}},
         )
         try:
-            return base64.b64decode(dane["audioContent"], validate=True)
-        except (KeyError, ValueError, TypeError) as blad:
-            raise ApiError("E_VOICE_UNAVAILABLE", "Usługa mowy nie zwróciła dźwięku.") from blad
+            return base64.b64decode(data["audioContent"], validate=True)
+        except (KeyError, ValueError, TypeError) as error:
+            raise ApiError("E_VOICE_UNAVAILABLE", "Usługa mowy nie zwróciła dźwięku.") from error
 
 
 class FakeSpeech:
     """Atrapa usługi mowy (testy, środowisko próbne): STT zwraca tekst skonfigurowany, TTS — ustalony strumień Ogg/Opus."""
 
-    NAGLOWEK_OGG = b"OggS\x00\x02" + b"\x00" * 20 + b"OpusHead"
+    HEADER_OGG = b"OggS\x00\x02" + b"\x00" * 20 + b"OpusHead"
 
-    def __init__(self, transkrypcja: str = "dzień dobry, to jest próba", blad: ApiError | None = None) -> None:
-        self.transkrypcja = transkrypcja
-        self.blad = blad
-        self.wywolania: list[tuple[str, int]] = []
+    def __init__(self, transcript: str = "dzień dobry, to jest próba", error: ApiError | None = None) -> None:
+        self.transcript = transcript
+        self.error = error
+        self.calls: list[tuple[str, int]] = []
 
     async def recognize(self, audio: bytes, encoding: str, rate: int, language: str) -> list[Segment]:
-        self.wywolania.append(("stt", len(audio)))
-        if self.blad:
-            raise self.blad
-        return [Segment(self.transkrypcja, 0.93)] if audio else []
+        self.calls.append(("stt", len(audio)))
+        if self.error:
+            raise self.error
+        return [Segment(self.transcript, 0.93)] if audio else []
 
     async def synthesize(self, text: str, language: str, voice: str, rate: float) -> bytes:
-        self.wywolania.append(("tts", len(text)))
-        if self.blad:
-            raise self.blad
-        return self.NAGLOWEK_OGG + text.encode("utf-8")
+        self.calls.append(("tts", len(text)))
+        if self.error:
+            raise self.error
+        return self.HEADER_OGG + text.encode("utf-8")
 
 
 class SttSession:
     """Zbiera strumień audio (kawałki), po `finish()` zwraca transkrypcję pl-PL."""
 
-    def __init__(self, mowa: Mowa, konfiguracja: Config, encoding: str, rate: int, language: str | None = None) -> None:
-        if encoding not in KODEKI_STT:
-            raise ApiError("E_BAD_REQUEST", f"Nieobsługiwany kodek audio (dostępne: {', '.join(KODEKI_STT)}).")
-        if not 8000 <= rate <= 48000 or (encoding != "LINEAR16" and rate not in CZESTOTLIWOSCI_OPUS):
+    def __init__(self, speech: Speech, configuration: Config, encoding: str, rate: int, language: str | None = None) -> None:
+        if encoding not in STT_CODECS:
+            raise ApiError("E_BAD_REQUEST", f"Nieobsługiwany kodek audio (dostępne: {', '.join(STT_CODECS)}).")
+        if not 8000 <= rate <= 48000 or (encoding != "LINEAR16" and rate not in FREQUENCIES_OPUS):
             raise ApiError("E_BAD_REQUEST", "Nieobsługiwana częstotliwość próbkowania.")
-        self.mowa = mowa
-        self.konfiguracja = konfiguracja
+        self.speech = speech
+        self.configuration = configuration
         self.encoding = encoding
         self.rate = rate
-        self.language = language or konfiguracja.stt_language
-        self._kawalki: list[bytes] = []
-        self._rozmiar = 0
+        self.language = language or configuration.stt_language
+        self._chunks: list[bytes] = []
+        self._size = 0
 
-    def feed(self, kawalek: bytes) -> None:
-        self._rozmiar += len(kawalek)
-        if self._rozmiar > self.konfiguracja.speech_max_audio_bytes:
+    def feed(self, chunk: bytes) -> None:
+        self._size += len(chunk)
+        if self._size > self.configuration.speech_max_audio_bytes:
             raise ApiError("E_BAD_REQUEST", "Nagranie jest zbyt duże.")
-        self._kawalki.append(kawalek)
+        self._chunks.append(chunk)
 
-    async def finish(self) -> Transkrypcja:
-        audio = b"".join(self._kawalki)
+    async def finish(self) -> Transcript:
+        audio = b"".join(self._chunks)
         if not audio:
             raise ApiError("E_BAD_REQUEST", "Brak danych audio.")
         if self.encoding == "LINEAR16":
-            okno = self.rate * 2 * OKNO_PCM_S
-            okno -= okno % 2
-            fragmenty = [audio[i : i + okno] for i in range(0, len(audio), okno)]
+            window = self.rate * 2 * PCM_WINDOW_S
+            window -= window % 2
+            fragments = [audio[i : i + window] for i in range(0, len(audio), window)]
         else:
-            fragmenty = [audio]
-        segmenty: list[Segment] = []
-        for fragment in fragmenty:
-            segmenty += await self.mowa.recognize(fragment, self.encoding, self.rate, self.language)
-        return Transkrypcja(" ".join(s.text for s in segmenty).strip(), self.language, segmenty, len(audio))
+            fragments = [audio]
+        segments: list[Segment] = []
+        for fragment in fragments:
+            segments += await self.speech.recognize(fragment, self.encoding, self.rate, self.language)
+        return Transcript(" ".join(s.text for s in segments).strip(), self.language, segments, len(audio))
 
 
 class VoiceService:
-    def __init__(self, mowa: Mowa, konfiguracja: Config) -> None:
-        self.mowa = mowa
-        self.konfiguracja = konfiguracja
+    def __init__(self, speech: Speech, configuration: Config) -> None:
+        self.speech = speech
+        self.configuration = configuration
 
     def stt(self, encoding: str, rate: int, language: str | None = None) -> SttSession:
-        return SttSession(self.mowa, self.konfiguracja, encoding, rate, language)
+        return SttSession(self.speech, self.configuration, encoding, rate, language)
 
-    async def tts(self, text: str, speaking_rate: float = 1.0, voice: str | None = None) -> Synteza:
-        tekst = text.strip()
-        if not tekst or len(tekst.encode("utf-8")) > LIMIT_TEKSTU_TTS_B:
-            raise ApiError("E_BAD_REQUEST", f"Tekst do syntezy musi mieć od 1 znaku do {LIMIT_TEKSTU_TTS_B} bajtów.")
+    async def tts(self, text: str, speaking_rate: float = 1.0, voice: str | None = None) -> Synthesis:
+        text = text.strip()
+        if not text or len(text.encode("utf-8")) > TTS_TEXT_LIMIT_B:
+            raise ApiError("E_BAD_REQUEST", f"Tekst do syntezy musi mieć od 1 znaku do {TTS_TEXT_LIMIT_B} bajtów.")
         if not 0.25 <= speaking_rate <= 2.0:
             raise ApiError("E_BAD_REQUEST", "Tempo mowy musi mieścić się w zakresie 0,25–2,0.")
-        audio = await self.mowa.synthesize(tekst, self.konfiguracja.stt_language, voice or self.konfiguracja.tts_voice, speaking_rate)
-        return Synteza(audio)
+        audio = await self.speech.synthesize(text, self.configuration.stt_language, voice or self.configuration.tts_voice, speaking_rate)
+        return Synthesis(audio)
 
 
-def utworz_glos(konfiguracja: Config) -> VoiceService | None:
-    if konfiguracja.speech_mode == "google":
-        return VoiceService(GoogleSpeech(konfiguracja), konfiguracja)
+def create_voice(configuration: Config) -> VoiceService | None:
+    if configuration.speech_mode == "google":
+        return VoiceService(GoogleSpeech(configuration), configuration)
     return None

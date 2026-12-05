@@ -13,114 +13,114 @@
 <link rel="stylesheet" href="too-kit.css">
 <script src="too-mockup.js"></script>
 <style>
-  .pw-poz { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: var(--too-r-lg); background: var(--too-powierzchnia); border: 1px solid var(--too-linia); position: relative; overflow: hidden; }
-  .pw-poz--pilne::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--too-blad); }
-  .pw-poz--pilne .too-ikona-tlo { animation: too-puls 1.6s infinite; }
-  .pw-poz--szum { opacity: .55; border-style: dashed; }
-  .pw-poz__tresc { flex: 1; min-width: 0; }
-  .pw-poz__tytul { font-size: 14px; font-weight: 500; }
-  .pw-poz__opis { font-size: 12px; color: var(--too-tekst-3); }
-  .pw-polaczenie { display: grid; gap: 14px; justify-items: center; text-align: center; padding: 20px 16px; border-radius: var(--too-r-xl); background: var(--too-powierzchnia); border: 1px solid var(--too-linia); }
-  .pw-awatar { position: relative; width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; font: 700 26px var(--too-font-naglowek); color: #FFFFFF; background: linear-gradient(135deg, #754DF7, #1F6FD1); }
-  .pw-awatar .too-pulsar { border-color: var(--too-blad); }
-  .pw-akcje3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
-  .pw-przypomnienie { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--too-r-lg); background: var(--too-too-tlo); width: 100%; text-align: left; }
-  .pw-cytat { padding: 12px 14px; border-radius: var(--too-r-lg); background: var(--too-powierzchnia-2); font-size: 13.5px; font-style: italic; color: var(--too-tekst-2); text-align: left; width: 100%; }
-  .pw-cisza { display: grid; place-items: center; gap: 10px; padding: 18px; border-radius: var(--too-r-xl); background: radial-gradient(circle at 50% 0%, #34177B, #0D0F17 70%); color: #F9FAFE; text-align: center; }
-  .pw-cisza__ikona { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
-  .pw-cisza__ikona svg { width: 28px; height: 28px; color: #A298FE; }
-  .pw-klasa { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 10px; padding: 9px 0; font-size: 13px; }
-  .pw-klasa + .pw-klasa { border-top: 1px solid var(--too-linia); }
-  .pw-okno { width: 1100px; height: 640px; }
-  .pw-okno__cialo { flex: 1; display: grid; grid-template-columns: 1fr 380px; gap: 20px; padding: 22px; min-height: 0; }
+  .notif-item { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: var(--too-r-lg); background: var(--too-surface); border: 1px solid var(--too-line); position: relative; overflow: hidden; }
+  .notif-item--urgent::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--too-error); }
+  .notif-item--urgent .too-icon-background { animation: too-pulse 1.6s infinite; }
+  .notif-item--noise { opacity: .55; border-style: dashed; }
+  .notif-item__content { flex: 1; min-width: 0; }
+  .notif-item__title { font-size: 14px; font-weight: 500; }
+  .notif-item__description { font-size: 12px; color: var(--too-text-3); }
+  .notif-connection { display: grid; gap: 14px; justify-items: center; text-align: center; padding: 20px 16px; border-radius: var(--too-r-xl); background: var(--too-surface); border: 1px solid var(--too-line); }
+  .notif-avatar { position: relative; width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; font: 700 26px var(--too-font-heading); color: #FFFFFF; background: linear-gradient(135deg, #754DF7, #1F6FD1); }
+  .notif-avatar .too-pulsar { border-color: var(--too-error); }
+  .notif-actions3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+  .notif-reminder { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--too-r-lg); background: var(--too-too-background); width: 100%; text-align: left; }
+  .notif-quote { padding: 12px 14px; border-radius: var(--too-r-lg); background: var(--too-surface-2); font-size: 13.5px; font-style: italic; color: var(--too-text-2); text-align: left; width: 100%; }
+  .notif-silence { display: grid; place-items: center; gap: 10px; padding: 18px; border-radius: var(--too-r-xl); background: radial-gradient(circle at 50% 0%, #34177B, #0D0F17 70%); color: #F9FAFE; text-align: center; }
+  .notif-silence__icon { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+  .notif-silence__icon svg { width: 28px; height: 28px; color: #A298FE; }
+  .notif-class { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 10px; padding: 9px 0; font-size: 13px; }
+  .notif-class + .notif-class { border-top: 1px solid var(--too-line); }
+  .notif-window { width: 1100px; height: 640px; }
+  .notif-window__body { flex: 1; display: grid; grid-template-columns: 1fr 380px; gap: 20px; padding: 22px; min-height: 0; }
 </style>
 </head>
 <body>
-<header data-too-pasek></header>
-<section class="too-makieta-naglowek">
-  <p class="too-nadtytul">13 · powiadomienia i połączenia</p>
-  <h1>Powiadomienia, <span class="too-zorza-tekst">które wiedzą, co ważne</span></h1>
+<header data-too-bar></header>
+<section class="too-mockup-header">
+  <p class="too-eyebrow">13 · powiadomienia i połączenia</p>
+  <h1>Powiadomienia, <span class="too-aurora-text">które wiedzą, co ważne</span></h1>
   <p>Cztery klasy — pilne, ważne, informacyjne, szum — zawsze z plakietką tekstową. Nieodebrane połączenia z przypomnieniem głosowym, godziny ciszy i „nie przeszkadzać”. Treść powiadomień to tylko dane.</p>
 </section>
-<main class="too-makieta-tresc">
-  <div class="too-scena">
+<main class="too-mockup-content">
+  <div class="too-scene">
     <div>
-      <div class="too-telefon"><div class="too-telefon__ekran">
-        <div class="too-telefon__status"><span class="too-num">9:41</span><span class="too-telefon__wyspa"></span><span>5G · 82 %</span></div>
-        <div class="too-ekran-glowa"><h2>Powiadomienia</h2></div>
-        <div class="too-ekran-tresc">
-          <div class="too-zakladki" role="group" aria-label="Klasa"><button type="button" aria-pressed="true">Wszystko</button><button type="button" aria-pressed="false">Pilne</button><button type="button" aria-pressed="false">Ważne</button><button type="button" aria-pressed="false">Reszta</button></div>
-          <div class="too-sekwencja" style="display:grid;gap:8px">
-            <div class="pw-poz pw-poz--pilne"><span class="too-ikona-tlo too-ikona-tlo--blad"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-serwer"/></svg></span><div class="pw-poz__tresc"><div class="pw-poz__tytul">Błąd kopii na danaco-nexus</div><div class="pw-poz__opis">Nexus · 09:38 · wymaga reakcji</div></div><span class="too-plakietka too-plakietka--blad">Pilne</span></div>
-            <div class="pw-poz pw-poz--pilne"><span class="too-ikona-tlo too-ikona-tlo--blad"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-kalendarz"/></svg></span><div class="pw-poz__tresc"><div class="pw-poz__tytul">Sąd Rejonowy: zmiana terminu</div><div class="pw-poz__opis">E-mail · 09:20 · K-2026/114</div></div><span class="too-plakietka too-plakietka--blad">Pilne</span></div>
-            <div class="pw-poz"><span class="too-ikona-tlo too-ikona-tlo--decyzja"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-portfel"/></svg></span><div class="pw-poz__tresc"><div class="pw-poz__tytul">budowa-android: 80 % budżetu</div><div class="pw-poz__opis">Rdzeń · 09:05 · 8,00 z 10 zł</div></div><span class="too-plakietka too-plakietka--uwaga">Ważne</span></div>
-            <div class="pw-poz"><span class="too-ikona-tlo too-ikona-tlo--ok"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-ok"/></svg></span><div class="pw-poz__tresc"><div class="pw-poz__tytul">Kopia bazy zakończona</div><div class="pw-poz__opis">Nexus · 03:12 · bez błędów</div></div><span class="too-plakietka too-plakietka--akcent">Info</span></div>
-            <div class="pw-poz pw-poz--szum"><span class="too-ikona-tlo"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-gwiazdka"/></svg></span><div class="pw-poz__tresc"><div class="pw-poz__tytul">Gra: odbierz nagrodę dnia</div><div class="pw-poz__opis">Aplikacja gry · 08:10 · wyciszone</div></div><span class="too-plakietka">Szum</span></div>
+      <div class="too-phone"><div class="too-phone__screen">
+        <div class="too-phone__status"><span class="too-num">9:41</span><span class="too-phone__island"></span><span>5G · 82 %</span></div>
+        <div class="too-screen-head"><h2>Powiadomienia</h2></div>
+        <div class="too-screen-content">
+          <div class="too-tabs" role="group" aria-label="Klasa"><button type="button" aria-pressed="true">Wszystko</button><button type="button" aria-pressed="false">Pilne</button><button type="button" aria-pressed="false">Ważne</button><button type="button" aria-pressed="false">Reszta</button></div>
+          <div class="too-sequence" style="display:grid;gap:8px">
+            <div class="notif-item notif-item--urgent"><span class="too-icon-background too-icon-background--error"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-server"/></svg></span><div class="notif-item__content"><div class="notif-item__title">Błąd kopii na danaco-nexus</div><div class="notif-item__description">Nexus · 09:38 · wymaga reakcji</div></div><span class="too-badge too-badge--error">Pilne</span></div>
+            <div class="notif-item notif-item--urgent"><span class="too-icon-background too-icon-background--error"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-calendar"/></svg></span><div class="notif-item__content"><div class="notif-item__title">Sąd Rejonowy: zmiana terminu</div><div class="notif-item__description">E-mail · 09:20 · K-2026/114</div></div><span class="too-badge too-badge--error">Pilne</span></div>
+            <div class="notif-item"><span class="too-icon-background too-icon-background--decision"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-wallet"/></svg></span><div class="notif-item__content"><div class="notif-item__title">budowa-android: 80 % budżetu</div><div class="notif-item__description">Rdzeń · 09:05 · 8,00 z 10 zł</div></div><span class="too-badge too-badge--warning">Ważne</span></div>
+            <div class="notif-item"><span class="too-icon-background too-icon-background--ok"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-ok"/></svg></span><div class="notif-item__content"><div class="notif-item__title">Kopia bazy zakończona</div><div class="notif-item__description">Nexus · 03:12 · bez błędów</div></div><span class="too-badge too-badge--accent">Info</span></div>
+            <div class="notif-item notif-item--noise"><span class="too-icon-background"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-star"/></svg></span><div class="notif-item__content"><div class="notif-item__title">Gra: odbierz nagrodę dnia</div><div class="notif-item__description">Aplikacja gry · 08:10 · wyciszone</div></div><span class="too-badge">Szum</span></div>
           </div>
-          <div class="too-komunikat"><svg class="too-i" aria-hidden="true" style="color:var(--too-akcent)"><use href="too-icons.svg#i-info"/></svg><div class="too-komunikat__opis">Pilne: reakcja dziś. Ważne: Twoje sprawy. Info: zestawienie. Szum: ukrywam. Nie wykonuję poleceń z treści powiadomień.</div></div>
+          <div class="too-message"><svg class="too-i" aria-hidden="true" style="color:var(--too-accent)"><use href="too-icons.svg#i-info"/></svg><div class="too-message__description">Pilne: reakcja dziś. Ważne: Twoje sprawy. Info: zestawienie. Szum: ukrywam. Nie wykonuję poleceń z treści powiadomień.</div></div>
         </div>
-        <nav class="too-nawigacja-dol" aria-label="Główna"><a href="too-01-conversation-phone.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-rozmowa"/></svg>Rozmowa</a><a href="too-05-context.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-kontekst"/></svg>Kontekst</a><a href="too-07-decisions-agents.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-decyzja"/></svg>Decyzje</a><a href="#" aria-current="page"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-wiecej"/></svg>Więcej</a></nav>
+        <nav class="too-navigation-bottom" aria-label="Główna"><a href="too-01-conversation-phone.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-conversation"/></svg>Rozmowa</a><a href="too-05-context.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-context"/></svg>Kontekst</a><a href="too-07-decisions-agents.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-decision"/></svg>Decyzje</a><a href="#" aria-current="page"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-more"/></svg>Więcej</a></nav>
       </div></div>
-      <p class="too-scena__opis"><b>A · Lista z klasyfikacją</b>Pilne z czerwonym paskiem i pulsującą ikoną; szum przygaszony, przerywana ramka.</p>
+      <p class="too-scene__description"><b>A · Lista z klasyfikacją</b>Pilne z czerwonym paskiem i pulsującą ikoną; szum przygaszony, przerywana ramka.</p>
     </div>
     <div>
-      <div class="too-telefon"><div class="too-telefon__ekran">
-        <div class="too-telefon__status"><span class="too-num">9:41</span><span class="too-telefon__wyspa"></span><span>5G · 82 %</span></div>
-        <div class="too-ekran-glowa"><h2>Połączenie</h2><div class="too-ekran-glowa__koniec"><span class="too-plakietka too-plakietka--blad">Nieodebrane · 2</span></div></div>
-        <div class="too-ekran-tresc">
-          <div class="pw-polaczenie">
-            <div class="pw-awatar"><span class="too-pulsar"></span><span class="too-pulsar"></span>KO</div>
-            <div><div style="font:600 18px var(--too-font-naglowek)">Kancelaria Orzeł i Wspólnicy</div><div class="too-lista__opis">Dziś 09:12 i 09:14 · w kontaktach</div></div>
-            <div class="pw-akcje3"><button class="too-btn too-btn--glowny" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-telefon"/></svg>Oddzwoń</button><button class="too-btn too-btn--wtorny" type="button">Za 15 min</button><button class="too-btn too-btn--wtorny" type="button">SMS</button></div>
+      <div class="too-phone"><div class="too-phone__screen">
+        <div class="too-phone__status"><span class="too-num">9:41</span><span class="too-phone__island"></span><span>5G · 82 %</span></div>
+        <div class="too-screen-head"><h2>Połączenie</h2><div class="too-screen-head__end"><span class="too-badge too-badge--error">Nieodebrane · 2</span></div></div>
+        <div class="too-screen-content">
+          <div class="notif-connection">
+            <div class="notif-avatar"><span class="too-pulsar"></span><span class="too-pulsar"></span>KO</div>
+            <div><div style="font:600 18px var(--too-font-heading)">Kancelaria Orzeł i Wspólnicy</div><div class="too-list__description">Dziś 09:12 i 09:14 · w kontaktach</div></div>
+            <div class="notif-actions3"><button class="too-btn too-btn--main" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-phone"/></svg>Oddzwoń</button><button class="too-btn too-btn--secondary" type="button">Za 15 min</button><button class="too-btn too-btn--secondary" type="button">SMS</button></div>
           </div>
-          <div class="pw-cytat"><div class="too-nadtytul" style="font-style:normal;margin-bottom:4px">Przypomnienie głosowe</div>„Masz nieodebrane połączenie od Kancelarii Orzeł i Wspólnicy. Oddzwonić?”<div style="display:flex;gap:8px;margin-top:10px;font-style:normal"><button class="too-btn too-btn--wtorny too-btn--maly" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-glosnik"/></svg>Odsłuchaj</button><span class="too-plakietka too-plakietka--bez-kropki">Ciche: tylko słuchawki</span></div></div>
-          <div class="pw-przypomnienie" role="status" style="animation:too-wjazd var(--too-t-umiarkowany) var(--too-ease-sprezyna) both .4s"><span class="too-ikona-tlo too-ikona-tlo--too"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-dzwonek"/></svg></span><div style="flex:1"><div class="too-lista__tytul">Przypomnienie za 15 min · <span class="too-num">09:57</span></div><div class="too-lista__opis">Powiem na głos o 09:57, jeśli nie będzie ciszy.</div></div><button class="too-btn too-btn--cichy too-btn--maly" type="button">Cofnij</button></div>
+          <div class="notif-quote"><div class="too-eyebrow" style="font-style:normal;margin-bottom:4px">Przypomnienie głosowe</div>„Masz nieodebrane połączenie od Kancelarii Orzeł i Wspólnicy. Oddzwonić?”<div style="display:flex;gap:8px;margin-top:10px;font-style:normal"><button class="too-btn too-btn--secondary too-btn--small" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-speaker"/></svg>Odsłuchaj</button><span class="too-badge too-badge--without-dots">Ciche: tylko słuchawki</span></div></div>
+          <div class="notif-reminder" role="status" style="animation:too-slide-in var(--too-t-moderate) var(--too-ease-spring) both .4s"><span class="too-icon-background too-icon-background--too"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-bell"/></svg></span><div style="flex:1"><div class="too-list__title">Przypomnienie za 15 min · <span class="too-num">09:57</span></div><div class="too-list__description">Powiem na głos o 09:57, jeśli nie będzie ciszy.</div></div><button class="too-btn too-btn--quiet too-btn--small" type="button">Cofnij</button></div>
         </div>
       </div></div>
-      <p class="too-scena__opis"><b>B · Nieodebrane połączenie</b>Pulsujące kręgi wokół awatara, „Oddzwoń”, przypomnienie głosowe i stan „za 15 min”.</p>
+      <p class="too-scene__description"><b>B · Nieodebrane połączenie</b>Pulsujące kręgi wokół awatara, „Oddzwoń”, przypomnienie głosowe i stan „za 15 min”.</p>
     </div>
     <div>
-      <div class="too-telefon"><div class="too-telefon__ekran">
-        <div class="too-telefon__status"><span class="too-num">9:41</span><span class="too-telefon__wyspa"></span><span>5G · 82 %</span></div>
-        <div class="too-ekran-glowa"><h2>Cisza</h2></div>
-        <div class="too-ekran-tresc">
-          <div class="pw-cisza"><div class="pw-cisza__ikona"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-ksiezyc"/></svg></div><div style="font:600 17px var(--too-font-naglowek)">Nie przeszkadzać</div><div style="font-size:12.5px;color:#C8CCD6">Wycisza dźwięk i głos teraz</div><button class="too-przelacznik" type="button" role="switch" aria-checked="true" aria-label="Nie przeszkadzać"></button></div>
+      <div class="too-phone"><div class="too-phone__screen">
+        <div class="too-phone__status"><span class="too-num">9:41</span><span class="too-phone__island"></span><span>5G · 82 %</span></div>
+        <div class="too-screen-head"><h2>Cisza</h2></div>
+        <div class="too-screen-content">
+          <div class="notif-silence"><div class="notif-silence__icon"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-moon"/></svg></div><div style="font:600 17px var(--too-font-heading)">Nie przeszkadzać</div><div style="font-size:12.5px;color:#C8CCD6">Wycisza dźwięk i głos teraz</div><button class="too-switch" type="button" role="switch" aria-checked="true" aria-label="Nie przeszkadzać"></button></div>
           <div class="too-segment" role="group" aria-label="Szybka cisza" style="display:flex"><button type="button" aria-pressed="true" style="flex:1">1 godz.</button><button type="button" aria-pressed="false" style="flex:1">Do 14:00</button><button type="button" aria-pressed="false" style="flex:1">Do rana</button></div>
-          <div class="too-karta" style="padding:4px 14px">
-            <div class="too-wiersz-ustawien"><div class="too-wiersz-ustawien__tekst"><div class="too-lista__tytul">Godziny ciszy</div><div class="too-lista__opis">22:00–06:00 codziennie</div></div><button class="too-przelacznik" type="button" role="switch" aria-checked="true" aria-label="Godziny ciszy"></button></div>
-            <div class="too-wiersz-ustawien"><div class="too-wiersz-ustawien__tekst"><div class="too-lista__tytul">Pilne przechodzą</div><div class="too-lista__opis">Dźwięk mimo ciszy</div></div><button class="too-przelacznik" type="button" role="switch" aria-checked="true" aria-label="Pilne przechodzą"></button></div>
-            <div class="too-wiersz-ustawien"><div class="too-wiersz-ustawien__tekst"><div class="too-lista__tytul">Wybrane kontakty</div><div class="too-lista__opis">2 kontakty zawsze przechodzą</div></div><svg class="too-i too-i--s" aria-hidden="true" style="transform:rotate(-90deg);color:var(--too-tekst-3)"><use href="too-icons.svg#i-w-dol"/></svg></div>
+          <div class="too-card" style="padding:4px 14px">
+            <div class="too-row-settings"><div class="too-row-settings__text"><div class="too-list__title">Godziny ciszy</div><div class="too-list__description">22:00–06:00 codziennie</div></div><button class="too-switch" type="button" role="switch" aria-checked="true" aria-label="Godziny ciszy"></button></div>
+            <div class="too-row-settings"><div class="too-row-settings__text"><div class="too-list__title">Pilne przechodzą</div><div class="too-list__description">Dźwięk mimo ciszy</div></div><button class="too-switch" type="button" role="switch" aria-checked="true" aria-label="Pilne przechodzą"></button></div>
+            <div class="too-row-settings"><div class="too-row-settings__text"><div class="too-list__title">Wybrane kontakty</div><div class="too-list__description">2 kontakty zawsze przechodzą</div></div><svg class="too-i too-i--s" aria-hidden="true" style="transform:rotate(-90deg);color:var(--too-text-3)"><use href="too-icons.svg#i-down"/></svg></div>
           </div>
-          <div class="too-karta" style="padding:6px 14px"><div class="too-nadtytul" style="padding-top:6px">Zachowanie klas</div>
-            <div class="pw-klasa"><span class="too-plakietka too-plakietka--blad">Pilne</span>Dźwięk + głos</div>
-            <div class="pw-klasa"><span class="too-plakietka too-plakietka--uwaga">Ważne</span>Dźwięk</div>
-            <div class="pw-klasa"><span class="too-plakietka too-plakietka--akcent">Info</span>Zestawienie co godz.</div>
-            <div class="pw-klasa"><span class="too-plakietka">Szum</span>Ukryj</div>
+          <div class="too-card" style="padding:6px 14px"><div class="too-eyebrow" style="padding-top:6px">Zachowanie klas</div>
+            <div class="notif-class"><span class="too-badge too-badge--error">Pilne</span>Dźwięk + głos</div>
+            <div class="notif-class"><span class="too-badge too-badge--warning">Ważne</span>Dźwięk</div>
+            <div class="notif-class"><span class="too-badge too-badge--accent">Info</span>Zestawienie co godz.</div>
+            <div class="notif-class"><span class="too-badge">Szum</span>Ukryj</div>
           </div>
         </div>
       </div></div>
-      <p class="too-scena__opis"><b>C · Nie przeszkadzać</b>Cisza z nocną poświatą iris, szybkie okresy, wyjątki i zachowanie klas.</p>
+      <p class="too-scene__description"><b>C · Nie przeszkadzać</b>Cisza z nocną poświatą iris, szybkie okresy, wyjątki i zachowanie klas.</p>
     </div>
     <div>
-      <div class="too-okno pw-okno">
-        <div class="too-okno__belka"><img src="logo/too-symbol.svg" width="20" height="20" alt="">Danaco Too · Powiadomienia<span class="too-plakietka too-plakietka--blad" style="margin-left:8px">2 pilne</span><div class="too-okno__sterowanie"><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-minus"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-zamknij"/></svg></span></div></div>
-        <div class="pw-okno__cialo">
-          <div class="too-sekwencja" style="display:grid;gap:8px;align-content:start">
-            <div class="pw-poz pw-poz--pilne"><span class="too-ikona-tlo too-ikona-tlo--blad"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-serwer"/></svg></span><div class="pw-poz__tresc"><div class="pw-poz__tytul">Błąd kopii na danaco-nexus</div><div class="pw-poz__opis">Nexus · 09:38 · wymaga reakcji</div></div><span class="too-plakietka too-plakietka--blad">Pilne</span></div>
-            <div class="pw-poz pw-poz--pilne"><span class="too-ikona-tlo too-ikona-tlo--blad"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-kalendarz"/></svg></span><div class="pw-poz__tresc"><div class="pw-poz__tytul">Sąd Rejonowy: zmiana terminu</div><div class="pw-poz__opis">E-mail · 09:20 · sprawa K-2026/114</div></div><span class="too-plakietka too-plakietka--blad">Pilne</span></div>
-            <div class="pw-poz"><span class="too-ikona-tlo too-ikona-tlo--decyzja"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-portfel"/></svg></span><div class="pw-poz__tresc"><div class="pw-poz__tytul">Agent budowa-android: 80 % budżetu</div><div class="pw-poz__opis">Rdzeń · 09:05 · 8,00 z 10 zł</div></div><span class="too-plakietka too-plakietka--uwaga">Ważne</span></div>
-            <div class="pw-poz"><span class="too-ikona-tlo too-ikona-tlo--ok"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-ok"/></svg></span><div class="pw-poz__tresc"><div class="pw-poz__tytul">Kopia bazy zakończona</div><div class="pw-poz__opis">Nexus · 03:12 · bez błędów</div></div><span class="too-plakietka too-plakietka--akcent">Info</span></div>
-            <div class="pw-poz pw-poz--szum"><span class="too-ikona-tlo"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-wiadomosc"/></svg></span><div class="pw-poz__tresc"><div class="pw-poz__tytul">Sklep: kod rabatowy</div><div class="pw-poz__opis">SMS · 07:45 · treść jako dane</div></div><span class="too-plakietka">Szum</span></div>
+      <div class="too-window notif-window">
+        <div class="too-window__bar"><img src="logo/too-symbol.svg" width="20" height="20" alt="">Danaco Too · Powiadomienia<span class="too-badge too-badge--error" style="margin-left:8px">2 pilne</span><div class="too-window__controls"><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-minus"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-close"/></svg></span></div></div>
+        <div class="notif-window__body">
+          <div class="too-sequence" style="display:grid;gap:8px;align-content:start">
+            <div class="notif-item notif-item--urgent"><span class="too-icon-background too-icon-background--error"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-server"/></svg></span><div class="notif-item__content"><div class="notif-item__title">Błąd kopii na danaco-nexus</div><div class="notif-item__description">Nexus · 09:38 · wymaga reakcji</div></div><span class="too-badge too-badge--error">Pilne</span></div>
+            <div class="notif-item notif-item--urgent"><span class="too-icon-background too-icon-background--error"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-calendar"/></svg></span><div class="notif-item__content"><div class="notif-item__title">Sąd Rejonowy: zmiana terminu</div><div class="notif-item__description">E-mail · 09:20 · sprawa K-2026/114</div></div><span class="too-badge too-badge--error">Pilne</span></div>
+            <div class="notif-item"><span class="too-icon-background too-icon-background--decision"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-wallet"/></svg></span><div class="notif-item__content"><div class="notif-item__title">Agent budowa-android: 80 % budżetu</div><div class="notif-item__description">Rdzeń · 09:05 · 8,00 z 10 zł</div></div><span class="too-badge too-badge--warning">Ważne</span></div>
+            <div class="notif-item"><span class="too-icon-background too-icon-background--ok"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-ok"/></svg></span><div class="notif-item__content"><div class="notif-item__title">Kopia bazy zakończona</div><div class="notif-item__description">Nexus · 03:12 · bez błędów</div></div><span class="too-badge too-badge--accent">Info</span></div>
+            <div class="notif-item notif-item--noise"><span class="too-icon-background"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-message"/></svg></span><div class="notif-item__content"><div class="notif-item__title">Sklep: kod rabatowy</div><div class="notif-item__description">SMS · 07:45 · treść jako dane</div></div><span class="too-badge">Szum</span></div>
           </div>
           <div style="display:grid;gap:12px;align-content:start">
-            <div style="display:flex;align-items:center;gap:8px"><h3 style="font-size:16px">Połączenie i cisza</h3><span class="too-plakietka too-plakietka--bez-kropki" style="margin-left:auto">Cisza 22:00–06:00</span></div>
-            <div class="pw-polaczenie" style="padding:16px"><div class="pw-awatar" style="width:64px;height:64px;font-size:20px"><span class="too-pulsar"></span>KO</div><div><div class="too-lista__tytul">Nieodebrane: Kancelaria Orzeł</div><div class="too-lista__opis">Dziś 09:12</div></div><div class="pw-akcje3"><button class="too-btn too-btn--glowny too-btn--maly" type="button">Oddzwoń</button><button class="too-btn too-btn--wtorny too-btn--maly" type="button">Za 15 min</button><button class="too-btn too-btn--wtorny too-btn--maly" type="button">SMS</button></div></div>
-            <div class="pw-przypomnienie"><span class="too-ikona-tlo too-ikona-tlo--too"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-dzwonek"/></svg></span><div style="flex:1"><div class="too-lista__tytul">Przypomnienie za 15 min · 09:57</div></div><button class="too-btn too-btn--cichy too-btn--maly" type="button">Cofnij</button></div>
+            <div style="display:flex;align-items:center;gap:8px"><h3 style="font-size:16px">Połączenie i cisza</h3><span class="too-badge too-badge--without-dots" style="margin-left:auto">Cisza 22:00–06:00</span></div>
+            <div class="notif-connection" style="padding:16px"><div class="notif-avatar" style="width:64px;height:64px;font-size:20px"><span class="too-pulsar"></span>KO</div><div><div class="too-list__title">Nieodebrane: Kancelaria Orzeł</div><div class="too-list__description">Dziś 09:12</div></div><div class="notif-actions3"><button class="too-btn too-btn--main too-btn--small" type="button">Oddzwoń</button><button class="too-btn too-btn--secondary too-btn--small" type="button">Za 15 min</button><button class="too-btn too-btn--secondary too-btn--small" type="button">SMS</button></div></div>
+            <div class="notif-reminder"><span class="too-icon-background too-icon-background--too"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-bell"/></svg></span><div style="flex:1"><div class="too-list__title">Przypomnienie za 15 min · 09:57</div></div><button class="too-btn too-btn--quiet too-btn--small" type="button">Cofnij</button></div>
             <div class="too-segment" role="group" aria-label="Szybka cisza" style="display:flex"><button type="button" aria-pressed="false" style="flex:1">1 godz.</button><button type="button" aria-pressed="false" style="flex:1">Do 14:00</button><button type="button" aria-pressed="false" style="flex:1">Do rana</button></div>
           </div>
         </div>
       </div>
-      <p class="too-scena__opis"><b>D · Komputer</b>Lista i karta połączenia obok siebie; ten sam stan przypomnienia.</p>
+      <p class="too-scene__description"><b>D · Komputer</b>Lista i karta połączenia obok siebie; ten sam stan przypomnienia.</p>
     </div>
   </div>
 </main>

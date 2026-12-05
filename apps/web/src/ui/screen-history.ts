@@ -1,55 +1,55 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-// Historia rozmów: lista z rdzenia (GET /api/rozmowy), otwarcie wybranej rozmowy.
-import { t, TEKST } from '../text/pl.ts';
-import { czasWzgledny, esc, ikona, stanPusty, stanSzkieletu } from './html.ts';
-import { komunikatZBledu } from './text-html.ts';
-import type { Aplikacja } from './types.ts';
+// Historia rozmów: lista z rdzenia (GET /api/conversations), otwarcie wybranej rozmowy.
+import { t, TEXT } from '../text/pl.ts';
+import { relativeTime, esc, icon, emptyState, skeletonState } from './html.ts';
+import { errorMessageFrom } from './text-html.ts';
+import type { App } from './types.ts';
 
-export function montujHistorie(aplikacja: Aplikacja, korzen: HTMLElement): () => void {
-  const T = TEKST.historia;
-  korzen.innerHTML = `
-    <div class="too-ekran-glowa"><h2>${esc(T.tytul)}</h2><div class="too-ekran-glowa__koniec">
-      <button class="too-btn too-btn--cichy too-btn--maly" type="button" data-akcja="odswiez" aria-label="${esc(T.odswiezAria)}">${esc(TEKST.ogolne.odswiez)}</button>
-      <button class="too-btn too-btn--glowny too-btn--maly" type="button" data-akcja="nowa">${ikona('plus', true)}${esc(T.nowa)}</button></div></div>
-    <div class="app-tresc" id="zawartosc" aria-live="polite" aria-busy="true"></div>`;
-  const zawartosc = korzen.querySelector<HTMLElement>('#zawartosc')!;
-  let aktywny = true;
+export function mountHistory(app: App, root: HTMLElement): () => void {
+  const T = TEXT.history;
+  root.innerHTML = `
+    <div class="too-screen-head"><h2>${esc(T.title)}</h2><div class="too-screen-head__end">
+      <button class="too-btn too-btn--quiet too-btn--small" type="button" data-action="refresh" aria-label="${esc(T.refreshAria)}">${esc(TEXT.general.refresh)}</button>
+      <button class="too-btn too-btn--main too-btn--small" type="button" data-action="new">${icon('plus', true)}${esc(T.newConversation)}</button></div></div>
+    <div class="app-content" id="content" aria-live="polite" aria-busy="true"></div>`;
+  const content = root.querySelector<HTMLElement>('#content')!;
+  let active = true;
 
-  async function wczytaj(): Promise<void> {
-    zawartosc.setAttribute('aria-busy', 'true');
-    zawartosc.innerHTML = stanSzkieletu();
+  async function load(): Promise<void> {
+    content.setAttribute('aria-busy', 'true');
+    content.innerHTML = skeletonState();
     try {
-      const wynik = await aplikacja.klient.rozmowy(100);
-      if (!aktywny) return;
-      zawartosc.innerHTML = wynik.items.length === 0
-        ? stanPusty('rozmowa', T.pusty.tytul, T.pusty.opis)
-        : `<div class="too-karta app-karta-lista"><div class="too-lista" role="list">${wynik.items.map((r) => `
-          <button type="button" class="too-lista__poz app-wiersz" role="listitem" data-id="${esc(r.conversationId)}"${aplikacja.rozmowa.rozmowaId === r.conversationId ? ' aria-current="true"' : ''}>
-            <span class="too-ikona-tlo">${ikona('rozmowa')}</span>
-            <span style="flex:1;min-width:0;text-align:left"><span class="too-lista__tytul app-ucinaj" style="display:block">${esc(r.title || TEKST.nawigacja.rozmowaBezTytulu)}</span><span class="too-lista__opis">${esc(t(T.ostatniaZmiana, { czas: czasWzgledny(r.updatedAt) }))}</span></span>
-            ${ikona('strzalka', true)}</button>`).join('')}</div></div>`;
-    } catch (blad) {
-      if (!aktywny) return;
-      zawartosc.innerHTML = komunikatZBledu(blad, T.blad, 'odswiez');
+      const result = await app.client.conversations(100);
+      if (!active) return;
+      content.innerHTML = result.items.length === 0
+        ? emptyState('conversation', T.empty.title, T.empty.description)
+        : `<div class="too-card app-card-list"><div class="too-list" role="list">${result.items.map((r) => `
+          <button type="button" class="too-list__item app-row" role="listitem" data-id="${esc(r.conversationId)}"${app.conversation.conversationId === r.conversationId ? ' aria-current="true"' : ''}>
+            <span class="too-icon-background">${icon('conversation')}</span>
+            <span style="flex:1;min-width:0;text-align:left"><span class="too-list__title app-truncate" style="display:block">${esc(r.title || TEXT.navigation.untitledConversation)}</span><span class="too-list__description">${esc(t(T.lastChange, { time: relativeTime(r.updatedAt) }))}</span></span>
+            ${icon('arrow', true)}</button>`).join('')}</div></div>`;
+    } catch (error) {
+      if (!active) return;
+      content.innerHTML = errorMessageFrom(error, T.error, 'refresh');
     } finally {
-      zawartosc.setAttribute('aria-busy', 'false');
+      content.setAttribute('aria-busy', 'false');
     }
   }
 
-  korzen.addEventListener('click', (z) => {
-    const cel = z.target as HTMLElement;
-    const wiersz = cel.closest<HTMLElement>('[data-id]');
-    if (wiersz) {
-      void aplikacja.otworzRozmowe(wiersz.dataset['id']!).then(() => aplikacja.idz('rozmowa'))
-        .catch(() => aplikacja.toast(TEKST.rozmowa.otwarcieBlad, 'blad'));
+  root.addEventListener('click', (z) => {
+    const target = z.target as HTMLElement;
+    const line = target.closest<HTMLElement>('[data-id]');
+    if (line) {
+      void app.openConversation(line.dataset['id']!).then(() => app.go('conversation'))
+        .catch(() => app.toast(TEXT.conversation.openError, 'error'));
       return;
     }
-    const akcja = cel.closest<HTMLElement>('[data-akcja]')?.dataset['akcja'];
-    if (akcja === 'nowa') { aplikacja.nowaRozmowa(); aplikacja.idz('rozmowa'); }
-    if (akcja === 'odswiez') void wczytaj();
+    const action = target.closest<HTMLElement>('[data-action]')?.dataset['action'];
+    if (action === 'new') { app.newConversation(); app.go('conversation'); }
+    if (action === 'refresh') void load();
   });
-  void wczytaj();
-  return () => { aktywny = false; };
+  void load();
+  return () => { active = false; };
 }

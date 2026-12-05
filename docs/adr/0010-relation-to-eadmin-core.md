@@ -11,7 +11,7 @@ Rdzeń Pilota ma jedną globalną sesję wspólną dla klientów, profil tylko d
 
 ## Decyzja
 
-Too powstaje obok, jako nowy projekt i konto; z `eadmin-core` przejmuje się rozwiązania (role operator/obserwator, atomowy zapis pamięci, dziennik bez sekretów, harmonogram wyłączony domyślnie, `--resume` po restarcie), nie kod. Jednorazowy import notatek `pamiec-eadmin` do pamięci Too po akceptacji Danaco Official. Lynx i Mail pozostają na `eadmin-core` do osobnej decyzji; mTLS Pilota nie jest przenoszony.
+Too powstaje obok, jako nowy projekt i konto; z `eadmin-core` przejmuje się rozwiązania (role operator/obserwator, atomowy zapis pamięci, dziennik bez sekretów, harmonogram wyłączony domyślnie, `--resume` po restarcie), nie kod. Jednorazowy import notatek `memory-eadmin` do pamięci Too po akceptacji Danaco Official. Lynx i Mail pozostają na `eadmin-core` do osobnej decyzji; mTLS Pilota nie jest przenoszony.
 
 ## Skutki
 

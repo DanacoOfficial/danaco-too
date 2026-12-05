@@ -7,11 +7,11 @@ Wytwory generatorów nigdy nie są edytowane ręcznie (decyzja „Kontrakt: jedn
 
 ## Kontrakt
 
-1. Zmień `contracts/contract.json` (jedyne źródło). Zmiana dodająca → podnieś MINOR w `contractVersion`; łamiąca → MAJOR z okresem przejściowym.
+1. Zmień `contracts/schemas/contract.json` (jedyne źródło). Zmiana dodająca → podnieś MINOR w `contractVersion`; łamiąca → MAJOR z okresem przejściowym.
 2. Uruchom generator (Node ≥ 26, bez zależności):
 
    ```bash
-   node contracts/generate/generate.mjs
+   node tools/contracts/generate.mjs
    ```
 
    Zapisuje: `packages/typescript/contract/`, `packages/kotlin/contract/`, `packages/python/danaco_too_contract/`, `apps/windows/src-tauri/src/contract.rs`.
@@ -24,7 +24,7 @@ Wytwory generatorów nigdy nie są edytowane ręcznie (decyzja „Kontrakt: jedn
 node tools/generate-tokens.mjs
 ```
 
-Źródło: `contracts/design-tokens.json` (źródło tokenów wyglądu). Wytwory: `packages/typescript/design-tokens/dist/too.css` (zmienne `--too-*`, jasny `:root`, ciemny `[data-theme=dark]`) i `packages/kotlin/design-tokens/Theme.kt`.
+Źródło: `contracts/schemas/design-tokens.json` (źródło tokenów wyglądu). Wytwory: `packages/typescript/design-tokens/dist/too.css` (zmienne `--too-*`, jasny `:root`, ciemny `[data-theme=dark]`) i `packages/kotlin/design-tokens/Theme.kt`.
 
 ## Test świeżości
 

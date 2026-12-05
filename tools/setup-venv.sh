@@ -5,14 +5,14 @@
 # Tworzy lokalne środowisko wirtualne .venv (ignorowane przez git) i instaluje rdzeń z zależnościami testowymi.
 # Zależności instalowane są wyłącznie w .venv.
 set -eu
-KORZEN="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$KORZEN"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
 
 if command -v uv > /dev/null 2>&1; then
-  uv venv --python "${PYTHON_WERSJA:-3.13}" .venv
+  uv venv --python "${PYTHON_VERSION:-3.13}" .venv
   uv pip install --python .venv/bin/python -e "services/core[dev]" -e services/worker
 else
-  "${PYTHON_BAZOWY:-python3}" -m venv .venv
+  "${PYTHON_BASE:-python3}" -m venv .venv
   .venv/bin/python -m pip install --quiet --disable-pip-version-check -e "services/core[dev]" -e services/worker
 fi
 .venv/bin/python --version

@@ -45,13 +45,13 @@ enum class BadgeKind { Neutral, Ok, Too, Accent, Decision, Warning, Error }
 fun Badge(text: String, kind: BadgeKind = BadgeKind.Neutral, modifier: Modifier = Modifier) {
     val c = LocalTooColors.current
     val (bg, fg) = when (kind) {
-        BadgeKind.Neutral -> c.powierzchnia2 to c.tekst2
-        BadgeKind.Ok -> c.okTlo to c.ok
-        BadgeKind.Too -> c.tooTlo to c.too
-        BadgeKind.Accent -> c.akcentTlo to c.akcent
-        BadgeKind.Decision -> c.decyzja.copy(alpha = 0.18f) to c.decyzjaTekst
-        BadgeKind.Warning -> c.uwagaTlo to c.uwaga
-        BadgeKind.Error -> c.bladTlo to c.blad
+        BadgeKind.Neutral -> c.surface2 to c.text2
+        BadgeKind.Ok -> c.okBackground to c.ok
+        BadgeKind.Too -> c.tooBackground to c.too
+        BadgeKind.Accent -> c.accentBackground to c.accent
+        BadgeKind.Decision -> c.decision.copy(alpha = 0.18f) to c.decisionText
+        BadgeKind.Warning -> c.warningBackground to c.warning
+        BadgeKind.Error -> c.errorBackground to c.error
     }
     Row(
         modifier.background(bg, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp),
@@ -63,60 +63,60 @@ fun Badge(text: String, kind: BadgeKind = BadgeKind.Neutral, modifier: Modifier 
     }
 }
 
-/** Karta powierzchni (`too-karta`). */
+/** Karta powierzchni (`too-card`). */
 @Composable
 fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalTooColors.current
     Column(
         modifier
             .fillMaxWidth()
-            .background(c.powierzchnia, RoundedCornerShape(TooTokens.Radius.lg))
-            .border(1.dp, c.linia, RoundedCornerShape(TooTokens.Radius.lg))
+            .background(c.surface, RoundedCornerShape(TooTokens.Radius.lg))
+            .border(1.dp, c.line, RoundedCornerShape(TooTokens.Radius.lg))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         content = content,
     )
 }
 
-/** Nagłówek ekranu (`too-ekran-glowa`). */
+/** Nagłówek ekranu (`too-screen-head`). */
 @Composable
 fun ScreenHeader(title: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
     Row(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             title,
             style = MaterialTheme.typography.headlineMedium,
-            color = LocalTooColors.current.tekst,
+            color = LocalTooColors.current.text,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
         trailing()
     }
 }
 
-/** Nadtytuł sekcji (`too-nadtytul`). */
+/** Nadtytuł sekcji (`too-eyebrow`). */
 @Composable
 fun Overline(text: String, modifier: Modifier = Modifier) {
     Text(
         text.uppercase(),
         modifier = modifier,
-        color = LocalTooColors.current.tekst3,
+        color = LocalTooColors.current.text3,
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 1.sp,
     )
 }
 
-/** Ramka „zorzy” wokół najważniejszego zdania (`app-zdanie`). */
+/** Ramka „zorzy” wokół najważniejszego zdania (`app-sentence`). */
 @Composable
 fun AuroraFrame(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalTooColors.current
     Box(
         modifier
             .fillMaxWidth()
-            .background(Brush.linearGradient(TooTokens.zorza), RoundedCornerShape(TooTokens.Radius.xl))
+            .background(Brush.linearGradient(TooTokens.aurora), RoundedCornerShape(TooTokens.Radius.xl))
             .padding(1.5.dp),
     ) {
         Column(
-            Modifier.fillMaxWidth().background(c.powierzchnia, RoundedCornerShape(TooTokens.Radius.xl)).padding(18.dp),
+            Modifier.fillMaxWidth().background(c.surface, RoundedCornerShape(TooTokens.Radius.xl)).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             content = content,
         )
@@ -134,15 +134,15 @@ fun LinkBadge(link: LinkState) = when (link) {
 fun ErrorBox(title: String, detail: String?, modifier: Modifier = Modifier) {
     val c = LocalTooColors.current
     Column(
-        modifier.fillMaxWidth().background(c.bladTlo, RoundedCornerShape(TooTokens.Radius.md)).padding(12.dp),
+        modifier.fillMaxWidth().background(c.errorBackground, RoundedCornerShape(TooTokens.Radius.md)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(title, color = c.blad, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-        if (!detail.isNullOrBlank()) Text(detail, color = c.tekst2, fontSize = 13.sp)
+        Text(title, color = c.error, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        if (!detail.isNullOrBlank()) Text(detail, color = c.text2, fontSize = 13.sp)
     }
 }
 
-val Muted: Color @Composable get() = LocalTooColors.current.tekst3
+val Muted: Color @Composable get() = LocalTooColors.current.text3
 
 private val hourFormat = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
 private val dateFormat = DateTimeFormatter.ofPattern("d.MM.yyyy").withZone(ZoneId.systemDefault())

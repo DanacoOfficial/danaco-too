@@ -81,7 +81,7 @@ object DayLogic {
         return Unread(u["mail"]?.jsonPrimitive?.longOrNull ?: 0, u["phone"]?.jsonPrimitive?.longOrNull ?: 0, urgent)
     }
 
-    /** Jedno zdanie podsumowania (jak `zdanieKontekstu` w web). */
+    /** Jedno zdanie podsumowania (jak `contextSentence` w web). */
     fun sentence(ctx: ContextSnapshot, agents: Long, version: String): String {
         val n = unread(ctx)
         val parts = mutableListOf(if (version.isNotEmpty()) "Rdzeń działa (wersja $version)." else "Rdzeń działa.")
@@ -140,7 +140,7 @@ fun DayScreen(session: TooSession) {
         session.events.collect { if (it.type in setOf("decisions.pending", "queue.changed", "notify.created", "agents.state")) reload++ }
     }
 
-    Column(Modifier.fillMaxSize().background(c.tlo).verticalScroll(rememberScrollState()).testTag("ekran_dzien")) {
+    Column(Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).testTag("screen_day")) {
         ScreenHeader("Dzień") { if (link is LinkState.Online) Badge("Na żywo", BadgeKind.Too) else Badge("Rozłączono", BadgeKind.Error) }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (error != null) ErrorBox("Rdzeń niedostępny", error + if (ctx != null) " Pokazuję ostatni znany stan." else "")
@@ -169,11 +169,11 @@ private fun DayContent(
             val running = orders.filter { it.state == "running" }
             val agents = activeAgents ?: running.size.toLong()
             val unread = DayLogic.unread(k)
-            AuroraFrame(Modifier.testTag("zdanie_dnia")) {
+            AuroraFrame(Modifier.testTag("sentence_day")) {
                 Overline("Co się dzieje w systemie")
-                Text(DayLogic.sentence(k, agents, version), color = c.tekst, style = MaterialTheme.typography.titleMedium)
+                Text(DayLogic.sentence(k, agents, version), color = c.text, style = MaterialTheme.typography.titleMedium)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Stan z ${hour(k.generatedAt)} · odświeżanie co 30 s", color = c.tekst3, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text("Stan z ${hour(k.generatedAt)} · odświeżanie co 30 s", color = c.text3, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = onReload) { Text("Odśwież") }
                 }
             }
@@ -192,28 +192,28 @@ private fun DayContent(
             Overline("Najbliższe 24 godziny")
             val events = DayLogic.calendar(k)
             if (events.isEmpty()) {
-                Text("Brak wydarzeń w ciągu najbliższych 24 godzin.", color = c.tekst3, style = MaterialTheme.typography.bodyMedium)
+                Text("Brak wydarzeń w ciągu najbliższych 24 godzin.", color = c.text3, style = MaterialTheme.typography.bodyMedium)
             } else {
                 events.forEach { e ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (e.allDay) "cały dzień" else hour(e.start), color = c.tekst, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text("  ${e.summary}", color = c.tekst2, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                        Text(DayLogic.whenLabel(e.start), color = c.tekst3, fontSize = 12.sp)
+                        Text(if (e.allDay) "cały dzień" else hour(e.start), color = c.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("  ${e.summary}", color = c.text2, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Text(DayLogic.whenLabel(e.start), color = c.text3, fontSize = 12.sp)
                     }
                 }
             }
             Card {
                 Overline("Agenci")
                 if (running.isEmpty()) {
-                    Text("Żaden agent nie pracuje.", color = c.tekst3, style = MaterialTheme.typography.bodyMedium)
+                    Text("Żaden agent nie pracuje.", color = c.text3, style = MaterialTheme.typography.bodyMedium)
                 } else {
                     running.forEach { o ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(o.title ?: o.id, color = c.tekst, maxLines = 1, fontSize = 14.sp)
-                                Text(o.role.orEmpty(), color = c.tekst3, fontSize = 12.sp)
+                                Text(o.title ?: o.id, color = c.text, maxLines = 1, fontSize = 14.sp)
+                                Text(o.role.orEmpty(), color = c.text3, fontSize = 12.sp)
                             }
-                            o.costUsd?.let { Text(usd(it), color = c.tekst2, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                            o.costUsd?.let { Text(usd(it), color = c.text2, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
                         }
                     }
                 }
@@ -221,11 +221,11 @@ private fun DayContent(
             Card(Modifier.padding(bottom = 20.dp)) {
                 Overline("Pilne wiadomości")
                 if (unread.urgentFrom.isEmpty()) {
-                    Text("Brak pilnych wiadomości.", color = c.tekst3, style = MaterialTheme.typography.bodyMedium)
+                    Text("Brak pilnych wiadomości.", color = c.text3, style = MaterialTheme.typography.bodyMedium)
                 } else {
                     unread.urgentFrom.forEach { from ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(from, color = c.tekst, modifier = Modifier.weight(1f), maxLines = 1)
+                            Text(from, color = c.text, modifier = Modifier.weight(1f), maxLines = 1)
                             Badge("Pilna", BadgeKind.Warning)
                         }
                     }
@@ -239,13 +239,13 @@ private fun Tile(modifier: Modifier, value: String, label: String, badge: Pair<S
     val c = LocalTooColors.current
     Column(
         modifier.fillMaxHeight()
-            .background(c.powierzchnia, RoundedCornerShape(TooTokens.Radius.lg))
-            .border(1.dp, c.linia, RoundedCornerShape(TooTokens.Radius.lg))
+            .background(c.surface, RoundedCornerShape(TooTokens.Radius.lg))
+            .border(1.dp, c.line, RoundedCornerShape(TooTokens.Radius.lg))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Badge(badge.first, badge.second)
-        Text(value, color = c.tekst, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = c.tekst3, fontSize = 12.sp, maxLines = 2)
+        Text(value, color = c.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = c.text3, fontSize = 12.sp, maxLines = 2)
     }
 }

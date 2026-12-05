@@ -2,18 +2,18 @@
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
 /* Komponent page-header: przyklejony pasek z logo, nawigacją i przyciskiem „Otwórz”. */
-.page-header { position: sticky; top: 0; z-index: 40; background: var(--kolor-szklo); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); border-bottom: 1px solid var(--kolor-linia); }
-.page-header-wnetrze { display: flex; align-items: center; gap: var(--odstep-5); min-height: 68px; }
-.page-header-logo { display: inline-flex; align-items: center; gap: var(--odstep-3); color: var(--kolor-tekst); text-decoration: none; font: 700 19px/1 var(--kroj-nag); }
-.page-header-nawigacja { margin-left: auto; display: flex; align-items: center; gap: var(--odstep-5); }
-.page-header-nawigacja ul { display: flex; gap: var(--odstep-5); list-style: none; margin: 0; padding: 0; }
-.page-header-nawigacja ul a { display: inline-block; padding: var(--odstep-2) 0; color: var(--kolor-tekst-2); text-decoration: none; font-size: 15px; font-weight: 500; transition: color var(--przejscie); }
-.page-header-nawigacja ul a:hover, .page-header-nawigacja ul a[aria-current="page"] { color: var(--kolor-tekst); }
-.page-header-menu { display: none; margin-left: auto; width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: var(--promien-s); border: 1px solid var(--kolor-linia-mocna); background: transparent; color: var(--kolor-tekst); cursor: pointer; }
+.page-header { position: sticky; top: 0; z-index: 40; background: var(--color-glass); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); border-bottom: 1px solid var(--color-line); }
+.page-header-interior { display: flex; align-items: center; gap: var(--interval-5); min-height: 68px; }
+.page-header-logo { display: inline-flex; align-items: center; gap: var(--interval-3); color: var(--color-text); text-decoration: none; font: 700 19px/1 var(--font-heading); }
+.page-header-navigation { margin-left: auto; display: flex; align-items: center; gap: var(--interval-5); }
+.page-header-navigation ul { display: flex; gap: var(--interval-5); list-style: none; margin: 0; padding: 0; }
+.page-header-navigation ul a { display: inline-block; padding: var(--interval-2) 0; color: var(--color-text-2); text-decoration: none; font-size: 15px; font-weight: 500; transition: color var(--transition); }
+.page-header-navigation ul a:hover, .page-header-navigation ul a[aria-current="page"] { color: var(--color-text); }
+.page-header-menu { display: none; margin-left: auto; width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: var(--radius-s); border: 1px solid var(--color-line-strong); background: transparent; color: var(--color-text); cursor: pointer; }
 @media (max-width: 960px) {
   .page-header-menu { display: inline-flex; }
-  .page-header-nawigacja { display: none; position: absolute; left: 0; right: 0; top: 68px; flex-direction: column; align-items: stretch; gap: var(--odstep-4); padding: var(--odstep-4) var(--odstep-4) var(--odstep-5); background: var(--kolor-tlo-2); border-bottom: 1px solid var(--kolor-linia); }
-  .page-header-nawigacja.page-header-otwarte { display: flex; }
-  .page-header-nawigacja ul { flex-direction: column; gap: 0; }
-  .page-header-nawigacja ul a { display: block; padding: var(--odstep-3) var(--odstep-2); font-size: 17px; border-bottom: 1px solid var(--kolor-linia); }
+  .page-header-navigation { display: none; position: absolute; left: 0; right: 0; top: 68px; flex-direction: column; align-items: stretch; gap: var(--interval-4); padding: var(--interval-4) var(--interval-4) var(--interval-5); background: var(--color-background-2); border-bottom: 1px solid var(--color-line); }
+  .page-header-navigation.page-header-open { display: flex; }
+  .page-header-navigation ul { flex-direction: column; gap: 0; }
+  .page-header-navigation ul a { display: block; padding: var(--interval-3) var(--interval-2); font-size: 17px; border-bottom: 1px solid var(--color-line); }
 }

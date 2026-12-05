@@ -1,123 +1,123 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-// Kontekst (makieta too-05): zdanie podsumowania w ramce Zorzy, kafle ze stanem tekstem, „Najbliżej”, agenci. API: GET /api/kontekst, /api/koszt, /api/zlecenia, /api/stan.
+// Kontekst (makieta too-05): zdanie podsumowania w ramce Zorzy, kafle ze stanem tekstem, „Najbliżej”, agenci. API: GET /api/context, /api/cost, /api/work-orders, /api/status.
 import type { ContextSnapshot, OrderInfo, UsageSummary } from '@danaco-too/contract';
-import { opisBledu } from '../text/errors.ts';
-import { t, TEKST } from '../text/pl.ts';
-import { esc, godzina, ikona, komunikatBledu, plakietka, stanSzkieletu, usd } from './html.ts';
-import type { Aplikacja } from './types.ts';
+import { errorDescription } from '../text/errors.ts';
+import { t, TEXT } from '../text/pl.ts';
+import { esc, hour, icon, errorMessage, badge, skeletonState, usd } from './html.ts';
+import type { App } from './types.ts';
 
-interface Termin { uid?: string; start: string; end?: string; summary: string; allDay?: boolean }
-interface Nieprzeczytane { mail: number; phone: number; urgentMail: { id: number; account?: string; from?: string }[] }
+interface Deadline { uid?: string; start: string; end?: string; summary: string; allDay?: boolean }
+interface Unread { mail: number; phone: number; urgentMail: { id: number; account?: string; from?: string }[] }
 
-const T = TEKST.kontekst;
+const T = TEXT.context;
 
-export function terminy(kontekst: ContextSnapshot): Termin[] {
-  const kal = (kontekst.calendar ?? {}) as { now?: Termin[]; next24h?: Termin[] };
-  return [...(kal.now ?? []), ...(kal.next24h ?? [])];
+export function deadlines(context: ContextSnapshot): Deadline[] {
+  const cal = (context.calendar ?? {}) as { now?: Deadline[]; next24h?: Deadline[] };
+  return [...(cal.now ?? []), ...(cal.next24h ?? [])];
 }
 
-export function nieprzeczytane(kontekst: ContextSnapshot): Nieprzeczytane {
-  const n = (kontekst.unread ?? {}) as Partial<Nieprzeczytane>;
+export function unread(context: ContextSnapshot): Unread {
+  const n = (context.unread ?? {}) as Partial<Unread>;
   return { mail: Number(n.mail ?? 0), phone: Number(n.phone ?? 0), urgentMail: Array.isArray(n.urgentMail) ? n.urgentMail : [] };
 }
 
 /** Jedno zdanie podsumowania stanu (bez danych z treści wiadomości). */
-export function zdanieKontekstu(kontekst: ContextSnapshot, aktywniAgenci: number, wersja: string): string {
-  const n = nieprzeczytane(kontekst);
-  const czesci: string[] = [wersja ? t(T.serwerDzialaWersja, { wersja }) : T.serwerDziala];
-  czesci.push(aktywniAgenci === 0 ? T.agentow0 : aktywniAgenci === 1 ? T.agentow1 : t(T.agentowN, { n: aktywniAgenci }));
-  if (kontekst.openDecisions > 0) czesci.push(t(T.decyzjeDoPodjecia, { n: kontekst.openDecisions }));
-  if (kontekst.pendingApprovals > 0) czesci.push(t(T.zadaniaDoZatwierdzenia, { n: kontekst.pendingApprovals }));
-  if (n.urgentMail.length > 0) czesci.push(t(T.pilneWiadomosci, { n: n.urgentMail.length }));
-  return czesci.join(' ');
+export function contextSentence(context: ContextSnapshot, activeAgents: number, version: string): string {
+  const n = unread(context);
+  const parts: string[] = [version ? t(T.serverRunningVersion, { version }) : T.serverRunning];
+  parts.push(activeAgents === 0 ? T.agents0 : activeAgents === 1 ? T.agents1 : t(T.agentsN, { n: activeAgents }));
+  if (context.openDecisions > 0) parts.push(t(T.decisionsToMake, { n: context.openDecisions }));
+  if (context.pendingApprovals > 0) parts.push(t(T.tasksToApprove, { n: context.pendingApprovals }));
+  if (n.urgentMail.length > 0) parts.push(t(T.urgentMessages, { n: n.urgentMail.length }));
+  return parts.join(' ');
 }
 
-function kafel(plak: string, wartosc: string, opis: string, dodatek = ''): string {
-  return `<div class="too-kafel">${plak}<span class="too-kafel__wartosc">${esc(wartosc)}</span><span class="too-kafel__opis">${esc(opis)}</span>${dodatek}</div>`;
+function tile(badge: string, value: string, description: string, addon = ''): string {
+  return `<div class="too-tile">${badge}<span class="too-tile__value">${esc(value)}</span><span class="too-tile__description">${esc(description)}</span>${addon}</div>`;
 }
 
-function terminHtml(termin: Termin): string {
-  const start = new Date(termin.start);
-  const teraz = Date.now();
-  const roznica = Math.round((start.getTime() - teraz) / 60_000);
-  const kiedy = roznica <= 0 ? T.trwa : roznica < 60 ? t(T.zaMinut, { n: roznica }) : roznica < 1440 ? t(T.zaGodzin, { n: Math.round(roznica / 60) }) : T.jutro;
-  return `<div class="app-termin">${ikona('kalendarz', true)}<b class="too-num">${esc(termin.allDay ? T.calyDzien : godzina(termin.start))}</b> ${esc(termin.summary)}<span>${esc(kiedy)}</span></div>`;
+function deadlineHtml(deadline: Deadline): string {
+  const start = new Date(deadline.start);
+  const now = Date.now();
+  const difference = Math.round((start.getTime() - now) / 60_000);
+  const when = difference <= 0 ? T.ongoing : difference < 60 ? t(T.inMinutes, { n: difference }) : difference < 1440 ? t(T.inHours, { n: Math.round(difference / 60) }) : T.tomorrow;
+  return `<div class="app-deadline">${icon('calendar', true)}<b class="too-num">${esc(deadline.allDay ? T.wholeDay : hour(deadline.start))}</b> ${esc(deadline.summary)}<span>${esc(when)}</span></div>`;
 }
 
-export function montujKontekst(aplikacja: Aplikacja, korzen: HTMLElement): () => void {
-  korzen.innerHTML = `
-    <div class="too-ekran-glowa"><h2>${esc(T.tytul)}</h2><div class="too-ekran-glowa__koniec"><span id="plak-zywo"></span></div></div>
-    <div class="app-tresc" id="zawartosc" aria-live="polite" aria-busy="true">${stanSzkieletu()}</div>`;
-  const zawartosc = korzen.querySelector<HTMLElement>('#zawartosc')!;
-  const plakZywo = korzen.querySelector<HTMLElement>('#plak-zywo')!;
-  let aktywny = true;
-  let kontekst: ContextSnapshot | null = null;
-  let koszt: UsageSummary | null = null;
-  let zlecenia: OrderInfo[] = [];
-  let blad: string | null = null;
+export function mountContext(app: App, root: HTMLElement): () => void {
+  root.innerHTML = `
+    <div class="too-screen-head"><h2>${esc(T.title)}</h2><div class="too-screen-head__end"><span id="badge-live"></span></div></div>
+    <div class="app-content" id="content" aria-live="polite" aria-busy="true">${skeletonState()}</div>`;
+  const content = root.querySelector<HTMLElement>('#content')!;
+  const badgeLive = root.querySelector<HTMLElement>('#badge-live')!;
+  let active = true;
+  let context: ContextSnapshot | null = null;
+  let cost: UsageSummary | null = null;
+  let orders: OrderInfo[] = [];
+  let error: string | null = null;
 
-  function rysujZywo(): void {
-    plakZywo.innerHTML = aplikacja.polaczenie === 'ok' ? plakietka('too', T.naZywo) : plakietka('blad', T.rozlaczono);
+  function renderLive(): void {
+    badgeLive.innerHTML = app.connection === 'ok' ? badge('too', T.live) : badge('error', T.disconnected);
   }
 
-  function rysuj(): void {
-    if (!aktywny) return;
-    rysujZywo();
-    const ostrzezenie = blad
-      ? `<div class="too-komunikat too-komunikat--blad" role="alert">${ikona('chmura-wyl')}<div><div class="too-komunikat__tytul">${esc(blad)}</div><div class="too-komunikat__opis">${esc(kontekst ? T.ostatniStan : T.blad.opis)}</div><button class="too-btn too-btn--wtorny too-btn--maly" type="button" data-akcja="odswiez" style="margin-top:10px">${esc(TEKST.ogolne.sprobujPonownie)}</button></div></div>`
+  function render(): void {
+    if (!active) return;
+    renderLive();
+    const warning = error
+      ? `<div class="too-message too-message--error" role="alert">${icon('cloud-off')}<div><div class="too-message__title">${esc(error)}</div><div class="too-message__description">${esc(context ? T.lastState : T.error.description)}</div><button class="too-btn too-btn--secondary too-btn--small" type="button" data-action="refresh" style="margin-top:10px">${esc(TEXT.general.tryAgain)}</button></div></div>`
       : '';
-    if (!kontekst) { zawartosc.innerHTML = ostrzezenie || stanSzkieletu(); zawartosc.setAttribute('aria-busy', String(!blad)); return; }
-    const m = aplikacja.migawka;
-    const n = nieprzeczytane(kontekst);
-    const pracujace = zlecenia.filter((z) => z.state === 'running');
-    const agenci = m?.activeAgents ?? pracujace.length;
-    const nadchodzace = terminy(kontekst);
-    zawartosc.innerHTML = `${ostrzezenie}
-      <div class="app-kontekst">
-        <div class="app-stos">
-          <div class="app-zdanie"><h3>${ikona('gwiazdka', true)}${esc(T.naglowek)}</h3><p>${esc(zdanieKontekstu(kontekst, agenci, aplikacja.wersjaRdzenia))}</p>
-            <div class="app-zdanie__stopka">${esc(t(T.stopka, { godzina: godzina(kontekst.generatedAt) }))}<button class="too-btn too-btn--cichy too-btn--maly" type="button" data-akcja="odswiez" style="margin-left:auto">${esc(TEKST.ogolne.odswiez)}</button></div></div>
-          <div class="too-kafle app-kafle too-sekwencja">
-            ${kafel(kontekst.openDecisions > 0 ? plakietka('decyzja', T.plakietkaDoPodjecia) : plakietka('ok', T.plakietkaBrak), String(kontekst.openDecisions), T.kafelDecyzje)}
-            ${kafel(kontekst.pendingApprovals > 0 ? plakietka('uwaga', T.plakietkaCzeka) : plakietka('ok', T.plakietkaBrak), String(kontekst.pendingApprovals), T.kafelZatwierdzenia)}
-            ${kafel(agenci > 0 ? plakietka('too', T.plakietkaPracuja) : plakietka('', T.plakietkaBezZadan), String(agenci), T.kafelAgenci)}
-            ${kafel(n.urgentMail.length > 0 ? plakietka('uwaga', t(T.plakietkaPilne, { n: n.urgentMail.length })) : plakietka('', T.plakietkaPoczta), String(n.mail), T.kafelPoczta)}
-            ${kafel(plakietka('', T.plakietkaTelefon), String(n.phone), T.kafelTelefon)}
-            ${kafel(plakietka('akcent', T.plakietkaDoba), koszt ? usd(koszt.costUsd) : TEKST.ogolne.brakDanych, t(T.kafelKoszt, { n: koszt?.calls ?? 0 }))}
+    if (!context) { content.innerHTML = warning || skeletonState(); content.setAttribute('aria-busy', String(!error)); return; }
+    const m = app.snapshot;
+    const n = unread(context);
+    const working = orders.filter((z) => z.state === 'running');
+    const agents = m?.activeAgents ?? working.length;
+    const upcoming = deadlines(context);
+    content.innerHTML = `${warning}
+      <div class="app-context">
+        <div class="app-stack">
+          <div class="app-sentence"><h3>${icon('star', true)}${esc(T.header)}</h3><p>${esc(contextSentence(context, agents, app.coreVersion))}</p>
+            <div class="app-sentence__footer">${esc(t(T.footer, { hour: hour(context.generatedAt) }))}<button class="too-btn too-btn--quiet too-btn--small" type="button" data-action="refresh" style="margin-left:auto">${esc(TEXT.general.refresh)}</button></div></div>
+          <div class="too-tiles app-tiles too-sequence">
+            ${tile(context.openDecisions > 0 ? badge('decision', T.badgeToDecide) : badge('ok', T.badgeNone), String(context.openDecisions), T.tileDecisions)}
+            ${tile(context.pendingApprovals > 0 ? badge('warning', T.badgeWaiting) : badge('ok', T.badgeNone), String(context.pendingApprovals), T.tileApprovals)}
+            ${tile(agents > 0 ? badge('too', T.badgeWorking) : badge('', T.badgeNoTasks), String(agents), T.tileAgents)}
+            ${tile(n.urgentMail.length > 0 ? badge('warning', t(T.badgeUrgent, { n: n.urgentMail.length })) : badge('', T.badgeMail), String(n.mail), T.tileMail)}
+            ${tile(badge('', T.badgePhone), String(n.phone), T.tilePhone)}
+            ${tile(badge('accent', T.badgeDay), cost ? usd(cost.costUsd) : TEXT.general.noData, t(T.tileCost, { n: cost?.calls ?? 0 }))}
           </div>
-          <div class="too-nadtytul">${esc(T.najblizej)}</div>
-          ${nadchodzace.length === 0 ? `<div class="app-meta">${esc(T.brakWydarzen)}</div>` : nadchodzace.map(terminHtml).join('')}
+          <div class="too-eyebrow">${esc(T.nearest)}</div>
+          ${upcoming.length === 0 ? `<div class="app-meta">${esc(T.noEvents)}</div>` : upcoming.map(deadlineHtml).join('')}
         </div>
-        <div class="app-stos">
-          <div class="too-karta app-karta-mala"><div class="too-nadtytul" style="margin-bottom:8px">${esc(T.agenci)}</div>
-            ${pracujace.length === 0 ? `<div class="too-lista__opis">${esc(T.agentow0)}</div>` : `<div class="too-lista">${pracujace.map((z) => `<div class="too-lista__poz"><span class="too-ikona-tlo too-ikona-tlo--too" style="width:30px;height:30px">${ikona('agent', true)}</span><div style="flex:1;min-width:0"><div class="too-lista__tytul app-ucinaj">${esc(z.title || z.id)}</div><div class="too-lista__opis">${esc(z.role || '')}</div></div>${typeof z.costUsd === 'number' ? `<b class="too-num" style="font-size:13px">${esc(usd(z.costUsd))}</b>` : ''}</div>`).join('')}</div>`}</div>
-          <div class="too-karta app-karta-mala"><div class="too-nadtytul" style="margin-bottom:8px">${esc(T.pilne)}</div>
-            ${n.urgentMail.length === 0 ? `<div class="too-lista__opis">${esc(T.brakPilnych)}</div>` : `<div class="too-lista">${n.urgentMail.map((u) => `<div class="too-lista__poz">${ikona('wiadomosc', true)}<span class="too-lista__tytul app-ucinaj">${esc(u.from ?? T.nieznanyNadawca)}</span><div class="too-lista__koniec">${plakietka('uwaga', T.pilna)}</div></div>`).join('')}</div>`}</div>
+        <div class="app-stack">
+          <div class="too-card app-card-small"><div class="too-eyebrow" style="margin-bottom:8px">${esc(T.agents)}</div>
+            ${working.length === 0 ? `<div class="too-list__description">${esc(T.agents0)}</div>` : `<div class="too-list">${working.map((z) => `<div class="too-list__item"><span class="too-icon-background too-icon-background--too" style="width:30px;height:30px">${icon('agent', true)}</span><div style="flex:1;min-width:0"><div class="too-list__title app-truncate">${esc(z.title || z.id)}</div><div class="too-list__description">${esc(z.role || '')}</div></div>${typeof z.costUsd === 'number' ? `<b class="too-num" style="font-size:13px">${esc(usd(z.costUsd))}</b>` : ''}</div>`).join('')}</div>`}</div>
+          <div class="too-card app-card-small"><div class="too-eyebrow" style="margin-bottom:8px">${esc(T.urgent)}</div>
+            ${n.urgentMail.length === 0 ? `<div class="too-list__description">${esc(T.noUrgent)}</div>` : `<div class="too-list">${n.urgentMail.map((u) => `<div class="too-list__item">${icon('message', true)}<span class="too-list__title app-truncate">${esc(u.from ?? T.unknownSender)}</span><div class="too-list__end">${badge('warning', T.urgent)}</div></div>`).join('')}</div>`}</div>
         </div>
       </div>`;
-    zawartosc.setAttribute('aria-busy', 'false');
+    content.setAttribute('aria-busy', 'false');
   }
 
-  async function wczytaj(): Promise<void> {
+  async function load(): Promise<void> {
     try {
       const [k, c, z] = await Promise.all([
-        aplikacja.klient.kontekst(),
-        aplikacja.klient.koszt(1).catch(() => null),
-        aplikacja.klient.zlecenia().catch(() => ({ items: [] as OrderInfo[] })),
+        app.client.context(),
+        app.client.cost(1).catch(() => null),
+        app.client.orders().catch(() => ({ items: [] as OrderInfo[] })),
       ]);
-      kontekst = k; koszt = c; zlecenia = z.items; blad = null;
+      context = k; cost = c; orders = z.items; error = null;
     } catch (e) {
-      blad = opisBledu(e, T.blad).tytul;
+      error = errorDescription(e, T.error).title;
     }
-    rysuj();
+    render();
   }
 
-  korzen.addEventListener('click', (z) => { if ((z.target as HTMLElement).closest('[data-akcja=odswiez]')) void wczytaj(); });
-  const wypiszKoperty = aplikacja.nasluchuj((k) => { if (['decisions.pending', 'queue.changed', 'notify.created', 'agents.state'].includes(k.type)) void wczytaj(); });
-  const wypiszZmiany = aplikacja.naZmianie(() => { rysujZywo(); });
-  const zegar = window.setInterval(() => void wczytaj(), 30_000);
-  void wczytaj();
-  return () => { aktywny = false; wypiszKoperty(); wypiszZmiany(); clearInterval(zegar); };
+  root.addEventListener('click', (z) => { if ((z.target as HTMLElement).closest('[data-action=refresh]')) void load(); });
+  const listEnvelopes = app.listen((k) => { if (['decisions.pending', 'queue.changed', 'notify.created', 'agents.state'].includes(k.type)) void load(); });
+  const listChanges = app.onChange(() => { renderLive(); });
+  const clock = window.setInterval(() => void load(), 30_000);
+  void load();
+  return () => { active = false; listEnvelopes(); listChanges(); clearInterval(clock); };
 }

@@ -57,7 +57,7 @@ interface SeedWrapper {
     fun unwrap(wrapped: String): ByteArray
 }
 
-class KeystoreSeedWrapper(private val alias: String = "danaco-too-ziarno-urzadzenia") : SeedWrapper {
+class KeystoreSeedWrapper(private val alias: String = "danaco-too-device-seed") : SeedWrapper {
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(alias, null) as? SecretKey)?.let { return it }
@@ -139,10 +139,10 @@ class IdentityStore(private val prefs: SharedPreferences, private val wrapper: S
 
     companion object {
         const val DEFAULT_CORE_URL = "https://too.danaco-group.pl"
-        private const val KEY_SEED = "ziarno"
+        private const val KEY_SEED = "seed"
         private const val KEY_DEVICE_ID = "deviceId"
-        private const val KEY_NAME = "nazwa"
-        private const val KEY_LEVEL = "poziom"
-        private const val KEY_CORE_URL = "adresRdzenia"
+        private const val KEY_NAME = "name"
+        private const val KEY_LEVEL = "level"
+        private const val KEY_CORE_URL = "coreAddress"
     }
 }

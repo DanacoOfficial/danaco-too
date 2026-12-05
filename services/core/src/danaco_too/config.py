@@ -18,40 +18,40 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
-DOMYSLNY_HOST = "127.0.0.1"
-DOMYSLNY_PORT = 18481
+DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = 18481
 CACHE_SYSTEM = "/danaco-nexus/danaco-cache/system"
 
 
-def _korzen_repozytorium() -> Path | None:
-    kandydat = Path(__file__).resolve().parents[4]
-    return kandydat if (kandydat / "databases" / "too" / "migrations").is_dir() else None
+def _repository_root() -> Path | None:
+    candidate = Path(__file__).resolve().parents[4]
+    return candidate if (candidate / "databases" / "migrations").is_dir() else None
 
 
-def _domyslne_migracje() -> str:
-    korzen = _korzen_repozytorium()
-    return str(korzen / "databases" / "too" / "migrations") if korzen else ""
+def _default_migrations() -> str:
+    root = _repository_root()
+    return str(root / "databases" / "migrations") if root else ""
 
 
-def _lista_json(wartosc: Any) -> list[str]:
-    if isinstance(wartosc, str):
-        wartosc = json.loads(wartosc)
-    if not isinstance(wartosc, list) or not all(isinstance(x, str) for x in wartosc):
+def _json_list(value: Any) -> list[str]:
+    if isinstance(value, str):
+        value = json.loads(value)
+    if not isinstance(value, list) or not all(isinstance(x, str) for x in value):
         raise ValueError("oczekiwano listy tekstów JSON")
-    return list(wartosc)
+    return list(value)
 
 
-def _bool(wartosc: Any) -> bool:
-    if isinstance(wartosc, bool):
-        return wartosc
-    return str(wartosc).strip().lower() in {"1", "true", "tak", "yes", "on"}
+def _bool(value: Any) -> bool:
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in {"1", "true", "tak", "yes", "on"}
 
 
 @dataclass(frozen=True)
 class Config:
     # serwer HTTP
-    host: str = DOMYSLNY_HOST
-    port: int = DOMYSLNY_PORT
+    host: str = DEFAULT_HOST
+    port: int = DEFAULT_PORT
     log_level: str = "INFO"
     # PostgreSQL (gniazdo w katalogu projektu, bez TCP; rola mapowana pg_ident)
     pg_dsn: str = ""
@@ -71,7 +71,7 @@ class Config:
     default_autonomy: int = 1
     # ścieżki
     data_dir: str = ""
-    migrations_dir: str = field(default_factory=_domyslne_migracje)
+    migrations_dir: str = field(default_factory=_default_migrations)
     decisions_dir: str = f"{CACHE_SYSTEM}/work-decisions"
     orders_dir: str = f"{CACHE_SYSTEM}/work-orders"
     audit_digest_dir: str = ""
@@ -127,100 +127,100 @@ class Config:
     retention_jobs_days: int = 30
     retention_long_term_review_days: int = 30
 
-    def pg_polaczenie(self) -> dict[str, Any]:
+    def pg_connection(self) -> dict[str, Any]:
         """Argumenty asyncpg.create_pool; pusta tablica, gdy baza nie jest skonfigurowana."""
         if self.pg_dsn:
             return {"dsn": self.pg_dsn}
         if not self.pg_host:
             return {}
-        wynik: dict[str, Any] = {"host": self.pg_host, "port": self.pg_port, "database": self.pg_database}
+        result: dict[str, Any] = {"host": self.pg_host, "port": self.pg_port, "database": self.pg_database}
         if self.pg_user:
-            wynik["user"] = self.pg_user
+            result["user"] = self.pg_user
         if self.pg_password:
-            wynik["password"] = self.pg_password
-        return wynik
+            result["password"] = self.pg_password
+        return result
 
     @property
-    def baza_skonfigurowana(self) -> bool:
+    def db_configured(self) -> bool:
         return bool(self.pg_dsn or self.pg_host)
 
 
 # pole -> (nazwa zmiennej bez przedrostka, konwerter)
-_KONWERTERY: dict[str, Callable[[Any], Any]] = {}
-for _pole in fields(Config):
-    _typ = _pole.type
-    if _typ in ("int", int):
-        _KONWERTERY[_pole.name] = int
-    elif _typ in ("float", float):
-        _KONWERTERY[_pole.name] = float
-    elif _typ in ("bool", bool):
-        _KONWERTERY[_pole.name] = _bool
-    elif _typ in ("list[str]",):
-        _KONWERTERY[_pole.name] = _lista_json
+_CONVERTERS: dict[str, Callable[[Any], Any]] = {}
+for _field in fields(Config):
+    _kind = _field.type
+    if _kind in ("int", int):
+        _CONVERTERS[_field.name] = int
+    elif _kind in ("float", float):
+        _CONVERTERS[_field.name] = float
+    elif _kind in ("bool", bool):
+        _CONVERTERS[_field.name] = _bool
+    elif _kind in ("list[str]",):
+        _CONVERTERS[_field.name] = _json_list
     else:
-        _KONWERTERY[_pole.name] = str
+        _CONVERTERS[_field.name] = str
 
 
-def wczytaj_plik_env(sciezka: str | Path) -> dict[str, str]:
+def load_env_file(path: str | Path) -> dict[str, str]:
     """Czyta plik w formacie systemd EnvironmentFile (KLUCZ=WARTOŚĆ, komentarze #, opcjonalne cudzysłowy)."""
-    wynik: dict[str, str] = {}
-    for wiersz in Path(sciezka).read_text(encoding="utf-8").splitlines():
-        wiersz = wiersz.strip()
-        if not wiersz or wiersz.startswith("#") or "=" not in wiersz:
+    result: dict[str, str] = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
             continue
-        klucz, _, wartosc = wiersz.partition("=")
-        wartosc = wartosc.strip()
-        if len(wartosc) >= 2 and wartosc[0] == wartosc[-1] and wartosc[0] in "\"'":
-            wartosc = wartosc[1:-1]
-        wynik[klucz.strip()] = wartosc
-    return wynik
+        key, _, value = line.partition("=")
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        result[key.strip()] = value
+    return result
 
 
-def wczytaj_konfiguracje(env: Mapping[str, str] | None = None) -> Config:
+def load_config(env: Mapping[str, str] | None = None) -> Config:
     """Buduje konfigurację z JSON, pliku environment.env i zmiennych DANACO_TOO_<POLE>."""
     env = os.environ if env is None else env
-    wartosci: dict[str, Any] = {}
+    values: dict[str, Any] = {}
 
-    sciezka = env.get("DANACO_TOO_CONFIG")
-    if sciezka:
-        wartosci.update(json.loads(Path(sciezka).read_text(encoding="utf-8")))
+    path = env.get("DANACO_TOO_CONFIG")
+    if path:
+        values.update(json.loads(Path(path).read_text(encoding="utf-8")))
 
-    zrodlo: dict[str, str] = {}
-    plik_env = env.get("DANACO_TOO_ENV_FILE")
-    if plik_env:
-        zrodlo.update(wczytaj_plik_env(plik_env))
-    zrodlo.update({k: v for k, v in env.items() if k.startswith("DANACO_TOO_")})
+    source: dict[str, str] = {}
+    env_file = env.get("DANACO_TOO_ENV_FILE")
+    if env_file:
+        source.update(load_env_file(env_file))
+    source.update({k: v for k, v in env.items() if k.startswith("DANACO_TOO_")})
 
-    for pole in _KONWERTERY:
-        nazwa = f"DANACO_TOO_{pole.upper()}"
-        if nazwa in zrodlo:
-            wartosci[pole] = zrodlo[nazwa]
+    for option in _CONVERTERS:
+        name = f"DANACO_TOO_{option.upper()}"
+        if name in source:
+            values[option] = source[name]
 
-    dane: dict[str, Any] = {}
-    for pole, konwerter in _KONWERTERY.items():
-        if pole in wartosci:
-            dane[pole] = konwerter(wartosci[pole])
-    if "log_level" in dane:
-        dane["log_level"] = str(dane["log_level"]).upper()
-    konfiguracja = Config(**dane)
-    _sprawdz(konfiguracja)
-    return konfiguracja
+    data: dict[str, Any] = {}
+    for option, converter in _CONVERTERS.items():
+        if option in values:
+            data[option] = converter(values[option])
+    if "log_level" in data:
+        data["log_level"] = str(data["log_level"]).upper()
+    configuration = Config(**data)
+    _check(configuration)
+    return configuration
 
 
-def _sprawdz(konfiguracja: Config) -> None:
-    if not 0 <= konfiguracja.default_autonomy <= 3:
+def _check(configuration: Config) -> None:
+    if not 0 <= configuration.default_autonomy <= 3:
         raise ValueError("default_autonomy musi mieścić się w zakresie 0–3")
-    if not 8 <= konfiguracja.vector_dim <= 2000:
+    if not 8 <= configuration.vector_dim <= 2000:
         raise ValueError("vector_dim musi mieścić się w zakresie 8–2000 (limit indeksu HNSW)")
-    if konfiguracja.embedder not in {"none", "hash", "http"}:
+    if configuration.embedder not in {"none", "hash", "http"}:
         raise ValueError("embedder: none | hash | http")
-    if konfiguracja.model_mode not in {"off", "cli"}:
+    if configuration.model_mode not in {"off", "cli"}:
         raise ValueError("model_mode: off | cli")
-    if konfiguracja.speech_mode not in {"off", "google"}:
+    if configuration.speech_mode not in {"off", "google"}:
         raise ValueError("speech_mode: off | google")
-    if konfiguracja.agents_mode not in {"off", "background"}:
+    if configuration.agents_mode not in {"off", "background"}:
         raise ValueError("agents_mode: off | background")
-    if not 1 <= konfiguracja.model_rotation_max_attempts <= 10:
+    if not 1 <= configuration.model_rotation_max_attempts <= 10:
         raise ValueError("model_rotation_max_attempts musi mieścić się w zakresie 1–10")
-    if konfiguracja.nonce_ttl_s < 2 * konfiguracja.signature_window_s:
+    if configuration.nonce_ttl_s < 2 * configuration.signature_window_s:
         raise ValueError("nonce_ttl_s musi wynosić co najmniej dwukrotność signature_window_s")

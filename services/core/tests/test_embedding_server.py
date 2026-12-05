@@ -13,57 +13,57 @@ try:
     from danaco_too.embeddings import HttpEmbedder
     from danaco_too.errors import ApiError
 
-    BRAK = None
-except ImportError as blad:
-    BRAK = blad
+    MISSING = None
+except ImportError as error:
+    MISSING = error
 
-SKRYPT = Path(__file__).resolve().parents[3] / "tools" / "embedding-server.py"
-
-
-def zaladuj_skrypt():
-    spec = importlib.util.spec_from_file_location("embedding_server", SKRYPT)
-    modul = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modul)
-    return modul
+SCRIPT = Path(__file__).resolve().parents[3] / "tools" / "embedding-server.py"
 
 
-@unittest.skipIf(BRAK is not None, f"brak zależności: {BRAK}")
-class TestSerwerOsadzen(unittest.IsolatedAsyncioTestCase):
+def load_script():
+    spec = importlib.util.spec_from_file_location("embedding_server", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@unittest.skipIf(MISSING is not None, f"brak zależności: {MISSING}")
+class TestEmbeddingServer(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
-        modul = zaladuj_skrypt()
-        self.serwer = modul.zbuduj_serwer(modul.KoderAtrapa(64), "bge-m3", "127.0.0.1", 0)
-        self.port = self.serwer.server_address[1]
-        watek = threading.Thread(target=self.serwer.serve_forever, daemon=True)
-        watek.start()
-        self.addCleanup(self.zatrzymaj, watek)
+        module = load_script()
+        self.server = module.build_server(module.EncoderStub(64), "bge-m3", "127.0.0.1", 0)
+        self.port = self.server.server_address[1]
+        thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(self.stop, thread)
 
-    def zatrzymaj(self, watek: threading.Thread) -> None:
-        self.serwer.shutdown()
-        self.serwer.server_close()
-        watek.join(5)
+    def stop(self, thread: threading.Thread) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        thread.join(5)
 
-    async def test_klient_http_dostaje_wektory_o_ustalonym_wymiarze(self) -> None:
-        klient = HttpEmbedder(f"http://127.0.0.1:{self.port}/v1/embeddings", 64, "bge-m3")
-        wektory = await klient.embed(["faktury i płatności", "przepis na ciasto"])
-        self.assertEqual([len(w) for w in wektory], [64, 64])
-        self.assertAlmostEqual(sum(x * x for x in wektory[0]), 1.0, places=5)
-        self.assertEqual(wektory, await klient.embed(["faktury i płatności", "przepis na ciasto"]))
+    async def test_http_client_gets_vectors_of_fixed_dimension(self) -> None:
+        client = HttpEmbedder(f"http://127.0.0.1:{self.port}/v1/embeddings", 64, "bge-m3")
+        vectors = await client.embed(["faktury i płatności", "przepis na ciasto"])
+        self.assertEqual([len(w) for w in vectors], [64, 64])
+        self.assertAlmostEqual(sum(x * x for x in vectors[0]), 1.0, places=5)
+        self.assertEqual(vectors, await client.embed(["faktury i płatności", "przepis na ciasto"]))
 
-    async def test_zly_wymiar_i_niedostepna_usluga_to_bledy_api(self) -> None:
-        with self.assertRaises(ApiError) as kontekst:
+    async def test_wrong_dimension_and_unavailable_service_are_api_errors(self) -> None:
+        with self.assertRaises(ApiError) as context:
             await HttpEmbedder(f"http://127.0.0.1:{self.port}/v1/embeddings", 32, "bge-m3").embed(["x"])
-        self.assertEqual(kontekst.exception.code, "E_INTERNAL")
-        self.serwer.shutdown()
-        with self.assertRaises(ApiError) as kontekst:
+        self.assertEqual(context.exception.code, "E_INTERNAL")
+        self.server.shutdown()
+        with self.assertRaises(ApiError) as context:
             await HttpEmbedder("http://127.0.0.1:1/v1/embeddings", 64, "bge-m3", timeout_s=2).embed(["x"])
-        self.assertEqual(kontekst.exception.code, "E_MODEL_UNAVAILABLE")
+        self.assertEqual(context.exception.code, "E_MODEL_UNAVAILABLE")
 
-    def test_dawne_opcje_odrzucone(self) -> None:
-        modul = zaladuj_skrypt()
-        for argumenty in (["--atrapa"], ["--mock", "--nazwa", "x"], ["--mock", "--paczka", "4"]):
-            with self.subTest(argumenty=argumenty), self.assertRaises(SystemExit) as wyjscie:
-                modul.main(argumenty)
-            self.assertEqual(wyjscie.exception.code, 2)
+    def test_old_options_rejected(self) -> None:
+        module = load_script()
+        for args in (["--atrapa"], ["--mock", "--nazwa", "x"], ["--mock", "--paczka", "4"]):
+            with self.subTest(args=args), self.assertRaises(SystemExit) as output:
+                module.main(args)
+            self.assertEqual(output.exception.code, 2)
 
 
 if __name__ == "__main__":

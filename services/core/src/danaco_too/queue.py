@@ -21,14 +21,14 @@ import asyncpg
 from .db import iso
 from .errors import ApiError
 
-dziennik = logging.getLogger("danaco_too.queue")
+log = logging.getLogger("danaco_too.queue")
 
-STANY = ("pending_approval", "queued", "running", "done", "failed", "deferred", "rejected")
-BAZOWE_OPOZNIENIE_PONOWIENIA_S = 30
-LIMIT_PODSTAWY = 1000
+STATES = ("pending_approval", "queued", "running", "done", "failed", "deferred", "rejected")
+BASE_RETRY_DELAY_S = 30
+BASE_LIMIT = 1000
 
 
-def opis_zadania(w: asyncpg.Record) -> dict[str, Any]:
+def task_description(w: asyncpg.Record) -> dict[str, Any]:
     return {
         "id": int(w["id"]), "kind": w["kind"], "title": w["title"], "state": w["state"], "runAt": iso(w["run_at"]),
         "attempts": int(w["attempts"]), "maxAttempts": int(w["max_attempts"]), "createdAt": iso(w["created_at"]),
@@ -36,8 +36,8 @@ def opis_zadania(w: asyncpg.Record) -> dict[str, Any]:
 
 
 class JobQueue:
-    def __init__(self, pula: asyncpg.Pool) -> None:
-        self.pula = pula
+    def __init__(self, pool: asyncpg.Pool) -> None:
+        self.pool = pool
 
     async def enqueue(
         self, kind: str, payload: dict[str, Any] | None = None, *, title: str | None = None, delay_s: int = 0,
@@ -48,59 +48,59 @@ class JobQueue:
             raise ApiError("E_BAD_REQUEST", "Rodzaj zadania musi mieć od 1 do 80 znaków.")
         if not 0 <= delay_s <= 7 * 86400 or not 1 <= max_attempts <= 20:
             raise ApiError("E_BAD_REQUEST", "Opóźnienie (0–604800 s) lub liczba prób (1–20) poza zakresem.")
-        if len(json.dumps(payload or {})) > LIMIT_PODSTAWY * 64:
+        if len(json.dumps(payload or {})) > BASE_LIMIT * 64:
             raise ApiError("E_BAD_REQUEST", "Parametry zadania są zbyt duże.")
-        stan = "pending_approval" if requires_approval else "queued"
+        state = "pending_approval" if requires_approval else "queued"
         try:
-            return await self.pula.fetchrow(
+            return await self.pool.fetchrow(
                 "INSERT INTO jobs (kind, title, payload, run_at, max_attempts, state, created_by, delay_s, dedupe_key)"
                 " VALUES ($1, $2, $3, now() + $4::interval, $5, $6, $7, $8, $9) RETURNING *",
                 kind, title[:200] if title else None, payload or {}, timedelta(seconds=0 if requires_approval else delay_s),
-                max_attempts, stan, created_by, delay_s, dedupe_key,
+                max_attempts, state, created_by, delay_s, dedupe_key,
             )  # fmt: skip
-        except asyncpg.UniqueViolationError as blad:
-            raise ApiError("E_CONFLICT", "Takie zadanie już czeka w kolejce.") from blad
+        except asyncpg.UniqueViolationError as error:
+            raise ApiError("E_CONFLICT", "Takie zadanie już czeka w kolejce.") from error
 
     async def get(self, job_id: int) -> asyncpg.Record:
-        wiersz = await self.pula.fetchrow("SELECT * FROM jobs WHERE id = $1", job_id)
-        if wiersz is None:
+        line = await self.pool.fetchrow("SELECT * FROM jobs WHERE id = $1", job_id)
+        if line is None:
             raise ApiError("E_NOT_FOUND")
-        return wiersz
+        return line
 
     async def list(self, state: str | None = None, limit: int = 50) -> list[asyncpg.Record]:
-        if state is not None and state not in STANY:
+        if state is not None and state not in STATES:
             raise ApiError("E_BAD_REQUEST", "Nieznany stan zadania.")
-        return await self.pula.fetch(
+        return await self.pool.fetch(
             "SELECT * FROM jobs WHERE ($1::text IS NULL OR state = $1) ORDER BY id DESC LIMIT $2",
             state, max(1, min(limit, 200)),
         )  # fmt: skip
 
     async def approve(self, job_id: int, by: str) -> asyncpg.Record:
-        wiersz = await self.pula.fetchrow(
+        line = await self.pool.fetchrow(
             "UPDATE jobs SET state = 'queued', run_at = now() + delay_s * interval '1 second', decided_by = $2,"
             " decided_at = now() WHERE id = $1 AND state = 'pending_approval' RETURNING *",
             job_id, by,
         )  # fmt: skip
-        if wiersz is None:
+        if line is None:
             await self.get(job_id)
             raise ApiError("E_CONFLICT", "Zadanie nie czeka na zatwierdzenie.")
-        return wiersz
+        return line
 
     async def reject(self, job_id: int, by: str) -> asyncpg.Record:
         """Odrzuca zadanie oczekujące albo zatwierdzone, a jeszcze niepobrane przez workera („cofnij”)."""
-        wiersz = await self.pula.fetchrow(
+        line = await self.pool.fetchrow(
             "UPDATE jobs SET state = 'rejected', decided_by = $2, decided_at = now(), finished_at = now()"
             " WHERE id = $1 AND state IN ('pending_approval', 'queued') RETURNING *",
             job_id, by,
         )  # fmt: skip
-        if wiersz is None:
+        if line is None:
             await self.get(job_id)
             raise ApiError("E_CONFLICT", "Nie można już odrzucić zadania, bo jest wykonywane albo zakończone.")
-        return wiersz
+        return line
 
     async def claim(self, worker_id: str, kinds: list[str] | None = None) -> asyncpg.Record | None:
         """Pobiera jedno gotowe zadanie (SKIP LOCKED): kilku workerów nigdy nie pobierze tego samego."""
-        return await self.pula.fetchrow(
+        return await self.pool.fetchrow(
             "WITH next AS ("
             "  SELECT id FROM jobs WHERE state = 'queued' AND run_at <= now()"
             "  AND ($2::text[] IS NULL OR kind = ANY($2))"
@@ -115,13 +115,13 @@ class JobQueue:
 
         Spóźnione wywołanie workera, któremu zadanie odebrał `reclaim_stale` (i które przejął inny worker), niczego nie zmienia.
         """
-        wynik = await self.pula.execute(
+        result = await self.pool.execute(
             "UPDATE jobs SET state = 'done', finished_at = now(), locked_by = NULL, last_error = NULL"
             " WHERE id = $1 AND state = 'running' AND locked_by = $2 AND attempts = $3",
             job_id, worker_id, attempts,
         )  # fmt: skip
-        if wynik.rsplit(" ", 1)[-1] == "0":
-            dziennik.warning("utrata dzierżawy zadania (complete pominięte)", extra={"job": job_id, "worker": worker_id})
+        if result.rsplit(" ", 1)[-1] == "0":
+            log.warning("utrata dzierżawy zadania (complete pominięte)", extra={"job": job_id, "worker": worker_id})
             return False
         return True
 
@@ -130,38 +130,38 @@ class JobQueue:
 
         Działa tylko na zadaniu dzierżawionym przez `worker_id` w próbie `attempts`; przy utracie dzierżawy zwraca "lost".
         """
-        wiersz = await self.pula.fetchrow(
+        line = await self.pool.fetchrow(
             "UPDATE jobs SET last_error = $2, locked_by = NULL,"
             " state = CASE WHEN NOT $3 THEN 'failed' WHEN attempts >= max_attempts THEN 'deferred' ELSE 'queued' END,"
             " run_at = CASE WHEN $3 AND attempts < max_attempts"
             "   THEN now() + ($4 * power(2, attempts - 1)) * interval '1 second' ELSE run_at END,"
             " finished_at = CASE WHEN $3 AND attempts < max_attempts THEN NULL ELSE now() END"
             " WHERE id = $1 AND state = 'running' AND locked_by = $5 AND attempts = $6 RETURNING state",
-            job_id, error[:300], retry, float(BAZOWE_OPOZNIENIE_PONOWIENIA_S), worker_id, attempts,
+            job_id, error[:300], retry, float(BASE_RETRY_DELAY_S), worker_id, attempts,
         )  # fmt: skip
-        if wiersz is None:
-            dziennik.warning("utrata dzierżawy zadania (fail pominięte)", extra={"job": job_id, "worker": worker_id})
+        if line is None:
+            log.warning("utrata dzierżawy zadania (fail pominięte)", extra={"job": job_id, "worker": worker_id})
             return "lost"
-        return wiersz["state"]
+        return line["state"]
 
     async def heartbeat(self, job_id: int, worker_id: str) -> bool:
         """Odświeża dzierżawę zadania (locked_at), żeby `reclaim_stale` nie odebrał długo trwającego zadania."""
-        wynik = await self.pula.execute(
+        result = await self.pool.execute(
             "UPDATE jobs SET locked_at = now() WHERE id = $1 AND locked_by = $2 AND state = 'running'", job_id, worker_id
         )
-        return wynik.rsplit(" ", 1)[-1] != "0"
+        return result.rsplit(" ", 1)[-1] != "0"
 
     async def reclaim_stale(self, timeout_s: int = 600) -> int:
         """Zadania `running` dłużej niż timeout (worker padł) wracają do kolejki albo do listy odłożonych."""
-        wiersze = await self.pula.fetch(
+        lines = await self.pool.fetch(
             "UPDATE jobs SET last_error = 'przekroczony czas wykonania (worker nie odpowiedział)', locked_by = NULL,"
             " state = CASE WHEN attempts >= max_attempts THEN 'deferred' ELSE 'queued' END,"
             " finished_at = CASE WHEN attempts >= max_attempts THEN now() ELSE NULL END,"
             " run_at = now() WHERE state = 'running' AND locked_at < now() - $1::interval RETURNING id",
             timedelta(seconds=timeout_s),
         )
-        return len(wiersze)
+        return len(lines)
 
     async def counts(self) -> dict[str, int]:
-        wiersze = await self.pula.fetch("SELECT state, count(*) AS n FROM jobs GROUP BY state")
-        return {w["state"]: int(w["n"]) for w in wiersze}
+        lines = await self.pool.fetch("SELECT state, count(*) AS n FROM jobs GROUP BY state")
+        return {w["state"]: int(w["n"]) for w in lines}

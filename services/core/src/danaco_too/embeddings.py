@@ -19,20 +19,20 @@ from typing import Protocol
 from .config import Config
 from .errors import ApiError
 
-WZORZEC_SLOWA = re.compile(r"\w+", re.UNICODE)
-DLUGOSC_TEMATU = 6  # krótki rdzeń słowa: łagodzi odmianę polskich wyrazów w wersji próbnej
+WORD_PATTERN = re.compile(r"\w+", re.UNICODE)
+TOPIC_LENGTH = 6  # krótki rdzeń słowa: łagodzi odmianę polskich wyrazów w wersji próbnej
 
 
-def wektor_tekst(wektor: list[float]) -> str:
+def vector_text(vector: list[float]) -> str:
     """Literał pgvector '[a,b,c]' (po stronie SQL rzutowany ::text::vector)."""
-    return "[" + ",".join(f"{x:.7g}" for x in wektor) + "]"
+    return "[" + ",".join(f"{x:.7g}" for x in vector) + "]"
 
 
 class Embedder(Protocol):
     label: str
     dim: int
 
-    async def embed(self, teksty: list[str]) -> list[list[float]]: ...
+    async def embed(self, texts: list[str]) -> list[list[float]]: ...
 
 
 class HashEmbedder:
@@ -40,21 +40,21 @@ class HashEmbedder:
         self.dim = dim
         self.label = label
 
-    def _wektor(self, tekst: str) -> list[float]:
-        wektor = [0.0] * self.dim
-        for slowo in WZORZEC_SLOWA.findall(tekst.lower()):
-            cecha = slowo[:DLUGOSC_TEMATU]
-            skrot = hashlib.sha256(cecha.encode("utf-8")).digest()
-            indeks = int.from_bytes(skrot[:4], "big") % self.dim
-            wektor[indeks] += 1.0 if skrot[4] % 2 == 0 else -1.0
-        norma = math.sqrt(sum(x * x for x in wektor))
-        if norma == 0:
-            wektor[0] = 1.0  # tekst bez słów: stały wektor jednostkowy
-            return wektor
-        return [x / norma for x in wektor]
+    def _vector(self, text: str) -> list[float]:
+        vector = [0.0] * self.dim
+        for word in WORD_PATTERN.findall(text.lower()):
+            feature = word[:TOPIC_LENGTH]
+            hash_value = hashlib.sha256(feature.encode("utf-8")).digest()
+            index = int.from_bytes(hash_value[:4], "big") % self.dim
+            vector[index] += 1.0 if hash_value[4] % 2 == 0 else -1.0
+        norm = math.sqrt(sum(x * x for x in vector))
+        if norm == 0:
+            vector[0] = 1.0  # tekst bez słów: stały wektor jednostkowy
+            return vector
+        return [x / norm for x in vector]
 
-    async def embed(self, teksty: list[str]) -> list[list[float]]:
-        return [self._wektor(t) for t in teksty]
+    async def embed(self, texts: list[str]) -> list[list[float]]:
+        return [self._vector(t) for t in texts]
 
 
 class HttpEmbedder:
@@ -66,33 +66,33 @@ class HttpEmbedder:
         self.label = label
         self.timeout_s = timeout_s
 
-    async def embed(self, teksty: list[str]) -> list[list[float]]:
+    async def embed(self, texts: list[str]) -> list[list[float]]:
         import httpx
 
         try:
-            async with httpx.AsyncClient(timeout=self.timeout_s) as klient:
-                odpowiedz = await klient.post(self.url, json={"model": self.label, "input": teksty})
-                odpowiedz.raise_for_status()
-                dane = odpowiedz.json()
-        except (httpx.HTTPError, ValueError) as blad:
-            raise ApiError("E_MODEL_UNAVAILABLE", "Usługa osadzeń jest niedostępna.") from blad
+            async with httpx.AsyncClient(timeout=self.timeout_s) as client:
+                answer = await client.post(self.url, json={"model": self.label, "input": texts})
+                answer.raise_for_status()
+                data = answer.json()
+        except (httpx.HTTPError, ValueError) as error:
+            raise ApiError("E_MODEL_UNAVAILABLE", "Usługa osadzeń jest niedostępna.") from error
         # Odpowiedź OpenAI potrafi przyjść nie po kolei — sortuj po polu index; nietypowy kształt to problem usługi
         # (brak data/embedding, element nie-obiekt), więc E_MODEL_UNAVAILABLE, a nie E_INTERNAL rdzenia.
         try:
-            elementy = sorted(dane["data"], key=lambda e: e.get("index", 0))
-            wektory = [list(map(float, element["embedding"])) for element in elementy]
-        except (KeyError, TypeError, ValueError, AttributeError) as blad:
-            raise ApiError("E_MODEL_UNAVAILABLE", "Usługa osadzeń zwróciła odpowiedź w nieoczekiwanym kształcie.") from blad
-        if len(wektory) != len(teksty) or any(len(w) != self.dim for w in wektory):
+            elements = sorted(data["data"], key=lambda e: e.get("index", 0))
+            vectors = [list(map(float, element["embedding"])) for element in elements]
+        except (KeyError, TypeError, ValueError, AttributeError) as error:
+            raise ApiError("E_MODEL_UNAVAILABLE", "Usługa osadzeń zwróciła odpowiedź w nieoczekiwanym kształcie.") from error
+        if len(vectors) != len(texts) or any(len(w) != self.dim for w in vectors):
             raise ApiError("E_INTERNAL", "Usługa osadzeń zwróciła wektory o innym wymiarze niż skonfigurowany.")
-        return wektory
+        return vectors
 
 
-def utworz_embedder(konfiguracja: Config) -> Embedder | None:
-    if konfiguracja.embedder == "hash":
-        return HashEmbedder(konfiguracja.vector_dim)
-    if konfiguracja.embedder == "http":
-        if not konfiguracja.embedding_url:
+def create_embedder(configuration: Config) -> Embedder | None:
+    if configuration.embedder == "hash":
+        return HashEmbedder(configuration.vector_dim)
+    if configuration.embedder == "http":
+        if not configuration.embedding_url:
             raise ValueError("embedder=http wymaga embedding_url")
-        return HttpEmbedder(konfiguracja.embedding_url, konfiguracja.vector_dim, konfiguracja.embedding_model)
+        return HttpEmbedder(configuration.embedding_url, configuration.vector_dim, configuration.embedding_model)
     return None

@@ -15,16 +15,16 @@ from typing import Any
 import asyncpg
 
 from ..db import iso
-from .classifier import ContentModel, Incoming, klasyfikuj
-from .notify import zapisz_powiadomienie
+from .classifier import ContentModel, Incoming, classify
+from .notify import save_notification
 from .settings import IntegrationsConfig
 
-dziennik = logging.getLogger("danaco_too.integrations.phone")
-RODZAJE = ("sms", "missed_call")
-LIMIT_FRAGMENTU = 200
+log = logging.getLogger("danaco_too.integrations.phone")
+KINDS = ("sms", "missed_call")
+FRAGMENT_LIMIT = 200
 
 
-def opis_zdarzenia(w: asyncpg.Record) -> dict[str, Any]:
+def event_description(w: asyncpg.Record) -> dict[str, Any]:
     return {
         "id": int(w["id"]), "externalId": w["external_id"], "kind": w["kind"], "peer": w["peer"], "snippet": w["snippet"],
         "occurredAt": iso(w["occurred_at"]), "label": w["label"], "category": w["category"],
@@ -33,57 +33,57 @@ def opis_zdarzenia(w: asyncpg.Record) -> dict[str, Any]:
 
 
 class PhoneEventService:
-    def __init__(self, pula: asyncpg.Pool, ustawienia: IntegrationsConfig, klasyfikator: ContentModel | None = None) -> None:
-        self.pula = pula
-        self.ustawienia = ustawienia
-        self.klasyfikator = klasyfikator
+    def __init__(self, pool: asyncpg.Pool, settings: IntegrationsConfig, classifier: ContentModel | None = None) -> None:
+        self.pool = pool
+        self.settings = settings
+        self.classifier = classifier
 
-    async def ingest(self, device_id: str, zdarzenia: list[dict[str, Any]]) -> dict[str, Any]:
+    async def ingest(self, device_id: str, events: list[dict[str, Any]]) -> dict[str, Any]:
         """Przyjmuje paczkę zdarzeń; powtórzone `externalId` są pomijane (idempotencja ponowień telefonu)."""
-        przyjete: list[dict[str, Any]] = []
-        pominiete = 0
-        widziane: set[str] = set()  # externalId już przetworzone w tej paczce: dedupe PRZED klasyfikacją
-        for z in zdarzenia:
+        accepted: list[dict[str, Any]] = []
+        skipped = 0
+        seen: set[str] = set()  # externalId już przetworzone w tej paczce: dedupe PRZED klasyfikacją
+        for z in events:
             external_id = str(z["externalId"])[:120]
-            if external_id in widziane:
-                pominiete += 1  # powtórka w tej samej paczce — nie klasyfikujemy jej drugi raz
+            if external_id in seen:
+                skipped += 1  # powtórka w tej samej paczce — nie klasyfikujemy jej drugi raz
                 continue
-            widziane.add(external_id)
-            rodzaj, peer = str(z["kind"]), str(z["peer"])[:120]
-            tekst = str(z.get("text") or "")
-            ocena = await klasyfikuj(
-                Incoming("sms" if rodzaj == "sms" else "missed_call", peer, tekst, sender_name=str(z.get("peerName") or "")),
-                self.ustawienia, self.klasyfikator,
+            seen.add(external_id)
+            kind, peer = str(z["kind"]), str(z["peer"])[:120]
+            text = str(z.get("text") or "")
+            rating = await classify(
+                Incoming("sms" if kind == "sms" else "missed_call", peer, text, sender_name=str(z.get("peerName") or "")),
+                self.settings, self.classifier,
             )  # fmt: skip
-            kody = ocena.category == "one_time_codes"
-            czas = z.get("occurredAt")
+            codes = rating.category == "one_time_codes"
+            time = z.get("occurredAt")
             try:
-                wystapilo = datetime.fromisoformat(str(czas)) if czas else datetime.now(UTC)
+                occurred = datetime.fromisoformat(str(time)) if time else datetime.now(UTC)
             except ValueError:
-                wystapilo = datetime.now(UTC)
-            if wystapilo.tzinfo is None:  # czas bez strefy: traktujemy jako UTC, by kolumna timestamptz nie przyjęła czasu lokalnego serwera
-                wystapilo = wystapilo.replace(tzinfo=UTC)
+                occurred = datetime.now(UTC)
+            if occurred.tzinfo is None:  # czas bez strefy: traktujemy jako UTC, by kolumna timestamptz nie przyjęła czasu lokalnego serwera
+                occurred = occurred.replace(tzinfo=UTC)
             # zdarzenie i powiadomienie w jednej transakcji: awaria między zapisami nie gubi powiadomienia
             # (ponowienie telefonu uznałoby zdarzenie za duplikat i nikt nie zostałby powiadomiony)
-            async with self.pula.acquire() as polaczenie, polaczenie.transaction():
-                wiersz = await polaczenie.fetchrow(
+            async with self.pool.acquire() as connection, connection.transaction():
+                line = await connection.fetchrow(
                     "INSERT INTO phone_events (device_id, external_id, kind, peer, snippet, occurred_at, label, category, confidence, reasons)"
                     " VALUES ($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (device_id, external_id) DO NOTHING RETURNING *",
-                    device_id, external_id, rodzaj, z.get("peerName") or peer,
-                    None if kody or rodzaj != "sms" else tekst[:LIMIT_FRAGMENTU], wystapilo, ocena.label, ocena.category,
-                    ocena.confidence, ocena.reasons,
+                    device_id, external_id, kind, z.get("peerName") or peer,
+                    None if codes or kind != "sms" else text[:FRAGMENT_LIMIT], occurred, rating.label, rating.category,
+                    rating.confidence, rating.reasons,
                 )  # fmt: skip
-                if wiersz is None:
-                    pominiete += 1
+                if line is None:
+                    skipped += 1
                     continue
-                if ocena.label in {"urgent", "important"}:
-                    etykieta = "Nieodebrane połączenie" if rodzaj == "missed_call" else ("Kod jednorazowy w SMS" if kody else "SMS")
-                    prefiks = "Pilne: " if ocena.label == "urgent" else ""
-                    await zapisz_powiadomienie(polaczenie, "phone", f"{prefiks}{etykieta} od {wiersz['peer']}", str(wiersz["id"]))
-                    wiersz = await polaczenie.fetchrow("UPDATE phone_events SET notified = true WHERE id = $1 RETURNING *", wiersz["id"])
-            przyjete.append(opis_zdarzenia(wiersz))
-        return {"accepted": len(przyjete), "duplicates": pominiete, "items": przyjete}
+                if rating.label in {"urgent", "important"}:
+                    label = "Nieodebrane połączenie" if kind == "missed_call" else ("Kod jednorazowy w SMS" if codes else "SMS")
+                    prefix = "Pilne: " if rating.label == "urgent" else ""
+                    await save_notification(connection, "phone", f"{prefix}{label} od {line['peer']}", str(line["id"]))
+                    line = await connection.fetchrow("UPDATE phone_events SET notified = true WHERE id = $1 RETURNING *", line["id"])
+            accepted.append(event_description(line))
+        return {"accepted": len(accepted), "duplicates": skipped, "items": accepted}
 
     async def list(self, limit: int = 50) -> list[dict[str, Any]]:
-        wiersze = await self.pula.fetch("SELECT * FROM phone_events ORDER BY occurred_at DESC LIMIT $1", max(1, min(limit, 200)))
-        return [opis_zdarzenia(w) for w in wiersze]
+        lines = await self.pool.fetch("SELECT * FROM phone_events ORDER BY occurred_at DESC LIMIT $1", max(1, min(limit, 200)))
+        return [event_description(w) for w in lines]

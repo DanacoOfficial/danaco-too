@@ -33,8 +33,8 @@ import pl.danaco.too.designtokens.TooSpacing
 @Composable
 fun SubScreenFrame(title: String, onBack: () -> Unit, tag: String, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize().testTag(tag)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = TooSpacing.od2, vertical = TooSpacing.od1), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack, modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin).testTag("przycisk_wstecz")) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = TooSpacing.space2, vertical = TooSpacing.space1), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack, modifier = Modifier.defaultMinSize(minHeight = TooSize.touchMin).testTag("button_back")) {
                 Text(stringResource(R.string.common_back))
             }
             Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
@@ -49,12 +49,12 @@ fun SwitchRow(label: String, description: String?, checked: Boolean, tag: String
     Row(
         Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = TooSize.dotykMin + TooSpacing.od2)
+            .defaultMinSize(minHeight = TooSize.touchMin + TooSpacing.space2)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
-            .padding(vertical = TooSpacing.od1)
+            .padding(vertical = TooSpacing.space1)
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(TooSpacing.od3),
+        horizontalArrangement = Arrangement.spacedBy(TooSpacing.space3),
     ) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyLarge)
@@ -70,6 +70,6 @@ fun SectionCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
         modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
-        Column(Modifier.padding(TooSpacing.od4), verticalArrangement = Arrangement.spacedBy(TooSpacing.od2)) { content() }
+        Column(Modifier.padding(TooSpacing.space4), verticalArrangement = Arrangement.spacedBy(TooSpacing.space2)) { content() }
     }
 }

@@ -3,238 +3,238 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Rozmowa głosowa w panelu (i w oknie odłączonym): mikrofon w dokumencie panelu (getUserMedia + MediaRecorder),
 // koniec wypowiedzi wykrywany ciszą (VAD), rozpoznanie i synteza przez rdzeń — ten sam kanał co klient Android i kontrakt:
-// POST /api/glos/rozpoznaj (voice.stt, ciało = nagranie Opus, podpis Ed25519 nad bajtami) i POST /api/glos/mow (voice.tts).
+// POST /api/voice/recognize (voice.stt, ciało = nagranie Opus, podpis Ed25519 nad bajtami) i POST /api/voice/synthesize (voice.tts).
 // Rozpoznany tekst idzie zwykłą drogą wiadomości (SterownikRozmowy.wyslij), a odpowiedź asystenta jest odczytywana na głos.
-import { losowyNonce, sha256Hex, zBase64 } from '../../../web/src/core/encoding.ts';
-import { czasRdzenia, przesuniecieZegara, ustawZNaglowkaDate } from '../../../web/src/core/time.ts';
-import { podpisz, tekstZadania } from '../../../web/src/core/signature.ts';
-import { TEKST } from '../../../web/src/text/pl.ts';
-import { bladMikrofonu, bladSerwera, sciezkaRozpoznania, tekstDoOdczytu, type Komunikat, type StanGlosu } from './voice-logic.ts';
-import { Nagrywarka } from './recorder.ts';
-import { BladRdzenia, type KlientRdzenia, type Tozsamosc } from './session.ts';
-import { RDZEN } from './environment.ts';
+import { randomNonce, sha256Hex, zBase64 } from '../../../web/src/core/encoding.ts';
+import { coreTime, clockOffset, setFromHeaderDate } from '../../../web/src/core/time.ts';
+import { sign, requestText } from '../../../web/src/core/signature.ts';
+import { TEXT } from '../../../web/src/text/pl.ts';
+import { microphoneError, serverError, recognitionPath, textToRead, type Message, type VoiceState } from './voice-logic.ts';
+import { Recorder } from './recorder.ts';
+import { CoreError, type CoreClient, type Identity } from './session.ts';
+import { CORE } from './environment.ts';
 
-interface WynikRozpoznania { text: string; language?: string; segments?: number; confidence?: number }
-interface WynikSyntezy { audio: string; mimeType: string; bytes: number }
+interface RecognitionResult { text: string; language?: string; segments?: number; confidence?: number }
+interface SynthesisResult { audio: string; mimeType: string; bytes: number }
 
-const OCZEKIWANIE_NA_ODPOWIEDZ_MS = 120_000;
-const WYSYLKA_NAGRANIA_MS = 45_000;
+const ANSWER_WAIT_MS = 120_000;
+const RECORDING_UPLOAD_MS = 45_000;
 /** Pomiar czasu odpowiedzi dłuższy niż to nie nadaje się do korekty zegara z nagłówka Date (jak w kliencie rdzenia). */
-const MAKS_RTT_KOREKTY_MS = 5_000;
-const TEKST_CISZY: Komunikat = TEKST.funkcjeUrzadzen.glos.cisza;
+const MAX_RTT_CORRECTION_MS = 5_000;
+const SILENCE_TEXT: Message = TEXT.deviceFeatures.voice.silence;
 
-async function bladZOdpowiedzi(odp: Response): Promise<BladRdzenia> {
-  let kod = `HTTP_${odp.status}`;
-  let komunikat: string | undefined;
+async function errorFromAnswer(reply: Response): Promise<CoreError> {
+  let code = `HTTP_${reply.status}`;
+  let message: string | undefined;
   try {
-    const dane = (await odp.json()) as { code?: string; message?: string; payload?: { code?: string; message?: string } };
-    const l = dane.payload ?? dane;
-    if (l.code) kod = l.code;
-    if (l.message) komunikat = l.message;
+    const data = (await reply.json()) as { code?: string; message?: string; payload?: { code?: string; message?: string } };
+    const l = data.payload ?? data;
+    if (l.code) code = l.code;
+    if (l.message) message = l.message;
   } catch { /* ciało nie jest JSON */ }
-  return new BladRdzenia(kod, komunikat, odp.status);
+  return new CoreError(code, message, reply.status);
 }
 
 /**
  * voice.stt: nagranie jako ciało binarne, podpis urządzenia nad skrótem SHA-256 bajtów (decyzja „Uwierzytelnienie urządzeń”). Znacznik czasu bierze
  * ze skorygowanego zegara rdzenia (czasRdzenia) — nie Date.now() — bo zegar urządzenia bywa przesunięty poza okno ±120 s.
  * Gdy mimo to rdzeń odrzuci podpis (401), a z nagłówka Date wynika nowa korekta, ponawia raz z poprawionym znacznikiem.
- * `sygnal` (opcjonalny) pozwala przerwać wysyłkę nagrania (anulowanie przez użytkownika).
+ * `signal` (opcjonalny) pozwala przerwać wysyłkę nagrania (anulowanie przez użytkownika).
  */
-export async function rozpoznajMowe(t: Tozsamosc, nagranie: Blob, mime: string, rdzen: string = RDZEN, sygnal?: AbortSignal): Promise<string> {
-  const bajty = new Uint8Array(await nagranie.arrayBuffer());
-  const cel = sciezkaRozpoznania(mime);
-  const skrot = await sha256Hex(bajty);
-  const wykonaj = async (): Promise<Response> => {
-    const czas = czasRdzenia();
-    const nonce = losowyNonce();
-    const podpis = await podpisz(t.klucze.prywatny, tekstZadania('POST', cel, skrot, czas, nonce, t.deviceId!));
-    const timeout = AbortSignal.timeout(WYSYLKA_NAGRANIA_MS);
-    const wyslano = Date.now();
-    const odp = await fetch(rdzen + cel, {
+export async function recognizeSpeech(t: Identity, recording: Blob, mime: string, core: string = CORE, signal?: AbortSignal): Promise<string> {
+  const bytes = new Uint8Array(await recording.arrayBuffer());
+  const target = recognitionPath(mime);
+  const hash = await sha256Hex(bytes);
+  const execute = async (): Promise<Response> => {
+    const time = coreTime();
+    const nonce = randomNonce();
+    const signature = await sign(t.keys.privateKey, requestText('POST', target, hash, time, nonce, t.deviceId!));
+    const timeout = AbortSignal.timeout(RECORDING_UPLOAD_MS);
+    const sent = Date.now();
+    const reply = await fetch(core + target, {
       method: 'POST',
       headers: {
-        'Content-Type': mime.split(';')[0]!, 'X-Too-Device': t.deviceId!, 'X-Too-Timestamp': String(czas), 'X-Too-Nonce': nonce, 'X-Too-Signature': podpis,
+        'Content-Type': mime.split(';')[0]!, 'X-Too-Device': t.deviceId!, 'X-Too-Timestamp': String(time), 'X-Too-Nonce': nonce, 'X-Too-Signature': signature,
       },
-      body: bajty,
-      signal: sygnal ? AbortSignal.any([timeout, sygnal]) : timeout,
+      body: bytes,
+      signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
     });
-    const odebrano = Date.now();
+    const received = Date.now();
     // Korekta zegara z nagłówka Date (także przy 401): kolejny podpis dostaje poprawiony znacznik czasu.
-    if (odebrano - wyslano < MAKS_RTT_KOREKTY_MS) {
-      try { ustawZNaglowkaDate(odp.headers?.get('date') ?? null, wyslano, odebrano); } catch { /* atrapy bez nagłówków */ }
+    if (received - sent < MAX_RTT_CORRECTION_MS) {
+      try { setFromHeaderDate(reply.headers?.get('date') ?? null, sent, received); } catch { /* atrapy bez nagłówków */ }
     }
-    return odp;
+    return reply;
   };
-  let odp: Response;
+  let reply: Response;
   try {
-    const przed = przesuniecieZegara();
-    odp = await wykonaj();
-    if (odp.status === 401 && przesuniecieZegara() !== przed) odp = await wykonaj();
+    const before = clockOffset();
+    reply = await execute();
+    if (reply.status === 401 && clockOffset() !== before) reply = await execute();
   } catch (e) {
-    if (sygnal?.aborted) throw e; // anulowano przez użytkownika — nie mylić z brakiem sieci
-    throw new BladRdzenia('E_OFFLINE', undefined, 0);
+    if (signal?.aborted) throw e; // anulowano przez użytkownika — nie mylić z brakiem sieci
+    throw new CoreError('E_OFFLINE', undefined, 0);
   }
-  if (!odp.ok) throw await bladZOdpowiedzi(odp);
-  return ((await odp.json()) as WynikRozpoznania).text?.trim() ?? '';
+  if (!reply.ok) throw await errorFromAnswer(reply);
+  return ((await reply.json()) as RecognitionResult).text?.trim() ?? '';
 }
 
-export interface ZdarzeniaGlosu {
-  stan: (s: StanGlosu) => void;
-  blad: (k: Komunikat) => void;
+export interface VoiceEvents {
+  state: (s: VoiceState) => void;
+  error: (k: Message) => void;
   /** Wysyła rozpoznany tekst jak zwykłą wiadomość. */
-  wyslij: (tekst: string) => Promise<boolean>;
+  send: (text: string) => Promise<boolean>;
   /** Panel boczny nie pokaże pytania o zgodę — karta z prośbą o zgodę. */
-  otworzKarteZgody: () => void;
+  openConsentTab: () => void;
 }
 
-async function stanZgodyMikrofonu(): Promise<PermissionState | 'nieznany'> {
+async function microphoneConsentState(): Promise<PermissionState | 'unknown'> {
   try {
     return (await navigator.permissions.query({ name: 'microphone' as PermissionName })).state;
   } catch {
-    return 'nieznany'; // Firefox nie zna „microphone” w Permissions API
+    return 'unknown'; // Firefox nie zna „microphone” w Permissions API
   }
 }
 
-export class SterownikGlosu {
-  stan: StanGlosu = 'bezczynny';
-  private nagrywarka: Nagrywarka | null = null;
-  private odtwarzacz: HTMLAudioElement | null = null;
-  private adresDzwieku: string | null = null;
-  private zegarOczekiwania: ReturnType<typeof setTimeout> | null = null;
-  private sterowanieRozpoznania: AbortController | null = null;
-  private konczenie = false;
+export class VoiceController {
+  state: VoiceState = 'idle';
+  private recorder: Recorder | null = null;
+  private player: HTMLAudioElement | null = null;
+  private audioAddress: string | null = null;
+  private waitClock: ReturnType<typeof setTimeout> | null = null;
+  private recognitionControl: AbortController | null = null;
+  private finishing = false;
 
-  private readonly klient: KlientRdzenia;
-  private readonly tozsamosc: Tozsamosc;
-  private readonly zdarzenia: ZdarzeniaGlosu;
+  private readonly client: CoreClient;
+  private readonly identity: Identity;
+  private readonly events: VoiceEvents;
 
   // Pola jawne (bez „parameter properties”): moduł działa też w testach `node --test` z samym usuwaniem typów.
-  constructor(klient: KlientRdzenia, tozsamosc: Tozsamosc, zdarzenia: ZdarzeniaGlosu) {
-    this.klient = klient;
-    this.tozsamosc = tozsamosc;
-    this.zdarzenia = zdarzenia;
+  constructor(client: CoreClient, identity: Identity, events: VoiceEvents) {
+    this.client = client;
+    this.identity = identity;
+    this.events = events;
   }
 
   /** Stan czytany po await (mógł się zmienić: anulowanie, przerwanie). */
-  private obecny(): StanGlosu {
-    return this.stan;
+  private current(): VoiceState {
+    return this.state;
   }
 
-  private ustaw(s: StanGlosu): void {
-    this.stan = s;
-    this.zdarzenia.stan(s);
+  private set(s: VoiceState): void {
+    this.state = s;
+    this.events.state(s);
   }
 
   /** Przycisk mikrofonu: start → koniec wypowiedzi → (w trakcie rozpoznania i oczekiwania) anulowanie → przerwanie odczytu. */
-  przelacz(): void {
-    switch (this.stan) {
-      case 'bezczynny': void this.start(); break;
-      case 'sluchanie': void this.zakonczWypowiedz(); break;
-      case 'odczyt': this.przerwijOdczyt(); break;
-      default: this.anuluj(); break;
+  toggle(): void {
+    switch (this.state) {
+      case 'idle': void this.start(); break;
+      case 'listening': void this.finishUtterance(); break;
+      case 'readout': this.interruptReadout(); break;
+      default: this.cancel(); break;
     }
   }
 
   async start(): Promise<void> {
-    if (this.stan === 'odczyt') this.przerwijOdczyt();
-    if (this.stan !== 'bezczynny') return;
-    const n = new Nagrywarka();
-    this.nagrywarka = n;
-    this.konczenie = false;
-    this.ustaw('sluchanie');
+    if (this.state === 'readout') this.interruptReadout();
+    if (this.state !== 'idle') return;
+    const n = new Recorder();
+    this.recorder = n;
+    this.finishing = false;
+    this.set('listening');
     try {
-      await n.start((powod) => { void this.zakonczWypowiedz(powod); });
+      await n.start((reason) => { void this.finishUtterance(reason); });
     } catch (e) {
-      n.anuluj(); // zwolnienie mikrofonu także wtedy, gdy start zawiódł po otwarciu strumienia
+      n.cancel(); // zwolnienie mikrofonu także wtedy, gdy start zawiódł po otwarciu strumienia
       // Anulowano w trakcie prośby o zgodę (lub zaczęła się nowsza wypowiedź): nie nadpisuj stanu ani nie zgłaszaj błędu.
-      if (this.nagrywarka !== n) return;
-      this.nagrywarka = null;
-      this.ustaw('bezczynny');
-      const nazwa = e instanceof DOMException ? e.name : e instanceof Error ? e.name : 'Error';
-      const { komunikat, otworzKarteZgody } = bladMikrofonu(nazwa, await stanZgodyMikrofonu());
-      this.zdarzenia.blad(komunikat);
-      if (otworzKarteZgody) this.zdarzenia.otworzKarteZgody();
+      if (this.recorder !== n) return;
+      this.recorder = null;
+      this.set('idle');
+      const name = e instanceof DOMException ? e.name : e instanceof Error ? e.name : 'Error';
+      const { message, openConsentTab } = microphoneError(name, await microphoneConsentState());
+      this.events.error(message);
+      if (openConsentTab) this.events.openConsentTab();
     }
   }
 
-  async zakonczWypowiedz(powod: 'koniec' | 'cisza' = 'koniec'): Promise<void> {
-    const n = this.nagrywarka;
-    if (!n || this.stan !== 'sluchanie' || this.konczenie) return;
-    this.konczenie = true;
-    if (powod === 'cisza') {
-      n.anuluj();
-      this.nagrywarka = null;
-      this.ustaw('bezczynny');
-      this.zdarzenia.blad(TEKST_CISZY);
+  async finishUtterance(reason: 'end' | 'silence' = 'end'): Promise<void> {
+    const n = this.recorder;
+    if (!n || this.state !== 'listening' || this.finishing) return;
+    this.finishing = true;
+    if (reason === 'silence') {
+      n.cancel();
+      this.recorder = null;
+      this.set('idle');
+      this.events.error(SILENCE_TEXT);
       return;
     }
-    this.ustaw('rozpoznawanie');
-    const nagranie = await n.zatrzymaj();
-    this.nagrywarka = null;
-    if (!nagranie) { this.ustaw('bezczynny'); this.zdarzenia.blad(TEKST_CISZY); return; }
-    const sterowanie = new AbortController();
-    this.sterowanieRozpoznania = sterowanie;
-    let tekst: string;
+    this.set('recognition');
+    const recording = await n.stop();
+    this.recorder = null;
+    if (!recording) { this.set('idle'); this.events.error(SILENCE_TEXT); return; }
+    const control = new AbortController();
+    this.recognitionControl = control;
+    let text: string;
     try {
-      tekst = await rozpoznajMowe(this.tozsamosc, nagranie, n.mime, RDZEN, sterowanie.signal);
+      text = await recognizeSpeech(this.identity, recording, n.mime, CORE, control.signal);
     } catch (e) {
-      if (this.obecny() !== 'rozpoznawanie' || sterowanie.signal.aborted) return; // anulowano
-      this.ustaw('bezczynny');
-      this.zdarzenia.blad(e instanceof BladRdzenia ? bladSerwera(e.kod, e.offline, false) : bladSerwera('', false, false));
+      if (this.current() !== 'recognition' || control.signal.aborted) return; // anulowano
+      this.set('idle');
+      this.events.error(e instanceof CoreError ? serverError(e.code, e.offline, false) : serverError('', false, false));
       return;
     }
-    if (this.obecny() !== 'rozpoznawanie') return;
-    if (!tekst) { this.ustaw('bezczynny'); this.zdarzenia.blad(TEKST_CISZY); return; }
-    this.ustaw('oczekiwanie');
-    const wyslano = await this.zdarzenia.wyslij(tekst);
-    if (!wyslano) { this.ustaw('bezczynny'); return; }
-    this.zegarOczekiwania = setTimeout(() => { if (this.stan === 'oczekiwanie') this.ustaw('bezczynny'); }, OCZEKIWANIE_NA_ODPOWIEDZ_MS);
+    if (this.current() !== 'recognition') return;
+    if (!text) { this.set('idle'); this.events.error(SILENCE_TEXT); return; }
+    this.set('waiting');
+    const sent = await this.events.send(text);
+    if (!sent) { this.set('idle'); return; }
+    this.waitClock = setTimeout(() => { if (this.state === 'waiting') this.set('idle'); }, ANSWER_WAIT_MS);
   }
 
   /** Koniec odpowiedzi asystenta w rozmowie — odczyt na głos, jeśli pytanie zadano głosem. */
-  async naOdpowiedz(tekst: string, zakonczona: boolean): Promise<void> {
-    if (this.stan !== 'oczekiwanie') return;
-    if (this.zegarOczekiwania) clearTimeout(this.zegarOczekiwania);
-    const doOdczytu = tekstDoOdczytu(tekst);
-    if (!zakonczona || !doOdczytu) { this.ustaw('bezczynny'); return; }
-    this.ustaw('odczyt');
+  async onAnswer(text: string, finished: boolean): Promise<void> {
+    if (this.state !== 'waiting') return;
+    if (this.waitClock) clearTimeout(this.waitClock);
+    const toRead = textToRead(text);
+    if (!finished || !toRead) { this.set('idle'); return; }
+    this.set('readout');
     try {
-      const w = await this.klient.zadanie<WynikSyntezy>('POST', '/api/glos/mow', { text: doOdczytu });
-      if (this.obecny() !== 'odczyt') return;
-      this.adresDzwieku = URL.createObjectURL(new Blob([zBase64(w.audio) as BlobPart], { type: w.mimeType || 'audio/ogg' }));
-      const a = new Audio(this.adresDzwieku);
-      this.odtwarzacz = a;
-      a.addEventListener('ended', () => this.koniecOdczytu(), { once: true });
-      a.addEventListener('error', () => { this.koniecOdczytu(); this.zdarzenia.blad(bladSerwera('', false, true)); }, { once: true });
+      const w = await this.client.task<SynthesisResult>('POST', '/api/voice/synthesize', { text: toRead });
+      if (this.current() !== 'readout') return;
+      this.audioAddress = URL.createObjectURL(new Blob([zBase64(w.audio) as BlobPart], { type: w.mimeType || 'audio/ogg' }));
+      const a = new Audio(this.audioAddress);
+      this.player = a;
+      a.addEventListener('ended', () => this.readoutEnd(), { once: true });
+      a.addEventListener('error', () => { this.readoutEnd(); this.events.error(serverError('', false, true)); }, { once: true });
       await a.play();
     } catch (e) {
-      if (this.obecny() !== 'odczyt') return;
-      this.koniecOdczytu();
-      this.zdarzenia.blad(e instanceof BladRdzenia ? bladSerwera(e.kod, e.offline, true) : bladSerwera('', false, true));
+      if (this.current() !== 'readout') return;
+      this.readoutEnd();
+      this.events.error(e instanceof CoreError ? serverError(e.code, e.offline, true) : serverError('', false, true));
     }
   }
 
-  przerwijOdczyt(): void {
-    this.odtwarzacz?.pause();
-    this.koniecOdczytu();
+  interruptReadout(): void {
+    this.player?.pause();
+    this.readoutEnd();
   }
 
-  private koniecOdczytu(): void {
-    this.odtwarzacz = null;
-    if (this.adresDzwieku) URL.revokeObjectURL(this.adresDzwieku);
-    this.adresDzwieku = null;
-    if (this.stan === 'odczyt') this.ustaw('bezczynny');
+  private readoutEnd(): void {
+    this.player = null;
+    if (this.audioAddress) URL.revokeObjectURL(this.audioAddress);
+    this.audioAddress = null;
+    if (this.state === 'readout') this.set('idle');
   }
 
-  anuluj(): void {
-    if (this.zegarOczekiwania) clearTimeout(this.zegarOczekiwania);
-    this.nagrywarka?.anuluj();
-    this.nagrywarka = null;
-    this.sterowanieRozpoznania?.abort(); // przerwij trwającą wysyłkę nagrania (voice.stt)
-    this.sterowanieRozpoznania = null;
-    this.przerwijOdczyt();
-    if (this.stan !== 'bezczynny') this.ustaw('bezczynny');
+  cancel(): void {
+    if (this.waitClock) clearTimeout(this.waitClock);
+    this.recorder?.cancel();
+    this.recorder = null;
+    this.recognitionControl?.abort(); // przerwij trwającą wysyłkę nagrania (voice.stt)
+    this.recognitionControl = null;
+    this.interruptReadout();
+    if (this.state !== 'idle') this.set('idle');
   }
 }
 

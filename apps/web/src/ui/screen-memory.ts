@@ -2,283 +2,283 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Pamięć (makieta too-04): wyszukiwanie po znaczeniu, trzy rodzaje, poprawianie i usuwanie z potwierdzeniem oraz „Cofnij” przez 30 s.
-// API rdzenia: GET /api/pamiec/szukaj, GET /api/pamiec/przeglad, POST /api/pamiec, PUT/DELETE /api/pamiec/{id}, POST /api/audyt/{id}/cofnij.
+// API rdzenia: GET /api/memory/search, GET /api/memory/review, POST /api/memory, PUT/DELETE /api/memory/{id}, POST /api/audit/{id}/undo.
 import type { MemoryItem, MemoryKind } from '@danaco-too/contract';
-import { forma, t, TEKST } from '../text/pl.ts';
-import { czasWzgledny, esc, ikona, plakietka, stanPusty, stanSzkieletu, type RodzajPlakietki } from './html.ts';
-import { komunikatZBledu, tytulZBledu } from './text-html.ts';
-import { dlugosc, sprawdz, ustawBlad, wymagane } from './validation.ts';
-import { licznikGeneracji } from './screen-messages.ts';
-import type { Aplikacja } from './types.ts';
+import { form, t, TEXT } from '../text/pl.ts';
+import { relativeTime, esc, icon, badge, emptyState, skeletonState, type BadgeKind } from './html.ts';
+import { errorMessageFrom, titleFromError } from './text-html.ts';
+import { length, check, setError, required } from './validation.ts';
+import { generationCounter } from './screen-messages.ts';
+import type { App } from './types.ts';
 
-type FiltrRodzaju = 'wszystko' | MemoryKind;
+type KindFilter = 'all' | MemoryKind;
 
-const T = TEKST.pamiec;
-export const RODZAJE: { kind: MemoryKind; nazwa: string; plakietka: RodzajPlakietki; opis: string }[] = [
-  { kind: 'short_term', nazwa: T.rodzaje.short_term.nazwa, plakietka: 'akcent', opis: T.rodzaje.short_term.opis },
-  { kind: 'long_term', nazwa: T.rodzaje.long_term.nazwa, plakietka: 'too', opis: T.rodzaje.long_term.opis },
-  { kind: 'process', nazwa: T.rodzaje.process.nazwa, plakietka: 'decyzja', opis: T.rodzaje.process.opis },
+const T = TEXT.memory;
+export const KINDS: { kind: MemoryKind; name: string; badge: BadgeKind; description: string }[] = [
+  { kind: 'short_term', name: T.kinds.short_term.name, badge: 'accent', description: T.kinds.short_term.description },
+  { kind: 'long_term', name: T.kinds.long_term.name, badge: 'too', description: T.kinds.long_term.description },
+  { kind: 'process', name: T.kinds.process.name, badge: 'decision', description: T.kinds.process.description },
 ];
 
 /** Źródło wpisu w języku użytkownika; nieznane źródło bez zmian. */
-export function nazwaZrodla(zrodlo: string): string {
-  return (T.zrodla as Record<string, string>)[zrodlo] ?? zrodlo;
+export function sourceName(source: string): string {
+  return (T.sources as Record<string, string>)[source] ?? source;
 }
-const LIMIT_COFNIECIA_S = 30;
+const LIMIT_UNDO_S = 30;
 
-export function nazwaRodzaju(kind: string): string {
-  return RODZAJE.find((r) => r.kind === kind)?.nazwa ?? kind;
-}
-
-export function filtrujWpisy(wpisy: MemoryItem[], filtr: FiltrRodzaju): MemoryItem[] {
-  return filtr === 'wszystko' ? wpisy : wpisy.filter((w) => w.kind === filtr);
+export function kindName(kind: string): string {
+  return KINDS.find((r) => r.kind === kind)?.name ?? kind;
 }
 
-export function tytulWpisu(tekst: string): string {
-  const pierwsza = tekst.split('\n')[0]!.trim();
-  return pierwsza.length > 80 ? `${pierwsza.slice(0, 77)}…` : pierwsza;
+export function filterEntries(entries: MemoryItem[], filter: KindFilter): MemoryItem[] {
+  return filter === 'all' ? entries : entries.filter((w) => w.kind === filter);
 }
 
-function kartaWpisu(w: MemoryItem, wybrany: boolean, trafienie: boolean): string {
-  const r = RODZAJE.find((x) => x.kind === w.kind);
-  return `<button type="button" class="app-wpis${trafienie ? ' app-wpis--trafienie' : ''}" data-wpis="${esc(w.id)}"${wybrany ? ' aria-current="true"' : ''}>
-    <span class="app-wpis__glowa"><span class="app-wpis__tytul">${esc(tytulWpisu(w.text))}</span>${plakietka(r?.plakietka ?? '', r?.nazwa ?? w.kind, true)}</span>
-    <span class="app-wpis__opis">${esc(nazwaZrodla(w.source))} · ${esc(czasWzgledny(w.createdAt))}${typeof w.distance === 'number' ? ` · ${esc(t(T.dopasowanie, { n: (Math.max(0, 1 - w.distance) * 100).toFixed(0) }))}` : ''}</span></button>`;
+export function entryTitle(text: string): string {
+  const first = text.split('\n')[0]!.trim();
+  return first.length > 80 ? `${first.slice(0, 77)}…` : first;
 }
 
-export function montujPamiec(aplikacja: Aplikacja, korzen: HTMLElement): () => void {
-  korzen.innerHTML = `
-    <div class="too-ekran-glowa"><h2>${esc(T.tytul)}</h2><div class="too-ekran-glowa__koniec">
-      <button class="too-btn too-btn--glowny too-btn--maly" type="button" data-akcja="dodaj">${ikona('plus', true)}${esc(T.dodaj)}</button></div></div>
-    <div class="app-tresc app-tresc--dwie" id="uklad" data-widok="lista">
-      <div class="app-kolumna-listy">
-        <div class="app-szukaj">${ikona('szukaj', true)}<input id="szukaj" type="search" aria-label="${esc(T.szukajAria)}" placeholder="${esc(T.szukajPodpowiedz)}" autocomplete="off"><span class="too-kbd" aria-hidden="true">${esc(T.skrot)}</span></div>
-        <div class="too-zakladki" role="group" aria-label="${esc(T.rodzajAria)}">
-          <button type="button" data-rodzaj="wszystko" aria-pressed="true">${esc(T.wszystkie)}</button>
-          ${RODZAJE.map((r) => `<button type="button" data-rodzaj="${r.kind}" aria-pressed="false">${esc(r.nazwa)}</button>`).join('')}</div>
-        <div id="lista" class="app-stos" aria-live="polite" aria-busy="true"></div>
+function entryCard(w: MemoryItem, selected: boolean, hit: boolean): string {
+  const r = KINDS.find((x) => x.kind === w.kind);
+  return `<button type="button" class="app-entry${hit ? ' app-entry--hit' : ''}" data-entry="${esc(w.id)}"${selected ? ' aria-current="true"' : ''}>
+    <span class="app-entry__head"><span class="app-entry__title">${esc(entryTitle(w.text))}</span>${badge(r?.badge ?? '', r?.name ?? w.kind, true)}</span>
+    <span class="app-entry__description">${esc(sourceName(w.source))} · ${esc(relativeTime(w.createdAt))}${typeof w.distance === 'number' ? ` · ${esc(t(T.match, { n: (Math.max(0, 1 - w.distance) * 100).toFixed(0) }))}` : ''}</span></button>`;
+}
+
+export function mountMemory(app: App, root: HTMLElement): () => void {
+  root.innerHTML = `
+    <div class="too-screen-head"><h2>${esc(T.title)}</h2><div class="too-screen-head__end">
+      <button class="too-btn too-btn--main too-btn--small" type="button" data-action="add">${icon('plus', true)}${esc(T.add)}</button></div></div>
+    <div class="app-content app-content--two" id="layout" data-view="list">
+      <div class="app-list-column">
+        <div class="app-search">${icon('search', true)}<input id="search" type="search" aria-label="${esc(T.searchAria)}" placeholder="${esc(T.searchHint)}" autocomplete="off"><span class="too-kbd" aria-hidden="true">${esc(T.shortcut)}</span></div>
+        <div class="too-tabs" role="group" aria-label="${esc(T.kindAria)}">
+          <button type="button" data-kind="all" aria-pressed="true">${esc(T.all)}</button>
+          ${KINDS.map((r) => `<button type="button" data-kind="${r.kind}" aria-pressed="false">${esc(r.name)}</button>`).join('')}</div>
+        <div id="list" class="app-stack" aria-live="polite" aria-busy="true"></div>
       </div>
-      <section class="app-szczegol" id="szczegol" aria-label="${esc(T.tresc)}"></section>
+      <section class="app-detail" id="detail" aria-label="${esc(T.content)}"></section>
     </div>
-    <div id="cofnij-miejsce"></div>`;
-  const uklad = korzen.querySelector<HTMLElement>('#uklad')!;
-  const poleSzukaj = korzen.querySelector<HTMLInputElement>('#szukaj')!;
-  const lista = korzen.querySelector<HTMLElement>('#lista')!;
-  const szczegol = korzen.querySelector<HTMLElement>('#szczegol')!;
-  const miejsceCofnij = korzen.querySelector<HTMLElement>('#cofnij-miejsce')!;
+    <div id="undo-place"></div>`;
+  const layout = root.querySelector<HTMLElement>('#layout')!;
+  const searchField = root.querySelector<HTMLInputElement>('#search')!;
+  const list = root.querySelector<HTMLElement>('#list')!;
+  const detail = root.querySelector<HTMLElement>('#detail')!;
+  const undoSlot = root.querySelector<HTMLElement>('#undo-place')!;
 
-  let aktywny = true;
-  let wpisy: MemoryItem[] = [];
-  let tryb: 'przeglad' | 'szukaj' = 'przeglad';
-  let zapytanie = '';
-  let filtr: FiltrRodzaju = 'wszystko';
-  let wybranyId: string | null = null;
-  let nowy = false;
-  let opoznienie: number | undefined;
-  let licznikCofniecia: number | undefined;
+  let active = true;
+  let entries: MemoryItem[] = [];
+  let mode: 'overview' | 'search' = 'overview';
+  let query = '';
+  let filter: KindFilter = 'all';
+  let selectedId: string | null = null;
+  let next = false;
+  let delay: number | undefined;
+  let undoCounter: number | undefined;
   // Wspólny licznik generacji dla przeglądu i wyszukiwania: starsza odpowiedź (np. przegląd po skasowaniu zapytania,
   // który wrócił po nowszym wyszukiwaniu) nie nadpisuje nowszego wyniku.
-  const generacja = licznikGeneracji();
+  const generation = generationCounter();
 
-  function wybrany(): MemoryItem | undefined {
-    return wpisy.find((w) => w.id === wybranyId);
+  function selected(): MemoryItem | undefined {
+    return entries.find((w) => w.id === selectedId);
   }
 
-  function rysujListe(): void {
-    const widoczne = filtrujWpisy(wpisy, filtr);
-    if (widoczne.length === 0) {
-      lista.innerHTML = tryb === 'szukaj'
-        ? stanPusty('szukaj', T.brakTrafien.tytul, T.brakTrafien.opis)
-        : stanPusty('pamiec', T.start.tytul, T.start.opis);
+  function renderList(): void {
+    const visible = filterEntries(entries, filter);
+    if (visible.length === 0) {
+      list.innerHTML = mode === 'search'
+        ? emptyState('search', T.noHits.title, T.noHits.description)
+        : emptyState('memory', T.start.title, T.start.description);
     } else {
-      lista.innerHTML = `<div class="app-meta">${esc(tryb === 'szukaj' ? `${widoczne.length} ${forma(widoczne.length, T.trafienia)}` : T.doPrzegladu)}</div>${widoczne.map((w) => kartaWpisu(w, w.id === wybranyId, tryb === 'szukaj')).join('')}`;
+      list.innerHTML = `<div class="app-meta">${esc(mode === 'search' ? `${visible.length} ${form(visible.length, T.hits)}` : T.toReview)}</div>${visible.map((w) => entryCard(w, w.id === selectedId, mode === 'search')).join('')}`;
     }
-    lista.setAttribute('aria-busy', 'false');
+    list.setAttribute('aria-busy', 'false');
   }
 
-  function rysujSzczegol(): void {
-    uklad.dataset['widok'] = wybranyId || nowy ? 'szczegol' : 'lista';
-    if (nowy) {
-      szczegol.innerHTML = `
-        <button class="too-btn too-btn--cichy too-btn--maly app-wstecz" type="button" data-akcja="wstecz">${ikona('strzalka', true)}${esc(TEKST.ogolne.wstecz)}</button>
-        <h3 class="app-szczegol__tytul">${esc(T.nowyWpis)}</h3>
-        <div class="too-pole"><label for="tresc-nowy">${esc(T.tresc)}</label><textarea id="tresc-nowy" rows="5" maxlength="2000" placeholder="${esc(T.trescPodpowiedz)}"></textarea></div>
-        <div><div class="too-nadtytul" style="margin-bottom:8px">${esc(T.rodzaj)}</div>${segmentRodzaju('short_term')}</div>
-        <div class="app-przyciski"><button class="too-btn too-btn--glowny" type="button" data-akcja="zapisz-nowy">${esc(T.zapiszWpis)}</button><button class="too-btn too-btn--wtorny" type="button" data-akcja="wstecz">${esc(TEKST.ogolne.anuluj)}</button></div>`;
+  function renderDetail(): void {
+    layout.dataset['view'] = selectedId || next ? 'detail' : 'list';
+    if (next) {
+      detail.innerHTML = `
+        <button class="too-btn too-btn--quiet too-btn--small app-back" type="button" data-action="back">${icon('arrow', true)}${esc(TEXT.general.back)}</button>
+        <h3 class="app-detail__title">${esc(T.newEntry)}</h3>
+        <div class="too-field"><label for="content-new">${esc(T.content)}</label><textarea id="content-new" rows="5" maxlength="2000" placeholder="${esc(T.contentHint)}"></textarea></div>
+        <div><div class="too-eyebrow" style="margin-bottom:8px">${esc(T.kind)}</div>${kindSegment('short_term')}</div>
+        <div class="app-buttons"><button class="too-btn too-btn--main" type="button" data-action="save-new">${esc(T.saveEntry)}</button><button class="too-btn too-btn--secondary" type="button" data-action="back">${esc(TEXT.general.cancel)}</button></div>`;
       return;
     }
-    const w = wybrany();
+    const w = selected();
     if (!w) {
-      szczegol.innerHTML = stanPusty('pamiec', T.wybierz.tytul, T.wybierz.opis);
+      detail.innerHTML = emptyState('memory', T.choose.title, T.choose.description);
       return;
     }
-    const r = RODZAJE.find((x) => x.kind === w.kind);
-    szczegol.innerHTML = `
-      <button class="too-btn too-btn--cichy too-btn--maly app-wstecz" type="button" data-akcja="wstecz">${ikona('strzalka', true)}${esc(TEKST.ogolne.wstecz)}</button>
-      <div class="app-rzad">${plakietka(r?.plakietka ?? '', r?.nazwa ?? w.kind, true)}<span class="app-meta">${esc(r?.opis ?? '')}</span></div>
-      <div class="too-pole"><label for="tresc">${esc(T.tresc)}</label><textarea id="tresc" rows="5" maxlength="2000">${esc(w.text)}</textarea></div>
-      <div class="app-pola"><div class="app-pole"><span>${esc(T.poleZrodlo)}</span><b>${esc(nazwaZrodla(w.source))}</b></div><div class="app-pole"><span>${esc(T.poleZapisano)}</span><b>${esc(czasWzgledny(w.createdAt))}</b></div>
-        <div class="app-pole"><span>${esc(T.polePewnosc)}</span><b class="too-num">${Math.round(w.confidence * 100)} %</b></div><div class="app-pole"><span>${esc(T.poleIdentyfikator)}</span><b class="too-mono app-ucinaj">${esc(w.id.slice(0, 8))}</b></div></div>
-      <div><div class="too-nadtytul" style="margin-bottom:8px">${esc(T.rodzaj)}</div>${segmentRodzaju(w.kind)}</div>
-      <div class="app-przyciski"><button class="too-btn too-btn--glowny" type="button" data-akcja="zapisz" style="flex:1">${esc(T.zapiszZmiany)}</button>
-        <button class="too-btn too-btn--usun" type="button" data-akcja="usun">${ikona('kosz', true)}${esc(TEKST.ogolne.usun)}</button></div>
-      <div id="dialog-miejsce"></div>`;
+    const r = KINDS.find((x) => x.kind === w.kind);
+    detail.innerHTML = `
+      <button class="too-btn too-btn--quiet too-btn--small app-back" type="button" data-action="back">${icon('arrow', true)}${esc(TEXT.general.back)}</button>
+      <div class="app-row">${badge(r?.badge ?? '', r?.name ?? w.kind, true)}<span class="app-meta">${esc(r?.description ?? '')}</span></div>
+      <div class="too-field"><label for="content">${esc(T.content)}</label><textarea id="content" rows="5" maxlength="2000">${esc(w.text)}</textarea></div>
+      <div class="app-fields"><div class="app-field"><span>${esc(T.fieldSource)}</span><b>${esc(sourceName(w.source))}</b></div><div class="app-field"><span>${esc(T.fieldSaved)}</span><b>${esc(relativeTime(w.createdAt))}</b></div>
+        <div class="app-field"><span>${esc(T.fieldConfidence)}</span><b class="too-num">${Math.round(w.confidence * 100)} %</b></div><div class="app-field"><span>${esc(T.fieldIdentifier)}</span><b class="too-mono app-truncate">${esc(w.id.slice(0, 8))}</b></div></div>
+      <div><div class="too-eyebrow" style="margin-bottom:8px">${esc(T.kind)}</div>${kindSegment(w.kind)}</div>
+      <div class="app-buttons"><button class="too-btn too-btn--main" type="button" data-action="save" style="flex:1">${esc(T.saveChanges)}</button>
+        <button class="too-btn too-btn--remove" type="button" data-action="remove">${icon('trash', true)}${esc(TEXT.general.remove)}</button></div>
+      <div id="dialog-place"></div>`;
   }
 
-  function segmentRodzaju(biezacy: MemoryKind): string {
-    return `<div class="too-segment" role="group" aria-label="${esc(T.rodzajAria)}" id="segment-rodzaju" style="display:flex">${RODZAJE.map((r) =>
-      `<button type="button" data-rodzaj-wpisu="${r.kind}" aria-pressed="${r.kind === biezacy}" style="flex:1">${esc(r.nazwa)}</button>`).join('')}</div>`;
+  function kindSegment(current: MemoryKind): string {
+    return `<div class="too-segment" role="group" aria-label="${esc(T.kindAria)}" id="segment-kind" style="display:flex">${KINDS.map((r) =>
+      `<button type="button" data-entry-kind="${r.kind}" aria-pressed="${r.kind === current}" style="flex:1">${esc(r.name)}</button>`).join('')}</div>`;
   }
 
-  function pokazBlad(blad: unknown, domyslny: string): void {
-    aplikacja.toast(tytulZBledu(blad, domyslny), 'blad');
+  function showError(error: unknown, fallback: string): void {
+    app.toast(titleFromError(error, fallback), 'error');
   }
 
-  async function wczytajPrzeglad(): Promise<void> {
-    const g = generacja.nastepna();
-    lista.setAttribute('aria-busy', 'true');
-    lista.innerHTML = stanSzkieletu();
+  async function loadBrowse(): Promise<void> {
+    const g = generation.next();
+    list.setAttribute('aria-busy', 'true');
+    list.innerHTML = skeletonState();
     try {
-      const wynik = await aplikacja.klient.pamiecPrzeglad();
-      if (!aktywny || !generacja.aktualna(g)) return;
-      tryb = 'przeglad';
-      const lokalne = wpisy.filter((w) => !wynik.items.some((x) => x.id === w.id));
-      wpisy = [...lokalne, ...wynik.items];
-      rysujListe();
-    } catch (blad) {
-      if (!aktywny || !generacja.aktualna(g)) return;
-      lista.innerHTML = komunikatZBledu(blad, T.bladWczytania, 'ponow');
-      lista.setAttribute('aria-busy', 'false');
+      const result = await app.client.memoryOverview();
+      if (!active || !generation.current(g)) return;
+      mode = 'overview';
+      const local = entries.filter((w) => !result.items.some((x) => x.id === w.id));
+      entries = [...local, ...result.items];
+      renderList();
+    } catch (error) {
+      if (!active || !generation.current(g)) return;
+      list.innerHTML = errorMessageFrom(error, T.loadError, 'retry');
+      list.setAttribute('aria-busy', 'false');
     }
   }
 
-  async function szukaj(): Promise<void> {
-    const q = zapytanie.trim();
-    if (!q) { wpisy = []; tryb = 'przeglad'; await wczytajPrzeglad(); return; }
-    const g = generacja.nastepna();
-    lista.setAttribute('aria-busy', 'true');
-    lista.innerHTML = stanSzkieletu();
+  async function search(): Promise<void> {
+    const q = query.trim();
+    if (!q) { entries = []; mode = 'overview'; await loadBrowse(); return; }
+    const g = generation.next();
+    list.setAttribute('aria-busy', 'true');
+    list.innerHTML = skeletonState();
     try {
-      const wynik = await aplikacja.klient.pamiecSzukaj(q);
-      if (!aktywny || !generacja.aktualna(g)) return;
-      tryb = 'szukaj';
-      wpisy = wynik.items;
-      if (wybranyId && !wpisy.some((w) => w.id === wybranyId)) wybranyId = null;
-      rysujListe();
-      rysujSzczegol();
-    } catch (blad) {
-      if (!aktywny || !generacja.aktualna(g)) return;
-      lista.innerHTML = komunikatZBledu(blad, T.bladSzukania, 'ponow');
-      lista.setAttribute('aria-busy', 'false');
+      const result = await app.client.memorySearch(q);
+      if (!active || !generation.current(g)) return;
+      mode = 'search';
+      entries = result.items;
+      if (selectedId && !entries.some((w) => w.id === selectedId)) selectedId = null;
+      renderList();
+      renderDetail();
+    } catch (error) {
+      if (!active || !generation.current(g)) return;
+      list.innerHTML = errorMessageFrom(error, T.searchError, 'retry');
+      list.setAttribute('aria-busy', 'false');
     }
   }
 
-  function pokazCofniecie(id: string, undoAuditId: number): void {
-    let pozostalo = LIMIT_COFNIECIA_S;
-    window.clearInterval(licznikCofniecia);
-    const rysujToast = (): void => {
-      miejsceCofnij.innerHTML = `<div class="app-toast-cofnij too-toast too-szklo" role="status">${ikona('kosz')}<span style="flex:1;font-size:13.5px">${esc(T.usunieto)}</span><button class="too-btn too-btn--cichy too-btn--maly" type="button" data-cofnij-usuniecie="${undoAuditId}" data-id-wpisu="${esc(id)}">${esc(t(T.cofnijLicznik, { n: pozostalo }))}</button></div>`;
+  function showUndo(id: string, undoAuditId: number): void {
+    let remaining = LIMIT_UNDO_S;
+    window.clearInterval(undoCounter);
+    const renderToast = (): void => {
+      undoSlot.innerHTML = `<div class="app-toast-undo too-toast too-glass" role="status">${icon('trash')}<span style="flex:1;font-size:13.5px">${esc(T.removed)}</span><button class="too-btn too-btn--quiet too-btn--small" type="button" data-undo-removal="${undoAuditId}" data-entry-id="${esc(id)}">${esc(t(T.undoCounter, { n: remaining }))}</button></div>`;
     };
-    rysujToast();
-    licznikCofniecia = window.setInterval(() => {
-      pozostalo -= 1;
-      if (pozostalo <= 0) { window.clearInterval(licznikCofniecia); miejsceCofnij.innerHTML = ''; return; }
-      rysujToast();
+    renderToast();
+    undoCounter = window.setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) { window.clearInterval(undoCounter); undoSlot.innerHTML = ''; return; }
+      renderToast();
     }, 1000);
   }
 
-  korzen.addEventListener('click', (z) => {
-    const cel = z.target as HTMLElement;
-    const rodzaj = cel.closest<HTMLElement>('[data-rodzaj]');
-    if (rodzaj) {
-      filtr = rodzaj.dataset['rodzaj'] as FiltrRodzaju;
-      for (const b of korzen.querySelectorAll<HTMLElement>('[data-rodzaj]')) b.setAttribute('aria-pressed', String(b === rodzaj));
-      rysujListe();
+  root.addEventListener('click', (z) => {
+    const target = z.target as HTMLElement;
+    const kind = target.closest<HTMLElement>('[data-kind]');
+    if (kind) {
+      filter = kind.dataset['kind'] as KindFilter;
+      for (const b of root.querySelectorAll<HTMLElement>('[data-kind]')) b.setAttribute('aria-pressed', String(b === kind));
+      renderList();
       return;
     }
-    const wpis = cel.closest<HTMLElement>('[data-wpis]');
-    if (wpis) { wybranyId = wpis.dataset['wpis']!; nowy = false; rysujListe(); rysujSzczegol(); return; }
-    const rodzajWpisu = cel.closest<HTMLElement>('[data-rodzaj-wpisu]');
-    if (rodzajWpisu) {
-      for (const b of korzen.querySelectorAll<HTMLElement>('[data-rodzaj-wpisu]')) b.setAttribute('aria-pressed', String(b === rodzajWpisu));
+    const entry = target.closest<HTMLElement>('[data-entry]');
+    if (entry) { selectedId = entry.dataset['entry']!; next = false; renderList(); renderDetail(); return; }
+    const entryKind = target.closest<HTMLElement>('[data-entry-kind]');
+    if (entryKind) {
+      for (const b of root.querySelectorAll<HTMLElement>('[data-entry-kind]')) b.setAttribute('aria-pressed', String(b === entryKind));
       return;
     }
-    const cofnijUsuniecie = cel.closest<HTMLElement>('[data-cofnij-usuniecie]');
-    if (cofnijUsuniecie) {
-      const idAudytu = Number(cofnijUsuniecie.dataset['cofnijUsuniecie']);
-      window.clearInterval(licznikCofniecia);
-      miejsceCofnij.innerHTML = '';
-      void aplikacja.klient.cofnij(idAudytu).then(() => { aplikacja.toast(T.przywrocono); return szukajLubPrzeglad(); })
-        .catch((e) => pokazBlad(e, T.bladCofniecia));
+    const undoRemoval = target.closest<HTMLElement>('[data-undo-removal]');
+    if (undoRemoval) {
+      const auditId = Number(undoRemoval.dataset['undoRemoval']);
+      window.clearInterval(undoCounter);
+      undoSlot.innerHTML = '';
+      void app.client.undo(auditId).then(() => { app.toast(T.restored); return searchOrBrowse(); })
+        .catch((e) => showError(e, T.undoError));
       return;
     }
-    const akcja = cel.closest<HTMLElement>('[data-akcja]')?.dataset['akcja'];
-    if (!akcja) return;
-    const tresc = (): string => korzen.querySelector<HTMLTextAreaElement>('#tresc, #tresc-nowy')?.value.trim() ?? '';
+    const action = target.closest<HTMLElement>('[data-action]')?.dataset['action'];
+    if (!action) return;
+    const content = (): string => root.querySelector<HTMLTextAreaElement>('#content, #content-new')?.value.trim() ?? '';
     /** Walidacja treści wpisu w polu (komunikat pod polem, ognisko na polu); `true`, gdy treść jest poprawna. */
-    const trescPoprawna = (): boolean => {
-      const pole = korzen.querySelector<HTMLTextAreaElement>('#tresc, #tresc-nowy');
-      if (!pole) return false;
-      const komunikat = sprawdz(pole.value, [wymagane, dlugosc(2, 2000)]);
-      ustawBlad(pole, komunikat, { sygnal: true });
-      if (komunikat) pole.focus();
-      return komunikat === null;
+    const contentValid = (): boolean => {
+      const field = root.querySelector<HTMLTextAreaElement>('#content, #content-new');
+      if (!field) return false;
+      const message = check(field.value, [required, length(2, 2000)]);
+      setError(field, message, { signal: true });
+      if (message) field.focus();
+      return message === null;
     };
-    const kindZFormularza = (): MemoryKind => (korzen.querySelector<HTMLElement>('[data-rodzaj-wpisu][aria-pressed=true]')?.dataset['rodzajWpisu'] ?? 'short_term') as MemoryKind;
-    switch (akcja) {
-      case 'dodaj': nowy = true; wybranyId = null; rysujListe(); rysujSzczegol(); korzen.querySelector<HTMLElement>('#tresc-nowy')?.focus(); break;
-      case 'wstecz': nowy = false; wybranyId = null; rysujListe(); rysujSzczegol(); break;
-      case 'ponow': void szukajLubPrzeglad(); break;
-      case 'zapisz-nowy': {
-        const tekst = tresc();
-        if (!trescPoprawna()) break;
-        void aplikacja.klient.pamiecZapisz({ kind: kindZFormularza(), text: tekst, source: 'user' }).then((w) => {
-          wpisy = [w, ...wpisy]; wybranyId = w.id; nowy = false; aplikacja.toast(T.zapisano); rysujListe(); rysujSzczegol();
-        }).catch((e) => pokazBlad(e, T.bladZapisu));
+    const kindFromForm = (): MemoryKind => (root.querySelector<HTMLElement>('[data-entry-kind][aria-pressed=true]')?.dataset['entryKind'] ?? 'short_term') as MemoryKind;
+    switch (action) {
+      case 'add': next = true; selectedId = null; renderList(); renderDetail(); root.querySelector<HTMLElement>('#content-new')?.focus(); break;
+      case 'back': next = false; selectedId = null; renderList(); renderDetail(); break;
+      case 'retry': void searchOrBrowse(); break;
+      case 'save-new': {
+        const text = content();
+        if (!contentValid()) break;
+        void app.client.memorySave({ kind: kindFromForm(), text: text, source: 'user' }).then((w) => {
+          entries = [w, ...entries]; selectedId = w.id; next = false; app.toast(T.wasSaved); renderList(); renderDetail();
+        }).catch((e) => showError(e, T.saveError));
         break;
       }
-      case 'zapisz': {
-        const w = wybrany();
-        const tekst = tresc();
-        if (!w || !trescPoprawna()) break;
-        void aplikacja.klient.pamiecZmien(w.id, { text: tekst, kind: kindZFormularza() }).then((n) => {
-          wpisy = wpisy.map((x) => (x.id === n.id ? { ...x, ...n } : x)); aplikacja.toast(T.zmianyZapisane); rysujListe(); rysujSzczegol();
-        }).catch((e) => pokazBlad(e, T.bladZmian));
+      case 'save': {
+        const w = selected();
+        const text = content();
+        if (!w || !contentValid()) break;
+        void app.client.memoryChange(w.id, { text: text, kind: kindFromForm() }).then((n) => {
+          entries = entries.map((x) => (x.id === n.id ? { ...x, ...n } : x)); app.toast(T.changesSaved); renderList(); renderDetail();
+        }).catch((e) => showError(e, T.changesError));
         break;
       }
-      case 'usun': {
-        const miejsce = korzen.querySelector<HTMLElement>('#dialog-miejsce');
-        if (miejsce) miejsce.innerHTML = `<div class="app-dialog too-szklo" role="alertdialog" aria-labelledby="dialog-tytul"><h3 id="dialog-tytul">${esc(T.usunTytul)}</h3><p>${esc(t(T.usunOpis, { n: LIMIT_COFNIECIA_S }))}</p><div class="app-przyciski"><button class="too-btn app-usun-tak" type="button" data-akcja="usun-tak" style="flex:1">${esc(TEKST.ogolne.usun)}</button><button class="too-btn too-btn--wtorny" type="button" data-akcja="usun-nie" style="flex:1">${esc(TEKST.ogolne.anuluj)}</button></div></div>`;
+      case 'remove': {
+        const slot = root.querySelector<HTMLElement>('#dialog-place');
+        if (slot) slot.innerHTML = `<div class="app-dialog too-glass" role="alertdialog" aria-labelledby="dialog-title"><h3 id="dialog-title">${esc(T.removeTitle)}</h3><p>${esc(t(T.removeDescription, { n: LIMIT_UNDO_S }))}</p><div class="app-buttons"><button class="too-btn app-remove-yes" type="button" data-action="remove-yes" style="flex:1">${esc(TEXT.general.remove)}</button><button class="too-btn too-btn--secondary" type="button" data-action="remove-no" style="flex:1">${esc(TEXT.general.cancel)}</button></div></div>`;
         break;
       }
-      case 'usun-nie': { const m = korzen.querySelector<HTMLElement>('#dialog-miejsce'); if (m) m.innerHTML = ''; break; }
-      case 'usun-tak': {
-        const w = wybrany();
+      case 'remove-no': { const m = root.querySelector<HTMLElement>('#dialog-place'); if (m) m.innerHTML = ''; break; }
+      case 'remove-yes': {
+        const w = selected();
         if (!w) break;
-        void aplikacja.klient.pamiecUsun(w.id).then((wynik) => {
-          wpisy = wpisy.filter((x) => x.id !== w.id); wybranyId = null; rysujListe(); rysujSzczegol();
-          if (typeof wynik.undoAuditId === 'number') pokazCofniecie(w.id, wynik.undoAuditId);
-        }).catch((e) => pokazBlad(e, T.bladUsuniecia));
+        void app.client.memoryRemove(w.id).then((result) => {
+          entries = entries.filter((x) => x.id !== w.id); selectedId = null; renderList(); renderDetail();
+          if (typeof result.undoAuditId === 'number') showUndo(w.id, result.undoAuditId);
+        }).catch((e) => showError(e, T.deletionError));
         break;
       }
       default: break;
     }
   });
 
-  async function szukajLubPrzeglad(): Promise<void> {
-    if (zapytanie.trim()) await szukaj(); else await wczytajPrzeglad();
+  async function searchOrBrowse(): Promise<void> {
+    if (query.trim()) await search(); else await loadBrowse();
   }
 
-  poleSzukaj.addEventListener('input', () => {
-    zapytanie = poleSzukaj.value;
-    window.clearTimeout(opoznienie);
-    opoznienie = window.setTimeout(() => void szukaj(), 350);
+  searchField.addEventListener('input', () => {
+    query = searchField.value;
+    window.clearTimeout(delay);
+    delay = window.setTimeout(() => void search(), 350);
   });
-  poleSzukaj.addEventListener('keydown', (z) => { if (z.key === 'Enter') { window.clearTimeout(opoznienie); void szukaj(); } });
-  const skrot = (z: KeyboardEvent): void => { if ((z.ctrlKey || z.metaKey) && z.key.toLowerCase() === 'k') { z.preventDefault(); poleSzukaj.focus(); } };
-  document.addEventListener('keydown', skrot);
+  searchField.addEventListener('keydown', (z) => { if (z.key === 'Enter') { window.clearTimeout(delay); void search(); } });
+  const shortcutHandler = (z: KeyboardEvent): void => { if ((z.ctrlKey || z.metaKey) && z.key.toLowerCase() === 'k') { z.preventDefault(); searchField.focus(); } };
+  document.addEventListener('keydown', shortcutHandler);
 
-  rysujSzczegol();
-  void wczytajPrzeglad();
-  return () => { aktywny = false; window.clearTimeout(opoznienie); window.clearInterval(licznikCofniecia); document.removeEventListener('keydown', skrot); };
+  renderDetail();
+  void loadBrowse();
+  return () => { active = false; window.clearTimeout(delay); window.clearInterval(undoCounter); document.removeEventListener('keydown', shortcutHandler); };
 }

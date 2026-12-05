@@ -7,7 +7,7 @@ title: "fix: "
 labels: ["bug"]
 body:
   - type: dropdown
-    id: skladnik
+    id: component
     attributes:
       label: Składnik
       options:
@@ -22,19 +22,19 @@ body:
     validations:
       required: true
   - type: textarea
-    id: opis
+    id: description
     attributes:
       label: Opis błędu
       description: Zachowanie obserwowane i zachowanie oczekiwane.
     validations:
       required: true
   - type: textarea
-    id: kroki
+    id: steps
     attributes:
       label: Kroki odtworzenia
     validations:
       required: true
   - type: input
-    id: wersja
+    id: version
     attributes:
       label: Wersja lub commit

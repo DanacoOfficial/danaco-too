@@ -51,7 +51,7 @@ import pl.danaco.too.core.TooSession
 import pl.danaco.too.ui.theme.LocalTooColors
 
 /**
- * Logowanie (parowanie) — jak `ekran-parowanie.ts`: klucz Ed25519 urządzenia + kod jednorazowy, który wystawia
+ * Logowanie (parowanie) — jak `screen-pairing.ts`: klucz Ed25519 urządzenia + kod jednorazowy, który wystawia
  * Danaco Official (`python -m danaco_too.admin pair` albo zaufane urządzenie).
  */
 @Composable
@@ -62,23 +62,23 @@ fun PairingScreen(session: TooSession, notice: String?) {
     var name by rememberSaveable { mutableStateOf("Telefon ${Build.MODEL}".take(60)) }
     var busy by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
-    // Walidacja pól (Validation.kt, teksty z contracts/text-pl.json): błędy pod polami po próbie wysłania,
+    // Walidacja pól (Validation.kt, teksty z contracts/schemas/text-pl.json): błędy pod polami po próbie wysłania,
     // potem na bieżąco — komunikat znika zaraz po poprawieniu wartości.
-    var sprawdzono by rememberSaveable { mutableStateOf(false) }
-    val bledy = if (sprawdzono) Walidacja.formularzParowania(code, name, url) else LinkedHashMap()
-    val ognisko = remember { mapOf("kod" to FocusRequester(), "nazwa" to FocusRequester(), "adres" to FocusRequester()) }
+    var checked by rememberSaveable { mutableStateOf(false) }
+    val errors = if (checked) Validation.pairingForm(code, name, url) else LinkedHashMap()
+    val focus = remember { mapOf("code" to FocusRequester(), "name" to FocusRequester(), "address" to FocusRequester()) }
     val scope = rememberCoroutineScope()
 
     fun submit() {
         if (busy) return
-        sprawdzono = true
-        val bledyTeraz = Walidacja.formularzParowania(code, name, url)
-        if (bledyTeraz.isNotEmpty()) {
+        checked = true
+        val errorsNow = Validation.pairingForm(code, name, url)
+        if (errorsNow.isNotEmpty()) {
             error = null
-            runCatching { ognisko.getValue(bledyTeraz.keys.first()).requestFocus() }
+            runCatching { focus.getValue(errorsNow.keys.first()).requestFocus() }
             return
         }
-        val clean = Walidacja.czystyKod(code)
+        val clean = Validation.cleanCode(code)
         busy = true
         error = null
         scope.launch {
@@ -97,7 +97,7 @@ fun PairingScreen(session: TooSession, notice: String?) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(c.tlo)
+            .background(c.background)
             .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
@@ -105,11 +105,11 @@ fun PairingScreen(session: TooSession, notice: String?) {
     ) {
         Spacer(Modifier.height(24.dp))
         Icon(painterResource(R.drawable.ic_launcher_foreground), null, tint = c.too, modifier = Modifier.size(72.dp).align(Alignment.CenterHorizontally))
-        Text("Danaco Too", style = MaterialTheme.typography.headlineLarge, color = c.tekst, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Text("Danaco Too", style = MaterialTheme.typography.headlineLarge, color = c.text, modifier = Modifier.align(Alignment.CenterHorizontally))
         Text(
             "Zaloguj telefon do rdzenia kodem jednorazowym. Kod (10 znaków, ważny 10 minut) wystawia Danaco Official " +
                 "na serwerze albo z zaufanego urządzenia.",
-            color = c.tekst2,
+            color = c.text2,
             style = MaterialTheme.typography.bodyLarge,
         )
         if (notice != null) ErrorBox("Wymagane ponowne parowanie", notice)
@@ -118,50 +118,50 @@ fun PairingScreen(session: TooSession, notice: String?) {
             onValueChange = { code = it.uppercase().take(14) },
             label = { Text("Kod parowania") },
             singleLine = true,
-            isError = "kod" in bledy,
-            supportingText = { PodpisPola(bledy["kod"], "Kod ma 10 znaków, jest jednorazowy i ważny 10 minut.") },
+            isError = "code" in errors,
+            supportingText = { FieldCaption(errors["code"], "Kod ma 10 znaków, jest jednorazowy i ważny 10 minut.") },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
-            modifier = Modifier.fillMaxWidth().focusRequester(ognisko.getValue("kod")).bladPola(bledy["kod"]).testTag("pole_kodu"),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus.getValue("code")).fieldError(errors["code"]).testTag("field_code"),
         )
         OutlinedTextField(
             value = name,
             onValueChange = { name = it.take(80) },
             label = { Text("Nazwa urządzenia") },
             singleLine = true,
-            isError = "nazwa" in bledy,
-            supportingText = { PodpisPola(bledy["nazwa"], "Pod tą nazwą telefon pojawi się na liście urządzeń.") },
-            modifier = Modifier.fillMaxWidth().focusRequester(ognisko.getValue("nazwa")).bladPola(bledy["nazwa"]).testTag("pole_nazwy"),
+            isError = "name" in errors,
+            supportingText = { FieldCaption(errors["name"], "Pod tą nazwą telefon pojawi się na liście urządzeń.") },
+            modifier = Modifier.fillMaxWidth().focusRequester(focus.getValue("name")).fieldError(errors["name"]).testTag("field_name"),
         )
         OutlinedTextField(
             value = url,
             onValueChange = { url = it.trim() },
             label = { Text("Adres serwera") },
             singleLine = true,
-            isError = "adres" in bledy,
-            supportingText = bledy["adres"]?.let { { PodpisPola(it, "") } },
+            isError = "address" in errors,
+            supportingText = errors["address"]?.let { { FieldCaption(it, "") } },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            modifier = Modifier.fillMaxWidth().focusRequester(ognisko.getValue("adres")).bladPola(bledy["adres"]).testTag("pole_adresu"),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus.getValue("address")).fieldError(errors["address"]).testTag("field_address"),
         )
-        KomunikatZRuchem(bledy.isNotEmpty()) {
+        MessageWithMotion(errors.isNotEmpty()) {
             Text(
-                if (bledy.size == 1) Walidacja.Teksty.PODSUMOWANIE_JEDNO else Walidacja.Teksty.PODSUMOWANIE,
+                if (errors.size == 1) Validation.Texts.SUMMARY_SINGLE else Validation.Texts.SUMMARY,
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.testTag("podsumowanie_walidacji"),
+                modifier = Modifier.testTag("summary_validation"),
             )
         }
-        KomunikatZRuchem(error != null) { ErrorBox("Nie zalogowano", error ?: "") }
+        MessageWithMotion(error != null) { ErrorBox("Nie zalogowano", error ?: "") }
         Button(
             onClick = { submit() },
             enabled = !busy,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("przycisk_parowania"),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("button_pairing"),
         ) {
             if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Sparuj i zaloguj")
         }
         Text(
             "Klucz urządzenia (Ed25519) powstaje na telefonie i nie opuszcza go; rdzeń zna tylko klucz publiczny. " +
                 "Każde żądanie jest podpisane.",
-            color = c.tekst3,
+            color = c.text3,
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -169,10 +169,10 @@ fun PairingScreen(session: TooSession, notice: String?) {
 
 /** Podpis pod polem: komunikat błędu (z ruchem) albo podpowiedź, gdy pole jest poprawne. */
 @Composable
-private fun PodpisPola(blad: String?, podpowiedz: String) {
-    KomunikatZRuchem(blad != null) { Text(blad ?: "") }
-    if (blad == null && podpowiedz.isNotEmpty()) Text(podpowiedz)
+private fun FieldCaption(error: String?, hint: String) {
+    MessageWithMotion(error != null) { Text(error ?: "") }
+    if (error == null && hint.isNotEmpty()) Text(hint)
 }
 
 /** Czytnik ekranu ogłasza błąd pola (semantyka `error`). */
-private fun Modifier.bladPola(blad: String?): Modifier = if (blad == null) this else semantics { error(blad) }
+private fun Modifier.fieldError(error: String?): Modifier = if (error == null) this else semantics { error(error) }

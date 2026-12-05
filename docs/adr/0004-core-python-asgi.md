@@ -15,5 +15,5 @@ Python, ASGI: Starlette + uvicorn (WebSocket i SSE), `psycopg` 3 (pula asynchron
 
 ## Skutki
 
-- Nie ma drugiej implementacji agentów; dodanie konta `danaco-too` do `agenci.json` jest warunkiem integracji.
+- Nie ma drugiej implementacji agentów; dodanie konta `danaco-too` do `agents.json` jest warunkiem integracji.
 - Ryzyko: zależności natywne (gRPC Google) i wersja interpretera serwera.

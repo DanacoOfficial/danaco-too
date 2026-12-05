@@ -5,108 +5,108 @@
 // Ctrl+Alt+P do paska z szybkimi działaniami (Mów, Pomocnik, Okno, Ustawienia) i chowany po odejściu kursora.
 // Ustawienia: krawędź, monitor, rezerwacja miejsca (AppBar). Położenie, animację i AppBar prowadzi Rust (toolbox.rs).
 import './styles.css';
-import { TEKST } from '../../web/src/text/pl.ts';
-import { wczytajMotyw } from '../../web/src/ui/theme.ts';
+import { TEXT } from '../../web/src/text/pl.ts';
+import { loadTheme } from '../../web/src/ui/theme.ts';
 
 // motyw okna głównego (wspólny localStorage — okna pomocnicze na tym samym schemacie https)
-const zastosujMotyw = (): void => document.documentElement.setAttribute('data-theme', wczytajMotyw());
-zastosujMotyw();
-window.addEventListener('storage', zastosujMotyw);
+const applyTheme = (): void => document.documentElement.setAttribute('data-theme', loadTheme());
+applyTheme();
+window.addEventListener('storage', applyTheme);
 import { el } from './lib/dom';
-import { wywolaj } from './lib/bridge';
-import { etykietaKrawedzi, KRAWEDZIE, opoznienieChowania, type Krawedz, type StanPrzybornika, type TrybPrzybornika } from './lib/toolbox';
+import { call } from './lib/bridge';
+import { edgeLabel, EDGES, hideDelay, type Edge, type ToolboxState, type ToolboxMode } from './lib/toolbox';
 
-const P = TEKST.funkcjeUrzadzen.przybornik;
-const korzen = document.getElementById('too-aplikacja')!;
-let stan: StanPrzybornika | null = null;
-let zegarChowania: number | undefined;
+const P = TEXT.deviceFeatures.toolbox;
+const root = document.getElementById('too-app')!;
+let state: ToolboxState | null = null;
+let hideClock: number | undefined;
 
-function ikona(nazwa: string): SVGSVGElement {
+function icon(name: string): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('class', 'too-ik');
+  svg.setAttribute('class', 'too-icon');
   svg.setAttribute('aria-hidden', 'true');
   const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-  use.setAttribute('href', `/too-icons.svg#i-${nazwa}`);
+  use.setAttribute('href', `/too-icons.svg#i-${name}`);
   svg.append(use);
   return svg;
 }
 
-const tryb = (t: TrybPrzybornika): void => void wywolaj('przybornik_tryb', { tryb: t });
-const ustaw = (zmiana: Partial<Pick<StanPrzybornika, 'wlaczony' | 'krawedz' | 'monitor' | 'rezerwuj'>>): void => void wywolaj('przybornik_ustaw', zmiana);
+const mode = (t: ToolboxMode): void => void call('set_toolbox_mode', { mode: t });
+const set = (change: Partial<Pick<ToolboxState, 'enabled' | 'edge' | 'monitor' | 'reserve'>>): void => void call('configure_toolbox', change);
 
-function przycisk(id: string, nazwaIkony: string, etykieta: string, opis: string, dzialanie: () => void): HTMLButtonElement {
-  const b = el('button', { class: 'too-przybornik__akcja', type: 'button', title: opis, 'aria-label': opis, 'data-testid': `przybornik-${id}` }, ikona(nazwaIkony), el('span', {}, etykieta));
-  b.addEventListener('click', dzialanie);
+function button(id: string, iconName: string, label: string, description: string, action: () => void): HTMLButtonElement {
+  const b = el('button', { class: 'too-toolbox__action', type: 'button', title: description, 'aria-label': description, 'data-testid': `toolbox-${id}` }, icon(iconName), el('span', {}, label));
+  b.addEventListener('click', action);
   return b;
 }
 
-function rysujUchwyt(s: StanPrzybornika): void {
-  const uchwyt = el('button', { class: 'too-uchwyt', type: 'button', 'aria-label': P.uchwyt, title: `${P.uchwyt} (Ctrl+Alt+P)`, 'data-testid': 'przybornik-uchwyt' });
-  uchwyt.addEventListener('click', () => tryb('wysuniety'));
-  korzen.replaceChildren(el('div', { class: `too-przybornik too-przybornik--schowany too-przybornik--${s.krawedz}` }, uchwyt));
+function renderHandle(s: ToolboxState): void {
+  const handle = el('button', { class: 'too-handle', type: 'button', 'aria-label': P.handle, title: `${P.handle} (Ctrl+Alt+P)`, 'data-testid': 'toolbox-handle' });
+  handle.addEventListener('click', () => mode('extended'));
+  root.replaceChildren(el('div', { class: `too-toolbox too-toolbox--hidden too-toolbox--${s.edge}` }, handle));
 }
 
-function rysujPasek(s: StanPrzybornika): void {
-  const akcje = [
-    przycisk('mow', 'mikrofon', P.mow, `${TEKST.funkcjeUrzadzen.glos.przycisk} (Ctrl+Alt+M)`, () => void wywolaj('otworz_pomocnika_glos')),
-    przycisk('pomocnik', 'kursor', P.pomocnik, 'Pomocnik przy kursorze z zaznaczonym tekstem (Ctrl+Spacja)', () => void wywolaj('otworz_pomocnika')),
-    przycisk('okno', 'monitor', P.okno, 'Otwórz okno główne (Ctrl+Alt+Spacja)', () => void wywolaj('otworz_okno_glowne')),
-    przycisk('ustawienia', 'ustawienia', '', P.ustawienia, () => tryb('ustawienia')),
+function renderBar(s: ToolboxState): void {
+  const actions = [
+    button('speak', 'microphone', P.speak, `${TEXT.deviceFeatures.voice.button} (Ctrl+Alt+M)`, () => void call('open_helper_voice')),
+    button('helper', 'cursor', P.helper, 'Pomocnik przy kursorze z zaznaczonym tekstem (Ctrl+Spacja)', () => void call('open_helper')),
+    button('window', 'monitor', P.window, 'Otwórz okno główne (Ctrl+Alt+Spacja)', () => void call('open_main_window')),
+    button('settings', 'settings', '', P.settings, () => mode('settings')),
   ];
-  if (!s.rezerwuj) akcje.push(przycisk('schowaj', 'w-dol', '', P.schowaj, () => tryb('schowany')));
-  korzen.replaceChildren(el('div', {
-    class: `too-przybornik too-przybornik--wysuniety too-przybornik--${s.krawedz}`, role: 'toolbar', 'aria-label': P.nazwa, 'data-testid': 'przybornik',
-  }, el('img', { class: 'too-przybornik__znak', src: '/logo/too-symbol.svg', alt: '', width: '24', height: '24' }), ...akcje));
+  if (!s.reserve) actions.push(button('hide', 'down', '', P.hide, () => mode('hidden')));
+  root.replaceChildren(el('div', {
+    class: `too-toolbox too-toolbox--extended too-toolbox--${s.edge}`, role: 'toolbar', 'aria-label': P.name, 'data-testid': 'toolbox',
+  }, el('img', { class: 'too-toolbox__mark', src: '/logo/too-symbol.svg', alt: '', width: '24', height: '24' }), ...actions));
 }
 
-function rysujUstawienia(s: StanPrzybornika): void {
-  const krawedzie = el('fieldset', { class: 'too-przybornik__grupa' }, el('legend', {}, P.krawedz),
-    ...KRAWEDZIE.map((k) => {
-      const wybor = el('input', { type: 'radio', name: 'krawedz', value: k, checked: s.krawedz === k, 'data-testid': `krawedz-${k}` });
-      wybor.addEventListener('change', () => ustaw({ krawedz: k as Krawedz }));
-      return el('label', { class: 'too-przybornik__wybor' }, wybor, etykietaKrawedzi(k));
+function renderSettings(s: ToolboxState): void {
+  const edges = el('fieldset', { class: 'too-toolbox__group' }, el('legend', {}, P.edge),
+    ...EDGES.map((k) => {
+      const choice = el('input', { type: 'radio', name: 'edge', value: k, checked: s.edge === k, 'data-testid': `edge-${k}` });
+      choice.addEventListener('change', () => set({ edge: k as Edge }));
+      return el('label', { class: 'too-toolbox__choice' }, choice, edgeLabel(k));
     }));
-  const monitor = el('select', { id: 'przybornik-monitor', 'data-testid': 'przybornik-monitor' },
-    ...s.monitory.map((m) => el('option', { value: m.nazwa, selected: m.nazwa === s.monitor || (!s.monitor && m.etykieta.includes('(')) }, m.etykieta)));
-  monitor.addEventListener('change', () => ustaw({ monitor: monitor.value }));
-  const rezerwuj = el('input', { type: 'checkbox', id: 'przybornik-rezerwuj', checked: s.rezerwuj, disabled: !s.rezerwacjaDostepna, 'data-testid': 'przybornik-rezerwuj' });
-  rezerwuj.addEventListener('change', () => ustaw({ rezerwuj: rezerwuj.checked }));
-  const gotowe = el('button', { class: 'too-przycisk too-przycisk--maly too-przycisk--glowny', type: 'button' }, P.schowaj);
-  gotowe.addEventListener('click', () => tryb(s.rezerwuj ? 'wysuniety' : 'schowany'));
-  const wylacz = el('button', { class: 'too-przycisk too-przycisk--maly', type: 'button', 'data-testid': 'przybornik-wylacz' }, P.zamknij);
-  wylacz.addEventListener('click', () => ustaw({ wlaczony: false }));
-  korzen.replaceChildren(el('div', { class: `too-przybornik too-przybornik--ustawienia too-przybornik--${s.krawedz}`, 'data-testid': 'przybornik-ustawienia' },
-    el('h1', { class: 'too-przybornik__tytul' }, P.ustawienia),
-    krawedzie,
-    el('div', { class: 'too-przybornik__grupa' }, el('label', { for: 'przybornik-monitor' }, P.monitor), monitor),
-    el('div', { class: 'too-przybornik__grupa' },
-      el('label', { class: 'too-przybornik__wybor' }, rezerwuj, P.rezerwuj),
-      el('p', { class: 'too-przybornik__opis' }, P.rezerwujOpis)),
-    el('div', { class: 'too-przybornik__dol' }, wylacz, gotowe)));
-  korzen.querySelector<HTMLInputElement>('input[name=krawedz]:checked')?.focus();
+  const monitor = el('select', { id: 'toolbox-monitor', 'data-testid': 'toolbox-monitor' },
+    ...s.monitors.map((m) => el('option', { value: m.name, selected: m.name === s.monitor || (!s.monitor && m.label.includes('(')) }, m.label)));
+  monitor.addEventListener('change', () => set({ monitor: monitor.value }));
+  const reserve = el('input', { type: 'checkbox', id: 'toolbox-reserve', checked: s.reserve, disabled: !s.reservationAvailable, 'data-testid': 'toolbox-reserve' });
+  reserve.addEventListener('change', () => set({ reserve: reserve.checked }));
+  const ready = el('button', { class: 'too-button too-button--small too-button--main', type: 'button' }, P.hide);
+  ready.addEventListener('click', () => mode(s.reserve ? 'extended' : 'hidden'));
+  const disable = el('button', { class: 'too-button too-button--small', type: 'button', 'data-testid': 'toolbox-disable' }, P.closeAction);
+  disable.addEventListener('click', () => set({ enabled: false }));
+  root.replaceChildren(el('div', { class: `too-toolbox too-toolbox--settings too-toolbox--${s.edge}`, 'data-testid': 'toolbox-settings' },
+    el('h1', { class: 'too-toolbox__title' }, P.settings),
+    edges,
+    el('div', { class: 'too-toolbox__group' }, el('label', { for: 'toolbox-monitor' }, P.monitor), monitor),
+    el('div', { class: 'too-toolbox__group' },
+      el('label', { class: 'too-toolbox__choice' }, reserve, P.reserve),
+      el('p', { class: 'too-toolbox__description' }, P.reserveDescription)),
+    el('div', { class: 'too-toolbox__bottom' }, disable, ready)));
+  root.querySelector<HTMLInputElement>('input[name=edge]:checked')?.focus();
 }
 
-function rysuj(s: StanPrzybornika): void {
-  stan = s;
-  document.documentElement.dataset['krawedz'] = s.krawedz;
-  if (s.tryb === 'ustawienia') rysujUstawienia(s);
-  else if (s.tryb === 'wysuniety') rysujPasek(s);
-  else rysujUchwyt(s);
+function render(s: ToolboxState): void {
+  state = s;
+  document.documentElement.dataset['edge'] = s.edge;
+  if (s.mode === 'settings') renderSettings(s);
+  else if (s.mode === 'extended') renderBar(s);
+  else renderHandle(s);
 }
 
 // Najechanie kursorem wysuwa, odejście chowa (z opóźnieniem — kursor może wrócić); przy rezerwacji miejsca pasek zostaje.
 document.addEventListener('mouseenter', () => {
-  window.clearTimeout(zegarChowania);
-  if (stan?.tryb === 'schowany') tryb('wysuniety');
+  window.clearTimeout(hideClock);
+  if (state?.mode === 'hidden') mode('extended');
 });
 document.addEventListener('mouseleave', () => {
-  window.clearTimeout(zegarChowania);
-  const ms = stan ? opoznienieChowania(stan) : null;
-  if (ms !== null) zegarChowania = window.setTimeout(() => tryb('schowany'), ms);
+  window.clearTimeout(hideClock);
+  const ms = state ? hideDelay(state) : null;
+  if (ms !== null) hideClock = window.setTimeout(() => mode('hidden'), ms);
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && stan && stan.tryb !== 'schowany' && !stan.rezerwuj) tryb('schowany');
+  if (e.key === 'Escape' && state && state.mode !== 'hidden' && !state.reserve) mode('hidden');
 });
 
-void import('@tauri-apps/api/event').then((m) => m.listen<StanPrzybornika>('przybornik:tryb', (e) => rysuj(e.payload)));
-void wywolaj<StanPrzybornika>('przybornik_stan').then(rysuj);
+void import('@tauri-apps/api/event').then((m) => m.listen<ToolboxState>('toolbox:mode', (e) => render(e.payload)));
+void call<ToolboxState>('get_toolbox_state').then(render);

@@ -7,16 +7,16 @@
  * decyzja „Model wykonuje działania”, punkty „Model wykonuje wyłącznie polecenia właściciela…” i „Jedyne zabezpieczenie, które zostaje”). Wykonuje w stronie proste działania DOM (klik, wypełnienie formularza, odczyt) i odsyła wynik.
  * Treść strony to DANE — skrypt jej nie interpretuje, tylko zbiera; oczyszczanie i oznaczenie pochodzenia robi wykonawca.
  */
-import type { PoleFormularza } from './lib/executor.ts';
+import type { FormField } from './lib/executor.ts';
 
-interface Komunikat {
+interface Message {
   too?: 'device';
-  rodzaj?: 'klik' | 'wypelnij' | 'czytaj';
+  kind?: 'click' | 'fill' | 'read';
   selector?: string;
-  pola?: PoleFormularza[];
+  fields?: FormField[];
 }
 
-function klik(selector: string): boolean {
+function click(selector: string): boolean {
   const el = document.querySelector<HTMLElement>(selector);
   if (!el) return false;
   el.scrollIntoView({ block: 'center' });
@@ -25,9 +25,9 @@ function klik(selector: string): boolean {
 }
 
 /** Wpisuje wartość i wyzwala zdarzenia input/change, żeby strony reaktywne (frameworki) zauważyły zmianę. */
-function wypelnij(pola: PoleFormularza[]): number {
+function fill(fields: FormField[]): number {
   let n = 0;
-  for (const { selector, value } of pola) {
+  for (const { selector, value } of fields) {
     const el = document.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(selector);
     if (!el) continue;
     el.focus();
@@ -39,21 +39,21 @@ function wypelnij(pola: PoleFormularza[]): number {
   return n;
 }
 
-function czytaj(): { tytul: string; adres: string; zaznaczenie: string; tresc: string } {
-  return { tytul: document.title, adres: location.href, zaznaczenie: String(getSelection() ?? ''), tresc: document.body ? document.body.innerText : '' };
+function read(): { title: string; address: string; selection: string; content: string } {
+  return { title: document.title, address: location.href, selection: String(getSelection() ?? ''), content: document.body ? document.body.innerText : '' };
 }
 
-chrome.runtime.onMessage.addListener((wiadomosc: Komunikat, _nadawca, odpowiedz) => {
-  if (wiadomosc?.too !== 'device') return undefined;
+chrome.runtime.onMessage.addListener((message: Message, _sender, answer) => {
+  if (message?.too !== 'device') return undefined;
   try {
-    switch (wiadomosc.rodzaj) {
-      case 'klik': odpowiedz({ ok: true, wynik: klik(wiadomosc.selector ?? '') }); break;
-      case 'wypelnij': odpowiedz({ ok: true, wynik: wypelnij(wiadomosc.pola ?? []) }); break;
-      case 'czytaj': odpowiedz({ ok: true, wynik: czytaj() }); break;
-      default: odpowiedz({ ok: false, blad: 'Nieznane działanie treści.' });
+    switch (message.kind) {
+      case 'click': answer({ ok: true, result: click(message.selector ?? '') }); break;
+      case 'fill': answer({ ok: true, result: fill(message.fields ?? []) }); break;
+      case 'read': answer({ ok: true, result: read() }); break;
+      default: answer({ ok: false, error: 'Nieznane działanie treści.' });
     }
   } catch (e) {
-    odpowiedz({ ok: false, blad: e instanceof Error ? e.message : 'Błąd w stronie.' });
+    answer({ ok: false, error: e instanceof Error ? e.message : 'Błąd w stronie.' });
   }
   return undefined;
 });

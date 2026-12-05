@@ -2,12 +2,12 @@
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
 /* Komponent legal-document: czytelny skład dokumentów (polityka prywatności). */
-.legal-document { padding: var(--odstep-8) 0 var(--odstep-9); background-color: var(--kolor-tlo); }
-.legal-document-tresc { max-width: 760px; }
-.legal-document-tresc h1 { font-size: clamp(32px, 5vw, 48px); font-weight: 800; }
-.legal-document-tresc .legal-document-data { margin-top: var(--odstep-3); color: var(--kolor-tekst-3); font-size: 14px; }
-.legal-document-tresc h2 { margin-top: var(--odstep-7); font-size: 22px; font-weight: 700; }
-.legal-document-tresc p, .legal-document-tresc li { color: var(--kolor-tekst-2); }
-.legal-document-tresc p { margin-top: var(--odstep-3); }
-.legal-document-tresc ul { margin: var(--odstep-3) 0 0; padding-left: var(--odstep-5); }
-.legal-document-tresc li { margin-top: var(--odstep-2); }
+.legal-document { padding: var(--interval-8) 0 var(--interval-9); background-color: var(--color-background); }
+.legal-document-content { max-width: 760px; }
+.legal-document-content h1 { font-size: clamp(32px, 5vw, 48px); font-weight: 800; }
+.legal-document-content .legal-document-data { margin-top: var(--interval-3); color: var(--color-text-3); font-size: 14px; }
+.legal-document-content h2 { margin-top: var(--interval-7); font-size: 22px; font-weight: 700; }
+.legal-document-content p, .legal-document-content li { color: var(--color-text-2); }
+.legal-document-content p { margin-top: var(--interval-3); }
+.legal-document-content ul { margin: var(--interval-3) 0 0; padding-left: var(--interval-5); }
+.legal-document-content li { margin-top: var(--interval-2); }

@@ -47,14 +47,14 @@ class SettingsAndDecisionsTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun domyslnaAutonomiaToPoziomPierwszy() {
+    fun defaultAutonomyIsFirstLevel() {
         assertEquals(AutonomyLevel.APPROVE, AppSettings().autonomy)
         assertEquals(1, AppSettings().autonomy.value)
         assertEquals(AppSettings.DEFAULT_CORE_URL, AppSettings().coreUrl)
     }
 
     @Test
-    fun walidacjaAdresuRdzenia() {
+    fun coreAddressValidation() {
         assertTrue(isValidCoreUrl("https://too.danaco-group.pl"))
         assertTrue(isValidCoreUrl("  http://10.0.2.2:18481/ "))
         assertFalse(isValidCoreUrl("too.danaco-group.pl"))
@@ -65,7 +65,7 @@ class SettingsAndDecisionsTest {
     }
 
     @Test
-    fun zapisAdresuObcinaBialeZnakiIUkosnik() {
+    fun addressSaveTrimsWhitespaceAndSlash() {
         val store = InMemorySettingsStore()
         val vm = SettingsViewModel(store)
         vm.onUrlChange("  http://10.0.2.2:18481/ ")
@@ -76,17 +76,17 @@ class SettingsAndDecisionsTest {
     }
 
     @Test
-    fun zlyAdresNieJestZapisywany() {
+    fun badAddressIsNotSaved() {
         val store = InMemorySettingsStore()
         val vm = SettingsViewModel(store)
-        vm.onUrlChange("to-nie-adres")
+        vm.onUrlChange("to-no-address")
         vm.saveUrl()
         assertTrue(vm.state.value.urlInvalid)
         assertEquals(AppSettings.DEFAULT_CORE_URL, store.settings.value.coreUrl)
     }
 
     @Test
-    fun poziomyZeroDoDwaSaStosowanePoziomTrzyWymagaPotwierdzenia() {
+    fun levelsZeroToTwoAreAppliedLevelThreeRequiresConfirmation() {
         val store = InMemorySettingsStore()
         val vm = SettingsViewModel(store)
         vm.selectAutonomy(AutonomyLevel.RULES)
@@ -103,7 +103,7 @@ class SettingsAndDecisionsTest {
     }
 
     @Test
-    fun przelacznikAtrapyZmieniaUstawienia() {
+    fun stubSwitchChangesSettings() {
         val store = InMemorySettingsStore()
         val vm = SettingsViewModel(store)
         vm.setMockCore(true)
@@ -111,12 +111,12 @@ class SettingsAndDecisionsTest {
     }
 
     @Test
-    fun eksportDecyzjiJestParsowany() {
+    fun decisionsExportIsParsed() {
         val text = """
             {"decisions":[
               {"id":"d1","title":"Wybór bazy","summary":"Dwie opcje.","state":"awaiting_decision",
                "options":[{"label":"Jedna baza","note":"0 zł"},{"label":"Osobny magazyn"}]},
-              {"id":"d2","title":"Wydanie","nieznane":1}
+              {"id":"d2","title":"Wydanie","unknown":1}
             ]}
         """.trimIndent()
         val list = DecisionExport.parse(text).getOrThrow()
@@ -129,14 +129,14 @@ class SettingsAndDecisionsTest {
     }
 
     @Test
-    fun uszkodzonyEksportDecyzjiToBlad() {
+    fun corruptedDecisionsExportIsError() {
         assertTrue(DecisionExport.parse("nie json").isFailure)
         assertTrue(DecisionExport.parse("""{"decisions":[{"id":"","title":"x"}]}""").isFailure)
         assertTrue(DecisionExport.parse("""{"decisions":[{"id":"d","title":"x","state":"dziwny"}]}""").isFailure)
     }
 
     @Test
-    fun ekranDecyzjiWczytujeListeIPokazujePowiadomienie() {
+    fun decisionsScreenLoadsListAndShowsNotification() {
         val notifier = FakeSessionNotifier()
         val repo = FakeCoreRepository(CoroutineScope(dispatcher), chunkDelayMs = 0)
         val vm = DecisionsViewModel(repo, notifier)
@@ -158,7 +158,7 @@ class SettingsAndDecisionsTest {
     }
 
     @Test
-    fun pamiecFiltrujePoZakladkach() {
+    fun memoryFiltersByTabs() {
         val vm = MemoryViewModel(FakeCoreRepository(CoroutineScope(dispatcher), chunkDelayMs = 0))
         val ready = assertIs<MemoryUiState.Ready>(vm.state.value)
         assertEquals(MemoryKind.SHORT, ready.tab)
@@ -168,7 +168,7 @@ class SettingsAndDecisionsTest {
     }
 
     @Test
-    fun repozytoriumPrzelaczaSiePoZmianieUstawien() {
+    fun repositorySwitchesAfterSettingsChange() {
         val store = InMemorySettingsStore(AppSettings(useMockCore = true))
         val created = mutableListOf<String>()
         var closed = 0

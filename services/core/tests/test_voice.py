@@ -11,132 +11,132 @@ from pathlib import Path
 
 try:
     import httpx
-    from danaco_too.config import wczytaj_konfiguracje
+    from danaco_too.config import load_config
     from danaco_too.errors import ApiError
     from danaco_too.voice import (
         FakeSpeech,
         GoogleSpeech,
         SttSession,
         VoiceService,
-        utworz_glos,
-        wczytaj_klucz,
+        create_voice,
+        load_key,
     )
 
-    BRAK = None
-except ImportError as blad:  # środowisko bez zależności rdzenia
-    BRAK = blad
+    MISSING = None
+except ImportError as error:  # środowisko bez zależności rdzenia
+    MISSING = error
 
-KLUCZ = "AIzaSy-klucz-probny-0123456789"
+PROBE_VALUE = "AIzaSy-key-trial-0123456789"
 
 
-@unittest.skipIf(BRAK is not None, f"brak zależności: {BRAK}")
-class TestGlos(unittest.IsolatedAsyncioTestCase):
+@unittest.skipIf(MISSING is not None, f"brak zależności: {MISSING}")
+class TestVoice(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
-        self.katalog = tempfile.TemporaryDirectory()
-        self.addCleanup(self.katalog.cleanup)
-        self.plik = Path(self.katalog.name) / "google-speech.json"
-        self.plik.write_text(json.dumps({"apiKey": KLUCZ}), encoding="utf-8")
-        self.plik.chmod(0o600)
-        self.konfiguracja = wczytaj_konfiguracje({"DANACO_TOO_GOOGLE_SPEECH_KEY_FILE": str(self.plik), "DANACO_TOO_SPEECH_MODE": "google"})
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.file = Path(self.directory.name) / "google-speech.json"
+        self.file.write_text(json.dumps({"apiKey": PROBE_VALUE}), encoding="utf-8")
+        self.file.chmod(0o600)
+        self.configuration = load_config({"DANACO_TOO_GOOGLE_SPEECH_KEY_FILE": str(self.file), "DANACO_TOO_SPEECH_MODE": "google"})
 
-    def test_klucz_z_json_i_z_tekstu_a_bledy_nie_zawieraja_klucza(self) -> None:
-        self.assertEqual(wczytaj_klucz(str(self.plik)), KLUCZ)
-        self.plik.write_text(f"{KLUCZ}\n", encoding="utf-8")
-        self.assertEqual(wczytaj_klucz(str(self.plik)), KLUCZ)
-        self.plik.write_text(json.dumps({"inne": "x"}), encoding="utf-8")
-        with self.assertRaises(ApiError) as kontekst:
-            wczytaj_klucz(str(self.plik))
-        self.assertEqual(kontekst.exception.code, "E_VOICE_UNAVAILABLE")
+    def test_key_from_json_and_text_and_errors_do_not_contain_key(self) -> None:
+        self.assertEqual(load_key(str(self.file)), PROBE_VALUE)
+        self.file.write_text(f"{PROBE_VALUE}\n", encoding="utf-8")
+        self.assertEqual(load_key(str(self.file)), PROBE_VALUE)
+        self.file.write_text(json.dumps({"other": "x"}), encoding="utf-8")
+        with self.assertRaises(ApiError) as context:
+            load_key(str(self.file))
+        self.assertEqual(context.exception.code, "E_VOICE_UNAVAILABLE")
         with self.assertRaises(ApiError):
-            wczytaj_klucz(str(Path(self.katalog.name) / "nie-ma.json"))
+            load_key(str(Path(self.directory.name) / "nie-ma.json"))
 
-    async def test_stt_wysyla_klucz_w_naglowku_a_nie_w_adresie(self) -> None:
-        zadania: list[httpx.Request] = []
+    async def test_stt_sends_key_in_header_not_in_address(self) -> None:
+        tasks: list[httpx.Request] = []
 
-        def obsluga(zadanie: httpx.Request) -> httpx.Response:
-            zadania.append(zadanie)
+        def handler(task: httpx.Request) -> httpx.Response:
+            tasks.append(task)
             return httpx.Response(200, json={"results": [{"alternatives": [{"transcript": " Dzień dobry ", "confidence": 0.91}]},
                                                          {"alternatives": [{"transcript": "wszystkim"}]}]})
 
-        mowa = GoogleSpeech(self.konfiguracja, httpx.MockTransport(obsluga))
-        sesja = SttSession(mowa, self.konfiguracja, "OGG_OPUS", 48000)
-        sesja.feed(b"abc")
-        sesja.feed(b"def")
-        wynik = await sesja.finish()
-        self.assertEqual(wynik.text, "Dzień dobry wszystkim")
-        self.assertEqual(wynik.language, "pl-PL")
-        self.assertEqual(len(zadania), 1)
-        self.assertEqual(zadania[0].headers["x-goog-api-key"], KLUCZ)
-        self.assertNotIn(KLUCZ, str(zadania[0].url))
-        cialo = json.loads(zadania[0].content)
-        self.assertEqual(cialo["config"]["languageCode"], "pl-PL")
-        self.assertEqual(cialo["config"]["encoding"], "OGG_OPUS")
-        self.assertEqual(base64.b64decode(cialo["audio"]["content"]), b"abcdef")
+        speech = GoogleSpeech(self.configuration, httpx.MockTransport(handler))
+        session = SttSession(speech, self.configuration, "OGG_OPUS", 48000)
+        session.feed(b"abc")
+        session.feed(b"def")
+        result = await session.finish()
+        self.assertEqual(result.text, "Dzień dobry wszystkim")
+        self.assertEqual(result.language, "pl-PL")
+        self.assertEqual(len(tasks), 1)
+        self.assertEqual(tasks[0].headers["x-goog-api-key"], PROBE_VALUE)
+        self.assertNotIn(PROBE_VALUE, str(tasks[0].url))
+        body = json.loads(tasks[0].content)
+        self.assertEqual(body["config"]["languageCode"], "pl-PL")
+        self.assertEqual(body["config"]["encoding"], "OGG_OPUS")
+        self.assertEqual(base64.b64decode(body["audio"]["content"]), b"abcdef")
 
-    async def test_pcm_jest_dzielony_na_okna_55_sekund(self) -> None:
-        mowa = FakeSpeech("fragment")
-        sesja = SttSession(mowa, self.konfiguracja, "LINEAR16", 16000)
-        sesja.feed(b"\x00\x01" * (16000 * 120))  # 120 s mono
-        wynik = await sesja.finish()
-        self.assertEqual([w[0] for w in mowa.wywolania], ["stt", "stt", "stt"])  # 55 + 55 + 10 s
-        self.assertEqual(wynik.text, "fragment fragment fragment")
+    async def test_pcm_is_split_into_55_second_windows(self) -> None:
+        speech = FakeSpeech("fragment")
+        session = SttSession(speech, self.configuration, "LINEAR16", 16000)
+        session.feed(b"\x00\x01" * (16000 * 120))  # 120 s mono
+        result = await session.finish()
+        self.assertEqual([w[0] for w in speech.calls], ["stt", "stt", "stt"])  # 55 + 55 + 10 s
+        self.assertEqual(result.text, "fragment fragment fragment")
 
-    async def test_walidacja_kodeku_czestotliwosci_i_rozmiaru(self) -> None:
-        mowa = FakeSpeech()
+    async def test_codec_frequency_and_size_validation(self) -> None:
+        speech = FakeSpeech()
         with self.assertRaises(ApiError):
-            SttSession(mowa, self.konfiguracja, "MP3", 16000)
+            SttSession(speech, self.configuration, "MP3", 16000)
         with self.assertRaises(ApiError):
-            SttSession(mowa, self.konfiguracja, "OGG_OPUS", 44100)
-        konfiguracja = wczytaj_konfiguracje({"DANACO_TOO_SPEECH_MAX_AUDIO_BYTES": "10"})
-        sesja = SttSession(mowa, konfiguracja, "OGG_OPUS", 48000)
+            SttSession(speech, self.configuration, "OGG_OPUS", 44100)
+        configuration = load_config({"DANACO_TOO_SPEECH_MAX_AUDIO_BYTES": "10"})
+        session = SttSession(speech, configuration, "OGG_OPUS", 48000)
         with self.assertRaises(ApiError):
-            sesja.feed(b"x" * 11)
+            session.feed(b"x" * 11)
         with self.assertRaises(ApiError):
-            await SttSession(mowa, self.konfiguracja, "OGG_OPUS", 48000).finish()  # brak danych
+            await SttSession(speech, self.configuration, "OGG_OPUS", 48000).finish()  # brak danych
 
-    async def test_tts_zadanie_i_odpowiedz(self) -> None:
-        zadania: list[httpx.Request] = []
+    async def test_tts_request_and_response(self) -> None:
+        tasks: list[httpx.Request] = []
 
-        def obsluga(zadanie: httpx.Request) -> httpx.Response:
-            zadania.append(zadanie)
-            return httpx.Response(200, json={"audioContent": base64.b64encode(b"OggS-dzwiek").decode()})
+        def handler(task: httpx.Request) -> httpx.Response:
+            tasks.append(task)
+            return httpx.Response(200, json={"audioContent": base64.b64encode(b"OggS-sound").decode()})
 
-        usluga = VoiceService(GoogleSpeech(self.konfiguracja, httpx.MockTransport(obsluga)), self.konfiguracja)
-        synteza = await usluga.tts("Dzień dobry", 1.1)
-        self.assertEqual((synteza.audio, synteza.mime_type, synteza.codec), (b"OggS-dzwiek", "audio/ogg", "opus"))
-        cialo = json.loads(zadania[0].content)
-        self.assertEqual(cialo["audioConfig"]["audioEncoding"], "OGG_OPUS")
-        self.assertEqual(cialo["voice"]["languageCode"], "pl-PL")
-        self.assertNotIn("name", cialo["voice"])
+        service = VoiceService(GoogleSpeech(self.configuration, httpx.MockTransport(handler)), self.configuration)
+        synthesis = await service.tts("Dzień dobry", 1.1)
+        self.assertEqual((synthesis.audio, synthesis.mime_type, synthesis.codec), (b"OggS-sound", "audio/ogg", "opus"))
+        body = json.loads(tasks[0].content)
+        self.assertEqual(body["audioConfig"]["audioEncoding"], "OGG_OPUS")
+        self.assertEqual(body["voice"]["languageCode"], "pl-PL")
+        self.assertNotIn("name", body["voice"])
         with self.assertRaises(ApiError):
-            await usluga.tts("   ")
+            await service.tts("   ")
         with self.assertRaises(ApiError):
-            await usluga.tts("x", 5.0)
+            await service.tts("x", 5.0)
         with self.assertRaises(ApiError):
-            await usluga.tts("ą" * 3000)
+            await service.tts("ą" * 3000)
 
-    async def test_bledy_uslugi_nie_ujawniaja_klucza_ani_tresci(self) -> None:
-        for status, kod in ((400, "E_BAD_REQUEST"), (403, "E_VOICE_UNAVAILABLE"), (500, "E_VOICE_UNAVAILABLE")):
-            mowa = GoogleSpeech(self.konfiguracja, httpx.MockTransport(lambda z, s=status: httpx.Response(s, text=f"echo {KLUCZ}")))
-            with self.assertRaises(ApiError) as kontekst:
-                await mowa.synthesize("tajny tekst", "pl-PL", "", 1.0)
-            self.assertEqual(kontekst.exception.code, kod)
-            self.assertNotIn(KLUCZ, kontekst.exception.message)
-            self.assertNotIn("tajny", kontekst.exception.message)
+    async def test_service_errors_do_not_reveal_key_or_content(self) -> None:
+        for status, code in ((400, "E_BAD_REQUEST"), (403, "E_VOICE_UNAVAILABLE"), (500, "E_VOICE_UNAVAILABLE")):
+            speech = GoogleSpeech(self.configuration, httpx.MockTransport(lambda z, s=status: httpx.Response(s, text=f"echo {PROBE_VALUE}")))
+            with self.assertRaises(ApiError) as context:
+                await speech.synthesize("tajny tekst", "pl-PL", "", 1.0)
+            self.assertEqual(context.exception.code, code)
+            self.assertNotIn(PROBE_VALUE, context.exception.message)
+            self.assertNotIn("secret", context.exception.message)
 
-        def zerwane(zadanie: httpx.Request) -> httpx.Response:
-            raise httpx.ConnectError(f"nie można połączyć z {zadanie.url} klucz {KLUCZ}")
+        def dropped(task: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectError(f"nie można połączyć z {task.url} klucz {PROBE_VALUE}")
 
-        with self.assertRaises(ApiError) as kontekst:
-            await GoogleSpeech(self.konfiguracja, httpx.MockTransport(zerwane)).synthesize("x", "pl-PL", "", 1.0)
-        self.assertNotIn(KLUCZ, kontekst.exception.message)
-        self.assertNotIn("googleapis", kontekst.exception.message)
+        with self.assertRaises(ApiError) as context:
+            await GoogleSpeech(self.configuration, httpx.MockTransport(dropped)).synthesize("x", "pl-PL", "", 1.0)
+        self.assertNotIn(PROBE_VALUE, context.exception.message)
+        self.assertNotIn("googleapis", context.exception.message)
 
-    def test_tryby_i_atrapa(self) -> None:
-        self.assertIsInstance(utworz_glos(self.konfiguracja), VoiceService)
-        self.assertIsNone(utworz_glos(wczytaj_konfiguracje({})))
+    def test_modes_and_stub(self) -> None:
+        self.assertIsInstance(create_voice(self.configuration), VoiceService)
+        self.assertIsNone(create_voice(load_config({})))
         with self.assertRaises(ValueError):
-            wczytaj_konfiguracje({"DANACO_TOO_SPEECH_MODE": "inny"})
+            load_config({"DANACO_TOO_SPEECH_MODE": "other"})
 
 
 if __name__ == "__main__":

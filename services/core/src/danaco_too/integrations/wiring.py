@@ -10,11 +10,11 @@ from dataclasses import dataclass, replace
 import asyncpg
 import httpx
 
+from ..access_vault import Vault
 from ..audit import AuditLog
 from ..config import Config
-from ..credentials import Sejf
 from ..errors import ApiError
-from ..modelgate import utworz_brame
+from ..modelgate import create_gate
 from ..privilege_broker import PrivilegeBroker
 from ..queue import JobQueue
 from .agenda import CalendarService
@@ -23,9 +23,9 @@ from .classifier import ContentModel, GateContentModel
 from .context import ContextService
 from .jmap import JmapClient
 from .mail import DraftModel, GateDraftModel, MailService
-from .notify import PrzekaznikPowiadomien
+from .notify import RelayNotifications
 from .phone import PhoneEventService
-from .settings import IntegrationsConfig, wczytaj_ustawienia
+from .settings import IntegrationsConfig, load_settings
 
 
 @dataclass
@@ -35,55 +35,55 @@ class Integrations:
     calendar: CalendarService
     context: ContextService
     phone: PhoneEventService
-    relay: PrzekaznikPowiadomien | None
+    relay: RelayNotifications | None
     broker: PrivilegeBroker | None = None
 
 
-def zbuduj_integracje(
-    pula: asyncpg.Pool, kolejka: JobQueue, audyt: AuditLog, config: Config, hub=None, *,
-    ustawienia: IntegrationsConfig | None = None, jmap_transport: httpx.AsyncBaseTransport | None = None,
-    caldav_transport: httpx.AsyncBaseTransport | None = None, klasyfikator: ContentModel | None = None,
-    model_szkicow: DraftModel | None = None, strefa: str = "Europe/Warsaw", broker: PrivilegeBroker | None = None,
+def build_integrations(
+    pool: asyncpg.Pool, queue: JobQueue, audit: AuditLog, config: Config, hub=None, *,
+    settings: IntegrationsConfig | None = None, jmap_transport: httpx.AsyncBaseTransport | None = None,
+    caldav_transport: httpx.AsyncBaseTransport | None = None, classifier: ContentModel | None = None,
+    model_drafts: DraftModel | None = None, zone: str = "Europe/Warsaw", broker: PrivilegeBroker | None = None,
 ) -> Integrations:  # fmt: skip
     """Buduje integracje; transporty i modele można podmienić (atrapy w testach).
 
     Hasła skrzynek pochodzą z sejfu „Dostępy” (broker); zapas: mail.env tylko, gdy w sejfie nigdy nie było dostępu
     o tej nazwie (odwołany dostęp NIE wraca do mail.env — odwołanie ma być natychmiastowe).
     """
-    ustawienia = ustawienia or wczytaj_ustawienia()
+    settings = settings or load_settings()
     if broker is None:
-        broker = PrivilegeBroker(Sejf(pula, config.credentials_key_file), audyt)
-    if klasyfikator is None and config.model_mode == "cli":
-        brama = utworz_brame(replace(config, model_place="danaco-too/classifier"))
-        klasyfikator = GateContentModel(brama) if brama else None
-    if model_szkicow is None and config.model_mode == "cli":
-        brama = utworz_brame(replace(config, model_place="danaco-too/drafter"))
-        model_szkicow = GateDraftModel(brama) if brama else None
+        broker = PrivilegeBroker(Vault(pool, config.credentials_key_file), audit)
+    if classifier is None and config.model_mode == "cli":
+        gate = create_gate(replace(config, model_place="danaco-too/classifier"))
+        classifier = GateContentModel(gate) if gate else None
+    if model_drafts is None and config.model_mode == "cli":
+        gate = create_gate(replace(config, model_place="danaco-too/drafter"))
+        model_drafts = GateDraftModel(gate) if gate else None
 
-    async def jmap(nazwa: str) -> JmapClient:
+    async def jmap(name: str) -> JmapClient:
         try:
-            skrzynka = ustawienia.mailbox(nazwa)
-        except KeyError as blad:
-            raise ValueError(f"nieznana skrzynka: {nazwa}") from blad
-        uzytkownik, haslo = skrzynka.user, skrzynka.password
+            outbox = settings.mailbox(name)
+        except KeyError as error:
+            raise ValueError(f"nieznana skrzynka: {name}") from error
+        user, password = outbox.user, outbox.password
         try:
-            cred = await broker.wydaj("mail_app_password", nazwa, cel="mail.jmap", actor="system:mail")
-            uzytkownik, haslo = cred.payload.get("user") or uzytkownik, cred.payload["password"]
-        except ApiError as blad:
-            if blad.code not in {"E_NOT_FOUND", "E_CREDENTIAL_KEY_UNAVAILABLE"}:
+            cred = await broker.issue("mail_app_password", name, target="mail.jmap", actor="system:mail")
+            user, password = cred.payload.get("user") or user, cred.payload["password"]
+        except ApiError as error:
+            if error.code not in {"E_NOT_FOUND", "E_CREDENTIAL_KEY_UNAVAILABLE"}:
                 raise  # w tym E_CREDENTIAL_REVOKED: odwołanego dostępu nie zastępujemy hasłem z mail.env
-        return JmapClient(ustawienia.jmap_url, nazwa, uzytkownik, haslo, transport=jmap_transport)
+        return JmapClient(settings.jmap_url, name, user, password, transport=jmap_transport)
 
     caldav = (
-        CalDavClient(ustawienia.caldav_url, ustawienia.caldav_user, ustawienia.caldav_password, strefa=strefa, transport=caldav_transport)
-        if ustawienia.caldav_url else None
+        CalDavClient(settings.caldav_url, settings.caldav_user, settings.caldav_password, zone=zone, transport=caldav_transport)
+        if settings.caldav_url else None
     )  # fmt: skip
     return Integrations(
-        settings=ustawienia,
-        mail=MailService(pula, kolejka, audyt, ustawienia, jmap, klasyfikator=klasyfikator, model_szkicow=model_szkicow),
-        calendar=CalendarService(pula, ustawienia, caldav, strefa),
-        context=ContextService(pula),
-        phone=PhoneEventService(pula, ustawienia, klasyfikator),
-        relay=PrzekaznikPowiadomien(pula, hub) if hub is not None else None,
+        settings=settings,
+        mail=MailService(pool, queue, audit, settings, jmap, classifier=classifier, model_drafts=model_drafts),
+        calendar=CalendarService(pool, settings, caldav, zone),
+        context=ContextService(pool),
+        phone=PhoneEventService(pool, settings, classifier),
+        relay=RelayNotifications(pool, hub) if hub is not None else None,
         broker=broker,
     )

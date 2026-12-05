@@ -109,25 +109,25 @@ fun CarModeScreen(container: AppContainer, onClose: () -> Unit) {
     )
 
     Column(
-        Modifier.fillMaxSize().padding(TooSpacing.od4).testTag("ekran_samochod"),
-        verticalArrangement = Arrangement.spacedBy(TooSpacing.od4),
+        Modifier.fillMaxSize().padding(TooSpacing.space4).testTag("screen_car"),
+        verticalArrangement = Arrangement.spacedBy(TooSpacing.space4),
     ) {
         Text(
             phaseText,
             style = MaterialTheme.typography.displaySmall,
-            modifier = Modifier.fillMaxWidth().testTag("samochod_stan").semantics { liveRegion = LiveRegionMode.Polite },
+            modifier = Modifier.fillMaxWidth().testTag("car_state").semantics { liveRegion = LiveRegionMode.Polite },
             textAlign = TextAlign.Center,
         )
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(TooSpacing.od2)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(TooSpacing.space2)) {
             if (transcript.isNotBlank()) {
                 Text(stringResource(R.string.car_you_said), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(transcript, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("samochod_transkrypcja"))
+                Text(transcript, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("car_transcript"))
             }
             if (answer.isNotBlank()) {
                 Text(stringResource(R.string.car_answer), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(answer, style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("samochod_odpowiedz"))
+                Text(answer, style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("car_answer"))
             }
-            problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("samochod_blad")) }
+            problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("car_error")) }
             if (transcript.isBlank() && answer.isBlank() && problem == null) {
                 Text(stringResource(R.string.car_hint), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -136,7 +136,7 @@ fun CarModeScreen(container: AppContainer, onClose: () -> Unit) {
             onClick = {
                 if (container.voiceInput.hasPermission()) startListening() else permission.launch(Manifest.permission.RECORD_AUDIO)
             },
-            modifier = Modifier.fillMaxWidth().height(112.dp).testTag("samochod_mow"),
+            modifier = Modifier.fillMaxWidth().height(112.dp).testTag("car_speak"),
         ) {
             Text(
                 stringResource(if (phase == VoicePhase.LISTENING) R.string.car_finish else R.string.car_speak),
@@ -147,14 +147,14 @@ fun CarModeScreen(container: AppContainer, onClose: () -> Unit) {
             onClick = ::interrupt,
             enabled = phase != VoicePhase.IDLE,
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary),
-            modifier = Modifier.fillMaxWidth().height(96.dp).testTag("samochod_przerwij"),
+            modifier = Modifier.fillMaxWidth().height(96.dp).testTag("car_interrupt"),
         ) { Text(stringResource(R.string.car_interrupt), style = MaterialTheme.typography.headlineMedium) }
         OutlinedButton(
             onClick = {
                 interrupt()
                 onClose()
             },
-            modifier = Modifier.fillMaxWidth().height(72.dp).testTag("samochod_zamknij"),
+            modifier = Modifier.fillMaxWidth().height(72.dp).testTag("car_close"),
         ) { Text(stringResource(R.string.car_close), style = MaterialTheme.typography.titleMedium) }
     }
 }

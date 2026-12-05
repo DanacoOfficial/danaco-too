@@ -3,104 +3,104 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Nagrywanie wypowiedzi z mikrofonu (getUserMedia + MediaRecorder Opus) z wykrywaniem końca wypowiedzi (VAD po energii).
 // Wspólne dla panelu rozszerzenia i pomocnika aplikacji Windows (WebView2) — bez zależności od API rozszerzenia.
-import { DetektorCiszy, rms, wybierzFormat } from './voice-logic.ts';
+import { SilenceDetector, rms, chooseFormat } from './voice-logic.ts';
 
 /** Nagrywanie z mikrofonu z wykrywaniem końca wypowiedzi. */
-export class Nagrywarka {
-  private strumien: MediaStream | null = null;
-  private rejestrator: MediaRecorder | null = null;
-  private kontekst: AudioContext | null = null;
-  private zegar: ReturnType<typeof setInterval> | null = null;
-  private kawalki: Blob[] = [];
-  private anulowano = false;
-  private generacja = 0;
+export class Recorder {
+  private stream: MediaStream | null = null;
+  private recorderInstance: MediaRecorder | null = null;
+  private context: AudioContext | null = null;
+  private clock: ReturnType<typeof setInterval> | null = null;
+  private chunks: Blob[] = [];
+  private cancelled = false;
+  private generation = 0;
   mime = '';
 
-  /** Otwiera mikrofon i zaczyna nagrywać; `naKoniec` dostaje „koniec” (cisza po mowie) albo „cisza” (brak mowy). */
-  async start(naKoniec: (powod: 'koniec' | 'cisza') => void): Promise<void> {
+  /** Otwiera mikrofon i zaczyna nagrywać; `onEnd` dostaje „koniec” (cisza po mowie) albo „cisza” (brak mowy). */
+  async start(onEnd: (reason: 'end' | 'silence') => void): Promise<void> {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       throw new DOMException('Brak MediaRecorder', 'NotSupportedError');
     }
-    const mime = wybierzFormat((m) => MediaRecorder.isTypeSupported(m));
+    const mime = chooseFormat((m) => MediaRecorder.isTypeSupported(m));
     if (!mime) throw new DOMException('Brak formatu Opus', 'NotSupportedError');
-    this.anulowano = false;
-    const generacja = ++this.generacja;
-    const strumien = await navigator.mediaDevices.getUserMedia({
+    this.cancelled = false;
+    const generation = ++this.generation;
+    const stream = await navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
     // Anulowanie (lub nowy start) w trakcie prośby o zgodę: strumień nie może zostać z włączonym mikrofonem.
-    if (this.anulowano || generacja !== this.generacja) {
-      strumien.getTracks().forEach((s) => s.stop());
+    if (this.cancelled || generation !== this.generation) {
+      stream.getTracks().forEach((s) => s.stop());
       throw new DOMException('Nagrywanie anulowane', 'AbortError');
     }
-    this.strumien = strumien;
+    this.stream = stream;
     try {
       this.mime = mime;
-      this.kawalki = [];
-      this.rejestrator = new MediaRecorder(strumien, { mimeType: mime, audioBitsPerSecond: 32_000 });
-      this.rejestrator.addEventListener('dataavailable', (z) => { if (z.data.size > 0) this.kawalki.push(z.data); });
-      this.rejestrator.start(250);
+      this.chunks = [];
+      this.recorderInstance = new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 32_000 });
+      this.recorderInstance.addEventListener('dataavailable', (z) => { if (z.data.size > 0) this.chunks.push(z.data); });
+      this.recorderInstance.start(250);
 
       // VAD: energia sygnału co 50 ms. Gdy kontekst audio nie wystartuje (zasady autoodtwarzania), zostaje limit czasu i przycisk.
-      const detektor = new DetektorCiszy();
+      const detector = new SilenceDetector();
       try {
-        const kontekst = new AudioContext();
-        this.kontekst = kontekst;
-        if (kontekst.state !== 'running') await kontekst.resume().catch(() => undefined);
-        if (this.anulowano || generacja !== this.generacja) throw new DOMException('Nagrywanie anulowane', 'AbortError');
-        const analizator = kontekst.createAnalyser();
-        analizator.fftSize = 2048;
-        kontekst.createMediaStreamSource(strumien).connect(analizator);
-        const bufor = new Float32Array(analizator.fftSize);
-        const aktywny = kontekst.state === 'running';
+        const context = new AudioContext();
+        this.context = context;
+        if (context.state !== 'running') await context.resume().catch(() => undefined);
+        if (this.cancelled || generation !== this.generation) throw new DOMException('Nagrywanie anulowane', 'AbortError');
+        const analyser = context.createAnalyser();
+        analyser.fftSize = 2048;
+        context.createMediaStreamSource(stream).connect(analyser);
+        const buffer = new Float32Array(analyser.fftSize);
+        const active = context.state === 'running';
         const start = performance.now();
-        this.zegar = setInterval(() => {
-          const teraz = performance.now();
-          if (!aktywny) { if (teraz - start > 15_000) naKoniec('koniec'); return; }
-          analizator.getFloatTimeDomainData(bufor);
-          const wynik = detektor.ramka(rms(bufor), teraz);
-          if (wynik !== 'dalej') naKoniec(wynik);
+        this.clock = setInterval(() => {
+          const now = performance.now();
+          if (!active) { if (now - start > 15_000) onEnd('end'); return; }
+          analyser.getFloatTimeDomainData(buffer);
+          const result = detector.frame(rms(buffer), now);
+          if (result !== 'next') onEnd(result);
         }, 50);
       } catch (e) {
         if (e instanceof DOMException && e.name === 'AbortError') throw e;
-        this.zegar = setTimeout(() => naKoniec('koniec'), 15_000) as unknown as ReturnType<typeof setInterval>;
+        this.clock = setTimeout(() => onEnd('end'), 15_000) as unknown as ReturnType<typeof setInterval>;
       }
     } catch (e) {
-      this.zwolnij();
+      this.release();
       throw e;
     }
   }
 
-  get nagrywa(): boolean {
-    return this.rejestrator?.state === 'recording';
+  get recording(): boolean {
+    return this.recorderInstance?.state === 'recording';
   }
 
   /** Kończy nagrywanie i zwraca nagranie (null, gdy puste). */
-  async zatrzymaj(): Promise<Blob | null> {
-    this.anulowano = true;
-    const r = this.rejestrator;
-    if (!r || r.state === 'inactive') { this.zwolnij(); return null; }
-    const koniec = new Promise<void>((ok) => r.addEventListener('stop', () => ok(), { once: true }));
+  async stop(): Promise<Blob | null> {
+    this.cancelled = true;
+    const r = this.recorderInstance;
+    if (!r || r.state === 'inactive') { this.release(); return null; }
+    const end = new Promise<void>((ok) => r.addEventListener('stop', () => ok(), { once: true }));
     r.stop();
-    await koniec;
-    const nagranie = this.kawalki.length ? new Blob(this.kawalki, { type: this.mime }) : null;
-    this.zwolnij();
-    return nagranie && nagranie.size > 0 ? nagranie : null;
+    await end;
+    const recording = this.chunks.length ? new Blob(this.chunks, { type: this.mime }) : null;
+    this.release();
+    return recording && recording.size > 0 ? recording : null;
   }
 
-  anuluj(): void {
-    this.anulowano = true;
-    try { if (this.rejestrator?.state === 'recording') this.rejestrator.stop(); } catch { /* już zatrzymany */ }
-    this.zwolnij();
+  cancel(): void {
+    this.cancelled = true;
+    try { if (this.recorderInstance?.state === 'recording') this.recorderInstance.stop(); } catch { /* już zatrzymany */ }
+    this.release();
   }
 
-  private zwolnij(): void {
-    if (this.zegar) { clearInterval(this.zegar); this.zegar = null; }
-    this.strumien?.getTracks().forEach((s) => s.stop());
-    this.strumien = null;
-    void this.kontekst?.close().catch(() => undefined);
-    this.kontekst = null;
-    this.rejestrator = null;
+  private release(): void {
+    if (this.clock) { clearInterval(this.clock); this.clock = null; }
+    this.stream?.getTracks().forEach((s) => s.stop());
+    this.stream = null;
+    void this.context?.close().catch(() => undefined);
+    this.context = null;
+    this.recorderInstance = null;
   }
 }
 

@@ -9,39 +9,39 @@ import asyncio
 import sys
 
 import asyncpg
-from danaco_too.config import wczytaj_konfiguracje
-from danaco_too.db import init_polaczenia
-from danaco_too.logs import skonfiguruj_dziennik
+from danaco_too.config import load_config
+from danaco_too.db import init_connections
+from danaco_too.logs import configure_logging
 
-from .daemon import AwariaDemona, podlacz_sygnaly, uruchom
+from .daemon import DaemonFailure, attach_signals, run
 
 
-async def _glowna() -> int:
-    konfiguracja = wczytaj_konfiguracje()
-    skonfiguruj_dziennik(konfiguracja.log_level)
-    argumenty = konfiguracja.pg_polaczenie()
-    if not argumenty:
+async def _main() -> int:
+    configuration = load_config()
+    configure_logging(configuration.log_level)
+    args = configuration.pg_connection()
+    if not args:
         print("worker: baza danych nie jest skonfigurowana (pg_host albo pg_dsn)", file=sys.stderr)
         return 1
-    pula = await asyncpg.create_pool(min_size=1, max_size=4, init=init_polaczenia, **argumenty)
-    zatrzymaj = asyncio.Event()
-    podlacz_sygnaly(zatrzymaj)
+    pool = await asyncpg.create_pool(min_size=1, max_size=4, init=init_connections, **args)
+    stop = asyncio.Event()
+    attach_signals(stop)
     try:
-        await uruchom(pula, konfiguracja, zatrzymaj)
-    except AwariaDemona as blad:
+        await run(pool, configuration, stop)
+    except DaemonFailure as error:
         # kod ≠ 0: systemd (Restart=on-failure) uruchomi usługę ponownie; w komunikacie tylko nazwy zadań i klasy błędów
-        print(f"worker: awaria zadania roboczego ({blad})", file=sys.stderr)
+        print(f"worker: awaria zadania roboczego ({error})", file=sys.stderr)
         return 1
     finally:
         try:
-            await asyncio.wait_for(pula.close(), timeout=15)
+            await asyncio.wait_for(pool.close(), timeout=15)
         except TimeoutError:
-            pula.terminate()
+            pool.terminate()
     return 0
 
 
 def main() -> int:
-    return asyncio.run(_glowna())
+    return asyncio.run(_main())
 
 
 if __name__ == "__main__":

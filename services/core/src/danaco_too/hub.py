@@ -18,7 +18,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Any
 
-from .envelope import nowa_koperta
+from .envelope import new_envelope
 
 
 class ResumeGap(Exception):
@@ -32,7 +32,7 @@ class Subscriber:
     overflow: bool = False
     closed: asyncio.Event = field(default_factory=asyncio.Event)
 
-    def zamknij(self) -> None:
+    def close(self) -> None:
         self.closed.set()
 
 
@@ -50,19 +50,19 @@ class EventHub:
         return self._seq
 
     def subscribe(self, device_id: str) -> Subscriber:
-        subskrybent = Subscriber(device_id=device_id, queue=asyncio.Queue(maxsize=self.queue_limit))
-        self._subscribers.add(subskrybent)
-        return subskrybent
+        subscriber = Subscriber(device_id=device_id, queue=asyncio.Queue(maxsize=self.queue_limit))
+        self._subscribers.add(subscriber)
+        return subscriber
 
-    def unsubscribe(self, subskrybent: Subscriber) -> None:
-        self._subscribers.discard(subskrybent)
+    def unsubscribe(self, subscriber: Subscriber) -> None:
+        self._subscribers.discard(subscriber)
 
     def subscribers_count(self) -> int:
         return len(self._subscribers)
 
     def publish(
         self,
-        typ: str,
+        kind: str,
         session_id: str,
         payload: Any,
         *,
@@ -71,30 +71,30 @@ class EventHub:
         buffered: bool = True,
     ) -> dict[str, Any]:
         """Tworzy kopertę z numerem seq (dla zdarzeń buforowanych) i rozsyła do subskrybentów."""
-        koperta = nowa_koperta(typ, session_id, payload, status=status)
+        envelope = new_envelope(kind, session_id, payload, status=status)
         if correlation_id:
-            koperta["correlationId"] = correlation_id
+            envelope["correlationId"] = correlation_id
         if buffered:
             self._seq += 1
-            koperta["seq"] = self._seq
-            self._buffer.append(koperta)
-        self._rozeslij(koperta)
-        return koperta
+            envelope["seq"] = self._seq
+            self._buffer.append(envelope)
+        self._broadcast(envelope)
+        return envelope
 
-    def koperta_prywatna(self, typ: str, session_id: str, payload: Any, status: str = "ok") -> dict[str, Any]:
+    def private_envelope(self, kind: str, session_id: str, payload: Any, status: str = "ok") -> dict[str, Any]:
         """Koperta bez seq i bez buforowania (wyzwania, heartbeat, odpowiedzi bezpośrednie)."""
-        return nowa_koperta(typ, session_id, payload, status=status, id_=str(uuid.uuid4()))
+        return new_envelope(kind, session_id, payload, status=status, id_=str(uuid.uuid4()))
 
-    def _rozeslij(self, koperta: dict[str, Any]) -> None:
-        for subskrybent in list(self._subscribers):
-            if subskrybent.overflow:
+    def _broadcast(self, envelope: dict[str, Any]) -> None:
+        for subscriber in list(self._subscribers):
+            if subscriber.overflow:
                 continue
             try:
-                subskrybent.queue.put_nowait(koperta)
+                subscriber.queue.put_nowait(envelope)
             except asyncio.QueueFull:
                 # Wolny odbiorca: rozłączamy; po powrocie wznowi od lastEventId (bufor) albo pobierze stan.
-                subskrybent.overflow = True
-                subskrybent.zamknij()
+                subscriber.overflow = True
+                subscriber.close()
 
     def replay_since(self, last_event_id: int) -> list[dict[str, Any]]:
         """Zdarzenia z seq > last_event_id albo ResumeGap, gdy ciągłość nie jest gwarantowana."""
@@ -102,16 +102,16 @@ class EventHub:
             raise ResumeGap(f"lastEventId={last_event_id} spoza zakresu tego procesu")
         if last_event_id == self._seq:
             return []
-        najstarszy = self._buffer[0]["seq"] if self._buffer else self._seq + 1
-        if last_event_id + 1 < najstarszy:
+        oldest = self._buffer[0]["seq"] if self._buffer else self._seq + 1
+        if last_event_id + 1 < oldest:
             raise ResumeGap("zdarzenia wypadły z bufora wznowienia")
         return [k for k in self._buffer if k["seq"] > last_event_id]
 
     def disconnect_device(self, device_id: str) -> int:
         """Zamyka wszystkie strumienie urządzenia (odwołanie); zwraca liczbę zamkniętych."""
-        liczba = 0
-        for subskrybent in list(self._subscribers):
-            if subskrybent.device_id == device_id:
-                subskrybent.zamknij()
-                liczba += 1
-        return liczba
+        count = 0
+        for subscriber in list(self._subscribers):
+            if subscriber.device_id == device_id:
+                subscriber.close()
+                count += 1
+        return count

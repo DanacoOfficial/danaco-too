@@ -2,249 +2,249 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Wiadomości (makieta too-06): poczta z poziomem autonomii, podsumowanie, projekt odpowiedzi i zatwierdzenie.
-// API rdzenia: GET /api/poczta, POST /api/poczta/odswiez, GET /api/poczta/szkice, POST /api/poczta/{id}/szkic, POST /api/kolejka/{id}/zatwierdz|odrzuc, GET /api/autonomia.
+// API rdzenia: GET /api/mail, POST /api/mail/refresh, GET /api/mail/drafts, POST /api/mail/{id}/draft, POST /api/queue/{id}/approve|odrzuc, GET /api/autonomy.
 import type { AutonomyList, MailDraftInfo, MailMessageInfo } from '@danaco-too/contract';
-import { BladRdzenia } from '../core/client.ts';
-import { t, TEKST } from '../text/pl.ts';
-import { czasWzgledny, esc, ikona, inicjaly, plakietka, stanPusty, stanSzkieletu, type RodzajPlakietki } from './html.ts';
-import { blokSzczegolow, komunikatZBledu, tytulZBledu } from './text-html.ts';
-import { pojawienieListy } from './motion.ts';
-import type { Aplikacja } from './types.ts';
+import { CoreError } from '../core/client.ts';
+import { t, TEXT } from '../text/pl.ts';
+import { relativeTime, esc, icon, initials, badge, emptyState, skeletonState, type BadgeKind } from './html.ts';
+import { detailsBlock, errorMessageFrom, titleFromError } from './text-html.ts';
+import { listAppearance } from './motion.ts';
+import type { App } from './types.ts';
 
-type Etykieta = '' | 'urgent' | 'important' | 'info';
+type Label = '' | 'urgent' | 'important' | 'info';
 
-const T = TEKST.wiadomosci;
-const ETYKIETY: { klucz: Etykieta; nazwa: string }[] = [
-  { klucz: '', nazwa: T.etykiety[''] }, { klucz: 'urgent', nazwa: T.etykiety.urgent }, { klucz: 'important', nazwa: T.etykiety.important }, { klucz: 'info', nazwa: T.etykiety.info },
+const T = TEXT.messages;
+const LABELS: { key: Label; name: string }[] = [
+  { key: '', name: T.labels[''] }, { key: 'urgent', name: T.labels.urgent }, { key: 'important', name: T.labels.important }, { key: 'info', name: T.labels.info },
 ];
-const NAZWY_ETYKIET: Record<string, string> = T.nazwyEtykiet;
-const RODZAJE_PLAKIETEK: RodzajPlakietki[] = ['', 'akcent', 'too', 'too'];
-const POZIOMY = [0, 1, 2, 3].map((poziom) => ({ poziom, nazwa: T.poziomy[poziom]!, opis: T.poziomyOpis[poziom]!, plakietka: RODZAJE_PLAKIETEK[poziom]! }));
-const GRADIENTY = ['linear-gradient(135deg,#754DF7,#1F6FD1)', 'linear-gradient(135deg,#0B9483,#1F6FD1)', 'linear-gradient(135deg,#7B3FE0,#C03A8A)', '#3F4350'];
+const LABEL_NAMES: Record<string, string> = T.labelNames;
+const BADGE_KINDS: BadgeKind[] = ['', 'accent', 'too', 'too'];
+const LEVELS = [0, 1, 2, 3].map((level) => ({ level, name: T.levels[level]!, description: T.levelsDescription[level]!, badge: BADGE_KINDS[level]! }));
+const GRADIENTS = ['linear-gradient(135deg,#754DF7,#1F6FD1)', 'linear-gradient(135deg,#0B9483,#1F6FD1)', 'linear-gradient(135deg,#7B3FE0,#C03A8A)', '#3F4350'];
 
-export function czyPolecenieWTresci(m: MailMessageInfo): boolean {
-  return m.reasons.some((r) => /injection|polecen/i.test(r));
+export function hasCommandInContent(m: MailMessageInfo): boolean {
+  return m.reasons.some((r) => /injection|commands/i.test(r));
 }
 
-export function poziomKategorii(autonomia: AutonomyList | null, kategoria: string): number {
-  if (!autonomia) return 1;
-  const u = autonomia.items.find((x) => x.category === kategoria);
-  return u ? Math.min(u.level, u.lockedMaxLevel) : autonomia.defaultLevel;
+export function categoryLevel(autonomy: AutonomyList | null, category: string): number {
+  if (!autonomy) return 1;
+  const u = autonomy.items.find((x) => x.category === category);
+  return u ? Math.min(u.level, u.lockedMaxLevel) : autonomy.defaultLevel;
 }
 
 /** Licznik generacji żądań: odpowiedź starsza niż ostatnio rozpoczęte żądanie jest odrzucana po `await`. */
-export function licznikGeneracji(): { nastepna(): number; aktualna(g: number): boolean } {
+export function generationCounter(): { next(): number; current(g: number): boolean } {
   let g = 0;
-  return { nastepna: () => ++g, aktualna: (n) => n === g };
+  return { next: () => ++g, current: (n) => n === g };
 }
 
-export type WynikZadania = { wynik: 'ok' } | { wynik: 'konflikt' } | { wynik: 'blad'; blad: unknown } | { wynik: 'pominieto' };
+export type TaskResult = { result: 'ok' } | { result: 'conflict' } | { result: 'error'; error: unknown } | { result: 'skipped' };
 
 /**
- * Zatwierdzenie lub odrzucenie zadania z kolejki: do końca żądania zadanie jest w `wToku` (przyciski dostają disabled
+ * Zatwierdzenie lub odrzucenie zadania z kolejki: do końca żądania zadanie jest w `inProgress` (przyciski dostają disabled
  * i aria-busy przy każdym rysowaniu), drugie kliknięcie jest pomijane. E_CONFLICT (ktoś już rozstrzygnął) to nie błąd
  * dla użytkownika — wynik „konflikt” oznacza odświeżenie listy bez komunikatu o błędzie.
  */
-export async function wykonajZadanieKolejki(wToku: Set<number>, job: number, zadanie: () => Promise<unknown>, odswiez: () => void): Promise<WynikZadania> {
-  if (wToku.has(job)) return { wynik: 'pominieto' };
-  wToku.add(job);
-  odswiez();
+export async function executeQueueTask(inProgress: Set<number>, job: number, task: () => Promise<unknown>, refresh: () => void): Promise<TaskResult> {
+  if (inProgress.has(job)) return { result: 'skipped' };
+  inProgress.add(job);
+  refresh();
   try {
-    await zadanie();
-    return { wynik: 'ok' };
-  } catch (blad) {
-    return blad instanceof BladRdzenia && blad.kod === 'E_CONFLICT' ? { wynik: 'konflikt' } : { wynik: 'blad', blad };
+    await task();
+    return { result: 'ok' };
+  } catch (error) {
+    return error instanceof CoreError && error.code === 'E_CONFLICT' ? { result: 'conflict' } : { result: 'error', error };
   } finally {
-    wToku.delete(job);
-    odswiez();
+    inProgress.delete(job);
+    refresh();
   }
 }
 
-function gradient(nazwa: string): string {
+function gradient(name: string): string {
   let h = 0;
-  for (const z of nazwa) h = (h * 31 + z.charCodeAt(0)) >>> 0;
-  return GRADIENTY[h % GRADIENTY.length]!;
+  for (const z of name) h = (h * 31 + z.charCodeAt(0)) >>> 0;
+  return GRADIENTS[h % GRADIENTS.length]!;
 }
 
-function plakietkaPoziomu(poziom: number): string {
-  const p = POZIOMY[Math.min(3, Math.max(0, poziom))]!;
-  return plakietka(p.plakietka, t(T.plakietkaPoziomu, { n: p.poziom, opis: p.opis }));
+function badgeLevel(level: number): string {
+  const p = LEVELS[Math.min(3, Math.max(0, level))]!;
+  return badge(p.badge, t(T.badgeLevel, { n: p.level, description: p.description }));
 }
 
-function wierszWiadomosci(m: MailMessageInfo, poziom: number, wybrana: boolean): string {
-  const nadawca = m.senderName || m.sender;
-  const dane = czyPolecenieWTresci(m);
-  return `<button type="button" class="app-wiad${dane ? ' app-wiad--dane' : ''}" data-wiad="${m.id}"${wybrana ? ' aria-current="true"' : ''}>
-    <span class="app-wiad__awatar" style="${dane ? 'background:var(--too-blad-tlo);color:var(--too-blad)' : `background:${gradient(nadawca)}`}">${dane ? ikona('tarcza', true) : esc(inicjaly(nadawca))}</span>
-    <span class="app-wiad__tresc"><span class="app-wiad__nadawca"><span class="app-ucinaj">${esc(nadawca)}</span><span>${esc(czasWzgledny(m.receivedAt))}</span></span>
-      <span class="app-wiad__temat">${esc(m.subject || T.bezTematu)}</span>
-      ${dane ? plakietka('blad', T.zablokowana) : plakietkaPoziomu(poziom)}${m.unread ? ' ' + plakietka('decyzja', T.nowa, true) : ''}</span></button>`;
+function messageRow(m: MailMessageInfo, level: number, selected: boolean): string {
+  const sender = m.senderName || m.sender;
+  const data = hasCommandInContent(m);
+  return `<button type="button" class="app-message${data ? ' app-message--data' : ''}" data-message="${m.id}"${selected ? ' aria-current="true"' : ''}>
+    <span class="app-message__avatar" style="${data ? 'background:var(--too-error-background);color:var(--too-error)' : `background:${gradient(sender)}`}">${data ? icon('shield', true) : esc(initials(sender))}</span>
+    <span class="app-message__content"><span class="app-message__sender"><span class="app-truncate">${esc(sender)}</span><span>${esc(relativeTime(m.receivedAt))}</span></span>
+      <span class="app-message__topic">${esc(m.subject || T.withoutSubject)}</span>
+      ${data ? badge('error', T.blocked) : badgeLevel(level)}${m.unread ? ' ' + badge('decision', T.newMessage, true) : ''}</span></button>`;
 }
 
-function atrybutyZajetosci(zajety: boolean): string {
-  return zajety ? ' disabled aria-busy="true"' : '';
+function busyAttributes(busy: boolean): string {
+  return busy ? ' disabled aria-busy="true"' : '';
 }
 
-function opisStanuSzkicu(s: string): { tekst: string; rodzaj: RodzajPlakietki } {
-  const S = T.stanySzkicu;
+function draftStateDescription(s: string): { text: string; kind: BadgeKind } {
+  const S = T.draftStates;
   switch (s) {
-    case 'pending_approval': return { tekst: S.pending_approval, rodzaj: 'decyzja' };
-    case 'scheduled': return { tekst: S.scheduled, rodzaj: 'akcent' };
-    case 'sent': return { tekst: S.sent, rodzaj: 'ok' };
-    case 'cancelled': return { tekst: S.cancelled, rodzaj: '' };
-    case 'failed': return { tekst: S.failed, rodzaj: 'blad' };
-    case 'blocked': return { tekst: S.blocked, rodzaj: 'blad' };
-    default: return { tekst: s, rodzaj: '' };
+    case 'pending_approval': return { text: S.pending_approval, kind: 'decision' };
+    case 'scheduled': return { text: S.scheduled, kind: 'accent' };
+    case 'sent': return { text: S.sent, kind: 'ok' };
+    case 'cancelled': return { text: S.cancelled, kind: '' };
+    case 'failed': return { text: S.failed, kind: 'error' };
+    case 'blocked': return { text: S.blocked, kind: 'error' };
+    default: return { text: s, kind: '' };
   }
 }
 
-export function montujWiadomosci(aplikacja: Aplikacja, korzen: HTMLElement): () => void {
-  korzen.innerHTML = `
-    <div class="too-ekran-glowa"><h2>${esc(T.tytul)}</h2><div class="too-ekran-glowa__koniec">
-      <button class="too-chip" type="button" id="tylko-nowe" aria-pressed="false">${esc(T.tylkoNowe)}</button>
-      <button class="too-btn too-btn--wtorny too-btn--maly" type="button" data-akcja="odswiez-poczte" aria-label="${esc(T.pobierzAria)}" title="${esc(T.pobierzAria)}">${esc(T.pobierz)}</button></div></div>
-    <div class="app-tresc app-tresc--dwie" id="uklad" data-widok="lista">
-      <div class="app-kolumna-listy">
-        <div class="too-zakladki" role="group" aria-label="${esc(T.filtrAria)}">${ETYKIETY.map((e) => `<button type="button" data-etykieta="${e.klucz}" aria-pressed="${e.klucz === ''}">${esc(e.nazwa)}</button>`).join('')}</div>
-        <div id="lista" class="app-stos" aria-live="polite" aria-busy="true"></div>
-        <div class="too-komunikat">${ikona('ok')}<div><div class="too-komunikat__tytul">${esc(T.ochronaTytul)}</div><div class="too-komunikat__opis">${esc(T.ochronaOpis)}</div></div></div>
+export function mountMessages(app: App, root: HTMLElement): () => void {
+  root.innerHTML = `
+    <div class="too-screen-head"><h2>${esc(T.title)}</h2><div class="too-screen-head__end">
+      <button class="too-chip" type="button" id="only-new" aria-pressed="false">${esc(T.onlyNew)}</button>
+      <button class="too-btn too-btn--secondary too-btn--small" type="button" data-action="refresh-mail" aria-label="${esc(T.downloadAria)}" title="${esc(T.downloadAria)}">${esc(T.download)}</button></div></div>
+    <div class="app-content app-content--two" id="layout" data-view="list">
+      <div class="app-list-column">
+        <div class="too-tabs" role="group" aria-label="${esc(T.filterAria)}">${LABELS.map((e) => `<button type="button" data-label="${e.key}" aria-pressed="${e.key === ''}">${esc(e.name)}</button>`).join('')}</div>
+        <div id="list" class="app-stack" aria-live="polite" aria-busy="true"></div>
+        <div class="too-message">${icon('ok')}<div><div class="too-message__title">${esc(T.protectionTitle)}</div><div class="too-message__description">${esc(T.protectionDescription)}</div></div></div>
       </div>
-      <section class="app-szczegol" id="szczegol" aria-label="${esc(T.tytul)}"></section>
+      <section class="app-detail" id="detail" aria-label="${esc(T.title)}"></section>
     </div>`;
-  const uklad = korzen.querySelector<HTMLElement>('#uklad')!;
-  const lista = korzen.querySelector<HTMLElement>('#lista')!;
-  const szczegol = korzen.querySelector<HTMLElement>('#szczegol')!;
-  const tylkoNowe = korzen.querySelector<HTMLElement>('#tylko-nowe')!;
+  const layout = root.querySelector<HTMLElement>('#layout')!;
+  const list = root.querySelector<HTMLElement>('#list')!;
+  const detail = root.querySelector<HTMLElement>('#detail')!;
+  const onlyNew = root.querySelector<HTMLElement>('#only-new')!;
 
-  let aktywny = true;
-  let wiadomosci: MailMessageInfo[] = [];
-  let szkice: MailDraftInfo[] = [];
-  let autonomia: AutonomyList | null = null;
-  let etykieta: Etykieta = '';
-  let nieprzeczytane = false;
-  let wybranaId: number | null = null;
-  let pracuje = false;
-  const wToku = new Set<number>(); // zadania kolejki z trwającym zatwierdzeniem lub odrzuceniem
-  const generacja = licznikGeneracji();
+  let active = true;
+  let messages: MailMessageInfo[] = [];
+  let drafts: MailDraftInfo[] = [];
+  let autonomy: AutonomyList | null = null;
+  let label: Label = '';
+  let unread = false;
+  let selectedId: number | null = null;
+  let working = false;
+  const inProgress = new Set<number>(); // zadania kolejki z trwającym zatwierdzeniem lub odrzuceniem
+  const generation = generationCounter();
 
-  const pelne = (): boolean => aplikacja.tozsamosc?.poziom === 'full';
+  const full = (): boolean => app.identity?.level === 'full';
 
-  function rysujListe(): void {
-    lista.innerHTML = wiadomosci.length === 0
-      ? stanPusty('wiadomosc', T.pusty.tytul, etykieta || nieprzeczytane ? T.pustyFiltr.opis : T.pusty.opis)
-      : `<div class="app-stos app-stos--male">${wiadomosci.map((m) => wierszWiadomosci(m, poziomKategorii(autonomia, m.category), m.id === wybranaId)).join('')}</div>`;
-    lista.setAttribute('aria-busy', 'false');
+  function renderList(): void {
+    list.innerHTML = messages.length === 0
+      ? emptyState('message', T.empty.title, label || unread ? T.emptyFilter.description : T.empty.description)
+      : `<div class="app-stack app-stack--small">${messages.map((m) => messageRow(m, categoryLevel(autonomy, m.category), m.id === selectedId)).join('')}</div>`;
+    list.setAttribute('aria-busy', 'false');
   }
 
-  function szkicDla(id: number): MailDraftInfo | undefined {
-    return szkice.find((s) => s.messageId === id);
+  function draftFor(id: number): MailDraftInfo | undefined {
+    return drafts.find((s) => s.messageId === id);
   }
 
-  function rysujSzczegol(): void {
-    const m = wiadomosci.find((x) => x.id === wybranaId);
-    uklad.dataset['widok'] = m ? 'szczegol' : 'lista';
-    if (!m) { szczegol.innerHTML = stanPusty('wiadomosc', T.wybierz.tytul, T.wybierz.opis); return; }
-    const nadawca = m.senderName || m.sender;
-    const poziom = poziomKategorii(autonomia, m.category);
-    const dane = czyPolecenieWTresci(m);
-    const szkic = szkicDla(m.id);
-    let szkicHtml = '';
-    if (dane) {
-      szkicHtml = `<div class="too-komunikat too-komunikat--uwaga">${ikona('tarcza')}<div><div class="too-komunikat__tytul">${esc(T.zignorowano.tytul)}</div><div class="too-komunikat__opis">${esc(T.zignorowano.opis)}</div></div></div>`;
-    } else if (szkic && szkic.state === 'summary_only') {
-      szkicHtml = `<div class="too-komunikat">${ikona('info')}<div><div class="too-komunikat__tytul">${esc(T.tylkoPodsumowanie.tytul)}</div><div class="too-komunikat__opis">${esc(T.tylkoPodsumowanie.opis)}</div></div></div>`;
-    } else if (szkic && szkic.id !== undefined) {
-      const s = opisStanuSzkicu(szkic.state);
-      szkicHtml = `<div class="app-rzad app-rzad--rozpiete"><span class="too-nadtytul">${esc(T.szkicNaglowek)}</span>${plakietka(s.rodzaj, s.tekst)}</div>
-        <div class="app-projekt" id="projekt">${esc(szkic.body || '')}</div>
-        ${szkic.state === 'pending_approval' && szkic.jobId !== undefined ? `<div class="app-przyciski"><button class="too-btn too-btn--glowny too-btn--maly" type="button" data-akcja="wyslij" data-job="${szkic.jobId}"${atrybutyZajetosci(wToku.has(szkic.jobId))}>${ikona('wyslij', true)}${esc(T.wyslij)}</button><button class="too-btn too-btn--cichy too-btn--maly" type="button" data-akcja="odrzuc" data-job="${szkic.jobId}"${atrybutyZajetosci(wToku.has(szkic.jobId))}>${esc(T.odrzuc)}</button></div>` : ''}
-        ${szkic.state === 'scheduled' && szkic.jobId !== undefined ? `<div class="app-kolejka" role="status">${ikona('pauza')}<div style="flex:1"><div class="too-lista__tytul">${esc(T.wKolejce)}</div><div class="too-lista__opis">${esc(T.wKolejceOpis)}</div></div><button class="too-btn too-btn--wtorny too-btn--maly" type="button" data-akcja="odrzuc" data-job="${szkic.jobId}"${atrybutyZajetosci(wToku.has(szkic.jobId))}>${esc(TEKST.ogolne.cofnij)}</button></div>` : ''}
-        <p class="app-meta">${esc(T.podpisInfo)}</p>`;
+  function renderDetail(): void {
+    const m = messages.find((x) => x.id === selectedId);
+    layout.dataset['view'] = m ? 'detail' : 'list';
+    if (!m) { detail.innerHTML = emptyState('message', T.choose.title, T.choose.description); return; }
+    const sender = m.senderName || m.sender;
+    const level = categoryLevel(autonomy, m.category);
+    const data = hasCommandInContent(m);
+    const draft = draftFor(m.id);
+    let draftHtml = '';
+    if (data) {
+      draftHtml = `<div class="too-message too-message--warning">${icon('shield')}<div><div class="too-message__title">${esc(T.ignored.title)}</div><div class="too-message__description">${esc(T.ignored.description)}</div></div></div>`;
+    } else if (draft && draft.state === 'summary_only') {
+      draftHtml = `<div class="too-message">${icon('info')}<div><div class="too-message__title">${esc(T.summaryOnly.title)}</div><div class="too-message__description">${esc(T.summaryOnly.description)}</div></div></div>`;
+    } else if (draft && draft.id !== undefined) {
+      const s = draftStateDescription(draft.state);
+      draftHtml = `<div class="app-row app-row--spread"><span class="too-eyebrow">${esc(T.draftHeader)}</span>${badge(s.kind, s.text)}</div>
+        <div class="app-project" id="project">${esc(draft.body || '')}</div>
+        ${draft.state === 'pending_approval' && draft.jobId !== undefined ? `<div class="app-buttons"><button class="too-btn too-btn--main too-btn--small" type="button" data-action="send" data-job="${draft.jobId}"${busyAttributes(inProgress.has(draft.jobId))}>${icon('send', true)}${esc(T.send)}</button><button class="too-btn too-btn--quiet too-btn--small" type="button" data-action="reject" data-job="${draft.jobId}"${busyAttributes(inProgress.has(draft.jobId))}>${esc(T.reject)}</button></div>` : ''}
+        ${draft.state === 'scheduled' && draft.jobId !== undefined ? `<div class="app-queue" role="status">${icon('pause')}<div style="flex:1"><div class="too-list__title">${esc(T.queued)}</div><div class="too-list__description">${esc(T.queuedDescription)}</div></div><button class="too-btn too-btn--secondary too-btn--small" type="button" data-action="reject" data-job="${draft.jobId}"${busyAttributes(inProgress.has(draft.jobId))}>${esc(TEXT.general.undo)}</button></div>` : ''}
+        <p class="app-meta">${esc(T.signatureInfo)}</p>`;
     } else {
-      szkicHtml = `<div class="app-rzad app-rzad--rozpiete"><span class="too-nadtytul">${esc(T.szkicNaglowek)}</span></div>
-        <div><button class="too-btn too-btn--glowny too-btn--maly" type="button" data-akcja="szkic" data-id="${m.id}"${pracuje ? ' disabled' : ''}>${ikona('edytuj', true)}${esc(T.przygotujSzkic)}</button></div>`;
+      draftHtml = `<div class="app-row app-row--spread"><span class="too-eyebrow">${esc(T.draftHeader)}</span></div>
+        <div><button class="too-btn too-btn--main too-btn--small" type="button" data-action="draft" data-id="${m.id}"${working ? ' disabled' : ''}>${icon('edit', true)}${esc(T.prepareDraft)}</button></div>`;
     }
-    szczegol.innerHTML = `
-      <button class="too-btn too-btn--cichy too-btn--maly app-wstecz" type="button" data-akcja="wstecz">${ikona('strzalka', true)}${esc(TEKST.ogolne.wstecz)}</button>
-      <div class="app-rzad app-rzad--rozpiete"><h3 class="app-szczegol__tytul">${esc(nadawca)}</h3>${dane ? plakietka('blad', T.zablokowana) : plakietkaPoziomu(poziom)}</div>
-      <div class="too-karta app-karta-mala"><div class="too-nadtytul" style="margin-bottom:6px">${esc(t(T.podsumowanie, { konto: m.account, czas: czasWzgledny(m.receivedAt) }))}</div>
-        <p style="font-size:14px"><b>${esc(m.subject || T.bezTematu)}</b></p>${m.snippet ? `<p class="app-meta" style="margin-top:6px">${esc(m.snippet)}</p>` : ''}
-        <div class="app-rzad" style="margin-top:8px">${plakietka(m.label === 'urgent' ? 'uwaga' : '', NAZWY_ETYKIET[m.label] ?? m.label)}<span class="app-meta">${esc(t(T.pewnosc, { n: Math.round(m.confidence * 100) }))}</span></div>${m.reasons.length ? blokSzczegolow(t(T.powodySzczegoly, { powody: m.reasons.join('; ') })) : ''}</div>
-      ${szkicHtml}
-      <div class="too-karta app-karta-mala"><div class="app-kategoria__glowa"><span>${esc(m.category)}</span><span class="app-meta">${esc(t(T.poziomKategorii, { n: poziom }))}</span></div>
-        <div class="too-poziomy" role="group" aria-label="${esc(t(T.poziomAria, { kategoria: m.category }))}">${POZIOMY.map((p) => `<button type="button" aria-pressed="${p.poziom === poziom}" disabled><b>${p.poziom}</b>${esc(p.nazwa)}</button>`).join('')}</div>
-        ${pelne() ? '' : `<p class="app-meta" style="margin-top:8px">${esc(T.poziomTylkoOdczyt)}</p>`}</div>`;
+    detail.innerHTML = `
+      <button class="too-btn too-btn--quiet too-btn--small app-back" type="button" data-action="back">${icon('arrow', true)}${esc(TEXT.general.back)}</button>
+      <div class="app-row app-row--spread"><h3 class="app-detail__title">${esc(sender)}</h3>${data ? badge('error', T.blocked) : badgeLevel(level)}</div>
+      <div class="too-card app-card-small"><div class="too-eyebrow" style="margin-bottom:6px">${esc(t(T.summary, { account: m.account, time: relativeTime(m.receivedAt) }))}</div>
+        <p style="font-size:14px"><b>${esc(m.subject || T.withoutSubject)}</b></p>${m.snippet ? `<p class="app-meta" style="margin-top:6px">${esc(m.snippet)}</p>` : ''}
+        <div class="app-row" style="margin-top:8px">${badge(m.label === 'urgent' ? 'warning' : '', LABEL_NAMES[m.label] ?? m.label)}<span class="app-meta">${esc(t(T.confidence, { n: Math.round(m.confidence * 100) }))}</span></div>${m.reasons.length ? detailsBlock(t(T.reasonsDetails, { reasons: m.reasons.join('; ') })) : ''}</div>
+      ${draftHtml}
+      <div class="too-card app-card-small"><div class="app-category__head"><span>${esc(m.category)}</span><span class="app-meta">${esc(t(T.categoryLevel, { n: level }))}</span></div>
+        <div class="too-levels" role="group" aria-label="${esc(t(T.levelAria, { category: m.category }))}">${LEVELS.map((p) => `<button type="button" aria-pressed="${p.level === level}" disabled><b>${p.level}</b>${esc(p.name)}</button>`).join('')}</div>
+        ${full() ? '' : `<p class="app-meta" style="margin-top:8px">${esc(T.levelReadOnly)}</p>`}</div>`;
   }
 
-  async function wczytaj(): Promise<void> {
-    const g = generacja.nastepna();
-    lista.setAttribute('aria-busy', 'true');
-    lista.innerHTML = stanSzkieletu();
+  async function load(): Promise<void> {
+    const g = generation.next();
+    list.setAttribute('aria-busy', 'true');
+    list.innerHTML = skeletonState();
     try {
       const [p, s, a] = await Promise.all([
-        aplikacja.klient.poczta(etykieta || undefined, nieprzeczytane),
-        aplikacja.klient.szkicePoczty().catch(() => ({ items: [] as MailDraftInfo[] })),
-        autonomia ? Promise.resolve(autonomia) : aplikacja.klient.autonomia().catch(() => null),
+        app.client.mail(label || undefined, unread),
+        app.client.mailDrafts().catch(() => ({ items: [] as MailDraftInfo[] })),
+        autonomy ? Promise.resolve(autonomy) : app.client.autonomy().catch(() => null),
       ]);
-      if (!aktywny || !generacja.aktualna(g)) return; // starsza odpowiedź (np. po zmianie filtra) nie nadpisuje nowszej
-      wiadomosci = p.items; szkice = s.items; autonomia = a;
-      if (wybranaId !== null && !wiadomosci.some((m) => m.id === wybranaId)) wybranaId = null;
-      rysujListe();
-      pojawienieListy(lista.querySelector('.app-stos'));
-      rysujSzczegol();
-    } catch (blad) {
-      if (!aktywny || !generacja.aktualna(g)) return;
-      lista.innerHTML = komunikatZBledu(blad, T.blad, 'ponow');
-      lista.setAttribute('aria-busy', 'false');
+      if (!active || !generation.current(g)) return; // starsza odpowiedź (np. po zmianie filtra) nie nadpisuje nowszej
+      messages = p.items; drafts = s.items; autonomy = a;
+      if (selectedId !== null && !messages.some((m) => m.id === selectedId)) selectedId = null;
+      renderList();
+      listAppearance(list.querySelector('.app-stack'));
+      renderDetail();
+    } catch (error) {
+      if (!active || !generation.current(g)) return;
+      list.innerHTML = errorMessageFrom(error, T.error, 'retry');
+      list.setAttribute('aria-busy', 'false');
     }
   }
 
-  function blad(e: unknown, domyslny: string): void {
-    aplikacja.toast(tytulZBledu(e, domyslny), 'blad');
+  function error(e: unknown, fallback: string): void {
+    app.toast(titleFromError(e, fallback), 'error');
   }
 
-  korzen.addEventListener('click', (z) => {
-    const cel = z.target as HTMLElement;
-    const et = cel.closest<HTMLElement>('[data-etykieta]');
+  root.addEventListener('click', (z) => {
+    const target = z.target as HTMLElement;
+    const et = target.closest<HTMLElement>('[data-label]');
     if (et) {
-      etykieta = et.dataset['etykieta'] as Etykieta;
-      for (const b of korzen.querySelectorAll<HTMLElement>('[data-etykieta]')) b.setAttribute('aria-pressed', String(b === et));
-      void wczytaj();
+      label = et.dataset['label'] as Label;
+      for (const b of root.querySelectorAll<HTMLElement>('[data-label]')) b.setAttribute('aria-pressed', String(b === et));
+      void load();
       return;
     }
-    if (cel.closest('#tylko-nowe')) {
-      nieprzeczytane = !nieprzeczytane;
-      tylkoNowe.setAttribute('aria-pressed', String(nieprzeczytane));
-      void wczytaj();
+    if (target.closest('#only-new')) {
+      unread = !unread;
+      onlyNew.setAttribute('aria-pressed', String(unread));
+      void load();
       return;
     }
-    const wiad = cel.closest<HTMLElement>('[data-wiad]');
-    if (wiad) { wybranaId = Number(wiad.dataset['wiad']); rysujListe(); rysujSzczegol(); return; }
-    const przycisk = cel.closest<HTMLElement>('[data-akcja]');
-    const akcja = przycisk?.dataset['akcja'];
-    if (!przycisk || !akcja) return;
-    const job = Number(przycisk.dataset['job']);
-    switch (akcja) {
-      case 'wstecz': wybranaId = null; rysujListe(); rysujSzczegol(); break;
-      case 'ponow': void wczytaj(); break;
-      case 'odswiez-poczte':
-        void aplikacja.klient.odswiezPoczte().then(() => { aplikacja.toast(T.pobieranie); }).catch((e) => blad(e, T.pobieranieBlad));
+    const message = target.closest<HTMLElement>('[data-message]');
+    if (message) { selectedId = Number(message.dataset['message']); renderList(); renderDetail(); return; }
+    const button = target.closest<HTMLElement>('[data-action]');
+    const action = button?.dataset['action'];
+    if (!button || !action) return;
+    const job = Number(button.dataset['job']);
+    switch (action) {
+      case 'back': selectedId = null; renderList(); renderDetail(); break;
+      case 'retry': void load(); break;
+      case 'refresh-mail':
+        void app.client.refreshMail().then(() => { app.toast(T.downloading); }).catch((e) => error(e, T.downloadError));
         break;
-      case 'szkic': {
-        pracuje = true; rysujSzczegol();
-        void aplikacja.klient.szkicOdpowiedzi(Number(przycisk.dataset['id'])).then((s) => {
-          szkice = [s, ...szkice.filter((x) => x.messageId !== s.messageId)];
-        }).catch((e) => blad(e, T.szkicBlad)).finally(() => { pracuje = false; if (aktywny) rysujSzczegol(); });
+      case 'draft': {
+        working = true; renderDetail();
+        void app.client.replyDraft(Number(button.dataset['id'])).then((s) => {
+          drafts = [s, ...drafts.filter((x) => x.messageId !== s.messageId)];
+        }).catch((e) => error(e, T.draftError)).finally(() => { working = false; if (active) renderDetail(); });
         break;
       }
-      case 'wyslij':
-      case 'odrzuc': {
-        const zatwierdz = akcja === 'wyslij';
-        void wykonajZadanieKolejki(wToku, job, () => (zatwierdz ? aplikacja.klient.zatwierdzZadanie(job) : aplikacja.klient.odrzucZadanie(job)), () => { if (aktywny) rysujSzczegol(); }).then((w) => {
-          if (!aktywny || w.wynik === 'pominieto') return;
-          if (w.wynik === 'ok') aplikacja.toast(zatwierdz ? T.zatwierdzono : T.odrzucono);
-          else if (w.wynik === 'blad') { blad(w.blad, zatwierdz ? T.zatwierdzBlad : T.odrzucBlad); return; }
-          return wczytaj(); // także po E_CONFLICT: ktoś już rozstrzygnął — lista się odświeża, bez komunikatu o błędzie
+      case 'send':
+      case 'reject': {
+        const approve = action === 'send';
+        void executeQueueTask(inProgress, job, () => (approve ? app.client.approveTask(job) : app.client.rejectTask(job)), () => { if (active) renderDetail(); }).then((w) => {
+          if (!active || w.result === 'skipped') return;
+          if (w.result === 'ok') app.toast(approve ? T.approved : T.rejected);
+          else if (w.result === 'error') { error(w.error, approve ? T.approveError : T.rejectError); return; }
+          return load(); // także po E_CONFLICT: ktoś już rozstrzygnął — lista się odświeża, bez komunikatu o błędzie
         });
         break;
       }
@@ -253,8 +253,8 @@ export function montujWiadomosci(aplikacja: Aplikacja, korzen: HTMLElement): () 
   });
 
   // „mail.new” nie istnieje w kontrakcie — poczta odświeża się na zmianę kolejki (zatwierdzenia szkiców) i powiadomienia.
-  const wypisz = aplikacja.nasluchuj((k) => { if (k.type === 'queue.changed' || k.type === 'notify.created') void wczytaj(); });
-  rysujSzczegol();
-  void wczytaj();
-  return () => { aktywny = false; wypisz(); };
+  const unsubscribe = app.listen((k) => { if (k.type === 'queue.changed' || k.type === 'notify.created') void load(); });
+  renderDetail();
+  void load();
+  return () => { active = false; unsubscribe(); };
 }

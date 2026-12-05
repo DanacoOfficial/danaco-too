@@ -13,102 +13,102 @@
 <link rel="stylesheet" href="too-kit.css">
 <script src="too-mockup.js"></script>
 <style>
-  .dz-poz__tytul { font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px; justify-content: space-between; }
-  .dz-poz__opis { font-size: 12px; color: var(--too-tekst-3); margin-top: 2px; }
-  .dz-akcja { font-size: 12px; font-weight: 600; color: var(--too-akcent); background: none; border: 0; padding: 4px 8px; border-radius: var(--too-r-sm); cursor: pointer; white-space: nowrap; }
-  .dz-akcja:hover { background: var(--too-akcent-tlo); }
-  .dz-akcja--stop { color: var(--too-blad); }
-  .dz-akcja--brak { color: var(--too-tekst-3); font-weight: 400; cursor: default; }
-  .dz-akcja--brak:hover { background: none; }
-  .dz-szczegoly { display: grid; grid-template-columns: 90px 1fr; gap: 8px 12px; font-size: 13.5px; }
-  .dz-szczegoly span { color: var(--too-tekst-3); font-size: 12.5px; }
-  .dz-cofniecie { padding: 14px; border-radius: var(--too-r-lg); background: var(--too-akcent-tlo); display: grid; gap: 10px; }
-  .dz-okno { width: 1100px; height: 640px; }
-  .dz-tabela { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-  .dz-tabela th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--too-tekst-3); padding: 10px 12px; border-bottom: 1px solid var(--too-linia); }
-  .dz-tabela td { padding: 11px 12px; border-bottom: 1px solid var(--too-linia); }
-  .dz-tabela tr { transition: background-color var(--too-t-krotki); }
-  .dz-tabela tbody tr:hover { background: var(--too-powierzchnia-2); }
-  .dz-tabela tr.dz-nowy { animation: dz-blysk 2.4s var(--too-ease-standard) both; }
-  @keyframes dz-blysk { 0% { background: var(--too-too-tlo); } 100% { background: transparent; } }
+  .log-item__title { font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+  .log-item__description { font-size: 12px; color: var(--too-text-3); margin-top: 2px; }
+  .log-action { font-size: 12px; font-weight: 600; color: var(--too-accent); background: none; border: 0; padding: 4px 8px; border-radius: var(--too-r-sm); cursor: pointer; white-space: nowrap; }
+  .log-action:hover { background: var(--too-accent-background); }
+  .log-action--stop { color: var(--too-error); }
+  .log-action--none { color: var(--too-text-3); font-weight: 400; cursor: default; }
+  .log-action--none:hover { background: none; }
+  .log-details { display: grid; grid-template-columns: 90px 1fr; gap: 8px 12px; font-size: 13.5px; }
+  .log-details span { color: var(--too-text-3); font-size: 12.5px; }
+  .log-undo { padding: 14px; border-radius: var(--too-r-lg); background: var(--too-accent-background); display: grid; gap: 10px; }
+  .log-window { width: 1100px; height: 640px; }
+  .log-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .log-table th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--too-text-3); padding: 10px 12px; border-bottom: 1px solid var(--too-line); }
+  .log-table td { padding: 11px 12px; border-bottom: 1px solid var(--too-line); }
+  .log-table tr { transition: background-color var(--too-t-short); }
+  .log-table tbody tr:hover { background: var(--too-surface-2); }
+  .log-table tr.log-new { animation: log-flash 2.4s var(--too-ease-standard) both; }
+  @keyframes log-flash { 0% { background: var(--too-too-background); } 100% { background: transparent; } }
 </style>
 </head>
 <body>
-<header data-too-pasek></header>
-<section class="too-makieta-naglowek">
-  <p class="too-nadtytul">12 · dziennik działań</p>
-  <h1>Dziennik — <span class="too-zorza-tekst">każda czynność jawna</span></h1>
+<header data-too-bar></header>
+<section class="too-mockup-header">
+  <p class="too-eyebrow">12 · dziennik działań</p>
+  <h1>Dziennik — <span class="too-aurora-text">każda czynność jawna</span></h1>
   <p>Każda czynność asystenta z godziną, opisem i akcją: Cofnij, Zatrzymaj albo „Nie do cofnięcia” z przyczyną. Cofnięcie wysyłki działa, dopóki wiadomość czeka w kolejce.</p>
 </section>
-<main class="too-makieta-tresc">
-  <div class="too-scena">
+<main class="too-mockup-content">
+  <div class="too-scene">
     <div>
-      <div class="too-telefon"><div class="too-telefon__ekran">
-        <div class="too-telefon__status"><span class="too-num">9:41</span><span class="too-telefon__wyspa"></span><span>5G · 82 %</span></div>
-        <div class="too-ekran-glowa"><h2>Dziennik</h2><div class="too-ekran-glowa__koniec"><button class="too-btn too-btn--cichy too-btn--ikona too-btn--maly" type="button" aria-label="Filtruj"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-filtr"/></svg></button></div></div>
-        <div class="too-ekran-tresc">
-          <div class="too-zakladki" role="group" aria-label="Filtr"><button type="button" aria-pressed="true">Wszystko</button><button type="button" aria-pressed="false">Do cofnięcia</button><button type="button" aria-pressed="false">Błędy</button></div>
-          <div class="too-os-czasu too-sekwencja">
-            <div class="too-os-czasu__poz"><span class="too-os-czasu__czas">09:41</span><span class="too-os-czasu__kropka too-os-czasu__kropka--too"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-wyslij"/></svg></span><div><div class="dz-poz__tytul">Wysłano odpowiedź<button class="dz-akcja" type="button">Cofnij 0:42</button></div><div class="dz-poz__opis">Kancelaria Orzeł · zatwierdzone ręcznie</div></div></div>
-            <div class="too-os-czasu__poz"><span class="too-os-czasu__czas">09:12</span><span class="too-os-czasu__kropka too-os-czasu__kropka--too"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-agent"/></svg></span><div><div class="dz-poz__tytul">Uruchomiono agenta<button class="dz-akcja dz-akcja--stop" type="button">Zatrzymaj</button></div><div class="dz-poz__opis">diagnostic · odczyt · 1,20 zł</div></div></div>
-            <div class="too-os-czasu__poz"><span class="too-os-czasu__czas">08:55</span><span class="too-os-czasu__kropka too-os-czasu__kropka--ok"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-pamiec"/></svg></span><div><div class="dz-poz__tytul">Zapisano do pamięci<button class="dz-akcja" type="button">Cofnij</button></div><div class="dz-poz__opis">Termin K-2026/114 · krótko</div></div></div>
-            <div class="too-os-czasu__poz"><span class="too-os-czasu__czas">08:40</span><span class="too-os-czasu__kropka too-os-czasu__kropka--blad"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-tarcza"/></svg></span><div><div class="dz-poz__tytul">Odrzucono polecenie<span class="dz-akcja dz-akcja--brak">Brak zmian</span></div><div class="dz-poz__opis">SMS z nieznanego numeru · jako dane</div></div></div>
-            <div class="too-os-czasu__poz"><span class="too-os-czasu__czas">wczoraj</span><span class="too-os-czasu__kropka too-os-czasu__kropka--ok"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-portfel"/></svg></span><div><div class="dz-poz__tytul">Zmieniono próg kosztów<button class="dz-akcja" type="button">Cofnij</button></div><div class="dz-poz__opis">Agent budowa-android · 8,00 zł</div></div></div>
-            <div class="too-os-czasu__poz"><span class="too-os-czasu__czas">wczoraj</span><span class="too-os-czasu__kropka"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-wiadomosc"/></svg></span><div><div class="dz-poz__tytul">Wysłano e-mail<span class="dz-akcja dz-akcja--brak">Nie do cofnięcia</span></div><div class="dz-poz__opis">Zespół serwisu · poziom 2</div></div></div>
+      <div class="too-phone"><div class="too-phone__screen">
+        <div class="too-phone__status"><span class="too-num">9:41</span><span class="too-phone__island"></span><span>5G · 82 %</span></div>
+        <div class="too-screen-head"><h2>Dziennik</h2><div class="too-screen-head__end"><button class="too-btn too-btn--quiet too-btn--icon too-btn--small" type="button" aria-label="Filtruj"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-filter"/></svg></button></div></div>
+        <div class="too-screen-content">
+          <div class="too-tabs" role="group" aria-label="Filtr"><button type="button" aria-pressed="true">Wszystko</button><button type="button" aria-pressed="false">Do cofnięcia</button><button type="button" aria-pressed="false">Błędy</button></div>
+          <div class="too-timeline too-sequence">
+            <div class="too-timeline__item"><span class="too-timeline__time">09:41</span><span class="too-timeline__dot too-timeline__dot--too"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-send"/></svg></span><div><div class="log-item__title">Wysłano odpowiedź<button class="log-action" type="button">Cofnij 0:42</button></div><div class="log-item__description">Kancelaria Orzeł · zatwierdzone ręcznie</div></div></div>
+            <div class="too-timeline__item"><span class="too-timeline__time">09:12</span><span class="too-timeline__dot too-timeline__dot--too"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-agent"/></svg></span><div><div class="log-item__title">Uruchomiono agenta<button class="log-action log-action--stop" type="button">Zatrzymaj</button></div><div class="log-item__description">diagnostic · odczyt · 1,20 zł</div></div></div>
+            <div class="too-timeline__item"><span class="too-timeline__time">08:55</span><span class="too-timeline__dot too-timeline__dot--ok"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-memory"/></svg></span><div><div class="log-item__title">Zapisano do pamięci<button class="log-action" type="button">Cofnij</button></div><div class="log-item__description">Termin K-2026/114 · krótko</div></div></div>
+            <div class="too-timeline__item"><span class="too-timeline__time">08:40</span><span class="too-timeline__dot too-timeline__dot--error"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-shield"/></svg></span><div><div class="log-item__title">Odrzucono polecenie<span class="log-action log-action--none">Brak zmian</span></div><div class="log-item__description">SMS z nieznanego numeru · jako dane</div></div></div>
+            <div class="too-timeline__item"><span class="too-timeline__time">wczoraj</span><span class="too-timeline__dot too-timeline__dot--ok"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-wallet"/></svg></span><div><div class="log-item__title">Zmieniono próg kosztów<button class="log-action" type="button">Cofnij</button></div><div class="log-item__description">Agent budowa-android · 8,00 zł</div></div></div>
+            <div class="too-timeline__item"><span class="too-timeline__time">wczoraj</span><span class="too-timeline__dot"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-message"/></svg></span><div><div class="log-item__title">Wysłano e-mail<span class="log-action log-action--none">Nie do cofnięcia</span></div><div class="log-item__description">Zespół serwisu · poziom 2</div></div></div>
           </div>
         </div>
-        <nav class="too-nawigacja-dol" aria-label="Główna"><a href="too-01-conversation-phone.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-rozmowa"/></svg>Rozmowa</a><a href="too-05-context.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-kontekst"/></svg>Kontekst</a><a href="too-07-decisions-agents.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-decyzja"/></svg>Decyzje</a><a href="#" aria-current="page"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-wiecej"/></svg>Więcej</a></nav>
+        <nav class="too-navigation-bottom" aria-label="Główna"><a href="too-01-conversation-phone.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-conversation"/></svg>Rozmowa</a><a href="too-05-context.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-context"/></svg>Kontekst</a><a href="too-07-decisions-agents.html"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-decision"/></svg>Decyzje</a><a href="#" aria-current="page"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-more"/></svg>Więcej</a></nav>
       </div></div>
-      <p class="too-scena__opis"><b>A · Oś czasu</b>Każda czynność z godziną i akcją; trwająca czynność pulsuje laguną.</p>
+      <p class="too-scene__description"><b>A · Oś czasu</b>Każda czynność z godziną i akcją; trwająca czynność pulsuje laguną.</p>
     </div>
     <div>
-      <div class="too-telefon"><div class="too-telefon__ekran">
-        <div class="too-telefon__status"><span class="too-num">9:41</span><span class="too-telefon__wyspa"></span><span>5G · 82 %</span></div>
-        <div class="too-ekran-glowa"><button class="too-btn too-btn--cichy too-btn--ikona too-btn--maly" type="button" aria-label="Wstecz" style="transform:rotate(180deg)"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-strzalka"/></svg></button><h2 style="font-size:19px">Czynność</h2></div>
-        <div class="too-ekran-tresc">
-          <div class="too-karta" style="padding:16px;display:grid;gap:12px"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="font-size:17px">Wysłano odpowiedź</h3><span class="too-plakietka too-plakietka--ok">Wykonano</span></div>
-            <div class="dz-szczegoly"><span>Czas</span><b class="too-num" style="font-weight:500">14.10, 09:41:07</b><span>Do</span><b style="font-weight:500">Kancelaria Orzeł</b><span>Poziom</span><b style="font-weight:500">1 · ręcznie</b><span>Źródło</span><b style="font-weight:500">Projekt z 09:40</b></div></div>
-          <div class="dz-cofniecie"><div class="too-lista__tytul">Cofnięcie</div><p style="font-size:13px;color:var(--too-tekst-2)">Wysyłka jest w kolejce. Możesz ją cofnąć do <b class="too-num">09:42</b>.</p><div class="too-postep" style="--too-postep:70%"><span></span></div><button class="too-btn too-btn--glowny" type="button">Cofnij wysyłkę</button></div>
-          <div class="too-toast too-szklo" role="status"><span class="too-ikona-tlo too-ikona-tlo--ok" style="width:30px;height:30px"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-ok"/></svg></span><div><div class="too-lista__tytul">Cofnięto</div><div class="too-lista__opis">Wiadomość wróciła do projektów. Wpis dopisany do dziennika.</div></div></div>
-          <div class="too-karta" style="padding:14px;opacity:.85"><div class="too-lista__tytul">Nie do cofnięcia</div><p style="font-size:12.5px;color:var(--too-tekst-3);margin:4px 0 10px">E-mail wysłany wczoraj do zespołu serwisu: można tylko wysłać sprostowanie.</p><button class="too-btn too-btn--wtorny too-btn--maly" type="button" disabled>Cofnij</button></div>
+      <div class="too-phone"><div class="too-phone__screen">
+        <div class="too-phone__status"><span class="too-num">9:41</span><span class="too-phone__island"></span><span>5G · 82 %</span></div>
+        <div class="too-screen-head"><button class="too-btn too-btn--quiet too-btn--icon too-btn--small" type="button" aria-label="Wstecz" style="transform:rotate(180deg)"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-arrow"/></svg></button><h2 style="font-size:19px">Czynność</h2></div>
+        <div class="too-screen-content">
+          <div class="too-card" style="padding:16px;display:grid;gap:12px"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="font-size:17px">Wysłano odpowiedź</h3><span class="too-badge too-badge--ok">Wykonano</span></div>
+            <div class="log-details"><span>Czas</span><b class="too-num" style="font-weight:500">14.10, 09:41:07</b><span>Do</span><b style="font-weight:500">Kancelaria Orzeł</b><span>Poziom</span><b style="font-weight:500">1 · ręcznie</b><span>Źródło</span><b style="font-weight:500">Projekt z 09:40</b></div></div>
+          <div class="log-undo"><div class="too-list__title">Cofnięcie</div><p style="font-size:13px;color:var(--too-text-2)">Wysyłka jest w kolejce. Możesz ją cofnąć do <b class="too-num">09:42</b>.</p><div class="too-progress" style="--too-progress:70%"><span></span></div><button class="too-btn too-btn--main" type="button">Cofnij wysyłkę</button></div>
+          <div class="too-toast too-glass" role="status"><span class="too-icon-background too-icon-background--ok" style="width:30px;height:30px"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-ok"/></svg></span><div><div class="too-list__title">Cofnięto</div><div class="too-list__description">Wiadomość wróciła do projektów. Wpis dopisany do dziennika.</div></div></div>
+          <div class="too-card" style="padding:14px;opacity:.85"><div class="too-list__title">Nie do cofnięcia</div><p style="font-size:12.5px;color:var(--too-text-3);margin:4px 0 10px">E-mail wysłany wczoraj do zespołu serwisu: można tylko wysłać sprostowanie.</p><button class="too-btn too-btn--secondary too-btn--small" type="button" disabled>Cofnij</button></div>
         </div>
       </div></div>
-      <p class="too-scena__opis"><b>B · Szczegóły i cofnięcie</b>Pasek pozostałego czasu, potwierdzenie w toaście; czynność nieodwracalna z wyłączonym przyciskiem i wyjaśnieniem.</p>
+      <p class="too-scene__description"><b>B · Szczegóły i cofnięcie</b>Pasek pozostałego czasu, potwierdzenie w toaście; czynność nieodwracalna z wyłączonym przyciskiem i wyjaśnieniem.</p>
     </div>
     <div>
-      <div class="too-telefon"><div class="too-telefon__ekran">
-        <div class="too-telefon__status"><span class="too-num">9:41</span><span class="too-telefon__wyspa"></span><span>5G · 82 %</span></div>
-        <div class="too-ekran-glowa"><h2>Dziennik</h2></div>
-        <div class="too-ekran-tresc">
-          <div class="too-komunikat"><svg class="too-i" aria-hidden="true" style="color:var(--too-ok)"><use href="too-icons.svg#i-ok"/></svg><div style="flex:1"><div class="too-komunikat__tytul">Cofnięto: zapis do pamięci</div></div><button class="dz-akcja" type="button">Ponów</button></div>
-          <div class="too-komunikat too-komunikat--blad" role="alert"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-blad"/></svg><div><div class="too-komunikat__tytul">Nie udało się cofnąć</div><div class="too-komunikat__opis">Agent już zakończył pracę. Zmiana nie była zapisana na serwerze.</div></div></div>
-          <div class="too-karta" style="padding:16px;display:grid;gap:10px" aria-busy="true"><div class="too-szkielet" style="width:35%"></div><div class="too-szkielet" style="width:85%"></div><div class="too-szkielet" style="width:60%"></div></div>
-          <div style="text-align:center;padding:20px 10px"><img src="logo/too-symbol-mono.svg" width="52" height="52" alt="" style="opacity:.35;filter:invert(1)"><h3 style="font-size:17px;margin-top:10px">Dziennik pusty</h3><p style="font-size:13px;color:var(--too-tekst-2)">Czynności asystenta pojawią się tutaj.</p></div>
+      <div class="too-phone"><div class="too-phone__screen">
+        <div class="too-phone__status"><span class="too-num">9:41</span><span class="too-phone__island"></span><span>5G · 82 %</span></div>
+        <div class="too-screen-head"><h2>Dziennik</h2></div>
+        <div class="too-screen-content">
+          <div class="too-message"><svg class="too-i" aria-hidden="true" style="color:var(--too-ok)"><use href="too-icons.svg#i-ok"/></svg><div style="flex:1"><div class="too-message__title">Cofnięto: zapis do pamięci</div></div><button class="log-action" type="button">Ponów</button></div>
+          <div class="too-message too-message--error" role="alert"><svg class="too-i" aria-hidden="true"><use href="too-icons.svg#i-error"/></svg><div><div class="too-message__title">Nie udało się cofnąć</div><div class="too-message__description">Agent już zakończył pracę. Zmiana nie była zapisana na serwerze.</div></div></div>
+          <div class="too-card" style="padding:16px;display:grid;gap:10px" aria-busy="true"><div class="too-skeleton" style="width:35%"></div><div class="too-skeleton" style="width:85%"></div><div class="too-skeleton" style="width:60%"></div></div>
+          <div style="text-align:center;padding:20px 10px"><img src="logo/too-symbol-mono.svg" width="52" height="52" alt="" style="opacity:.35;filter:invert(1)"><h3 style="font-size:17px;margin-top:10px">Dziennik pusty</h3><p style="font-size:13px;color:var(--too-text-2)">Czynności asystenta pojawią się tutaj.</p></div>
         </div>
       </div></div>
-      <p class="too-scena__opis"><b>C · Stany</b>Potwierdzenie, błąd cofania, ładowanie, pusty dziennik.</p>
+      <p class="too-scene__description"><b>C · Stany</b>Potwierdzenie, błąd cofania, ładowanie, pusty dziennik.</p>
     </div>
     <div>
-      <div class="too-okno dz-okno">
-        <div class="too-okno__belka"><img src="logo/too-symbol.svg" width="20" height="20" alt="">Danaco Too · Dziennik<div class="too-okno__sterowanie"><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-minus"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-zamknij"/></svg></span></div></div>
+      <div class="too-window log-window">
+        <div class="too-window__bar"><img src="logo/too-symbol.svg" width="20" height="20" alt="">Danaco Too · Dziennik<div class="too-window__controls"><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-minus"/></svg></span><span><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-close"/></svg></span></div></div>
         <div style="padding:20px 24px;display:grid;gap:14px">
-          <div style="display:flex;gap:10px;align-items:center"><h2 style="font-size:20px">Dziennik działań</h2><div class="too-segment" role="group" aria-label="Filtr" style="margin-left:auto"><button type="button" aria-pressed="true">Wszystko</button><button type="button" aria-pressed="false">Do cofnięcia</button><button type="button" aria-pressed="false">Błędy</button></div><button class="too-btn too-btn--wtorny too-btn--maly" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-plik"/></svg>Eksport CSV</button></div>
-          <div class="too-karta" style="padding:4px 8px">
-            <table class="dz-tabela">
+          <div style="display:flex;gap:10px;align-items:center"><h2 style="font-size:20px">Dziennik działań</h2><div class="too-segment" role="group" aria-label="Filtr" style="margin-left:auto"><button type="button" aria-pressed="true">Wszystko</button><button type="button" aria-pressed="false">Do cofnięcia</button><button type="button" aria-pressed="false">Błędy</button></div><button class="too-btn too-btn--secondary too-btn--small" type="button"><svg class="too-i too-i--s" aria-hidden="true"><use href="too-icons.svg#i-file"/></svg>Eksport CSV</button></div>
+          <div class="too-card" style="padding:4px 8px">
+            <table class="log-table">
               <thead><tr><th>Czas</th><th>Czynność</th><th>Szczegóły</th><th>Poziom</th><th>Stan</th><th></th></tr></thead>
               <tbody>
-                <tr class="dz-nowy"><td class="too-mono">09:41</td><td>Wysłano odpowiedź</td><td>Kancelaria Orzeł · zatwierdzone ręcznie</td><td>1</td><td><span class="too-plakietka too-plakietka--too">W kolejce</span></td><td><button class="dz-akcja" type="button">Cofnij 0:42</button></td></tr>
-                <tr><td class="too-mono">09:12</td><td>Uruchomiono agenta</td><td>diagnostic · odczyt · 1,20 zł</td><td>—</td><td><span class="too-plakietka too-plakietka--akcent">Pracuje</span></td><td><button class="dz-akcja dz-akcja--stop" type="button">Zatrzymaj</button></td></tr>
-                <tr><td class="too-mono">08:55</td><td>Zapisano do pamięci</td><td>Termin K-2026/114 · krótko</td><td>—</td><td><span class="too-plakietka too-plakietka--ok">Gotowe</span></td><td><button class="dz-akcja" type="button">Cofnij</button></td></tr>
-                <tr><td class="too-mono">08:40</td><td>Odrzucono polecenie</td><td>SMS z nieznanego numeru · jako dane</td><td>0</td><td><span class="too-plakietka too-plakietka--blad">Zablokowano</span></td><td><span class="dz-akcja dz-akcja--brak">Brak zmian</span></td></tr>
-                <tr><td class="too-mono">13.10</td><td>Zmieniono próg kosztów</td><td>Agent budowa-android · 8,00 zł</td><td>—</td><td><span class="too-plakietka too-plakietka--ok">Gotowe</span></td><td><button class="dz-akcja" type="button">Cofnij</button></td></tr>
-                <tr><td class="too-mono">13.10</td><td>Wysłano e-mail</td><td>Zespół serwisu</td><td>2</td><td><span class="too-plakietka too-plakietka--ok">Wysłano</span></td><td><span class="dz-akcja dz-akcja--brak">Nie do cofnięcia</span></td></tr>
+                <tr class="log-new"><td class="too-mono">09:41</td><td>Wysłano odpowiedź</td><td>Kancelaria Orzeł · zatwierdzone ręcznie</td><td>1</td><td><span class="too-badge too-badge--too">W kolejce</span></td><td><button class="log-action" type="button">Cofnij 0:42</button></td></tr>
+                <tr><td class="too-mono">09:12</td><td>Uruchomiono agenta</td><td>diagnostic · odczyt · 1,20 zł</td><td>—</td><td><span class="too-badge too-badge--accent">Pracuje</span></td><td><button class="log-action log-action--stop" type="button">Zatrzymaj</button></td></tr>
+                <tr><td class="too-mono">08:55</td><td>Zapisano do pamięci</td><td>Termin K-2026/114 · krótko</td><td>—</td><td><span class="too-badge too-badge--ok">Gotowe</span></td><td><button class="log-action" type="button">Cofnij</button></td></tr>
+                <tr><td class="too-mono">08:40</td><td>Odrzucono polecenie</td><td>SMS z nieznanego numeru · jako dane</td><td>0</td><td><span class="too-badge too-badge--error">Zablokowano</span></td><td><span class="log-action log-action--none">Brak zmian</span></td></tr>
+                <tr><td class="too-mono">13.10</td><td>Zmieniono próg kosztów</td><td>Agent budowa-android · 8,00 zł</td><td>—</td><td><span class="too-badge too-badge--ok">Gotowe</span></td><td><button class="log-action" type="button">Cofnij</button></td></tr>
+                <tr><td class="too-mono">13.10</td><td>Wysłano e-mail</td><td>Zespół serwisu</td><td>2</td><td><span class="too-badge too-badge--ok">Wysłano</span></td><td><span class="log-action log-action--none">Nie do cofnięcia</span></td></tr>
               </tbody>
             </table>
           </div>
         </div>
       </div>
-      <p class="too-scena__opis"><b>D · Komputer</b>Tabela z filtrem i eksportem; nowy wpis rozbłyska laguną.</p>
+      <p class="too-scene__description"><b>D · Komputer</b>Tabela z filtrem i eksportem; nowy wpis rozbłyska laguną.</p>
     </div>
   </div>
 </main>

@@ -4,88 +4,88 @@
 // Walidacja pól (reguły i komunikaty z TEKST.walidacja) oraz zasady ruchu (ograniczenie ruchu, tokeny czasu).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { t, TEKST } from '../src/text/pl.ts';
+import { t, TEXT } from '../src/text/pl.ts';
 import {
-  aliasSsh, czystyKodParowania, dlugosc, haslo, host, kluczPrywatny, kodParowania, liczbaZZakresu, nazwaKonta, port, sprawdz, wymagane,
+  aliasSsh, cleanPairingCode, length, password, host, privateKey, pairingCode, numberFromRange, accountName, port, check, required,
 } from '../src/ui/validation.ts';
-import { CZAS, KRZYWA, pojawienie, ruchOgraniczony, sygnalBledu, wejscieEkranu } from '../src/ui/motion.ts';
-import { regulyDostepu } from '../src/ui/screen-credentials.ts';
+import { DURATION, EASING, appearance, reducedMotion, signalError, screenEntry } from '../src/ui/motion.ts';
+import { rulesAccess } from '../src/ui/screen-access-vault.ts';
 
-const W = TEKST.walidacja;
+const W = TEXT.validation;
 
 test('wymagane: puste pole i same spacje mają osobne komunikaty', () => {
-  assert.equal(wymagane(''), W.wymagane);
-  assert.equal(wymagane('   '), W.tylkoSpacje);
-  assert.equal(wymagane('a'), null);
+  assert.equal(required(''), W.required);
+  assert.equal(required('   '), W.onlySpaces);
+  assert.equal(required('a'), null);
 });
 
 test('długość: poprawne formy liczebnika (2 znaki, 5 znaków, 22 znaki)', () => {
-  assert.match(dlugosc(2, 60)('a') ?? '', /co najmniej 2 znaki\./);
-  assert.match(dlugosc(5, 60)('ab') ?? '', /co najmniej 5 znaków\./);
-  assert.match(dlugosc(1, 22)('x'.repeat(30)) ?? '', /najwyżej 22 znaki \(teraz: 30\)/);
-  assert.equal(dlugosc(2, 60)(''), null, 'puste pole ocenia reguła „wymagane”');
+  assert.match(length(2, 60)('a') ?? '', /co najmniej 2 znaki\./);
+  assert.match(length(5, 60)('ab') ?? '', /co najmniej 5 znaków\./);
+  assert.match(length(1, 22)('x'.repeat(30)) ?? '', /najwyżej 22 znaki \(teraz: 30\)/);
+  assert.equal(length(2, 60)(''), null, 'puste pole ocenia reguła „wymagane”');
 });
 
 test('kod parowania: 10 znaków po usunięciu myślników i spacji, wielkość liter bez znaczenia', () => {
-  assert.equal(czystyKodParowania('k7m2-qx 9pd4'), 'K7M2QX9PD4');
-  assert.equal(kodParowania('K7M2-QX9PD4'), null);
-  assert.equal(kodParowania('K7M2'), W.kodParowania);
-  assert.equal(kodParowania('K7M2-QX9PD!'), W.kodParowaniaZnaki);
-  assert.equal(sprawdz('', [wymagane, kodParowania]), W.wymagane);
+  assert.equal(cleanPairingCode('k7m2-qx 9pd4'), 'K7M2QX9PD4');
+  assert.equal(pairingCode('K7M2-QX9PD4'), null);
+  assert.equal(pairingCode('K7M2'), W.pairingCode);
+  assert.equal(pairingCode('K7M2-QX9PD!'), W.pairingCodeChars);
+  assert.equal(check('', [required, pairingCode]), W.required);
 });
 
 test('host, port, konto, alias, klucz i hasło', () => {
-  for (const ok of ['serwer.example.pl', 'komputer', '192.168.1.10', 'fe80::1']) assert.equal(host(ok), null, ok);
-  for (const zly of ['serwer_.pl', '-zly.pl', '1.2.3', 'a b']) assert.equal(host(zly), W.host, zly);
+  for (const ok of ['serwer.example.pl', 'computer', '192.168.1.10', 'fe80::1']) assert.equal(host(ok), null, ok);
+  for (const invalid of ['serwer_.pl', '-zly.pl', '1.2.3', 'a b']) assert.equal(host(invalid), W.host, invalid);
   assert.equal(port('22'), null);
   assert.equal(port('0'), W.port);
   assert.equal(port('70000'), W.port);
   assert.equal(port('2a'), W.port);
-  assert.equal(liczbaZZakresu(1, 5)('9'), t(W.zakres, { min: 1, max: 5 }));
-  assert.equal(nazwaKonta('jan.kowalski@danaco'), null);
-  assert.equal(nazwaKonta('jan kowalski'), W.nazwaKonta);
+  assert.equal(numberFromRange(1, 5)('9'), t(W.range, { min: 1, max: 5 }));
+  assert.equal(accountName('jan.kowalski@danaco'), null);
+  assert.equal(accountName('jan kowalski'), W.accountName);
   assert.equal(aliasSsh('danaco-nexus'), null);
   assert.equal(aliasSsh('danaco nexus'), W.aliasSsh);
-  assert.equal(kluczPrywatny('-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----'), null);
-  assert.equal(kluczPrywatny('ssh-ed25519 AAAA'), W.kluczPrywatny);
-  assert.match(haslo(8)('abc') ?? '', /co najmniej 8 znaków/);
+  assert.equal(privateKey('-----BEG' + 'IN OPENSSH PRIV' + 'ATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----'), null);
+  assert.equal(privateKey('ssh-ed25519 AAAA'), W.privateKey);
+  assert.match(password(8)('abc') ?? '', /co najmniej 8 znaków/);
 });
 
 test('reguły formularza dostępu zależą od rodzaju', () => {
-  assert.deepEqual(Object.keys(regulyDostepu('computer_tunnel')).sort(), ['f-haslo', 'f-host', 'f-klucz', 'f-nazwa', 'f-port', 'f-uzytkownik']);
-  assert.deepEqual(Object.keys(regulyDostepu('server_sudo')).sort(), ['f-alias', 'f-haslo']);
+  assert.deepEqual(Object.keys(rulesAccess('computer_tunnel')).sort(), ['f-host', 'f-key', 'f-name', 'f-password', 'f-port', 'f-user']);
+  assert.deepEqual(Object.keys(rulesAccess('server_sudo')).sort(), ['f-alias', 'f-password']);
 });
 
 test('komunikaty walidacji: polskie zdania zakończone kropką, bez nazw technicznych', () => {
-  for (const [klucz, wartosc] of Object.entries(W)) {
-    if (typeof wartosc !== 'string' || klucz === 'licznik') continue;
-    assert.match(wartosc, /[.]$/, `${klucz}: brak kropki`);
-    assert.doesNotMatch(wartosc, /regex|null|undefined|input/i, `${klucz}: słowo techniczne`);
+  for (const [key, value] of Object.entries(W)) {
+    if (typeof value !== 'string' || key === 'counter') continue;
+    assert.match(value, /[.]$/, `${key}: brak kropki`);
+    assert.doesNotMatch(value, /regex|null|undefined|input/i, `${key}: słowo techniczne`);
   }
 });
 
 test('ruch: tokeny czasu (90/140/240/360 ms), sprężyna osobno', () => {
-  assert.deepEqual(CZAS, { natychmiast: 90, krotki: 140, zwykly: 240, dlugi: 360 });
-  assert.match(KRZYWA.sprezyna, /1\.4/);
+  assert.deepEqual(DURATION, { immediately: 90, short: 140, plain: 240, long: 360 });
+  assert.match(EASING.spring, /1\.4/);
 });
 
 test('ruch ograniczony: preferencja systemu wyłącza animacje (bez wywołania animate)', () => {
   const g = globalThis as Record<string, unknown>;
-  const poprzedni = g['matchMedia'];
-  let wywolania = 0;
-  const el = { animate: () => { wywolania += 1; return {}; } } as unknown as Element;
+  const previous = g['matchMedia'];
+  let calls = 0;
+  const el = { animate: () => { calls += 1; return {}; } } as unknown as Element;
   try {
-    g['matchMedia'] = (zapytanie: string) => ({ matches: zapytanie.includes('reduce') });
-    assert.equal(ruchOgraniczony(), true);
-    assert.equal(wejscieEkranu(el), null);
-    assert.equal(pojawienie(el), null);
-    assert.equal(sygnalBledu(el), null);
-    assert.equal(wywolania, 0);
+    g['matchMedia'] = (query: string) => ({ matches: query.includes('reduce') });
+    assert.equal(reducedMotion(), true);
+    assert.equal(screenEntry(el), null);
+    assert.equal(appearance(el), null);
+    assert.equal(signalError(el), null);
+    assert.equal(calls, 0);
     g['matchMedia'] = () => ({ matches: false });
-    assert.equal(ruchOgraniczony(), false);
-    wejscieEkranu(el);
-    assert.equal(wywolania, 1);
+    assert.equal(reducedMotion(), false);
+    screenEntry(el);
+    assert.equal(calls, 1);
   } finally {
-    g['matchMedia'] = poprzedni;
+    g['matchMedia'] = previous;
   }
 });

@@ -3,49 +3,49 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Komponenty interfejsu (przedrostek too-). Czyste funkcje budujące DOM.
 import type { DecisionInfo } from '@danaco-too/contract';
-import type { WiadomoscUi } from '../lib/chat';
+import type { MessageUi } from '../lib/chat';
 import { el } from '../lib/dom';
-import type { StanPolaczenia } from '../lib/ws';
-import { ETYKIETY_STANU } from '../lib/session';
+import type { ConnectionState } from '../lib/ws';
+import { STATE_LABELS } from '../lib/session';
 
-export function tooWiadomosc(w: WiadomoscUi): HTMLElement {
-  const dymek = el(
+export function tooMessage(w: MessageUi): HTMLElement {
+  const bubble = el(
     'div',
-    { class: `too-wiadomosc too-wiadomosc--${w.rola}`, 'data-testid': 'wiadomosc', 'data-rola': w.rola },
-    el('div', { class: 'too-wiadomosc__tekst' }, w.tekst || '…'),
-    w.status === 'trwa' ? el('span', { class: 'too-kursor', 'aria-hidden': 'true' }) : null,
-    w.status === 'interrupted' ? el('div', { class: 'too-wiadomosc__stan' }, 'Odpowiedź przerwana') : null,
-    w.status === 'failed' ? el('div', { class: 'too-wiadomosc__stan too-wiadomosc__stan--blad' }, 'Odpowiedź nie powiodła się') : null,
+    { class: `too-message too-message--${w.role}`, 'data-testid': 'message', 'data-role': w.role },
+    el('div', { class: 'too-message__text' }, w.text || '…'),
+    w.status === 'ongoing' ? el('span', { class: 'too-cursor', 'aria-hidden': 'true' }) : null,
+    w.status === 'interrupted' ? el('div', { class: 'too-message__state' }, 'Odpowiedź przerwana') : null,
+    w.status === 'failed' ? el('div', { class: 'too-message__state too-message__state--error' }, 'Odpowiedź nie powiodła się') : null,
   );
-  return dymek;
+  return bubble;
 }
 
-export function tooPasekStanu(s: StanPolaczenia): HTMLElement {
-  const klasa = s === 'polaczono' ? 'ok' : s === 'offline' || s === 'odwolane' ? 'blad' : 'uwaga';
+export function tooStatusBar(s: ConnectionState): HTMLElement {
+  const className = s === 'connected' ? 'ok' : s === 'offline' || s === 'revoked' ? 'error' : 'warning';
   return el(
     'span',
-    { class: `too-plakietka too-plakietka--${klasa}`, 'data-testid': 'stan-polaczenia', role: 'status' },
-    ETYKIETY_STANU[s],
+    { class: `too-badge too-badge--${className}`, 'data-testid': 'connection-state', role: 'status' },
+    STATE_LABELS[s],
   );
 }
 
-export function tooKartaDecyzji(d: DecisionInfo, naOtworz: (d: DecisionInfo) => void): HTMLElement {
-  const przycisk = el('button', { class: 'too-przycisk too-przycisk--maly', type: 'button' }, 'Otwórz');
-  przycisk.addEventListener('click', () => naOtworz(d));
+export function tooDecisionCard(d: DecisionInfo, onOpen: (d: DecisionInfo) => void): HTMLElement {
+  const button = el('button', { class: 'too-button too-button--small', type: 'button' }, 'Otwórz');
+  button.addEventListener('click', () => onOpen(d));
   return el(
     'article',
-    { class: `too-karta too-karta--decyzja${d.irreversible ? ' too-karta--krytyczna' : ''}`, 'data-testid': 'karta-decyzji' },
-    el('div', { class: 'too-karta__etykieta' }, d.irreversible ? 'Decyzja nieodwracalna' : 'Decyzja'),
-    el('h3', { class: 'too-karta__tytul' }, d.title),
-    el('p', { class: 'too-karta__opis' }, d.summary),
-    przycisk,
+    { class: `too-card too-card--decision${d.irreversible ? ' too-card--critical' : ''}`, 'data-testid': 'decision-card' },
+    el('div', { class: 'too-card__label' }, d.irreversible ? 'Decyzja nieodwracalna' : 'Decyzja'),
+    el('h3', { class: 'too-card__title' }, d.title),
+    el('p', { class: 'too-card__description' }, d.summary),
+    button,
   );
 }
 
-export function tooPustyStan(tekst: string): HTMLElement {
-  return el('p', { class: 'too-pusty' }, tekst);
+export function tooEmptyState(text: string): HTMLElement {
+  return el('p', { class: 'too-empty' }, text);
 }
 
-export function tooBlad(tekst: string): HTMLElement {
-  return el('div', { class: 'too-blad', role: 'alert' }, tekst);
+export function tooError(text: string): HTMLElement {
+  return el('div', { class: 'too-error', role: 'alert' }, text);
 }

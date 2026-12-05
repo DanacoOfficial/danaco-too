@@ -91,22 +91,22 @@ fun ConversationScreen(session: TooSession, focusInput: Boolean, onHistory: () -
         session.submit(text)
     }
 
-    Column(Modifier.fillMaxSize().background(c.tlo)) {
+    Column(Modifier.fillMaxSize().background(c.background)) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleLarge, color = c.tekst, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, softWrap = false, modifier = Modifier.testTag("tytul_rozmowy"))
+                Text(title, style = MaterialTheme.typography.titleLarge, color = c.text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, softWrap = false, modifier = Modifier.testTag("title_conversation"))
                 Text(
-                    if (state.bubbles.isEmpty()) "Napisz pierwszą wiadomość" else liczbaWiadomosci(state.bubbles.size),
-                    color = c.tekst3,
+                    if (state.bubbles.isEmpty()) "Napisz pierwszą wiadomość" else messageCount(state.bubbles.size),
+                    color = c.text3,
                     fontSize = 12.sp,
                 )
             }
             LinkBadge(link)
-            IconButton(onClick = onHistory, modifier = Modifier.testTag("przycisk_historii")) {
-                Icon(painterResource(R.drawable.ic_chat), contentDescription = "Historia rozmów", tint = c.tekst2)
+            IconButton(onClick = onHistory, modifier = Modifier.testTag("button_history")) {
+                Icon(painterResource(R.drawable.ic_chat), contentDescription = "Historia rozmów", tint = c.text2)
             }
-            IconButton(onClick = { session.newConversation() }, modifier = Modifier.testTag("przycisk_nowej_rozmowy")) {
-                Text("+", fontSize = 26.sp, color = c.akcent, modifier = Modifier.semantics { contentDescription = "Nowa rozmowa" })
+            IconButton(onClick = { session.newConversation() }, modifier = Modifier.testTag("button_new_conversation")) {
+                Text("+", fontSize = 26.sp, color = c.accent, modifier = Modifier.semantics { contentDescription = "Nowa rozmowa" })
             }
         }
         if (link is LinkState.Offline) {
@@ -119,19 +119,19 @@ fun ConversationScreen(session: TooSession, focusInput: Boolean, onHistory: () -
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (state.bubbles.isEmpty()) {
                 Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(painterResource(R.drawable.ic_chat), null, tint = c.akcent, modifier = Modifier.size(40.dp))
+                    Icon(painterResource(R.drawable.ic_chat), null, tint = c.accent, modifier = Modifier.size(40.dp))
                     Spacer(Modifier.size(12.dp))
-                    Text("Zacznij rozmowę", style = MaterialTheme.typography.titleLarge, color = c.tekst)
+                    Text("Zacznij rozmowę", style = MaterialTheme.typography.titleLarge, color = c.text)
                     Text(
                         "Asystent odpowiada na bieżąco — tekst pojawia się w trakcie pisania.",
-                        color = c.tekst2,
+                        color = c.text2,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             }
             LazyColumn(
                 state = list,
-                modifier = Modifier.fillMaxSize().testTag("lista_wiadomosci"),
+                modifier = Modifier.fillMaxSize().testTag("list_messages"),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -147,8 +147,8 @@ fun ConversationScreen(session: TooSession, focusInput: Boolean, onHistory: () -
         }
         Row(
             Modifier.fillMaxWidth().padding(12.dp)
-                .background(c.powierzchnia, RoundedCornerShape(TooTokens.Radius.xxl))
-                .border(1.dp, c.linia, RoundedCornerShape(TooTokens.Radius.xxl))
+                .background(c.surface, RoundedCornerShape(TooTokens.Radius.xxl))
+                .border(1.dp, c.line, RoundedCornerShape(TooTokens.Radius.xxl))
                 .padding(start = 6.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -156,7 +156,7 @@ fun ConversationScreen(session: TooSession, focusInput: Boolean, onHistory: () -
                 value = input,
                 onValueChange = { input = it },
                 placeholder = { Text("Napisz wiadomość…") },
-                modifier = Modifier.weight(1f).focusRequester(focus).testTag("pole_wiadomosci"),
+                modifier = Modifier.weight(1f).focusRequester(focus).testTag("field_message"),
                 maxLines = 5,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { send(input) }),
@@ -168,7 +168,7 @@ fun ConversationScreen(session: TooSession, focusInput: Boolean, onHistory: () -
             FilledIconButton(
                 onClick = { send(input) },
                 enabled = input.isNotBlank(),
-                modifier = Modifier.size(46.dp).testTag("przycisk_wysylania"),
+                modifier = Modifier.size(46.dp).testTag("button_send"),
             ) {
                 Icon(painterResource(R.drawable.ic_send), contentDescription = "Wyślij")
             }
@@ -183,24 +183,24 @@ private fun BubbleView(bubble: Bubble, onRetry: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (user) Arrangement.End else Arrangement.Start) {
         if (!user) {
             Box(
-                Modifier.size(28.dp).background(Brush.linearGradient(TooTokens.zorza), CircleShape),
+                Modifier.size(28.dp).background(Brush.linearGradient(TooTokens.aurora), CircleShape),
                 contentAlignment = Alignment.Center,
-            ) { Text("T", color = c.naAkcencie, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+            ) { Text("T", color = c.onAccent, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
             Spacer(Modifier.width(8.dp))
         }
         Column(
             Modifier
                 .widthIn(max = 310.dp)
                 .background(
-                    if (user) c.bankaUz else c.powierzchnia,
+                    if (user) c.bubbleUser else c.surface,
                     RoundedCornerShape(
                         topStart = 18.dp, topEnd = 18.dp,
                         bottomStart = if (user) 18.dp else 4.dp, bottomEnd = if (user) 4.dp else 18.dp,
                     ),
                 )
-                .then(if (user) Modifier else Modifier.border(1.dp, c.linia, RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 4.dp, bottomEnd = 18.dp)))
+                .then(if (user) Modifier else Modifier.border(1.dp, c.line, RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 4.dp, bottomEnd = 18.dp)))
                 .padding(horizontal = 14.dp, vertical = 10.dp)
-                .testTag(if (user) "dymek_uzytkownika" else "dymek_odpowiedzi"),
+                .testTag(if (user) "bubble_user" else "bubble_answer"),
         ) {
             val text = when {
                 bubble.text.isNotEmpty() -> bubble.text + if (bubble.state == BubbleState.Streaming) " ▍" else ""
@@ -209,7 +209,7 @@ private fun BubbleView(bubble: Bubble, onRetry: () -> Unit) {
             }
             if (text.isNotEmpty()) {
                 SelectionContainer {
-                    Text(text, color = if (user) c.naBankaUz else c.tekst, style = MaterialTheme.typography.bodyLarge)
+                    Text(text, color = if (user) c.onBubbleUser else c.text, style = MaterialTheme.typography.bodyLarge)
                 }
             }
             val meta = when (bubble.state) {
@@ -224,26 +224,26 @@ private fun BubbleView(bubble: Bubble, onRetry: () -> Unit) {
                 Text(
                     meta,
                     color = when {
-                        bubble.state == BubbleState.AnswerFailed || bubble.state == BubbleState.Failed -> c.blad
-                        user -> c.naBankaUz.copy(alpha = 0.75f)
-                        else -> c.tekst3
+                        bubble.state == BubbleState.AnswerFailed || bubble.state == BubbleState.Failed -> c.error
+                        user -> c.onBubbleUser.copy(alpha = 0.75f)
+                        else -> c.text3
                     },
                     fontSize = 11.sp,
                 )
                 if (bubble.state == BubbleState.Failed) {
-                    TextButton(onClick = onRetry, modifier = Modifier.testTag("przycisk_ponow")) { Text("Wyślij ponownie", color = c.naBankaUz) }
+                    TextButton(onClick = onRetry, modifier = Modifier.testTag("button_retry")) { Text("Wyślij ponownie", color = c.onBubbleUser) }
                 }
             }
         }
     }
 }
 
-/** „1 wiadomość”, „2 wiadomości”, „5 wiadomości” — formy z contracts/text-pl.json (rozmowa.licznik). */
-internal fun liczbaWiadomosci(n: Int): String {
-    val forma = when {
+/** „1 wiadomość”, „2 wiadomości”, „5 wiadomości” — formy z contracts/schemas/text-pl.json (rozmowa.licznik). */
+internal fun messageCount(n: Int): String {
+    val form = when {
         n == 1 -> "wiadomość"
         n % 10 in 2..4 && n % 100 !in 12..14 -> "wiadomości"
         else -> "wiadomości"
     }
-    return "$n $forma"
+    return "$n $form"
 }

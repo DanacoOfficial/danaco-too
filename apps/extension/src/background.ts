@@ -7,59 +7,59 @@
  * odczytuje kartę dzięki activeTab z gestu użytkownika i trafia do panelu przez chrome.storage.session; do rdzenia
  * nic nie wychodzi, dopóki użytkownik nie zgodzi się w panelu.
  */
-import { MENU_STRONA, MENU_ZAZNACZENIE } from './lib/pending.ts';
-import { KLUCZ_OKNA } from './lib/window.ts';
-import { KLUCZ_STARTU_GLOSU } from './lib/signals.ts';
-import { otworzPanel } from './lib/browser.ts';
+import { MENU_PAGE, MENU_SELECTION } from './lib/pending.ts';
+import { WINDOW_KEY } from './lib/window.ts';
+import { VOICE_START_KEY } from './lib/signals.ts';
+import { openPanel } from './lib/browser.ts';
 import { E2E } from './lib/environment.ts';
-import { zlecZapytanie } from './lib/task.ts';
+import { submitQuery } from './lib/task.ts';
 
-function utworzMenu(): void {
+function createMenu(): void {
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: MENU_STRONA, title: 'Zapytaj Danaco Too o tę stronę', contexts: ['page', 'link', 'image'] });
-    chrome.contextMenus.create({ id: MENU_ZAZNACZENIE, title: 'Zapytaj Danaco Too o zaznaczenie', contexts: ['selection'] });
+    chrome.contextMenus.create({ id: MENU_PAGE, title: 'Zapytaj Danaco Too o tę stronę', contexts: ['page', 'link', 'image'] });
+    chrome.contextMenus.create({ id: MENU_SELECTION, title: 'Zapytaj Danaco Too o zaznaczenie', contexts: ['selection'] });
   });
 }
 
-export function naMenu(info: Pick<chrome.contextMenus.OnClickData, 'menuItemId' | 'selectionText'>, karta?: chrome.tabs.Tab): Promise<void> {
-  if (info.menuItemId !== MENU_STRONA && info.menuItemId !== MENU_ZAZNACZENIE) return Promise.resolve();
-  void otworzPanel(karta?.windowId); // przed jakimkolwiek await — wymóg gestu użytkownika
-  return zlecZapytanie(karta, 'menu', info.menuItemId === MENU_ZAZNACZENIE ? info.selectionText : undefined);
+export function onMenu(info: Pick<chrome.contextMenus.OnClickData, 'menuItemId' | 'selectionText'>, tab?: chrome.tabs.Tab): Promise<void> {
+  if (info.menuItemId !== MENU_PAGE && info.menuItemId !== MENU_SELECTION) return Promise.resolve();
+  void openPanel(tab?.windowId); // przed jakimkolwiek await — wymóg gestu użytkownika
+  return submitQuery(tab, 'menu', info.menuItemId === MENU_SELECTION ? info.selectionText : undefined);
 }
 
 /** Okno odłączone panelu (znane synchronicznie — decyzja o panelu bocznym zapada w geście, przed await). */
-let oknoOdlaczone: number | undefined;
-void chrome.storage.session.get(KLUCZ_OKNA).then((z) => { oknoOdlaczone = typeof z[KLUCZ_OKNA] === 'number' ? z[KLUCZ_OKNA] : undefined; }).catch(() => undefined);
-chrome.storage.onChanged.addListener((zmiany, obszar) => {
-  if (obszar === 'session' && KLUCZ_OKNA in zmiany) oknoOdlaczone = typeof zmiany[KLUCZ_OKNA]?.newValue === 'number' ? zmiany[KLUCZ_OKNA].newValue : undefined;
+let detachedWindow: number | undefined;
+void chrome.storage.session.get(WINDOW_KEY).then((z) => { detachedWindow = typeof z[WINDOW_KEY] === 'number' ? z[WINDOW_KEY] : undefined; }).catch(() => undefined);
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'session' && WINDOW_KEY in changes) detachedWindow = typeof changes[WINDOW_KEY]?.newValue === 'number' ? changes[WINDOW_KEY].newValue : undefined;
 });
 
 /** Skrót rozmowy głosowej: okno odłączone (gdy otwarte) albo panel boczny, potem sygnał startu nagrywania dla panelu. */
-function rozmowaGlosowa(oknoId?: number): Promise<void> {
-  const okno = oknoOdlaczone;
-  const panel = okno === undefined ? otworzPanel(oknoId) : chrome.windows.update(okno, { focused: true }).then(() => undefined, () => undefined);
-  return panel.then(() => chrome.storage.session.set({ [KLUCZ_STARTU_GLOSU]: Date.now() }));
+function voiceConversation(windowId?: number): Promise<void> {
+  const appWindow = detachedWindow;
+  const panel = appWindow === undefined ? openPanel(windowId) : chrome.windows.update(appWindow, { focused: true }).then(() => undefined, () => undefined);
+  return panel.then(() => chrome.storage.session.set({ [VOICE_START_KEY]: Date.now() }));
 }
 
-export function naKomende(komenda: string, karta?: chrome.tabs.Tab): Promise<void> {
-  if (komenda === 'otworz-panel') return otworzPanel(karta?.windowId);
-  if (komenda === 'rozmowa-glosowa') return rozmowaGlosowa(karta?.windowId);
-  if (komenda === 'zapytaj-o-strone') {
-    void otworzPanel(karta?.windowId);
-    return zlecZapytanie(karta, 'skrot');
+export function onCommand(command: string, tab?: chrome.tabs.Tab): Promise<void> {
+  if (command === 'open-panel') return openPanel(tab?.windowId);
+  if (command === 'conversation-voice') return voiceConversation(tab?.windowId);
+  if (command === 'ask-about-page') {
+    void openPanel(tab?.windowId);
+    return submitQuery(tab, 'shortcut');
   }
   return Promise.resolve();
 }
 
-chrome.runtime.onInstalled.addListener(utworzMenu);
-chrome.runtime.onStartup.addListener(utworzMenu);
-chrome.contextMenus.onClicked.addListener((info, karta) => { void naMenu(info, karta); });
-chrome.commands.onCommand.addListener((komenda, karta) => { void naKomende(komenda, karta); });
+chrome.runtime.onInstalled.addListener(createMenu);
+chrome.runtime.onStartup.addListener(createMenu);
+chrome.contextMenus.onClicked.addListener((info, tab) => { void onMenu(info, tab); });
+chrome.commands.onCommand.addListener((command, tab) => { void onCommand(command, tab); });
 chrome.windows.onRemoved.addListener((id) => {
-  void chrome.storage.session.get(KLUCZ_OKNA).then((z) => { if (z[KLUCZ_OKNA] === id) return chrome.storage.session.remove(KLUCZ_OKNA); return undefined; });
+  void chrome.storage.session.get(WINDOW_KEY).then((z) => { if (z[WINDOW_KEY] === id) return chrome.storage.session.remove(WINDOW_KEY); return undefined; });
 });
 
 if (E2E) {
   // Haczyk wyłącznie w kompilacji testowej: natywnego menu ani skrótu Playwright nie wywoła.
-  (globalThis as Record<string, unknown>)['__tooE2E'] = { naMenu, naKomende };
+  (globalThis as Record<string, unknown>)['__tooE2E'] = { onMenu, onCommand };
 }

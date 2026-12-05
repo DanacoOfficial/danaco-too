@@ -13,7 +13,7 @@ import pl.danaco.too.contract.Envelope
 
 /**
  * Zdarzenia głosu, SMS i połączeń klienta urządzenia. Typy i ładunki są zdefiniowane w tym pliku;
- * kontrakt (`contracts/contract.json`) zawiera z nich tylko `phone.event`, `voice.stt` i `voice.tts`.
+ * kontrakt (`contracts/schemas/contract.json`) zawiera z nich tylko `phone.event`, `voice.stt` i `voice.tts`.
  */
 object DeviceEvents {
     // klient → rdzeń
@@ -98,7 +98,7 @@ data class SmsSend(
     val draftId: String? = null,
     val to: String,
     val body: String,
-    /** Identyfikator kategorii (np. `osobiste`, `finanse`). */
+    /** Identyfikator kategorii (np. `personal`, `finanse`). */
     val category: String,
     /** Poziom autonomii wyliczony przez rdzeń dla tej wiadomości (0–3). */
     val level: Int,

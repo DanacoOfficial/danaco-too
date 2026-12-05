@@ -2,15 +2,15 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Strony pobierania Danaco Too: wersje, rozmiary i sumy SHA-256 z manifestu /releases/latest.json (podpisanego minisign).
-// Elementy: [data-plik="<przedrostek>"] — odnośnik do pliku, [data-sha="<przedrostek>"], [data-rozmiar], [data-wersja], #tabela-sum.
+// Elementy: [data-file="<prefix>"] — odnośnik do pliku, [data-sha="<prefix>"], [data-size], [data-version], #table-sum.
 // Bez JavaScriptu działają odnośniki statyczne (bieżąca wersja wpisana w HTML) i manifest pod /releases/latest.json.
 (() => {
   'use strict';
-  const PRZEDROSTKI = {
+  const PREFIXES = {
     apk: /^danaco-too-[\d.]+\.apk$/,
     windows: /^Danaco-Too_[\d.]+_x64-setup\.exe$/,
     msi: /^Danaco-Too_[\d.]+_x64_pl-PL\.msi$/,
-    rozszerzenie: /^danaco-too-extension-[\d.]+\.zip$/,
+    extension: /^danaco-too-extension-[\d.]+\.zip$/,
     firefox: /^danaco-too-extension-firefox-[\d.]+\.zip$/,
     web: /^danaco-too-web-[\d.]+\.zip$/,
   };
@@ -19,41 +19,41 @@
   fetch('/releases/latest.json', { cache: 'no-cache' })
     .then((o) => (o.ok ? o.json() : Promise.reject(new Error(String(o.status)))))
     .then((m) => {
-      document.querySelectorAll('[data-wersja]').forEach((el) => { el.textContent = m.wersja; });
-      const tabela = document.getElementById('tabela-sum');
-      for (const p of m.pliki || []) {
-        const klucz = Object.keys(PRZEDROSTKI).find((k) => PRZEDROSTKI[k].test(p.plik));
-        if (klucz) {
-          document.querySelectorAll(`[data-plik="${klucz}"]`).forEach((a) => { a.href = `/releases/${p.plik}`; a.dataset.pobierane = p.plik; });
-          document.querySelectorAll(`[data-sha="${klucz}"]`).forEach((el) => { el.textContent = p.sha256; });
-          document.querySelectorAll(`[data-rozmiar="${klucz}"]`).forEach((el) => { el.textContent = kb(p.rozmiar); });
+      document.querySelectorAll('[data-version]').forEach((el) => { el.textContent = m.version; });
+      const table = document.getElementById('table-sum');
+      for (const p of m.files || []) {
+        const key = Object.keys(PREFIXES).find((k) => PREFIXES[k].test(p.file));
+        if (key) {
+          document.querySelectorAll(`[data-file="${key}"]`).forEach((a) => { a.href = `/releases/${p.file}`; a.dataset.downloaded = p.file; });
+          document.querySelectorAll(`[data-sha="${key}"]`).forEach((el) => { el.textContent = p.sha256; });
+          document.querySelectorAll(`[data-size="${key}"]`).forEach((el) => { el.textContent = kb(p.size); });
         }
-        if (tabela) {
-          const w = tabela.insertRow();
+        if (table) {
+          const w = table.insertRow();
           const a = document.createElement('a');
-          a.href = `/releases/${p.plik}`;
-          a.textContent = p.plik;
+          a.href = `/releases/${p.file}`;
+          a.textContent = p.file;
           w.insertCell().append(a);
-          w.insertCell().textContent = p.nazwa;
-          w.insertCell().textContent = kb(p.rozmiar);
+          w.insertCell().textContent = p.name;
+          w.insertCell().textContent = kb(p.size);
           const c = document.createElement('code');
           c.textContent = p.sha256;
           w.insertCell().append(c);
           const pod = document.createElement('a');
-          pod.href = `/releases/${p.plik}.minisig`;
+          pod.href = `/releases/${p.file}.minisig`;
           pod.textContent = 'minisig';
           w.insertCell().append(pod);
         }
       }
     })
     .catch(() => {
-      document.querySelectorAll('[data-blad-manifestu]').forEach((el) => { el.hidden = false; });
+      document.querySelectorAll('[data-error-manifest]').forEach((el) => { el.hidden = false; });
     });
-  const klucz = document.getElementById('klucz-publiczny');
-  if (klucz) {
+  const key = document.getElementById('key-public');
+  if (key) {
     fetch('/releases/danaco-too-minisign.pub', { cache: 'no-cache' })
       .then((o) => (o.ok ? o.text() : Promise.reject(new Error(String(o.status)))))
-      .then((t) => { klucz.textContent = t.trim(); })
+      .then((t) => { key.textContent = t.trim(); })
       .catch(() => undefined);
   }
 })();

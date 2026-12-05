@@ -1,5 +1,5 @@
-// WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.5.0, hash ede4085e60457be5.
+// WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/schemas/contract.json i generate.mjs).
+// Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash 0beeb7d0c551795b.
 package pl.danaco.too.contract
 
 import kotlinx.serialization.KSerializer
@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonElement
 
 const val CONTRACT_VERSION: String = "0.5.0"
-const val CONTRACT_HASH: String = "ede4085e60457be5"
+const val CONTRACT_HASH: String = "0beeb7d0c551795b"
 
 /** Stan koperty. */
 @Serializable
@@ -302,7 +302,7 @@ data class ChatUserMessage(
     val text: String
 )
 
-/** Ciało POST /api/rozmowy/{id}/wiadomosci (identyfikator rozmowy jest w ścieżce). */
+/** Ciało POST /api/conversations/{id}/messages (identyfikator rozmowy jest w ścieżce). */
 @Serializable
 data class SendMessage(
     /** Treść wiadomości (nie trafia do dziennika technicznego ani audytowego). */
@@ -650,7 +650,7 @@ data class AuditEntry(
     val actor: String,
     /** command, content lub system. */
     val plane: String,
-    /** obszar.czynnosc. */
+    /** area.action. */
     val action: String,
     /** read, change lub critical. */
     val level: String,
@@ -768,7 +768,7 @@ data class MailList(
     val items: List<MailMessageInfo>
 )
 
-/** Ciało POST /api/poczta/{id}/szkic. */
+/** Ciało POST /api/mail/{id}/draft. */
 @Serializable
 data class MailDraftRequest(
     /** Wskazówka dla szkicu (do 300 znaków). */
@@ -835,7 +835,7 @@ data class CalendarEventList(
     val items: List<CalendarEventInfo>
 )
 
-/** Ciało POST /api/kalendarz/propozycja. */
+/** Ciało POST /api/calendar/proposal. */
 @Serializable
 data class CalendarProposalRequest(
     /** Temat spotkania. */
@@ -902,7 +902,7 @@ data class PhoneEventIn(
     val occurredAt: String? = null
 )
 
-/** Ciało POST /api/telefon/zdarzenia (do 50 zdarzeń). */
+/** Ciało POST /api/phone/events (do 50 zdarzeń). */
 @Serializable
 data class PhoneEventsRequest(
     /** Zdarzenia. */
@@ -1062,10 +1062,10 @@ data class CredentialConfirmation(
     val signature: String
 )
 
-/** Ciało żądania DELETE /api/pamiec/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr twarde=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {"id": <id wpisu>, "twarde": true} (działanie podpisu: memory.delete_hard). */
+/** Ciało żądania DELETE /api/memory/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr hard=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {"id": <id wpisu>, "hard": true} (działanie podpisu: memory.delete_hard). */
 @Serializable
 data class MemoryDeleteRequest(
-    /** Wymagane przy twarde=1; podpis nad {id, twarde:true}. */
+    /** Wymagane przy hard=1; podpis nad {id, hard:true}. */
     val confirmation: CredentialConfirmation? = null
 )
 

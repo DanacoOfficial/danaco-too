@@ -31,13 +31,13 @@ from typing import Any, Protocol
 
 from .config import Config
 from .errors import ApiError
-from .policy import sprawdz_zdarzenie_modelu
+from .policy import check_model_event
 
 # Flagi trybu strumienia dopisywane do wiersza polecenia miejsca (wariant B).
-FLAGI_STRUMIENIA = ["--print", "--output-format", "stream-json", "--include-partial-messages", "--verbose"]
-SRODOWISKO_DOZWOLONE = ("PATH", "HOME", "USER", "LANG", "LC_ALL")
+STREAM_FLAGS = ["--print", "--output-format", "stream-json", "--include-partial-messages", "--verbose"]
+ALLOWED_ENVIRONMENT = ("PATH", "HOME", "USER", "LANG", "LC_ALL")
 # Limit jednego wiersza strumienia JSON: domyślne 64 KiB asyncio kończyłoby długą turę (duży wiersz `assistant`/`result`).
-LIMIT_WIERSZA_B = 16 * 1024 * 1024
+LINE_LIMIT_B = 16 * 1024 * 1024
 
 
 class ModelPolicyError(Exception):
@@ -64,171 +64,172 @@ class ModelGate(Protocol):
 class CodeCliModelGate:
     """Adapter procesu Code CLI. `command` statyczne (mock, testy) albo rozwiązywane z miejsca (produkcja)."""
 
-    def __init__(self, konfiguracja: Config, command: list[str] | None = None) -> None:
-        self.konfiguracja = konfiguracja
-        self.command = command if command is not None else (konfiguracja.model_command or None)
+    def __init__(self, configuration: Config, command: list[str] | None = None) -> None:
+        self.configuration = configuration
+        self.command = command if command is not None else (configuration.model_command or None)
 
-    async def _rozwiaz_polecenie(self) -> tuple[list[str], dict[str, str]]:
+    async def _resolve_command(self) -> tuple[list[str], dict[str, str]]:
         """Produkcja: `danaco-code-cli command <miejsce>` zwraca program, argumenty i zmienne środowiska."""
-        srodowisko = {k: os.environ[k] for k in SRODOWISKO_DOZWOLONE if k in os.environ}
+        environment = {k: os.environ[k] for k in ALLOWED_ENVIRONMENT if k in os.environ}
         if self.command:
-            return list(self.command), srodowisko
+            return list(self.command), environment
         try:
-            proces = await asyncio.create_subprocess_exec(
-                self.konfiguracja.code_cli_program, "command", self.konfiguracja.model_place,
-                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, env=srodowisko,
+            process = await asyncio.create_subprocess_exec(
+                self.configuration.code_cli_program, "command", self.configuration.model_place,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, env=environment,
             )  # fmt: skip
-            wyjscie, _ = await asyncio.wait_for(proces.communicate(), timeout=30)
-            dane = json.loads(wyjscie)
-            polecenie = [dane["program"], *dane["argumenty"], *FLAGI_STRUMIENIA]
-            katalog_konfiguracji = os.path.join(self.konfiguracja.data_dir or os.environ.get("HOME", ""), ".claude")
-            for klucz, wartosc in (dane.get("zmienne") or {}).items():
-                if not str(wartosc).startswith("<"):
-                    srodowisko[klucz] = str(wartosc)
-                elif klucz == "CLAUDE_CONFIG_DIR":
+            output, _ = await asyncio.wait_for(process.communicate(), timeout=30)
+            data = json.loads(output)  # klucze `program`, `argumenty`, `zmienne`: format zewnętrznego programu danaco-code-cli
+            command = [data["program"], *data["argumenty"], *STREAM_FLAGS]
+            config_directory = os.path.join(self.configuration.data_dir or os.environ.get("HOME", ""), ".claude")
+            for key, value in (data.get("zmienne") or {}).items():
+                if not str(value).startswith("<"):
+                    environment[key] = str(value)
+                elif key == "CLAUDE_CONFIG_DIR":
                     # zamiennik „<katalog konfiguracji miejsca>”: katalog danych konta programu (ten sam co HOME jednostki)
-                    srodowisko[klucz] = katalog_konfiguracji
-            srodowisko.setdefault("CLAUDE_CONFIG_DIR", katalog_konfiguracji)
+                    environment[key] = config_directory
+            environment.setdefault("CLAUDE_CONFIG_DIR", config_directory)
             # Brama Code CLI: silnik dostaje adres lokalny bramy i atrapę tokenu zamiast tokenu konta modelu.
-            brama = _ustawienia_bramy()
-            if brama:
-                srodowisko["ANTHROPIC_BASE_URL"] = brama["adres"]
-                srodowisko["CLAUDE_CODE_OAUTH_TOKEN"] = brama["atrapa"]
-        except (OSError, TimeoutError, ValueError, KeyError) as blad:
-            raise ModelUnavailable("nie udało się rozwiązać polecenia miejsca modelu") from blad
-        return polecenie, srodowisko
+            gate = _gate_settings()
+            if gate:
+                environment["ANTHROPIC_BASE_URL"] = gate["address"]
+                environment["CLAUDE_CODE_OAUTH_TOKEN"] = gate["stub"]
+        except (OSError, TimeoutError, ValueError, KeyError) as error:
+            raise ModelUnavailable("nie udało się rozwiązać polecenia miejsca modelu") from error
+        return command, environment
 
     async def run(
         self, *, conversation_id: str, prompt: str, resume_session: str | None, owner_initiated: bool = False
     ) -> AsyncIterator[ModelEvent]:
-        polecenie, srodowisko = await self._rozwiaz_polecenie()
+        command, environment = await self._resolve_command()
         if resume_session and not self.command:
-            polecenie += ["--resume", resume_session]
-        srodowisko["DANACO_TOO_CONVERSATION"] = conversation_id
+            command += ["--resume", resume_session]
+        environment["DANACO_TOO_CONVERSATION"] = conversation_id
         try:
-            proces = await asyncio.create_subprocess_exec(
-                *polecenie, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.DEVNULL, env=srodowisko, limit=LIMIT_WIERSZA_B,
+            process = await asyncio.create_subprocess_exec(
+                *command, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL, env=environment, limit=LINE_LIMIT_B,
             )  # fmt: skip
-        except OSError as blad:
-            raise ModelUnavailable("proces modelu nie wystartował") from blad
-        assert proces.stdin is not None and proces.stdout is not None
+        except OSError as error:
+            raise ModelUnavailable("proces modelu nie wystartował") from error
+        assert process.stdin is not None and process.stdout is not None
         try:
             try:
-                proces.stdin.write(prompt.encode("utf-8"))
-                await proces.stdin.drain()
+                process.stdin.write(prompt.encode("utf-8"))
+                await process.stdin.drain()
             except (BrokenPipeError, ConnectionResetError):
                 pass  # proces mógł zakończyć się przed odczytem promptu — wynik oceni strumień wyjścia
             finally:
                 with contextlib.suppress(Exception):
-                    proces.stdin.close()
-            widziano_wynik = False
-            async with asyncio.timeout(self.konfiguracja.model_timeout_s):
+                    process.stdin.close()
+            result_seen = False
+            async with asyncio.timeout(self.configuration.model_timeout_s):
                 while True:
                     try:
-                        linia = await proces.stdout.readline()
-                    except (ValueError, asyncio.LimitOverrunError) as blad:  # wiersz dłuższy niż LIMIT_WIERSZA_B
-                        raise ModelUnavailable("wiersz strumienia modelu przekracza dozwolony rozmiar") from blad
-                    if not linia:
+                        line = await process.stdout.readline()
+                    except (ValueError, asyncio.LimitOverrunError) as error:  # wiersz dłuższy niż LIMIT_WIERSZA_B
+                        raise ModelUnavailable("wiersz strumienia modelu przekracza dozwolony rozmiar") from error
+                    if not line:
                         break
-                    zdarzenie = _parsuj_linie(linia)
-                    if zdarzenie is None:
+                    event = _parse_lines(line)
+                    if event is None:
                         continue
-                    for wynik in _przetlumacz(zdarzenie, owner_initiated=owner_initiated):
-                        if wynik.kind == "result":
-                            widziano_wynik = True
-                        yield wynik
-            await proces.wait()
-            if not widziano_wynik:
+                    for result in _translate(event, owner_initiated=owner_initiated):
+                        if result.kind == "result":
+                            result_seen = True
+                        yield result
+            await process.wait()
+            if not result_seen:
                 raise ModelUnavailable("proces modelu zakończył się bez zdarzenia wyniku")
-        except TimeoutError as blad:
-            raise ModelUnavailable("przekroczono czas odpowiedzi modelu") from blad
+        except TimeoutError as error:
+            raise ModelUnavailable("przekroczono czas odpowiedzi modelu") from error
         finally:
-            if proces.returncode is None:
+            if process.returncode is None:
                 with contextlib.suppress(ProcessLookupError):
-                    proces.kill()
+                    process.kill()
                 with contextlib.suppress(Exception):
-                    await proces.wait()
+                    await process.wait()
 
 
-PLIK_BRAMY = "/danaco-nexus/danaco-services/danaco-api-gateway/config/brama.json"
+GATE_FILE = "/danaco-nexus/danaco-services/danaco-api-gateway/config/brama.json"
 
 
-def _ustawienia_bramy() -> dict[str, str] | None:
-    """Adres i atrapa tokenu bramy API Code CLI z pliku konfiguracji bramy (zmienna DANACO_TOO_BRAMA_PLIK zastępuje domyślną ścieżkę); brak pliku albo brama wyłączona → None."""
+def _gate_settings() -> dict[str, str] | None:
+    """Adres i atrapa tokenu bramy API Code CLI z pliku konfiguracji bramy (zmienna DANACO_TOO_GATE_FILE zastępuje domyślną ścieżkę); brak pliku albo brama wyłączona → None."""
     try:
-        with open(os.environ.get("DANACO_TOO_BRAMA_PLIK", PLIK_BRAMY), encoding="utf-8") as plik:
-            dane = json.load(plik)
+        with open(os.environ.get("DANACO_TOO_GATE_FILE", GATE_FILE), encoding="utf-8") as file:
+            data = json.load(file)
     except (OSError, ValueError):
         return None
-    if not isinstance(dane, dict) or not dane.get("wlaczona") or not dane.get("adres") or not dane.get("atrapa"):
+    # klucze `wlaczona`, `adres`, `atrapa`: format zewnętrznego pliku konfiguracji bramy (nie nasza nazwa)
+    if not isinstance(data, dict) or not data.get("wlaczona") or not data.get("adres") or not data.get("atrapa"):
         return None
-    return {"adres": str(dane["adres"]), "atrapa": str(dane["atrapa"])}
+    return {"address": str(data["adres"]), "stub": str(data["atrapa"])}
 
 
-def _parsuj_linie(linia: bytes) -> dict[str, Any] | None:
+def _parse_lines(line: bytes) -> dict[str, Any] | None:
     try:
-        zdarzenie = json.loads(linia)
+        event = json.loads(line)
     except ValueError:
         return None
-    return zdarzenie if isinstance(zdarzenie, dict) else None
+    return event if isinstance(event, dict) else None
 
 
-def _przetlumacz(zdarzenie: dict[str, Any], *, owner_initiated: bool = False) -> list[ModelEvent]:
-    typ = zdarzenie.get("type")
-    if typ == "system" and zdarzenie.get("subtype") == "init":
-        narzedzia = zdarzenie.get("tools")
-        if not owner_initiated and narzedzia != []:
+def _translate(event: dict[str, Any], *, owner_initiated: bool = False) -> list[ModelEvent]:
+    kind = event.get("type")
+    if kind == "system" and event.get("subtype") == "init":
+        tools = event.get("tools")
+        if not owner_initiated and tools != []:
             # tura bez polecenia właściciela: brak narzędzi jest wymagany; brak pola `tools` też jest naruszeniem
             raise ModelPolicyError("sesja modelu ma dostępne narzędzia (oczekiwano pustej listy)")
-        return [ModelEvent("init", data={"tools": list(narzedzia or []), "session_id": zdarzenie.get("session_id"),
-                                         "model": zdarzenie.get("model")})]  # fmt: skip
-    kontrola = sprawdz_zdarzenie_modelu(zdarzenie, owner_initiated=owner_initiated)
-    if not kontrola.ok:
-        return [ModelEvent("rejected", data={"reason": kontrola.powod})]
-    if typ == "stream_event":
-        delta = (zdarzenie.get("event") or {}).get("delta") or {}
+        return [ModelEvent("init", data={"tools": list(tools or []), "session_id": event.get("session_id"),
+                                         "model": event.get("model")})]  # fmt: skip
+    check = check_model_event(event, owner_initiated=owner_initiated)
+    if not check.ok:
+        return [ModelEvent("rejected", data={"reason": check.reason})]
+    if kind == "stream_event":
+        delta = (event.get("event") or {}).get("delta") or {}
         if delta.get("type") == "text_delta" and isinstance(delta.get("text"), str):
             return [ModelEvent("delta", text=delta["text"])]
         return []
-    if typ == "assistant":
-        tresc = (zdarzenie.get("message") or {}).get("content") or []
-        tekst = "".join(b.get("text", "") for b in tresc if isinstance(b, dict) and b.get("type") == "text")
-        wyniki: list[ModelEvent] = [ModelEvent("final", text=tekst)] if tekst else []
+    if kind == "assistant":
+        content = (event.get("message") or {}).get("content") or []
+        text = "".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
+        results: list[ModelEvent] = [ModelEvent("final", text=text)] if text else []
         if owner_initiated:
             # w turze właściciela model wykonuje polecenia: wywołania narzędzi przekazujemy do pętli rdzenia
-            for b in tresc:
+            for b in content:
                 if isinstance(b, dict) and b.get("type") in {"tool_use", "server_tool_use"}:
-                    wyniki.append(ModelEvent("tool_use", data={
+                    results.append(ModelEvent("tool_use", data={
                         "id": b.get("id"), "name": b.get("name"), "input": b.get("input") or {},
                     }))  # fmt: skip
-        return wyniki
-    if typ == "result":
-        uzycie = zdarzenie.get("usage") or {}
+        return results
+    if kind == "result":
+        usage = event.get("usage") or {}
         return [
             ModelEvent(
-                "result", text=str(zdarzenie.get("result") or ""),
+                "result", text=str(event.get("result") or ""),
                 data={
-                    "is_error": bool(zdarzenie.get("is_error")), "session_id": zdarzenie.get("session_id"),
-                    "api_error_status": zdarzenie.get("api_error_status"), "subtype": zdarzenie.get("subtype"),
-                    "cost_usd": float(zdarzenie.get("total_cost_usd") or 0),
-                    "input_tokens": int(uzycie.get("input_tokens") or 0),
-                    "output_tokens": int(uzycie.get("output_tokens") or 0),
-                    "cache_read_tokens": int(uzycie.get("cache_read_input_tokens") or 0),
-                    "cache_write_tokens": int(uzycie.get("cache_creation_input_tokens") or 0),
+                    "is_error": bool(event.get("is_error")), "session_id": event.get("session_id"),
+                    "api_error_status": event.get("api_error_status"), "subtype": event.get("subtype"),
+                    "cost_usd": float(event.get("total_cost_usd") or 0),
+                    "input_tokens": int(usage.get("input_tokens") or 0),
+                    "output_tokens": int(usage.get("output_tokens") or 0),
+                    "cache_read_tokens": int(usage.get("cache_read_input_tokens") or 0),
+                    "cache_write_tokens": int(usage.get("cache_creation_input_tokens") or 0),
                 },
             )
         ]  # fmt: skip
     return []
 
 
-def utworz_brame(konfiguracja: Config) -> ModelGate | None:
-    if konfiguracja.model_mode == "cli":
-        return CodeCliModelGate(konfiguracja)
+def create_gate(configuration: Config) -> ModelGate | None:
+    if configuration.model_mode == "cli":
+        return CodeCliModelGate(configuration)
     return None
 
 
-def wymagaj_bramy(brama: ModelGate | None) -> ModelGate:
-    if brama is None:
+def require_gate(gate: ModelGate | None) -> ModelGate:
+    if gate is None:
         raise ApiError("E_MODEL_UNAVAILABLE", "Asystent jest wyłączony na tym serwerze (model_mode=off).")
-    return brama
+    return gate

@@ -51,87 +51,87 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.roundToInt
 import pl.danaco.too.AppContainer
-import pl.danaco.too.asystent.Asystent
-import pl.danaco.too.asystent.Bateria
-import pl.danaco.too.asystent.RolaAsystenta
-import pl.danaco.too.asystent.Strona
-import pl.danaco.too.asystent.TooKafelekService
-import pl.danaco.too.asystent.ZgodaNakladki
+import pl.danaco.too.assistant.Assistant
+import pl.danaco.too.assistant.Battery
+import pl.danaco.too.assistant.AssistantRole
+import pl.danaco.too.assistant.Page
+import pl.danaco.too.assistant.TooTileService
+import pl.danaco.too.assistant.OverlayConsent
 import pl.danaco.too.service.CoreConnectionService
-import pl.danaco.too.tekst.Teksty
+import pl.danaco.too.text.Texts
 import pl.danaco.too.ui.theme.LocalTooColors
 
 /** Stan uprawnień i ustawień systemu potrzebnych asystentowi (odświeżany po powrocie na ekran). */
-data class StanSystemu(
-    val rola: Boolean,
-    val mikrofon: Boolean,
-    val powiadomienia: Boolean,
-    val nakladka: Boolean,
-    val bateria: Boolean,
+data class SystemState(
+    val role: Boolean,
+    val microphone: Boolean,
+    val notifications: Boolean,
+    val overlay: Boolean,
+    val battery: Boolean,
 ) {
     companion object {
-        fun odczytaj(context: Context): StanSystemu = StanSystemu(
-            rola = RolaAsystenta.jest(context),
-            mikrofon = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED,
-            powiadomienia = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
-            nakladka = ZgodaNakladki.jest(context),
-            bateria = Bateria.bezOptymalizacji(context),
+        fun readAloud(context: Context): SystemState = SystemState(
+            role = AssistantRole.isHeld(context),
+            microphone = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED,
+            notifications = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
+            overlay = OverlayConsent.isGranted(context),
+            battery = Battery.withoutOptimization(context),
         )
     }
 }
 
 /** Stan systemu odświeżany przy każdym wznowieniu ekranu (po powrocie z ustawień systemu). */
 @Composable
-private fun rememberStanSystemu(): Pair<StanSystemu, () -> Unit> {
+private fun rememberSystemState(): Pair<SystemState, () -> Unit> {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
-    var licznik by remember { mutableIntStateOf(0) }
+    var counter by remember { mutableIntStateOf(0) }
     DisposableEffect(owner) {
-        val obserwator = LifecycleEventObserver { _, zdarzenie -> if (zdarzenie == Lifecycle.Event.ON_RESUME) licznik++ }
-        owner.lifecycle.addObserver(obserwator)
-        onDispose { owner.lifecycle.removeObserver(obserwator) }
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) counter++ }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
     }
-    val stan = remember(licznik) { StanSystemu.odczytaj(context) }
-    return stan to { licznik++ }
+    val state = remember(counter) { SystemState.readAloud(context) }
+    return state to { counter++ }
 }
 
 /** Kroki kreatora i sekcje ekranu ustawień asystenta. */
-enum class KrokAsystenta { ROLA, MIKROFON, POWIADOMIENIA, NAKLADKA, BATERIA }
+enum class AssistantStep { ROLE, MICROPHONE, NOTIFICATIONS, OVERLAY, BATTERY }
 
 /** Ekran „Asystent telefonu” (Więcej → Asystent telefonu). */
 @Composable
-fun AsystentScreen(container: AppContainer, onBack: () -> Unit) {
+fun AssistantScreen(container: AppContainer, onBack: () -> Unit) {
     val c = LocalTooColors.current
     BackHandler(onBack = onBack)
-    val (stan, odswiez) = rememberStanSystemu()
-    val ustawienia by container.asystent.stan.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().background(c.tlo).verticalScroll(rememberScrollState()).testTag("ekran_asystent")) {
+    val (state, refresh) = rememberSystemState()
+    val settings by container.assistant.state.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).testTag("screen_assistant")) {
         Row(Modifier.padding(start = 4.dp, top = 8.dp)) { TextButton(onClick = onBack) { Text("← Wróć") } }
-        ScreenHeader(Teksty.t("ustawienia.tytul"))
+        ScreenHeader(Texts.t("settings.title"))
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(Teksty.t("ustawienia.opis"), color = c.tekst2, style = MaterialTheme.typography.bodyMedium)
-            KrokAsystenta.entries.forEach { krok -> Card { SekcjaKroku(krok, stan, ustawienia, container, odswiez) } }
+            Text(Texts.t("settings.description"), color = c.text2, style = MaterialTheme.typography.bodyMedium)
+            AssistantStep.entries.forEach { step -> Card { StepSection(step, state, settings, container, refresh) } }
             Card {
-                Overline(Teksty.t("ustawienia.rozmowa.nazwa"))
-                Przelacznik(Teksty.t("ustawienia.rozmowa.ciagla"), Teksty.t("ustawienia.rozmowa.ciaglaOpis"), ustawienia.rozmowaCiagla, "przelacznik_rozmowa_ciagla") { v ->
-                    container.asystent.zmien { it.copy(rozmowaCiagla = v) }
+                Overline(Texts.t("settings.conversation.name"))
+                SettingSwitch(Texts.t("settings.conversation.continuous"), Texts.t("settings.conversation.continuousDescription"), settings.continuousConversation, "switch_continuous_conversation") { v ->
+                    container.assistant.change { it.copy(continuousConversation = v) }
                 }
-                HorizontalDivider(color = c.linia)
-                Przelacznik(Teksty.t("ustawienia.rozmowa.przerywanie"), Teksty.t("ustawienia.rozmowa.przerywanieOpis"), ustawienia.przerywanieMowa, "przelacznik_przerywanie") { v ->
-                    container.asystent.zmien { it.copy(przerywanieMowa = v) }
+                HorizontalDivider(color = c.line)
+                SettingSwitch(Texts.t("settings.conversation.interrupting"), Texts.t("settings.conversation.interruptingDescription"), settings.speechInterruption, "switch_interrupting") { v ->
+                    container.assistant.change { it.copy(speechInterruption = v) }
                 }
             }
             Card {
-                Overline(Teksty.t("ustawienia.kafelek.nazwa"))
-                Text(Teksty.t("ustawienia.kafelek.opis"), color = c.tekst2, fontSize = 13.sp)
+                Overline(Texts.t("settings.tile.name"))
+                Text(Texts.t("settings.tile.description"), color = c.text2, fontSize = 13.sp)
                 val context = LocalContext.current
-                OutlinedButton(onClick = { TooKafelekService.popros(context) { } }, modifier = Modifier.testTag("przycisk_kafelek")) {
-                    Text(Teksty.t("ustawienia.kafelek.dodaj"))
+                OutlinedButton(onClick = { TooTileService.ask(context) { } }, modifier = Modifier.testTag("button_tile")) {
+                    Text(Texts.t("settings.tile.add"))
                 }
             }
             Card(Modifier.padding(bottom = 24.dp)) {
-                Overline(Teksty.t("ustawienia.glosnosc.nazwa"))
-                Text(Teksty.t("ustawienia.glosnosc.opis"), color = c.tekst2, fontSize = 13.sp)
+                Overline(Texts.t("settings.volume.name"))
+                Text(Texts.t("settings.volume.description"), color = c.text2, fontSize = 13.sp)
             }
         }
     }
@@ -142,80 +142,80 @@ fun AsystentScreen(container: AppContainer, onBack: () -> Unit) {
  * nakładkę i praca w tle. Każdy krok można pominąć.
  */
 @Composable
-fun KreatorAsystenta(container: AppContainer, onKoniec: () -> Unit) {
+fun AssistantWizard(container: AppContainer, onEnd: () -> Unit) {
     val c = LocalTooColors.current
-    val (stan, odswiez) = rememberStanSystemu()
-    val ustawienia by container.asystent.stan.collectAsStateWithLifecycle()
-    var indeks by rememberSaveable { mutableIntStateOf(0) }
-    val kroki = KrokAsystenta.entries
-    val krok = kroki[indeks]
-    val ostatni = indeks == kroki.lastIndex
-    fun dalej() = if (ostatni) onKoniec() else indeks++
-    Column(Modifier.fillMaxSize().background(c.tlo).verticalScroll(rememberScrollState()).padding(16.dp).testTag("kreator_asystenta"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val (state, refresh) = rememberSystemState()
+    val settings by container.assistant.state.collectAsStateWithLifecycle()
+    var index by rememberSaveable { mutableIntStateOf(0) }
+    val steps = AssistantStep.entries
+    val step = steps[index]
+    val last = index == steps.lastIndex
+    fun next() = if (last) onEnd() else index++
+    Column(Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).padding(16.dp).testTag("wizard_assistant"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Spacer(Modifier.padding(top = 24.dp))
-        Text(Teksty.t("kreator.tytul"), style = MaterialTheme.typography.headlineMedium, color = c.tekst)
-        Text(Teksty.t("kreator.wstep"), color = c.tekst2, style = MaterialTheme.typography.bodyMedium)
-        Text(Teksty.t("kreator.krok", "n" to indeks + 1, "razem" to kroki.size), color = c.tekst3, fontSize = 12.sp, modifier = Modifier.testTag("kreator_krok"))
-        Card { SekcjaKroku(krok, stan, ustawienia, container, odswiez) }
+        Text(Texts.t("wizard.title"), style = MaterialTheme.typography.headlineMedium, color = c.text)
+        Text(Texts.t("wizard.intro"), color = c.text2, style = MaterialTheme.typography.bodyMedium)
+        Text(Texts.t("wizard.step", "n" to index + 1, "total" to steps.size), color = c.text3, fontSize = 12.sp, modifier = Modifier.testTag("wizard_step"))
+        Card { StepSection(step, state, settings, container, refresh) }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onKoniec, modifier = Modifier.testTag("kreator_pomin")) { Text(Teksty.t("kreator.pomin"), color = c.tekst2) }
+            TextButton(onClick = onEnd, modifier = Modifier.testTag("wizard_skip")) { Text(Texts.t("wizard.skip"), color = c.text2) }
             Spacer(Modifier.weight(1f))
-            Button(onClick = { dalej() }, modifier = Modifier.testTag("kreator_dalej")) {
-                Text(Teksty.t(if (ostatni) "kreator.gotowe" else "kreator.dalej"))
+            Button(onClick = { next() }, modifier = Modifier.testTag("wizard_next")) {
+                Text(Texts.t(if (last) "wizard.ready" else "wizard.next"))
             }
         }
     }
 }
 
 @Composable
-private fun ColumnScope.SekcjaKroku(krok: KrokAsystenta, stan: StanSystemu, u: Asystent, container: AppContainer, odswiez: () -> Unit) {
+private fun ColumnScope.StepSection(step: AssistantStep, state: SystemState, u: Assistant, container: AppContainer, refresh: () -> Unit) {
     val context = LocalContext.current
-    val zgoda = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { odswiez() }
-    when (krok) {
-        KrokAsystenta.ROLA -> {
-            Overline(Teksty.t("ustawienia.rola.nazwa"))
-            Text(Teksty.t("ustawienia.rola.opis"), color = LocalTooColors.current.tekst2, fontSize = 13.sp)
-            if (stan.rola) {
-                Badge(Teksty.t("ustawienia.rola.ustawiono"), BadgeKind.Ok, Modifier.testTag("rola_ustawiona"))
+    val consent = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
+    when (step) {
+        AssistantStep.ROLE -> {
+            Overline(Texts.t("settings.role.name"))
+            Text(Texts.t("settings.role.description"), color = LocalTooColors.current.text2, fontSize = 13.sp)
+            if (state.role) {
+                Badge(Texts.t("settings.role.set"), BadgeKind.Ok, Modifier.testTag("role_set"))
             } else {
-                Text(Teksty.t("ustawienia.rola.instrukcja"), color = LocalTooColors.current.tekst3, fontSize = 12.sp)
-                Button(onClick = { RolaAsystenta.otworzUstawienia(context) }, modifier = Modifier.testTag("przycisk_rola")) {
-                    Text(Teksty.t("ustawienia.rola.ustaw"))
+                Text(Texts.t("settings.role.instruction"), color = LocalTooColors.current.text3, fontSize = 12.sp)
+                Button(onClick = { AssistantRole.openSettings(context) }, modifier = Modifier.testTag("button_role")) {
+                    Text(Texts.t("settings.role.set"))
                 }
             }
         }
-        KrokAsystenta.MIKROFON -> Uprawnienie(
-            Teksty.t("ustawienia.mikrofon.nazwa"), Teksty.t("ustawienia.mikrofon.opis"), stan.mikrofon, "przycisk_mikrofon",
-        ) { zgoda.launch(Manifest.permission.RECORD_AUDIO) }
-        KrokAsystenta.POWIADOMIENIA -> Uprawnienie(
-            Teksty.t("ustawienia.powiadomienia.nazwa"), Teksty.t("ustawienia.powiadomienia.opis"), stan.powiadomienia, "przycisk_powiadomienia",
-        ) { zgoda.launch(Manifest.permission.POST_NOTIFICATIONS) }
-        KrokAsystenta.NAKLADKA -> {
-            Overline(Teksty.t("ustawienia.nakladka.nazwa"))
-            Text(Teksty.t("ustawienia.nakladka.opis"), color = LocalTooColors.current.tekst2, fontSize = 13.sp)
-            if (!stan.nakladka) {
-                Text(Teksty.t("ustawienia.nakladka.zgoda"), color = LocalTooColors.current.tekst, style = MaterialTheme.typography.titleSmall)
-                Text(Teksty.t("ustawienia.nakladka.zgodaOpis"), color = LocalTooColors.current.tekst3, fontSize = 12.sp)
-                Button(onClick = { context.startActivity(ZgodaNakladki.intencja(context)) }, modifier = Modifier.testTag("przycisk_zgoda_nakladki")) {
-                    Text(Teksty.t("ustawienia.zezwol"))
+        AssistantStep.MICROPHONE -> Permission(
+            Texts.t("settings.microphone.name"), Texts.t("settings.microphone.description"), state.microphone, "button_microphone",
+        ) { consent.launch(Manifest.permission.RECORD_AUDIO) }
+        AssistantStep.NOTIFICATIONS -> Permission(
+            Texts.t("settings.notifications.name"), Texts.t("settings.notifications.description"), state.notifications, "button_notifications",
+        ) { consent.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        AssistantStep.OVERLAY -> {
+            Overline(Texts.t("settings.overlay.name"))
+            Text(Texts.t("settings.overlay.description"), color = LocalTooColors.current.text2, fontSize = 13.sp)
+            if (!state.overlay) {
+                Text(Texts.t("settings.overlay.consent"), color = LocalTooColors.current.text, style = MaterialTheme.typography.titleSmall)
+                Text(Texts.t("settings.overlay.consentDescription"), color = LocalTooColors.current.text3, fontSize = 12.sp)
+                Button(onClick = { context.startActivity(OverlayConsent.intent(context)) }, modifier = Modifier.testTag("button_overlay_consent")) {
+                    Text(Texts.t("settings.allow"))
                 }
             } else {
-                Badge(Teksty.t("ustawienia.zezwolono"), BadgeKind.Ok)
+                Badge(Texts.t("settings.allowed"), BadgeKind.Ok)
             }
-            Przelacznik(Teksty.t("ustawienia.nakladka.wlacz"), null, u.nakladka && stan.nakladka, "przelacznik_nakladka", enabled = stan.nakladka) { v ->
-                container.asystent.zmien { it.copy(nakladka = v) }
-                CoreConnectionService.sync(context, CoreConnectionService.potrzebna(context), CoreConnectionService.ACTION_NAKLADKA)
+            SettingSwitch(Texts.t("settings.overlay.enable"), null, u.overlay && state.overlay, "switch_overlay", enabled = state.overlay) { v ->
+                container.assistant.change { it.copy(overlay = v) }
+                CoreConnectionService.sync(context, CoreConnectionService.required(context), CoreConnectionService.ACTION_OVERLAY)
             }
-            if (u.nakladka && stan.nakladka) UstawieniaNakladki(u, container)
+            if (u.overlay && state.overlay) OverlaySettings(u, container)
         }
-        KrokAsystenta.BATERIA -> {
-            Overline(Teksty.t("ustawienia.bateria.nazwa"))
-            Text(Teksty.t("ustawienia.bateria.opis"), color = LocalTooColors.current.tekst2, fontSize = 13.sp)
-            if (stan.bateria) {
-                Badge(Teksty.t("ustawienia.bateria.wylaczona"), BadgeKind.Ok, Modifier.testTag("bateria_bez_optymalizacji"))
+        AssistantStep.BATTERY -> {
+            Overline(Texts.t("settings.battery.name"))
+            Text(Texts.t("settings.battery.description"), color = LocalTooColors.current.text2, fontSize = 13.sp)
+            if (state.battery) {
+                Badge(Texts.t("settings.battery.disabled"), BadgeKind.Ok, Modifier.testTag("battery_without_optimization"))
             } else {
-                Button(onClick = { runCatching { context.startActivity(Bateria.intencja(context)) } }, modifier = Modifier.testTag("przycisk_bateria")) {
-                    Text(Teksty.t("ustawienia.bateria.wylacz"))
+                Button(onClick = { runCatching { context.startActivity(Battery.intent(context)) } }, modifier = Modifier.testTag("button_battery")) {
+                    Text(Texts.t("settings.battery.disable"))
                 }
             }
         }
@@ -223,53 +223,53 @@ private fun ColumnScope.SekcjaKroku(krok: KrokAsystenta, stan: StanSystemu, u: A
 }
 
 @Composable
-private fun UstawieniaNakladki(u: Asystent, container: AppContainer) {
+private fun OverlaySettings(u: Assistant, container: AppContainer) {
     val c = LocalTooColors.current
-    Text(Teksty.t("ustawienia.nakladka.strona"), color = c.tekst, style = MaterialTheme.typography.titleSmall)
+    Text(Texts.t("settings.overlay.side"), color = c.text, style = MaterialTheme.typography.titleSmall)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = u.strona == Strona.LEWA, onClick = { container.asystent.zmien { it.copy(strona = Strona.LEWA) } }, label = { Text(Teksty.t("ustawienia.nakladka.lewa")) }, modifier = Modifier.testTag("nakladka_lewa"))
-        FilterChip(selected = u.strona == Strona.PRAWA, onClick = { container.asystent.zmien { it.copy(strona = Strona.PRAWA) } }, label = { Text(Teksty.t("ustawienia.nakladka.prawa")) }, modifier = Modifier.testTag("nakladka_prawa"))
+        FilterChip(selected = u.page == Page.LEFT, onClick = { container.assistant.change { it.copy(page = Page.LEFT) } }, label = { Text(Texts.t("settings.overlay.left")) }, modifier = Modifier.testTag("overlay_left"))
+        FilterChip(selected = u.page == Page.RIGHT, onClick = { container.assistant.change { it.copy(page = Page.RIGHT) } }, label = { Text(Texts.t("settings.overlay.right")) }, modifier = Modifier.testTag("overlay_right"))
     }
-    Suwak(Teksty.t("ustawienia.nakladka.polozenie"), u.polozenie, 0, 100, "suwak_polozenie") { v -> container.asystent.zmien { it.copy(polozenie = v) } }
-    Suwak(Teksty.t("ustawienia.nakladka.widocznosc"), u.widocznosc, Asystent.MIN_WIDOCZNOSC, 100, "suwak_widocznosc") { v -> container.asystent.zmien { it.copy(widocznosc = v) } }
+    LabeledSlider(Texts.t("settings.overlay.location"), u.location, 0, 100, "slider_location") { v -> container.assistant.change { it.copy(location = v) } }
+    LabeledSlider(Texts.t("settings.overlay.visibility"), u.visibility, Assistant.MIN_VISIBILITY, 100, "slider_visibility") { v -> container.assistant.change { it.copy(visibility = v) } }
 }
 
 @Composable
-private fun Suwak(nazwa: String, wartosc: Int, od: Int, doo: Int, tag: String, onZmiana: (Int) -> Unit) {
+private fun LabeledSlider(name: String, value: Int, start: Int, end: Int, tag: String, onChange: (Int) -> Unit) {
     val c = LocalTooColors.current
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(nazwa, color = c.tekst2, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Text(Teksty.t("ustawienia.nakladka.procent", "n" to wartosc), color = c.tekst3, fontSize = 12.sp)
+        Text(name, color = c.text2, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(Texts.t("settings.overlay.percent", "n" to value), color = c.text3, fontSize = 12.sp)
     }
     Slider(
-        value = wartosc.toFloat(),
-        onValueChange = { onZmiana(it.roundToInt()) },
-        valueRange = od.toFloat()..doo.toFloat(),
+        value = value.toFloat(),
+        onValueChange = { onChange(it.roundToInt()) },
+        valueRange = start.toFloat()..end.toFloat(),
         modifier = Modifier.fillMaxWidth().testTag(tag),
     )
 }
 
 @Composable
-private fun ColumnScope.Uprawnienie(nazwa: String, opis: String, jest: Boolean, tag: String, onZezwol: () -> Unit) {
+private fun ColumnScope.Permission(name: String, description: String, granted: Boolean, tag: String, onAllow: () -> Unit) {
     val c = LocalTooColors.current
-    Overline(nazwa)
-    Text(opis, color = c.tekst2, fontSize = 13.sp)
-    if (jest) {
-        Badge(Teksty.t("ustawienia.zezwolono"), BadgeKind.Ok)
+    Overline(name)
+    Text(description, color = c.text2, fontSize = 13.sp)
+    if (granted) {
+        Badge(Texts.t("settings.allowed"), BadgeKind.Ok)
     } else {
-        Button(onClick = onZezwol, modifier = Modifier.testTag(tag)) { Text(Teksty.t("ustawienia.zezwol")) }
+        Button(onClick = onAllow, modifier = Modifier.testTag(tag)) { Text(Texts.t("settings.allow")) }
     }
 }
 
 @Composable
-private fun Przelacznik(nazwa: String, opis: String?, wartosc: Boolean, tag: String, enabled: Boolean = true, onZmiana: (Boolean) -> Unit) {
+private fun SettingSwitch(name: String, description: String?, value: Boolean, tag: String, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val c = LocalTooColors.current
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f)) {
-            Text(nazwa, color = c.tekst, style = MaterialTheme.typography.titleSmall)
-            if (opis != null) Text(opis, color = c.tekst3, fontSize = 12.sp)
+            Text(name, color = c.text, style = MaterialTheme.typography.titleSmall)
+            if (description != null) Text(description, color = c.text3, fontSize = 12.sp)
         }
         Spacer(Modifier.width(8.dp))
-        Switch(checked = wartosc, onCheckedChange = onZmiana, enabled = enabled, modifier = Modifier.testTag(tag))
+        Switch(checked = value, onCheckedChange = onChange, enabled = enabled, modifier = Modifier.testTag(tag))
     }
 }

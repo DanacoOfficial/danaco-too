@@ -4,8 +4,8 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 # Budowa wydania rozszerzenia przeglądarki (Manifest V3, apps/extension): ZIP-y Chromium i Firefox (esbuild, bez eval) + SHA-256.
 #   tools/release/build-extension.sh
-# Wynik: <WYNIK>/<wersja>/danaco-too-extension-<wersja>.zip (Chromium: Chrome, Edge)
-#        <WYNIK>/<wersja>/danaco-too-extension-firefox-<wersja>.zip (Firefox)
+# Wynik: <RESULT>/<version>/danaco-too-extension-<version>.zip (Chromium: Chrome, Edge)
+#        <RESULT>/<version>/danaco-too-extension-firefox-<version>.zip (Firefox)
 #        + .sha256 + .manifest.json każdego.
 # Rozszerzenie nie ma podpisu własnego (CRX po sprawdzeniu zarządzania DANACO-OFFICIAL, Firefox: podpis AMO);
 # integralność daje minisign w publish.sh.
@@ -13,35 +13,35 @@ set -euo pipefail
 # shellcheck source=tools/release/lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-potrzebne pnpm node jq sha256sum unzip
-bash "$KORZEN/tools/release/version.sh" sprawdz
+required_items pnpm node jq sha256sum unzip
+bash "$ROOT/tools/release/version.sh" check
 
-WER="$(wersja)"
-KATALOG="$(katalog_wersji)"
-APLIKACJA="$KORZEN/apps/extension"
+VERSION="$(version)"
+DIRECTORY="$(version_directory)"
+APP="$ROOT/apps/extension"
 
-info "rozszerzenie $WER: pnpm install, testy jednostkowe, typecheck, budowa i paczki (Chromium, Firefox)"
+info "rozszerzenie $VERSION: pnpm install, testy jednostkowe, typecheck, budowa i paczki (Chromium, Firefox)"
 (
-  cd "$APLIKACJA" && pnpm install --frozen-lockfile
-  pnpm run test || blad "testy jednostkowe rozszerzenia nie przechodzą (pnpm --dir apps/extension run test)"
+  cd "$APP" && pnpm install --frozen-lockfile
+  pnpm run test || error "testy jednostkowe rozszerzenia nie przechodzą (pnpm --dir apps/extension run test)"
   if [ -x node_modules/.bin/tsc ]; then
-    pnpm run typecheck || blad "typecheck rozszerzenia nie przechodzi (pnpm --dir apps/extension run typecheck)"
+    pnpm run typecheck || error "typecheck rozszerzenia nie przechodzi (pnpm --dir apps/extension run typecheck)"
   else
     info "typescript niedostępny w apps/extension/node_modules — typecheck pominięty"
   fi
   pnpm run pack
 )
 
-wydaj() { # cel (chromium|firefox) plik_docelowy nazwa_czytelna
-  local cel="$1" plik="$2" nazwa="$3"
-  cp -f "$APLIKACJA/out/danaco-too-$cel-$WER.zip" "$plik"
-  unzip -tq "$plik" > /dev/null || blad "ZIP uszkodzony: $plik"
-  [ "$(unzip -p "$plik" manifest.json | jq -r .version)" = "$WER" ] || blad "wersja w manifest.json ≠ $WER ($cel)"
-  [ "$(rozmiar_pliku "$plik")" -le "$BUDZET_ZIP_ROZSZERZENIA" ] || blad "ZIP przekracza budżet $BUDZET_ZIP_ROZSZERZENIA B ($cel)"
-  zapisz_manifest "$plik" "$nazwa" false "brak (paczka rozwojowa; integralność: minisign latest.json)"
-  zapisz_sha256 "$plik"
-  info "gotowe: $plik ($(rozmiar_pliku "$plik") B)"
+package_extension() { # cel (chromium|firefox) plik_docelowy nazwa_czytelna
+  local target="$1" file="$2" name="$3"
+  cp -f "$APP/out/danaco-too-$target-$VERSION.zip" "$file"
+  unzip -tq "$file" > /dev/null || error "ZIP uszkodzony: $file"
+  [ "$(unzip -p "$file" manifest.json | jq -r .version)" = "$VERSION" ] || error "wersja w manifest.json ≠ $VERSION ($target)"
+  [ "$(file_size "$file")" -le "$EXTENSION_ZIP_BUDGET" ] || error "ZIP przekracza budżet $EXTENSION_ZIP_BUDGET B ($target)"
+  write_manifest "$file" "$name" false "brak (paczka rozwojowa; integralność: minisign latest.json)"
+  write_sha256 "$file"
+  info "gotowe: $file ($(file_size "$file") B)"
 }
 
-wydaj chromium "$KATALOG/danaco-too-extension-$WER.zip" "Rozszerzenie przeglądarki (ZIP)"
-wydaj firefox "$KATALOG/danaco-too-extension-firefox-$WER.zip" "Rozszerzenie przeglądarki — Firefox (ZIP)"
+package_extension chromium "$DIRECTORY/danaco-too-extension-$VERSION.zip" "Rozszerzenie przeglądarki (ZIP)"
+package_extension firefox "$DIRECTORY/danaco-too-extension-firefox-$VERSION.zip" "Rozszerzenie przeglądarki — Firefox (ZIP)"

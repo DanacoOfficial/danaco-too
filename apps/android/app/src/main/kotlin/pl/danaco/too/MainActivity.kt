@@ -38,7 +38,7 @@ class MainActivity : FragmentActivity() {
         container.attachActivity(this)
         readIntent(intent)
         container.session.start()
-        if (CoreConnectionService.potrzebna(this)) CoreConnectionService.sync(this, true)
+        if (CoreConnectionService.required(this)) CoreConnectionService.sync(this, true)
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
@@ -83,12 +83,12 @@ class MainActivity : FragmentActivity() {
     companion object {
         /** Dawny klucz ekranu z powiadomień telefonu (`sms`, `log`). */
         const val EXTRA_OPEN = "open"
-        const val EXTRA_SCREEN = "ekran"
-        const val EXTRA_FOCUS_INPUT = "pisz"
-        const val SCREEN_CHAT = "rozmowa"
-        const val SCREEN_DAY = "dzien"
-        const val SCREEN_MEMORY = "pamiec"
-        const val SCREEN_MORE = "wiecej"
-        const val SCREEN_ASSISTANT = "asystent"
+        const val EXTRA_SCREEN = "screen"
+        const val EXTRA_FOCUS_INPUT = "focus_input"
+        const val SCREEN_CHAT = "conversation"
+        const val SCREEN_DAY = "day"
+        const val SCREEN_MEMORY = "memory"
+        const val SCREEN_MORE = "more"
+        const val SCREEN_ASSISTANT = "assistant"
     }
 }

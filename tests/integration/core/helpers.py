@@ -25,350 +25,350 @@ from typing import Any
 
 import asyncpg
 
-KORZEN = Path(__file__).resolve().parents[3]
-MOCK_MODELU = KORZEN / "tests" / "integration" / "mocks" / "mock_model.py"
+ROOT = Path(__file__).resolve().parents[3]
+MODEL_MOCK = ROOT / "tests" / "integration" / "mocks" / "mock_model.py"
 HOST = os.environ.get("DANACO_TOO_TEST_PG_HOST", "")
 PORT = int(os.environ.get("DANACO_TOO_TEST_PG_PORT", "5432"))
-UZYTKOWNIK = os.environ.get("DANACO_TOO_TEST_PG_USER", "admin")
-wymagaj_bazy = unittest.skipUnless(HOST, "brak klastra PostgreSQL (uruchom tests/run-integration.sh core)")
+USER = os.environ.get("DANACO_TOO_TEST_PG_USER", "admin")
+require_db = unittest.skipUnless(HOST, "brak klastra PostgreSQL (uruchom tests/run-integration.sh core)")
 
 try:
     from danaco_too import auth, migrate
-    from danaco_too.application import utworz_aplikacje
-    from danaco_too.config import Config, wczytaj_konfiguracje
-    from danaco_too.db import utworz_pule
+    from danaco_too.application import create_app
+    from danaco_too.config import Config, load_config
+    from danaco_too.db import create_pool
     from danaco_too.devices import DeviceService
     from danaco_too.hub import EventHub
     from danaco_too.modelgate import CodeCliModelGate, ModelEvent
-    from danaco_too.services import zbuduj_uslugi
+    from danaco_too.services import build_services
     from starlette.testclient import TestClient
-except ImportError as blad:  # środowisko bez zależności rdzenia
-    raise unittest.SkipTest(f"brak zależności rdzenia: {blad}") from blad
+except ImportError as error:  # środowisko bez zależności rdzenia
+    raise unittest.SkipTest(f"brak zależności rdzenia: {error}") from error
 
 
-def konfiguracja(baza: str, **zmiany: Any) -> Config:
+def configuration(database: str, **changes: Any) -> Config:
     env = {
-        "DANACO_TOO_PG_HOST": HOST, "DANACO_TOO_PG_PORT": str(PORT), "DANACO_TOO_PG_USER": UZYTKOWNIK,
-        "DANACO_TOO_PG_DATABASE": baza, "DANACO_TOO_SYNC_INTERVAL_S": "0", "DANACO_TOO_LOG_LEVEL": "WARNING",
+        "DANACO_TOO_PG_HOST": HOST, "DANACO_TOO_PG_PORT": str(PORT), "DANACO_TOO_PG_USER": USER,
+        "DANACO_TOO_PG_DATABASE": database, "DANACO_TOO_SYNC_INTERVAL_S": "0", "DANACO_TOO_LOG_LEVEL": "WARNING",
     }  # fmt: skip
-    env.update({f"DANACO_TOO_{k.upper()}": str(v) for k, v in zmiany.items()})
-    return wczytaj_konfiguracje(env)
+    env.update({f"DANACO_TOO_{k.upper()}": str(v) for k, v in changes.items()})
+    return load_config(env)
 
 
-async def _polacz_administracyjnie() -> asyncpg.Connection:
-    return await asyncpg.connect(host=HOST, port=PORT, user=UZYTKOWNIK, database="postgres")
+async def _connect_as_admin() -> asyncpg.Connection:
+    return await asyncpg.connect(host=HOST, port=PORT, user=USER, database="postgres")
 
 
-class BazaTestowa:
+class TestDatabase:
     """Osobna baza na klasę testów: tworzona z migracjami, usuwana po testach."""
 
-    def __init__(self, **zmiany: Any) -> None:
-        self.nazwa = "too_t_" + uuid.uuid4().hex[:10]
-        self.zmiany = zmiany
-        self.config = konfiguracja(self.nazwa, **zmiany)
+    def __init__(self, **changes: Any) -> None:
+        self.name = "too_t_" + uuid.uuid4().hex[:10]
+        self.changes = changes
+        self.config = configuration(self.name, **changes)
 
-    def utworz(self, migruj: bool = True) -> Config:
-        async def praca() -> None:
-            polaczenie = await _polacz_administracyjnie()
+    def create(self, with_migrations: bool = True) -> Config:
+        async def work() -> None:
+            connection = await _connect_as_admin()
             try:
-                await polaczenie.execute(f'CREATE DATABASE "{self.nazwa}"')
+                await connection.execute(f'CREATE DATABASE "{self.name}"')
             finally:
-                await polaczenie.close()
-            if migruj:
-                polaczenie = await asyncpg.connect(**self.config.pg_polaczenie())
+                await connection.close()
+            if with_migrations:
+                connection = await asyncpg.connect(**self.config.pg_connection())
                 try:
-                    await migrate.migruj_w_gore(polaczenie, self.config)
+                    await migrate.migrate_up(connection, self.config)
                 finally:
-                    await polaczenie.close()
+                    await connection.close()
 
-        asyncio.run(praca())
+        asyncio.run(work())
         return self.config
 
-    def usun(self) -> None:
-        async def praca() -> None:
-            polaczenie = await _polacz_administracyjnie()
+    def remove(self) -> None:
+        async def work() -> None:
+            connection = await _connect_as_admin()
             try:
-                await polaczenie.execute(f'DROP DATABASE IF EXISTS "{self.nazwa}" WITH (FORCE)')
+                await connection.execute(f'DROP DATABASE IF EXISTS "{self.name}" WITH (FORCE)')
             finally:
-                await polaczenie.close()
+                await connection.close()
 
-        asyncio.run(praca())
+        asyncio.run(work())
 
-    def sql(self, zapytanie: str, *argumenty: Any, jeden: bool = False, wartosc: bool = False) -> Any:
+    def sql(self, query: str, *args: Any, one: bool = False, value: bool = False) -> Any:
         """Zapytanie jednorazowe (nowe połączenie i pętla zdarzeń) — do sprawdzeń stanu bazy w testach."""
 
-        async def praca() -> Any:
-            polaczenie = await asyncpg.connect(**self.config.pg_polaczenie())
+        async def work() -> Any:
+            connection = await asyncpg.connect(**self.config.pg_connection())
             try:
-                await polaczenie.set_type_codec("jsonb", encoder=json.dumps, decoder=json.loads, schema="pg_catalog")
-                if wartosc:
-                    return await polaczenie.fetchval(zapytanie, *argumenty)
-                wiersze = await polaczenie.fetch(zapytanie, *argumenty)
-                if jeden:
-                    return dict(wiersze[0]) if wiersze else None
-                return [dict(w) for w in wiersze]
+                await connection.set_type_codec("jsonb", encoder=json.dumps, decoder=json.loads, schema="pg_catalog")
+                if value:
+                    return await connection.fetchval(query, *args)
+                lines = await connection.fetch(query, *args)
+                if one:
+                    return dict(lines[0]) if lines else None
+                return [dict(w) for w in lines]
             finally:
-                await polaczenie.close()
+                await connection.close()
 
-        return asyncio.run(praca())
+        return asyncio.run(work())
 
 
-class PrzelaczanaBrama:
+class SwitchableGate:
     """Brama modelu na mocku procesu Code CLI; scenariusz można zmienić w trakcie testów."""
 
-    def __init__(self, config: Config, scenariusz: str = "powitanie") -> None:
+    def __init__(self, config: Config, scenario: str = "welcome") -> None:
         self.config = config
-        self.scenariusz = scenariusz
-        self.prompty: list[str] = []
+        self.scenario = scenario
+        self.prompts: list[str] = []
 
     def run(self, *, conversation_id: str, prompt: str, resume_session: str | None, owner_initiated: bool = False) -> AsyncIterator[ModelEvent]:
-        self.prompty.append(prompt)
-        wiersz = [sys.executable, str(MOCK_MODELU), "--name", self.scenariusz]
-        return CodeCliModelGate(self.config, command=wiersz).run(
+        self.prompts.append(prompt)
+        line = [sys.executable, str(MODEL_MOCK), "--name", self.scenario]
+        return CodeCliModelGate(self.config, command=line).run(
             conversation_id=conversation_id, prompt=prompt, resume_session=resume_session
         )
 
 
-class MockAgentow:
+class MockAgents:
     """Mock adaptera agentów w tle: zapisuje wywołania, kontroluje limit 8 w sesji."""
 
     def __init__(self) -> None:
-        self.agenci: dict[tuple[str, int], dict[str, Any]] = {}
-        self.wywolania: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = []
+        self.agents: dict[tuple[str, int], dict[str, Any]] = {}
+        self.calls: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = []
 
     async def start(self, session: str, agent_type: str, task: str, *, description: str = "", model: str = "",
                     params: dict[str, Any] | None = None) -> dict[str, Any]:  # fmt: skip
-        self.wywolania.append(("start", (session, agent_type), {"params": params, "model": model}))
-        numer = len([k for k in self.agenci if k[0] == session]) + 1
-        info = {"sessionId": session, "number": numer, "state": "pracuje", "agentType": agent_type, "costUsd": 0.0}
-        self.agenci[(session, numer)] = info
+        self.calls.append(("start", (session, agent_type), {"params": params, "model": model}))
+        number = len([k for k in self.agents if k[0] == session]) + 1
+        info = {"sessionId": session, "number": number, "state": "pracuje", "agentType": agent_type, "costUsd": 0.0}
+        self.agents[(session, number)] = info
         return dict(info)
 
     async def result(self, session: str, number: int) -> dict[str, Any]:
-        return dict(self.agenci[(session, number)])
+        return dict(self.agents[(session, number)])
 
     async def message(self, session: str, number: int, text: str, sender: str = "Danaco Too") -> dict[str, Any]:
-        self.wywolania.append(("message", (session, number), {"length": len(text)}))
-        return dict(self.agenci[(session, number)])
+        self.calls.append(("message", (session, number), {"length": len(text)}))
+        return dict(self.agents[(session, number)])
 
     async def stop(self, session: str, number: int) -> dict[str, Any]:
-        self.wywolania.append(("stop", (session, number), {}))
-        self.agenci[(session, number)]["state"] = "zatrzymany"
-        return dict(self.agenci[(session, number)])
+        self.calls.append(("stop", (session, number), {}))
+        self.agents[(session, number)]["state"] = "zatrzymany"
+        return dict(self.agents[(session, number)])
 
     async def list(self, session: str) -> list[dict[str, Any]]:
-        return [dict(a) for (s, _), a in sorted(self.agenci.items()) if s == session]
+        return [dict(a) for (s, _), a in sorted(self.agents.items()) if s == session]
 
     async def active_count(self, session: str) -> int:
-        return sum(1 for (s, _), a in self.agenci.items() if s == session and a["state"] == "pracuje")
+        return sum(1 for (s, _), a in self.agents.items() if s == session and a["state"] == "pracuje")
 
 
-class Srodowisko:
+class Environment:
     """Pełna aplikacja z bazą próbną, mockiem modelu i mockiem agentów, obsługiwana klientem testowym Starlette."""
 
-    def __init__(self, scenariusz: str = "powitanie", embedder: str = "hash", agenci: bool = True, mowa: Any = None,
-                 **zmiany: Any) -> None:  # fmt: skip
-        self.mowa = mowa
-        self.baza = BazaTestowa(embedder=embedder, **zmiany)
-        self.scenariusz = scenariusz
-        self.agenci = MockAgentow() if agenci else None
-        self.brama: PrzelaczanaBrama | None = None
-        self.klient: TestClient | None = None
+    def __init__(self, scenario: str = "welcome", embedder: str = "hash", agents: bool = True, speech: Any = None,
+                 **changes: Any) -> None:  # fmt: skip
+        self.speech = speech
+        self.database = TestDatabase(embedder=embedder, **changes)
+        self.scenario = scenario
+        self.agents = MockAgents() if agents else None
+        self.gate: SwitchableGate | None = None
+        self.client: TestClient | None = None
 
-    def start(self, model_mode: str = "on") -> Srodowisko:
-        config = self.baza.utworz()
-        self.brama = PrzelaczanaBrama(config, self.scenariusz) if model_mode == "on" else None
+    def start(self, model_mode: str = "on") -> Environment:
+        config = self.database.create()
+        self.gate = SwitchableGate(config, self.scenario) if model_mode == "on" else None
 
-        async def fabryka(cfg: Config):
-            return await zbuduj_uslugi(cfg, brama_modelu=self.brama, adapter_agentow=self.agenci, mowa=self.mowa)
+        async def factory(cfg: Config):
+            return await build_services(cfg, model_gate=self.gate, adapter_agents=self.agents, speech=self.speech)
 
-        self.app = utworz_aplikacje(config, fabryka)
-        self.klient = TestClient(self.app)
-        self.klient.__enter__()
+        self.app = create_app(config, factory)
+        self.client = TestClient(self.app)
+        self.client.__enter__()
         return self
 
     @property
-    def uslugi(self):
+    def services(self):
         return self.app.state.services
 
-    def w_petli(self, funkcja: Callable[..., Any], *argumenty: Any) -> Any:
+    def in_loop(self, fn: Callable[..., Any], *args: Any) -> Any:
         """Wywołuje funkcję w wątku pętli zdarzeń aplikacji (centrum zdarzeń nie jest bezpieczne wątkowo)."""
-        return self.klient.portal.call(funkcja, *argumenty)
+        return self.client.portal.call(fn, *args)
 
     def stop(self) -> None:
-        if self.klient is not None:
-            self.klient.__exit__(None, None, None)
-        self.baza.usun()
+        if self.client is not None:
+            self.client.__exit__(None, None, None)
+        self.database.remove()
 
     # --- kody i urządzenia -------------------------------------------------------------------------------------
 
-    def nowy_kod(self, wygasa_za_s: int = 600, uzyty: bool = False) -> str:
-        kod = auth.nowy_kod_rejestracji()
-        self.baza.sql(
+    def new_code(self, expires_in_s: int = 600, used: bool = False) -> str:
+        code = auth.new_registration_code()
+        self.database.sql(
             "INSERT INTO pairing_codes (code_hash, expires_at, used_at, created_by) VALUES ($1, $2, $3, 'admin:test')",
-            auth.skrot_kodu(kod), datetime.now(UTC) + timedelta(seconds=wygasa_za_s), datetime.now(UTC) if uzyty else None,
+            auth.code_hash(code), datetime.now(UTC) + timedelta(seconds=expires_in_s), datetime.now(UTC) if used else None,
         )  # fmt: skip
-        return kod
+        return code
 
-    def urzadzenie(self, typ: str = "android", nazwa: str | None = None) -> Urzadzenie:
-        u = Urzadzenie(self, typ, nazwa or f"test-{typ}")
-        odpowiedz = u.zarejestruj(self.nowy_kod())
-        assert odpowiedz.status_code == 201, odpowiedz.text
+    def device(self, kind: str = "android", name: str | None = None) -> Device:
+        u = Device(self, kind, name or f"test-{kind}")
+        answer = u.register(self.new_code())
+        assert answer.status_code == 201, answer.text
         return u
 
-    def odwolaj_jak_konsola(self, device_id: str, by: str = "admin:test") -> None:
+    def revoke_like_console(self, device_id: str, by: str = "admin:test") -> None:
         """Odwołanie przez osobny DeviceService z własną pulą i własnym centrum zdarzeń (jak konsola admin albo drugi proces)."""
 
-        async def praca() -> None:
-            pula = await utworz_pule(self.baza.config)
+        async def work() -> None:
+            pool = await create_pool(self.database.config)
             try:
-                await DeviceService(pula, self.baza.config, EventHub()).revoke(device_id, by)
+                await DeviceService(pool, self.database.config, EventHub()).revoke(device_id, by)
             finally:
-                await pula.close()
+                await pool.close()
 
-        asyncio.run(praca())
+        asyncio.run(work())
 
-    def czekaj(self, warunek: Callable[[], Any], limit_s: float = 15.0, krok_s: float = 0.05) -> Any:
-        koniec = time.monotonic() + limit_s
-        while time.monotonic() < koniec:
-            wynik = warunek()
-            if wynik:
-                return wynik
-            time.sleep(krok_s)
+    def wait(self, condition: Callable[[], Any], limit_s: float = 15.0, step_s: float = 0.05) -> Any:
+        end = time.monotonic() + limit_s
+        while time.monotonic() < end:
+            result = condition()
+            if result:
+                return result
+            time.sleep(step_s)
         raise AssertionError("warunek nie został spełniony w czasie")
 
 
-class Urzadzenie:
+class Device:
     """Klient referencyjny: para kluczy Ed25519 i podpisywanie żądań."""
 
-    def __init__(self, srodowisko: Srodowisko, typ: str, nazwa: str) -> None:
-        self.s = srodowisko
-        self.typ = typ
-        self.nazwa = nazwa
-        self.klucz = auth.KluczUrzadzenia()
+    def __init__(self, environment: Environment, kind: str, name: str) -> None:
+        self.s = environment
+        self.kind = kind
+        self.name = name
+        self.key = auth.DeviceKey()
         self.id: str | None = None
 
-    def zarejestruj(self, kod: str, **nadpisania: Any):
-        dane = {"pairingCode": kod, "deviceName": self.nazwa, "deviceType": self.typ, "publicKey": self.klucz.publiczny_b64}
-        dane.update(nadpisania)
-        cialo = json.dumps(dane, separators=(",", ":")).encode()
-        naglowki = self.klucz.naglowki("POST", "/api/urzadzenia/rejestracja", cialo, auth.REJESTRACJA)
-        odpowiedz = self.s.klient.post(
-            "/api/urzadzenia/rejestracja", content=cialo, headers={**naglowki, "content-type": "application/json"}
+    def register(self, code: str, **overrides: Any):
+        data = {"pairingCode": code, "deviceName": self.name, "deviceType": self.kind, "publicKey": self.key.public_b64}
+        data.update(overrides)
+        body = json.dumps(data, separators=(",", ":")).encode()
+        headers = self.key.headers("POST", "/api/devices/registration", body, auth.REGISTRATION)
+        answer = self.s.client.post(
+            "/api/devices/registration", content=body, headers={**headers, "content-type": "application/json"}
         )
-        if odpowiedz.status_code == 201:
-            self.id = odpowiedz.json()["deviceId"]
-        return odpowiedz
+        if answer.status_code == 201:
+            self.id = answer.json()["deviceId"]
+        return answer
 
-    def zadanie(self, metoda: str, sciezka: str, dane: Any = None, *, cialo: bytes | None = None,
-                czas: int | None = None, nonce: str | None = None, device_id: str | None = None,
-                podpisz_kluczem: auth.KluczUrzadzenia | None = None):  # fmt: skip
-        surowe = cialo if cialo is not None else (b"" if dane is None else json.dumps(dane, separators=(",", ":"), ensure_ascii=False).encode())
-        klucz = podpisz_kluczem or self.klucz
-        naglowki = klucz.naglowki(metoda, sciezka, surowe, device_id or self.id or "", czas, nonce)
-        return self.s.klient.request(metoda, sciezka, content=surowe, headers={**naglowki, "content-type": "application/json"})
+    def request(self, method: str, path: str, data: Any = None, *, body: bytes | None = None,
+                time: int | None = None, nonce: str | None = None, device_id: str | None = None,
+                sign_with_key: auth.DeviceKey | None = None):  # fmt: skip
+        raw = body if body is not None else (b"" if data is None else json.dumps(data, separators=(",", ":"), ensure_ascii=False).encode())
+        key = sign_with_key or self.key
+        headers = key.headers(method, path, raw, device_id or self.id or "", time, nonce)
+        return self.s.client.request(method, path, content=raw, headers={**headers, "content-type": "application/json"})
 
-    def get(self, sciezka: str, **kw: Any):
-        return self.zadanie("GET", sciezka, **kw)
+    def get(self, path: str, **kw: Any):
+        return self.request("GET", path, **kw)
 
-    def post(self, sciezka: str, dane: Any = None, **kw: Any):
-        return self.zadanie("POST", sciezka, dane, **kw)
+    def post(self, path: str, data: Any = None, **kw: Any):
+        return self.request("POST", path, data, **kw)
 
-    def put(self, sciezka: str, dane: Any = None, **kw: Any):
-        return self.zadanie("PUT", sciezka, dane, **kw)
+    def put(self, path: str, data: Any = None, **kw: Any):
+        return self.request("PUT", path, data, **kw)
 
-    def delete(self, sciezka: str, **kw: Any):
-        return self.zadanie("DELETE", sciezka, **kw)
+    def delete(self, path: str, **kw: Any):
+        return self.request("DELETE", path, **kw)
 
-    def potwierdzenie(self, akcja: str, cialo: dict[str, Any], **nadpisania: Any) -> dict[str, Any]:
+    def confirmation(self, action: str, body: dict[str, Any], **overrides: Any) -> dict[str, Any]:
         """Pole `confirmation` działania krytycznego (podpis kluczem urządzenia nad akcją i skrótem ciała)."""
-        return self.klucz.potwierdzenie(self.id or "", akcja, cialo, **nadpisania)
+        return self.key.confirmation(self.id or "", action, body, **overrides)
 
-    def usun_twardo(self, wpis: str, *, potwierdz: bool = True, **nadpisania: Any):
-        """DELETE /api/pamiec/{id}?twarde=1; kanoniczne ciało podpisu to {"id": <id>, "twarde": true}."""
-        cialo = {"confirmation": self.potwierdzenie("memory.delete_hard", {"id": wpis, "twarde": True}, **nadpisania)} if potwierdz else None
-        return self.delete(f"/api/pamiec/{wpis}?twarde=1", dane=cialo)
+    def hard_delete(self, entry: str, *, confirm: bool = True, **overrides: Any):
+        """DELETE /api/memory/{id}?hard=1; kanoniczne ciało podpisu to {"id": <id>, "hard": true}."""
+        body = {"confirmation": self.confirmation("memory.delete_hard", {"id": entry, "hard": True}, **overrides)} if confirm else None
+        return self.delete(f"/api/memory/{entry}?hard=1", data=body)
 
-    def odpowiedz_na_wyzwanie(self, wyzwanie: dict[str, Any], last_event_id: int | None = None, device_id: str | None = None,
-                              klucz: auth.KluczUrzadzenia | None = None) -> dict[str, Any]:  # fmt: skip
-        nonce = wyzwanie["payload"]["nonce"]
-        identyfikator = device_id or self.id
-        ladunek: dict[str, Any] = {
-            "deviceId": identyfikator,
-            "signature": (klucz or self.klucz).podpisz(auth.tekst_wyzwania(nonce, identyfikator)),
+    def answer_challenge(self, challenge: dict[str, Any], last_event_id: int | None = None, device_id: str | None = None,
+                              key: auth.DeviceKey | None = None) -> dict[str, Any]:  # fmt: skip
+        nonce = challenge["payload"]["nonce"]
+        identifier = device_id or self.id
+        payload: dict[str, Any] = {
+            "deviceId": identifier,
+            "signature": (key or self.key).sign(auth.challenge_text(nonce, identifier)),
         }
         if last_event_id is not None:
-            ladunek["lastEventId"] = last_event_id
-        return {"type": "auth.response", "id": str(uuid.uuid4()), "sessionId": "system", "payload": ladunek,
+            payload["lastEventId"] = last_event_id
+        return {"type": "auth.response", "id": str(uuid.uuid4()), "sessionId": "system", "payload": payload,
                 "status": "ok", "timestamp": "2026-10-14T00:00:00.000Z"}  # fmt: skip
 
-    def sse_w_tle(self, sciezka: str = "/api/zdarzenia") -> StrumienSse:
-        """Otwiera strumień SSE w wątku tła (żywy strumień nie kończy żądania); `koniec` ustawia się, gdy rdzeń go zamknie."""
-        return StrumienSse(self, sciezka)
+    def sse_in_background(self, path: str = "/api/events") -> StreamSse:
+        """Otwiera strumień SSE w wątku tła (żywy strumień nie kończy żądania); `end` ustawia się, gdy rdzeń go zamknie."""
+        return StreamSse(self, path)
 
-    def otworz_ws(self, last_event_id: int | None = None):
+    def open_ws(self, last_event_id: int | None = None):
         """Menedżer kontekstu: otwiera /ws, przechodzi wyzwanie i zwraca (gniazdo, koperta stream.ready)."""
-        return _SesjaWs(self, last_event_id)
+        return _WsSession(self, last_event_id)
 
 
-class StrumienSse:
+class StreamSse:
     """Żywy strumień SSE czytany w wątku tła: linie, sygnał gotowości (stream.ready) i sygnał zakończenia strumienia."""
 
-    def __init__(self, urzadzenie: Urzadzenie, sciezka: str) -> None:
-        self.linie: list[str] = []
-        self.gotowy = threading.Event()
-        self.koniec = threading.Event()
-        self.blad: Exception | None = None
-        self._u, self._sciezka = urzadzenie, sciezka
-        self._watek = threading.Thread(target=self._czytaj, daemon=True)
-        self._watek.start()
+    def __init__(self, device: Device, path: str) -> None:
+        self.lines: list[str] = []
+        self.ready = threading.Event()
+        self.end = threading.Event()
+        self.error: Exception | None = None
+        self._u, self._path = device, path
+        self._thread = threading.Thread(target=self._read, daemon=True)
+        self._thread.start()
 
-    def _czytaj(self) -> None:
+    def _read(self) -> None:
         u = self._u
         try:
-            naglowki = u.klucz.naglowki("GET", self._sciezka, b"", u.id or "")
-            with u.s.klient.stream("GET", self._sciezka, headers=naglowki) as odpowiedz:
-                for linia in odpowiedz.iter_lines():
-                    self.linie.append(linia)
-                    if linia == "event: stream.ready":
-                        self.gotowy.set()
-        except Exception as blad:  # noqa: BLE001 - błąd odczytu wątku tła trafia do asercji testu
-            self.blad = blad
+            headers = u.key.headers("GET", self._path, b"", u.id or "")
+            with u.s.client.stream("GET", self._path, headers=headers) as answer:
+                for line in answer.iter_lines():
+                    self.lines.append(line)
+                    if line == "event: stream.ready":
+                        self.ready.set()
+        except Exception as error:  # noqa: BLE001 - błąd odczytu wątku tła trafia do asercji testu
+            self.error = error
         finally:
-            self.gotowy.set()
-            self.koniec.set()
+            self.ready.set()
+            self.end.set()
 
 
-class _SesjaWs:
-    def __init__(self, urzadzenie: Urzadzenie, last_event_id: int | None) -> None:
-        self.u = urzadzenie
+class _WsSession:
+    def __init__(self, device: Device, last_event_id: int | None) -> None:
+        self.u = device
         self.last_event_id = last_event_id
-        self._kontekst = None
+        self._context = None
         self.ws = None
 
     def __enter__(self):
-        self._kontekst = self.u.s.klient.websocket_connect("/ws")
-        self.ws = self._kontekst.__enter__()
-        wyzwanie = self.ws.receive_json()
-        assert wyzwanie["type"] == "auth.challenge", wyzwanie
-        self.ws.send_json(self.u.odpowiedz_na_wyzwanie(wyzwanie, self.last_event_id))
-        gotowe = self.ws.receive_json()
-        assert gotowe["type"] == "stream.ready", gotowe
-        return self.ws, gotowe
+        self._context = self.u.s.client.websocket_connect("/ws")
+        self.ws = self._context.__enter__()
+        challenge = self.ws.receive_json()
+        assert challenge["type"] == "auth.challenge", challenge
+        self.ws.send_json(self.u.answer_challenge(challenge, self.last_event_id))
+        ready = self.ws.receive_json()
+        assert ready["type"] == "stream.ready", ready
+        return self.ws, ready
 
-    def __exit__(self, *wyjatek: object) -> None:
+    def __exit__(self, *exception: object) -> None:
         try:
-            self._kontekst.__exit__(*wyjatek)
+            self._context.__exit__(*exception)
         except CancelledError:
             pass  # wyścig zamknięcia gniazda po stronie rdzenia z wyjściem klienta testowego Starlette (rzadki, bez skutku)
 
 
-def odbierz_do(ws, typ: str, limit: int = 60) -> list[dict[str, Any]]:
+def receive_until(ws, kind: str, limit: int = 60) -> list[dict[str, Any]]:
     """Odbiera koperty aż do wskazanego typu (włącznie) i zwraca wszystkie, które przyszły."""
-    odebrane = []
+    received = []
     for _ in range(limit):
-        koperta = ws.receive_json()
-        odebrane.append(koperta)
-        if koperta["type"] == typ:
-            return odebrane
-    raise AssertionError(f"nie doczekano zdarzenia {typ}; odebrano: {[k['type'] for k in odebrane]}")
+        envelope = ws.receive_json()
+        received.append(envelope)
+        if envelope["type"] == kind:
+            return received
+    raise AssertionError(f"nie doczekano zdarzenia {kind}; odebrano: {[k['type'] for k in received]}")

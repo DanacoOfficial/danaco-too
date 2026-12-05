@@ -16,33 +16,33 @@ from .config import Config
 from .errors import ApiError
 
 
-async def init_polaczenia(polaczenie: asyncpg.Connection) -> None:
+async def init_connections(connection: asyncpg.Connection) -> None:
     # jsonb ↔ obiekty Pythona
-    await polaczenie.set_type_codec("jsonb", encoder=json.dumps, decoder=json.loads, schema="pg_catalog")
-    await polaczenie.set_type_codec("json", encoder=json.dumps, decoder=json.loads, schema="pg_catalog")
+    await connection.set_type_codec("jsonb", encoder=json.dumps, decoder=json.loads, schema="pg_catalog")
+    await connection.set_type_codec("json", encoder=json.dumps, decoder=json.loads, schema="pg_catalog")
 
 
-async def utworz_pule(konfiguracja: Config) -> asyncpg.Pool:
-    argumenty = konfiguracja.pg_polaczenie()
-    if not argumenty:
+async def create_pool(configuration: Config) -> asyncpg.Pool:
+    args = configuration.pg_connection()
+    if not args:
         raise ApiError("E_DATABASE_UNAVAILABLE", "Baza danych nie jest skonfigurowana (pg_host albo pg_dsn).")
     try:
         return await asyncpg.create_pool(
-            min_size=1, max_size=konfiguracja.pg_pool_max, init=init_polaczenia, command_timeout=30, **argumenty
+            min_size=1, max_size=configuration.pg_pool_max, init=init_connections, command_timeout=30, **args
         )
-    except (OSError, asyncpg.PostgresError) as blad:
-        raise ApiError("E_DATABASE_UNAVAILABLE") from blad
+    except (OSError, asyncpg.PostgresError) as error:
+        raise ApiError("E_DATABASE_UNAVAILABLE") from error
 
 
-def wiersz(rekord: asyncpg.Record | Mapping[str, Any] | None) -> dict[str, Any] | None:
-    return None if rekord is None else dict(rekord)
+def line(record: asyncpg.Record | Mapping[str, Any] | None) -> dict[str, Any] | None:
+    return None if record is None else dict(record)
 
 
-def iso(czas: datetime | None) -> str | None:
+def iso(time: datetime | None) -> str | None:
     """Czas RFC 3339 w UTC z milisekundami (jak w kopercie)."""
-    if czas is None:
+    if time is None:
         return None
-    if czas.tzinfo is None:
-        czas = czas.replace(tzinfo=UTC)
-    return czas.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    if time.tzinfo is None:
+        time = time.replace(tzinfo=UTC)
+    return time.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 

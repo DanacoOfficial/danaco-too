@@ -5,42 +5,42 @@
 // Rust trzyma w jednym poświadczeniu klucz Ed25519 oraz deviceId, nazwę i poziom z parowania; do interfejsu wraca
 // tylko klucz publiczny i dane opisowe.
 import { invoke } from '@tauri-apps/api/core';
-import type { Magazyn, Tozsamosc } from '../../../web/src/core/storage.ts';
-import { UCHWYT_PRYWATNY, UCHWYT_PUBLICZNY } from './signature.ts';
+import type { Store, Identity } from '../../../web/src/core/storage.ts';
+import { PRIVATE_HANDLE, PUBLIC_HANDLE } from './signature.ts';
 
-interface TozsamoscPubliczna {
-  kluczPubliczny: string;
+interface PublicIdentity {
+  publicKey: string;
   deviceId: string | null;
-  nazwa: string | null;
-  poziom: string | null;
-  utworzono: string;
+  name: string | null;
+  level: string | null;
+  createdAt: string;
 }
 
-export class MagazynWindows implements Magazyn {
-  async wczytaj(): Promise<Tozsamosc | null> {
-    const t = await invoke<TozsamoscPubliczna | null>('tozsamosc_wczytaj');
+export class WindowsStore implements Store {
+  async load(): Promise<Identity | null> {
+    const t = await invoke<PublicIdentity | null>('identity_load');
     if (!t) return null;
-    const wynik: Tozsamosc = { klucze: { prywatny: UCHWYT_PRYWATNY, publiczny: UCHWYT_PUBLICZNY }, kluczPubliczny: t.kluczPubliczny, utworzono: t.utworzono };
-    if (t.deviceId) wynik.deviceId = t.deviceId;
-    if (t.nazwa) wynik.nazwa = t.nazwa;
-    if (t.poziom) wynik.poziom = t.poziom;
-    return wynik;
+    const result: Identity = { keys: { privateKey: PRIVATE_HANDLE, publicKey: PUBLIC_HANDLE }, publicKey: t.publicKey, createdAt: t.createdAt };
+    if (t.deviceId) result.deviceId = t.deviceId;
+    if (t.name) result.name = t.name;
+    if (t.level) result.level = t.level;
+    return result;
   }
 
-  async zapisz(tozsamosc: Tozsamosc): Promise<void> {
-    await invoke('tozsamosc_zapisz', { deviceId: tozsamosc.deviceId ?? null, nazwa: tozsamosc.nazwa ?? null, poziom: tozsamosc.poziom ?? null });
+  async save(identity: Identity): Promise<void> {
+    await invoke('identity_save', { deviceId: identity.deviceId ?? null, name: identity.name ?? null, level: identity.level ?? null });
   }
 
   /** Odłączenie na życzenie użytkownika: Rust żąda zgody Windows Hello (odmowa kończy się błędem i tożsamość zostaje). */
-  async usun(): Promise<void> {
-    await invoke('tozsamosc_usun');
+  async remove(): Promise<void> {
+    await invoke('identity_remove');
   }
 
   /**
    * Usunięcie tożsamości odwołanej przez rdzeń (E_DEVICE_REVOKED): klucz jest już bezwartościowy, więc bez Windows Hello.
-   * Klient webowy używa tej metody tylko po odwołaniu urządzenia; zwykłe odłączenie zawsze idzie przez `usun`.
+   * Klient webowy używa tej metody tylko po odwołaniu urządzenia; zwykłe odłączenie zawsze idzie przez `remove`.
    */
-  async uniewaznij(): Promise<void> {
-    await invoke('tozsamosc_uniewaznij');
+  async invalidate(): Promise<void> {
+    await invoke('identity_invalidate');
   }
 }

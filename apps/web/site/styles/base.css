@@ -4,12 +4,12 @@
 /* Witryna Danaco Too — podstawa: normalizacja i typografia bazowa (bez reguł pojedynczych sekcji). */
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 84px; }
-body { margin: 0; background: var(--kolor-tlo); color: var(--kolor-tekst); font: 16px/1.6 var(--kroj-ui); -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--color-background); color: var(--color-text); font: 16px/1.6 var(--font-ui); -webkit-font-smoothing: antialiased; }
 img, svg { display: block; max-width: 100%; }
-h1, h2, h3, h4 { font-family: var(--kroj-nag); line-height: 1.15; margin: 0; letter-spacing: -0.01em; }
+h1, h2, h3, h4 { font-family: var(--font-heading); line-height: 1.15; margin: 0; letter-spacing: -0.01em; }
 p { margin: 0; }
-a { color: var(--kolor-akcent); }
-a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--kolor-fokus); outline-offset: 3px; border-radius: 6px; }
+a { color: var(--color-accent); }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; border-radius: 6px; }
 code { font-family: ui-monospace, "Cascadia Code", monospace; font-size: 0.92em; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

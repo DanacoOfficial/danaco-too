@@ -7,21 +7,21 @@ title: "feat: "
 labels: ["enhancement"]
 body:
   - type: textarea
-    id: potrzeba
+    id: need
     attributes:
       label: Potrzeba
       description: Problem, który zmiana rozwiązuje.
     validations:
       required: true
   - type: textarea
-    id: propozycja
+    id: proposal
     attributes:
       label: Propozycja
       description: Oczekiwane zachowanie i kryterium odbioru.
     validations:
       required: true
   - type: textarea
-    id: kontrakt
+    id: contract
     attributes:
       label: Wpływ na kontrakt i migracje
       description: Zmiany w contracts/ i databases/, jeżeli występują.

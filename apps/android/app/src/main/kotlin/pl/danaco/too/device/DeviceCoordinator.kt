@@ -43,7 +43,7 @@ import pl.danaco.too.voice.VoiceController
 import pl.danaco.too.calls.MissedCallTracker.Companion.reminderText
 
 /**
- * Wysyłka zdarzeń telefonu do rdzenia przez `POST /api/telefon/zdarzenia` (phone.event w kontrakcie).
+ * Wysyłka zdarzeń telefonu do rdzenia przez `POST /api/phone/events` (phone.event w kontrakcie).
  * Zastępuje nieistniejące koperty sms.received/call.missed. Implementacja w AppContainer korzysta z
  * uwierzytelnionego [pl.danaco.too.core.CoreApi].
  */

@@ -25,47 +25,47 @@ import pl.danaco.too.designtokens.TooMotion
  * Ograniczony ruch: systemowa skala animacji 0 (Ustawienia → Ułatwienia dostępu → Usuń animacje) → czasy 0 ms.
  * Zasada „cichy, gdy nic się nie dzieje”: brak stałych animacji.
  */
-object Ruch {
+object Motion {
     val STANDARD = CubicBezierEasing(0.2f, 0.7f, 0.2f, 1f)
-    val WYJSCIE = CubicBezierEasing(0.1f, 0.6f, 0.3f, 1f)
+    val OUTPUT = CubicBezierEasing(0.1f, 0.6f, 0.3f, 1f)
 
     /** Czas animacji z uwzględnieniem ograniczonego ruchu. */
-    fun czas(ms: Int, ograniczony: Boolean): Int = if (ograniczony) 0 else ms
+    fun time(ms: Int, reduced: Boolean): Int = if (reduced) 0 else ms
 }
 
 /** Prawda, gdy w systemie wyłączono animacje (skala animatora 0). */
 @Composable
-fun ruchOgraniczony(): Boolean {
-    val kontekst = LocalContext.current
-    return remember(kontekst) {
-        runCatching { Settings.Global.getFloat(kontekst.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }
+fun reducedMotion(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        runCatching { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }
             .getOrDefault(1f) == 0f
     }
 }
 
 /** Przejście między ekranami: przenikanie z przesunięciem 8 dp (czas zwykły), wyjście krótkie. */
 @Composable
-fun <T> PrzejscieEkranu(stan: T, modifier: Modifier = Modifier, tresc: @Composable (T) -> Unit) {
-    val ograniczony = ruchOgraniczony()
+fun <T> ScreenTransition(state: T, modifier: Modifier = Modifier, content: @Composable (T) -> Unit) {
+    val reduced = reducedMotion()
     AnimatedContent(
-        targetState = stan,
+        targetState = state,
         modifier = modifier,
         transitionSpec = {
-            (fadeIn(tween(Ruch.czas(TooMotion.ZWYKLY_MS, ograniczony), easing = Ruch.STANDARD)) +
-                slideInVertically(tween(Ruch.czas(TooMotion.ZWYKLY_MS, ograniczony), easing = Ruch.STANDARD)) { it / 40 })
-                .togetherWith(fadeOut(tween(Ruch.czas(TooMotion.KROTKI_MS, ograniczony), easing = Ruch.WYJSCIE)))
+            (fadeIn(tween(Motion.time(TooMotion.NORMAL_MS, reduced), easing = Motion.STANDARD)) +
+                slideInVertically(tween(Motion.time(TooMotion.NORMAL_MS, reduced), easing = Motion.STANDARD)) { it / 40 })
+                .togetherWith(fadeOut(tween(Motion.time(TooMotion.SHORT_MS, reduced), easing = Motion.OUTPUT)))
         },
-        label = "przejscie-ekranu",
-    ) { tresc(it) }
+        label = "transition-screen",
+    ) { content(it) }
 }
 
 /** Komunikat (np. błąd pola albo formularza) pojawiający się i znikający płynnie. */
 @Composable
-fun KomunikatZRuchem(widoczny: Boolean, tresc: @Composable () -> Unit) {
-    val ograniczony = ruchOgraniczony()
+fun MessageWithMotion(visible: Boolean, content: @Composable () -> Unit) {
+    val reduced = reducedMotion()
     AnimatedVisibility(
-        visible = widoczny,
-        enter = fadeIn(tween(Ruch.czas(TooMotion.KROTKI_MS, ograniczony))) + expandVertically(tween(Ruch.czas(TooMotion.KROTKI_MS, ograniczony))),
-        exit = fadeOut(tween(Ruch.czas(TooMotion.NATYCHMIAST_MS, ograniczony))) + shrinkVertically(tween(Ruch.czas(TooMotion.NATYCHMIAST_MS, ograniczony))),
-    ) { tresc() }
+        visible = visible,
+        enter = fadeIn(tween(Motion.time(TooMotion.SHORT_MS, reduced))) + expandVertically(tween(Motion.time(TooMotion.SHORT_MS, reduced))),
+        exit = fadeOut(tween(Motion.time(TooMotion.INSTANT_MS, reduced))) + shrinkVertically(tween(Motion.time(TooMotion.INSTANT_MS, reduced))),
+    ) { content() }
 }

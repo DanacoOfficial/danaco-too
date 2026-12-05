@@ -2,20 +2,20 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Stałe kompilacji (esbuild define) i adresy rdzenia. Kompilacja produkcyjna zna wyłącznie https://too.danaco-group.pl.
-declare const __RDZEN__: string;
+declare const __CORE__: string;
 declare const __E2E__: boolean;
-declare const __CEL__: 'chromium' | 'firefox';
+declare const __TARGET__: 'chromium' | 'firefox';
 
-export const RDZEN: string = typeof __RDZEN__ === 'string' ? __RDZEN__ : 'https://too.danaco-group.pl';
+export const CORE: string = typeof __CORE__ === 'string' ? __CORE__ : 'https://too.danaco-group.pl';
 export const E2E: boolean = typeof __E2E__ === 'boolean' ? __E2E__ : false;
-export const CEL: 'chromium' | 'firefox' = typeof __CEL__ === 'string' ? __CEL__ : 'chromium';
+export const TARGET: 'chromium' | 'firefox' = typeof __TARGET__ === 'string' ? __TARGET__ : 'chromium';
 
 /** Kanał zdarzeń WebSocket rdzenia — ten sam co klienta webowego (/ws z wyzwaniem Ed25519). */
-export function adresKanaluWs(rdzen: string = RDZEN): string {
-  const url = new URL(rdzen);
+export function wsChannelAddress(core: string = CORE): string {
+  const url = new URL(core);
   return `${url.protocol === 'https:' ? 'wss' : 'ws'}://${url.host}/ws`;
 }
 
-export function hostRdzenia(rdzen: string = RDZEN): string {
-  return new URL(rdzen).host;
+export function coreHost(core: string = CORE): string {
+  return new URL(core).host;
 }

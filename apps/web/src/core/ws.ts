@@ -4,133 +4,133 @@
 // Kanał główny zdarzeń: WebSocket /ws (decyzje „Kanał: WebSocket + SSE/HTTP” i „Uwierzytelnienie urządzeń”). Po otwarciu rdzeń wysyła `auth.challenge`; klient odpowiada `auth.response`
 // (podpis Ed25519 nad nonce i deviceId, opcjonalnie lastEventId). Wyzwanie wraca co 15 minut — odpowiadamy na każde.
 import type { Envelope } from '@danaco-too/contract';
-import { losowyId } from './encoding.ts';
-import { podpisz, tekstWyzwania } from './signature.ts';
+import { randomId } from './encoding.ts';
+import { sign, challengeText } from './signature.ts';
 
 /** Minimalny interfejs gniazda (przeglądarkowy WebSocket albo atrapa w testach). */
-export interface GniazdoWs {
+export interface WsSocket {
   onopen: ((z: unknown) => void) | null;
   onmessage: ((z: { data: unknown }) => void) | null;
   onerror: ((z: unknown) => void) | null;
   onclose: ((z: { code: number; reason?: string }) => void) | null;
-  send(dane: string): void;
-  close(kod?: number): void;
+  send(data: string): void;
+  close(code?: number): void;
 }
 
-export type FabrykaGniazda = (adres: string) => GniazdoWs;
+export type SocketFactory = (address: string) => WsSocket;
 
-export interface OpcjeKanaluWs {
-  adres: string;
+export interface WsChannelOptions {
+  address: string;
   deviceId: string;
-  prywatny: CryptoKey;
-  ostatnieId: number | null;
-  fabryka?: FabrykaGniazda;
+  privateKey: CryptoKey;
+  lastId: number | null;
+  factory?: SocketFactory;
   /** Wywoływane przy każdej kopercie (także heartbeat, auth.challenge) — do watchdogu aktywności. */
-  naAktywnosc?: () => void;
+  onActivity?: () => void;
   /** Limit czasu od otwarcia gniazda do stream.ready (domyślnie 15 s). */
-  limitGotowosciMs?: number;
+  limitReadinessMs?: number;
   /** Limit ciszy w kanale: każda ramka, także system.heartbeat, odnawia odliczanie (domyślnie 35 s). */
-  limitCiszyMs?: number;
+  silenceLimitMs?: number;
 }
 
 /** Czas na dojście do gotowości kanału (stream.ready w WebSocket, nagłówki w SSE): wyzwanie, podpis, odpowiedź, gotowość. */
-export const LIMIT_GOTOWOSCI_MS = 15_000;
+export const LIMIT_READINESS_MS = 15_000;
 /** Rdzeń wysyła heartbeat co kilkanaście sekund; dłuższa cisza w kanale (WebSocket, SSE) oznacza zerwane połączenie (np. po uśpieniu). */
-export const LIMIT_CISZY_MS = 35_000;
+export const SILENCE_LIMIT_MS = 35_000;
 
-export class BladKanaluWs extends Error {
+export class WsChannelError extends Error {
   /** Prawda, gdy gniazdo nie dotarło do stream.ready (kanał niedostępny → zapas SSE). */
-  readonly przedGotowoscia: boolean;
-  readonly kod: number;
-  constructor(komunikat: string, przedGotowoscia: boolean, kod: number) {
-    super(komunikat);
-    this.name = 'BladKanaluWs';
-    this.przedGotowoscia = przedGotowoscia;
-    this.kod = kod;
+  readonly beforeReady: boolean;
+  readonly code: number;
+  constructor(message: string, beforeReady: boolean, code: number) {
+    super(message);
+    this.name = 'WsChannelError';
+    this.beforeReady = beforeReady;
+    this.code = code;
   }
 }
 
-export function adresWs(lokalizacja: { protocol: string; host: string }): string {
-  return `${lokalizacja.protocol === 'https:' ? 'wss' : 'ws'}://${lokalizacja.host}/ws`;
+export function wsAddress(pageLocation: { protocol: string; host: string }): string {
+  return `${pageLocation.protocol === 'https:' ? 'wss' : 'ws'}://${pageLocation.host}/ws`;
 }
 
-export function kopertaOdpowiedzi(deviceId: string, podpis: string, ostatnieId: number | null): Envelope {
-  const ladunek: Record<string, unknown> = { deviceId, signature: podpis };
-  if (ostatnieId !== null) ladunek['lastEventId'] = ostatnieId;
-  return { type: 'auth.response', id: losowyId(), sessionId: 'system', payload: ladunek as Envelope['payload'], status: 'ok', timestamp: new Date().toISOString() } as Envelope;
+export function answerEnvelope(deviceId: string, signature: string, lastId: number | null): Envelope {
+  const payload: Record<string, unknown> = { deviceId, signature: signature };
+  if (lastId !== null) payload['lastEventId'] = lastId;
+  return { type: 'auth.response', id: randomId(), sessionId: 'system', payload: payload as Envelope['payload'], status: 'ok', timestamp: new Date().toISOString() } as Envelope;
 }
 
 /**
- * Otwiera kanał i działa do zamknięcia gniazda. `naZdarzenie` dostaje koperty biznesowe (bez auth.challenge i heartbeat).
+ * Otwiera kanał i działa do zamknięcia gniazda. `onEvent` dostaje koperty biznesowe (bez auth.challenge i heartbeat).
  * Zwraca normalnie po zamknięciu przez serwer lub sygnał; błąd BladKanaluWs, gdy gniazdo padło.
  */
-export function uruchomKanalWs(opcje: OpcjeKanaluWs, naZdarzenie: (k: Envelope) => void, sygnal: AbortSignal, naGotowe?: () => void): Promise<void> {
-  const fabryka = opcje.fabryka ?? ((adres: string) => new WebSocket(adres) as unknown as GniazdoWs);
-  return new Promise<void>((rozwiaz, odrzuc) => {
-    if (sygnal.aborted) { rozwiaz(); return; }
-    let gniazdo: GniazdoWs;
+export function startWsChannel(options: WsChannelOptions, onEvent: (k: Envelope) => void, signal: AbortSignal, onReady?: () => void): Promise<void> {
+  const factory = options.factory ?? ((address: string) => new WebSocket(address) as unknown as WsSocket);
+  return new Promise<void>((resolve, reject) => {
+    if (signal.aborted) { resolve(); return; }
+    let socket: WsSocket;
     try {
-      gniazdo = fabryka(opcje.adres);
+      socket = factory(options.address);
     } catch {
-      odrzuc(new BladKanaluWs('Nie można otworzyć gniazda WebSocket.', true, 0));
+      reject(new WsChannelError('Nie można otworzyć gniazda WebSocket.', true, 0));
       return;
     }
-    let gotowe = false;
-    let pierwszeWyzwanie = true;
-    let zakonczone = false;
-    let zegarGotowosci: ReturnType<typeof setTimeout> | undefined;
-    let zegarCiszy: ReturnType<typeof setTimeout> | undefined;
-    const zakoncz = (blad?: BladKanaluWs): void => {
-      if (zakonczone) return;
-      zakonczone = true;
-      clearTimeout(zegarGotowosci);
-      clearTimeout(zegarCiszy);
-      sygnal.removeEventListener('abort', przerwanie);
-      if (blad) odrzuc(blad); else rozwiaz();
+    let ready = false;
+    let firstChallenge = true;
+    let finished = false;
+    let readyClock: ReturnType<typeof setTimeout> | undefined;
+    let silenceClock: ReturnType<typeof setTimeout> | undefined;
+    const finish = (error?: WsChannelError): void => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(readyClock);
+      clearTimeout(silenceClock);
+      signal.removeEventListener('abort', interruption);
+      if (error) reject(error); else resolve();
     };
     // Gniazdo, które nie dojdzie do gotowości albo zamilknie, zamykamy sami — samo `onclose` może nigdy nie nadejść.
-    const zerwij = (komunikat: string): void => {
-      if (zakonczone) return;
-      zakoncz(new BladKanaluWs(komunikat, !gotowe, 0));
-      try { gniazdo.close(4000); } catch { /* już zamknięte */ }
+    const drop = (message: string): void => {
+      if (finished) return;
+      finish(new WsChannelError(message, !ready, 0));
+      try { socket.close(4000); } catch { /* już zamknięte */ }
     };
-    const odnowCisze = (): void => {
-      clearTimeout(zegarCiszy);
-      zegarCiszy = setTimeout(() => zerwij('Brak ramek w kanale WebSocket (watchdog ciszy).'), opcje.limitCiszyMs ?? LIMIT_CISZY_MS);
+    const renewSilence = (): void => {
+      clearTimeout(silenceClock);
+      silenceClock = setTimeout(() => drop('Brak ramek w kanale WebSocket (watchdog ciszy).'), options.silenceLimitMs ?? SILENCE_LIMIT_MS);
     };
-    zegarGotowosci = setTimeout(() => { if (!gotowe) zerwij('Kanał WebSocket nie osiągnął gotowości w wyznaczonym czasie.'); }, opcje.limitGotowosciMs ?? LIMIT_GOTOWOSCI_MS);
-    odnowCisze();
-    const przerwanie = (): void => { try { gniazdo.close(1000); } catch { /* już zamknięte */ } zakoncz(); };
-    sygnal.addEventListener('abort', przerwanie, { once: true });
+    readyClock = setTimeout(() => { if (!ready) drop('Kanał WebSocket nie osiągnął gotowości w wyznaczonym czasie.'); }, options.limitReadinessMs ?? LIMIT_READINESS_MS);
+    renewSilence();
+    const interruption = (): void => { try { socket.close(1000); } catch { /* już zamknięte */ } finish(); };
+    signal.addEventListener('abort', interruption, { once: true });
 
-    gniazdo.onerror = () => { /* szczegóły w onclose */ };
-    gniazdo.onclose = (z) => {
-      if (sygnal.aborted) { zakoncz(); return; }
-      if (z.code === 4401 || z.code === 4403) { zakoncz(new BladKanaluWs(z.code === 4403 ? 'Urządzenie odwołane.' : 'Wyzwanie odrzucone.', !gotowe, z.code)); return; }
-      if (!gotowe) { zakoncz(new BladKanaluWs('Kanał WebSocket zamknięty przed gotowością.', true, z.code)); return; }
-      zakoncz(new BladKanaluWs('Kanał WebSocket zamknięty.', false, z.code));
+    socket.onerror = () => { /* szczegóły w onclose */ };
+    socket.onclose = (z) => {
+      if (signal.aborted) { finish(); return; }
+      if (z.code === 4401 || z.code === 4403) { finish(new WsChannelError(z.code === 4403 ? 'Urządzenie odwołane.' : 'Wyzwanie odrzucone.', !ready, z.code)); return; }
+      if (!ready) { finish(new WsChannelError('Kanał WebSocket zamknięty przed gotowością.', true, z.code)); return; }
+      finish(new WsChannelError('Kanał WebSocket zamknięty.', false, z.code));
     };
-    gniazdo.onmessage = (z) => {
-      odnowCisze();
-      opcje.naAktywnosc?.();
-      let koperta: Envelope;
+    socket.onmessage = (z) => {
+      renewSilence();
+      options.onActivity?.();
+      let envelope: Envelope;
       try {
-        koperta = JSON.parse(String(z.data)) as Envelope;
+        envelope = JSON.parse(String(z.data)) as Envelope;
       } catch {
         return;
       }
-      if (koperta.type === 'auth.challenge') {
-        const nonce = String((koperta.payload as Record<string, unknown>)['nonce'] ?? '');
-        const lastId = pierwszeWyzwanie ? opcje.ostatnieId : null;
-        pierwszeWyzwanie = false;
-        void podpisz(opcje.prywatny, tekstWyzwania(nonce, opcje.deviceId))
-          .then((podpis) => { if (!zakonczone) gniazdo.send(JSON.stringify(kopertaOdpowiedzi(opcje.deviceId, podpis, lastId))); })
-          .catch(() => zakoncz(new BladKanaluWs('Nie można podpisać wyzwania.', !gotowe, 0)));
+      if (envelope.type === 'auth.challenge') {
+        const nonce = String((envelope.payload as Record<string, unknown>)['nonce'] ?? '');
+        const lastId = firstChallenge ? options.lastId : null;
+        firstChallenge = false;
+        void sign(options.privateKey, challengeText(nonce, options.deviceId))
+          .then((signature) => { if (!finished) socket.send(JSON.stringify(answerEnvelope(options.deviceId, signature, lastId))); })
+          .catch(() => finish(new WsChannelError('Nie można podpisać wyzwania.', !ready, 0)));
         return;
       }
-      if (koperta.type === 'system.heartbeat') return;
-      if (koperta.type === 'stream.ready' && !gotowe) { gotowe = true; clearTimeout(zegarGotowosci); naGotowe?.(); }
-      naZdarzenie(koperta);
+      if (envelope.type === 'system.heartbeat') return;
+      if (envelope.type === 'stream.ready' && !ready) { ready = true; clearTimeout(readyClock); onReady?.(); }
+      onEvent(envelope);
     };
   });
 }

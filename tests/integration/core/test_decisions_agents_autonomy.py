@@ -8,304 +8,305 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from helpers import Srodowisko, odbierz_do, wymagaj_bazy
+from helpers import Environment, receive_until, require_db
 
 
-def eksport(pending: list[dict], resolved: list[dict] | None = None, **sesja) -> dict:
+def export_data(pending: list[dict], resolved: list[dict] | None = None, **session) -> dict:
     return {
         "version": 1, "updated_at": "2026-10-14T10:00:00Z",
         "session": {"id": "09ee9d16-0000-4000-8000-000000000001", "account": "admin", "place": "danaco-official/admin",
-                    "title": "Decyzja próbna", "status": "czeka-na-decyzje", **sesja},
+                    "title": "Decyzja próbna", "status": "waiting-on-decisions", **session},
         "pending": pending, "resolved_recent": resolved or [],
     }
 
 
-def decyzja(nr: int, **zmiany) -> dict:
+def decision(nr: int, **changes) -> dict:
     return {"id": f"p{nr}", "kind": "point-acceptance", "point_nr": nr, "title": f"Punkt {nr}", "summary": f"Streszczenie {nr}",
-            "irreversible": False, "options": ["accept", "reject"], "created_at": "2026-10-14T09:00:00Z", **zmiany}  # fmt: skip
+            "irreversible": False, "options": ["accept", "reject"], "created_at": "2026-10-14T09:00:00Z", **changes}  # fmt: skip
 
 
-@wymagaj_bazy
-class TestIntegracjaDecyzji(unittest.TestCase):
+@require_db
+class TestDecisionsIntegration(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls._d = tempfile.TemporaryDirectory()
-        cls.katalog = Path(cls._d.name) / "work-decisions"
-        cls.katalog.mkdir()
-        cls.s = Srodowisko(decisions_dir=cls.katalog, orders_dir=Path(cls._d.name) / "work-orders").start()
-        cls.u = cls.s.urzadzenie()
+        cls.directory = Path(cls._d.name) / "work-decisions"
+        cls.directory.mkdir()
+        cls.s = Environment(decisions_dir=cls.directory, orders_dir=Path(cls._d.name) / "work-orders").start()
+        cls.u = cls.s.device()
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls.s.stop()
         cls._d.cleanup()
 
-    def zapisz(self, nazwa: str, dane: dict) -> None:
-        plik = self.katalog / nazwa
-        tymczasowy = plik.with_suffix(".tmp")
-        tymczasowy.write_text(json.dumps(dane), encoding="utf-8")
-        tymczasowy.replace(plik)  # zapis atomowy jak w hooku
+    def save(self, name: str, data: dict) -> None:
+        file = self.directory / name
+        temporary = file.with_suffix(".tmp")
+        temporary.write_text(json.dumps(data), encoding="utf-8")
+        temporary.replace(file)  # zapis atomowy jak w hooku
 
-    def lista(self, stan: str = "pending") -> dict:
-        return {d["id"]: d for d in self.u.get(f"/api/decyzje?stan={stan}").json()["items"]}
+    def items(self, state: str = "pending") -> dict:
+        return {d["id"]: d for d in self.u.get(f"/api/decisions?status={state}").json()["items"]}
 
-    def test_nowa_decyzja_trafia_na_liste_i_na_kanal_zdarzen(self) -> None:
-        with self.u.otworz_ws() as (ws, _):
-            self.zapisz("admin-aaaaaaaa.json", eksport([decyzja(3, summary="Klucz " + "sk" + "-ant-abcdefghijklmnop w streszczeniu")]))
-            odpowiedz = self.u.post("/api/decyzje/odswiez")
-            self.assertEqual(odpowiedz.status_code, 200, odpowiedz.text)
-            odebrane = odbierz_do(ws, "notify.created")
-        self.assertEqual(odebrane[0]["type"], "decisions.pending")
-        self.assertEqual(odebrane[0]["payload"]["id"], "admin-aaaaaaaa:p3")
-        self.assertEqual(odebrane[-1]["payload"], {"kind": "decision", "title": "Punkt 3", "refId": "admin-aaaaaaaa:p3"})
-        decyzja_api = self.lista()["admin-aaaaaaaa:p3"]
-        self.assertEqual((decyzja_api["kind"], decyzja_api["pointNr"], decyzja_api["account"], decyzja_api["place"]),
+    def test_new_decision_goes_to_list_and_event_channel(self) -> None:
+        with self.u.open_ws() as (ws, _):
+            self.save("admin-aaaaaaaa.json", export_data([decision(3, summary="Klucz " + "sk" + "-ant-abcdefghijklmnop w streszczeniu")]))
+            answer = self.u.post("/api/decisions/refresh")
+            self.assertEqual(answer.status_code, 200, answer.text)
+            received = receive_until(ws, "notify.created")
+        self.assertEqual(received[0]["type"], "decisions.pending")
+        self.assertEqual(received[0]["payload"]["id"], "admin-aaaaaaaa:p3")
+        self.assertEqual(received[-1]["payload"], {"kind": "decision", "title": "Punkt 3", "refId": "admin-aaaaaaaa:p3"})
+        decision_api = self.items()["admin-aaaaaaaa:p3"]
+        self.assertEqual((decision_api["kind"], decision_api["pointNr"], decision_api["account"], decision_api["place"]),
                          ("point-acceptance", 3, "admin", "danaco-official/admin"))  # fmt: skip
-        self.assertNotIn("abcdefghijklmnop", decyzja_api["summary"])  # sekret w streszczeniu zamaskowany
+        self.assertNotIn("abcdefghijklmnop", decision_api["summary"])  # sekret w streszczeniu zamaskowany
 
-    def test_ponowny_odczyt_tego_samego_pliku_nie_dubluje_powiadomien(self) -> None:
-        self.zapisz("admin-bbbbbbbb.json", eksport([decyzja(1)]))
-        przed = self.s.uslugi.hub.last_seq
-        self.u.post("/api/decyzje/odswiez")
-        po_pierwszym = self.s.uslugi.hub.last_seq
-        self.assertEqual(po_pierwszym - przed, 2)  # decisions.pending + notify.created
-        self.u.post("/api/decyzje/odswiez")
-        self.assertEqual(self.s.uslugi.hub.last_seq, po_pierwszym)
+    def test_rereading_same_file_does_not_duplicate_notifications(self) -> None:
+        self.save("admin-bbbbbbbb.json", export_data([decision(1)]))
+        before = self.s.services.hub.last_seq
+        self.u.post("/api/decisions/refresh")
+        after_first = self.s.services.hub.last_seq
+        self.assertEqual(after_first - before, 2)  # decisions.pending + notify.created
+        self.u.post("/api/decisions/refresh")
+        self.assertEqual(self.s.services.hub.last_seq, after_first)
 
-    def test_rozstrzygnieta_decyzja_przechodzi_do_resolved_a_znikajaca_do_withdrawn(self) -> None:
-        self.zapisz("admin-cccccccc.json", eksport([decyzja(5), decyzja(6)]))
-        self.u.post("/api/decyzje/odswiez")
-        self.assertTrue({"admin-cccccccc:p5", "admin-cccccccc:p6"} <= set(self.lista()))
-        self.zapisz("admin-cccccccc.json", eksport([decyzja(6)], [{"id": "p5", "resolution": "accepted", "resolved_at": "2026-10-14T10:30:00Z"}]))
-        self.u.post("/api/decyzje/odswiez")
-        self.assertNotIn("admin-cccccccc:p5", self.lista())
-        rozstrzygniete = self.lista("resolved")["admin-cccccccc:p5"]
-        self.assertEqual(rozstrzygniete["state"], "resolved")
-        self.zapisz("admin-cccccccc.json", eksport([]))  # p6 zniknęło bez wpisu w resolved_recent
-        self.u.post("/api/decyzje/odswiez")
-        self.assertEqual(self.lista("withdrawn")["admin-cccccccc:p6"]["state"], "withdrawn")
+    def test_resolved_decision_goes_to_resolved_and_vanishing_to_withdrawn(self) -> None:
+        self.save("admin-cccccccc.json", export_data([decision(5), decision(6)]))
+        self.u.post("/api/decisions/refresh")
+        self.assertTrue({"admin-cccccccc:p5", "admin-cccccccc:p6"} <= set(self.items()))
+        self.save("admin-cccccccc.json", export_data([decision(6)], [{"id": "p5", "resolution": "accepted", "resolved_at": "2026-10-14T10:30:00Z"}]))
+        self.u.post("/api/decisions/refresh")
+        self.assertNotIn("admin-cccccccc:p5", self.items())
+        resolved = self.items("resolved")["admin-cccccccc:p5"]
+        self.assertEqual(resolved["state"], "resolved")
+        self.save("admin-cccccccc.json", export_data([]))  # p6 zniknęło bez wpisu w resolved_recent
+        self.u.post("/api/decisions/refresh")
+        self.assertEqual(self.items("withdrawn")["admin-cccccccc:p6"]["state"], "withdrawn")
         # usunięcie pliku wycofuje oczekujące decyzje
-        self.zapisz("admin-dddddddd.json", eksport([decyzja(9)]))
-        self.u.post("/api/decyzje/odswiez")
-        self.assertIn("admin-dddddddd:p9", self.lista())
-        (self.katalog / "admin-dddddddd.json").unlink()
-        self.u.post("/api/decyzje/odswiez")
-        self.assertNotIn("admin-dddddddd:p9", self.lista())
+        self.save("admin-dddddddd.json", export_data([decision(9)]))
+        self.u.post("/api/decisions/refresh")
+        self.assertIn("admin-dddddddd:p9", self.items())
+        (self.directory / "admin-dddddddd.json").unlink()
+        self.u.post("/api/decisions/refresh")
+        self.assertNotIn("admin-dddddddd:p9", self.items())
 
-    def test_uciety_plik_i_brak_katalogu_nie_wycofuja_decyzji(self) -> None:
-        self.zapisz("admin-abababab.json", eksport([decyzja(21)]))
-        self.u.post("/api/decyzje/odswiez")
-        self.assertIn("admin-abababab:p21", self.lista())
-        (self.katalog / "admin-abababab.json").write_text('{"version": 1, "pending": [{"id"', encoding="utf-8")  # zapis w toku
-        self.u.post("/api/decyzje/odswiez")
-        self.assertIn("admin-abababab:p21", self.lista(), "ucięty plik nie wycofuje swoich decyzji")
+    def test_truncated_file_and_missing_directory_do_not_withdraw_decisions(self) -> None:
+        self.save("admin-abababab.json", export_data([decision(21)]))
+        self.u.post("/api/decisions/refresh")
+        self.assertIn("admin-abababab:p21", self.items())
+        (self.directory / "admin-abababab.json").write_text('{"version": 1, "pending": [{"id"', encoding="utf-8")  # zapis w toku
+        self.u.post("/api/decisions/refresh")
+        self.assertIn("admin-abababab:p21", self.items(), "ucięty plik nie wycofuje swoich decyzji")
         # brak katalogu eksportu: nic nie jest wycofywane (nie dubluje się też powiadomień po powrocie katalogu)
-        przesuniety = self.katalog.with_name(self.katalog.name + "-przesuniety")
-        self.katalog.rename(przesuniety)
+        shifted = self.directory.with_name(self.directory.name + "-shifted")
+        self.directory.rename(shifted)
         try:
-            self.assertEqual(self.u.post("/api/decyzje/odswiez").status_code, 200)
-            self.assertIn("admin-abababab:p21", self.lista())
+            self.assertEqual(self.u.post("/api/decisions/refresh").status_code, 200)
+            self.assertIn("admin-abababab:p21", self.items())
         finally:
-            przesuniety.rename(self.katalog)
-        self.zapisz("admin-abababab.json", eksport([decyzja(21)]))
-        przed = self.s.uslugi.hub.last_seq
-        self.u.post("/api/decyzje/odswiez")
-        self.assertEqual(self.s.uslugi.hub.last_seq, przed, "decyzja nie zostaje ogłoszona drugi raz")
+            shifted.rename(self.directory)
+        self.save("admin-abababab.json", export_data([decision(21)]))
+        before = self.s.services.hub.last_seq
+        self.u.post("/api/decisions/refresh")
+        self.assertEqual(self.s.services.hub.last_seq, before, "decyzja nie zostaje ogłoszona drugi raz")
 
-    def test_numer_punktu_poza_zakresem_nie_blokuje_innych_plikow(self) -> None:
-        self.zapisz("admin-cdcdcdcd.json", eksport([decyzja(2**31)]))
-        self.zapisz("admin-efefefef.json", eksport([decyzja(22)]))
-        odpowiedz = self.u.post("/api/decyzje/odswiez")
-        self.assertEqual(odpowiedz.status_code, 200, odpowiedz.text)
-        self.assertIn("admin-efefefef:p22", self.lista())
-        self.assertNotIn("admin-cdcdcdcd:p2147483648", self.lista())
+    def test_item_number_out_of_range_does_not_block_other_files(self) -> None:
+        self.save("admin-cdcdcdcd.json", export_data([decision(2**31)]))
+        self.save("admin-efefefef.json", export_data([decision(22)]))
+        answer = self.u.post("/api/decisions/refresh")
+        self.assertEqual(answer.status_code, 200, answer.text)
+        self.assertIn("admin-efefefef:p22", self.items())
+        self.assertNotIn("admin-cdcdcdcd:p2147483648", self.items())
 
-    def test_uszkodzony_plik_nie_psuje_pozostalych(self) -> None:
-        (self.katalog / "admin-eeeeeeee.json").write_text("{zepsuty", encoding="utf-8")
-        self.zapisz("admin-ffffffff.json", eksport([decyzja(2)]))
-        odpowiedz = self.u.post("/api/decyzje/odswiez")
-        self.assertEqual(odpowiedz.status_code, 200)
-        self.assertIn("admin-ffffffff:p2", self.lista())
-        audyt = self.s.baza.sql("SELECT params_redacted FROM audit_log WHERE action = 'decisions.refresh' ORDER BY id DESC LIMIT 1", jeden=True)
-        self.assertGreaterEqual(audyt["params_redacted"]["invalid"], 1)
+    def test_corrupted_file_does_not_spoil_others(self) -> None:
+        (self.directory / "admin-eeeeeeee.json").write_text("{zepsuty", encoding="utf-8")
+        self.save("admin-ffffffff.json", export_data([decision(2)]))
+        answer = self.u.post("/api/decisions/refresh")
+        self.assertEqual(answer.status_code, 200)
+        self.assertIn("admin-ffffffff:p2", self.items())
+        audit = self.s.database.sql("SELECT params_redacted FROM audit_log WHERE action = 'decisions.refresh' ORDER BY id DESC LIMIT 1", one=True)
+        self.assertGreaterEqual(audit["params_redacted"]["invalid"], 1)
 
-    def test_pokaz_w_sesji_podaje_polecenie_i_zapisuje_znacznik(self) -> None:
-        self.zapisz("admin-11111111.json", eksport([decyzja(7), {"id": "e1", "kind": "supervisor-escalation", "title": "Eskalacja"}]))
-        self.u.post("/api/decyzje/odswiez")
-        p7 = self.u.post("/api/decyzje/admin-11111111:p7/pokaz-w-sesji")
+    def test_show_in_session_gives_command_and_saves_marker(self) -> None:
+        self.save("admin-11111111.json", export_data([decision(7), {"id": "e1", "kind": "supervisor-escalation", "title": "Eskalacja"}]))
+        self.u.post("/api/decisions/refresh")
+        p7 = self.u.post("/api/decisions/admin-11111111:p7/show-in-session")
         self.assertEqual(p7.status_code, 200, p7.text)
         self.assertEqual(p7.json()["instruction"], "nadzor-akceptuj 7  albo  nadzor-odrzuc 7 <uwaga>")
         self.assertEqual((p7.json()["account"], p7.json()["pointNr"]), ("admin", 7))
-        e1 = self.u.post("/api/decyzje/admin-11111111:e1/pokaz-w-sesji")
+        e1 = self.u.post("/api/decisions/admin-11111111:e1/show-in-session")
         self.assertIn("e1", e1.json()["instruction"])
-        self.assertIsNotNone(self.s.baza.sql("SELECT shown_at FROM decisions WHERE id = 'admin-11111111:p7'", wartosc=True))
-        self.assertEqual(self.u.post("/api/decyzje/nie-ma:p1/pokaz-w-sesji").status_code, 404)
+        self.assertIsNotNone(self.s.database.sql("SELECT shown_at FROM decisions WHERE id = 'admin-11111111:p7'", value=True))
+        self.assertEqual(self.u.post("/api/decisions/nie-ma:p1/show-in-session").status_code, 404)
 
-    def test_rdzen_tylko_czyta_i_nie_tworzy_skrzynki_odpowiedzi(self) -> None:
-        self.u.post("/api/decyzje/odswiez")
-        self.assertFalse((self.katalog / "replies").exists())
-        self.assertEqual(self.u.get("/api/decyzje?stan=zly").status_code, 400)
+    def test_core_only_reads_and_does_not_create_reply_mailbox(self) -> None:
+        self.u.post("/api/decisions/refresh")
+        self.assertFalse((self.directory / "replies").exists())
+        self.assertEqual(self.u.get("/api/decisions?status=invalid").status_code, 400)
 
-    def test_obserwator_w_tle_sam_wczytuje_eksporty(self) -> None:
+    def test_background_watcher_loads_exports_itself(self) -> None:
         with tempfile.TemporaryDirectory() as d:
-            katalog = Path(d) / "wd"
-            katalog.mkdir()
-            s = Srodowisko(decisions_dir=katalog, orders_dir=Path(d) / "wo", sync_interval_s=0.2).start()
+            directory = Path(d) / "wd"
+            directory.mkdir()
+            s = Environment(decisions_dir=directory, orders_dir=Path(d) / "wo", sync_interval_s=0.2).start()
             try:
-                u = s.urzadzenie()
-                (katalog / "admin-22222222.json").write_text(json.dumps(eksport([decyzja(4)])), encoding="utf-8")
-                s.czekaj(lambda: "admin-22222222:p4" in {x["id"] for x in u.get("/api/decyzje").json()["items"]}, limit_s=10)
+                u = s.device()
+                (directory / "admin-22222222.json").write_text(json.dumps(export_data([decision(4)])), encoding="utf-8")
+                s.wait(lambda: "admin-22222222:p4" in {x["id"] for x in u.get("/api/decisions").json()["items"]}, limit_s=10)
             finally:
                 s.stop()
 
 
-@wymagaj_bazy
-class TestZlecenia(unittest.TestCase):
+@require_db
+class TestOrders(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls._d = tempfile.TemporaryDirectory()
-        cls.katalog = Path(cls._d.name) / "work-orders"
-        cls.katalog.mkdir()
-        cls.s = Srodowisko(orders_dir=cls.katalog, decisions_dir=Path(cls._d.name) / "wd").start()
-        cls.u = cls.s.urzadzenie()
+        cls.directory = Path(cls._d.name) / "work-orders"
+        cls.directory.mkdir()
+        cls.s = Environment(orders_dir=cls.directory, decisions_dir=Path(cls._d.name) / "wd").start()
+        cls.u = cls.s.device()
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls.s.stop()
         cls._d.cleanup()
 
-    def test_lista_zlecen_z_eksportu_i_zdarzenie_stanu_agentow(self) -> None:
-        dane = {"version": 1, "session": {"id": "s1", "account": "admin"},
+    def test_order_list_from_export_and_agent_state_event(self) -> None:
+        data = {"version": 1, "session": {"id": "s1", "account": "admin"},
                 "orders": [{"id": 1, "role": "badacz", "state": "running", "title": "Rozpoznanie", "cost_usd": 0.5}]}  # fmt: skip
-        plik = self.katalog / "admin-33333333.json"
-        plik.write_text(json.dumps(dane), encoding="utf-8")
-        with self.u.otworz_ws() as (ws, _):
-            self.assertTrue(self.s.w_petli(self.s.uslugi.orders.odpytaj))
-            zdarzenie = odbierz_do(ws, "agents.state")[-1]
-            self.assertFalse(self.s.w_petli(self.s.uslugi.orders.odpytaj))  # bez zmian = bez zdarzenia
-            dane["orders"][0].update(state="completed", cost_usd=1.25)
-            plik.write_text(json.dumps(dane), encoding="utf-8")
-            self.assertTrue(self.s.w_petli(self.s.uslugi.orders.odpytaj))
-            drugie = odbierz_do(ws, "agents.state")[-1]
-        self.assertEqual(zdarzenie["payload"]["items"][0]["state"], "running")
-        self.assertEqual(drugie["payload"]["items"][0]["state"], "completed")
-        lista = self.u.get("/api/zlecenia").json()["items"]
-        self.assertEqual(lista, [{"id": "admin-33333333:1", "sessionId": "s1", "account": "admin", "role": "badacz",
+        file = self.directory / "admin-33333333.json"
+        file.write_text(json.dumps(data), encoding="utf-8")
+        with self.u.open_ws() as (ws, _):
+            self.assertTrue(self.s.in_loop(self.s.services.orders.poll))
+            event = receive_until(ws, "agents.state")[-1]
+            self.assertFalse(self.s.in_loop(self.s.services.orders.poll))  # bez zmian = bez zdarzenia
+            data["orders"][0].update(state="completed", cost_usd=1.25)
+            file.write_text(json.dumps(data), encoding="utf-8")
+            self.assertTrue(self.s.in_loop(self.s.services.orders.poll))
+            second = receive_until(ws, "agents.state")[-1]
+        self.assertEqual(event["payload"]["items"][0]["state"], "running")
+        self.assertEqual(second["payload"]["items"][0]["state"], "completed")
+        items = self.u.get("/api/work-orders").json()["items"]
+        self.assertEqual(items, [{"id": "admin-33333333:1", "sessionId": "s1", "account": "admin", "role": "badacz",
                                   "state": "completed", "title": "Rozpoznanie", "costUsd": 1.25}])  # fmt: skip
 
 
-@wymagaj_bazy
-class TestAgenciWTle(unittest.TestCase):
+@require_db
+class TestBackgroundAgents(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.s = Srodowisko().start()
-        cls.u = cls.s.urzadzenie()
+        cls.s = Environment().start()
+        cls.u = cls.s.device()
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls.s.stop()
 
-    def test_start_przekazuje_jedna_liste_parametrow_i_nie_audytuje_zadania(self) -> None:
-        odpowiedz = self.u.post("/api/agenci", {
-            "sessionId": "sesja-a", "agentType": "wykonawca", "task": "TAJNE ZADANIE DLA AGENTA", "role": "wykonawca",
+    def test_start_passes_one_param_list_and_does_not_audit_task(self) -> None:
+        answer = self.u.post("/api/agents", {
+            "sessionId": "session-a", "agentType": "wykonawca", "task": "TAJNE ZADANIE DLA AGENTA", "role": "wykonawca",
             "effort": "medium", "maxTurns": 120, "budgetUsd": 8, "writeScope": ["/repo/services/core"], "worktree": "wt-1",
         })  # fmt: skip
-        self.assertEqual(odpowiedz.status_code, 201, odpowiedz.text)
-        self.assertEqual((odpowiedz.json()["sessionId"], odpowiedz.json()["number"], odpowiedz.json()["state"]), ("sesja-a", 1, "pracuje"))
-        nazwa, argumenty, dodatkowe = self.s.agenci.wywolania[-1]
-        self.assertEqual((nazwa, argumenty), ("start", ("sesja-a", "wykonawca")))
-        self.assertEqual(dodatkowe["params"], {"role": "wykonawca", "effort": "medium", "max_turns": 120, "budget_usd": 8.0,
+        self.assertEqual(answer.status_code, 201, answer.text)
+        self.assertEqual((answer.json()["sessionId"], answer.json()["number"], answer.json()["state"]), ("session-a", 1, "pracuje"))
+        name, args, additional = self.s.agents.calls[-1]
+        self.assertEqual((name, args), ("start", ("session-a", "wykonawca")))
+        self.assertEqual(additional["params"], {"role": "wykonawca", "effort": "medium", "max_turns": 120, "budget_usd": 8.0,
                                                "write_scope": ["/repo/services/core"], "worktree": "wt-1"})  # fmt: skip
-        wpisy = json.dumps(self.s.baza.sql("SELECT action, params_redacted::text AS p FROM audit_log WHERE action LIKE 'agents.%'"))
-        self.assertNotIn("TAJNE ZADANIE", wpisy)
-        self.assertIn("agents.start", wpisy)
+        entries = json.dumps(self.s.database.sql("SELECT action, params_redacted::text AS p FROM audit_log WHERE action LIKE 'agents.%'"))
+        self.assertNotIn("TAJNE ZADANIE", entries)
+        self.assertIn("agents.start", entries)
 
-    def test_stan_wiadomosc_zatrzymanie(self) -> None:
-        self.u.post("/api/agenci", {"sessionId": "sesja-b", "agentType": "ogolny", "task": "zadanie"})
-        stan = self.u.get("/api/agenci/sesja-b/1")
-        self.assertEqual((stan.status_code, stan.json()["state"]), (200, "pracuje"))
-        self.assertEqual(self.u.post("/api/agenci/sesja-b/1/wiadomosc", {"text": "dopisz test"}).status_code, 200)
-        zatrzymany = self.u.post("/api/agenci/sesja-b/1/zatrzymaj")
-        self.assertEqual(zatrzymany.json()["state"], "zatrzymany")
-        self.assertEqual([w[0] for w in self.s.agenci.wywolania if w[1] == ("sesja-b", 1)], ["message", "stop"])
+    def test_state_message_stop(self) -> None:
+        self.u.post("/api/agents", {"sessionId": "session-b", "agentType": "ogolny", "task": "task"})
+        state = self.u.get("/api/agents/session-b/1")
+        self.assertEqual((state.status_code, state.json()["state"]), (200, "pracuje"))
+        self.assertEqual(self.u.post("/api/agents/session-b/1/message", {"text": "dopisz test"}).status_code, 200)
+        stopped = self.u.post("/api/agents/session-b/1/stop")
+        self.assertEqual(stopped.json()["state"], "zatrzymany")
+        self.assertEqual([w[0] for w in self.s.agents.calls if w[1] == ("session-b", 1)], ["message", "stop"])
 
-    def test_limit_osmiu_agentow_w_sesji(self) -> None:
+    def test_limit_of_eight_agents_per_session(self) -> None:
         for _ in range(8):
-            self.assertEqual(self.u.post("/api/agenci", {"sessionId": "sesja-c", "agentType": "ogolny", "task": "z"}).status_code, 201)
-        dziewiaty = self.u.post("/api/agenci", {"sessionId": "sesja-c", "agentType": "ogolny", "task": "z"})
-        self.assertEqual((dziewiaty.status_code, dziewiaty.json()["code"]), (409, "E_CONFLICT"))
-        self.u.post("/api/agenci/sesja-c/3/zatrzymaj")
-        self.assertEqual(self.u.post("/api/agenci", {"sessionId": "sesja-c", "agentType": "ogolny", "task": "z"}).status_code, 201)
+            self.assertEqual(self.u.post("/api/agents", {"sessionId": "session-c", "agentType": "ogolny", "task": "z"}).status_code, 201)
+        ninth = self.u.post("/api/agents", {"sessionId": "session-c", "agentType": "ogolny", "task": "z"})
+        self.assertEqual((ninth.status_code, ninth.json()["code"]), (409, "E_CONFLICT"))
+        self.u.post("/api/agents/session-c/3/stop")
+        self.assertEqual(self.u.post("/api/agents", {"sessionId": "session-c", "agentType": "ogolny", "task": "z"}).status_code, 201)
 
-    def test_walidacja_i_uprawnienia(self) -> None:
-        self.assertEqual(self.u.post("/api/agenci", {"agentType": "ogolny"}).status_code, 400)
-        self.assertEqual(self.u.post("/api/agenci", {"agentType": "ogolny", "task": "z", "maxTurns": 0}).status_code, 400)
-        przegladarka = self.s.urzadzenie("browser")
-        self.assertEqual(przegladarka.post("/api/agenci", {"agentType": "ogolny", "task": "z"}).status_code, 403)
-        self.assertEqual(przegladarka.post("/api/agenci/sesja-b/1/wiadomosc", {"text": "x"}).status_code, 403)  # wiadomość: tylko full
-        self.assertEqual(przegladarka.post("/api/agenci/sesja-b/1/zatrzymaj").status_code, 200)  # zatrzymanie wolno
+    def test_validation_and_permissions(self) -> None:
+        self.assertEqual(self.u.post("/api/agents", {"agentType": "ogolny"}).status_code, 400)
+        self.assertEqual(self.u.post("/api/agents", {"agentType": "ogolny", "task": "z", "maxTurns": 0}).status_code, 400)
+        browser = self.s.device("browser")
+        self.assertEqual(browser.post("/api/agents", {"agentType": "ogolny", "task": "z"}).status_code, 403)
+        self.assertEqual(browser.post("/api/agents/session-b/1/message", {"text": "x"}).status_code, 403)  # wiadomość: tylko full
+        self.assertEqual(browser.post("/api/agents/session-b/1/stop").status_code, 200)  # zatrzymanie wolno
 
-    def test_agenci_wylaczeni_to_503(self) -> None:
-        bez = Srodowisko(agenci=False).start()
+    def test_agents_disabled_is_503(self) -> None:
+        without = Environment(agents=False).start()
         try:
-            odpowiedz = bez.urzadzenie().post("/api/agenci", {"agentType": "ogolny", "task": "z"})
-            self.assertEqual((odpowiedz.status_code, odpowiedz.json()["code"]), (503, "E_AGENT_UNAVAILABLE"))
+            answer = without.device().post("/api/agents", {"agentType": "ogolny", "task": "z"})
+            self.assertEqual((answer.status_code, answer.json()["code"]), (503, "E_AGENT_UNAVAILABLE"))
         finally:
-            bez.stop()
+            without.stop()
 
 
-@wymagaj_bazy
-class TestAutonomia(unittest.TestCase):
+@require_db
+class TestAutonomy(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.s = Srodowisko(default_autonomy=1).start()
-        cls.u = cls.s.urzadzenie()
+        cls.s = Environment(default_autonomy=1).start()
+        cls.u = cls.s.device()
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls.s.stop()
 
-    def test_lista_zawiera_kategorie_z_planu_i_poziom_domyslny_1(self) -> None:
-        dane = self.u.get("/api/autonomia").json()
-        self.assertEqual(dane["defaultLevel"], 1)
-        kategorie = {k["category"]: k for k in dane["items"]}
-        self.assertEqual(len(kategorie), 11)
-        self.assertEqual((kategorie["personal_family"]["level"], kategorie["personal_family"]["lockedMaxLevel"]), (1, 3))
-        for wylaczona in ("clients_legal", "finance", "commitments", "one_time_codes", "spam", "unknown_sender", "uncertain"):
-            self.assertEqual((kategorie[wylaczona]["level"], kategorie[wylaczona]["lockedMaxLevel"]), (0, 0), wylaczona)
+    def test_list_contains_categories_and_all_levels_are_zero(self) -> None:
+        # migracja 014: model nie działa samodzielnie, więc poziom i górna granica wynoszą 0 w każdej kategorii
+        data = self.u.get("/api/autonomy").json()
+        self.assertEqual(data["defaultLevel"], 0)
+        categories = {k["category"]: k for k in data["items"]}
+        self.assertEqual(len(categories), 11)
+        for category, item in categories.items():
+            self.assertEqual((item["level"], item["lockedMaxLevel"]), (0, 0), category)
 
-    def test_zmiana_poziomu_w_dozwolonych_granicach(self) -> None:
-        odpowiedz = self.u.put("/api/autonomia/scheduling", {"level": 2})
-        self.assertEqual((odpowiedz.status_code, odpowiedz.json()["level"]), (200, 2), odpowiedz.text)
-        kategorie = {k["category"]: k["level"] for k in self.u.get("/api/autonomia").json()["items"]}
-        self.assertEqual(kategorie["scheduling"], 2)
-        self.assertEqual(self.u.put("/api/autonomia/scheduling", {"level": 0}).json()["level"], 0)
-        wpis = self.s.baza.sql("SELECT updated_by FROM autonomy_settings WHERE category = 'scheduling'", wartosc=True)
-        self.assertEqual(wpis, f"device:{self.u.id}")
+    def test_level_cannot_be_raised_and_zero_is_accepted(self) -> None:
+        answer = self.u.put("/api/autonomy/scheduling", {"level": 2})
+        self.assertEqual((answer.status_code, answer.json()["code"]), (403, "E_FORBIDDEN"), answer.text)
+        answer = self.u.put("/api/autonomy/scheduling", {"level": 0})
+        self.assertEqual((answer.status_code, answer.json()["level"]), (200, 0), answer.text)
+        categories = {k["category"]: k["level"] for k in self.u.get("/api/autonomy").json()["items"]}
+        self.assertEqual(categories["scheduling"], 0)
+        entry = self.s.database.sql("SELECT updated_by FROM autonomy_settings WHERE category = 'scheduling'", value=True)
+        self.assertEqual(entry, f"device:{self.u.id}")
 
-    def test_kategorie_wylaczone_nie_da_sie_podniesc(self) -> None:
-        for kategoria in ("finance", "one_time_codes", "commitments"):
-            odpowiedz = self.u.put(f"/api/autonomia/{kategoria}", {"level": 1})
-            self.assertEqual((odpowiedz.status_code, odpowiedz.json()["code"]), (403, "E_FORBIDDEN"), kategoria)
-        self.assertEqual(self.u.put("/api/autonomia/work_admin", {"level": 3}).status_code, 403)  # maksimum 2
+    def test_disabled_categories_cannot_be_raised(self) -> None:
+        for category in ("finance", "one_time_codes", "commitments"):
+            answer = self.u.put(f"/api/autonomy/{category}", {"level": 1})
+            self.assertEqual((answer.status_code, answer.json()["code"]), (403, "E_FORBIDDEN"), category)
+        self.assertEqual(self.u.put("/api/autonomy/work_admin", {"level": 3}).status_code, 403)  # maksimum 2
 
-    def test_poziom_3_jest_krytyczny_i_odrzucany_do_czasu_klientow_z_biometria(self) -> None:
-        odpowiedz = self.u.put("/api/autonomia/personal_family", {"level": 3})
-        self.assertEqual(odpowiedz.status_code, 403)
-        self.assertIn("biometr", odpowiedz.json()["message"])
-        self.assertEqual({k["category"]: k["level"] for k in self.u.get("/api/autonomia").json()["items"]}["personal_family"], 1)
-        przegladarka = self.s.urzadzenie("browser")
-        self.assertEqual(przegladarka.put("/api/autonomia/personal_family", {"level": 2}).status_code, 403)
+    def test_level_3_is_rejected_and_level_stays_zero(self) -> None:
+        answer = self.u.put("/api/autonomy/personal_family", {"level": 3})
+        self.assertEqual(answer.status_code, 403)
+        self.assertIn("zablokowana", answer.json()["message"])
+        self.assertEqual({k["category"]: k["level"] for k in self.u.get("/api/autonomy").json()["items"]}["personal_family"], 0)
+        browser = self.s.device("browser")
+        self.assertEqual(browser.put("/api/autonomy/personal_family", {"level": 2}).status_code, 403)
 
-    def test_nieznana_kategoria_i_zly_poziom(self) -> None:
-        self.assertEqual(self.u.put("/api/autonomia/nie-ma", {"level": 1}).status_code, 404)
-        self.assertEqual(self.u.put("/api/autonomia/spam", {"level": 9}).status_code, 400)
-        self.assertEqual(self.u.put("/api/autonomia/spam", {}).status_code, 400)
+    def test_unknown_category_and_wrong_level(self) -> None:
+        self.assertEqual(self.u.put("/api/autonomy/nie-ma", {"level": 1}).status_code, 404)
+        self.assertEqual(self.u.put("/api/autonomy/spam", {"level": 9}).status_code, 400)
+        self.assertEqual(self.u.put("/api/autonomy/spam", {}).status_code, 400)
 
-    def test_zdarzenia_odmowy_sa_w_dzienniku_audytowym(self) -> None:
-        self.u.put("/api/autonomia/finance", {"level": 1})
-        wpis = self.s.baza.sql("SELECT result FROM audit_log WHERE action = 'autonomy.update' AND result LIKE 'error:%' ORDER BY id DESC LIMIT 1", jeden=True)
-        self.assertEqual(wpis["result"], "error:E_FORBIDDEN")
+    def test_refusal_events_are_in_audit_log(self) -> None:
+        self.u.put("/api/autonomy/finance", {"level": 1})
+        entry = self.s.database.sql("SELECT result FROM audit_log WHERE action = 'autonomy.update' AND result LIKE 'error:%' ORDER BY id DESC LIMIT 1", one=True)
+        self.assertEqual(entry["result"], "error:E_FORBIDDEN")
 
 
 if __name__ == "__main__":

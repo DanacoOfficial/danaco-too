@@ -9,10 +9,9 @@ uwierzytelnienia: [services/core/README.md](../../services/core/README.md). Podp
 ## Wymagania
 - Python ≥ 3.13 (`requires-python` w `services/core/pyproject.toml`). Środowisko tworzy `tools/setup-venv.sh` (`uv`, Python 3.13)
   w katalogu repozytorium (`.venv`, ignorowane przez git).
-  rdzenia wykonuje się na nexusie (`uv`, Python 3.13), w katalogu tymczasowym `$TMPDIR`.
 - Zależności tylko w `.venv`: starlette, uvicorn, websockets (protokół WebSocket uvicorn), asyncpg, pydantic, cryptography, httpx (+ pytest, ruff, jsonschema do testów).
 - PostgreSQL 18 z pgvector 0.8.1 (rozszerzenie `vector` i `pg_trgm`). Do prób: klaster tymczasowy
-  `tools/test-cluster.sh <polecenie>` (programy z `pg_config --bindir`, pgvector z
+  `tools/test-cluster.sh <command>` (programy z `pg_config --bindir`, pgvector z
   `/danaco-nexus/danaco-services/postgresql/extensions/pgvector`; dane połączenia w zmiennych `DANACO_TOO_TEST_PG_*`).
 
 ## Kroki
@@ -24,11 +23,11 @@ export DANACO_TOO_PG_HOST=<katalog gniazda> DANACO_TOO_PG_PORT=<port> DANACO_TOO
 .venv/bin/python -m danaco_too.migrate up               # schemat bazy
 .venv/bin/python -m danaco_too.admin pair               # kod rejestracji pierwszego urządzenia
 .venv/bin/python -m danaco_too                          # API na 127.0.0.1:18481
-curl -s http://127.0.0.1:18481/api/zdrowie              # {"status":"ok","version":"0.2.0","sha":"…"}
+curl -s http://127.0.0.1:18481/api/health              # {"status":"ok","version":"0.2.0","sha":"…"}
 ```
 
-Bez `PG_HOST`/`PG_DSN` rdzeń odpowiada tylko na `/api/zdrowie`, a pozostałe trasy zwracają `E_DATABASE_UNAVAILABLE` (503).
-Model: `DANACO_TOO_MODEL_MODE=cli` (proces miejsca `danaco-too/voice`) albo, do prób, `DANACO_TOO_MODEL_COMMAND='["python","tests/integration/mocks/mock_model.py","--name","powitanie"]'`.
+Bez `PG_HOST`/`PG_DSN` rdzeń odpowiada tylko na `/api/health`, a pozostałe trasy zwracają `E_DATABASE_UNAVAILABLE` (503).
+Model: `DANACO_TOO_MODEL_MODE=cli` (proces miejsca `danaco-too/voice`) albo, do prób, `DANACO_TOO_MODEL_COMMAND='["python","tests/integration/mocks/mock_model.py","--name","welcome"]'`.
 
 ## Testy
 
@@ -38,6 +37,6 @@ tests/run-integration.sh core # integracyjne z tymczasowym klastrem PostgreSQL (
 tools/ladder.sh full          # fast + mocki + integracyjne rdzenia
 ```
 
-Mocki ręcznie: `python tests/integration/mocks/mock_core.py --port 18491`, `python tests/integration/mocks/mock_model.py --name powitanie`.
+Mocki ręcznie: `python tests/integration/mocks/mock_core.py --port 18491`, `python tests/integration/mocks/mock_model.py --name welcome`.
 
 Przed próbą sprawdź, czy port jest wolny (`ss -ltn 'sport = :18481'`) i po próbie zakończ proces.

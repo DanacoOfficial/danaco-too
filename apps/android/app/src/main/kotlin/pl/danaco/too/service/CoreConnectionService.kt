@@ -27,9 +27,9 @@ import kotlinx.coroutines.launch
 import pl.danaco.too.MainActivity
 import pl.danaco.too.R
 import pl.danaco.too.TooApplication
-import pl.danaco.too.asystent.AsystentActivity
-import pl.danaco.too.asystent.NakladkaKrawedzi
-import pl.danaco.too.tekst.Teksty
+import pl.danaco.too.assistant.AssistantActivity
+import pl.danaco.too.assistant.EdgeOverlay
+import pl.danaco.too.text.Texts
 import pl.danaco.too.client.ConnectionState
 import pl.danaco.too.notify.Channels
 
@@ -41,8 +41,8 @@ import pl.danaco.too.notify.Channels
 class CoreConnectionService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var voiceMode = false
-    private var nakladka: NakladkaKrawedzi? = null
-    private var siec: ConnectivityManager.NetworkCallback? = null
+    private var overlay: EdgeOverlay? = null
+    private var network: ConnectivityManager.NetworkCallback? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -53,12 +53,12 @@ class CoreConnectionService : Service() {
         // Sesja z serwerem także bez otwartej aplikacji (start po restarcie telefonu, praca w tle).
         container.session.start()
         // Powrót sieci = natychmiastowe ponowne połączenie kanału zdarzeń (zamiast czekać na kolejną próbę).
-        siec = object : ConnectivityManager.NetworkCallback() {
+        network = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) = container.session.reconnectNow()
         }.also { cb -> runCatching { getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(cb) } }
-        nakladka = NakladkaKrawedzi(this, container.session, container.asystent)
+        overlay = EdgeOverlay(this, container.session, container.assistant)
         scope.launch(Dispatchers.Main) {
-            container.asystent.stan.collect { nakladka?.odswiez() }
+            container.assistant.state.collect { overlay?.refresh() }
         }
         scope.launch {
             container.repository.connection.map { it.label() }.distinctUntilChanged().collect { label ->
@@ -66,9 +66,9 @@ class CoreConnectionService : Service() {
             }
         }
         scope.launch {
-            combine(container.settings.settings, container.asystent.stan) { u, a -> u.keepConnected || a.nakladka }
+            combine(container.settings.settings, container.assistant.state) { u, a -> u.keepConnected || a.overlay }
                 .distinctUntilChanged()
-                .collect { potrzebna -> if (!potrzebna) stopSelf() }
+                .collect { required -> if (!required) stopSelf() }
         }
     }
 
@@ -76,7 +76,7 @@ class CoreConnectionService : Service() {
         when (intent?.action) {
             ACTION_VOICE_ON -> voiceMode = true
             ACTION_VOICE_OFF -> voiceMode = false
-            ACTION_NAKLADKA -> nakladka?.odswiez()
+            ACTION_OVERLAY -> overlay?.refresh()
         }
         startForegroundCompat(buildNotification(null))
         return START_STICKY
@@ -107,11 +107,11 @@ class CoreConnectionService : Service() {
             .addAction(
                 NotificationCompat.Action.Builder(
                     R.drawable.ic_mic,
-                    Teksty.t("powiadomienie.mow"),
+                    Texts.t("notification.speak"),
                     PendingIntent.getActivity(
                         this,
                         40,
-                        AsystentActivity.intencja(this, "powiadomienie-stale"),
+                        AssistantActivity.intent(this, "notification-stale"),
                         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                     ),
                 ).build(),
@@ -132,9 +132,9 @@ class CoreConnectionService : Service() {
     )
 
     override fun onDestroy() {
-        nakladka?.schowaj()
-        nakladka = null
-        siec?.let { cb -> runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(cb) } }
+        overlay?.hide()
+        overlay = null
+        network?.let { cb -> runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(cb) } }
         (application as TooApplication).container.callMonitor.stop()
         scope.cancel()
         super.onDestroy()
@@ -146,12 +146,12 @@ class CoreConnectionService : Service() {
         const val NOTIFICATION_ID = 10
         const val ACTION_VOICE_ON = "pl.danaco.too.action.VOICE_ON"
         const val ACTION_VOICE_OFF = "pl.danaco.too.action.VOICE_OFF"
-        const val ACTION_NAKLADKA = "pl.danaco.too.action.NAKLADKA"
+        const val ACTION_OVERLAY = "pl.danaco.too.action.OVERLAY"
 
         /** Czy usługa ma działać: połączenie w tle albo nakładka krawędzi (jej gospodarzem jest ta usługa). */
-        fun potrzebna(context: Context): Boolean {
+        fun required(context: Context): Boolean {
             val c = (context.applicationContext as TooApplication).container
-            return c.settings.settings.value.keepConnected || c.asystent.stan.value.nakladka
+            return c.settings.settings.value.keepConnected || c.assistant.state.value.overlay
         }
 
         /** Uruchamia lub zatrzymuje usługę według ustawienia. Start spoza ekranu może zostać odrzucony przez system. */
@@ -171,6 +171,6 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val container = (context.applicationContext as TooApplication).container
-        if (CoreConnectionService.potrzebna(context)) CoreConnectionService.sync(context, true)
+        if (CoreConnectionService.required(context)) CoreConnectionService.sync(context, true)
     }
 }

@@ -64,19 +64,19 @@ class AndroidSmsGateway(private val context: Context) : SmsGateway {
      */
     private suspend fun awaitSend(to: String, send: (String) -> Int): SmsSendResult {
         val action = "pl.danaco.too.SMS_SENT." + UUID.randomUUID()
-        val wyniki = ArrayList<Int>()
-        var oczekiwane = 0
+        val results = ArrayList<Int>()
+        var expected = 0
         val result = withTimeoutOrNull(TIMEOUT_MS) {
             suspendCancellableCoroutine<SmsSendResult> { cont ->
                 val receiver = object : BroadcastReceiver() {
                     override fun onReceive(c: Context, i: Intent) {
                         if (!i.action.orEmpty().startsWith(action)) return
-                        synchronized(wyniki) {
-                            wyniki += resultCode
-                            if (oczekiwane > 0 && wyniki.size >= oczekiwane && cont.isActive) {
-                                val ok = wyniki.all { it == android.app.Activity.RESULT_OK }
+                        synchronized(results) {
+                            results += resultCode
+                            if (expected > 0 && results.size >= expected && cont.isActive) {
+                                val ok = results.all { it == android.app.Activity.RESULT_OK }
                                 runCatching { context.unregisterReceiver(this) }
-                                cont.resume(if (ok) SmsSendResult.Sent else SmsSendResult.Failed("Kod błędu wysyłki: ${wyniki.firstOrNull { it != android.app.Activity.RESULT_OK }}"), null)
+                                cont.resume(if (ok) SmsSendResult.Sent else SmsSendResult.Failed("Kod błędu wysyłki: ${results.firstOrNull { it != android.app.Activity.RESULT_OK }}"), null)
                             }
                         }
                     }
@@ -89,11 +89,11 @@ class AndroidSmsGateway(private val context: Context) : SmsGateway {
                     context.registerReceiver(receiver, filter)
                 }
                 cont.invokeOnCancellation { runCatching { context.unregisterReceiver(receiver) } }
-                synchronized(wyniki) {
-                    oczekiwane = send(action)
+                synchronized(results) {
+                    expected = send(action)
                     // Gdyby wyniki zdążyły wpłynąć przed ustawieniem liczby części — rozstrzygnij teraz.
-                    if (wyniki.size >= oczekiwane && cont.isActive) {
-                        val ok = wyniki.all { it == android.app.Activity.RESULT_OK }
+                    if (results.size >= expected && cont.isActive) {
+                        val ok = results.all { it == android.app.Activity.RESULT_OK }
                         runCatching { context.unregisterReceiver(receiver) }
                         cont.resume(if (ok) SmsSendResult.Sent else SmsSendResult.Failed("Kod błędu wysyłki."), null)
                     }

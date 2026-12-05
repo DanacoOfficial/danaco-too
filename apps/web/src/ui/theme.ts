@@ -2,81 +2,81 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Motyw: ciemny (domyślny, „premium”), jasny albo systemowy; zapis w localStorage. Atrybut data-theme na <html> (tokeny --too-*).
-const KLUCZ = 'too-motyw';
-const KLUCZ_TEKSTU = 'too-tekst';
-const KLUCZ_RUCHU = 'too-ruch';
-export type WyborMotywu = 'dark' | 'light' | 'system';
-export type Motyw = 'light' | 'dark';
+const KEY = 'too-theme';
+const TEXT_KEY = 'too-text';
+const MOTION_KEY = 'too-motion';
+export type ThemeChoice = 'dark' | 'light' | 'system';
+export type Theme = 'light' | 'dark';
 
-export function wczytajWybor(): WyborMotywu {
-  let zapisany: string | null = null;
+export function loadChoice(): ThemeChoice {
+  let saved: string | null = null;
   try {
-    zapisany = localStorage.getItem(KLUCZ);
+    saved = localStorage.getItem(KEY);
   } catch {
     /* magazyn niedostępny */
   }
-  return zapisany === 'light' || zapisany === 'dark' || zapisany === 'system' ? zapisany : 'dark';
+  return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'dark';
 }
 
-function skutecznyMotyw(wybor: WyborMotywu): Motyw {
-  if (wybor !== 'system') return wybor;
+function effectiveTheme(choice: ThemeChoice): Theme {
+  if (choice !== 'system') return choice;
   return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
 }
 
-export function wczytajMotyw(): Motyw {
-  return skutecznyMotyw(wczytajWybor());
+export function loadTheme(): Theme {
+  return effectiveTheme(loadChoice());
 }
 
-export function ustawWybor(wybor: WyborMotywu): Motyw {
-  const motyw = skutecznyMotyw(wybor);
-  document.documentElement.setAttribute('data-theme', motyw);
+export function setChoice(choice: ThemeChoice): Theme {
+  const theme = effectiveTheme(choice);
+  document.documentElement.setAttribute('data-theme', theme);
   try {
-    localStorage.setItem(KLUCZ, wybor);
+    localStorage.setItem(KEY, choice);
   } catch {
     /* magazyn niedostępny */
   }
-  return motyw;
+  return theme;
 }
 
-export function ustawMotyw(motyw: Motyw): void {
-  ustawWybor(motyw);
+export function setTheme(theme: Theme): void {
+  setChoice(theme);
 }
 
-export function przelaczMotyw(): Motyw {
-  return ustawWybor(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+export function toggleTheme(): Theme {
+  return setChoice(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
 }
 
-export function czyCiemny(): boolean {
+export function isDark(): boolean {
   return document.documentElement.getAttribute('data-theme') === 'dark';
 }
 
-/** Rozmiar tekstu 100–200 % (skala całego interfejsu przez zmienną --app-skala, bo kroje w zestawie są w pikselach). */
-export function wczytajRozmiarTekstu(): number {
+/** Rozmiar tekstu 100–200 % (skala całego interfejsu przez zmienną --app-scale, bo kroje w zestawie są w pikselach). */
+export function loadTextSize(): number {
   try {
-    const w = Number(localStorage.getItem(KLUCZ_TEKSTU));
+    const w = Number(localStorage.getItem(TEXT_KEY));
     if (w >= 100 && w <= 200) return w;
   } catch { /* magazyn niedostępny */ }
   return 100;
 }
 
-export function ustawRozmiarTekstu(procent: number): void {
-  const p = Math.min(200, Math.max(100, Math.round(procent)));
-  document.documentElement.style.setProperty('--app-skala', String(p / 100));
-  try { localStorage.setItem(KLUCZ_TEKSTU, String(p)); } catch { /* magazyn niedostępny */ }
+export function setTextSize(percent: number): void {
+  const p = Math.min(200, Math.max(100, Math.round(percent)));
+  document.documentElement.style.setProperty('--app-scale', String(p / 100));
+  try { localStorage.setItem(TEXT_KEY, String(p)); } catch { /* magazyn niedostępny */ }
 }
 
-export function wczytajOgraniczRuch(): boolean {
-  try { return localStorage.getItem(KLUCZ_RUCHU) === '1'; } catch { return false; }
+export function loadReduceMotion(): boolean {
+  try { return localStorage.getItem(MOTION_KEY) === '1'; } catch { return false; }
 }
 
-export function ustawOgraniczRuch(wlaczony: boolean): void {
-  document.documentElement.toggleAttribute('data-ruch-ograniczony', wlaczony);
-  try { localStorage.setItem(KLUCZ_RUCHU, wlaczony ? '1' : '0'); } catch { /* magazyn niedostępny */ }
+export function setReduceMotion(enabled: boolean): void {
+  document.documentElement.toggleAttribute('data-motion-reduced', enabled);
+  try { localStorage.setItem(MOTION_KEY, enabled ? '1' : '0'); } catch { /* magazyn niedostępny */ }
 }
 
 /** Przywraca zapisane ustawienia wyglądu przy starcie. */
-export function zastosujWyglad(): void {
-  ustawWybor(wczytajWybor());
-  ustawRozmiarTekstu(wczytajRozmiarTekstu());
-  ustawOgraniczRuch(wczytajOgraniczRuch());
+export function applyAppearance(): void {
+  setChoice(loadChoice());
+  setTextSize(loadTextSize());
+  setReduceMotion(loadReduceMotion());
 }

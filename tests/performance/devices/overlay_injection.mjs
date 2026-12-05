@@ -1,11 +1,11 @@
 // P05: wstrzyknięcie nakładki rozszerzenia <= 150 ms po załadowaniu wyników (mediana z 20 przebiegów), Playwright + Chrome for Testing.
 // Wzorzec: extension/e2e/panel.e2e.mjs Console).
-//   node tests/performance/devices/naklakda_wstrzykniecie.mjs <katalog_rozszerzenia> <url_strony_wynikow>
-// Rozszerzenie ustawia performance.mark("too.overlay.injected") w skrypcie treści; strona wyników z atrapą SERP (tests/e2e/atrapy).
+//   node tests/performance/devices/overlay_injection.mjs <katalog_rozszerzenia> <url_strony_wynikow>
+// Rozszerzenie ustawia performance.mark("too.overlay.injected") w skrypcie treści; strona wyników z atrapą SERP (adres podany w drugim argumencie).
 import { existsSync } from 'node:fs';
 
-const [katalog, adres] = process.argv.slice(2);
-if (!katalog || !existsSync(katalog)) {
+const [directory, address] = process.argv.slice(2);
+if (!directory || !existsSync(directory)) {
   console.log('[POMINIĘTO] brak katalogu rozszerzenia');
   process.exit(0);
 }
@@ -16,27 +16,27 @@ try {
   console.log('[POMINIĘTO] brak pakietu playwright');
   process.exit(0);
 }
-const czasy = [];
+const times = [];
 for (let i = 0; i < 20; i += 1) {
-  const kontekst = await chromium.launchPersistentContext('', {
+  const context = await chromium.launchPersistentContext('', {
     headless: false,
-    args: [`--disable-extensions-except=${katalog}`, `--load-extension=${katalog}`],
+    args: [`--disable-extensions-except=${directory}`, `--load-extension=${directory}`],
   });
-  const strona = await kontekst.newPage();
-  await strona.goto(adres, { waitUntil: 'load' });
-  const ms = await strona.evaluate(async () => {
-    const poczatek = performance.getEntriesByType('navigation')[0].loadEventEnd;
+  const page = await context.newPage();
+  await page.goto(address, { waitUntil: 'load' });
+  const ms = await page.evaluate(async () => {
+    const start = performance.getEntriesByType('navigation')[0].loadEventEnd;
     for (let k = 0; k < 100; k += 1) {
-      const znacznik = performance.getEntriesByName('too.overlay.injected')[0];
-      if (znacznik) return znacznik.startTime - poczatek;
+      const marker = performance.getEntriesByName('too.overlay.injected')[0];
+      if (marker) return marker.startTime - start;
       await new Promise((r) => setTimeout(r, 10));
     }
     return Infinity;
   });
-  czasy.push(ms);
-  await kontekst.close();
+  times.push(ms);
+  await context.close();
 }
-czasy.sort((a, b) => a - b);
-const mediana = czasy[Math.floor(czasy.length / 2)];
-console.log(`wstrzyknięcie nakładki: mediana ${mediana.toFixed(0)} ms (limit 150 ms)`);
-process.exit(mediana <= 150 ? 0 : 1);
+times.sort((a, b) => a - b);
+const median = times[Math.floor(times.length / 2)];
+console.log(`wstrzyknięcie nakładki: mediana ${median.toFixed(0)} ms (limit 150 ms)`);
+process.exit(median <= 150 ? 0 : 1);

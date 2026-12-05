@@ -8,5 +8,5 @@ export default defineConfig({
   timeout: 180_000,
   reporter: [['list']],
   use: { trace: 'retain-on-failure' },
-  outputDir: '../../out/e2e-wyniki',
+  outputDir: '../../out/e2e-results',
 });

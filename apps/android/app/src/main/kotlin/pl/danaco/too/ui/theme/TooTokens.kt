@@ -8,91 +8,91 @@ import androidx.compose.ui.unit.dp
 import pl.danaco.too.designtokens.TooColors
 
 /**
- * TOKENY WYGLĄDU — PLIK DO PODMIANY.
+ * TOKENY WYGLĄDU.
  *
  * Jedyne miejsce, z którego aplikacja Android bierze kolory, kroje i promienie. Wartości przepisane z
- * `apps/web/src/styles/too.css` (gałąź main, hash źródła a7653ad656b93804). Wygląd Too dopracowuje gałąź
- * `web-client-3`; po jej scaleniu wystarczy przepisać tu wartości `--too-*` z nowego `too.css`
- * (CSS `#RRGGBBAA` → Compose `0xAARRGGBB`). Ekrany nie znają wartości — korzystają z ról poniżej przez `TooTheme`.
+ * `apps/web/src/styles/too.css` (źródło: `contracts/schemas/design-tokens.json`, generator `tools/generate-tokens.mjs`);
+ * po zmianie tokenów trzeba przepisać tu wartości `--too-*` (CSS `#RRGGBBAA` → Compose `0xAARRGGBB`).
+ * Ekrany nie znają wartości — korzystają z ról poniżej przez `TooTheme`.
  */
 object TooTokens {
     /** Motyw jasny (`:root`). */
     val light = TooColors(
-        tlo = Color(0xFFF9FAFE),
-        powierzchnia = Color(0xFFFFFFFF),
-        powierzchnia2 = Color(0xFFEFF2FB),
-        powierzchniaWglebiona = Color(0xFFE0E3EC),
-        szklo = Color(0xB8FFFFFF),
-        liniaSzkla = Color(0x1A191B25),
-        tekst = Color(0xFF191B25),
-        tekst2 = Color(0xFF3F4350),
-        tekst3 = Color(0xFF595D69),
-        linia = Color(0xFFE0E3EC),
-        liniaMocna = Color(0xFF787B87),
-        akcent = Color(0xFF5F3ACD),
-        akcentWyp = Color(0xFF754DF7),
-        naAkcencie = Color(0xFFFFFFFF),
-        akcentTlo = Color(0xFFEBEBFF),
+        background = Color(0xFFF9FAFE),
+        surface = Color(0xFFFFFFFF),
+        surface2 = Color(0xFFEFF2FB),
+        surfaceInset = Color(0xFFE0E3EC),
+        glass = Color(0xB8FFFFFF),
+        lineGlass = Color(0x1A191B25),
+        text = Color(0xFF191B25),
+        text2 = Color(0xFF3F4350),
+        text3 = Color(0xFF595D69),
+        line = Color(0xFFE0E3EC),
+        lineStrong = Color(0xFF787B87),
+        accent = Color(0xFF5F3ACD),
+        accentFill = Color(0xFF754DF7),
+        onAccent = Color(0xFFFFFFFF),
+        accentBackground = Color(0xFFEBEBFF),
         too = Color(0xFF0A7468),
-        tooTlo = Color(0xFFD7FBF4),
-        decyzja = Color(0xFFFFBE45),
-        naDecyzji = Color(0xFF0D0F17),
-        decyzjaTekst = Color(0xFF8A5300),
+        tooBackground = Color(0xFFD7FBF4),
+        decision = Color(0xFFFFBE45),
+        onDecision = Color(0xFF0D0F17),
+        decisionText = Color(0xFF8A5300),
         ok = Color(0xFF037146),
-        okTlo = Color(0xFFE3FFEE),
-        uwaga = Color(0xFF825403),
-        uwagaTlo = Color(0xFFFFF5EA),
-        blad = Color(0xFFD02A56),
-        bladTlo = Color(0xFFFEF4F5),
-        ognisko = Color(0xFF754DF7),
-        bankaUz = Color(0xFF754DF7),
-        naBankaUz = Color(0xFFFFFFFF),
+        okBackground = Color(0xFFE3FFEE),
+        warning = Color(0xFF825403),
+        warningBackground = Color(0xFFFFF5EA),
+        error = Color(0xFFD02A56),
+        errorBackground = Color(0xFFFEF4F5),
+        focus = Color(0xFF754DF7),
+        bubbleUser = Color(0xFF754DF7),
+        onBubbleUser = Color(0xFFFFFFFF),
     )
 
     /** Motyw ciemny (`[data-theme=dark]`) — w kliencie web domyślny. */
     val dark = TooColors(
-        tlo = Color(0xFF0D0F17),
-        powierzchnia = Color(0xFF191B25),
-        powierzchnia2 = Color(0xFF1F2230),
-        powierzchniaWglebiona = Color(0xFF08090F),
-        szklo = Color(0xB811131D),
-        liniaSzkla = Color(0x14FFFFFF),
-        tekst = Color(0xFFF9FAFE),
-        tekst2 = Color(0xFFC8CCD6),
-        tekst3 = Color(0xFF9A9EA9),
-        linia = Color(0xFF292C37),
-        liniaMocna = Color(0xFF787B87),
-        akcent = Color(0xFFA298FE),
-        akcentWyp = Color(0xFF754DF7),
-        naAkcencie = Color(0xFFFFFFFF),
-        akcentTlo = Color(0x297B5CFF),
+        background = Color(0xFF0D0F17),
+        surface = Color(0xFF191B25),
+        surface2 = Color(0xFF1F2230),
+        surfaceInset = Color(0xFF08090F),
+        glass = Color(0xB811131D),
+        lineGlass = Color(0x14FFFFFF),
+        text = Color(0xFFF9FAFE),
+        text2 = Color(0xFFC8CCD6),
+        text3 = Color(0xFF9A9EA9),
+        line = Color(0xFF292C37),
+        lineStrong = Color(0xFF787B87),
+        accent = Color(0xFFA298FE),
+        accentFill = Color(0xFF754DF7),
+        onAccent = Color(0xFFFFFFFF),
+        accentBackground = Color(0x297B5CFF),
         too = Color(0xFF2EE6C8),
-        tooTlo = Color(0x242EE6C8),
-        decyzja = Color(0xFFFFBE45),
-        naDecyzji = Color(0xFF0D0F17),
-        decyzjaTekst = Color(0xFFFFD27A),
+        tooBackground = Color(0x242EE6C8),
+        decision = Color(0xFFFFBE45),
+        onDecision = Color(0xFF0D0F17),
+        decisionText = Color(0xFFFFD27A),
         ok = Color(0xFF44C384),
-        okTlo = Color(0xFF002816),
-        uwaga = Color(0xFFDF9728),
-        uwagaTlo = Color(0xFF2F1C01),
-        blad = Color(0xFFFE758B),
-        bladTlo = Color(0xFF430014),
-        ognisko = Color(0xFF2EE6C8),
-        bankaUz = Color(0xFF754DF7),
-        naBankaUz = Color(0xFFFFFFFF),
+        okBackground = Color(0xFF002816),
+        warning = Color(0xFFDF9728),
+        warningBackground = Color(0xFF2F1C01),
+        error = Color(0xFFFE758B),
+        errorBackground = Color(0xFF430014),
+        focus = Color(0xFF2EE6C8),
+        bubbleUser = Color(0xFF754DF7),
+        onBubbleUser = Color(0xFFFFFFFF),
     )
 
-    /** Gradient „zorza” (`--too-g-zorza`): fiolet → błękit → morska zieleń. */
-    val zorza = listOf(Color(0xFF8A72FE), Color(0xFF3BA7FF), Color(0xFF2EE6C8))
+    /** Gradient „zorza” (`--too-g-aurora`): fiolet → błękit → morska zieleń. */
+    val aurora = listOf(Color(0xFF8A72FE), Color(0xFF3BA7FF), Color(0xFF2EE6C8))
 
     /** Skala tekstu (`--too-fs-*` / `--too-lh-*` / `--too-fw-text-*`), w sp. */
     object Text {
-        const val ETYKIETA_SP = 12; const val ETYKIETA_LINE_SP = 16; const val ETYKIETA_WEIGHT = 600
-        const val MALY_SP = 13; const val MALY_LINE_SP = 20; const val MALY_WEIGHT = 400
-        const val BAZA_SP = 14; const val BAZA_LINE_SP = 24; const val BAZA_WEIGHT = 400
-        const val DUZY_SP = 16; const val DUZY_LINE_SP = 26; const val DUZY_WEIGHT = 500
-        const val TYTUL_SP = 20; const val TYTUL_LINE_SP = 28; const val TYTUL_WEIGHT = 600
-        const val EKRAN_SP = 28; const val EKRAN_LINE_SP = 34; const val EKRAN_WEIGHT = 700
+        const val LABEL_SP = 12; const val LABEL_LINE_SP = 16; const val LABEL_WEIGHT = 600
+        const val SMALL_SP = 13; const val SMALL_LINE_SP = 20; const val SMALL_WEIGHT = 400
+        const val BASE_SP = 14; const val BASE_LINE_SP = 24; const val BASE_WEIGHT = 400
+        const val LARGE_SP = 16; const val LARGE_LINE_SP = 26; const val LARGE_WEIGHT = 500
+        const val TITLE_SP = 20; const val TITLE_LINE_SP = 28; const val TITLE_WEIGHT = 600
+        const val SCREEN_SP = 28; const val SCREEN_LINE_SP = 34; const val SCREEN_WEIGHT = 700
     }
 
     /** Promienie (`--too-r-*`). */
@@ -108,5 +108,5 @@ object TooTokens {
      * Kroje: web używa Inter (UI), Figtree (nagłówki) i Cascadia Code (mono) w WOFF2, którego Android nie wczyta.
      * Do czasu dołączenia plików TTF do `res/font` aplikacja używa kroju systemowego.
      */
-    const val KROJE = "systemowy (Inter/Figtree po dołączeniu TTF)"
+    const val TYPEFACES = "systemowy (Inter/Figtree po dołączeniu TTF)"
 }

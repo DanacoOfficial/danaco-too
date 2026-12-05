@@ -28,12 +28,12 @@ import pl.danaco.too.designtokens.TooSpacing
 @Composable
 fun LoadingState(text: String, modifier: Modifier = Modifier) {
     Column(
-        modifier.fillMaxSize().padding(TooSpacing.od6),
+        modifier.fillMaxSize().padding(TooSpacing.space6),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         CircularProgressIndicator()
-        Spacer(Modifier.height(TooSpacing.od4))
+        Spacer(Modifier.height(TooSpacing.space4))
         Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -42,7 +42,7 @@ fun LoadingState(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun ErrorState(title: String, detail: String?, retryLabel: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Column(
-        modifier.fillMaxSize().padding(TooSpacing.od6),
+        modifier.fillMaxSize().padding(TooSpacing.space6),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -54,11 +54,11 @@ fun ErrorState(title: String, detail: String?, retryLabel: String, onRetry: () -
             modifier = Modifier.semantics { heading() },
         )
         if (!detail.isNullOrBlank()) {
-            Spacer(Modifier.height(TooSpacing.od2))
+            Spacer(Modifier.height(TooSpacing.space2))
             Text(detail, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
         }
-        Spacer(Modifier.height(TooSpacing.od4))
-        Button(onClick = onRetry, modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin)) { Text(retryLabel) }
+        Spacer(Modifier.height(TooSpacing.space4))
+        Button(onClick = onRetry, modifier = Modifier.defaultMinSize(minHeight = TooSize.touchMin)) { Text(retryLabel) }
     }
 }
 
@@ -66,7 +66,7 @@ fun ErrorState(title: String, detail: String?, retryLabel: String, onRetry: () -
 @Composable
 fun EmptyState(title: String, hint: String?, modifier: Modifier = Modifier) {
     Column(
-        modifier.fillMaxSize().padding(TooSpacing.od6),
+        modifier.fillMaxSize().padding(TooSpacing.space6),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -77,7 +77,7 @@ fun EmptyState(title: String, hint: String?, modifier: Modifier = Modifier) {
             modifier = Modifier.semantics { heading() },
         )
         if (!hint.isNullOrBlank()) {
-            Spacer(Modifier.height(TooSpacing.od2))
+            Spacer(Modifier.height(TooSpacing.space2))
             Text(
                 hint,
                 style = MaterialTheme.typography.bodyLarge,

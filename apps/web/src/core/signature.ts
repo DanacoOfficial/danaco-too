@@ -2,60 +2,60 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Podpisy żądań i wyzwań wg decyzji „Uwierzytelnienie urządzeń” (Ed25519, WebCrypto). Klucz prywatny jest niewyeksportowywalny.
-import { czasRdzenia } from './time.ts';
-import { doBase64, losowyNonce, sha256Hex, naHex } from './encoding.ts';
+import { coreTime } from './time.ts';
+import { toBase64, randomNonce, sha256Hex, toHex } from './encoding.ts';
 
-export const PREFIKS_ZADANIA = 'DANACO-TOO-V1';
-export const PREFIKS_WS = 'DANACO-TOO-WS-V1';
-export const IDENTYFIKATOR_REJESTRACJI = 'register';
+export const REQUEST_PREFIX = 'DANACO-TOO-V1';
+export const WS_PREFIX = 'DANACO-TOO-WS-V1';
+export const REGISTRATION_IDENTIFIER = 'register';
 
-export interface ParaKluczy {
-  prywatny: CryptoKey;
-  publiczny: CryptoKey;
+export interface KeyPair {
+  privateKey: CryptoKey;
+  publicKey: CryptoKey;
 }
 
-export function obslugujeEd25519(): boolean {
+export function handlesEd25519(): boolean {
   return typeof crypto !== 'undefined' && !!crypto.subtle && typeof crypto.subtle.generateKey === 'function';
 }
 
 /** Generuje parę Ed25519; klucz prywatny nie podlega eksportowi (extractable = false). */
-export async function generujPare(): Promise<ParaKluczy> {
-  const para = (await crypto.subtle.generateKey({ name: 'Ed25519' }, false, ['sign', 'verify'])) as CryptoKeyPair;
-  return { prywatny: para.privateKey, publiczny: para.publicKey };
+export async function generatePair(): Promise<KeyPair> {
+  const pair = (await crypto.subtle.generateKey({ name: 'Ed25519' }, false, ['sign', 'verify'])) as CryptoKeyPair;
+  return { privateKey: pair.privateKey, publicKey: pair.publicKey };
 }
 
-export async function kluczPublicznyBase64(publiczny: CryptoKey): Promise<string> {
-  return doBase64(await crypto.subtle.exportKey('raw', publiczny));
+export async function publicKeyBase64(publicKey: CryptoKey): Promise<string> {
+  return toBase64(await crypto.subtle.exportKey('raw', publicKey));
 }
 
 /** Krótki odcisk klucza publicznego (16 znaków hex) do porównania na urządzeniu i po stronie rdzenia. */
-export async function odcisk(publicznyBase64: string): Promise<string> {
-  const surowy = Uint8Array.from(atob(publicznyBase64), (c) => c.charCodeAt(0));
-  const skrot = await sha256Hex(surowy);
-  return skrot.slice(0, 16).replace(/(.{4})/g, '$1 ').trim();
+export async function fingerprint(publicBase64: string): Promise<string> {
+  const raw = Uint8Array.from(atob(publicBase64), (c) => c.charCodeAt(0));
+  const hash = await sha256Hex(raw);
+  return hash.slice(0, 16).replace(/(.{4})/g, '$1 ').trim();
 }
 
-export function tekstZadania(
-  metoda: string,
-  cel: string,
-  skrotCiala: string,
-  czas: number,
+export function requestText(
+  method: string,
+  target: string,
+  hashBody: string,
+  time: number,
   nonce: string,
   deviceId: string,
 ): string {
-  return [PREFIKS_ZADANIA, metoda.toUpperCase(), cel, skrotCiala, String(czas), nonce, deviceId].join('\n');
+  return [REQUEST_PREFIX, method.toUpperCase(), target, hashBody, String(time), nonce, deviceId].join('\n');
 }
 
-export function tekstWyzwania(nonce: string, deviceId: string): string {
-  return `${PREFIKS_WS}\n${nonce}\n${deviceId}`;
+export function challengeText(nonce: string, deviceId: string): string {
+  return `${WS_PREFIX}\n${nonce}\n${deviceId}`;
 }
 
-export async function podpisz(prywatny: CryptoKey, tekst: string): Promise<string> {
-  const podpis = await crypto.subtle.sign({ name: 'Ed25519' }, prywatny, new TextEncoder().encode(tekst));
-  return doBase64(podpis);
+export async function sign(privateKey: CryptoKey, text: string): Promise<string> {
+  const signature = await crypto.subtle.sign({ name: 'Ed25519' }, privateKey, new TextEncoder().encode(text));
+  return toBase64(signature);
 }
 
-export interface NaglowkiPodpisu {
+export interface SignatureHeaders {
   'X-Too-Device'?: string;
   'X-Too-Timestamp': string;
   'X-Too-Nonce': string;
@@ -63,50 +63,50 @@ export interface NaglowkiPodpisu {
 }
 
 /** Nagłówki podpisu żądania; przy rejestracji deviceId = „register” i brak nagłówka X-Too-Device. */
-export async function naglowkiPodpisu(
-  prywatny: CryptoKey,
-  metoda: string,
-  cel: string,
-  cialo: string,
+export async function signatureHeaders(
+  privateKey: CryptoKey,
+  method: string,
+  target: string,
+  body: string,
   deviceId: string,
-  czas: number = czasRdzenia(),
-  nonce: string = losowyNonce(),
-): Promise<NaglowkiPodpisu> {
-  const skrot = await sha256Hex(cialo);
-  const podpis = await podpisz(prywatny, tekstZadania(metoda, cel, skrot, czas, nonce, deviceId));
-  const naglowki: NaglowkiPodpisu = {
-    'X-Too-Timestamp': String(czas),
+  time: number = coreTime(),
+  nonce: string = randomNonce(),
+): Promise<SignatureHeaders> {
+  const hash = await sha256Hex(body);
+  const signature = await sign(privateKey, requestText(method, target, hash, time, nonce, deviceId));
+  const headers: SignatureHeaders = {
+    'X-Too-Timestamp': String(time),
     'X-Too-Nonce': nonce,
-    'X-Too-Signature': podpis,
+    'X-Too-Signature': signature,
   };
-  if (deviceId !== IDENTYFIKATOR_REJESTRACJI) naglowki['X-Too-Device'] = deviceId;
-  return naglowki;
+  if (deviceId !== REGISTRATION_IDENTIFIER) headers['X-Too-Device'] = deviceId;
+  return headers;
 }
 
-export { naHex };
+export { toHex };
 
-// --- Potwierdzenie działania krytycznego (docs/architecture/credential-vault.md, rozdział „Potwierdzenie krytyczne (dodanie)”) ---
+// --- Potwierdzenie działania krytycznego (docs/architecture/access-vault.md, rozdział „Potwierdzenie krytyczne (dodanie)”) ---
 
-export const PREFIKS_POTWIERDZENIA = 'DANACO-TOO-CONFIRM-V1';
-export type MetodaPotwierdzenia = 'biometric' | 'device_password';
+export const CONFIRMATION_PREFIX = 'DANACO-TOO-CONFIRM-V1';
+export type ConfirmationMethod = 'biometric' | 'device_password';
 
 /** Kanoniczny JSON: klucze posortowane, bez spacji, UTF-8 bez ucieczki znaków spoza ASCII (jak rdzeń: sort_keys, ensure_ascii=False). */
-export function kanonicznyJson(wartosc: unknown): string {
-  if (Array.isArray(wartosc)) return `[${wartosc.map(kanonicznyJson).join(',')}]`;
-  if (wartosc !== null && typeof wartosc === 'object') {
-    const obiekt = wartosc as Record<string, unknown>;
-    const pola = Object.keys(obiekt).filter((k) => obiekt[k] !== undefined).sort();
-    return `{${pola.map((k) => `${JSON.stringify(k)}:${kanonicznyJson(obiekt[k])}`).join(',')}}`;
+export function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value !== null && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    const fields = Object.keys(record).filter((k) => record[k] !== undefined).sort();
+    return `{${fields.map((k) => `${JSON.stringify(k)}:${canonicalJson(record[k])}`).join(',')}}`;
   }
-  return JSON.stringify(wartosc) ?? 'null';
+  return JSON.stringify(value) ?? 'null';
 }
 
-export function tekstPotwierdzenia(deviceId: string, akcja: string, skrotCiala: string, czas: number): string {
-  return [PREFIKS_POTWIERDZENIA, deviceId, akcja, skrotCiala, String(czas)].join('\n');
+export function confirmationText(deviceId: string, action: string, hashBody: string, time: number): string {
+  return [CONFIRMATION_PREFIX, deviceId, action, hashBody, String(time)].join('\n');
 }
 
-export interface Potwierdzenie {
-  method: MetodaPotwierdzenia;
+export interface Confirmation {
+  method: ConfirmationMethod;
   signedAt: number;
   signature: string;
 }
@@ -116,17 +116,17 @@ export interface Potwierdzenie {
  * nie ma takiej weryfikacji, więc to `false` — klient nie składa wtedy `confirmation` po samym kliknięciu (metoda
  * `device_password` bez sprawdzenia hasła byłaby fałszywym dowodem). Aplikacja Windows podmienia ten moduł i ustawia `true`.
  */
-export const POTWIERDZENIE_NATYWNE = false;
+export const NATIVE_CONFIRMATION = false;
 
 /** Składa pole `confirmation`: podpis kluczem urządzenia nad działaniem i skrótem ciała bez tego pola. */
-export async function zlozPotwierdzenie(
-  prywatny: CryptoKey,
+export async function composeConfirmation(
+  privateKey: CryptoKey,
   deviceId: string,
-  akcja: string,
-  cialoBezPotwierdzenia: Record<string, unknown>,
-  metoda: MetodaPotwierdzenia,
-  czas: number = czasRdzenia(),
-): Promise<Potwierdzenie> {
-  const skrot = await sha256Hex(kanonicznyJson(cialoBezPotwierdzenia));
-  return { method: metoda, signedAt: czas, signature: await podpisz(prywatny, tekstPotwierdzenia(deviceId, akcja, skrot, czas)) };
+  action: string,
+  bodyWithoutConfirmation: Record<string, unknown>,
+  method: ConfirmationMethod,
+  time: number = coreTime(),
+): Promise<Confirmation> {
+  const hash = await sha256Hex(canonicalJson(bodyWithoutConfirmation));
+  return { method: method, signedAt: time, signature: await sign(privateKey, confirmationText(deviceId, action, hash, time)) };
 }

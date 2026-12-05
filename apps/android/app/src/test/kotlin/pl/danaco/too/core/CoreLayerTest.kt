@@ -28,12 +28,12 @@ class CoreLayerTest {
 
     @Test
     fun requestTextHasSevenLinesLikeCore() {
-        val text = Signing.requestText("post", "/api/rozmowy?limit=5", "{}".toByteArray(), 1700000000, "abcdefghijklmnop", "dev-1")
+        val text = Signing.requestText("post", "/api/conversations?limit=5", "{}".toByteArray(), 1700000000, "abcdefghijklmnop", "dev-1")
         val lines = text.split("\n")
         assertEquals(7, lines.size)
         assertEquals("DANACO-TOO-V1", lines[0])
         assertEquals("POST", lines[1])
-        assertEquals("/api/rozmowy?limit=5", lines[2])
+        assertEquals("/api/conversations?limit=5", lines[2])
         assertEquals("44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a", lines[3])
         assertEquals("DANACO-TOO-WS-V1\nn1\ndev-1", Signing.challengeText("n1", "dev-1"))
     }
@@ -57,7 +57,7 @@ class CoreLayerTest {
         s = ConversationReducer.applyChunk(s, "r1", 0, "Dzień ", "10:00")
         s = ConversationReducer.applyChunk(s, "r1", 1, "dobry", "10:00")
         s = ConversationReducer.applyChunk(s, "r1", 1, "dobry", "10:00")
-        s = ConversationReducer.applyChunk(s, "inna", 2, "X", "10:00")
+        s = ConversationReducer.applyChunk(s, "other", 2, "X", "10:00")
         assertTrue(s.streaming)
         s = ConversationReducer.endAnswer(s, "r1", "complete", "10:01")
         assertEquals(listOf(BubbleState.Sent, BubbleState.Complete), s.bubbles.map { it.state })

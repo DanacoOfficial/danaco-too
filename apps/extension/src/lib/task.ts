@@ -3,17 +3,17 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Zlecenie „zapytaj o tę stronę”: odczyt karty (activeTab z gestu) i przekazanie do panelu przez chrome.storage.session.
 // Do rdzenia nic nie wychodzi, dopóki użytkownik nie zgodzi się w panelu.
-import { LIMITY, oczyscTekst } from './context.ts';
-import { zapiszOczekujace, type ZrodloZlecenia } from './pending.ts';
-import { BladOdczytu, odczytajKarte } from './capture.ts';
+import { LIMITS, sanitizeText } from './context.ts';
+import { savePending, type OrderSource } from './pending.ts';
+import { ReadError, readTab } from './capture.ts';
 
-export async function zlecZapytanie(karta: chrome.tabs.Tab | undefined, zrodlo: ZrodloZlecenia, zaznaczenieZMenu?: string): Promise<void> {
-  const zapas = zaznaczenieZMenu ? { zaznaczenie: oczyscTekst(zaznaczenieZMenu, LIMITY.zaznaczenie), adres: karta?.url ?? '', tytul: karta?.title ?? '' } : undefined;
-  const windowId = karta?.windowId;
+export async function submitQuery(tab: chrome.tabs.Tab | undefined, source: OrderSource, selectionFromMenu?: string): Promise<void> {
+  const margin = selectionFromMenu ? { selection: sanitizeText(selectionFromMenu, LIMITS.selection), address: tab?.url ?? '', title: tab?.title ?? '' } : undefined;
+  const windowId = tab?.windowId;
   try {
-    const kontekst = await odczytajKarte(karta, zapas);
-    await zapiszOczekujace({ id: crypto.randomUUID(), zrodlo, kontekst, windowId, utworzono: Date.now() });
+    const context = await readTab(tab, margin);
+    await savePending({ id: crypto.randomUUID(), source, context, windowId, createdAt: Date.now() });
   } catch (e) {
-    await zapiszOczekujace({ id: crypto.randomUUID(), zrodlo, kontekst: null, blad: e instanceof BladOdczytu ? e.message : 'Nie udało się odczytać strony.', windowId, utworzono: Date.now() });
+    await savePending({ id: crypto.randomUUID(), source, context: null, error: e instanceof ReadError ? e.message : 'Nie udało się odczytać strony.', windowId, createdAt: Date.now() });
   }
 }

@@ -2,9 +2,9 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Różnice Chromium / Firefox w jednym miejscu: panel boczny (sidePanel / sidebarAction), aktywna karta, motyw.
-import { CEL, E2E } from './environment.ts';
+import { TARGET, E2E } from './environment.ts';
 
-declare const __CEL__: 'chromium' | 'firefox';
+declare const __TARGET__: 'chromium' | 'firefox';
 
 interface SidebarAction {
   open(): Promise<void>;
@@ -16,20 +16,20 @@ function sidebarAction(): SidebarAction | undefined {
   return g.browser?.sidebarAction ?? g.chrome?.sidebarAction;
 }
 
-export const jestFirefox = CEL === 'firefox';
+export const jestFirefox = TARGET === 'firefox';
 
 /**
  * Otwiera panel rozmowy. Wywołuj SYNCHRONICZNIE w obsłudze gestu użytkownika (klik, menu, skrót) — przed każdym await,
  * inaczej przeglądarka odmówi (wymóg gestu).
  */
-export function otworzPanel(oknoId?: number): Promise<void> {
+export function openPanel(windowId?: number): Promise<void> {
   try {
     // __CEL__ jest stałą kompilacji: esbuild usuwa gałąź drugiej przeglądarki z paczki
-    if (__CEL__ === 'firefox') {
+    if (__TARGET__ === 'firefox') {
       const sidebar = sidebarAction();
       if (sidebar) return sidebar.open().catch(() => undefined);
-    } else if (chrome.sidePanel && oknoId !== undefined) {
-      return chrome.sidePanel.open({ windowId: oknoId }).catch(() => undefined);
+    } else if (chrome.sidePanel && windowId !== undefined) {
+      return chrome.sidePanel.open({ windowId: windowId }).catch(() => undefined);
     }
   } catch {
     /* brak gestu albo API — panel można otworzyć ikoną */
@@ -38,36 +38,36 @@ export function otworzPanel(oknoId?: number): Promise<void> {
 }
 
 /**
- * Aktywna karta okna przeglądarki. `oknoId` jest wymagane w oknie odłączonym: tam „ostatnio aktywne okno” to samo okno
+ * Aktywna karta okna przeglądarki. `windowId` jest wymagane w oknie odłączonym: tam „ostatnio aktywne okno” to samo okno
  * panelu, więc bez identyfikatora zapytanie trafiłoby w kartę rozszerzenia, a nie w stronę użytkownika.
  * W kompilacji E2E karta wskazana przez test (panel jest wtedy zwykłą kartą) — haczyk wyłącznie dla testów.
  */
-export async function aktywnaKarta(oknoId?: number): Promise<chrome.tabs.Tab | undefined> {
+export async function activeTab(windowId?: number): Promise<chrome.tabs.Tab | undefined> {
   if (E2E) {
-    const cel = (await chrome.storage.session.get('e2eKartaDocelowa'))['e2eKartaDocelowa'];
-    if (typeof cel === 'number') return chrome.tabs.get(cel);
+    const target = (await chrome.storage.session.get('e2eTargetTab'))['e2eTargetTab'];
+    if (typeof target === 'number') return chrome.tabs.get(target);
   }
-  const [karta] = await chrome.tabs.query(oknoId === undefined ? { active: true, lastFocusedWindow: true } : { active: true, windowId: oknoId });
-  return karta;
+  const [tab] = await chrome.tabs.query(windowId === undefined ? { active: true, lastFocusedWindow: true } : { active: true, windowId: windowId });
+  return tab;
 }
 
-export type Motyw = 'dark' | 'light' | 'system';
-export const KLUCZ_MOTYWU = 'too-motyw';
+export type Theme = 'dark' | 'light' | 'system';
+export const THEME_KEY = 'too-theme';
 
-export async function wczytajMotyw(): Promise<Motyw> {
-  const m = (await chrome.storage.local.get(KLUCZ_MOTYWU))[KLUCZ_MOTYWU];
+export async function loadTheme(): Promise<Theme> {
+  const m = (await chrome.storage.local.get(THEME_KEY))[THEME_KEY];
   return m === 'light' || m === 'system' ? m : 'dark';
 }
 
-export function zastosujMotyw(m: Motyw): void {
-  const ciemny = m === 'dark' || (m === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.setAttribute('data-theme', ciemny ? 'dark' : 'light');
+export function applyTheme(m: Theme): void {
+  const dark = m === 'dark' || (m === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
 }
 
-export async function przelaczMotyw(): Promise<Motyw> {
-  const obecny = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-  const nowy: Motyw = obecny === 'dark' ? 'light' : 'dark';
-  await chrome.storage.local.set({ [KLUCZ_MOTYWU]: nowy });
-  zastosujMotyw(nowy);
-  return nowy;
+export async function toggleTheme(): Promise<Theme> {
+  const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  const next: Theme = current === 'dark' ? 'light' : 'dark';
+  await chrome.storage.local.set({ [THEME_KEY]: next });
+  applyTheme(next);
+  return next;
 }

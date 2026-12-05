@@ -3,47 +3,47 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Wspólne dla okien: stan urządzenia i uruchomienie sesji WebSocket z podpisem z Rust.
 import type { Envelope } from '@danaco-too/contract';
-import { wywolaj } from './bridge';
-import { RdzenApi } from './core';
-import { adresWs, SesjaWs, type StanPolaczenia } from './ws';
-import { wykonajNarzedzie } from './executor';
+import { call } from './bridge';
+import { CoreApi } from './core';
+import { wsAddress, WsSession, type ConnectionState } from './ws';
+import { executeTool } from './executor';
 
-export interface StanUrzadzenia {
-  sparowane: boolean;
+export interface DeviceState {
+  paired: boolean;
   deviceId: string | null;
   coreUrl: string;
-  ochronaKlucza: string;
-  zgoda: string;
+  keyProtection: string;
+  consent: string;
 }
 
-export const pobierzStan = (): Promise<StanUrzadzenia> => wywolaj<StanUrzadzenia>('stan_urzadzenia');
+export const fetchState = (): Promise<DeviceState> => call<DeviceState>('device_status');
 
-export function uruchomSesje(
+export function startSession(
   coreUrl: string,
-  naZdarzenie: (e: Envelope) => void,
-  naStan: (s: StanPolaczenia) => void,
-): SesjaWs {
-  const sesja = new SesjaWs({
-    url: adresWs(coreUrl),
-    podpisz: async (nonce) => {
-      const [deviceId, signature] = await wywolaj<[string, string]>('rdzen_podpisz_wyzwanie', { nonce });
+  onEvent: (e: Envelope) => void,
+  onState: (s: ConnectionState) => void,
+): WsSession {
+  const session = new WsSession({
+    url: wsAddress(coreUrl),
+    sign: async (nonce) => {
+      const [deviceId, signature] = await call<[string, string]>('core_sign_challenge', { nonce });
       return { deviceId, signature };
     },
-    naZdarzenie,
-    naStan,
-    wykonajDzialanie: wykonajNarzedzie,
+    onEvent,
+    onState,
+    executeAction: executeTool,
   });
-  sesja.start();
-  return sesja;
+  session.start();
+  return session;
 }
 
-export const api = new RdzenApi();
+export const api = new CoreApi();
 
-export const ETYKIETY_STANU: Record<StanPolaczenia, string> = {
-  niesparowane: 'Niesparowane',
-  laczenie: 'Łączenie…',
-  uwierzytelnianie: 'Uwierzytelnianie…',
-  polaczono: 'Połączono',
+export const STATE_LABELS: Record<ConnectionState, string> = {
+  unpaired: 'Niesparowane',
+  connecting: 'Łączenie…',
+  authenticating: 'Uwierzytelnianie…',
+  connected: 'Połączono',
   offline: 'Offline',
-  odwolane: 'Urządzenie odwołane',
+  revoked: 'Urządzenie odwołane',
 };

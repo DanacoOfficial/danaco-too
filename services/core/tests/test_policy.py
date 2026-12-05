@@ -11,124 +11,124 @@ from danaco_too.errors import ApiError
 from danaco_too.models import Device
 
 
-def urzadzenie(poziom: str) -> Device:
-    return Device(id="d", type="android" if poziom == "full" else "browser", name="n", level=poziom, role="none",
+def device(level: str) -> Device:
+    return Device(id="d", type="android" if level == "full" else "browser", name="n", level=level, role="none",
                   public_key="k")  # fmt: skip
 
 
-class TestAutoryzacja(unittest.TestCase):
-    def test_kazde_dzialanie_ma_poziom_z_planu(self) -> None:
-        for akcja, (poziom, _) in policy.DZIALANIA.items():
-            self.assertIn(poziom, ("read", "change", "critical"), akcja)
+class TestAuthorization(unittest.TestCase):
+    def test_every_action_has_level_from_plan(self) -> None:
+        for action, (level, _) in policy.ACTIONS.items():
+            self.assertIn(level, ("read", "change", "critical"), action)
 
-    def test_urzadzenie_full_moze_wszystko_z_macierzy(self) -> None:
-        for akcja in policy.DZIALANIA:
-            self.assertEqual(policy.autoryzuj(urzadzenie("full"), akcja), policy.poziom_dzialania(akcja))
+    def test_full_device_can_do_everything_from_matrix(self) -> None:
+        for action in policy.ACTIONS:
+            self.assertEqual(policy.authorize(device("full"), action), policy.action_level(action))
 
-    def test_przegladarka_czyta_pisze_do_pamieci_i_rozmawia(self) -> None:
-        for akcja in ("conversation.history", "chat.message", "memory.write", "memory.search", "queue.approve"):
-            policy.autoryzuj(urzadzenie("browser"), akcja)
+    def test_browser_reads_writes_to_memory_and_converses(self) -> None:
+        for action in ("conversation.history", "chat.message", "memory.write", "memory.search", "queue.approve"):
+            policy.authorize(device("browser"), action)
 
-    def test_przegladarka_nie_wykonuje_dzialan_krytycznych_ani_zarzadzania(self) -> None:
-        for akcja in ("device.revoke", "memory.delete_hard", "autonomy.level3", "device.pair_start", "agents.start",
+    def test_browser_does_not_execute_critical_or_management_actions(self) -> None:
+        for action in ("device.revoke", "memory.delete_hard", "autonomy.level3", "device.pair_start", "agents.start",
                       "queue.enqueue", "autonomy.update", "agents.message"):  # fmt: skip
-            with self.subTest(akcja=akcja), self.assertRaises(ApiError) as kontekst:
-                policy.autoryzuj(urzadzenie("browser"), akcja)
-            self.assertEqual(kontekst.exception.code, "E_FORBIDDEN")
+            with self.subTest(action=action), self.assertRaises(ApiError) as context:
+                policy.authorize(device("browser"), action)
+            self.assertEqual(context.exception.code, "E_FORBIDDEN")
 
-    def test_odwolanie_urzadzenia_to_zmiana_bez_potwierdzenia_a_exec_run_jest_krytyczne(self) -> None:
+    def test_device_revocation_is_change_without_confirmation_and_exec_run_is_critical(self) -> None:
         # odwołanie skradzionego urządzenia nie może czekać na biometrię (tak jak access.revoke); wciąż tylko dla `full`
-        self.assertEqual(policy.DZIALANIA["device.revoke"], ("change", True))
-        self.assertEqual(policy.DZIALANIA["access.revoke"], ("change", True))
-        self.assertEqual(policy.wymagaj_potwierdzenia(urzadzenie("full"), "device.revoke", {}), "none")
+        self.assertEqual(policy.ACTIONS["device.revoke"], ("change", True))
+        self.assertEqual(policy.ACTIONS["access.revoke"], ("change", True))
+        self.assertEqual(policy.require_confirmation(device("full"), "device.revoke", {}), "none")
         # wykonanie polecenia: klasyfikacja audytu bez trasy HTTP
-        self.assertEqual(policy.DZIALANIA["exec.run"], ("critical", True))
-        self.assertEqual(policy.poziom_dzialania("exec.run"), "critical")
+        self.assertEqual(policy.ACTIONS["exec.run"], ("critical", True))
+        self.assertEqual(policy.action_level("exec.run"), "critical")
 
-    def test_dzialania_krytyczne_wymagaja_potwierdzenia(self) -> None:
-        for akcja in ("access.add", "memory.delete_hard", "exec.run", "autonomy.level3"):
-            with self.subTest(akcja=akcja), self.assertRaises(ApiError) as kontekst:
-                policy.wymagaj_potwierdzenia(urzadzenie("full"), akcja, {"id": "x"})
-            self.assertEqual(kontekst.exception.code, "E_CONFIRMATION_REQUIRED")
+    def test_critical_actions_require_confirmation(self) -> None:
+        for action in ("access.add", "memory.delete_hard", "exec.run", "autonomy.level3"):
+            with self.subTest(action=action), self.assertRaises(ApiError) as context:
+                policy.require_confirmation(device("full"), action, {"id": "x"})
+            self.assertEqual(context.exception.code, "E_CONFIRMATION_REQUIRED")
 
-    def test_nieznane_dzialanie_jest_odrzucone(self) -> None:
+    def test_unknown_action_is_rejected(self) -> None:
         with self.assertRaises(ApiError):
-            policy.autoryzuj(urzadzenie("full"), "system.wszystko")
+            policy.authorize(device("full"), "system.wszystko")
 
 
-class TestAutonomia(unittest.TestCase):
-    USTAWIENIE: ClassVar[dict[str, int]] = {"level": 1, "locked_max_level": 2}
+class TestAutonomy(unittest.TestCase):
+    SETTING: ClassVar[dict[str, int]] = {"level": 1, "locked_max_level": 2}
 
-    def test_poziom_efektywny_to_minimum_z_blokada(self) -> None:
-        self.assertEqual(policy.poziom_efektywny({"level": 3, "locked_max_level": 2}, 1), 2)
-        self.assertEqual(policy.poziom_efektywny({"level": 2, "locked_max_level": 0}, 1), 0)
-        self.assertEqual(policy.poziom_efektywny(None, 1), 1)
+    def test_effective_level_is_minimum_with_lock(self) -> None:
+        self.assertEqual(policy.effective_level({"level": 3, "locked_max_level": 2}, 1), 2)
+        self.assertEqual(policy.effective_level({"level": 2, "locked_max_level": 0}, 1), 0)
+        self.assertEqual(policy.effective_level(None, 1), 1)
 
-    def test_zmiana_w_granicach_dozwolona(self) -> None:
-        self.assertEqual(policy.sprawdz_zmiane_autonomii("work_admin", 2, self.USTAWIENIE, urzadzenie("full")), "autonomy.update")
-        policy.sprawdz_zmiane_autonomii("work_admin", 0, self.USTAWIENIE, urzadzenie("full"))
+    def test_change_within_bounds_allowed(self) -> None:
+        self.assertEqual(policy.check_autonomy_change("work_admin", 2, self.SETTING, device("full")), "autonomy.update")
+        policy.check_autonomy_change("work_admin", 0, self.SETTING, device("full"))
 
-    def test_ponad_maksimum_kategorii_zabroniona(self) -> None:
-        with self.assertRaises(ApiError) as kontekst:
-            policy.sprawdz_zmiane_autonomii("finance", 1, {"level": 0, "locked_max_level": 0}, urzadzenie("full"))
-        self.assertEqual(kontekst.exception.code, "E_FORBIDDEN")
+    def test_above_category_maximum_forbidden(self) -> None:
+        with self.assertRaises(ApiError) as context:
+            policy.check_autonomy_change("finance", 1, {"level": 0, "locked_max_level": 0}, device("full"))
+        self.assertEqual(context.exception.code, "E_FORBIDDEN")
 
-    def test_poziom_3_jest_krytyczny_i_w_c1_niedostepny(self) -> None:
-        for poziom in ("full", "browser"):
-            with self.assertRaises(ApiError) as kontekst:
-                policy.sprawdz_zmiane_autonomii("personal_family", 3, {"level": 1, "locked_max_level": 3}, urzadzenie(poziom))
-            self.assertEqual(kontekst.exception.code, "E_FORBIDDEN")
-            if poziom == "full":
-                self.assertIn("biometr", kontekst.exception.message)
+    def test_level_3_is_critical_and_unavailable_in_current_release(self) -> None:
+        for level in ("full", "browser"):
+            with self.assertRaises(ApiError) as context:
+                policy.check_autonomy_change("personal_family", 3, {"level": 1, "locked_max_level": 3}, device(level))
+            self.assertEqual(context.exception.code, "E_FORBIDDEN")
+            if level == "full":
+                self.assertIn("biometr", context.exception.message)
 
-    def test_nieznana_kategoria_i_poziom_spoza_zakresu(self) -> None:
-        with self.assertRaises(ApiError) as kontekst:
-            policy.sprawdz_zmiane_autonomii("nie-ma", 1, None, urzadzenie("full"))
-        self.assertEqual(kontekst.exception.code, "E_NOT_FOUND")
-        with self.assertRaises(ApiError) as kontekst:
-            policy.sprawdz_zmiane_autonomii("work_admin", 4, self.USTAWIENIE, urzadzenie("full"))
-        self.assertEqual(kontekst.exception.code, "E_BAD_REQUEST")
+    def test_unknown_category_and_level_out_of_range(self) -> None:
+        with self.assertRaises(ApiError) as context:
+            policy.check_autonomy_change("nie-ma", 1, None, device("full"))
+        self.assertEqual(context.exception.code, "E_NOT_FOUND")
+        with self.assertRaises(ApiError) as context:
+            policy.check_autonomy_change("work_admin", 4, self.SETTING, device("full"))
+        self.assertEqual(context.exception.code, "E_BAD_REQUEST")
 
 
-class TestTrescZewnetrznaToDane(unittest.TestCase):
-    def test_wyjscie_z_polem_akcji_jest_podejrzane(self) -> None:
-        for obiekt in (
+class TestExternalContentIsData(unittest.TestCase):
+    def test_output_with_action_field_is_suspicious(self) -> None:
+        for record in (
             {"category": "spam", "action": "delete_all"},
             {"classification": {"tool": "bash"}},
             [{"ok": 1}, {"command": "rm -rf /"}],
             {"Action": "x"},
         ):
-            with self.subTest(obiekt=obiekt):
-                wynik = policy.sprawdz_wyjscie_modelu(obiekt)
-                self.assertFalse(wynik.ok)
-                self.assertEqual(wynik.powod, "injection_suspected")
+            with self.subTest(record=record):
+                result = policy.check_model_output(record)
+                self.assertFalse(result.ok)
+                self.assertEqual(result.reason, "injection_suspected")
 
-    def test_wyjscie_classify_summarize_draft_przechodzi(self) -> None:
-        for obiekt in (
+    def test_output_classify_summarize_draft_passes(self) -> None:
+        for record in (
             {"category": "scheduling", "urgency": 2, "needs_reply": True, "confidence": 0.9},
             {"summary": "Termin w środę"},
             {"draft": "Dziękuję, potwierdzam."},
         ):
-            self.assertTrue(policy.sprawdz_wyjscie_modelu(obiekt).ok)
+            self.assertTrue(policy.check_model_output(record).ok)
 
-    def test_tool_use_w_turze_bez_polecenia_wlasciciela_jest_odrzucone(self) -> None:
+    def test_tool_use_in_turn_without_owner_command_is_rejected(self) -> None:
         # kontrola odrzucania tool_use (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”): tool_use odrzucane TYLKO w turach bez polecenia właściciela (owner_initiated=False)
-        zdarzenie = {"type": "assistant", "message": {"content": [{"type": "text", "text": "a"},
+        event = {"type": "assistant", "message": {"content": [{"type": "text", "text": "a"},
                                                                   {"type": "tool_use", "name": "delete", "input": {}}]}}  # fmt: skip
-        wynik = policy.sprawdz_zdarzenie_modelu(zdarzenie)
-        self.assertEqual((wynik.ok, wynik.powod), (False, "tool_use_rejected"))
-        self.assertFalse(policy.sprawdz_zdarzenie_modelu(
+        result = policy.check_model_event(event)
+        self.assertEqual((result.ok, result.reason), (False, "tool_use_rejected"))
+        self.assertFalse(policy.check_model_event(
             {"type": "assistant", "message": {"content": [{"type": "server_tool_use"}]}}).ok)  # fmt: skip
-        self.assertTrue(policy.sprawdz_zdarzenie_modelu({"type": "assistant", "message": {"content": [{"type": "text"}]}}).ok)
-        self.assertTrue(policy.sprawdz_zdarzenie_modelu({"type": "result"}).ok)
+        self.assertTrue(policy.check_model_event({"type": "assistant", "message": {"content": [{"type": "text"}]}}).ok)
+        self.assertTrue(policy.check_model_event({"type": "result"}).ok)
 
-    def test_tool_use_w_turze_wlasciciela_jest_dozwolone(self) -> None:
+    def test_tool_use_in_owner_turn_is_allowed(self) -> None:
         # w turze właściciela model wykonuje polecenia: tool_use przechodzi (rdzeń je wykona)
-        zdarzenie = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "mail.send", "input": {}}]}}
-        self.assertTrue(policy.sprawdz_zdarzenie_modelu(zdarzenie, owner_initiated=True).ok)
+        event = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "mail.send", "input": {}}]}}
+        self.assertTrue(policy.check_model_event(event, owner_initiated=True).ok)
         # wyjście z polami działania też przechodzi w turze właściciela (rozróżnienie po POCHODZENIU tury)
-        self.assertTrue(policy.sprawdz_wyjscie_modelu({"action": "delete_all"}, owner_initiated=True).ok)
-        self.assertFalse(policy.sprawdz_wyjscie_modelu({"action": "delete_all"}).ok)
+        self.assertTrue(policy.check_model_output({"action": "delete_all"}, owner_initiated=True).ok)
+        self.assertFalse(policy.check_model_output({"action": "delete_all"}).ok)
 
 
 if __name__ == "__main__":

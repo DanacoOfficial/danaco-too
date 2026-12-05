@@ -2,10 +2,10 @@
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
 /* Komponent security-section: hasło sekcji i cztery zasady (klucze, szyfrowanie, audyt, podpisy wydań). */
-.security-section-siatka { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: var(--odstep-7); align-items: start; }
-.security-section-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--odstep-3); }
-.security-section-lista li { display: flex; gap: var(--odstep-4); padding: var(--odstep-5); border-radius: var(--promien-m); background: var(--kolor-pow); border: 1px solid var(--kolor-linia); }
-.security-section-lista svg { flex: none; width: 24px; height: 24px; color: var(--kolor-akcent); margin-top: 2px; }
-.security-section-lista h3 { font-size: 18px; font-weight: 700; }
-.security-section-lista p { margin-top: var(--odstep-1); color: var(--kolor-tekst-2); font-size: 15px; }
-@media (max-width: 860px) { .security-section-siatka { grid-template-columns: 1fr; gap: var(--odstep-6); } }
+.security-section-grid { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: var(--interval-7); align-items: start; }
+.security-section-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--interval-3); }
+.security-section-list li { display: flex; gap: var(--interval-4); padding: var(--interval-5); border-radius: var(--radius-m); background: var(--color-pow); border: 1px solid var(--color-line); }
+.security-section-list svg { flex: none; width: 24px; height: 24px; color: var(--color-accent); margin-top: 2px; }
+.security-section-list h3 { font-size: 18px; font-weight: 700; }
+.security-section-list p { margin-top: var(--interval-1); color: var(--color-text-2); font-size: 15px; }
+@media (max-width: 860px) { .security-section-grid { grid-template-columns: 1fr; gap: var(--interval-6); } }

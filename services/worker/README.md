@@ -13,10 +13,10 @@ składa demona: obsługi domyślne (`retention.run`) + obsługi integracji (`dan
 |---|---|
 | `ExecStart` | `<venv>/bin/python -m danaco_too_worker` (to samo co `danaco-too-worker`) |
 | `EnvironmentFile` | `environment.env` (`DANACO_TOO_PG_*`, `DANACO_TOO_*`) oraz `mail.env` (hasła aplikacji skrzynek JMAP) — wartości sekretów tylko tam |
-| Zatrzymanie | `SIGTERM`/`SIGINT` → worker nie pobiera nowych zadań i czeka na bieżące najwyżej 30 s; niedokończone zadanie jest przerywane i zwalniane przez `fail` (ponowienie, `last_error='przerwane'`), planista jest anulowany od razu, pula zamykana, kod wyjścia `0` |
+| Zatrzymanie | `SIGTERM`/`SIGINT` → worker nie pobiera nowych zadań i czeka na bieżące najwyżej 30 s; niedokończone zadanie jest przerywane i zwalniane przez `fail` (ponowienie, `last_error='interrupted'`), planista jest anulowany od razu, pula zamykana, kod wyjścia `0` |
 | `TimeoutStopSec` | ≥ 40 s (30 s czekania na zadanie + zamknięcie puli); jednostki są w `danaco-config`, poza tym repozytorium |
 | Kody wyjścia | `0` zatrzymanie łagodne · `1` brak konfiguracji bazy albo awaria zadania roboczego (worker/planista zakończył się sam, np. po utracie połączenia z bazą) · inne = awaria (`Restart=on-failure`) |
-| Dziennik | JSON na stdout (`danaco_too.dziennik`), bez treści wiadomości i bez sekretów |
+| Dziennik | JSON na stdout (`danaco_too.log`), bez treści wiadomości i bez sekretów |
 | `Restart` | `on-failure`, `RestartSec=5` |
 
 ## Jeden proces workera
@@ -35,7 +35,7 @@ pobierają te same rodzaje zadań (rodzaje się nakładają), a obsługi integra
   szuka w JMAP wiadomości o tym `Message-ID` i oznacza szkic `sent` bez ponownej wysyłki. Błąd w ostatniej próbie oznacza szkic `failed`.
 - `mail.sync` pomija wiadomości starsze niż `retention_third_party_content_days`, a `integrations.cleanup` nie kasuje wiadomości z otwartym szkicem
   (`pending_approval`, `scheduled`).
-- Planista przy starcie i raz na dobę wywołuje `zaplanuj_przeglad`, więc urwany łańcuch `memory.review` odtwarza się sam.
+- Planista przy starcie i raz na dobę wywołuje `schedule_review`, więc urwany łańcuch `memory.review` odtwarza się sam.
 
 ## Rodzaje zadań
 

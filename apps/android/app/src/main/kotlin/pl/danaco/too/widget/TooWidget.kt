@@ -42,18 +42,18 @@ class TooWidget : AppWidgetProvider() {
     }
 
     companion object {
-        private const val PREFS = "widzet"
+        private const val PREFS = "widget"
 
         /** Zapisuje stan i odświeża wszystkie widżety. */
         fun publish(context: Context, state: WidgetState) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .putBoolean("sparowano", state.paired)
+                .putBoolean("paired", state.paired)
                 .putBoolean("online", state.online)
-                .putLong("decyzje", state.pendingDecisions)
-                .putLong("agenci", state.activeAgents)
-                .putLong("zadania", state.pendingJobs)
-                .putString("odpowiedz", state.lastAnswer)
-                .putString("czas", state.updatedAt)
+                .putLong("decisions", state.pendingDecisions)
+                .putLong("agents", state.activeAgents)
+                .putLong("tasks", state.pendingJobs)
+                .putString("answer", state.lastAnswer)
+                .putString("time", state.updatedAt)
                 .apply()
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, TooWidget::class.java))
@@ -62,33 +62,33 @@ class TooWidget : AppWidgetProvider() {
 
         fun render(context: Context, manager: AppWidgetManager, ids: IntArray) {
             val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val paired = p.getBoolean("sparowano", false)
+            val paired = p.getBoolean("paired", false)
             val online = p.getBoolean("online", false)
             val views = RemoteViews(context.packageName, R.layout.widget_too)
             views.setTextViewText(
-                R.id.widget_stan,
+                R.id.widget_state,
                 when {
                     !paired -> "Niesparowane"
-                    online -> "Na żywo · ${p.getString("czas", "").orEmpty()}"
+                    online -> "Na żywo · ${p.getString("time", "").orEmpty()}"
                     else -> "Rozłączono"
                 },
             )
-            views.setTextColor(R.id.widget_stan, if (online) 0xFF2EE6C8.toInt() else 0xFFFE758B.toInt())
+            views.setTextColor(R.id.widget_state, if (online) 0xFF2EE6C8.toInt() else 0xFFFE758B.toInt())
             views.setTextViewText(
-                R.id.widget_liczby,
-                "Decyzje ${p.getLong("decyzje", 0)} · Agenci ${p.getLong("agenci", 0)} · Zadania ${p.getLong("zadania", 0)}",
+                R.id.widget_counts,
+                "Decyzje ${p.getLong("decisions", 0)} · Agenci ${p.getLong("agents", 0)} · Zadania ${p.getLong("tasks", 0)}",
             )
-            val answer = p.getString("odpowiedz", "").orEmpty().trim()
+            val answer = p.getString("answer", "").orEmpty().trim()
             views.setTextViewText(
-                R.id.widget_odpowiedz,
+                R.id.widget_answer,
                 when {
                     !paired -> "Otwórz aplikację i sparuj telefon kodem od Danaco Official."
                     answer.isEmpty() -> "Zapytaj Too o dzień, agentów albo pamięć."
                     else -> "Too: $answer"
                 },
             )
-            views.setOnClickPendingIntent(R.id.widget_korzen, open(context, MainActivity.SCREEN_DAY, 1))
-            views.setOnClickPendingIntent(R.id.widget_napisz, open(context, MainActivity.SCREEN_CHAT, 2))
+            views.setOnClickPendingIntent(R.id.widget_root, open(context, MainActivity.SCREEN_DAY, 1))
+            views.setOnClickPendingIntent(R.id.widget_write, open(context, MainActivity.SCREEN_CHAT, 2))
             manager.updateAppWidget(ids, views)
         }
 

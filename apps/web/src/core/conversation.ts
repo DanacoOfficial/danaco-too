@@ -3,89 +3,89 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Model rozmowy: lista dymków z odpowiedzią strumieniową (reduktor czysty, testowany jednostkowo).
 
-export type RolaDymku = 'user' | 'assistant' | 'system';
-export type StanDymku = 'wysylanie' | 'wyslano' | 'blad' | 'strumien' | 'complete' | 'interrupted' | 'failed';
+export type BubbleRole = 'user' | 'assistant' | 'system';
+export type BubbleState = 'sending' | 'sent' | 'error' | 'stream' | 'complete' | 'interrupted' | 'failed';
 
-export interface Dymek {
+export interface Bubble {
   id: string;
-  rola: RolaDymku;
-  tekst: string;
-  stan: StanDymku;
-  czas: string;
+  role: BubbleRole;
+  text: string;
+  state: BubbleState;
+  time: string;
   /** Kolejny oczekiwany numer fragmentu odpowiedzi (kontrola duplikatów i kolejności). */
-  nastepnyFragment?: number;
+  nextFragment?: number;
   /** Numer wiadomości w rdzeniu (kursor stronicowania historii); brak w dymkach jeszcze niezapisanych. */
   seq?: number;
 }
 
-export interface StanRozmowy {
-  rozmowaId: string | null;
-  dymki: Dymek[];
+export interface ConversationState {
+  conversationId: string | null;
+  bubbles: Bubble[];
 }
 
-export const pustaRozmowa: StanRozmowy = { rozmowaId: null, dymki: [] };
+export const emptyConversation: ConversationState = { conversationId: null, bubbles: [] };
 
-export function czasKrotki(iso: string): string {
+export function shortTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
 }
 
-export function dodajWiadomoscUzytkownika(stan: StanRozmowy, id: string, tekst: string, czas: string): StanRozmowy {
-  return { ...stan, dymki: [...stan.dymki, { id, rola: 'user', tekst, stan: 'wysylanie', czas }] };
+export function addUserMessage(state: ConversationState, id: string, text: string, time: string): ConversationState {
+  return { ...state, bubbles: [...state.bubbles, { id, role: 'user', text, state: 'sending', time }] };
 }
 
-export function oznaczWyslana(stan: StanRozmowy, id: string, wyslano: boolean): StanRozmowy {
-  return { ...stan, dymki: stan.dymki.map((d) => (d.id === id ? { ...d, stan: wyslano ? 'wyslano' : 'blad' } : d)) };
+export function markSent(state: ConversationState, id: string, sent: boolean): ConversationState {
+  return { ...state, bubbles: state.bubbles.map((d) => (d.id === id ? { ...d, state: sent ? 'sent' : 'error' } : d)) };
 }
 
 /** Indeks dymku asystenta w toku (stan „strumień”) — szukany w całej liście, bo nowa wiadomość użytkownika może trafić za odpowiedź. */
-export function indeksOdpowiedziWToku(stan: StanRozmowy): number {
-  for (let i = stan.dymki.length - 1; i >= 0; i -= 1) {
-    const d = stan.dymki[i]!;
-    if (d.rola === 'assistant' && d.stan === 'strumien') return i;
+export function inProgressAnswerIndex(state: ConversationState): number {
+  for (let i = state.bubbles.length - 1; i >= 0; i -= 1) {
+    const d = state.bubbles[i]!;
+    if (d.role === 'assistant' && d.state === 'stream') return i;
   }
   return -1;
 }
 
-export function ostatniDymekOdpowiedzi(stan: StanRozmowy): Dymek | undefined {
-  return stan.dymki[indeksOdpowiedziWToku(stan)];
+export function lastAnswerBubble(state: ConversationState): Bubble | undefined {
+  return state.bubbles[inProgressAnswerIndex(state)];
 }
 
-function zamien(stan: StanRozmowy, indeks: number, dymek: Dymek): StanRozmowy {
-  return { ...stan, dymki: stan.dymki.map((d, i) => (i === indeks ? dymek : d)) };
+function swap(state: ConversationState, index: number, bubble: Bubble): ConversationState {
+  return { ...state, bubbles: state.bubbles.map((d, i) => (i === index ? bubble : d)) };
 }
 
 /**
  * Fragment odpowiedzi: dopisuje do dymku w toku (gdziekolwiek na liście) albo zakłada nowy na końcu.
  * Duplikaty (index < oczekiwany) są pomijane. Rdzeń prowadzi w rozmowie jedną turę naraz, więc dymek w toku jest jeden.
  */
-export function zastosujFragment(stan: StanRozmowy, rozmowaId: string, index: number, tekst: string, czas: string): StanRozmowy {
-  if (stan.rozmowaId !== rozmowaId) return stan;
-  const i = indeksOdpowiedziWToku(stan);
+export function applyFragment(state: ConversationState, conversationId: string, index: number, text: string, time: string): ConversationState {
+  if (state.conversationId !== conversationId) return state;
+  const i = inProgressAnswerIndex(state);
   if (i >= 0) {
-    const biezacy = stan.dymki[i]!;
-    if (index < (biezacy.nastepnyFragment ?? 0)) return stan;
-    return zamien(stan, i, { ...biezacy, tekst: biezacy.tekst + tekst, nastepnyFragment: index + 1 });
+    const current = state.bubbles[i]!;
+    if (index < (current.nextFragment ?? 0)) return state;
+    return swap(state, i, { ...current, text: current.text + text, nextFragment: index + 1 });
   }
-  const nowy: Dymek = { id: `odp-${stan.dymki.length}-${index}`, rola: 'assistant', tekst, stan: 'strumien', czas, nastepnyFragment: index + 1 };
-  return { ...stan, dymki: [...stan.dymki, nowy] };
+  const next: Bubble = { id: `odp-${state.bubbles.length}-${index}`, role: 'assistant', text, state: 'stream', time, nextFragment: index + 1 };
+  return { ...state, bubbles: [...state.bubbles, next] };
 }
 
 /** Koniec odpowiedzi: zamyka dymek w toku (właściwy, nawet gdy za nim jest już wiadomość użytkownika). */
-export function zakonczOdpowiedz(stan: StanRozmowy, rozmowaId: string, powod: 'complete' | 'interrupted' | 'failed', czas: string): StanRozmowy {
-  if (stan.rozmowaId !== rozmowaId) return stan;
-  const i = indeksOdpowiedziWToku(stan);
+export function finishAnswer(state: ConversationState, conversationId: string, reason: 'complete' | 'interrupted' | 'failed', time: string): ConversationState {
+  if (state.conversationId !== conversationId) return state;
+  const i = inProgressAnswerIndex(state);
   if (i < 0) {
-    if (powod === 'failed') {
-      return { ...stan, dymki: [...stan.dymki, { id: `odp-${stan.dymki.length}-blad`, rola: 'assistant', tekst: '', stan: 'failed', czas }] };
+    if (reason === 'failed') {
+      return { ...state, bubbles: [...state.bubbles, { id: `odp-${state.bubbles.length}-error`, role: 'assistant', text: '', state: 'failed', time }] };
     }
-    return stan;
+    return state;
   }
-  return zamien(stan, i, { ...stan.dymki[i]!, stan: powod });
+  return swap(state, i, { ...state.bubbles[i]!, state: reason });
 }
 
-export interface WiadomoscHistorii {
+export interface HistoryMessage {
   messageId: string;
   /** Numer wiadomości w rdzeniu (rosnący; kursor `po` kolejnej strony historii). */
   seq?: number;
@@ -95,54 +95,54 @@ export interface WiadomoscHistorii {
   createdAt: string;
 }
 
-export function zHistorii(rozmowaId: string, wiadomosci: WiadomoscHistorii[]): StanRozmowy {
-  const dymki: Dymek[] = wiadomosci
+export function fromHistory(conversationId: string, messages: HistoryMessage[]): ConversationState {
+  const bubbles: Bubble[] = messages
     .filter((w) => w.role === 'user' || w.role === 'assistant')
     .map((w) => ({
       id: w.messageId,
       ...(typeof w.seq === 'number' ? { seq: w.seq } : {}),
-      rola: w.role as RolaDymku,
-      tekst: w.text,
-      stan: (w.role === 'user' ? 'wyslano' : w.status === 'interrupted' || w.status === 'failed' ? w.status : 'complete') as StanDymku,
-      czas: czasKrotki(w.createdAt),
+      role: w.role as BubbleRole,
+      text: w.text,
+      state: (w.role === 'user' ? 'sent' : w.status === 'interrupted' || w.status === 'failed' ? w.status : 'complete') as BubbleState,
+      time: shortTime(w.createdAt),
     }));
-  return { rozmowaId, dymki };
+  return { conversationId, bubbles };
 }
 
 /** Odstępy ponawiania połączenia strumienia: 1 s, 2 s, 4 s … do 30 s. */
-export function opoznieniePonowienMs(proba: number): number {
-  return Math.min(30_000, 1000 * 2 ** Math.max(0, proba));
+export function retryDelayMs(attempt: number): number {
+  return Math.min(30_000, 1000 * 2 ** Math.max(0, attempt));
 }
 
 /** Ile ostatnich wiadomości rozmowy trzymamy w stanie po pobraniu historii (limit bezpieczeństwa pamięci i czasu). */
-export const MAKS_WIADOMOSCI_HISTORII = 2000;
+export const MAX_HISTORY_MESSAGES = 2000;
 /** Bezwzględny limit stron jednego pobrania (zabezpieczenie przed pętlą, gdyby rdzeń stale zgłaszał hasMore). */
-export const MAKS_STRON_HISTORII = 100;
+export const MAX_HISTORY_PAGES = 100;
 
-export interface StronaHistorii<W> {
+export interface HistoryPage<W> {
   items: W[];
   hasMore: boolean;
 }
 
 /**
  * Pobiera historię rozmowy stronami (po = seq ostatniej wiadomości poprzedniej strony), dopóki rdzeń zgłasza `hasMore`.
- * W wyniku zostaje koniec rozmowy: co najwyżej `maks` ostatnich wiadomości. `hasMore: true` w wyniku znaczy, że pobieranie
+ * W wyniku zostaje koniec rozmowy: co najwyżej `max` ostatnich wiadomości. `hasMore: true` w wyniku znaczy, że pobieranie
  * przerwał limit stron albo brak numeru `seq` (wtedy koniec rozmowy nie jest pewny).
  */
-export async function zbierzHistorie<W extends { seq?: number }>(
-  pobierz: (po: number) => Promise<StronaHistorii<W>>,
-  maks: number = MAKS_WIADOMOSCI_HISTORII,
-): Promise<StronaHistorii<W>> {
-  let wszystkie: W[] = [];
-  let po = 0;
-  for (let strona = 0; strona < MAKS_STRON_HISTORII; strona += 1) {
-    const wynik = await pobierz(po);
-    wszystkie = wszystkie.concat(wynik.items);
-    if (wszystkie.length > maks) wszystkie = wszystkie.slice(wszystkie.length - maks);
-    if (!wynik.hasMore) return { items: wszystkie, hasMore: false };
-    const ostatni = wynik.items[wynik.items.length - 1]?.seq;
-    if (typeof ostatni !== 'number' || ostatni <= po) return { items: wszystkie, hasMore: true };
-    po = ostatni;
+export async function collectHistory<W extends { seq?: number }>(
+  download: (after: number) => Promise<HistoryPage<W>>,
+  max: number = MAX_HISTORY_MESSAGES,
+): Promise<HistoryPage<W>> {
+  let all: W[] = [];
+  let after = 0;
+  for (let page = 0; page < MAX_HISTORY_PAGES; page += 1) {
+    const result = await download(after);
+    all = all.concat(result.items);
+    if (all.length > max) all = all.slice(all.length - max);
+    if (!result.hasMore) return { items: all, hasMore: false };
+    const last = result.items[result.items.length - 1]?.seq;
+    if (typeof last !== 'number' || last <= after) return { items: all, hasMore: true };
+    after = last;
   }
-  return { items: wszystkie, hasMore: true };
+  return { items: all, hasMore: true };
 }

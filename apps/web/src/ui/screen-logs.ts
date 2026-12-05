@@ -1,156 +1,156 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-// Dziennik działań (makieta too-12): oś czasu (telefon) i tabela (komputer) z wpisami audytu rdzenia (GET /api/audyt), cofnięcie, eksport CSV.
+// Dziennik działań (makieta too-12): oś czasu (telefon) i tabela (komputer) z wpisami audytu rdzenia (GET /api/audit), cofnięcie, eksport CSV.
 import type { AuditEntry } from '@danaco-too/contract';
-import { TEKST } from '../text/pl.ts';
-import { czasWzgledny, dataKrotka, esc, ikona, plakietka, stanPusty, stanSzkieletu } from './html.ts';
-import { komunikatZBledu, tytulZBledu } from './text-html.ts';
-import type { Aplikacja } from './types.ts';
+import { TEXT } from '../text/pl.ts';
+import { relativeTime, shortDate, esc, icon, badge, emptyState, skeletonState } from './html.ts';
+import { errorMessageFrom, titleFromError } from './text-html.ts';
+import type { App } from './types.ts';
 
-type Filtr = 'wszystko' | 'cofniecie' | 'bledy';
+type Filter = 'all' | 'undo' | 'errors';
 
-const T = TEKST.dziennik;
-const IKONY: Record<string, string> = {
-  'chat.message': 'rozmowa', 'conversation.create': 'rozmowa', 'memory.write': 'pamiec', 'memory.update': 'pamiec', 'memory.delete': 'pamiec',
-  'memory.delete_hard': 'kosz', 'device.register': 'przegladarka', 'device.revoke': 'tarcza', 'queue.approve': 'ok', 'queue.reject': 'zamknij',
-  'agents.start': 'agent', 'agents.stop': 'stop', 'autonomy.update': 'decyzja', 'access.add': 'klodka', 'access.revoke': 'klodka',
-  'access.check': 'klodka', 'credential.use': 'klodka', 'mail.sync': 'wiadomosc', 'mail.draft': 'edytuj', 'audit.undo': 'start',
+const T = TEXT.log;
+const ICONS: Record<string, string> = {
+  'chat.message': 'conversation', 'conversation.create': 'conversation', 'memory.write': 'memory', 'memory.update': 'memory', 'memory.delete': 'memory',
+  'memory.delete_hard': 'trash', 'device.register': 'browser', 'device.revoke': 'shield', 'queue.approve': 'ok', 'queue.reject': 'close',
+  'agents.start': 'agent', 'agents.stop': 'stop', 'autonomy.update': 'decision', 'access.add': 'padlock', 'access.revoke': 'padlock',
+  'access.check': 'padlock', 'credential.use': 'padlock', 'mail.sync': 'message', 'mail.draft': 'edit', 'audit.undo': 'start',
 };
 
-export function opisCzynnosci(akcja: string): { opis: string; ikona: string } {
-  const opis = (T.czynnosci as Record<string, string>)[akcja];
-  return opis ? { opis, ikona: IKONY[akcja] ?? 'dziennik' } : { opis: akcja, ikona: 'dziennik' };
+export function activityDescription(action: string): { description: string; icon: string } {
+  const description = (T.actions as Record<string, string>)[action];
+  return description ? { description, icon: ICONS[action] ?? 'log' } : { description: action, icon: 'log' };
 }
 
 /** Poziom wpisu w języku użytkownika (odczyt, zmiana, krytyczne). */
-export function nazwaPoziomu(poziom: string): string {
-  return (T.poziomy as Record<string, string>)[poziom] ?? poziom;
+export function levelName(level: string): string {
+  return (T.levels as Record<string, string>)[level] ?? level;
 }
 
-export function czyBlad(w: AuditEntry): boolean {
+export function isError(w: AuditEntry): boolean {
   return w.result !== 'ok' && w.result !== 'success';
 }
 
-export function filtruj(wpisy: AuditEntry[], filtr: Filtr): AuditEntry[] {
-  if (filtr === 'cofniecie') return wpisy.filter((w) => w.undoable);
-  if (filtr === 'bledy') return wpisy.filter(czyBlad);
-  return wpisy;
+export function filterItems(entries: AuditEntry[], filter: Filter): AuditEntry[] {
+  if (filter === 'undo') return entries.filter((w) => w.undoable);
+  if (filter === 'errors') return entries.filter(isError);
+  return entries;
 }
 
-export function csvDziennika(wpisy: AuditEntry[]): string {
-  const komorka = (v: unknown): string => {
+export function logCsv(entries: AuditEntry[]): string {
+  const cell = (v: unknown): string => {
     let s = String(v ?? '');
     // Ochrona przed wstrzyknięciem formuł (CSV injection): komórka zaczynająca się od = + - @ (także po cudzysłowie/tabulatorze)
     // dostaje prefiks apostrofu, więc arkusz potraktuje ją jako tekst, a nie formułę.
     if (/^[=+\-@\t\r]/.test(s) || /^["']?[=+\-@]/.test(s)) s = `'${s}`;
     return `"${s.replace(/"/g, '""')}"`;
   };
-  return ['id,czas,aktor,czynnosc,poziom,wynik', ...wpisy.map((w) => [w.id, w.ts, w.actor, w.action, w.level, w.result].map(komorka).join(','))].join('\n');
+  return ['id,time,actor,action,level,result', ...entries.map((w) => [w.id, w.ts, w.actor, w.action, w.level, w.result].map(cell).join(','))].join('\n');
 }
 
-function akcjaCofniecia(w: AuditEntry): string {
-  if (w.undoable) return `<button class="app-akcja" type="button" data-cofnij="${w.id}">${esc(T.cofnij)}</button>`;
-  return `<span class="app-akcja app-akcja--brak">${esc(T.bezCofniecia)}</span>`;
+function undoAction(w: AuditEntry): string {
+  if (w.undoable) return `<button class="app-action" type="button" data-undo="${w.id}">${esc(T.undo)}</button>`;
+  return `<span class="app-action app-action--none">${esc(T.withoutUndo)}</span>`;
 }
 
 /** Kto wykonał działanie, w języku użytkownika: to urządzenie, inne urządzenie, system, asystent, agent. */
-export function nazwaAktora(aktor: string, biezaceUrzadzenie?: string): string {
-  const A = T.aktorzy;
-  if (aktor === 'system') return A.system;
-  if (aktor.startsWith('device:')) return aktor.slice(7) === biezaceUrzadzenie ? A.toUrzadzenie : A.inneUrzadzenie;
-  if (aktor.startsWith('agent')) return A.agent;
-  if (aktor === 'model' || aktor === 'assistant' || aktor === 'too') return A.asystent;
-  return aktor;
+export function actorName(actor: string, currentDevice?: string): string {
+  const A = T.actors;
+  if (actor === 'system') return A.system;
+  if (actor.startsWith('device:')) return actor.slice(7) === currentDevice ? A.thisDevice : A.otherDevice;
+  if (actor.startsWith('agent')) return A.agent;
+  if (actor === 'model' || actor === 'assistant' || actor === 'too') return A.assistant;
+  return actor;
 }
 
 /** Zapis techniczny wpisu (czynność, wykonawca, wynik) — w dymku podpowiedzi wiersza. */
-function zapisTechniczny(w: AuditEntry): string {
+function technicalRecord(w: AuditEntry): string {
   return `${w.action} · ${w.actor} · ${w.result}`;
 }
 
-function pozycjaOsi(w: AuditEntry, urzadzenie?: string): string {
-  const n = opisCzynnosci(w.action);
-  return `<div class="too-os-czasu__poz" data-wpis="${w.id}" data-czynnosc="${esc(w.action)}" title="${esc(zapisTechniczny(w))}"><span class="too-os-czasu__czas">${esc(czasWzgledny(w.ts))}</span>
-    <span class="too-os-czasu__kropka ${czyBlad(w) ? 'too-os-czasu__kropka--blad' : 'too-os-czasu__kropka--ok'}">${ikona(n.ikona, true)}</span>
-    <div><div class="app-dz__tytul">${esc(n.opis)}${akcjaCofniecia(w)}</div><div class="too-lista__opis too-dz">${esc(nazwaAktora(w.actor, urzadzenie))} · ${esc(czyBlad(w) ? T.blad : T.gotowe)}</div></div></div>`;
+function axisPosition(w: AuditEntry, device?: string): string {
+  const n = activityDescription(w.action);
+  return `<div class="too-timeline__item" data-entry="${w.id}" data-audit-action="${esc(w.action)}" title="${esc(technicalRecord(w))}"><span class="too-timeline__time">${esc(relativeTime(w.ts))}</span>
+    <span class="too-timeline__dot ${isError(w) ? 'too-timeline__dot--error' : 'too-timeline__dot--ok'}">${icon(n.icon, true)}</span>
+    <div><div class="app-log__title">${esc(n.description)}${undoAction(w)}</div><div class="too-list__description too-log">${esc(actorName(w.actor, device))} · ${esc(isError(w) ? T.error : T.ready)}</div></div></div>`;
 }
 
-function wierszTabeli(w: AuditEntry, urzadzenie?: string): string {
-  const n = opisCzynnosci(w.action);
-  return `<tr data-wpis="${w.id}" data-czynnosc="${esc(w.action)}" title="${esc(zapisTechniczny(w))}"><td class="too-mono">${esc(dataKrotka(w.ts))}</td><td>${esc(n.opis)}</td><td class="too-dz">${esc(nazwaAktora(w.actor, urzadzenie))}</td><td>${esc(nazwaPoziomu(w.level))}</td>
-    <td>${czyBlad(w) ? plakietka('blad', T.blad) : plakietka('ok', T.gotowe)}</td><td>${akcjaCofniecia(w)}</td></tr>`;
+function tableRow(w: AuditEntry, device?: string): string {
+  const n = activityDescription(w.action);
+  return `<tr data-entry="${w.id}" data-audit-action="${esc(w.action)}" title="${esc(technicalRecord(w))}"><td class="too-mono">${esc(shortDate(w.ts))}</td><td>${esc(n.description)}</td><td class="too-log">${esc(actorName(w.actor, device))}</td><td>${esc(levelName(w.level))}</td>
+    <td>${isError(w) ? badge('error', T.error) : badge('ok', T.ready)}</td><td>${undoAction(w)}</td></tr>`;
 }
 
-export function montujDziennik(aplikacja: Aplikacja, korzen: HTMLElement): () => void {
-  korzen.innerHTML = `
-    <div class="too-ekran-glowa"><h2>${esc(T.tytul)}</h2><div class="too-ekran-glowa__koniec">
-      <button class="too-btn too-btn--wtorny too-btn--maly" type="button" data-akcja="csv">${ikona('plik', true)}${esc(T.eksport)}</button>
-      <button class="too-btn too-btn--cichy too-btn--maly" type="button" data-akcja="odswiez" aria-label="${esc(T.odswiezAria)}">${esc(TEKST.ogolne.odswiez)}</button></div></div>
-    <div class="app-tresc">
-      <div class="too-zakladki" role="group" aria-label="${esc(T.filtrAria)}">
-        <button type="button" data-filtr="wszystko" aria-pressed="true">${esc(T.wszystkie)}</button>
-        <button type="button" data-filtr="cofniecie" aria-pressed="false">${esc(T.doCofniecia)}</button>
-        <button type="button" data-filtr="bledy" aria-pressed="false">${esc(T.bledy)}</button></div>
-      <div id="zawartosc" aria-live="polite" aria-busy="true"></div></div>`;
-  const zawartosc = korzen.querySelector<HTMLElement>('#zawartosc')!;
-  let aktywny = true;
-  let wpisy: AuditEntry[] = [];
-  let filtr: Filtr = 'wszystko';
+export function mountLog(app: App, root: HTMLElement): () => void {
+  root.innerHTML = `
+    <div class="too-screen-head"><h2>${esc(T.title)}</h2><div class="too-screen-head__end">
+      <button class="too-btn too-btn--secondary too-btn--small" type="button" data-action="csv">${icon('file', true)}${esc(T.exportData)}</button>
+      <button class="too-btn too-btn--quiet too-btn--small" type="button" data-action="refresh" aria-label="${esc(T.refreshAria)}">${esc(TEXT.general.refresh)}</button></div></div>
+    <div class="app-content">
+      <div class="too-tabs" role="group" aria-label="${esc(T.filterAria)}">
+        <button type="button" data-filter="all" aria-pressed="true">${esc(T.all)}</button>
+        <button type="button" data-filter="undo" aria-pressed="false">${esc(T.toUndo)}</button>
+        <button type="button" data-filter="errors" aria-pressed="false">${esc(T.errors)}</button></div>
+      <div id="content" aria-live="polite" aria-busy="true"></div></div>`;
+  const content = root.querySelector<HTMLElement>('#content')!;
+  let active = true;
+  let entries: AuditEntry[] = [];
+  let filter: Filter = 'all';
 
-  function rysuj(): void {
-    const lista = filtruj(wpisy, filtr);
-    const pusty = wpisy.length === 0 ? T.pusty : T.pustyFiltr;
-    zawartosc.innerHTML = lista.length === 0
-      ? stanPusty('dziennik', pusty.tytul, pusty.opis)
-      : `<div class="app-dz-os too-os-czasu too-sekwencja">${lista.map((w) => pozycjaOsi(w, aplikacja.tozsamosc?.deviceId)).join('')}</div>
-         <div class="too-karta app-dz-tabela" style="padding:4px 8px"><table class="app-tabela"><thead><tr><th>${esc(T.kolumny.czas)}</th><th>${esc(T.kolumny.czynnosc)}</th><th>${esc(T.kolumny.zrodlo)}</th><th>${esc(T.kolumny.poziom)}</th><th>${esc(T.kolumny.stan)}</th><th></th></tr></thead><tbody>${lista.map((w) => wierszTabeli(w, aplikacja.tozsamosc?.deviceId)).join('')}</tbody></table></div>`;
+  function render(): void {
+    const list = filterItems(entries, filter);
+    const empty = entries.length === 0 ? T.empty : T.emptyFilter;
+    content.innerHTML = list.length === 0
+      ? emptyState('log', empty.title, empty.description)
+      : `<div class="app-log-timeline too-timeline too-sequence">${list.map((w) => axisPosition(w, app.identity?.deviceId)).join('')}</div>
+         <div class="too-tab app-log-table" style="padding:4px 8px"><table class="app-table"><thead><tr><th>${esc(T.columns.time)}</th><th>${esc(T.columns.action)}</th><th>${esc(T.columns.source)}</th><th>${esc(T.columns.level)}</th><th>${esc(T.columns.state)}</th><th></th></tr></thead><tbody>${list.map((w) => tableRow(w, app.identity?.deviceId)).join('')}</tbody></table></div>`;
   }
 
-  async function wczytaj(): Promise<void> {
-    zawartosc.setAttribute('aria-busy', 'true');
-    zawartosc.innerHTML = stanSzkieletu();
+  async function load(): Promise<void> {
+    content.setAttribute('aria-busy', 'true');
+    content.innerHTML = skeletonState();
     try {
-      wpisy = (await aplikacja.klient.audyt(100)).items;
-      if (!aktywny) return;
-      rysuj();
-    } catch (blad) {
-      if (!aktywny) return;
-      zawartosc.innerHTML = komunikatZBledu(blad, T.bladWczytania, 'odswiez');
+      entries = (await app.client.audit(100)).items;
+      if (!active) return;
+      render();
+    } catch (error) {
+      if (!active) return;
+      content.innerHTML = errorMessageFrom(error, T.loadError, 'refresh');
     } finally {
-      zawartosc.setAttribute('aria-busy', 'false');
+      content.setAttribute('aria-busy', 'false');
     }
   }
 
-  korzen.addEventListener('click', (z) => {
-    const cel = z.target as HTMLElement;
-    const filtrEl = cel.closest<HTMLElement>('[data-filtr]');
-    if (filtrEl) {
-      filtr = filtrEl.dataset['filtr'] as Filtr;
-      for (const b of korzen.querySelectorAll<HTMLElement>('[data-filtr]')) b.setAttribute('aria-pressed', String(b === filtrEl));
-      rysuj();
+  root.addEventListener('click', (z) => {
+    const target = z.target as HTMLElement;
+    const filterElement = target.closest<HTMLElement>('[data-filter]');
+    if (filterElement) {
+      filter = filterElement.dataset['filter'] as Filter;
+      for (const b of root.querySelectorAll<HTMLElement>('[data-filter]')) b.setAttribute('aria-pressed', String(b === filterElement));
+      render();
       return;
     }
-    const cofnij = cel.closest<HTMLElement>('[data-cofnij]');
-    if (cofnij) {
-      cofnij.setAttribute('disabled', '');
-      void aplikacja.klient.cofnij(Number(cofnij.dataset['cofnij']))
-        .then(() => { aplikacja.toast(T.cofnieto); return wczytaj(); })
-        .catch((e) => { cofnij.removeAttribute('disabled'); aplikacja.toast(tytulZBledu(e, T.cofnijBlad), 'blad'); });
+    const undo = target.closest<HTMLElement>('[data-undo]');
+    if (undo) {
+      undo.setAttribute('disabled', '');
+      void app.client.undo(Number(undo.dataset['undo']))
+        .then(() => { app.toast(T.undone); return load(); })
+        .catch((e) => { undo.removeAttribute('disabled'); app.toast(titleFromError(e, T.undoError), 'error'); });
       return;
     }
-    const akcja = cel.closest<HTMLElement>('[data-akcja]')?.dataset['akcja'];
-    if (akcja === 'odswiez') void wczytaj();
-    if (akcja === 'csv') {
-      const url = URL.createObjectURL(new Blob([`﻿${csvDziennika(filtruj(wpisy, filtr))}`], { type: 'text/csv;charset=utf-8' }));
+    const action = target.closest<HTMLElement>('[data-action]')?.dataset['action'];
+    if (action === 'refresh') void load();
+    if (action === 'csv') {
+      const url = URL.createObjectURL(new Blob([`﻿${logCsv(filterItems(entries, filter))}`], { type: 'text/csv;charset=utf-8' }));
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'dziennik-too.csv';
+      a.download = 'log-too.csv';
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
     }
   });
   // Kontrakt nie eksponuje zdarzeń „audit.entry”/„memory.changed” do klienta — dziennik odświeża się ręcznie (przycisk).
-  void wczytaj();
-  return () => { aktywny = false; };
+  void load();
+  return () => { active = false; };
 }

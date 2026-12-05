@@ -12,55 +12,55 @@ try:
     from danaco_too.integrations.settings import IntegrationsConfig
     from danaco_too.worker import Worker
     from danaco_too_worker import daemon
-except ImportError as blad:  # środowisko bez zależności rdzenia (np. bez asyncpg)
-    raise unittest.SkipTest(f"brak zależności: {blad}") from blad
+except ImportError as error:  # środowisko bez zależności rdzenia (np. bez asyncpg)
+    raise unittest.SkipTest(f"brak zależności: {error}") from error
 
 
-class PolaczenieAtrapa:
-    async def add_listener(self, kanal, wywolanie) -> None:
+class ConnectionStub:
+    async def add_listener(self, channel, call) -> None:
         pass
 
-    async def remove_listener(self, kanal, wywolanie) -> None:
+    async def remove_listener(self, channel, call) -> None:
         pass
 
 
-class _Kontekst:
+class _Context:
     async def __aenter__(self):
-        return PolaczenieAtrapa()
+        return ConnectionStub()
 
     async def __aexit__(self, *_):
         return False
 
 
-class PulaAtrapa:
+class PoolStub:
     def acquire(self):
-        return _Kontekst()
+        return _Context()
 
     async def fetchval(self, *_):
-        return True  # zaplanuj_przeglad: zadanie przeglądu już istnieje
+        return True  # schedule_review: zadanie przeglądu już istnieje
 
 
-class KolejkaAtrapa:
+class QueueStub:
     """Kolejka z jednym zadaniem (albo błędem bazy przy pobieraniu); zapisuje wywołania complete/fail."""
 
-    def __init__(self, zadania: list[dict] | None = None, blad_claim: Exception | None = None) -> None:
-        self.zadania = list(zadania or [])
-        self.blad_claim = blad_claim
-        self.pula = PulaAtrapa()
-        self.complete_wywolania: list[tuple] = []
-        self.fail_wywolania: list[tuple] = []
+    def __init__(self, tasks: list[dict] | None = None, error_claim: Exception | None = None) -> None:
+        self.tasks = list(tasks or [])
+        self.error_claim = error_claim
+        self.pool = PoolStub()
+        self.complete_calls: list[tuple] = []
+        self.fail_calls: list[tuple] = []
 
     async def claim(self, worker_id, kinds=None):
-        if self.blad_claim is not None:
-            raise self.blad_claim
-        return self.zadania.pop(0) if self.zadania else None
+        if self.error_claim is not None:
+            raise self.error_claim
+        return self.tasks.pop(0) if self.tasks else None
 
     async def complete(self, job_id, worker_id, attempts) -> bool:
-        self.complete_wywolania.append((job_id, worker_id, attempts))
+        self.complete_calls.append((job_id, worker_id, attempts))
         return True
 
     async def fail(self, job_id, error, *, worker_id, attempts, retry=True) -> str:
-        self.fail_wywolania.append((job_id, error, retry, worker_id, attempts))
+        self.fail_calls.append((job_id, error, retry, worker_id, attempts))
         return "queued"
 
     async def heartbeat(self, job_id, worker_id) -> bool:
@@ -69,83 +69,83 @@ class KolejkaAtrapa:
     async def reclaim_stale(self, timeout_s=600) -> int:
         return 0
 
-    async def enqueue(self, *argumenty, **opcje):
+    async def enqueue(self, *args, **options):
         return None
 
 
-def zadanie(numer: int = 1) -> dict:
-    return {"id": numer, "kind": "x", "attempts": 1, "payload": {}}
+def task(number: int = 1) -> dict:
+    return {"id": number, "kind": "x", "attempts": 1, "payload": {}}
 
 
-class TestDemon(unittest.IsolatedAsyncioTestCase):
-    def przygotuj(self, kolejka: KolejkaAtrapa, obsluga) -> None:
-        pula = PulaAtrapa()
-        worker = Worker(pula, {"x": obsluga}, "w-test")
-        worker.kolejka = kolejka
-        oryginal = daemon.zbuduj_demona
-        daemon.zbuduj_demona = lambda *_a, **_k: (worker, SimpleNamespace(settings=IntegrationsConfig()))
-        self.addCleanup(setattr, daemon, "zbuduj_demona", oryginal)
-        self.pula = pula
+class TestDaemon(unittest.IsolatedAsyncioTestCase):
+    def prepare(self, queue: QueueStub, handler) -> None:
+        pool = PoolStub()
+        worker = Worker(pool, {"x": handler}, "w-test")
+        worker.queue = queue
+        original = daemon.build_daemon
+        daemon.build_daemon = lambda *_a, **_k: (worker, SimpleNamespace(settings=IntegrationsConfig()))
+        self.addCleanup(setattr, daemon, "build_daemon", original)
+        self.pool = pool
 
-    async def test_awaria_bazy_w_workerze_konczy_demona_bledem(self) -> None:
-        async def obsluga(_):
+    async def test_db_failure_in_worker_ends_daemon_with_error(self) -> None:
+        async def handler(_):
             pass
 
-        self.przygotuj(KolejkaAtrapa(blad_claim=asyncpg.PostgresConnectionError("utrata połączenia")), obsluga)
-        zatrzymaj = asyncio.Event()  # sygnał nie nadchodzi: demon musi wyjść sam, z błędem
-        with self.assertRaises(daemon.AwariaDemona) as kontekst:
-            await asyncio.wait_for(daemon.uruchom(self.pula, None, zatrzymaj, poll_s=0.05), 5)
-        self.assertIn("worker", str(kontekst.exception))
-        self.assertIn("PostgresConnectionError", str(kontekst.exception))
-        self.assertNotIn("utrata połączenia", str(kontekst.exception), "w komunikacie tylko klasa błędu")
+        self.prepare(QueueStub(error_claim=asyncpg.PostgresConnectionError("utrata połączenia")), handler)
+        stop = asyncio.Event()  # sygnał nie nadchodzi: demon musi wyjść sam, z błędem
+        with self.assertRaises(daemon.DaemonFailure) as context:
+            await asyncio.wait_for(daemon.run(self.pool, None, stop, poll_s=0.05), 5)
+        self.assertIn("worker", str(context.exception))
+        self.assertIn("PostgresConnectionError", str(context.exception))
+        self.assertNotIn("utrata połączenia", str(context.exception), "w komunikacie tylko klasa błędu")
 
-    async def test_zatrzymanie_w_trakcie_zadania_konczy_je_i_zwalnia_demona(self) -> None:
-        kolejka = KolejkaAtrapa([zadanie(7)])
-        rozpoczeto, mozna_konczyc = asyncio.Event(), asyncio.Event()
+    async def test_stop_during_task_finishes_it_and_releases_daemon(self) -> None:
+        queue = QueueStub([task(7)])
+        started, can_finish = asyncio.Event(), asyncio.Event()
 
-        async def obsluga(_):
-            rozpoczeto.set()
-            await mozna_konczyc.wait()
+        async def handler(_):
+            started.set()
+            await can_finish.wait()
 
-        self.przygotuj(kolejka, obsluga)
-        zatrzymaj = asyncio.Event()
-        demon_zadanie = asyncio.create_task(daemon.uruchom(self.pula, None, zatrzymaj, poll_s=0.05, czas_zatrzymania_s=5))
-        await asyncio.wait_for(rozpoczeto.wait(), 5)
-        zatrzymaj.set()
+        self.prepare(queue, handler)
+        stop = asyncio.Event()
+        daemon_task = asyncio.create_task(daemon.run(self.pool, None, stop, poll_s=0.05, stop_time_s=5))
+        await asyncio.wait_for(started.wait(), 5)
+        stop.set()
         await asyncio.sleep(0.1)
-        self.assertFalse(demon_zadanie.done(), "demon czeka na bieżące zadanie")
-        mozna_konczyc.set()
-        await asyncio.wait_for(demon_zadanie, 5)
-        self.assertEqual(kolejka.complete_wywolania, [(7, "w-test", 1)])
-        self.assertEqual(kolejka.fail_wywolania, [])
+        self.assertFalse(daemon_task.done(), "demon czeka na bieżące zadanie")
+        can_finish.set()
+        await asyncio.wait_for(daemon_task, 5)
+        self.assertEqual(queue.complete_calls, [(7, "w-test", 1)])
+        self.assertEqual(queue.fail_calls, [])
 
-    async def test_zadanie_po_uplywie_czasu_zatrzymania_jest_zwalniane_przez_fail(self) -> None:
-        kolejka = KolejkaAtrapa([zadanie(9)])
-        rozpoczeto = asyncio.Event()
+    async def test_task_after_stop_time_is_released_by_fail(self) -> None:
+        queue = QueueStub([task(9)])
+        started = asyncio.Event()
 
-        async def obsluga(_):
-            rozpoczeto.set()
+        async def handler(_):
+            started.set()
             await asyncio.Event().wait()  # nigdy się nie kończy
 
-        self.przygotuj(kolejka, obsluga)
-        zatrzymaj = asyncio.Event()
-        demon_zadanie = asyncio.create_task(daemon.uruchom(self.pula, None, zatrzymaj, poll_s=0.05, czas_zatrzymania_s=0.2))
-        await asyncio.wait_for(rozpoczeto.wait(), 5)
-        zatrzymaj.set()
-        await asyncio.wait_for(demon_zadanie, 5)
-        self.assertEqual(kolejka.fail_wywolania, [(9, "przerwane", True, "w-test", 1)], "zadanie nie może wisieć w running")
-        self.assertEqual(kolejka.complete_wywolania, [])
+        self.prepare(queue, handler)
+        stop = asyncio.Event()
+        daemon_task = asyncio.create_task(daemon.run(self.pool, None, stop, poll_s=0.05, stop_time_s=0.2))
+        await asyncio.wait_for(started.wait(), 5)
+        stop.set()
+        await asyncio.wait_for(daemon_task, 5)
+        self.assertEqual(queue.fail_calls, [(9, "interrupted", True, "w-test", 1)], "zadanie nie może wisieć w running")
+        self.assertEqual(queue.complete_calls, [])
 
-    async def test_zatrzymanie_bez_zadan_konczy_sie_bez_bledu(self) -> None:
-        async def obsluga(_):
+    async def test_stop_without_tasks_ends_without_error(self) -> None:
+        async def handler(_):
             pass
 
-        self.przygotuj(KolejkaAtrapa(), obsluga)
-        zatrzymaj = asyncio.Event()
-        demon_zadanie = asyncio.create_task(daemon.uruchom(self.pula, None, zatrzymaj, poll_s=30))
+        self.prepare(QueueStub(), handler)
+        stop = asyncio.Event()
+        daemon_task = asyncio.create_task(daemon.run(self.pool, None, stop, poll_s=30))
         await asyncio.sleep(0.1)
-        zatrzymaj.set()
-        await asyncio.wait_for(demon_zadanie, 5)  # poll_s=30 s: wyjście dzięki wybudzeniu przez zatrzymaj()
+        stop.set()
+        await asyncio.wait_for(daemon_task, 5)  # poll_s=30 s: wyjście dzięki wybudzeniu przez zatrzymaj()
 
 
 if __name__ == "__main__":

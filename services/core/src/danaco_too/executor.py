@@ -9,7 +9,7 @@ Zadania kolejki (worker):
 Polecenie jest listą argumentów (bez interpretacji powłoki po stronie rdzenia); kod wyjścia ≠ 0 = błąd zadania (ponowienie).
 Odwołany albo brakujący dostęp = błąd zadania bez ponowień po stronie sejfu (ApiError). Wyjście procesu nie trafia do dziennika.
 
-Zabezpieczenia: nazwa serwera musi pasować do `WZORZEC_SERWERA` i mieć aktywny wpis `server_sudo` w sejfie (także bez sudo);
+Zabezpieczenia: nazwa serwera musi pasować do `SERVER_PATTERN` i mieć aktywny wpis `server_sudo` w sejfie (także bez sudo);
 cel SSH jest poprzedzony `--`, a `ProxyCommand` i `LocalCommand` są wyłączone; zleceniodawca będący odwołanym urządzeniem
 nie wykonuje niczego. Każde wykonanie zostawia w audycie wpisy `exec.run` (start i koniec) ze skrótem SHA-256 polecenia,
 bez jego treści.
@@ -29,180 +29,180 @@ import asyncpg
 
 from .config import Config
 from .errors import ApiError
-from .policy import poziom_dzialania
-from .privilege_broker import PrivilegeBroker, WynikProcesu
+from .policy import action_level
+from .privilege_broker import PrivilegeBroker, ProcessResult
 
-dziennik = logging.getLogger("danaco_too.executor")
-ACTOR_WYKONAWCY = "system:executor"
-LIMIT_ARGUMENTOW = 50
-LIMIT_ARGUMENTU = 2000
-OPCJE_SSH = ["-o", "ConnectTimeout=10", "-o", "StrictHostKeyChecking=accept-new", "-o", "LogLevel=ERROR",
+log = logging.getLogger("danaco_too.executor")
+EXECUTOR_ACTOR = "system:executor"
+ARGS_LIMIT = 50
+ARGUMENT_LIMIT = 2000
+SSH_OPTIONS = ["-o", "ConnectTimeout=10", "-o", "StrictHostKeyChecking=accept-new", "-o", "LogLevel=ERROR",
              "-o", "ProxyCommand=none", "-o", "PermitLocalCommand=no"]  # fmt: skip
-WZORZEC_SERWERA = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
+SERVER_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 
 
-def argv_ssh_komputera(program: str, zakres: dict[str, Any], polecenie: list[str]) -> tuple[list[str], dict[str, str]]:
+def computer_ssh_argv(program: str, scope: dict[str, Any], command: list[str]) -> tuple[list[str], dict[str, str]]:
     """Argumenty `ssh` do komputera wg zakresu dostępu; klucz/hasło tylko jako znaczniki plików brokera."""
-    cel = f"{zakres['user']}@{zakres['host']}"
-    if zakres.get("auth") == "key":
-        argv = [program, "-i", "{klucz_plik}", "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", *OPCJE_SSH]
+    target = f"{scope['user']}@{scope['host']}"
+    if scope.get("auth") == "key":
+        argv = [program, "-i", "{key_file}", "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", *SSH_OPTIONS]
         env: dict[str, str] = {}
     else:
         argv = [program, "-o", "PreferredAuthentications=password", "-o", "PubkeyAuthentication=no",
-                "-o", "NumberOfPasswordPrompts=1", *OPCJE_SSH]  # fmt: skip
+                "-o", "NumberOfPasswordPrompts=1", *SSH_OPTIONS]  # fmt: skip
         env = {"SSH_ASKPASS": "{askpass}", "SSH_ASKPASS_REQUIRE": "force"}
-    argv += ["-p", str(zakres.get("port", 22)), "--", cel, *([shlex.join(polecenie)] if polecenie else [])]
+    argv += ["-p", str(scope.get("port", 22)), "--", target, *([shlex.join(command)] if command else [])]
     return argv, env
 
 
-def argv_ssh_serwera(program: str, cel_ssh: str, polecenie: list[str]) -> list[str]:
-    return [program, "-o", "BatchMode=yes", *OPCJE_SSH, "--", cel_ssh, shlex.join(polecenie)]
+def server_ssh_argv(program: str, ssh_target: str, command: list[str]) -> list[str]:
+    return [program, "-o", "BatchMode=yes", *SSH_OPTIONS, "--", ssh_target, shlex.join(command)]
 
 
-def waliduj_serwer(serwer: Any) -> str:
+def validate_server(server: Any) -> str:
     """Nazwa serwera z zadania: tylko znaki nazwy hosta, bez początkowego `-` (opcje ssh) i bez znaków specjalnych."""
-    if not isinstance(serwer, str) or not WZORZEC_SERWERA.match(serwer):
+    if not isinstance(server, str) or not SERVER_PATTERN.match(server):
         raise ApiError("E_BAD_REQUEST", "Pole server ma nieprawidłową nazwę serwera.")
-    return serwer
+    return server
 
 
-def _lista_polecenia(wartosc: Any) -> list[str]:
+def _command_list(value: Any) -> list[str]:
     if (
-        not isinstance(wartosc, list) or not 1 <= len(wartosc) <= LIMIT_ARGUMENTOW
-        or not all(isinstance(a, str) and 0 < len(a) <= LIMIT_ARGUMENTU and "\x00" not in a for a in wartosc)
+        not isinstance(value, list) or not 1 <= len(value) <= ARGS_LIMIT
+        or not all(isinstance(a, str) and 0 < len(a) <= ARGUMENT_LIMIT and "\x00" not in a for a in value)
     ):
         raise ApiError("E_BAD_REQUEST", "Pole command musi być niepustą listą tekstów (do 50 argumentów).")
-    return list(wartosc)
+    return list(value)
 
 
-class Wykonawca:
-    def __init__(self, broker: PrivilegeBroker, konfiguracja: Config) -> None:
+class Executor:
+    def __init__(self, broker: PrivilegeBroker, configuration: Config) -> None:
         self.broker = broker
-        self.konfiguracja = konfiguracja
+        self.configuration = configuration
 
-    async def na_serwerze(self, serwer: str, polecenie: list[str], *, sudo: bool = False, timeout_s: float = 120.0,
-                          actor: str = ACTOR_WYKONAWCY) -> WynikProcesu:  # fmt: skip
+    async def on_server(self, server: str, command: list[str], *, sudo: bool = False, timeout_s: float = 120.0,
+                          actor: str = EXECUTOR_ACTOR) -> ProcessResult:  # fmt: skip
         """Polecenie na serwerze przez SSH; z `sudo` — `sudo -S -p ''` z hasłem z sejfu na stdin (hasło nie trafia do argv)."""
-        serwer = waliduj_serwer(serwer)
-        polecenie = _lista_polecenia(polecenie)
-        program = self.konfiguracja.ssh_program
+        server = validate_server(server)
+        command = _command_list(command)
+        program = self.configuration.ssh_program
         if not sudo:
             # także bez sudo cel musi być serwerem znanym sejfowi (aktywny wpis server_sudo); cel SSH bierzemy z jego zakresu
-            zakres = await self.broker.zakres_dostepu("server_sudo", serwer)
-            kod, wyjscie, bledy, czas = await self.broker.uruchamiacz(
-                argv_ssh_serwera(program, zakres.get("sshTarget") or serwer, polecenie), None, _srodowisko_bazowe(), timeout_s
+            scope = await self.broker.access_scope("server_sudo", server)
+            code, output, errors, time = await self.broker.launcher(
+                server_ssh_argv(program, scope.get("sshTarget") or server, command), None, _base_environment(), timeout_s
             )
-            return WynikProcesu(kod, wyjscie.decode("utf-8", "replace")[:4000], bledy.decode("utf-8", "replace")[:4000], czas)
+            return ProcessResult(code, output.decode("utf-8", "replace")[:4000], errors.decode("utf-8", "replace")[:4000], time)
 
-        def argumenty(zakres: dict[str, Any]) -> tuple[list[str], dict[str, str]]:
-            return argv_ssh_serwera(program, zakres.get("sshTarget") or serwer, ["sudo", "-S", "-p", "", *polecenie]), {}
+        def args(scope: dict[str, Any]) -> tuple[list[str], dict[str, str]]:
+            return server_ssh_argv(program, scope.get("sshTarget") or server, ["sudo", "-S", "-p", "", *command]), {}
 
-        return await self.broker.wykonaj("server_sudo", serwer, argumenty, cel="exec.server", actor=actor,
-                                         stdin_pole="password", timeout_s=timeout_s)  # fmt: skip
+        return await self.broker.execute("server_sudo", server, args, target="exec.server", actor=actor,
+                                         stdin_field="password", timeout_s=timeout_s)  # fmt: skip
 
-    async def na_komputerze(self, komputer: str, polecenie: list[str], *, timeout_s: float = 120.0,
-                            actor: str = ACTOR_WYKONAWCY) -> WynikProcesu:  # fmt: skip
-        polecenie = _lista_polecenia(polecenie)
-        program = self.konfiguracja.ssh_program
+    async def on_computer(self, computer: str, command: list[str], *, timeout_s: float = 120.0,
+                            actor: str = EXECUTOR_ACTOR) -> ProcessResult:  # fmt: skip
+        command = _command_list(command)
+        program = self.configuration.ssh_program
 
-        def argumenty(zakres: dict[str, Any]) -> tuple[list[str], dict[str, str]]:
-            return argv_ssh_komputera(program, zakres, polecenie)
+        def args(scope: dict[str, Any]) -> tuple[list[str], dict[str, str]]:
+            return computer_ssh_argv(program, scope, command)
 
-        return await self.broker.wykonaj("computer_tunnel", komputer, argumenty, cel="exec.computer", actor=actor,
+        return await self.broker.execute("computer_tunnel", computer, args, target="exec.computer", actor=actor,
                                          timeout_s=timeout_s)  # fmt: skip
 
-    async def odblokuj_sesje(self, sesja: str, argv: list[str], *, timeout_s: float = 60.0, actor: str = ACTOR_WYKONAWCY) -> WynikProcesu:
+    async def unlock_session(self, session: str, argv: list[str], *, timeout_s: float = 60.0, actor: str = EXECUTOR_ACTOR) -> ProcessResult:
         """Podaje hasło `session_password` na stdin wskazanego procesu odblokowującego sesję Code CLI."""
-        return await self.broker.wykonaj("session_password", sesja, argv, cel="session.unlock", actor=actor,
-                                         stdin_pole="password", timeout_s=timeout_s)  # fmt: skip
+        return await self.broker.execute("session_password", session, argv, target="session.unlock", actor=actor,
+                                         stdin_field="password", timeout_s=timeout_s)  # fmt: skip
 
 
-def _srodowisko_bazowe() -> dict[str, str]:
+def _base_environment() -> dict[str, str]:
     import os
 
     return {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LANG": "C.UTF-8"}
 
 
-def skrot_polecenia(polecenie: list[str]) -> str:
+def command_hash(command: list[str]) -> str:
     """SHA-256 (hex) polecenia w postaci, w jakiej trafia do powłoki zdalnej; do audytu zamiast treści."""
-    return hashlib.sha256(shlex.join(polecenie).encode("utf-8")).hexdigest()
+    return hashlib.sha256(shlex.join(command).encode("utf-8")).hexdigest()
 
 
-async def _sprawdz_zleceniodawce(wykonawca: Wykonawca, zleceniodawca: str) -> None:
+async def _check_requester(executor: Executor, requester: str) -> None:
     """Zadanie założone przez urządzenie (`device:<id>`) nie wykona się, jeśli urządzenie zostało odwołane."""
-    if not zleceniodawca.startswith("device:"):
+    if not requester.startswith("device:"):
         return
     try:
-        identyfikator = uuid.UUID(zleceniodawca.removeprefix("device:"))
-    except ValueError as blad:
-        raise ApiError("E_UNAUTHORIZED") from blad
-    odwolane = await wykonawca.broker.audyt.pula.fetchrow("SELECT revoked_at FROM devices WHERE id = $1", identyfikator)
-    if odwolane is None:
+        identifier = uuid.UUID(requester.removeprefix("device:"))
+    except ValueError as error:
+        raise ApiError("E_UNAUTHORIZED") from error
+    revoked = await executor.broker.audit.pool.fetchrow("SELECT revoked_at FROM devices WHERE id = $1", identifier)
+    if revoked is None:
         raise ApiError("E_UNAUTHORIZED")
-    if odwolane["revoked_at"] is not None:
+    if revoked["revoked_at"] is not None:
         raise ApiError("E_DEVICE_REVOKED")
 
 
-async def _wykonaj_z_audytem(
-    wykonawca: Wykonawca, zadanie: asyncpg.Record, cel: dict[str, Any], surowe_polecenie: Any,
-    uruchom: Callable[[list[str]], Awaitable[WynikProcesu]], waliduj_cel: Callable[[], object] | None = None,
+async def _execute_with_audit(
+    executor: Executor, task: asyncpg.Record, target: dict[str, Any], raw_command: Any,
+    run: Callable[[list[str]], Awaitable[ProcessResult]], validate_target: Callable[[], object] | None = None,
 ) -> None:  # fmt: skip
     """Wspólna ścieżka exec.*: kontrola zleceniodawcy, audyt `exec.run` (start i koniec), uruchomienie, kod wyjścia."""
-    audyt = wykonawca.broker.audyt
-    zleceniodawca = str(zadanie["created_by"] or "system")
-    poziom = poziom_dzialania("exec.run")
-    parametry: dict[str, Any] = {"job": zadanie["id"], **cel}
+    audit = executor.broker.audit
+    requester = str(task["created_by"] or "system")
+    level = action_level("exec.run")
+    params: dict[str, Any] = {"job": task["id"], **target}
 
-    async def zapisz(wynik_audytu: str, **dodatkowe: Any) -> None:
-        await audyt.record(zleceniodawca, "exec.run", poziom, wynik_audytu, plane="system", params={**parametry, **dodatkowe})
+    async def save(audit_result: str, **additional: Any) -> None:
+        await audit.record(requester, "exec.run", level, audit_result, plane="system", params={**params, **additional})
 
     try:
-        if waliduj_cel is not None:
-            waliduj_cel()
-        polecenie = _lista_polecenia(surowe_polecenie)
-        await _sprawdz_zleceniodawce(wykonawca, zleceniodawca)
-    except ApiError as blad:
-        await zapisz(f"denied:{blad.code}")
+        if validate_target is not None:
+            validate_target()
+        command = _command_list(raw_command)
+        await _check_requester(executor, requester)
+    except ApiError as error:
+        await save(f"denied:{error.code}")
         raise
-    parametry["command_sha256"] = skrot_polecenia(polecenie)
-    await zapisz("start")
+    params["command_sha256"] = command_hash(command)
+    await save("start")
     try:
-        wynik = await uruchom(polecenie)
-    except ApiError as blad:
-        await zapisz(f"error:{blad.code}")
+        result = await run(command)
+    except ApiError as error:
+        await save(f"error:{error.code}")
         raise
     except Exception:
-        await zapisz("error:exception")
+        await save("error:exception")
         raise
-    await zapisz("ok" if wynik.kod == 0 else "error:exit", exit=wynik.kod)
-    dziennik.info("zadanie exec.run", extra={"job": zadanie["id"], "exit": wynik.kod})
-    if wynik.kod != 0:
-        raise RuntimeError(f"exit {wynik.kod}")
+    await save("ok" if result.code == 0 else "error:exit", exit=result.code)
+    log.info("zadanie exec.run", extra={"job": task["id"], "exit": result.code})
+    if result.code != 0:
+        raise RuntimeError(f"exit {result.code}")
 
 
-def obslugi_wykonawcze(wykonawca: Wykonawca) -> dict[str, Any]:
-    async def exec_server(zadanie: asyncpg.Record) -> None:
-        dane = zadanie["payload"] or {}
-        serwer = dane.get("server")
-        if not isinstance(serwer, str) or not serwer:
+def executor_handlers(executor: Executor) -> dict[str, Any]:
+    async def exec_server(task: asyncpg.Record) -> None:
+        data = task["payload"] or {}
+        server = data.get("server")
+        if not isinstance(server, str) or not server:
             raise ApiError("E_BAD_REQUEST", "Pole server jest wymagane.")
-        sudo = bool(dane.get("sudo", False))
+        sudo = bool(data.get("sudo", False))
 
-        async def uruchom(polecenie: list[str]) -> WynikProcesu:
-            return await wykonawca.na_serwerze(serwer, polecenie, sudo=sudo)
+        async def run(command: list[str]) -> ProcessResult:
+            return await executor.on_server(server, command, sudo=sudo)
 
-        await _wykonaj_z_audytem(wykonawca, zadanie, {"server": serwer[:100], "sudo": sudo}, dane.get("command"), uruchom,
-                                 lambda: waliduj_serwer(serwer))  # fmt: skip
+        await _execute_with_audit(executor, task, {"server": server[:100], "sudo": sudo}, data.get("command"), run,
+                                 lambda: validate_server(server))  # fmt: skip
 
-    async def exec_computer(zadanie: asyncpg.Record) -> None:
-        dane = zadanie["payload"] or {}
-        komputer = dane.get("computer")
-        if not isinstance(komputer, str) or not komputer:
+    async def exec_computer(task: asyncpg.Record) -> None:
+        data = task["payload"] or {}
+        computer = data.get("computer")
+        if not isinstance(computer, str) or not computer:
             raise ApiError("E_BAD_REQUEST", "Pole computer jest wymagane.")
 
-        async def uruchom(polecenie: list[str]) -> WynikProcesu:
-            return await wykonawca.na_komputerze(komputer, polecenie)
+        async def run(command: list[str]) -> ProcessResult:
+            return await executor.on_computer(computer, command)
 
-        await _wykonaj_z_audytem(wykonawca, zadanie, {"computer": komputer[:100]}, dane.get("command"), uruchom)
+        await _execute_with_audit(executor, task, {"computer": computer[:100]}, data.get("command"), run)
 
     return {"exec.server": exec_server, "exec.computer": exec_computer}

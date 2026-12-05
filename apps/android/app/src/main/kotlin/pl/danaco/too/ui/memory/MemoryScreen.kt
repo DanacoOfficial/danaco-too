@@ -47,22 +47,22 @@ fun MemoryRoute(state: MemoryUiState, onSelectTab: (MemoryKind) -> Unit, onRetry
 
 @Composable
 fun MemoryScreen(state: MemoryUiState, onSelectTab: (MemoryKind) -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().testTag("ekran_pamieci")) {
+    Column(modifier.fillMaxSize().testTag("screen_memory")) {
         Text(
             stringResource(R.string.memory_title),
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier
-                .padding(horizontal = TooSpacing.od4, vertical = TooSpacing.od4)
+                .padding(horizontal = TooSpacing.space4, vertical = TooSpacing.space4)
                 .semantics { heading() },
         )
         when (state) {
-            MemoryUiState.Loading -> LoadingState(stringResource(R.string.memory_loading), Modifier.testTag("stan_ladowanie"))
+            MemoryUiState.Loading -> LoadingState(stringResource(R.string.memory_loading), Modifier.testTag("state_loading"))
             is MemoryUiState.Error -> ErrorState(
                 stringResource(R.string.memory_error_title),
                 state.message,
                 stringResource(R.string.chat_retry_load),
                 onRetry,
-                Modifier.testTag("stan_blad"),
+                Modifier.testTag("state_error"),
             )
             is MemoryUiState.Ready -> {
                 PrimaryTabRow(selectedTabIndex = MemoryKind.entries.indexOf(state.tab)) {
@@ -70,18 +70,18 @@ fun MemoryScreen(state: MemoryUiState, onSelectTab: (MemoryKind) -> Unit, onRetr
                         Tab(
                             selected = kind == state.tab,
                             onClick = { onSelectTab(kind) },
-                            modifier = Modifier.defaultMinSize(minHeight = TooSize.dotykMin).testTag("zakladka_${kind.name.lowercase()}"),
+                            modifier = Modifier.defaultMinSize(minHeight = TooSize.touchMin).testTag("tab_${kind.name.lowercase()}"),
                             text = { Text(stringResource(tabLabel(kind))) },
                         )
                     }
                 }
                 if (state.visible.isEmpty()) {
-                    EmptyState(stringResource(R.string.memory_empty), null, Modifier.testTag("stan_pusto"))
+                    EmptyState(stringResource(R.string.memory_empty), null, Modifier.testTag("state_empty"))
                 } else {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize().testTag("lista_pamieci"),
-                        contentPadding = PaddingValues(TooSpacing.od4),
-                        verticalArrangement = Arrangement.spacedBy(TooSpacing.od2),
+                        modifier = Modifier.fillMaxSize().testTag("list_memory"),
+                        contentPadding = PaddingValues(TooSpacing.space4),
+                        verticalArrangement = Arrangement.spacedBy(TooSpacing.space2),
                     ) {
                         items(state.visible, key = { it.id }) { MemoryItem(it) }
                     }
@@ -108,26 +108,26 @@ private fun MemoryItem(entry: MemoryEntry) {
     val colors = TooThemeAccess.colors
     Surface(
         shape = RoundedCornerShape(TooRadius.md),
-        color = colors.powierzchnia,
-        border = BorderStroke(1.dp, colors.linia),
-        modifier = Modifier.fillMaxWidth().testTag("wpis_pamieci"),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.line),
+        modifier = Modifier.fillMaxWidth().testTag("entry_memory"),
     ) {
-        Column(Modifier.padding(TooSpacing.od4)) {
-            Text(entry.title, style = MaterialTheme.typography.titleMedium, color = colors.tekst)
-            Text(entry.detail, style = MaterialTheme.typography.bodyMedium, color = colors.tekst2)
+        Column(Modifier.padding(TooSpacing.space4)) {
+            Text(entry.title, style = MaterialTheme.typography.titleMedium, color = colors.text)
+            Text(entry.detail, style = MaterialTheme.typography.bodyMedium, color = colors.text2)
             // Rodzaj podany tekstem, nie samym kolorem.
-            Text(stringResource(kindLabel(entry.kind)), style = MaterialTheme.typography.labelMedium, color = colors.tekst3)
+            Text(stringResource(kindLabel(entry.kind)), style = MaterialTheme.typography.labelMedium, color = colors.text3)
         }
     }
 }
 
-@Preview(name = "Pamięć — jasny", showBackground = true)
+@Preview(name = "Pamięć — light", showBackground = true)
 @Composable
 private fun PreviewMemory() = TooTheme(darkTheme = false) {
     MemoryScreen(MemoryUiState.Ready(SampleData.memory, MemoryKind.SHORT), {}, {})
 }
 
-@Preview(name = "Pamięć — ciemny", showBackground = true, backgroundColor = 0xFF0E1524)
+@Preview(name = "Pamięć — dark", showBackground = true, backgroundColor = 0xFF0E1524)
 @Composable
 private fun PreviewMemoryDark() = TooTheme(darkTheme = true) {
     MemoryScreen(MemoryUiState.Ready(SampleData.memory, MemoryKind.LONG), {}, {})

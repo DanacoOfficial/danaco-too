@@ -19,18 +19,18 @@ from .errors import ApiError
 from .hub import EventHub
 from .models import Device
 
-ODSWIEZANIE_LAST_SEEN_S = 60
-KANAL_ODWOLAN = "too_revoke"  # pg_notify przy odwołaniu urządzenia: nasłuch w revocations.py zamyka strumienie we wszystkich procesach
+REFRESHING_LAST_SEEN_S = 60
+CHANNEL_REVOCATIONS = "too_revoke"  # pg_notify przy odwołaniu urządzenia: nasłuch w revocations.py zamyka strumienie we wszystkich procesach
 
 
-def _urzadzenie(w: asyncpg.Record) -> Device:
+def _device(w: asyncpg.Record) -> Device:
     return Device(
         id=str(w["id"]), type=w["type"], name=w["name"], level=w["level"], role=w["role"],
         public_key=w["public_key"], revoked_at=w["revoked_at"],
     )  # fmt: skip
 
 
-def opis_urzadzenia(w: asyncpg.Record) -> dict[str, Any]:
+def device_description(w: asyncpg.Record) -> dict[str, Any]:
     """Wpis rejestru dla klienta (DeviceInfo) — bez klucza publicznego."""
     return {
         "deviceId": str(w["id"]), "name": w["name"], "deviceType": w["type"], "level": w["level"],
@@ -39,204 +39,204 @@ def opis_urzadzenia(w: asyncpg.Record) -> dict[str, Any]:
 
 
 class DeviceService:
-    def __init__(self, pula: asyncpg.Pool, konfiguracja: Config, hub: EventHub) -> None:
-        self.pula = pula
-        self.konfiguracja = konfiguracja
+    def __init__(self, pool: asyncpg.Pool, configuration: Config, hub: EventHub) -> None:
+        self.pool = pool
+        self.configuration = configuration
         self.hub = hub
-        self.limiter_kodow = auth.RateLimiter(konfiguracja.pairing_failures_per_10min, 600)
+        self.code_limiter = auth.RateLimiter(configuration.pairing_failures_per_10min, 600)
         # ograniczanie wpisów audytu błędów anonimowych (api.py): najwyżej jeden na sekundę + licznik pominiętych
-        self.ostatni_blad_rejestracji = 0.0
-        self.pominiete_bledy_rejestracji = 0
-        self.pominiete_bledy_uwierzytelnienia = 0
+        self.last_registration_error = 0.0
+        self.skipped_registration_errors = 0
+        self.skipped_authentication_errors = 0
 
     # --- kody rejestracji -------------------------------------------------------------------------------------
 
     async def create_pairing_code(self, created_by: str) -> tuple[str, datetime]:
         """Tworzy kod jednorazowy (10 znaków, 10 minut); w bazie tylko skrót."""
-        kod = auth.nowy_kod_rejestracji()
-        wygasa = datetime.now(UTC) + timedelta(seconds=self.konfiguracja.pairing_ttl_s)
-        await self.pula.execute(
+        code = auth.new_registration_code()
+        expires = datetime.now(UTC) + timedelta(seconds=self.configuration.pairing_ttl_s)
+        await self.pool.execute(
             "INSERT INTO pairing_codes (code_hash, expires_at, created_by) VALUES ($1, $2, $3)",
-            auth.skrot_kodu(kod), wygasa, created_by,
+            auth.code_hash(code), expires, created_by,
         )  # fmt: skip
-        return kod, wygasa
+        return code, expires
 
     async def register(
-        self, kod: str, nazwa: str, typ: str, klucz_publiczny: str, atestacja: list[str] | None
+        self, code: str, name: str, kind: str, public_key: str, attestation: list[str] | None
     ) -> asyncpg.Record:
         """Rejestruje urządzenie kodem jednorazowym (atomowo: zużycie kodu + wpis w rejestrze)."""
-        if self.limiter_kodow.zablokowany():
+        if self.code_limiter.locked():
             raise ApiError("E_RATE_LIMITED")
-        auth.dekoduj_klucz_publiczny(klucz_publiczny)  # E_BAD_REQUEST przy złym kluczu
-        poziom = "browser" if typ == "browser" else "full"
-        skrot = auth.skrot_kodu(kod)
-        async with self.pula.acquire() as polaczenie, polaczenie.transaction():
-            wiersz = await polaczenie.fetchrow(
-                "SELECT used_at, expires_at FROM pairing_codes WHERE code_hash = $1 FOR UPDATE", skrot
+        auth.decode_public_key(public_key)  # E_BAD_REQUEST przy złym kluczu
+        level = "browser" if kind == "browser" else "full"
+        hash_value = auth.code_hash(code)
+        async with self.pool.acquire() as connection, connection.transaction():
+            line = await connection.fetchrow(
+                "SELECT used_at, expires_at FROM pairing_codes WHERE code_hash = $1 FOR UPDATE", hash_value
             )
-            if wiersz is None or wiersz["used_at"] is not None:
-                self.limiter_kodow.zapisz()
+            if line is None or line["used_at"] is not None:
+                self.code_limiter.record()
                 raise ApiError("E_PAIRING_CODE_INVALID")
-            if wiersz["expires_at"] <= datetime.now(UTC):
-                self.limiter_kodow.zapisz()
+            if line["expires_at"] <= datetime.now(UTC):
+                self.code_limiter.record()
                 raise ApiError("E_PAIRING_CODE_EXPIRED")
             try:
-                urzadzenie = await polaczenie.fetchrow(
+                device = await connection.fetchrow(
                     "INSERT INTO devices (type, name, public_key, level) VALUES ($1, $2, $3, $4) RETURNING *",
-                    typ, nazwa.strip()[:80], klucz_publiczny, poziom,
+                    kind, name.strip()[:80], public_key, level,
                 )  # fmt: skip
-            except asyncpg.UniqueViolationError as blad:
-                raise ApiError("E_CONFLICT", "Ten klucz publiczny jest już zarejestrowany.") from blad
-            await polaczenie.execute(
+            except asyncpg.UniqueViolationError as error:
+                raise ApiError("E_CONFLICT", "Ten klucz publiczny jest już zarejestrowany.") from error
+            await connection.execute(
                 "UPDATE pairing_codes SET used_at = now(), device_id = $2 WHERE code_hash = $1",
-                skrot, urzadzenie["id"],
+                hash_value, device["id"],
             )  # fmt: skip
-        return urzadzenie
+        return device
 
     # --- odczyt i weryfikacja ----------------------------------------------------------------------------------
 
     async def get(self, device_id: str) -> asyncpg.Record | None:
         try:
-            identyfikator = uuid.UUID(device_id)
+            identifier = uuid.UUID(device_id)
         except ValueError:
             return None
-        return await self.pula.fetchrow("SELECT * FROM devices WHERE id = $1", identyfikator)
+        return await self.pool.fetchrow("SELECT * FROM devices WHERE id = $1", identifier)
 
     async def list(self, include_revoked: bool = True) -> list[asyncpg.Record]:
-        return await self.pula.fetch(
+        return await self.pool.fetch(
             "SELECT * FROM devices WHERE ($1 OR revoked_at IS NULL) ORDER BY created_at", include_revoked
         )
 
     async def authenticate(self, request: Request) -> Device:
         """Weryfikuje podpisane żądanie: okno czasu, urządzenie, podpis, jednorazowy nonce."""
-        naglowki = request.headers
+        headers = request.headers
         try:
-            device_id = naglowki["x-too-device"]
-            czas = int(naglowki["x-too-timestamp"])
-            nonce = naglowki["x-too-nonce"]
-            podpis = naglowki["x-too-signature"]
-        except (KeyError, ValueError) as blad:
-            raise ApiError("E_UNAUTHORIZED", "Brak nagłówków podpisu urządzenia (X-Too-*).") from blad
-        if not auth.WZORZEC_NONCE.match(nonce):
+            device_id = headers["x-too-device"]
+            time = int(headers["x-too-timestamp"])
+            nonce = headers["x-too-nonce"]
+            signature = headers["x-too-signature"]
+        except (KeyError, ValueError) as error:
+            raise ApiError("E_UNAUTHORIZED", "Brak nagłówków podpisu urządzenia (X-Too-*).") from error
+        if not auth.NONCE_PATTERN.match(nonce):
             raise ApiError("E_UNAUTHORIZED", "Nieprawidłowy nonce żądania.")
-        if abs(auth.czas_unix() - czas) > self.konfiguracja.signature_window_s:
+        if abs(auth.unix_time() - time) > self.configuration.signature_window_s:
             raise ApiError("E_UNAUTHORIZED", "Znacznik czasu żądania poza dozwolonym oknem.")
-        wiersz = await self.get(device_id)
-        if wiersz is None:
+        line = await self.get(device_id)
+        if line is None:
             raise ApiError("E_UNAUTHORIZED")
-        if wiersz["revoked_at"] is not None:
+        if line["revoked_at"] is not None:
             raise ApiError("E_DEVICE_REVOKED")
-        cialo = await request.body()
-        cel = _cel_zadania(request)
-        if not auth.sprawdz_podpis(
-            wiersz["public_key"], auth.tekst_zadania(request.method, cel, cialo, czas, nonce, device_id), podpis
+        body = await request.body()
+        target = _task_target(request)
+        if not auth.verify_signature(
+            line["public_key"], auth.request_text(request.method, target, body, time, nonce, device_id), signature
         ):
             raise ApiError("E_UNAUTHORIZED", "Podpis żądania jest nieprawidłowy.")
-        await self.zuzyj_nonce(wiersz["id"], nonce)
-        await self._dotknij(wiersz)
-        return _urzadzenie(wiersz)
+        await self.consume_nonce(line["id"], nonce)
+        await self._touch(line)
+        return _device(line)
 
-    async def authenticate_registration(self, request: Request, klucz_publiczny: str) -> None:
+    async def authenticate_registration(self, request: Request, public_key: str) -> None:
         """Rejestracja: dowód posiadania klucza z ciała — podpis żądania tym kluczem (deviceId = `register`)."""
-        naglowki = request.headers
+        headers = request.headers
         try:
-            czas = int(naglowki["x-too-timestamp"])
-            nonce = naglowki["x-too-nonce"]
-            podpis = naglowki["x-too-signature"]
-        except (KeyError, ValueError) as blad:
-            raise ApiError("E_UNAUTHORIZED", "Rejestracja wymaga podpisu żądania rejestrowanym kluczem.") from blad
-        if not auth.WZORZEC_NONCE.match(nonce) or abs(auth.czas_unix() - czas) > self.konfiguracja.signature_window_s:
+            time = int(headers["x-too-timestamp"])
+            nonce = headers["x-too-nonce"]
+            signature = headers["x-too-signature"]
+        except (KeyError, ValueError) as error:
+            raise ApiError("E_UNAUTHORIZED", "Rejestracja wymaga podpisu żądania rejestrowanym kluczem.") from error
+        if not auth.NONCE_PATTERN.match(nonce) or abs(auth.unix_time() - time) > self.configuration.signature_window_s:
             raise ApiError("E_UNAUTHORIZED", "Nonce lub znacznik czasu żądania nieprawidłowy.")
-        tekst = auth.tekst_zadania(request.method, _cel_zadania(request), await request.body(), czas, nonce,
-                                   auth.REJESTRACJA)  # fmt: skip
-        if not auth.sprawdz_podpis(klucz_publiczny, tekst, podpis):
+        text = auth.request_text(request.method, _task_target(request), await request.body(), time, nonce,
+                                   auth.REGISTRATION)  # fmt: skip
+        if not auth.verify_signature(public_key, text, signature):
             raise ApiError("E_UNAUTHORIZED", "Podpis rejestracji jest nieprawidłowy.")
-        await self.zuzyj_nonce(uuid.UUID(auth.identyfikator_nonce_rejestracji(klucz_publiczny)), nonce)
+        await self.consume_nonce(uuid.UUID(auth.registration_nonce_identifier(public_key)), nonce)
 
-    async def zuzyj_nonce(self, device_id: uuid.UUID, nonce: str) -> None:
+    async def consume_nonce(self, device_id: uuid.UUID, nonce: str) -> None:
         """Zapisuje nonce; powtórzenie = E_REPLAY."""
-        wygasa = datetime.now(UTC) + timedelta(seconds=self.konfiguracja.nonce_ttl_s)
-        wstawiono = await self.pula.fetchval(
+        expires = datetime.now(UTC) + timedelta(seconds=self.configuration.nonce_ttl_s)
+        inserted = await self.pool.fetchval(
             "INSERT INTO request_nonces (device_id, nonce, expires_at) VALUES ($1, $2, $3)"
             " ON CONFLICT DO NOTHING RETURNING 1",
-            device_id, nonce, wygasa,
+            device_id, nonce, expires,
         )  # fmt: skip
-        if not wstawiono:
+        if not inserted:
             raise ApiError("E_REPLAY")
 
-    async def _dotknij(self, wiersz: asyncpg.Record) -> None:
-        ostatnio = wiersz["last_seen"]
-        if ostatnio is None or (datetime.now(UTC) - ostatnio).total_seconds() > ODSWIEZANIE_LAST_SEEN_S:
-            await self.pula.execute("UPDATE devices SET last_seen = now() WHERE id = $1", wiersz["id"])
+    async def _touch(self, line: asyncpg.Record) -> None:
+        recently = line["last_seen"]
+        if recently is None or (datetime.now(UTC) - recently).total_seconds() > REFRESHING_LAST_SEEN_S:
+            await self.pool.execute("UPDATE devices SET last_seen = now() WHERE id = $1", line["id"])
 
     # --- zmiany ------------------------------------------------------------------------------------------------
 
-    async def rotate_key(self, device: Device, nowy_klucz: str, dowod: str) -> asyncpg.Record:
+    async def rotate_key(self, device: Device, new_key: str, evidence: str) -> asyncpg.Record:
         """Odświeżenie klucza: dowód posiadania nowego klucza (podpis nad deviceId i nowym kluczem)."""
-        auth.dekoduj_klucz_publiczny(nowy_klucz)
-        if nowy_klucz == device.public_key:
+        auth.decode_public_key(new_key)
+        if new_key == device.public_key:
             raise ApiError("E_BAD_REQUEST", "Nowy klucz jest taki sam jak dotychczasowy.")
-        if not auth.sprawdz_podpis(nowy_klucz, auth.tekst_rotacji(device.id, nowy_klucz), dowod):
+        if not auth.verify_signature(new_key, auth.rotation_text(device.id, new_key), evidence):
             raise ApiError("E_UNAUTHORIZED", "Dowód posiadania nowego klucza jest nieprawidłowy.")
         try:
-            wiersz = await self.pula.fetchrow(
+            line = await self.pool.fetchrow(
                 "UPDATE devices SET public_key = $2, key_rotated_at = now() WHERE id = $1 AND revoked_at IS NULL"
                 " RETURNING *",
-                uuid.UUID(device.id), nowy_klucz,
+                uuid.UUID(device.id), new_key,
             )  # fmt: skip
-        except asyncpg.UniqueViolationError as blad:
-            raise ApiError("E_CONFLICT", "Ten klucz publiczny jest już używany.") from blad
-        if wiersz is None:
+        except asyncpg.UniqueViolationError as error:
+            raise ApiError("E_CONFLICT", "Ten klucz publiczny jest już używany.") from error
+        if line is None:
             raise ApiError("E_DEVICE_REVOKED")
-        return wiersz
+        return line
 
     async def revoke(self, device_id: str, by: str) -> asyncpg.Record:
         """Odwołanie urządzenia: unieważnia klucz, anuluje oczekujące zatwierdzenia i kody, zamyka strumienie."""
         try:
-            identyfikator = uuid.UUID(device_id)
-        except ValueError as blad:
-            raise ApiError("E_NOT_FOUND") from blad
+            identifier = uuid.UUID(device_id)
+        except ValueError as error:
+            raise ApiError("E_NOT_FOUND") from error
         # Kanoniczna postać identyfikatora: actor w jobs, payload pg_notify i klucz subskrypcji w hub muszą pasować do
         # zapisanego device:<uuid>, niezależnie od formatu wejścia (wielkie litery, nawiasy, urn:).
-        device_id = str(identyfikator)
-        async with self.pula.acquire() as polaczenie, polaczenie.transaction():
-            wiersz = await polaczenie.fetchrow(
+        device_id = str(identifier)
+        async with self.pool.acquire() as connection, connection.transaction():
+            line = await connection.fetchrow(
                 "UPDATE devices SET revoked_at = coalesce(revoked_at, now()), revoked_by = coalesce(revoked_by, $2),"
                 " role = 'none' WHERE id = $1 RETURNING *",
-                identyfikator, by,
+                identifier, by,
             )  # fmt: skip
-            if wiersz is None:
+            if line is None:
                 raise ApiError("E_NOT_FOUND")
             actor = f"device:{device_id}"
             # zadania urządzenia i zatwierdzone przez nie (także już zaplanowane z opóźnieniem) nie wykonają się
-            anulowane = await polaczenie.fetch(
+            cancelled = await connection.fetch(
                 "UPDATE jobs SET state = 'rejected', decided_by = $2, decided_at = now(), finished_at = now()"
                 " WHERE state IN ('pending_approval', 'queued') AND (created_by = $1 OR decided_by = $1) RETURNING id",
                 actor, by,
             )  # fmt: skip
-            if anulowane:
-                await polaczenie.execute(
+            if cancelled:
+                await connection.execute(
                     "UPDATE mail_drafts SET state = 'cancelled'"
                     " WHERE state IN ('pending_approval', 'scheduled') AND job_id = ANY($1::bigint[])",
-                    [int(w["id"]) for w in anulowane],
+                    [int(w["id"]) for w in cancelled],
                 )  # fmt: skip
-            await polaczenie.execute(
+            await connection.execute(
                 "UPDATE pairing_codes SET expires_at = least(expires_at, now())"
                 " WHERE used_at IS NULL AND created_by = $1",
                 actor,
             )  # fmt: skip
-            await polaczenie.execute(
-                "UPDATE outbox SET state = 'cancelled' WHERE state = 'pending' AND device_id = $1", identyfikator
+            await connection.execute(
+                "UPDATE outbox SET state = 'cancelled' WHERE state = 'pending' AND device_id = $1", identifier
             )
             # po zatwierdzeniu transakcji powiadamia wszystkie procesy rdzenia (CLI administracyjne, drugi proces API)
-            await polaczenie.execute("SELECT pg_notify($1, $2)", KANAL_ODWOLAN, device_id)
+            await connection.execute("SELECT pg_notify($1, $2)", CHANNEL_REVOCATIONS, device_id)
         self.hub.disconnect_device(device_id)
-        return wiersz
+        return line
 
 
-def _cel_zadania(request: Request) -> str:
+def _task_target(request: Request) -> str:
     """Cel żądania dokładnie jak w linii żądania: ścieżka (zakodowana) + ewentualne zapytanie."""
-    surowa = request.scope.get("raw_path")
-    sciezka = surowa.decode("latin-1") if surowa else request.url.path
-    zapytanie = request.scope.get("query_string", b"").decode("latin-1")
-    return f"{sciezka}?{zapytanie}" if zapytanie else sciezka
+    raw = request.scope.get("raw_path")
+    path = raw.decode("latin-1") if raw else request.url.path
+    query = request.scope.get("query_string", b"").decode("latin-1")
+    return f"{path}?{query}" if query else path

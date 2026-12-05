@@ -1,142 +1,142 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-// Walidacja pól i stanów formularzy klienta web. Komunikaty: TEKST.walidacja (eksport do contracts/text-pl.json).
-// Stan błędu korzysta z istniejących klas zestawu (`too-pole--blad`, `too-pole__komunikat`) — bez nowych stylów.
+// Walidacja pól i stanów formularzy klienta web. Komunikaty: TEKST.walidacja (eksport do contracts/schemas/text-pl.json).
+// Stan błędu korzysta z istniejących klas zestawu (`too-field--error`, `too-field__message`) — bez nowych stylów.
 // Zasady: błąd pokazywany po opuszczeniu pola albo po próbie wysłania (nie w trakcie pierwszego wpisywania);
 // po poprawieniu błąd znika na bieżąco; pole błędne ma aria-invalid i komunikat w aria-describedby;
 // przy wysyłce ognisko trafia na pierwsze błędne pole, a podsumowanie jest ogłaszane (role="alert").
-import { liczebnik, t, TEKST } from '../text/pl.ts';
-import { rozwiniecie, sygnalBledu } from './motion.ts';
+import { numeral, t, TEXT } from '../text/pl.ts';
+import { expansion, signalError } from './motion.ts';
 
-const W = TEKST.walidacja;
+const W = TEXT.validation;
 
-export type Regula = (wartosc: string) => string | null;
-type Pole = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+export type Rule = (value: string) => string | null;
+type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
 // --- reguły (czyste funkcje; zwracają komunikat albo null) ---
-export const wymagane: Regula = (w) => (w.length === 0 ? W.wymagane : w.trim().length === 0 ? W.tylkoSpacje : null);
-export const wymaganyWybor: Regula = (w) => (w ? null : W.wymaganeWybor);
+export const required: Rule = (w) => (w.length === 0 ? W.required : w.trim().length === 0 ? W.onlySpaces : null);
+export const requiredChoice: Rule = (w) => (w ? null : W.requiredChoice);
 
-export function dlugosc(min: number, max: number): Regula {
+export function length(min: number, max: number): Rule {
   return (w) => {
-    const ile = [...w.trim()].length;
-    if (ile === 0) return null;
-    if (ile < min) return t(W.zaKrotkie, { liczba: liczebnik(min, W.znaki) });
-    if (ile > max) return t(W.zaDlugie, { liczba: liczebnik(max, W.znaki), ile });
+    const count = [...w.trim()].length;
+    if (count === 0) return null;
+    if (count < min) return t(W.tooShort, { count: numeral(min, W.chars) });
+    if (count > max) return t(W.tooLong, { limitText: numeral(max, W.chars), count });
     return null;
   };
 }
 
-export function liczbaZZakresu(min: number, max: number, komunikat?: string): Regula {
+export function numberFromRange(min: number, max: number, message?: string): Rule {
   return (w) => {
     const s = w.trim();
     if (!s) return null;
-    if (!/^\d+$/.test(s)) return komunikat ?? W.liczba;
+    if (!/^\d+$/.test(s)) return message ?? W.count;
     const n = Number(s);
-    return n >= min && n <= max ? null : (komunikat ?? t(W.zakres, { min, max }));
+    return n >= min && n <= max ? null : (message ?? t(W.range, { min, max }));
   };
 }
 
-export const port: Regula = liczbaZZakresu(1, 65535, W.port);
+export const port: Rule = numberFromRange(1, 65535, W.port);
 
-const WZORZEC_HOSTA = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i;
-const WZORZEC_IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
-const WZORZEC_IPV6 = /^[0-9a-f:]+$/i;
-export const host: Regula = (w) => {
+const HOST_PATTERN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i;
+const IPV4_PATTERN = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
+const IPV6_PATTERN = /^[0-9a-f:]+$/i;
+export const host: Rule = (w) => {
   const s = w.trim();
   if (!s) return null;
-  if (WZORZEC_IPV4.test(s) || (s.includes(':') && WZORZEC_IPV6.test(s))) return null;
-  return /^\d+(\.\d+)*$/.test(s) || !WZORZEC_HOSTA.test(s) ? W.host : null;
+  if (IPV4_PATTERN.test(s) || (s.includes(':') && IPV6_PATTERN.test(s))) return null;
+  return /^\d+(\.\d+)*$/.test(s) || !HOST_PATTERN.test(s) ? W.host : null;
 };
 
-export const nazwaKonta: Regula = (w) => (!w.trim() || /^[\p{L}\p{N}._@+-]+$/u.test(w.trim()) ? null : W.nazwaKonta);
-export const aliasSsh: Regula = (w) => (!w.trim() || /^[A-Za-z0-9._-]+$/.test(w.trim()) ? null : W.aliasSsh);
-export const kluczPrywatny: Regula = (w) =>
-  !w.trim() || /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]+-----END [A-Z0-9 ]*PRIVATE KEY-----/.test(w.trim()) ? null : W.kluczPrywatny;
-export function haslo(min: number): Regula {
-  return (w) => (!w || w.length >= min ? null : t(W.haslo, { liczba: liczebnik(min, W.znaki) }));
+export const accountName: Rule = (w) => (!w.trim() || /^[\p{L}\p{N}._@+-]+$/u.test(w.trim()) ? null : W.accountName);
+export const aliasSsh: Rule = (w) => (!w.trim() || /^[A-Za-z0-9._-]+$/.test(w.trim()) ? null : W.aliasSsh);
+export const privateKey: Rule = (w) =>
+  !w.trim() || /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]+-----END [A-Z0-9 ]*PRIVATE KEY-----/.test(w.trim()) ? null : W.privateKey;
+export function password(min: number): Rule {
+  return (w) => (!w || w.length >= min ? null : t(W.password, { count: numeral(min, W.chars) }));
 }
 
 /** Kod parowania: 10 znaków A–Z i 0–9 po usunięciu spacji i myślników (wielkość liter bez znaczenia). */
-export function czystyKodParowania(w: string): string {
+export function cleanPairingCode(w: string): string {
   return w.replace(/[\s-]/g, '').toUpperCase();
 }
-export const kodParowania: Regula = (w) => {
-  const k = czystyKodParowania(w);
+export const pairingCode: Rule = (w) => {
+  const k = cleanPairingCode(w);
   if (!k) return null;
-  if (!/^[A-Z0-9]+$/.test(k)) return W.kodParowaniaZnaki;
-  return k.length === 10 ? null : W.kodParowania;
+  if (!/^[A-Z0-9]+$/.test(k)) return W.pairingCodeChars;
+  return k.length === 10 ? null : W.pairingCode;
 };
 
 /** Pierwszy komunikat spośród reguł (kolejność ma znaczenie: najpierw „wymagane”). */
-export function sprawdz(wartosc: string, reguly: readonly Regula[]): string | null {
-  for (const r of reguly) {
-    const k = r(wartosc);
+export function check(value: string, rules: readonly Rule[]): string | null {
+  for (const r of rules) {
+    const k = r(value);
     if (k) return k;
   }
   return null;
 }
 
 // --- stan pola w DOM ---
-/** Klasy pola: domyślnie zestaw klienta web; rozszerzenie przeglądarki ma własne (`pole`, `pole__opis`, `pole--blad`). */
-export interface KlasyPola { pole: string; komunikat: string; blad: string }
-export const KLASY_WEB: KlasyPola = { pole: 'too-pole', komunikat: 'too-pole__komunikat', blad: 'too-pole--blad' };
-let klasy: KlasyPola = KLASY_WEB;
+/** Klasy pola: domyślnie zestaw klienta web; rozszerzenie przeglądarki ma własne (`field`, `field__description`, `field--error`). */
+export interface FieldClasses { field: string; message: string; error: string }
+export const WEB_CLASSES: FieldClasses = { field: 'too-field', message: 'too-field__message', error: 'too-field--error' };
+let classes: FieldClasses = WEB_CLASSES;
 /** Ustawia klasy pól dla całego klienta (wywołanie raz przy starcie, np. w rozszerzeniu). */
-export function ustawKlasyPola(k: KlasyPola): void { klasy = k; }
+export function setFieldClasses(k: FieldClasses): void { classes = k; }
 
-interface StanPola { opisPierwotny: string | null; dotkniete: boolean }
-const stany = new WeakMap<Pole, StanPola>();
+interface FieldState { originalDescription: string | null; touched: boolean }
+const states = new WeakMap<Field, FieldState>();
 
 /** Stan pola tworzony przy pierwszym kontakcie: zapamiętuje opis pierwotny (podpowiedź pod polem), zanim zastąpi go błąd. */
-function stanPola(pole: Pole): StanPola {
-  let stan = stany.get(pole);
-  if (!stan) {
-    const el = pole.closest(`.${klasy.pole}`)?.querySelector<HTMLElement>(`:scope > .${klasy.komunikat}`);
-    stan = { opisPierwotny: el && !el.hidden && el.textContent ? el.textContent : null, dotkniete: false };
-    stany.set(pole, stan);
+function fieldState(field: Field): FieldState {
+  let state = states.get(field);
+  if (!state) {
+    const el = field.closest(`.${classes.field}`)?.querySelector<HTMLElement>(`:scope > .${classes.message}`);
+    state = { originalDescription: el && !el.hidden && el.textContent ? el.textContent : null, touched: false };
+    states.set(field, state);
   }
-  return stan;
+  return state;
 }
 
-function komunikatPola(pole: Pole): HTMLElement | null {
-  const blok = pole.closest(`.${klasy.pole}`);
-  if (!blok) return null;
-  let el = blok.querySelector<HTMLElement>(`:scope > .${klasy.komunikat}`);
+function fieldMessage(field: Field): HTMLElement | null {
+  const block = field.closest(`.${classes.field}`);
+  if (!block) return null;
+  let el = block.querySelector<HTMLElement>(`:scope > .${classes.message}`);
   if (!el) {
     el = document.createElement('span');
-    el.className = klasy.komunikat;
-    el.id = `${pole.id || 'pole'}-walidacja`;
+    el.className = classes.message;
+    el.id = `${field.id || 'field'}-walidacja`;
     el.hidden = true;
-    blok.append(el);
+    block.append(el);
   }
-  if (!el.id) el.id = `${pole.id || 'pole'}-opis`;
-  const opisy = new Set((pole.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean));
-  opisy.add(el.id);
-  pole.setAttribute('aria-describedby', [...opisy].join(' '));
+  if (!el.id) el.id = `${field.id || 'field'}-opis`;
+  const descriptions = new Set((field.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean));
+  descriptions.add(el.id);
+  field.setAttribute('aria-describedby', [...descriptions].join(' '));
   return el;
 }
 
 /** Ustawia albo zdejmuje stan błędu pola (`null` = poprawne). Przywraca opis pierwotny pola po poprawieniu. */
-export function ustawBlad(pole: Pole, komunikat: string | null, opcje: { sygnal?: boolean } = {}): void {
-  const blok = pole.closest(`.${klasy.pole}`);
-  const stan = stanPola(pole);
-  const el = komunikatPola(pole);
-  const byl = blok?.classList.contains(klasy.blad) ?? false;
-  blok?.classList.toggle(klasy.blad, komunikat !== null);
-  if (komunikat) pole.setAttribute('aria-invalid', 'true');
-  else pole.removeAttribute('aria-invalid');
+export function setError(field: Field, message: string | null, options: { signal?: boolean } = {}): void {
+  const block = field.closest(`.${classes.field}`);
+  const state = fieldState(field);
+  const el = fieldMessage(field);
+  const was = block?.classList.contains(classes.error) ?? false;
+  block?.classList.toggle(classes.error, message !== null);
+  if (message) field.setAttribute('aria-invalid', 'true');
+  else field.removeAttribute('aria-invalid');
   if (!el) return;
-  if (komunikat) {
+  if (message) {
     el.hidden = false;
-    if (el.textContent !== komunikat) {
-      el.textContent = komunikat;
-      if (!byl) rozwiniecie(el);
+    if (el.textContent !== message) {
+      el.textContent = message;
+      if (!was) expansion(el);
     }
-    if (opcje.sygnal) sygnalBledu(pole);
-  } else if (stan.opisPierwotny !== null) {
-    el.textContent = stan.opisPierwotny;
+    if (options.signal) signalError(field);
+  } else if (state.originalDescription !== null) {
+    el.textContent = state.originalDescription;
     el.hidden = false;
   } else {
     el.textContent = '';
@@ -144,89 +144,89 @@ export function ustawBlad(pole: Pole, komunikat: string | null, opcje: { sygnal?
   }
 }
 
-export type MapaRegul = Record<string, readonly Regula[]>;
+export type RuleMap = Record<string, readonly Rule[]>;
 
-export interface Walidator {
+export interface Validator {
   /** Sprawdza wszystkie pola; przy błędach ustawia stany, ognisko na pierwszym i podsumowanie. Zwraca `true`, gdy poprawne. */
-  sprawdzWszystko(): boolean;
+  validateAll(): boolean;
   /** Sprawdza jedno pole (np. po zmianie zależnej). */
-  sprawdzPole(id: string): boolean;
+  checkField(id: string): boolean;
   /** Czyści stany błędów (np. po anulowaniu formularza). */
-  wyczysc(): void;
-  odlacz(): void;
+  clear(): void;
+  detach(): void;
 }
 
 /**
- * Podłącza walidację do formularza: `mapa` — identyfikator pola → reguły. Pola nieobecne albo ukryte (`hidden` u przodka)
- * są pomijane. `podsumowanie` — element z role="alert" na komunikat zbiorczy (opcjonalnie).
+ * Podłącza walidację do formularza: `map` — identyfikator pola → reguły. Pola nieobecne albo ukryte (`hidden` u przodka)
+ * są pomijane. `summary` — element z role="alert" na komunikat zbiorczy (opcjonalnie).
  */
-export function podlaczWalidacje(formularz: HTMLElement, mapa: MapaRegul | (() => MapaRegul), podsumowanie?: HTMLElement | null): Walidator {
-  const reguly = (): MapaRegul => (typeof mapa === 'function' ? mapa() : mapa);
-  const pole = (id: string): Pole | null => formularz.querySelector<Pole>(`#${CSS.escape(id)}`);
-  const widoczne = (p: Pole): boolean => !p.closest('[hidden]') && !p.disabled;
+export function attachValidation(form: HTMLElement, map: RuleMap | (() => RuleMap), summary?: HTMLElement | null): Validator {
+  const rules = (): RuleMap => (typeof map === 'function' ? map() : map);
+  const field = (id: string): Field | null => form.querySelector<Field>(`#${CSS.escape(id)}`);
+  const visible = (p: Field): boolean => !p.closest('[hidden]') && !p.disabled;
 
-  function sprawdzPole(id: string, sygnal = false): boolean {
-    const p = pole(id);
-    const r = reguly()[id];
-    if (!p || !r || !widoczne(p)) return true;
-    const k = sprawdz(p.value, r);
-    ustawBlad(p, k, { sygnal });
+  function checkField(id: string, signal = false): boolean {
+    const p = field(id);
+    const r = rules()[id];
+    if (!p || !r || !visible(p)) return true;
+    const k = check(p.value, r);
+    setError(p, k, { signal });
     return k === null;
   }
 
-  const poWyjsciu = (z: Event): void => {
-    const p = z.target as Pole;
-    if (!p.id || !(p.id in reguly())) return;
-    stanPola(p).dotkniete = true;
-    if (p.value !== '') sprawdzPole(p.id);
+  const onBlur = (z: Event): void => {
+    const p = z.target as Field;
+    if (!p.id || !(p.id in rules())) return;
+    fieldState(p).touched = true;
+    if (p.value !== '') checkField(p.id);
   };
-  const przyWpisywaniu = (z: Event): void => {
-    const p = z.target as Pole;
-    if (!p.id || !(p.id in reguly())) return;
+  const onInput = (z: Event): void => {
+    const p = z.target as Field;
+    if (!p.id || !(p.id in rules())) return;
     // po pierwszym błędzie pole sprawdza się na bieżąco, żeby komunikat zniknął zaraz po poprawieniu
-    if (p.getAttribute('aria-invalid') === 'true' || stany.get(p)?.dotkniete) sprawdzPole(p.id);
+    if (p.getAttribute('aria-invalid') === 'true' || states.get(p)?.touched) checkField(p.id);
   };
-  formularz.addEventListener('focusout', poWyjsciu);
-  formularz.addEventListener('input', przyWpisywaniu);
-  formularz.addEventListener('change', przyWpisywaniu);
+  form.addEventListener('focusout', onBlur);
+  form.addEventListener('input', onInput);
+  form.addEventListener('change', onInput);
 
   return {
-    sprawdzWszystko(): boolean {
-      const bledne = Object.keys(reguly()).filter((id) => !sprawdzPole(id, true));
-      if (podsumowanie) {
-        podsumowanie.innerHTML = '';
-        if (bledne.length) {
-          const o = bledne.length === 1 ? W.podsumowanieJedno : W.podsumowanie;
+    validateAll(): boolean {
+      const invalid = Object.keys(rules()).filter((id) => !checkField(id, true));
+      if (summary) {
+        summary.innerHTML = '';
+        if (invalid.length) {
+          const o = invalid.length === 1 ? W.summarySingle : W.summary;
           const div = document.createElement('div');
-          div.className = 'too-komunikat too-komunikat--blad';
-          const tytul = document.createElement('div');
-          tytul.className = 'too-komunikat__tytul';
-          tytul.textContent = o.tytul;
-          const opis = document.createElement('div');
-          opis.className = 'too-komunikat__opis';
-          opis.textContent = o.opis;
-          const tresc = document.createElement('div');
-          tresc.append(tytul, opis);
-          div.append(tresc);
-          podsumowanie.append(div);
-          rozwiniecie(div);
+          div.className = 'too-message too-message--error';
+          const title = document.createElement('div');
+          title.className = 'too-message__title';
+          title.textContent = o.title;
+          const description = document.createElement('div');
+          description.className = 'too-message__description';
+          description.textContent = o.description;
+          const content = document.createElement('div');
+          content.append(title, description);
+          div.append(content);
+          summary.append(div);
+          expansion(div);
         }
       }
-      if (bledne.length) pole(bledne[0]!)?.focus();
-      return bledne.length === 0;
+      if (invalid.length) field(invalid[0]!)?.focus();
+      return invalid.length === 0;
     },
-    sprawdzPole: (id: string) => sprawdzPole(id),
-    wyczysc(): void {
-      for (const id of Object.keys(reguly())) {
-        const p = pole(id);
-        if (p) { ustawBlad(p, null); stany.delete(p); }
+    checkField: (id: string) => checkField(id),
+    clear(): void {
+      for (const id of Object.keys(rules())) {
+        const p = field(id);
+        if (p) { setError(p, null); states.delete(p); }
       }
-      if (podsumowanie) podsumowanie.innerHTML = '';
+      if (summary) summary.innerHTML = '';
     },
-    odlacz(): void {
-      formularz.removeEventListener('focusout', poWyjsciu);
-      formularz.removeEventListener('input', przyWpisywaniu);
-      formularz.removeEventListener('change', przyWpisywaniu);
+    detach(): void {
+      form.removeEventListener('focusout', onBlur);
+      form.removeEventListener('input', onInput);
+      form.removeEventListener('change', onInput);
     },
   };
 }

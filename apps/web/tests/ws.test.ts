@@ -5,151 +5,151 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Envelope } from '@danaco-too/contract';
-import { generujPare, tekstWyzwania } from '../src/core/signature.ts';
+import { generatePair, challengeText } from '../src/core/signature.ts';
 import { zBase64 } from '../src/core/encoding.ts';
-import { adresWs, BladKanaluWs, uruchomKanalWs, type GniazdoWs } from '../src/core/ws.ts';
-import { bladAutoryzacjiKanalu } from '../src/core/client.ts';
+import { wsAddress, WsChannelError, startWsChannel, type WsSocket } from '../src/core/ws.ts';
+import { channelAuthorizationError } from '../src/core/client.ts';
 
-class AtrapaGniazda implements GniazdoWs {
+class SocketStub implements WsSocket {
   onopen: ((z: unknown) => void) | null = null;
   onmessage: ((z: { data: unknown }) => void) | null = null;
   onerror: ((z: unknown) => void) | null = null;
   onclose: ((z: { code: number; reason?: string }) => void) | null = null;
-  wyslane: Record<string, unknown>[] = [];
-  zamkniete: number | null = null;
-  send(dane: string): void { this.wyslane.push(JSON.parse(dane) as Record<string, unknown>); }
-  close(kod = 1000): void { this.zamkniete = kod; this.onclose?.({ code: kod }); }
-  odbierz(typ: string, ladunek: unknown = {}): void {
-    this.onmessage?.({ data: JSON.stringify({ type: typ, id: 'x', sessionId: 'system', payload: ladunek, status: 'ok', timestamp: new Date().toISOString() }) });
+  sent: Record<string, unknown>[] = [];
+  closed: number | null = null;
+  send(data: string): void { this.sent.push(JSON.parse(data) as Record<string, unknown>); }
+  close(code = 1000): void { this.closed = code; this.onclose?.({ code: code }); }
+  receive(kind: string, payload: unknown = {}): void {
+    this.onmessage?.({ data: JSON.stringify({ type: kind, id: 'x', sessionId: 'system', payload: payload, status: 'ok', timestamp: new Date().toISOString() }) });
   }
 }
 
 const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 20));
 
 test('adres WebSocket wynika ze schematu strony (https → wss, http → ws)', () => {
-  assert.equal(adresWs({ protocol: 'https:', host: 'too.danaco-group.pl' }), 'wss://too.danaco-group.pl/ws');
-  assert.equal(adresWs({ protocol: 'http:', host: '127.0.0.1:4599' }), 'ws://127.0.0.1:4599/ws');
+  assert.equal(wsAddress({ protocol: 'https:', host: 'too.danaco-group.pl' }), 'wss://too.danaco-group.pl/ws');
+  assert.equal(wsAddress({ protocol: 'http:', host: '127.0.0.1:4599' }), 'ws://127.0.0.1:4599/ws');
 });
 
 test('odpowiedź na wyzwanie: podpis nonce+deviceId i lastEventId tylko w pierwszej odpowiedzi', async () => {
-  const para = await generujPare();
-  const gniazdo = new AtrapaGniazda();
-  const koperty: Envelope[] = [];
-  let gotowe = 0;
-  const sterowanie = new AbortController();
-  const praca = uruchomKanalWs({ adres: 'ws://x/ws', deviceId: 'dev-1', prywatny: para.prywatny, ostatnieId: 41, fabryka: () => gniazdo }, (k) => koperty.push(k), sterowanie.signal, () => { gotowe += 1; });
-  gniazdo.odbierz('auth.challenge', { nonce: 'NONCE-A', expiresInSeconds: 15 });
+  const pair = await generatePair();
+  const socket = new SocketStub();
+  const envelopes: Envelope[] = [];
+  let ready = 0;
+  const control = new AbortController();
+  const work = startWsChannel({ address: 'ws://x/ws', deviceId: 'dev-1', privateKey: pair.privateKey, lastId: 41, factory: () => socket }, (k) => envelopes.push(k), control.signal, () => { ready += 1; });
+  socket.receive('auth.challenge', { nonce: 'NONCE-A', expiresInSeconds: 15 });
   await tick();
-  assert.equal(gniazdo.wyslane.length, 1);
-  const pierwsza = gniazdo.wyslane[0]!;
-  assert.equal(pierwsza['type'], 'auth.response');
-  const ladunek = pierwsza['payload'] as Record<string, unknown>;
-  assert.equal(ladunek['deviceId'], 'dev-1');
-  assert.equal(ladunek['lastEventId'], 41);
-  const tekst = new TextEncoder().encode(tekstWyzwania('NONCE-A', 'dev-1'));
-  assert.equal(await crypto.subtle.verify({ name: 'Ed25519' }, para.publiczny, zBase64(String(ladunek['signature'])) as BufferSource, tekst), true);
+  assert.equal(socket.sent.length, 1);
+  const first = socket.sent[0]!;
+  assert.equal(first['type'], 'auth.response');
+  const payload = first['payload'] as Record<string, unknown>;
+  assert.equal(payload['deviceId'], 'dev-1');
+  assert.equal(payload['lastEventId'], 41);
+  const text = new TextEncoder().encode(challengeText('NONCE-A', 'dev-1'));
+  assert.equal(await crypto.subtle.verify({ name: 'Ed25519' }, pair.publicKey, zBase64(String(payload['signature'])) as BufferSource, text), true);
 
-  gniazdo.odbierz('stream.ready', { deviceId: 'dev-1', resumed: true });
-  gniazdo.odbierz('system.heartbeat', { time: 'x' });
-  gniazdo.odbierz('chat.chunk', { conversationId: 'c', index: 0, text: 'a' });
-  gniazdo.odbierz('auth.challenge', { nonce: 'NONCE-B', expiresInSeconds: 15 });
+  socket.receive('stream.ready', { deviceId: 'dev-1', resumed: true });
+  socket.receive('system.heartbeat', { time: 'x' });
+  socket.receive('chat.chunk', { conversationId: 'c', index: 0, text: 'a' });
+  socket.receive('auth.challenge', { nonce: 'NONCE-B', expiresInSeconds: 15 });
   await tick();
-  assert.equal(gotowe, 1);
-  assert.deepEqual(koperty.map((k) => k.type), ['stream.ready', 'chat.chunk']); // heartbeat i wyzwanie nie trafiają do aplikacji
-  const druga = gniazdo.wyslane[1]!['payload'] as Record<string, unknown>;
-  assert.equal('lastEventId' in druga, false);
+  assert.equal(ready, 1);
+  assert.deepEqual(envelopes.map((k) => k.type), ['stream.ready', 'chat.chunk']); // heartbeat i wyzwanie nie trafiają do aplikacji
+  const second = socket.sent[1]!['payload'] as Record<string, unknown>;
+  assert.equal('lastEventId' in second, false);
 
-  sterowanie.abort();
-  await praca;
-  assert.equal(gniazdo.zamkniete, 1000);
+  control.abort();
+  await work;
+  assert.equal(socket.closed, 1000);
 });
 
 test('zamknięcie przed gotowością: BladKanaluWs z przedGotowoscia=true (aplikacja przechodzi na SSE)', async () => {
-  const para = await generujPare();
-  const gniazdo = new AtrapaGniazda();
-  const praca = uruchomKanalWs({ adres: 'ws://x/ws', deviceId: 'd', prywatny: para.prywatny, ostatnieId: null, fabryka: () => gniazdo }, () => undefined, new AbortController().signal);
-  gniazdo.onclose?.({ code: 1006 });
-  await assert.rejects(praca, (e: unknown) => e instanceof BladKanaluWs && e.przedGotowoscia === true && e.kod === 1006);
+  const pair = await generatePair();
+  const socket = new SocketStub();
+  const work = startWsChannel({ address: 'ws://x/ws', deviceId: 'd', privateKey: pair.privateKey, lastId: null, factory: () => socket }, () => undefined, new AbortController().signal);
+  socket.onclose?.({ code: 1006 });
+  await assert.rejects(work, (e: unknown) => e instanceof WsChannelError && e.beforeReady === true && e.code === 1006);
 });
 
 test('zamknięcie po gotowości: przedGotowoscia=false (ponowne łączenie tym samym kanałem)', async () => {
-  const para = await generujPare();
-  const gniazdo = new AtrapaGniazda();
-  const praca = uruchomKanalWs({ adres: 'ws://x/ws', deviceId: 'd', prywatny: para.prywatny, ostatnieId: null, fabryka: () => gniazdo }, () => undefined, new AbortController().signal);
-  gniazdo.odbierz('stream.ready', {});
-  gniazdo.onclose?.({ code: 1006 });
-  await assert.rejects(praca, (e: unknown) => e instanceof BladKanaluWs && e.przedGotowoscia === false);
+  const pair = await generatePair();
+  const socket = new SocketStub();
+  const work = startWsChannel({ address: 'ws://x/ws', deviceId: 'd', privateKey: pair.privateKey, lastId: null, factory: () => socket }, () => undefined, new AbortController().signal);
+  socket.receive('stream.ready', {});
+  socket.onclose?.({ code: 1006 });
+  await assert.rejects(work, (e: unknown) => e instanceof WsChannelError && e.beforeReady === false);
 });
 
 test('błąd fabryki gniazda (brak WebSocket) jest błędem przed gotowością', async () => {
-  const para = await generujPare();
-  const praca = uruchomKanalWs({ adres: 'ws://x/ws', deviceId: 'd', prywatny: para.prywatny, ostatnieId: null, fabryka: () => { throw new Error('brak'); } }, () => undefined, new AbortController().signal);
-  await assert.rejects(praca, (e: unknown) => e instanceof BladKanaluWs && e.przedGotowoscia);
+  const pair = await generatePair();
+  const work = startWsChannel({ address: 'ws://x/ws', deviceId: 'd', privateKey: pair.privateKey, lastId: null, factory: () => { throw new Error('none'); } }, () => undefined, new AbortController().signal);
+  await assert.rejects(work, (e: unknown) => e instanceof WsChannelError && e.beforeReady);
 });
 
 // --- Ustalenie „Brak watchdogu i limitu gotowości połączenia”: limit na stream.ready i watchdog ciszy (fałszywe zegary) ---
 
 test('brak stream.ready w 15 s: gniazdo zamknięte, BladKanaluWs przed gotowością (ponowienie lub zapas SSE)', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  const para = await generujPare();
-  const gniazdo = new AtrapaGniazda();
-  const praca = uruchomKanalWs({ adres: 'ws://x/ws', deviceId: 'd', prywatny: para.prywatny, ostatnieId: null, fabryka: () => gniazdo }, () => undefined, new AbortController().signal);
-  const sprawdzenie = assert.rejects(praca, (e: unknown) => e instanceof BladKanaluWs && e.przedGotowoscia === true && e.kod === 0);
-  gniazdo.odbierz('auth.challenge', { nonce: 'N', expiresInSeconds: 15 }); // wyzwanie bez dalszego ciągu
+  const pair = await generatePair();
+  const socket = new SocketStub();
+  const work = startWsChannel({ address: 'ws://x/ws', deviceId: 'd', privateKey: pair.privateKey, lastId: null, factory: () => socket }, () => undefined, new AbortController().signal);
+  const check = assert.rejects(work, (e: unknown) => e instanceof WsChannelError && e.beforeReady === true && e.code === 0);
+  socket.receive('auth.challenge', { nonce: 'N', expiresInSeconds: 15 }); // wyzwanie bez dalszego ciągu
   t.mock.timers.tick(14_999);
-  assert.equal(gniazdo.zamkniete, null);
+  assert.equal(socket.closed, null);
   t.mock.timers.tick(1);
-  await sprawdzenie;
-  assert.equal(gniazdo.zamkniete, 4000);
+  await check;
+  assert.equal(socket.closed, 4000);
 });
 
 test('stream.ready kasuje limit gotowości; cisza 35 s po gotowości zrywa kanał (przedGotowoscia = false)', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  const para = await generujPare();
-  const gniazdo = new AtrapaGniazda();
-  const praca = uruchomKanalWs({ adres: 'ws://x/ws', deviceId: 'd', prywatny: para.prywatny, ostatnieId: null, fabryka: () => gniazdo }, () => undefined, new AbortController().signal);
-  const sprawdzenie = assert.rejects(praca, (e: unknown) => e instanceof BladKanaluWs && e.przedGotowoscia === false && e.kod === 0);
+  const pair = await generatePair();
+  const socket = new SocketStub();
+  const work = startWsChannel({ address: 'ws://x/ws', deviceId: 'd', privateKey: pair.privateKey, lastId: null, factory: () => socket }, () => undefined, new AbortController().signal);
+  const check = assert.rejects(work, (e: unknown) => e instanceof WsChannelError && e.beforeReady === false && e.code === 0);
   t.mock.timers.tick(5_000);
-  gniazdo.odbierz('stream.ready', { deviceId: 'd', resumed: false });
+  socket.receive('stream.ready', { deviceId: 'd', resumed: false });
   t.mock.timers.tick(34_999);
-  assert.equal(gniazdo.zamkniete, null, 'limit gotowości 15 s nie działa po stream.ready');
+  assert.equal(socket.closed, null, 'limit gotowości 15 s nie działa po stream.ready');
   t.mock.timers.tick(1);
-  await sprawdzenie;
-  assert.equal(gniazdo.zamkniete, 4000);
+  await check;
+  assert.equal(socket.closed, 4000);
 });
 
 test('każda ramka, także system.heartbeat, odnawia odliczanie ciszy', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  const para = await generujPare();
-  const gniazdo = new AtrapaGniazda();
-  const sterowanie = new AbortController();
-  const praca = uruchomKanalWs({ adres: 'ws://x/ws', deviceId: 'd', prywatny: para.prywatny, ostatnieId: null, fabryka: () => gniazdo }, () => undefined, sterowanie.signal);
-  gniazdo.odbierz('stream.ready', { deviceId: 'd', resumed: false });
+  const pair = await generatePair();
+  const socket = new SocketStub();
+  const control = new AbortController();
+  const work = startWsChannel({ address: 'ws://x/ws', deviceId: 'd', privateKey: pair.privateKey, lastId: null, factory: () => socket }, () => undefined, control.signal);
+  socket.receive('stream.ready', { deviceId: 'd', resumed: false });
   for (let i = 0; i < 6; i += 1) {
     t.mock.timers.tick(30_000);
-    gniazdo.odbierz('system.heartbeat', { time: 'x' });
+    socket.receive('system.heartbeat', { time: 'x' });
   }
-  assert.equal(gniazdo.zamkniete, null);
-  sterowanie.abort();
-  await praca;
-  assert.equal(gniazdo.zamkniete, 1000);
+  assert.equal(socket.closed, null);
+  control.abort();
+  await work;
+  assert.equal(socket.closed, 1000);
 });
 
 test('4401 po stream.ready to zwykłe rozłączenie (bez wylogowania), 4401 przed gotowością to odmowa podpisu, 4403 odwołanie', async () => {
-  const para = await generujPare();
-  const otworz = async (kod: number, gotowe: boolean): Promise<BladKanaluWs> => {
-    const gniazdo = new AtrapaGniazda();
-    const praca = uruchomKanalWs({ adres: 'ws://x/ws', deviceId: 'd', prywatny: para.prywatny, ostatnieId: null, fabryka: () => gniazdo }, () => undefined, new AbortController().signal);
-    if (gotowe) gniazdo.odbierz('stream.ready', { deviceId: 'd', resumed: false });
-    gniazdo.onclose?.({ code: kod });
-    return praca.then(() => { throw new Error('oczekiwano błędu'); }, (e: unknown) => e as BladKanaluWs);
+  const pair = await generatePair();
+  const isOpen = async (code: number, ready: boolean): Promise<WsChannelError> => {
+    const socket = new SocketStub();
+    const work = startWsChannel({ address: 'ws://x/ws', deviceId: 'd', privateKey: pair.privateKey, lastId: null, factory: () => socket }, () => undefined, new AbortController().signal);
+    if (ready) socket.receive('stream.ready', { deviceId: 'd', resumed: false });
+    socket.onclose?.({ code: code });
+    return work.then(() => { throw new Error('oczekiwano błędu'); }, (e: unknown) => e as WsChannelError);
   };
-  const poGotowosci = await otworz(4401, true);
-  assert.equal(poGotowosci.przedGotowoscia, false);
-  assert.equal(bladAutoryzacjiKanalu(poGotowosci), null);
-  const przedGotowoscia = await otworz(4401, false);
-  assert.equal(przedGotowoscia.przedGotowoscia, true);
-  assert.equal(bladAutoryzacjiKanalu(przedGotowoscia)?.status, 401);
-  const odwolane = await otworz(4403, true);
-  assert.equal(bladAutoryzacjiKanalu(odwolane)?.kod, 'E_DEVICE_REVOKED');
+  const afterReady = await isOpen(4401, true);
+  assert.equal(afterReady.beforeReady, false);
+  assert.equal(channelAuthorizationError(afterReady), null);
+  const beforeReady = await isOpen(4401, false);
+  assert.equal(beforeReady.beforeReady, true);
+  assert.equal(channelAuthorizationError(beforeReady)?.status, 401);
+  const revoked = await isOpen(4403, true);
+  assert.equal(channelAuthorizationError(revoked)?.code, 'E_DEVICE_REVOKED');
 });

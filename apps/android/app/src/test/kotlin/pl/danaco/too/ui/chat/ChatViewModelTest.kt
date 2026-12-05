@@ -73,7 +73,7 @@ class ChatViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun ladowaniePotemPustaRozmowa() {
+    fun loadingThenEmptyConversation() {
         val repo = ScriptedRepository()
         val vm = ChatViewModel(repo, newId = ::ids)
         assertEquals(ChatPhase.Loading, vm.state.value.phase)
@@ -82,7 +82,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun bladHistoriiIPonowienie() {
+    fun historyErrorAndRetry() {
         val repo = ScriptedRepository()
         val vm = ChatViewModel(repo, newId = ::ids)
         repo.history.complete(Result.failure(java.io.IOException("Brak połączenia")))
@@ -93,7 +93,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun wyslanieWiadomosciIOdpowiedzStrumieniowa() {
+    fun messageSendAndStreamingAnswer() {
         val repo = ScriptedRepository()
         val vm = ChatViewModel(repo, newId = ::ids)
         repo.history.complete(Result.success(emptyList()))
@@ -101,14 +101,14 @@ class ChatViewModelTest {
 
         vm.onInputChange("Cześć")
         vm.send()
-        assertEquals(listOf(Triple("glowna", "u1", "Cześć")), repo.sent)
+        assertEquals(listOf(Triple("main", "u1", "Cześć")), repo.sent)
         assertEquals(MessageStatus.SENT, vm.state.value.messages.single().status)
         assertEquals("", vm.state.value.input)
 
-        repo.bus.tryEmit(CoreEvent.Chunk("e1", "glowna", 0, "Dzień "))
-        repo.bus.tryEmit(CoreEvent.Chunk("e2", "glowna", 1, "dobry"))
+        repo.bus.tryEmit(CoreEvent.Chunk("e1", "main", 0, "Dzień "))
+        repo.bus.tryEmit(CoreEvent.Chunk("e2", "main", 1, "dobry"))
         assertTrue(vm.state.value.isStreaming)
-        repo.bus.tryEmit(CoreEvent.End("e3", "glowna", ChatEndReason.COMPLETE, 2))
+        repo.bus.tryEmit(CoreEvent.End("e3", "main", ChatEndReason.COMPLETE, 2))
         val messages = vm.state.value.messages
         assertEquals(listOf(MessageRole.USER, MessageRole.ASSISTANT), messages.map { it.role })
         assertEquals("Dzień dobry", messages.last().text)
@@ -117,7 +117,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun wiadomoscOfflineTrafiaDoKolejkiIPoPowrocieSieciJestWyslana() {
+    fun offlineMessageGoesToQueueAndIsSentAfterNetworkReturn() {
         val repo = ScriptedRepository().apply { sendResult = SendResult.Queued }
         val vm = ChatViewModel(repo, newId = ::ids)
         repo.history.complete(Result.success(emptyList()))
@@ -131,7 +131,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun odrzuconaWiadomoscMoznaPonowic() {
+    fun rejectedMessageCanBeRetried() {
         val repo = ScriptedRepository().apply { sendResult = SendResult.Rejected("Zbyt wiele żądań.") }
         val vm = ChatViewModel(repo, newId = ::ids)
         repo.history.complete(Result.success(emptyList()))
@@ -146,10 +146,10 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun niePozwalaWyslacPustejWiadomosciANiePrzedWczytaniem() {
+    fun doesNotAllowSendingEmptyMessageNorBeforeLoading() {
         val repo = ScriptedRepository()
         val vm = ChatViewModel(repo, newId = ::ids)
-        vm.onInputChange("tekst")
+        vm.onInputChange("text")
         vm.send() // faza Loading
         assertTrue(repo.sent.isEmpty())
         repo.history.complete(Result.success(emptyList()))
@@ -159,7 +159,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun atrapaRdzeniaOdpowiadaStrumieniowoDoKonca() {
+    fun coreStubAnswersStreamingToEnd() {
         val repo = FakeCoreRepository(scope = CoroutineScope(dispatcher), chunkDelayMs = 0)
         val vm = ChatViewModel(repo, newId = ::ids)
         assertEquals(2, vm.state.value.messages.size) // historia z danych przykładowych

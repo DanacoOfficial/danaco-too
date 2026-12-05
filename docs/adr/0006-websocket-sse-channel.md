@@ -15,5 +15,5 @@ Dwa gniazda WebSocket na aktywnego klienta: sterowanie (koperta JSON) i audio (r
 
 ## Skutki
 
-- Koperta zawiera pola `type`, `id`, `sessionId`, `payload`, `status`, `timestamp`, `seq`, `correlation_id`; kanał jest opisany w kontrakcie (`contracts/contract.json`).
+- Koperta zawiera pola `type`, `id`, `sessionId`, `payload`, `status`, `timestamp`, `seq`, `correlation_id`; kanał jest opisany w kontrakcie (`contracts/schemas/contract.json`).
 - Sposób wybudzania telefonu bez gniazda (UnifiedPush albo własne odpytywanie) wymaga decyzji.

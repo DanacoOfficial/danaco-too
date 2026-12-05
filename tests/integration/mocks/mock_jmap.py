@@ -4,7 +4,7 @@
 """Atrapa serwera JMAP (Stalwart) dla testów: sesja, Mailbox/Email/Thread/Identity/EmailSubmission w pamięci.
 
 Każde konto (Basic auth) ma własną skrzynkę. Aplikacja ASGI jest podpinana do klienta httpx przez ASGITransport —
-bez sieci i bez portów. Pomocnik `dodaj_wiadomosc` buduje wiadomości w formacie JMAP.
+bez sieci i bez portów. Pomocnik `add_message` buduje wiadomości w formacie JMAP.
 """
 
 from __future__ import annotations
@@ -20,22 +20,22 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-BAZA = "http://jmap.test"
-ODPOWIEDZ_ID = itertools.count(1)
+BASE = "http://jmap.test"
+ANSWER_ID = itertools.count(1)
 
 
-class AtrapaJmap:
-    def __init__(self, konta: dict[str, str]) -> None:
-        self.konta = konta  # użytkownik → hasło
-        self.poczta: dict[str, dict[str, dict[str, Any]]] = {u: {} for u in konta}
-        self.wyslane: dict[str, list[dict[str, Any]]] = {u: [] for u in konta}
-        self.zapytania: list[tuple[str, str]] = []  # (użytkownik, metoda) — do sprawdzeń w testach
-        self.niedostepna: set[str] = set()
+class JmapStub:
+    def __init__(self, accounts: dict[str, str]) -> None:
+        self.accounts = accounts  # użytkownik → hasło
+        self.mail: dict[str, dict[str, dict[str, Any]]] = {u: {} for u in accounts}
+        self.sent: dict[str, list[dict[str, Any]]] = {u: [] for u in accounts}
+        self.queries: list[tuple[str, str]] = []  # (użytkownik, metoda) — do sprawdzeń w testach
+        self.unavailable: set[str] = set()
         # awarie wysyłki do testów ponowień: ile kolejnych wywołań ma się nie powieść
-        self.utrata_odpowiedzi_wysylki = 0  # serwer przyjął i zgłosił wiadomość, ale odpowiedź nie dotarła (timeout klienta)
-        self.odrzuc_zgloszenie = 0  # Email/set się udał, EmailSubmission/set zwraca notCreated (wiadomość zostaje szkicem)
+        self.send_response_loss = 0  # serwer przyjął i zgłosił wiadomość, ale odpowiedź nie dotarła (timeout klienta)
+        self.reject_report = 0  # Email/set się udał, EmailSubmission/set zwraca notCreated (wiadomość zostaje szkicem)
         self.app = Starlette(routes=[
-            Route("/.well-known/jmap", self._sesja, methods=["GET"]),
+            Route("/.well-known/jmap", self._session, methods=["GET"]),
             Route("/jmap/", self._api, methods=["POST"]),
         ])  # fmt: skip
 
@@ -44,137 +44,137 @@ class AtrapaJmap:
 
     # --- dane -------------------------------------------------------------------------------------------------
 
-    def dodaj_wiadomosc(self, uzytkownik: str, *, nadawca: str, temat: str, tresc: str, nazwa: str = "", id_: str | None = None,
-                        watek: str | None = None, odebrano: str | None = None, przeczytana: bool = False,
+    def add_message(self, user: str, *, sender: str, subject: str, content: str, name: str = "", id_: str | None = None,
+                        thread: str | None = None, received: str | None = None, read: bool = False,
                         list_unsubscribe: str = "") -> str:  # fmt: skip
-        if odebrano is None:  # domyślnie świeża wiadomość (retencja treści osób trzecich pomija stare)
-            odebrano = (datetime.now(UTC) - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        identyfikator = id_ or f"m{next(ODPOWIEDZ_ID)}"
-        self.poczta[uzytkownik][identyfikator] = {
-            "id": identyfikator, "threadId": watek or f"t-{identyfikator}", "messageId": [f"<{identyfikator}@zrodlo.test>"],
-            "from": [{"email": nadawca, "name": nazwa}], "to": [{"email": f"{uzytkownik}@danaco-group.pl"}], "subject": temat,
-            "receivedAt": odebrano, "keywords": {"$seen": True} if przeczytana else {}, "preview": tresc[:200],
-            "textBody": [{"partId": "1"}], "bodyValues": {"1": {"value": tresc}},
+        if received is None:  # domyślnie świeża wiadomość (retencja treści osób trzecich pomija stare)
+            received = (datetime.now(UTC) - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        identifier = id_ or f"m{next(ANSWER_ID)}"
+        self.mail[user][identifier] = {
+            "id": identifier, "threadId": thread or f"t-{identifier}", "messageId": [f"<{identifier}@zrodlo.test>"],
+            "from": [{"email": sender, "name": name}], "to": [{"email": f"{user}@danaco-group.pl"}], "subject": subject,
+            "receivedAt": received, "keywords": {"$seen": True} if read else {}, "preview": content[:200],
+            "textBody": [{"partId": "1"}], "bodyValues": {"1": {"value": content}},
             "header:List-Unsubscribe:asText": list_unsubscribe, "header:Auto-Submitted:asText": "",
             "mailboxIds": {"mb-inbox": True},
         }  # fmt: skip
-        return identyfikator
+        return identifier
 
     # --- protokół ---------------------------------------------------------------------------------------------
 
-    def _uzytkownik(self, request: Request) -> str | None:
-        naglowek = request.headers.get("authorization", "")
-        if not naglowek.startswith("Basic "):
+    def _user(self, request: Request) -> str | None:
+        header = request.headers.get("authorization", "")
+        if not header.startswith("Basic "):
             return None
-        uzytkownik, _, haslo = base64.b64decode(naglowek[6:]).decode().partition(":")
-        return uzytkownik if self.konta.get(uzytkownik) == haslo else None
+        user, _, password = base64.b64decode(header[6:]).decode().partition(":")
+        return user if self.accounts.get(user) == password else None
 
-    async def _sesja(self, request: Request) -> JSONResponse:
-        uzytkownik = self._uzytkownik(request)
-        if uzytkownik is None or uzytkownik in self.niedostepna:
-            return JSONResponse({"type": "unauthorized"}, status_code=401 if uzytkownik is None else 503)
+    async def _session(self, request: Request) -> JSONResponse:
+        user = self._user(request)
+        if user is None or user in self.unavailable:
+            return JSONResponse({"type": "unauthorized"}, status_code=401 if user is None else 503)
         return JSONResponse({
-            "apiUrl": f"{BAZA}/jmap/", "username": uzytkownik,
-            "accounts": {f"a-{uzytkownik}": {"name": uzytkownik}},
-            "primaryAccounts": {"urn:ietf:params:jmap:mail": f"a-{uzytkownik}"},
+            "apiUrl": f"{BASE}/jmap/", "username": user,
+            "accounts": {f"a-{user}": {"name": user}},
+            "primaryAccounts": {"urn:ietf:params:jmap:mail": f"a-{user}"},
         })  # fmt: skip
 
     async def _api(self, request: Request) -> JSONResponse:
-        uzytkownik = self._uzytkownik(request)
-        if uzytkownik is None:
+        user = self._user(request)
+        if user is None:
             return JSONResponse({"type": "unauthorized"}, status_code=401)
-        wynik: list[list[Any]] = []
-        zgloszono = False
-        for nazwa, argumenty, id_wywolania in (await request.json())["methodCalls"]:
-            self.zapytania.append((uzytkownik, nazwa))
-            argumenty = self._rozwin_odwolania(argumenty, wynik)
-            wynik.append([nazwa, getattr(self, "_" + nazwa.replace("/", "_"))(uzytkownik, argumenty), id_wywolania])
-            zgloszono = zgloszono or (nazwa == "EmailSubmission/set" and bool(wynik[-1][1].get("created")))
-        if zgloszono and self.utrata_odpowiedzi_wysylki > 0:
-            self.utrata_odpowiedzi_wysylki -= 1
+        result: list[list[Any]] = []
+        reported = False
+        for name, args, call_id in (await request.json())["methodCalls"]:
+            self.queries.append((user, name))
+            args = self._expand_revocations(args, result)
+            result.append([name, getattr(self, "_" + name.replace("/", "_"))(user, args), call_id])
+            reported = reported or (name == "EmailSubmission/set" and bool(result[-1][1].get("created")))
+        if reported and self.send_response_loss > 0:
+            self.send_response_loss -= 1
             raise httpx.ReadTimeout("odpowiedź serwera nie dotarła")  # skutek (wysłana wiadomość) zostaje po stronie serwera
-        return JSONResponse({"methodResponses": wynik})
+        return JSONResponse({"methodResponses": result})
 
     @staticmethod
-    def _rozwin_odwolania(argumenty: dict[str, Any], poprzednie: list[list[Any]]) -> dict[str, Any]:
-        wynik = {}
-        for klucz, wartosc in argumenty.items():
-            if klucz.startswith("#") and isinstance(wartosc, dict) and "resultOf" in wartosc:
-                zrodlo = next(o for o in poprzednie if o[2] == wartosc["resultOf"])[1]
-                sciezka = [c for c in wartosc["path"].split("/") if c]
-                biezace: Any = [zrodlo]
-                for czesc in sciezka:
-                    if czesc == "*":
-                        biezace = [x for b in biezace for x in b]
+    def _expand_revocations(args: dict[str, Any], previous_items: list[list[Any]]) -> dict[str, Any]:
+        result = {}
+        for key, value in args.items():
+            if key.startswith("#") and isinstance(value, dict) and "resultOf" in value:
+                source = next(o for o in previous_items if o[2] == value["resultOf"])[1]
+                path = [c for c in value["path"].split("/") if c]
+                current: Any = [source]
+                for part in path:
+                    if part == "*":
+                        current = [x for b in current for x in b]
                     else:
-                        biezace = [b[czesc] for b in biezace]
-                splaszczone = [x for b in biezace for x in (b if isinstance(b, list) else [b])]
-                wynik[klucz[1:]] = splaszczone
+                        current = [b[part] for b in current]
+                flattened = [x for b in current for x in (b if isinstance(b, list) else [b])]
+                result[key[1:]] = flattened
             else:
-                wynik[klucz] = wartosc
-        return wynik
+                result[key] = value
+        return result
 
     def _Mailbox_query(self, u: str, a: dict[str, Any]) -> dict[str, Any]:
         return {"ids": [{"inbox": "mb-inbox", "drafts": "mb-drafts", "sent": "mb-sent"}[a["filter"]["role"]]]}
 
     def _Email_query(self, u: str, a: dict[str, Any]) -> dict[str, Any]:
-        filtr = a.get("filter", {})
-        wiadomosci = list(self.poczta[u].values())
-        if filtr.get("inMailbox"):
-            wiadomosci = [m for m in wiadomosci if filtr["inMailbox"] in m["mailboxIds"]]
-        if filtr.get("notKeyword"):
-            wiadomosci = [m for m in wiadomosci if filtr["notKeyword"] not in m["keywords"]]
-        if filtr.get("header"):  # ["Message-ID", wartość]: dopasowanie po identyfikatorze (bez nawiasów ostrych)
-            nazwa, *wartosc = filtr["header"]
-            if nazwa.lower() != "message-id":
-                raise ValueError(f"atrapa obsługuje tylko filtr nagłówka Message-ID, nie {nazwa}")
-            szukany = (wartosc[0] if wartosc else "").strip("<>")
-            wiadomosci = [m for m in wiadomosci if szukany in [i.strip("<>") for i in m.get("messageId") or []]]
-        wiadomosci.sort(key=lambda m: m["receivedAt"], reverse=True)
-        return {"ids": [m["id"] for m in wiadomosci[: a.get("limit", 50)]]}
+        filter_value = a.get("filter", {})
+        messages = list(self.mail[u].values())
+        if filter_value.get("inMailbox"):
+            messages = [m for m in messages if filter_value["inMailbox"] in m["mailboxIds"]]
+        if filter_value.get("notKeyword"):
+            messages = [m for m in messages if filter_value["notKeyword"] not in m["keywords"]]
+        if filter_value.get("header"):  # ["Message-ID", wartość]: dopasowanie po identyfikatorze (bez nawiasów ostrych)
+            name, *value = filter_value["header"]
+            if name.lower() != "message-id":
+                raise ValueError(f"atrapa obsługuje tylko filtr nagłówka Message-ID, nie {name}")
+            searched = (value[0] if value else "").strip("<>")
+            messages = [m for m in messages if searched in [i.strip("<>") for i in m.get("messageId") or []]]
+        messages.sort(key=lambda m: m["receivedAt"], reverse=True)
+        return {"ids": [m["id"] for m in messages[: a.get("limit", 50)]]}
 
     def _Email_get(self, u: str, a: dict[str, Any]) -> dict[str, Any]:
-        lista = [self.poczta[u][i] for i in a["ids"] if i in self.poczta[u]]
-        return {"list": lista, "notFound": [i for i in a["ids"] if i not in self.poczta[u]]}
+        items = [self.mail[u][i] for i in a["ids"] if i in self.mail[u]]
+        return {"list": items, "notFound": [i for i in a["ids"] if i not in self.mail[u]]}
 
     def _Thread_get(self, u: str, a: dict[str, Any]) -> dict[str, Any]:
-        return {"list": [{"id": t, "emailIds": [m["id"] for m in self.poczta[u].values() if m["threadId"] == t]} for t in a["ids"]]}
+        return {"list": [{"id": t, "emailIds": [m["id"] for m in self.mail[u].values() if m["threadId"] == t]} for t in a["ids"]]}
 
     def _Identity_get(self, u: str, a: dict[str, Any]) -> dict[str, Any]:
         return {"list": [{"id": f"id-{u}", "email": f"{u}@danaco-group.pl", "name": u}]}
 
     def _Email_set(self, u: str, a: dict[str, Any]) -> dict[str, Any]:
-        utworzono = {}
-        for klucz, dane in (a.get("create") or {}).items():
-            identyfikator = f"s{next(ODPOWIEDZ_ID)}"
-            self.poczta[u][identyfikator] = {**dane, "id": identyfikator, "threadId": f"t-{identyfikator}", "receivedAt": "2026-10-14T09:00:00Z"}
-            utworzono[klucz] = {"id": identyfikator}
-        for identyfikator, zmiany in (a.get("update") or {}).items():
-            for sciezka, wartosc in zmiany.items():
-                self.poczta[u][identyfikator]["keywords"][sciezka.split("/", 1)[1]] = wartosc
-        self._ostatnio_utworzone = utworzono
-        return {"created": utworzono}
+        createdAt = {}
+        for key, data in (a.get("create") or {}).items():
+            identifier = f"s{next(ANSWER_ID)}"
+            self.mail[u][identifier] = {**data, "id": identifier, "threadId": f"t-{identifier}", "receivedAt": "2026-10-14T09:00:00Z"}
+            createdAt[key] = {"id": identifier}
+        for identifier, changes in (a.get("update") or {}).items():
+            for path, value in changes.items():
+                self.mail[u][identifier]["keywords"][path.split("/", 1)[1]] = value
+        self._last_created = createdAt
+        return {"created": createdAt}
 
     def _EmailSubmission_set(self, u: str, a: dict[str, Any]) -> dict[str, Any]:
-        if self.odrzuc_zgloszenie > 0:
-            self.odrzuc_zgloszenie -= 1
+        if self.reject_report > 0:
+            self.reject_report -= 1
             return {"created": None, "notCreated": {k: {"type": "forbidden"} for k in (a.get("create") or {})}}
-        utworzono = {}
-        for klucz, dane in (a.get("create") or {}).items():
-            identyfikator = dane["emailId"]
-            if identyfikator.startswith("#"):
-                identyfikator = self._ostatnio_utworzone[identyfikator[1:]]["id"]
-            self.wyslane[u].append(self.poczta[u][identyfikator])
-            utworzono[klucz] = {"id": f"sub-{identyfikator}", "emailId": identyfikator}
+        createdAt = {}
+        for key, data in (a.get("create") or {}).items():
+            identifier = data["emailId"]
+            if identifier.startswith("#"):
+                identifier = self._last_created[identifier[1:]]["id"]
+            self.sent[u].append(self.mail[u][identifier])
+            createdAt[key] = {"id": f"sub-{identifier}", "emailId": identifier}
         # onSuccessUpdateEmail: zmiany wiadomości po zgłoszeniu (np. zdjęcie $draft); serwer przenosi ją też do „Wysłane”
-        for odwolanie, zmiany in (a.get("onSuccessUpdateEmail") or {}).items():
-            if odwolanie.startswith("#") and odwolanie[1:] in utworzono:
-                wiadomosc = self.poczta[u][utworzono[odwolanie[1:]]["emailId"]]
-                for sciezka, wartosc in zmiany.items():
-                    slowo = sciezka.split("/", 1)[1]
-                    if wartosc is None:
-                        wiadomosc["keywords"].pop(slowo, None)
+        for revocation, changes in (a.get("onSuccessUpdateEmail") or {}).items():
+            if revocation.startswith("#") and revocation[1:] in createdAt:
+                message = self.mail[u][createdAt[revocation[1:]]["emailId"]]
+                for path, value in changes.items():
+                    word = path.split("/", 1)[1]
+                    if value is None:
+                        message["keywords"].pop(word, None)
                     else:
-                        wiadomosc["keywords"][slowo] = wartosc
-                wiadomosc["mailboxIds"] = {"mb-sent": True}
-        return {"created": utworzono}
+                        message["keywords"][word] = value
+                message["mailboxIds"] = {"mb-sent": True}
+        return {"created": createdAt}

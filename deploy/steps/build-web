@@ -4,17 +4,17 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Budowa elementu web (witryna produktu i klient webowy /app/) dla danaco-release.
-# Użycie: deploy/steps/build-web ŹRÓDŁO WYJŚCIE
-#   ŹRÓDŁO  drzewo commita (git archive)
-#   WYJŚCIE katalog wydania; dostaje zawartość apps/web/dist
+# Użycie: deploy/steps/build-web SOURCE OUTPUT
+#   SOURCE  drzewo commita (git archive)
+#   OUTPUT  katalog wydania; dostaje zawartość apps/web/dist
 set -euo pipefail
 
-zrodlo="${1:?brak katalogu źródła}"
-wyjscie="${2:?brak katalogu wyjścia}"
+source="${1:?brak katalogu źródła}"
+output="${2:?brak katalogu wyjścia}"
 
-cd "$zrodlo"
+cd "$source"
 pnpm install --frozen-lockfile --prefer-offline --filter @danaco-too/web... >/dev/null
 (cd apps/web && node --test tests/*.test.ts >/dev/null && pnpm run build)
 [ -f apps/web/dist/index.html ] || { echo "build-web: brak dist/index.html" >&2; exit 1; }
 [ -f apps/web/dist/app/index.html ] || { echo "build-web: brak dist/app/index.html" >&2; exit 1; }
-cp -a apps/web/dist/. "$wyjscie/"
+cp -a apps/web/dist/. "$output/"

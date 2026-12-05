@@ -4,11 +4,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-// Jedno źródło wersji wydań: contracts/version.json ("wersja" → versionName, "kodWersji" → versionCode); zob. tools/release/version.sh.
-val wersjaWydania: String = providers.fileContents(rootProject.layout.projectDirectory.file("../../contracts/version.json"))
+// Jedno źródło wersji wydań: contracts/schemas/version.json ("version" → versionName, "codeVersion" → versionCode); zob. tools/release/version.sh.
+val releaseVersion: String = providers.fileContents(rootProject.layout.projectDirectory.file("../../contracts/schemas/version.json"))
     .asText.get()
-val tooVersionName: String = Regex("\"wersja\"\\s*:\\s*\"([^\"]+)\"").find(wersjaWydania)!!.groupValues[1]
-val tooVersionCode: Int = Regex("\"kodWersji\"\\s*:\\s*(\\d+)").find(wersjaWydania)!!.groupValues[1].toInt()
+val tooVersionName: String = Regex("\"version\"\\s*:\\s*\"([^\"]+)\"").find(releaseVersion)!!.groupValues[1]
+val tooVersionCode: Int = Regex("\"codeVersion\"\\s*:\\s*(\\d+)").find(releaseVersion)!!.groupValues[1].toInt()
 
 android {
     namespace = "pl.danaco.too"
@@ -90,31 +90,31 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
 }
 
-// Teksty interfejsu z jednego źródła: contracts/text-pl.json trafia do zasobów APK (assets/text-pl.json),
-// a aplikacja czyta z niego blok `teksty.android` (pl.danaco.too.tekst.Teksty).
-abstract class KopiujTekstyPl : DefaultTask() {
+// Teksty interfejsu z jednego źródła: contracts/schemas/text-pl.json trafia do zasobów APK (assets/text-pl.json),
+// a aplikacja czyta z niego blok `texts.android` (pl.danaco.too.text.Texts).
+abstract class CopyPolishTexts : DefaultTask() {
     @get:InputFile
-    abstract val zrodlo: RegularFileProperty
+    abstract val source: RegularFileProperty
 
     @get:OutputDirectory
-    abstract val katalog: DirectoryProperty
+    abstract val directory: DirectoryProperty
 
     @TaskAction
-    fun kopiuj() {
-        val cel = katalog.get().asFile
-        cel.mkdirs()
-        zrodlo.get().asFile.copyTo(cel.resolve("text-pl.json"), overwrite = true)
+    fun copy() {
+        val target = directory.get().asFile
+        target.mkdirs()
+        source.get().asFile.copyTo(target.resolve("text-pl.json"), overwrite = true)
     }
 }
 
-val kopiujTekstyPl = tasks.register<KopiujTekstyPl>("kopiujTekstyPl") {
-    zrodlo.set(rootProject.layout.projectDirectory.file("../../contracts/text-pl.json"))
-    katalog.set(layout.buildDirectory.dir("generated/teksty"))
+val copyPolishTexts = tasks.register<CopyPolishTexts>("copyPolishTexts") {
+    source.set(rootProject.layout.projectDirectory.file("../../contracts/schemas/text-pl.json"))
+    directory.set(layout.buildDirectory.dir("generated/texts"))
 }
 
 androidComponents {
-    onVariants { wariant ->
-        wariant.sources.assets?.addGeneratedSourceDirectory(kopiujTekstyPl, KopiujTekstyPl::katalog)
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(copyPolishTexts, CopyPolishTexts::directory)
     }
 }
 

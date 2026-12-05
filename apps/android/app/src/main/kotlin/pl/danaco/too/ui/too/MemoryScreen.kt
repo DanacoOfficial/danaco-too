@@ -48,7 +48,7 @@ import pl.danaco.too.core.TooSession
 import pl.danaco.too.ui.theme.LocalTooColors
 import pl.danaco.too.ui.theme.TooTokens
 
-/** Rodzaje pamięci jak w web (`RODZAJE` z ekran-pamiec.ts). */
+/** Rodzaje pamięci jak w web (`KINDS` z ekran-pamiec.ts). */
 enum class MemoryKindUi(val kind: MemoryKind, val label: String, val badge: BadgeKind, val hint: String) {
     Short(MemoryKind.SHORT_TERM, "Krótkotrwała", BadgeKind.Accent, "Wygasa automatycznie."),
     Long(MemoryKind.LONG_TERM, "Długotrwała", BadgeKind.Too, "Przegląd co 90 dni."),
@@ -139,16 +139,16 @@ fun MemoryScreen(session: TooSession) {
         return
     }
 
-    Column(Modifier.fillMaxSize().background(c.tlo).testTag("ekran_pamiec")) {
+    Column(Modifier.fillMaxSize().background(c.background).testTag("screen_memory")) {
         ScreenHeader("Pamięć") {
-            Button(onClick = { creating = true }, modifier = Modifier.testTag("przycisk_dodaj_wpis")) { Text("Dodaj wpis") }
+            Button(onClick = { creating = true }, modifier = Modifier.testTag("button_add_entry")) { Text("Dodaj wpis") }
         }
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
             placeholder = { Text("Szukaj po znaczeniu…") },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("pole_szukaj_pamiec"),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("field_memory_search"),
         )
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("Wszystkie") })
@@ -156,10 +156,10 @@ fun MemoryScreen(session: TooSession) {
         }
         undo?.let { (auditId, left) ->
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp).background(c.powierzchnia2, RoundedCornerShape(TooTokens.Radius.md)).padding(horizontal = 12.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).background(c.surface2, RoundedCornerShape(TooTokens.Radius.md)).padding(horizontal = 12.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             ) {
-                Text("Wpis usunięty", color = c.tekst, modifier = Modifier.weight(1f))
+                Text("Wpis usunięty", color = c.text, modifier = Modifier.weight(1f))
                 TextButton(onClick = {
                     undo = null
                     scope.launch {
@@ -178,15 +178,15 @@ fun MemoryScreen(session: TooSession) {
                 TextButton(onClick = { reload++ }) { Text("Spróbuj ponownie") }
             }
             visible.isEmpty() -> Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(if (searching) "Brak wyników" else "Przeszukaj pamięć", style = MaterialTheme.typography.titleLarge, color = c.tekst)
+                Text(if (searching) "Brak wyników" else "Przeszukaj pamięć", style = MaterialTheme.typography.titleLarge, color = c.text)
                 Text(
                     if (searching) "Zmień zapytanie albo zapytaj asystenta w rozmowie."
                     else "Wpisz zapytanie, aby znaleźć wpisy o podobnym znaczeniu.",
-                    color = c.tekst2,
+                    color = c.text2,
                 )
             }
             else -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                item { Text(if (searching) "${visible.size} trafień" else "Do przeglądu", color = c.tekst3, fontSize = 12.sp) }
+                item { Text(if (searching) "${visible.size} trafień" else "Do przeglądu", color = c.text3, fontSize = 12.sp) }
                 items(visible, key = { it.id }) { w -> MemoryRow(w) { selected = w } }
             }
         }
@@ -199,19 +199,19 @@ private fun MemoryRow(w: MemoryItem, onClick: () -> Unit) {
     val k = MemoryKindUi.of(w.kind)
     Column(
         Modifier.fillMaxWidth()
-            .background(c.powierzchnia, RoundedCornerShape(TooTokens.Radius.lg))
-            .border(1.dp, c.linia, RoundedCornerShape(TooTokens.Radius.lg))
+            .background(c.surface, RoundedCornerShape(TooTokens.Radius.lg))
+            .border(1.dp, c.line, RoundedCornerShape(TooTokens.Radius.lg))
             .clickable(onClick = onClick)
             .padding(14.dp)
-            .testTag("wpis_pamieci"),
+            .testTag("entry_memory"),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text(memoryTitle(w.text), color = c.tekst, modifier = Modifier.weight(1f), maxLines = 2)
+            Text(memoryTitle(w.text), color = c.text, modifier = Modifier.weight(1f), maxLines = 2)
             Badge(k.label, k.badge)
         }
         val match = w.distance?.let { " · dopasowanie ${((1 - it).coerceAtLeast(0.0) * 100).toInt()} %" }.orEmpty()
-        Text("${w.source} · ${relative(w.createdAt)}$match", color = c.tekst3, fontSize = 12.sp)
+        Text("${w.source} · ${relative(w.createdAt)}$match", color = c.text3, fontSize = 12.sp)
     }
 }
 
@@ -223,16 +223,16 @@ private fun MemoryEditor(item: MemoryItem?, onBack: () -> Unit, onSave: (String,
     var confirmDelete by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(onBack = onBack)
     Column(
-        Modifier.fillMaxSize().background(c.tlo).verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         TextButton(onClick = onBack) { Text("← Wróć do listy") }
-        Text(if (item == null) "Nowy wpis" else "Wpis pamięci", style = MaterialTheme.typography.headlineSmall, color = c.tekst)
+        Text(if (item == null) "Nowy wpis" else "Wpis pamięci", style = MaterialTheme.typography.headlineSmall, color = c.text)
         if (item != null) {
             val k = MemoryKindUi.of(item.kind)
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Badge(k.label, k.badge)
-                Text(k.hint, color = c.tekst3, fontSize = 12.sp)
+                Text(k.hint, color = c.text3, fontSize = 12.sp)
             }
         }
         OutlinedTextField(
@@ -241,14 +241,14 @@ private fun MemoryEditor(item: MemoryItem?, onBack: () -> Unit, onSave: (String,
             label = { Text("Treść wpisu") },
             placeholder = { Text("Co ma zapamiętać asystent?") },
             minLines = 4,
-            modifier = Modifier.fillMaxWidth().testTag("pole_tresc_wpisu"),
+            modifier = Modifier.fillMaxWidth().testTag("field_entry_content"),
         )
         if (item != null) {
             Card {
-                Text("Źródło: ${item.source}", color = c.tekst2, fontSize = 13.sp)
-                Text("Zapisano: ${relative(item.createdAt)}", color = c.tekst2, fontSize = 13.sp)
-                Text("Pewność: ${(item.confidence * 100).toInt()} %", color = c.tekst2, fontSize = 13.sp)
-                Text("Identyfikator: ${item.id.take(8)}", color = c.tekst3, fontSize = 12.sp)
+                Text("Źródło: ${item.source}", color = c.text2, fontSize = 13.sp)
+                Text("Zapisano: ${relative(item.createdAt)}", color = c.text2, fontSize = 13.sp)
+                Text("Pewność: ${(item.confidence * 100).toInt()} %", color = c.text2, fontSize = 13.sp)
+                Text("Identyfikator: ${item.id.take(8)}", color = c.text3, fontSize = 12.sp)
             }
         }
         Overline("Rodzaj")
@@ -256,10 +256,10 @@ private fun MemoryEditor(item: MemoryItem?, onBack: () -> Unit, onSave: (String,
             MemoryKindUi.entries.forEach { k -> FilterChip(selected = kind == k.kind, onClick = { kind = k.kind }, label = { Text(k.label) }) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { if (text.isNotBlank()) onSave(text.trim(), kind) }, enabled = text.isNotBlank(), modifier = Modifier.weight(1f).testTag("przycisk_zapisz_wpis")) {
+            Button(onClick = { if (text.isNotBlank()) onSave(text.trim(), kind) }, enabled = text.isNotBlank(), modifier = Modifier.weight(1f).testTag("button_save_entry")) {
                 Text(if (item == null) "Zapisz wpis" else "Zapisz poprawkę")
             }
-            if (item != null) OutlinedButton(onClick = { confirmDelete = true }) { Text("Usuń", color = c.blad) }
+            if (item != null) OutlinedButton(onClick = { confirmDelete = true }) { Text("Usuń", color = c.error) }
         }
     }
     if (confirmDelete && item != null) {
@@ -267,7 +267,7 @@ private fun MemoryEditor(item: MemoryItem?, onBack: () -> Unit, onSave: (String,
             onDismissRequest = { confirmDelete = false },
             title = { Text("Usunąć wpis?") },
             text = { Text("Wpis zniknie z pamięci. Można cofnąć przez 30 s.") },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete(item) }) { Text("Usuń", color = c.blad) } },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete(item) }) { Text("Usuń", color = c.error) } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Anuluj") } },
         )
     }

@@ -7,10 +7,10 @@ import java.time.LocalTime
 
 /** Klasa powiadomienia (makieta too-13): pilne, ważne, informacyjne; szum jest ukrywany. */
 enum class NotificationClass(val channelId: String) {
-    URGENT("pilne"),
-    IMPORTANT("wazne"),
-    INFO("informacyjne"),
-    NOISE("szum"),
+    URGENT("urgent"),
+    IMPORTANT("important"),
+    INFO("info"),
+    NOISE("noise"),
 }
 
 /** Co zrobić z powiadomieniem po uwzględnieniu ciszy. */

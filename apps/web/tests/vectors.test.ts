@@ -9,50 +9,50 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sha256Hex, zBase64 } from '../src/core/encoding.ts';
-import { kanonicznyJson, tekstPotwierdzenia, tekstWyzwania, tekstZadania } from '../src/core/signature.ts';
+import { canonicalJson, confirmationText, challengeText, requestText } from '../src/core/signature.ts';
 
-interface Zadanie { nazwa: string; wejscie: { metoda: string; cel: string; cialo: string; czas: number; nonce: string; deviceId: string }; skrotCiala: string; tekst: string }
-interface Wyzwanie { nazwa: string; wejscie: { nonce: string; deviceId: string }; tekst: string }
-interface Potwierdzenie { nazwa: string; wejscie: { deviceId: string; akcja: string; cialo: Record<string, unknown>; czas: number }; kanonicznyJson: string; skrotCiala: string; tekst: string }
-interface Podpis { nazwa: string; rodzaj: string; kluczPubliczny: string; tekst: string; podpis: string }
+interface RequestVector { name: string; input: { method: string; target: string; body: string; time: number; nonce: string; deviceId: string }; bodyHash: string; text: string }
+interface Challenge { name: string; input: { nonce: string; deviceId: string }; text: string }
+interface Confirmation { name: string; input: { deviceId: string; action: string; body: Record<string, unknown>; time: number }; canonicalJson: string; bodyHash: string; text: string }
+interface Signature { name: string; kind: string; publicKey: string; text: string; signature: string }
 
-const wektory = JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', 'contracts', 'fixtures', 'signatures.json'), 'utf8')) as {
-  zadania: Zadanie[];
-  wyzwania: Wyzwanie[];
-  potwierdzenia: Potwierdzenie[];
-  podpisy: Podpis[];
+const vectors = JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', 'contracts', 'fixtures', 'signatures.json'), 'utf8')) as {
+  requests: RequestVector[];
+  challenges: Challenge[];
+  confirmations: Confirmation[];
+  signatures: Signature[];
 };
 
-for (const w of wektory.zadania) {
-  test(`wektor żądania „${w.nazwa}”: skrót ciała i tekst do podpisu`, async () => {
-    const skrot = await sha256Hex(w.wejscie.cialo);
-    assert.equal(skrot, w.skrotCiala);
-    assert.equal(tekstZadania(w.wejscie.metoda, w.wejscie.cel, skrot, w.wejscie.czas, w.wejscie.nonce, w.wejscie.deviceId), w.tekst);
+for (const w of vectors.requests) {
+  test(`wektor żądania „${w.name}”: skrót ciała i tekst do podpisu`, async () => {
+    const hash = await sha256Hex(w.input.body);
+    assert.equal(hash, w.bodyHash);
+    assert.equal(requestText(w.input.method, w.input.target, hash, w.input.time, w.input.nonce, w.input.deviceId), w.text);
   });
 }
 
-for (const w of wektory.wyzwania) {
-  test(`wektor wyzwania WS „${w.nazwa}”`, () => {
-    assert.equal(tekstWyzwania(w.wejscie.nonce, w.wejscie.deviceId), w.tekst);
+for (const w of vectors.challenges) {
+  test(`wektor wyzwania WS „${w.name}”`, () => {
+    assert.equal(challengeText(w.input.nonce, w.input.deviceId), w.text);
   });
 }
 
-for (const w of wektory.potwierdzenia) {
-  test(`wektor potwierdzenia „${w.nazwa}”: kanoniczny JSON, skrót i tekst`, async () => {
-    const bez = Object.fromEntries(Object.entries(w.wejscie.cialo).filter(([klucz]) => klucz !== 'confirmation'));
-    const kanon = kanonicznyJson(bez);
-    assert.equal(kanon, w.kanonicznyJson);
-    const skrot = await sha256Hex(kanon);
-    assert.equal(skrot, w.skrotCiala);
-    assert.equal(tekstPotwierdzenia(w.wejscie.deviceId, w.wejscie.akcja, skrot, w.wejscie.czas), w.tekst);
+for (const w of vectors.confirmations) {
+  test(`wektor potwierdzenia „${w.name}”: kanoniczny JSON, skrót i tekst`, async () => {
+    const without = Object.fromEntries(Object.entries(w.input.body).filter(([key]) => key !== 'confirmation'));
+    const canon = canonicalJson(without);
+    assert.equal(canon, w.canonicalJson);
+    const hash = await sha256Hex(canon);
+    assert.equal(hash, w.bodyHash);
+    assert.equal(confirmationText(w.input.deviceId, w.input.action, hash, w.input.time), w.text);
   });
 }
 
-for (const p of wektory.podpisy) {
-  test(`podpis Ed25519 „${p.nazwa}” weryfikuje się WebCrypto, a zmieniony tekst nie`, async () => {
-    const klucz = await crypto.subtle.importKey('raw', zBase64(p.kluczPubliczny) as BufferSource, { name: 'Ed25519' }, false, ['verify']);
-    const podpis = zBase64(p.podpis) as BufferSource;
-    assert.equal(await crypto.subtle.verify({ name: 'Ed25519' }, klucz, podpis, new TextEncoder().encode(p.tekst)), true);
-    assert.equal(await crypto.subtle.verify({ name: 'Ed25519' }, klucz, podpis, new TextEncoder().encode(`${p.tekst}x`)), false);
+for (const p of vectors.signatures) {
+  test(`podpis Ed25519 „${p.name}” weryfikuje się WebCrypto, a zmieniony tekst nie`, async () => {
+    const key = await crypto.subtle.importKey('raw', zBase64(p.publicKey) as BufferSource, { name: 'Ed25519' }, false, ['verify']);
+    const signature = zBase64(p.signature) as BufferSource;
+    assert.equal(await crypto.subtle.verify({ name: 'Ed25519' }, key, signature, new TextEncoder().encode(p.text)), true);
+    assert.equal(await crypto.subtle.verify({ name: 'Ed25519' }, key, signature, new TextEncoder().encode(`${p.text}x`)), false);
   });
 }

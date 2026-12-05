@@ -1,10 +1,10 @@
-// WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.5.0, hash ede4085e60457be5.
+// WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/schemas/contract.json i generate.mjs).
+// Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash 0beeb7d0c551795b.
 
 export const CONTRACT_VERSION = '0.5.0';
-export const CONTRACT_HASH = 'ede4085e60457be5';
+export const CONTRACT_HASH = '0beeb7d0c551795b';
 
-export type JsonValue = string | number | boolean | null | JsonValue[] | { [klucz: string]: JsonValue };
+export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
 /** Stan koperty. */
 export const EnvelopeStatus = {
@@ -272,7 +272,7 @@ export interface ChatUserMessage {
   text: string;
 }
 
-/** Ciało POST /api/rozmowy/{id}/wiadomosci (identyfikator rozmowy jest w ścieżce). */
+/** Ciało POST /api/conversations/{id}/messages (identyfikator rozmowy jest w ścieżce). */
 export interface SendMessage {
   /** Treść wiadomości (nie trafia do dziennika technicznego ani audytowego). */
   text: string;
@@ -594,7 +594,7 @@ export interface AuditEntry {
   actor: string;
   /** command, content lub system. */
   plane: string;
-  /** obszar.czynnosc. */
+  /** area.action. */
   action: string;
   /** read, change lub critical. */
   level: string;
@@ -704,7 +704,7 @@ export interface MailList {
   items: MailMessageInfo[];
 }
 
-/** Ciało POST /api/poczta/{id}/szkic. */
+/** Ciało POST /api/mail/{id}/draft. */
 export interface MailDraftRequest {
   /** Wskazówka dla szkicu (do 300 znaków). */
   instruction?: string;
@@ -766,7 +766,7 @@ export interface CalendarEventList {
   items: CalendarEventInfo[];
 }
 
-/** Ciało POST /api/kalendarz/propozycja. */
+/** Ciało POST /api/calendar/proposal. */
 export interface CalendarProposalRequest {
   /** Temat spotkania. */
   subject: string;
@@ -828,7 +828,7 @@ export interface PhoneEventIn {
   occurredAt?: string;
 }
 
-/** Ciało POST /api/telefon/zdarzenia (do 50 zdarzeń). */
+/** Ciało POST /api/phone/events (do 50 zdarzeń). */
 export interface PhoneEventsRequest {
   /** Zdarzenia. */
   events: PhoneEventIn[];
@@ -974,9 +974,9 @@ export interface CredentialConfirmation {
   signature: string;
 }
 
-/** Ciało żądania DELETE /api/pamiec/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr twarde=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {"id": <id wpisu>, "twarde": true} (działanie podpisu: memory.delete_hard). */
+/** Ciało żądania DELETE /api/memory/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr hard=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {"id": <id wpisu>, "hard": true} (działanie podpisu: memory.delete_hard). */
 export interface MemoryDeleteRequest {
-  /** Wymagane przy twarde=1; podpis nad {id, twarde:true}. */
+  /** Wymagane przy hard=1; podpis nad {id, hard:true}. */
   confirmation?: CredentialConfirmation;
 }
 

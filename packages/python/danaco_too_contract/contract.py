@@ -1,8 +1,10 @@
-"""WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
+"""WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/schemas/contract.json i generate.mjs).
 
-Źródło: contracts/contract.json, contractVersion 0.5.0, hash ede4085e60457be5.
+Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash 0beeb7d0c551795b.
 Atrybuty mają nazwy pól JSON (camelCase), dzięki czemu to_dict/from_dict nie tłumaczą nazw.
 """
+
+# ruff: noqa
 
 from __future__ import annotations
 
@@ -11,45 +13,45 @@ from enum import Enum, IntEnum
 from typing import Any
 
 CONTRACT_VERSION = "0.5.0"
-CONTRACT_HASH = "ede4085e60457be5"
+CONTRACT_HASH = "0beeb7d0c551795b"
 
 class ContractValidationError(ValueError):
     """Dane nie spełniają kontraktu (bez treści wiadomości w komunikacie)."""
 
 
-def _wymagane(dane: Any, pola: tuple[str, ...], nazwa: str) -> None:
-    if not isinstance(dane, dict):
-        raise ContractValidationError(f"{nazwa}: oczekiwano obiektu JSON")
-    brak = [p for p in pola if p not in dane]
-    if brak:
-        raise ContractValidationError(f"{nazwa}: brak wymaganych pól: {', '.join(brak)}")
+def _require_fields(data: Any, fields: tuple[str, ...], name: str) -> None:
+    if not isinstance(data, dict):
+        raise ContractValidationError(f"{name}: oczekiwano obiektu JSON")
+    missing = [p for p in fields if p not in data]
+    if missing:
+        raise ContractValidationError(f"{name}: brak wymaganych pól: {', '.join(missing)}")
 
 
-def _jako_str(v: Any) -> str:
+def _as_str(v: Any) -> str:
     if not isinstance(v, str):
         raise ContractValidationError("oczekiwano tekstu")
     return v
 
 
-def _jako_int(v: Any) -> int:
+def _as_int(v: Any) -> int:
     if isinstance(v, bool) or not isinstance(v, int):
         raise ContractValidationError("oczekiwano liczby całkowitej")
     return v
 
 
-def _jako_float(v: Any) -> float:
+def _as_float(v: Any) -> float:
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         raise ContractValidationError("oczekiwano liczby")
     return float(v)
 
 
-def _jako_bool(v: Any) -> bool:
+def _as_bool(v: Any) -> bool:
     if not isinstance(v, bool):
         raise ContractValidationError("oczekiwano wartości logicznej")
     return v
 
 
-def _jako_lista(v: Any) -> list[Any]:
+def _as_list(v: Any) -> list[Any]:
     if not isinstance(v, list):
         raise ContractValidationError("oczekiwano listy")
     return v
@@ -205,32 +207,32 @@ class Envelope:
     correlationId: str | None = None  # Identyfikator koperty polecenia, na które odpowiada zdarzenie.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> Envelope:
-        _wymagane(dane, ("type", "id", "sessionId", "payload", "status", "timestamp"), "Envelope")
+    def from_dict(cls, data: Any) -> Envelope:
+        _require_fields(data, ("type", "id", "sessionId", "payload", "status", "timestamp"), "Envelope")
         return cls(
-            type=_jako_str(dane["type"]),
-            id=_jako_str(dane["id"]),
-            sessionId=_jako_str(dane["sessionId"]),
-            payload=dane["payload"],
-            status=EnvelopeStatus(dane["status"]),
-            timestamp=_jako_str(dane["timestamp"]),
-            seq=(_jako_int(dane["seq"]) if dane.get("seq") is not None else None),
-            correlationId=(_jako_str(dane["correlationId"]) if dane.get("correlationId") is not None else None),
+            type=_as_str(data["type"]),
+            id=_as_str(data["id"]),
+            sessionId=_as_str(data["sessionId"]),
+            payload=data["payload"],
+            status=EnvelopeStatus(data["status"]),
+            timestamp=_as_str(data["timestamp"]),
+            seq=(_as_int(data["seq"]) if data.get("seq") is not None else None),
+            correlationId=(_as_str(data["correlationId"]) if data.get("correlationId") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["type"] = self.type
-        wynik["id"] = self.id
-        wynik["sessionId"] = self.sessionId
-        wynik["payload"] = self.payload
-        wynik["status"] = self.status.value
-        wynik["timestamp"] = self.timestamp
+        result: dict[str, Any] = {}
+        result["type"] = self.type
+        result["id"] = self.id
+        result["sessionId"] = self.sessionId
+        result["payload"] = self.payload
+        result["status"] = self.status.value
+        result["timestamp"] = self.timestamp
         if self.seq is not None:
-            wynik["seq"] = self.seq
+            result["seq"] = self.seq
         if self.correlationId is not None:
-            wynik["correlationId"] = self.correlationId
-        return wynik
+            result["correlationId"] = self.correlationId
+        return result
 
 
 @dataclass
@@ -239,14 +241,14 @@ class Empty:
 
 
     @classmethod
-    def from_dict(cls, dane: Any) -> Empty:
-        _wymagane(dane, (), "Empty")
+    def from_dict(cls, data: Any) -> Empty:
+        _require_fields(data, (), "Empty")
         return cls(
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        return wynik
+        result: dict[str, Any] = {}
+        return result
 
 
 @dataclass
@@ -260,25 +262,25 @@ class DeviceRegistration:
     attestation: list[str] | None = None  # Łańcuch atestacji klucza (Base64), jeśli platforma go udostępnia.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> DeviceRegistration:
-        _wymagane(dane, ("pairingCode", "deviceName", "deviceType", "publicKey"), "DeviceRegistration")
+    def from_dict(cls, data: Any) -> DeviceRegistration:
+        _require_fields(data, ("pairingCode", "deviceName", "deviceType", "publicKey"), "DeviceRegistration")
         return cls(
-            pairingCode=_jako_str(dane["pairingCode"]),
-            deviceName=_jako_str(dane["deviceName"]),
-            deviceType=DeviceType(dane["deviceType"]),
-            publicKey=_jako_str(dane["publicKey"]),
-            attestation=([_jako_str(x) for x in _jako_lista(dane["attestation"])] if dane.get("attestation") is not None else None),
+            pairingCode=_as_str(data["pairingCode"]),
+            deviceName=_as_str(data["deviceName"]),
+            deviceType=DeviceType(data["deviceType"]),
+            publicKey=_as_str(data["publicKey"]),
+            attestation=([_as_str(x) for x in _as_list(data["attestation"])] if data.get("attestation") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["pairingCode"] = self.pairingCode
-        wynik["deviceName"] = self.deviceName
-        wynik["deviceType"] = self.deviceType.value
-        wynik["publicKey"] = self.publicKey
+        result: dict[str, Any] = {}
+        result["pairingCode"] = self.pairingCode
+        result["deviceName"] = self.deviceName
+        result["deviceType"] = self.deviceType.value
+        result["publicKey"] = self.publicKey
         if self.attestation is not None:
-            wynik["attestation"] = [x for x in self.attestation]
-        return wynik
+            result["attestation"] = [x for x in self.attestation]
+        return result
 
 
 @dataclass
@@ -290,20 +292,20 @@ class DeviceRegistered:
     contractVersion: str  # Wersja kontraktu obowiązująca w rdzeniu.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> DeviceRegistered:
-        _wymagane(dane, ("deviceId", "level", "contractVersion"), "DeviceRegistered")
+    def from_dict(cls, data: Any) -> DeviceRegistered:
+        _require_fields(data, ("deviceId", "level", "contractVersion"), "DeviceRegistered")
         return cls(
-            deviceId=_jako_str(dane["deviceId"]),
-            level=DeviceLevel(dane["level"]),
-            contractVersion=_jako_str(dane["contractVersion"]),
+            deviceId=_as_str(data["deviceId"]),
+            level=DeviceLevel(data["level"]),
+            contractVersion=_as_str(data["contractVersion"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["deviceId"] = self.deviceId
-        wynik["level"] = self.level.value
-        wynik["contractVersion"] = self.contractVersion
-        return wynik
+        result: dict[str, Any] = {}
+        result["deviceId"] = self.deviceId
+        result["level"] = self.level.value
+        result["contractVersion"] = self.contractVersion
+        return result
 
 
 @dataclass
@@ -314,18 +316,18 @@ class PairingCodeCreated:
     expiresAt: str  # Wygaśnięcie kodu (10 minut).
 
     @classmethod
-    def from_dict(cls, dane: Any) -> PairingCodeCreated:
-        _wymagane(dane, ("code", "expiresAt"), "PairingCodeCreated")
+    def from_dict(cls, data: Any) -> PairingCodeCreated:
+        _require_fields(data, ("code", "expiresAt"), "PairingCodeCreated")
         return cls(
-            code=_jako_str(dane["code"]),
-            expiresAt=_jako_str(dane["expiresAt"]),
+            code=_as_str(data["code"]),
+            expiresAt=_as_str(data["expiresAt"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["code"] = self.code
-        wynik["expiresAt"] = self.expiresAt
-        return wynik
+        result: dict[str, Any] = {}
+        result["code"] = self.code
+        result["expiresAt"] = self.expiresAt
+        return result
 
 
 @dataclass
@@ -336,18 +338,18 @@ class KeyRotation:
     proof: str  # Podpis nowym kluczem nad tekstem DANACO-TOO-KEY-V1, deviceId i newPublicKey rozdzielonymi znakiem nowego wiersza (Base64).
 
     @classmethod
-    def from_dict(cls, dane: Any) -> KeyRotation:
-        _wymagane(dane, ("newPublicKey", "proof"), "KeyRotation")
+    def from_dict(cls, data: Any) -> KeyRotation:
+        _require_fields(data, ("newPublicKey", "proof"), "KeyRotation")
         return cls(
-            newPublicKey=_jako_str(dane["newPublicKey"]),
-            proof=_jako_str(dane["proof"]),
+            newPublicKey=_as_str(data["newPublicKey"]),
+            proof=_as_str(data["proof"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["newPublicKey"] = self.newPublicKey
-        wynik["proof"] = self.proof
-        return wynik
+        result: dict[str, Any] = {}
+        result["newPublicKey"] = self.newPublicKey
+        result["proof"] = self.proof
+        return result
 
 
 @dataclass
@@ -363,30 +365,30 @@ class DeviceInfo:
     revokedAt: str | None = None  # Czas odwołania; brak = aktywne.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> DeviceInfo:
-        _wymagane(dane, ("deviceId", "name", "deviceType", "level", "createdAt"), "DeviceInfo")
+    def from_dict(cls, data: Any) -> DeviceInfo:
+        _require_fields(data, ("deviceId", "name", "deviceType", "level", "createdAt"), "DeviceInfo")
         return cls(
-            deviceId=_jako_str(dane["deviceId"]),
-            name=_jako_str(dane["name"]),
-            deviceType=DeviceType(dane["deviceType"]),
-            level=DeviceLevel(dane["level"]),
-            createdAt=_jako_str(dane["createdAt"]),
-            lastSeen=(_jako_str(dane["lastSeen"]) if dane.get("lastSeen") is not None else None),
-            revokedAt=(_jako_str(dane["revokedAt"]) if dane.get("revokedAt") is not None else None),
+            deviceId=_as_str(data["deviceId"]),
+            name=_as_str(data["name"]),
+            deviceType=DeviceType(data["deviceType"]),
+            level=DeviceLevel(data["level"]),
+            createdAt=_as_str(data["createdAt"]),
+            lastSeen=(_as_str(data["lastSeen"]) if data.get("lastSeen") is not None else None),
+            revokedAt=(_as_str(data["revokedAt"]) if data.get("revokedAt") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["deviceId"] = self.deviceId
-        wynik["name"] = self.name
-        wynik["deviceType"] = self.deviceType.value
-        wynik["level"] = self.level.value
-        wynik["createdAt"] = self.createdAt
+        result: dict[str, Any] = {}
+        result["deviceId"] = self.deviceId
+        result["name"] = self.name
+        result["deviceType"] = self.deviceType.value
+        result["level"] = self.level.value
+        result["createdAt"] = self.createdAt
         if self.lastSeen is not None:
-            wynik["lastSeen"] = self.lastSeen
+            result["lastSeen"] = self.lastSeen
         if self.revokedAt is not None:
-            wynik["revokedAt"] = self.revokedAt
-        return wynik
+            result["revokedAt"] = self.revokedAt
+        return result
 
 
 @dataclass
@@ -396,16 +398,16 @@ class DeviceList:
     items: list[DeviceInfo]  # Urządzenia.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> DeviceList:
-        _wymagane(dane, ("items",), "DeviceList")
+    def from_dict(cls, data: Any) -> DeviceList:
+        _require_fields(data, ("items",), "DeviceList")
         return cls(
-            items=[DeviceInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+            items=[DeviceInfo.from_dict(x) for x in _as_list(data["items"])],
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["items"] = [x.to_dict() for x in self.items]
-        return wynik
+        result: dict[str, Any] = {}
+        result["items"] = [x.to_dict() for x in self.items]
+        return result
 
 
 @dataclass
@@ -415,17 +417,17 @@ class ConversationCreate:
     title: str | None = None  # Tytuł rozmowy.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> ConversationCreate:
-        _wymagane(dane, (), "ConversationCreate")
+    def from_dict(cls, data: Any) -> ConversationCreate:
+        _require_fields(data, (), "ConversationCreate")
         return cls(
-            title=(_jako_str(dane["title"]) if dane.get("title") is not None else None),
+            title=(_as_str(data["title"]) if data.get("title") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
+        result: dict[str, Any] = {}
         if self.title is not None:
-            wynik["title"] = self.title
-        return wynik
+            result["title"] = self.title
+        return result
 
 
 @dataclass
@@ -438,23 +440,23 @@ class ConversationInfo:
     title: str | None = None  # Tytuł rozmowy.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> ConversationInfo:
-        _wymagane(dane, ("conversationId", "createdAt", "updatedAt"), "ConversationInfo")
+    def from_dict(cls, data: Any) -> ConversationInfo:
+        _require_fields(data, ("conversationId", "createdAt", "updatedAt"), "ConversationInfo")
         return cls(
-            conversationId=_jako_str(dane["conversationId"]),
-            createdAt=_jako_str(dane["createdAt"]),
-            updatedAt=_jako_str(dane["updatedAt"]),
-            title=(_jako_str(dane["title"]) if dane.get("title") is not None else None),
+            conversationId=_as_str(data["conversationId"]),
+            createdAt=_as_str(data["createdAt"]),
+            updatedAt=_as_str(data["updatedAt"]),
+            title=(_as_str(data["title"]) if data.get("title") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["conversationId"] = self.conversationId
-        wynik["createdAt"] = self.createdAt
-        wynik["updatedAt"] = self.updatedAt
+        result: dict[str, Any] = {}
+        result["conversationId"] = self.conversationId
+        result["createdAt"] = self.createdAt
+        result["updatedAt"] = self.updatedAt
         if self.title is not None:
-            wynik["title"] = self.title
-        return wynik
+            result["title"] = self.title
+        return result
 
 
 @dataclass
@@ -464,16 +466,16 @@ class ConversationList:
     items: list[ConversationInfo]  # Rozmowy.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> ConversationList:
-        _wymagane(dane, ("items",), "ConversationList")
+    def from_dict(cls, data: Any) -> ConversationList:
+        _require_fields(data, ("items",), "ConversationList")
         return cls(
-            items=[ConversationInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+            items=[ConversationInfo.from_dict(x) for x in _as_list(data["items"])],
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["items"] = [x.to_dict() for x in self.items]
-        return wynik
+        result: dict[str, Any] = {}
+        result["items"] = [x.to_dict() for x in self.items]
+        return result
 
 
 @dataclass
@@ -484,41 +486,41 @@ class ChatUserMessage:
     text: str  # Treść wiadomości (nie trafia do dziennika technicznego ani audytowego).
 
     @classmethod
-    def from_dict(cls, dane: Any) -> ChatUserMessage:
-        _wymagane(dane, ("conversationId", "text"), "ChatUserMessage")
+    def from_dict(cls, data: Any) -> ChatUserMessage:
+        _require_fields(data, ("conversationId", "text"), "ChatUserMessage")
         return cls(
-            conversationId=_jako_str(dane["conversationId"]),
-            text=_jako_str(dane["text"]),
+            conversationId=_as_str(data["conversationId"]),
+            text=_as_str(data["text"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["conversationId"] = self.conversationId
-        wynik["text"] = self.text
-        return wynik
+        result: dict[str, Any] = {}
+        result["conversationId"] = self.conversationId
+        result["text"] = self.text
+        return result
 
 
 @dataclass
 class SendMessage:
-    """Ciało POST /api/rozmowy/{id}/wiadomosci (identyfikator rozmowy jest w ścieżce)."""
+    """Ciało POST /api/conversations/{id}/messages (identyfikator rozmowy jest w ścieżce)."""
 
     text: str  # Treść wiadomości (nie trafia do dziennika technicznego ani audytowego).
     clientId: str | None = None  # Klucz idempotencji klienta; ponowienie z tym samym kluczem nie uruchamia drugiej odpowiedzi.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> SendMessage:
-        _wymagane(dane, ("text",), "SendMessage")
+    def from_dict(cls, data: Any) -> SendMessage:
+        _require_fields(data, ("text",), "SendMessage")
         return cls(
-            text=_jako_str(dane["text"]),
-            clientId=(_jako_str(dane["clientId"]) if dane.get("clientId") is not None else None),
+            text=_as_str(data["text"]),
+            clientId=(_as_str(data["clientId"]) if data.get("clientId") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["text"] = self.text
+        result: dict[str, Any] = {}
+        result["text"] = self.text
         if self.clientId is not None:
-            wynik["clientId"] = self.clientId
-        return wynik
+            result["clientId"] = self.clientId
+        return result
 
 
 @dataclass
@@ -530,20 +532,20 @@ class MessageAccepted:
     duplicate: bool  # Prawda, gdy ta sama koperta (id) była już przyjęta; odpowiedź nie jest generowana drugi raz.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> MessageAccepted:
-        _wymagane(dane, ("conversationId", "messageId", "duplicate"), "MessageAccepted")
+    def from_dict(cls, data: Any) -> MessageAccepted:
+        _require_fields(data, ("conversationId", "messageId", "duplicate"), "MessageAccepted")
         return cls(
-            conversationId=_jako_str(dane["conversationId"]),
-            messageId=_jako_str(dane["messageId"]),
-            duplicate=_jako_bool(dane["duplicate"]),
+            conversationId=_as_str(data["conversationId"]),
+            messageId=_as_str(data["messageId"]),
+            duplicate=_as_bool(data["duplicate"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["conversationId"] = self.conversationId
-        wynik["messageId"] = self.messageId
-        wynik["duplicate"] = self.duplicate
-        return wynik
+        result: dict[str, Any] = {}
+        result["conversationId"] = self.conversationId
+        result["messageId"] = self.messageId
+        result["duplicate"] = self.duplicate
+        return result
 
 
 @dataclass
@@ -558,26 +560,26 @@ class MessageInfo:
     createdAt: str  # Czas zapisu.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> MessageInfo:
-        _wymagane(dane, ("messageId", "seq", "role", "text", "status", "createdAt"), "MessageInfo")
+    def from_dict(cls, data: Any) -> MessageInfo:
+        _require_fields(data, ("messageId", "seq", "role", "text", "status", "createdAt"), "MessageInfo")
         return cls(
-            messageId=_jako_str(dane["messageId"]),
-            seq=_jako_int(dane["seq"]),
-            role=_jako_str(dane["role"]),
-            text=_jako_str(dane["text"]),
-            status=_jako_str(dane["status"]),
-            createdAt=_jako_str(dane["createdAt"]),
+            messageId=_as_str(data["messageId"]),
+            seq=_as_int(data["seq"]),
+            role=_as_str(data["role"]),
+            text=_as_str(data["text"]),
+            status=_as_str(data["status"]),
+            createdAt=_as_str(data["createdAt"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["messageId"] = self.messageId
-        wynik["seq"] = self.seq
-        wynik["role"] = self.role
-        wynik["text"] = self.text
-        wynik["status"] = self.status
-        wynik["createdAt"] = self.createdAt
-        return wynik
+        result: dict[str, Any] = {}
+        result["messageId"] = self.messageId
+        result["seq"] = self.seq
+        result["role"] = self.role
+        result["text"] = self.text
+        result["status"] = self.status
+        result["createdAt"] = self.createdAt
+        return result
 
 
 @dataclass
@@ -589,20 +591,20 @@ class MessageList:
     hasMore: bool  # Prawda, gdy są dalsze wiadomości po ostatniej zwróconej.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> MessageList:
-        _wymagane(dane, ("conversationId", "items", "hasMore"), "MessageList")
+    def from_dict(cls, data: Any) -> MessageList:
+        _require_fields(data, ("conversationId", "items", "hasMore"), "MessageList")
         return cls(
-            conversationId=_jako_str(dane["conversationId"]),
-            items=[MessageInfo.from_dict(x) for x in _jako_lista(dane["items"])],
-            hasMore=_jako_bool(dane["hasMore"]),
+            conversationId=_as_str(data["conversationId"]),
+            items=[MessageInfo.from_dict(x) for x in _as_list(data["items"])],
+            hasMore=_as_bool(data["hasMore"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["conversationId"] = self.conversationId
-        wynik["items"] = [x.to_dict() for x in self.items]
-        wynik["hasMore"] = self.hasMore
-        return wynik
+        result: dict[str, Any] = {}
+        result["conversationId"] = self.conversationId
+        result["items"] = [x.to_dict() for x in self.items]
+        result["hasMore"] = self.hasMore
+        return result
 
 
 @dataclass
@@ -614,20 +616,20 @@ class ChatChunk:
     text: str  # Fragment tekstu odpowiedzi.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> ChatChunk:
-        _wymagane(dane, ("conversationId", "index", "text"), "ChatChunk")
+    def from_dict(cls, data: Any) -> ChatChunk:
+        _require_fields(data, ("conversationId", "index", "text"), "ChatChunk")
         return cls(
-            conversationId=_jako_str(dane["conversationId"]),
-            index=_jako_int(dane["index"]),
-            text=_jako_str(dane["text"]),
+            conversationId=_as_str(data["conversationId"]),
+            index=_as_int(data["index"]),
+            text=_as_str(data["text"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["conversationId"] = self.conversationId
-        wynik["index"] = self.index
-        wynik["text"] = self.text
-        return wynik
+        result: dict[str, Any] = {}
+        result["conversationId"] = self.conversationId
+        result["index"] = self.index
+        result["text"] = self.text
+        return result
 
 
 @dataclass
@@ -639,20 +641,20 @@ class ChatEnd:
     chunks: int  # Liczba wysłanych fragmentów.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> ChatEnd:
-        _wymagane(dane, ("conversationId", "reason", "chunks"), "ChatEnd")
+    def from_dict(cls, data: Any) -> ChatEnd:
+        _require_fields(data, ("conversationId", "reason", "chunks"), "ChatEnd")
         return cls(
-            conversationId=_jako_str(dane["conversationId"]),
-            reason=ChatEndReason(dane["reason"]),
-            chunks=_jako_int(dane["chunks"]),
+            conversationId=_as_str(data["conversationId"]),
+            reason=ChatEndReason(data["reason"]),
+            chunks=_as_int(data["chunks"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["conversationId"] = self.conversationId
-        wynik["reason"] = self.reason.value
-        wynik["chunks"] = self.chunks
-        return wynik
+        result: dict[str, Any] = {}
+        result["conversationId"] = self.conversationId
+        result["reason"] = self.reason.value
+        result["chunks"] = self.chunks
+        return result
 
 
 @dataclass
@@ -666,27 +668,27 @@ class MemoryWrite:
     retentionClass: str | None = None  # Klasa retencji (domyślnie zależna od rodzaju).
 
     @classmethod
-    def from_dict(cls, dane: Any) -> MemoryWrite:
-        _wymagane(dane, ("kind", "text"), "MemoryWrite")
+    def from_dict(cls, data: Any) -> MemoryWrite:
+        _require_fields(data, ("kind", "text"), "MemoryWrite")
         return cls(
-            kind=MemoryKind(dane["kind"]),
-            text=_jako_str(dane["text"]),
-            source=(_jako_str(dane["source"]) if dane.get("source") is not None else None),
-            confidence=(_jako_float(dane["confidence"]) if dane.get("confidence") is not None else None),
-            retentionClass=(_jako_str(dane["retentionClass"]) if dane.get("retentionClass") is not None else None),
+            kind=MemoryKind(data["kind"]),
+            text=_as_str(data["text"]),
+            source=(_as_str(data["source"]) if data.get("source") is not None else None),
+            confidence=(_as_float(data["confidence"]) if data.get("confidence") is not None else None),
+            retentionClass=(_as_str(data["retentionClass"]) if data.get("retentionClass") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["kind"] = self.kind.value
-        wynik["text"] = self.text
+        result: dict[str, Any] = {}
+        result["kind"] = self.kind.value
+        result["text"] = self.text
         if self.source is not None:
-            wynik["source"] = self.source
+            result["source"] = self.source
         if self.confidence is not None:
-            wynik["confidence"] = self.confidence
+            result["confidence"] = self.confidence
         if self.retentionClass is not None:
-            wynik["retentionClass"] = self.retentionClass
-        return wynik
+            result["retentionClass"] = self.retentionClass
+        return result
 
 
 @dataclass
@@ -698,23 +700,23 @@ class MemoryUpdate:
     kind: MemoryKind | None = None  # Nowy rodzaj.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> MemoryUpdate:
-        _wymagane(dane, (), "MemoryUpdate")
+    def from_dict(cls, data: Any) -> MemoryUpdate:
+        _require_fields(data, (), "MemoryUpdate")
         return cls(
-            text=(_jako_str(dane["text"]) if dane.get("text") is not None else None),
-            confidence=(_jako_float(dane["confidence"]) if dane.get("confidence") is not None else None),
-            kind=(MemoryKind(dane["kind"]) if dane.get("kind") is not None else None),
+            text=(_as_str(data["text"]) if data.get("text") is not None else None),
+            confidence=(_as_float(data["confidence"]) if data.get("confidence") is not None else None),
+            kind=(MemoryKind(data["kind"]) if data.get("kind") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
+        result: dict[str, Any] = {}
         if self.text is not None:
-            wynik["text"] = self.text
+            result["text"] = self.text
         if self.confidence is not None:
-            wynik["confidence"] = self.confidence
+            result["confidence"] = self.confidence
         if self.kind is not None:
-            wynik["kind"] = self.kind.value
-        return wynik
+            result["kind"] = self.kind.value
+        return result
 
 
 @dataclass
@@ -730,29 +732,29 @@ class MemoryItem:
     distance: float | None = None  # Odległość kosinusowa od zapytania (tylko w wyszukiwaniu; mniejsza = bliżej).
 
     @classmethod
-    def from_dict(cls, dane: Any) -> MemoryItem:
-        _wymagane(dane, ("id", "kind", "text", "source", "confidence", "createdAt"), "MemoryItem")
+    def from_dict(cls, data: Any) -> MemoryItem:
+        _require_fields(data, ("id", "kind", "text", "source", "confidence", "createdAt"), "MemoryItem")
         return cls(
-            id=_jako_str(dane["id"]),
-            kind=MemoryKind(dane["kind"]),
-            text=_jako_str(dane["text"]),
-            source=_jako_str(dane["source"]),
-            confidence=_jako_float(dane["confidence"]),
-            createdAt=_jako_str(dane["createdAt"]),
-            distance=(_jako_float(dane["distance"]) if dane.get("distance") is not None else None),
+            id=_as_str(data["id"]),
+            kind=MemoryKind(data["kind"]),
+            text=_as_str(data["text"]),
+            source=_as_str(data["source"]),
+            confidence=_as_float(data["confidence"]),
+            createdAt=_as_str(data["createdAt"]),
+            distance=(_as_float(data["distance"]) if data.get("distance") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["id"] = self.id
-        wynik["kind"] = self.kind.value
-        wynik["text"] = self.text
-        wynik["source"] = self.source
-        wynik["confidence"] = self.confidence
-        wynik["createdAt"] = self.createdAt
+        result: dict[str, Any] = {}
+        result["id"] = self.id
+        result["kind"] = self.kind.value
+        result["text"] = self.text
+        result["source"] = self.source
+        result["confidence"] = self.confidence
+        result["createdAt"] = self.createdAt
         if self.distance is not None:
-            wynik["distance"] = self.distance
-        return wynik
+            result["distance"] = self.distance
+        return result
 
 
 @dataclass
@@ -763,18 +765,18 @@ class MemoryList:
     mode: str  # semantic (indeks pgvector) albo text (zapas bez osadzeń).
 
     @classmethod
-    def from_dict(cls, dane: Any) -> MemoryList:
-        _wymagane(dane, ("items", "mode"), "MemoryList")
+    def from_dict(cls, data: Any) -> MemoryList:
+        _require_fields(data, ("items", "mode"), "MemoryList")
         return cls(
-            items=[MemoryItem.from_dict(x) for x in _jako_lista(dane["items"])],
-            mode=_jako_str(dane["mode"]),
+            items=[MemoryItem.from_dict(x) for x in _as_list(data["items"])],
+            mode=_as_str(data["mode"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["items"] = [x.to_dict() for x in self.items]
-        wynik["mode"] = self.mode
-        return wynik
+        result: dict[str, Any] = {}
+        result["items"] = [x.to_dict() for x in self.items]
+        result["mode"] = self.mode
+        return result
 
 
 @dataclass
@@ -786,21 +788,21 @@ class MemoryDeleted:
     undoAuditId: int | None = None  # Identyfikator wpisu audytu do cofnięcia w ciągu 7 dni (audit.undo).
 
     @classmethod
-    def from_dict(cls, dane: Any) -> MemoryDeleted:
-        _wymagane(dane, ("id", "hard"), "MemoryDeleted")
+    def from_dict(cls, data: Any) -> MemoryDeleted:
+        _require_fields(data, ("id", "hard"), "MemoryDeleted")
         return cls(
-            id=_jako_str(dane["id"]),
-            hard=_jako_bool(dane["hard"]),
-            undoAuditId=(_jako_int(dane["undoAuditId"]) if dane.get("undoAuditId") is not None else None),
+            id=_as_str(data["id"]),
+            hard=_as_bool(data["hard"]),
+            undoAuditId=(_as_int(data["undoAuditId"]) if data.get("undoAuditId") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["id"] = self.id
-        wynik["hard"] = self.hard
+        result: dict[str, Any] = {}
+        result["id"] = self.id
+        result["hard"] = self.hard
         if self.undoAuditId is not None:
-            wynik["undoAuditId"] = self.undoAuditId
-        return wynik
+            result["undoAuditId"] = self.undoAuditId
+        return result
 
 
 @dataclass
@@ -815,31 +817,31 @@ class JobCreate:
     maxAttempts: int | None = None  # Liczba prób (domyślnie 5).
 
     @classmethod
-    def from_dict(cls, dane: Any) -> JobCreate:
-        _wymagane(dane, ("kind",), "JobCreate")
+    def from_dict(cls, data: Any) -> JobCreate:
+        _require_fields(data, ("kind",), "JobCreate")
         return cls(
-            kind=_jako_str(dane["kind"]),
-            title=(_jako_str(dane["title"]) if dane.get("title") is not None else None),
-            requiresApproval=(_jako_bool(dane["requiresApproval"]) if dane.get("requiresApproval") is not None else None),
-            delaySeconds=(_jako_int(dane["delaySeconds"]) if dane.get("delaySeconds") is not None else None),
-            payload=(dane["payload"] if dane.get("payload") is not None else None),
-            maxAttempts=(_jako_int(dane["maxAttempts"]) if dane.get("maxAttempts") is not None else None),
+            kind=_as_str(data["kind"]),
+            title=(_as_str(data["title"]) if data.get("title") is not None else None),
+            requiresApproval=(_as_bool(data["requiresApproval"]) if data.get("requiresApproval") is not None else None),
+            delaySeconds=(_as_int(data["delaySeconds"]) if data.get("delaySeconds") is not None else None),
+            payload=(data["payload"] if data.get("payload") is not None else None),
+            maxAttempts=(_as_int(data["maxAttempts"]) if data.get("maxAttempts") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["kind"] = self.kind
+        result: dict[str, Any] = {}
+        result["kind"] = self.kind
         if self.title is not None:
-            wynik["title"] = self.title
+            result["title"] = self.title
         if self.requiresApproval is not None:
-            wynik["requiresApproval"] = self.requiresApproval
+            result["requiresApproval"] = self.requiresApproval
         if self.delaySeconds is not None:
-            wynik["delaySeconds"] = self.delaySeconds
+            result["delaySeconds"] = self.delaySeconds
         if self.payload is not None:
-            wynik["payload"] = self.payload
+            result["payload"] = self.payload
         if self.maxAttempts is not None:
-            wynik["maxAttempts"] = self.maxAttempts
-        return wynik
+            result["maxAttempts"] = self.maxAttempts
+        return result
 
 
 @dataclass
@@ -856,31 +858,31 @@ class JobInfo:
     title: str | None = None  # Krótki opis.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> JobInfo:
-        _wymagane(dane, ("id", "kind", "state", "runAt", "attempts", "maxAttempts", "createdAt"), "JobInfo")
+    def from_dict(cls, data: Any) -> JobInfo:
+        _require_fields(data, ("id", "kind", "state", "runAt", "attempts", "maxAttempts", "createdAt"), "JobInfo")
         return cls(
-            id=_jako_int(dane["id"]),
-            kind=_jako_str(dane["kind"]),
-            state=JobState(dane["state"]),
-            runAt=_jako_str(dane["runAt"]),
-            attempts=_jako_int(dane["attempts"]),
-            maxAttempts=_jako_int(dane["maxAttempts"]),
-            createdAt=_jako_str(dane["createdAt"]),
-            title=(_jako_str(dane["title"]) if dane.get("title") is not None else None),
+            id=_as_int(data["id"]),
+            kind=_as_str(data["kind"]),
+            state=JobState(data["state"]),
+            runAt=_as_str(data["runAt"]),
+            attempts=_as_int(data["attempts"]),
+            maxAttempts=_as_int(data["maxAttempts"]),
+            createdAt=_as_str(data["createdAt"]),
+            title=(_as_str(data["title"]) if data.get("title") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["id"] = self.id
-        wynik["kind"] = self.kind
-        wynik["state"] = self.state.value
-        wynik["runAt"] = self.runAt
-        wynik["attempts"] = self.attempts
-        wynik["maxAttempts"] = self.maxAttempts
-        wynik["createdAt"] = self.createdAt
+        result: dict[str, Any] = {}
+        result["id"] = self.id
+        result["kind"] = self.kind
+        result["state"] = self.state.value
+        result["runAt"] = self.runAt
+        result["attempts"] = self.attempts
+        result["maxAttempts"] = self.maxAttempts
+        result["createdAt"] = self.createdAt
         if self.title is not None:
-            wynik["title"] = self.title
-        return wynik
+            result["title"] = self.title
+        return result
 
 
 @dataclass
@@ -890,16 +892,16 @@ class JobList:
     items: list[JobInfo]  # Zadania.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> JobList:
-        _wymagane(dane, ("items",), "JobList")
+    def from_dict(cls, data: Any) -> JobList:
+        _require_fields(data, ("items",), "JobList")
         return cls(
-            items=[JobInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+            items=[JobInfo.from_dict(x) for x in _as_list(data["items"])],
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["items"] = [x.to_dict() for x in self.items]
-        return wynik
+        result: dict[str, Any] = {}
+        result["items"] = [x.to_dict() for x in self.items]
+        return result
 
 
 @dataclass
@@ -919,40 +921,40 @@ class DecisionInfo:
     sessionTitle: str | None = None  # Tytuł sesji.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> DecisionInfo:
-        _wymagane(dane, ("id", "kind", "title", "summary", "state", "irreversible", "firstSeenAt"), "DecisionInfo")
+    def from_dict(cls, data: Any) -> DecisionInfo:
+        _require_fields(data, ("id", "kind", "title", "summary", "state", "irreversible", "firstSeenAt"), "DecisionInfo")
         return cls(
-            id=_jako_str(dane["id"]),
-            kind=_jako_str(dane["kind"]),
-            title=_jako_str(dane["title"]),
-            summary=_jako_str(dane["summary"]),
-            state=_jako_str(dane["state"]),
-            irreversible=_jako_bool(dane["irreversible"]),
-            firstSeenAt=_jako_str(dane["firstSeenAt"]),
-            pointNr=(_jako_int(dane["pointNr"]) if dane.get("pointNr") is not None else None),
-            account=(_jako_str(dane["account"]) if dane.get("account") is not None else None),
-            place=(_jako_str(dane["place"]) if dane.get("place") is not None else None),
-            sessionTitle=(_jako_str(dane["sessionTitle"]) if dane.get("sessionTitle") is not None else None),
+            id=_as_str(data["id"]),
+            kind=_as_str(data["kind"]),
+            title=_as_str(data["title"]),
+            summary=_as_str(data["summary"]),
+            state=_as_str(data["state"]),
+            irreversible=_as_bool(data["irreversible"]),
+            firstSeenAt=_as_str(data["firstSeenAt"]),
+            pointNr=(_as_int(data["pointNr"]) if data.get("pointNr") is not None else None),
+            account=(_as_str(data["account"]) if data.get("account") is not None else None),
+            place=(_as_str(data["place"]) if data.get("place") is not None else None),
+            sessionTitle=(_as_str(data["sessionTitle"]) if data.get("sessionTitle") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["id"] = self.id
-        wynik["kind"] = self.kind
-        wynik["title"] = self.title
-        wynik["summary"] = self.summary
-        wynik["state"] = self.state
-        wynik["irreversible"] = self.irreversible
-        wynik["firstSeenAt"] = self.firstSeenAt
+        result: dict[str, Any] = {}
+        result["id"] = self.id
+        result["kind"] = self.kind
+        result["title"] = self.title
+        result["summary"] = self.summary
+        result["state"] = self.state
+        result["irreversible"] = self.irreversible
+        result["firstSeenAt"] = self.firstSeenAt
         if self.pointNr is not None:
-            wynik["pointNr"] = self.pointNr
+            result["pointNr"] = self.pointNr
         if self.account is not None:
-            wynik["account"] = self.account
+            result["account"] = self.account
         if self.place is not None:
-            wynik["place"] = self.place
+            result["place"] = self.place
         if self.sessionTitle is not None:
-            wynik["sessionTitle"] = self.sessionTitle
-        return wynik
+            result["sessionTitle"] = self.sessionTitle
+        return result
 
 
 @dataclass
@@ -962,16 +964,16 @@ class DecisionList:
     items: list[DecisionInfo]  # Decyzje.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> DecisionList:
-        _wymagane(dane, ("items",), "DecisionList")
+    def from_dict(cls, data: Any) -> DecisionList:
+        _require_fields(data, ("items",), "DecisionList")
         return cls(
-            items=[DecisionInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+            items=[DecisionInfo.from_dict(x) for x in _as_list(data["items"])],
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["items"] = [x.to_dict() for x in self.items]
-        return wynik
+        result: dict[str, Any] = {}
+        result["items"] = [x.to_dict() for x in self.items]
+        return result
 
 
 @dataclass
@@ -986,30 +988,30 @@ class DecisionShown:
     pointNr: int | None = None  # Numer punktu.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> DecisionShown:
-        _wymagane(dane, ("id", "instruction"), "DecisionShown")
+    def from_dict(cls, data: Any) -> DecisionShown:
+        _require_fields(data, ("id", "instruction"), "DecisionShown")
         return cls(
-            id=_jako_str(dane["id"]),
-            instruction=_jako_str(dane["instruction"]),
-            account=(_jako_str(dane["account"]) if dane.get("account") is not None else None),
-            sessionId=(_jako_str(dane["sessionId"]) if dane.get("sessionId") is not None else None),
-            place=(_jako_str(dane["place"]) if dane.get("place") is not None else None),
-            pointNr=(_jako_int(dane["pointNr"]) if dane.get("pointNr") is not None else None),
+            id=_as_str(data["id"]),
+            instruction=_as_str(data["instruction"]),
+            account=(_as_str(data["account"]) if data.get("account") is not None else None),
+            sessionId=(_as_str(data["sessionId"]) if data.get("sessionId") is not None else None),
+            place=(_as_str(data["place"]) if data.get("place") is not None else None),
+            pointNr=(_as_int(data["pointNr"]) if data.get("pointNr") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["id"] = self.id
-        wynik["instruction"] = self.instruction
+        result: dict[str, Any] = {}
+        result["id"] = self.id
+        result["instruction"] = self.instruction
         if self.account is not None:
-            wynik["account"] = self.account
+            result["account"] = self.account
         if self.sessionId is not None:
-            wynik["sessionId"] = self.sessionId
+            result["sessionId"] = self.sessionId
         if self.place is not None:
-            wynik["place"] = self.place
+            result["place"] = self.place
         if self.pointNr is not None:
-            wynik["pointNr"] = self.pointNr
-        return wynik
+            result["pointNr"] = self.pointNr
+        return result
 
 
 @dataclass
@@ -1025,33 +1027,33 @@ class OrderInfo:
     costUsd: float | None = None  # Dotychczasowy koszt w USD.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> OrderInfo:
-        _wymagane(dane, ("id", "state"), "OrderInfo")
+    def from_dict(cls, data: Any) -> OrderInfo:
+        _require_fields(data, ("id", "state"), "OrderInfo")
         return cls(
-            id=_jako_str(dane["id"]),
-            state=_jako_str(dane["state"]),
-            sessionId=(_jako_str(dane["sessionId"]) if dane.get("sessionId") is not None else None),
-            account=(_jako_str(dane["account"]) if dane.get("account") is not None else None),
-            role=(_jako_str(dane["role"]) if dane.get("role") is not None else None),
-            title=(_jako_str(dane["title"]) if dane.get("title") is not None else None),
-            costUsd=(_jako_float(dane["costUsd"]) if dane.get("costUsd") is not None else None),
+            id=_as_str(data["id"]),
+            state=_as_str(data["state"]),
+            sessionId=(_as_str(data["sessionId"]) if data.get("sessionId") is not None else None),
+            account=(_as_str(data["account"]) if data.get("account") is not None else None),
+            role=(_as_str(data["role"]) if data.get("role") is not None else None),
+            title=(_as_str(data["title"]) if data.get("title") is not None else None),
+            costUsd=(_as_float(data["costUsd"]) if data.get("costUsd") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["id"] = self.id
-        wynik["state"] = self.state
+        result: dict[str, Any] = {}
+        result["id"] = self.id
+        result["state"] = self.state
         if self.sessionId is not None:
-            wynik["sessionId"] = self.sessionId
+            result["sessionId"] = self.sessionId
         if self.account is not None:
-            wynik["account"] = self.account
+            result["account"] = self.account
         if self.role is not None:
-            wynik["role"] = self.role
+            result["role"] = self.role
         if self.title is not None:
-            wynik["title"] = self.title
+            result["title"] = self.title
         if self.costUsd is not None:
-            wynik["costUsd"] = self.costUsd
-        return wynik
+            result["costUsd"] = self.costUsd
+        return result
 
 
 @dataclass
@@ -1061,16 +1063,16 @@ class OrderList:
     items: list[OrderInfo]  # Zlecenia.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> OrderList:
-        _wymagane(dane, ("items",), "OrderList")
+    def from_dict(cls, data: Any) -> OrderList:
+        _require_fields(data, ("items",), "OrderList")
         return cls(
-            items=[OrderInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+            items=[OrderInfo.from_dict(x) for x in _as_list(data["items"])],
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["items"] = [x.to_dict() for x in self.items]
-        return wynik
+        result: dict[str, Any] = {}
+        result["items"] = [x.to_dict() for x in self.items]
+        return result
 
 
 @dataclass
@@ -1090,45 +1092,45 @@ class AgentStart:
     worktree: str | None = None  # Drzewo robocze agenta.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> AgentStart:
-        _wymagane(dane, ("agentType", "task"), "AgentStart")
+    def from_dict(cls, data: Any) -> AgentStart:
+        _require_fields(data, ("agentType", "task"), "AgentStart")
         return cls(
-            agentType=_jako_str(dane["agentType"]),
-            task=_jako_str(dane["task"]),
-            sessionId=(_jako_str(dane["sessionId"]) if dane.get("sessionId") is not None else None),
-            description=(_jako_str(dane["description"]) if dane.get("description") is not None else None),
-            model=(_jako_str(dane["model"]) if dane.get("model") is not None else None),
-            role=(_jako_str(dane["role"]) if dane.get("role") is not None else None),
-            effort=(_jako_str(dane["effort"]) if dane.get("effort") is not None else None),
-            maxTurns=(_jako_int(dane["maxTurns"]) if dane.get("maxTurns") is not None else None),
-            budgetUsd=(_jako_float(dane["budgetUsd"]) if dane.get("budgetUsd") is not None else None),
-            writeScope=([_jako_str(x) for x in _jako_lista(dane["writeScope"])] if dane.get("writeScope") is not None else None),
-            worktree=(_jako_str(dane["worktree"]) if dane.get("worktree") is not None else None),
+            agentType=_as_str(data["agentType"]),
+            task=_as_str(data["task"]),
+            sessionId=(_as_str(data["sessionId"]) if data.get("sessionId") is not None else None),
+            description=(_as_str(data["description"]) if data.get("description") is not None else None),
+            model=(_as_str(data["model"]) if data.get("model") is not None else None),
+            role=(_as_str(data["role"]) if data.get("role") is not None else None),
+            effort=(_as_str(data["effort"]) if data.get("effort") is not None else None),
+            maxTurns=(_as_int(data["maxTurns"]) if data.get("maxTurns") is not None else None),
+            budgetUsd=(_as_float(data["budgetUsd"]) if data.get("budgetUsd") is not None else None),
+            writeScope=([_as_str(x) for x in _as_list(data["writeScope"])] if data.get("writeScope") is not None else None),
+            worktree=(_as_str(data["worktree"]) if data.get("worktree") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["agentType"] = self.agentType
-        wynik["task"] = self.task
+        result: dict[str, Any] = {}
+        result["agentType"] = self.agentType
+        result["task"] = self.task
         if self.sessionId is not None:
-            wynik["sessionId"] = self.sessionId
+            result["sessionId"] = self.sessionId
         if self.description is not None:
-            wynik["description"] = self.description
+            result["description"] = self.description
         if self.model is not None:
-            wynik["model"] = self.model
+            result["model"] = self.model
         if self.role is not None:
-            wynik["role"] = self.role
+            result["role"] = self.role
         if self.effort is not None:
-            wynik["effort"] = self.effort
+            result["effort"] = self.effort
         if self.maxTurns is not None:
-            wynik["maxTurns"] = self.maxTurns
+            result["maxTurns"] = self.maxTurns
         if self.budgetUsd is not None:
-            wynik["budgetUsd"] = self.budgetUsd
+            result["budgetUsd"] = self.budgetUsd
         if self.writeScope is not None:
-            wynik["writeScope"] = [x for x in self.writeScope]
+            result["writeScope"] = [x for x in self.writeScope]
         if self.worktree is not None:
-            wynik["worktree"] = self.worktree
-        return wynik
+            result["worktree"] = self.worktree
+        return result
 
 
 @dataclass
@@ -1138,16 +1140,16 @@ class AgentMessage:
     text: str  # Treść wiadomości (nie trafia do dziennika audytowego).
 
     @classmethod
-    def from_dict(cls, dane: Any) -> AgentMessage:
-        _wymagane(dane, ("text",), "AgentMessage")
+    def from_dict(cls, data: Any) -> AgentMessage:
+        _require_fields(data, ("text",), "AgentMessage")
         return cls(
-            text=_jako_str(dane["text"]),
+            text=_as_str(data["text"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["text"] = self.text
-        return wynik
+        result: dict[str, Any] = {}
+        result["text"] = self.text
+        return result
 
 
 @dataclass
@@ -1162,29 +1164,29 @@ class AgentInfo:
     ignoredParams: list[str] | None = None  # Parametry pominięte, bo adapter agentów ich jeszcze nie obsługuje.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> AgentInfo:
-        _wymagane(dane, ("sessionId", "number", "state"), "AgentInfo")
+    def from_dict(cls, data: Any) -> AgentInfo:
+        _require_fields(data, ("sessionId", "number", "state"), "AgentInfo")
         return cls(
-            sessionId=_jako_str(dane["sessionId"]),
-            number=_jako_int(dane["number"]),
-            state=_jako_str(dane["state"]),
-            agentType=(_jako_str(dane["agentType"]) if dane.get("agentType") is not None else None),
-            costUsd=(_jako_float(dane["costUsd"]) if dane.get("costUsd") is not None else None),
-            ignoredParams=([_jako_str(x) for x in _jako_lista(dane["ignoredParams"])] if dane.get("ignoredParams") is not None else None),
+            sessionId=_as_str(data["sessionId"]),
+            number=_as_int(data["number"]),
+            state=_as_str(data["state"]),
+            agentType=(_as_str(data["agentType"]) if data.get("agentType") is not None else None),
+            costUsd=(_as_float(data["costUsd"]) if data.get("costUsd") is not None else None),
+            ignoredParams=([_as_str(x) for x in _as_list(data["ignoredParams"])] if data.get("ignoredParams") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["sessionId"] = self.sessionId
-        wynik["number"] = self.number
-        wynik["state"] = self.state
+        result: dict[str, Any] = {}
+        result["sessionId"] = self.sessionId
+        result["number"] = self.number
+        result["state"] = self.state
         if self.agentType is not None:
-            wynik["agentType"] = self.agentType
+            result["agentType"] = self.agentType
         if self.costUsd is not None:
-            wynik["costUsd"] = self.costUsd
+            result["costUsd"] = self.costUsd
         if self.ignoredParams is not None:
-            wynik["ignoredParams"] = [x for x in self.ignoredParams]
-        return wynik
+            result["ignoredParams"] = [x for x in self.ignoredParams]
+        return result
 
 
 @dataclass
@@ -1197,22 +1199,22 @@ class AutonomySetting:
     description: str  # Opis kategorii.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> AutonomySetting:
-        _wymagane(dane, ("category", "level", "lockedMaxLevel", "description"), "AutonomySetting")
+    def from_dict(cls, data: Any) -> AutonomySetting:
+        _require_fields(data, ("category", "level", "lockedMaxLevel", "description"), "AutonomySetting")
         return cls(
-            category=_jako_str(dane["category"]),
-            level=AutonomyLevel(dane["level"]),
-            lockedMaxLevel=_jako_int(dane["lockedMaxLevel"]),
-            description=_jako_str(dane["description"]),
+            category=_as_str(data["category"]),
+            level=AutonomyLevel(data["level"]),
+            lockedMaxLevel=_as_int(data["lockedMaxLevel"]),
+            description=_as_str(data["description"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["category"] = self.category
-        wynik["level"] = self.level.value
-        wynik["lockedMaxLevel"] = self.lockedMaxLevel
-        wynik["description"] = self.description
-        return wynik
+        result: dict[str, Any] = {}
+        result["category"] = self.category
+        result["level"] = self.level.value
+        result["lockedMaxLevel"] = self.lockedMaxLevel
+        result["description"] = self.description
+        return result
 
 
 @dataclass
@@ -1223,18 +1225,18 @@ class AutonomyList:
     items: list[AutonomySetting]  # Ustawienia kategorii.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> AutonomyList:
-        _wymagane(dane, ("defaultLevel", "items"), "AutonomyList")
+    def from_dict(cls, data: Any) -> AutonomyList:
+        _require_fields(data, ("defaultLevel", "items"), "AutonomyList")
         return cls(
-            defaultLevel=AutonomyLevel(dane["defaultLevel"]),
-            items=[AutonomySetting.from_dict(x) for x in _jako_lista(dane["items"])],
+            defaultLevel=AutonomyLevel(data["defaultLevel"]),
+            items=[AutonomySetting.from_dict(x) for x in _as_list(data["items"])],
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["defaultLevel"] = self.defaultLevel.value
-        wynik["items"] = [x.to_dict() for x in self.items]
-        return wynik
+        result: dict[str, Any] = {}
+        result["defaultLevel"] = self.defaultLevel.value
+        result["items"] = [x.to_dict() for x in self.items]
+        return result
 
 
 @dataclass
@@ -1244,16 +1246,16 @@ class AutonomyUpdate:
     level: AutonomyLevel  # Nowy poziom; 3 wymaga potwierdzenia biometrycznego (działanie krytyczne).
 
     @classmethod
-    def from_dict(cls, dane: Any) -> AutonomyUpdate:
-        _wymagane(dane, ("level",), "AutonomyUpdate")
+    def from_dict(cls, data: Any) -> AutonomyUpdate:
+        _require_fields(data, ("level",), "AutonomyUpdate")
         return cls(
-            level=AutonomyLevel(dane["level"]),
+            level=AutonomyLevel(data["level"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["level"] = self.level.value
-        return wynik
+        result: dict[str, Any] = {}
+        result["level"] = self.level.value
+        return result
 
 
 @dataclass
@@ -1264,40 +1266,40 @@ class AuditEntry:
     ts: str  # Czas.
     actor: str  # device:id, admin:nazwa, rule:id lub system.
     plane: str  # command, content lub system.
-    action: str  # obszar.czynnosc.
+    action: str  # area.action.
     level: str  # read, change lub critical.
     result: str  # Skutek działania.
     undoable: bool  # Prawda, gdy wpis ma token cofnięcia i nie został cofnięty.
     conversationId: str | None = None  # Rozmowa, której dotyczy wpis.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> AuditEntry:
-        _wymagane(dane, ("id", "ts", "actor", "plane", "action", "level", "result", "undoable"), "AuditEntry")
+    def from_dict(cls, data: Any) -> AuditEntry:
+        _require_fields(data, ("id", "ts", "actor", "plane", "action", "level", "result", "undoable"), "AuditEntry")
         return cls(
-            id=_jako_int(dane["id"]),
-            ts=_jako_str(dane["ts"]),
-            actor=_jako_str(dane["actor"]),
-            plane=_jako_str(dane["plane"]),
-            action=_jako_str(dane["action"]),
-            level=_jako_str(dane["level"]),
-            result=_jako_str(dane["result"]),
-            undoable=_jako_bool(dane["undoable"]),
-            conversationId=(_jako_str(dane["conversationId"]) if dane.get("conversationId") is not None else None),
+            id=_as_int(data["id"]),
+            ts=_as_str(data["ts"]),
+            actor=_as_str(data["actor"]),
+            plane=_as_str(data["plane"]),
+            action=_as_str(data["action"]),
+            level=_as_str(data["level"]),
+            result=_as_str(data["result"]),
+            undoable=_as_bool(data["undoable"]),
+            conversationId=(_as_str(data["conversationId"]) if data.get("conversationId") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["id"] = self.id
-        wynik["ts"] = self.ts
-        wynik["actor"] = self.actor
-        wynik["plane"] = self.plane
-        wynik["action"] = self.action
-        wynik["level"] = self.level
-        wynik["result"] = self.result
-        wynik["undoable"] = self.undoable
+        result: dict[str, Any] = {}
+        result["id"] = self.id
+        result["ts"] = self.ts
+        result["actor"] = self.actor
+        result["plane"] = self.plane
+        result["action"] = self.action
+        result["level"] = self.level
+        result["result"] = self.result
+        result["undoable"] = self.undoable
         if self.conversationId is not None:
-            wynik["conversationId"] = self.conversationId
-        return wynik
+            result["conversationId"] = self.conversationId
+        return result
 
 
 @dataclass
@@ -1307,16 +1309,16 @@ class AuditList:
     items: list[AuditEntry]  # Wpisy.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> AuditList:
-        _wymagane(dane, ("items",), "AuditList")
+    def from_dict(cls, data: Any) -> AuditList:
+        _require_fields(data, ("items",), "AuditList")
         return cls(
-            items=[AuditEntry.from_dict(x) for x in _jako_lista(dane["items"])],
+            items=[AuditEntry.from_dict(x) for x in _as_list(data["items"])],
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["items"] = [x.to_dict() for x in self.items]
-        return wynik
+        result: dict[str, Any] = {}
+        result["items"] = [x.to_dict() for x in self.items]
+        return result
 
 
 @dataclass
@@ -1327,18 +1329,18 @@ class AuthChallenge:
     expiresInSeconds: int  # Czas na odpowiedź.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> AuthChallenge:
-        _wymagane(dane, ("nonce", "expiresInSeconds"), "AuthChallenge")
+    def from_dict(cls, data: Any) -> AuthChallenge:
+        _require_fields(data, ("nonce", "expiresInSeconds"), "AuthChallenge")
         return cls(
-            nonce=_jako_str(dane["nonce"]),
-            expiresInSeconds=_jako_int(dane["expiresInSeconds"]),
+            nonce=_as_str(data["nonce"]),
+            expiresInSeconds=_as_int(data["expiresInSeconds"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["nonce"] = self.nonce
-        wynik["expiresInSeconds"] = self.expiresInSeconds
-        return wynik
+        result: dict[str, Any] = {}
+        result["nonce"] = self.nonce
+        result["expiresInSeconds"] = self.expiresInSeconds
+        return result
 
 
 @dataclass
@@ -1350,21 +1352,21 @@ class AuthResponse:
     lastEventId: int | None = None  # Ostatni odebrany seq — rdzeń wznawia od następnego zdarzenia.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> AuthResponse:
-        _wymagane(dane, ("deviceId", "signature"), "AuthResponse")
+    def from_dict(cls, data: Any) -> AuthResponse:
+        _require_fields(data, ("deviceId", "signature"), "AuthResponse")
         return cls(
-            deviceId=_jako_str(dane["deviceId"]),
-            signature=_jako_str(dane["signature"]),
-            lastEventId=(_jako_int(dane["lastEventId"]) if dane.get("lastEventId") is not None else None),
+            deviceId=_as_str(data["deviceId"]),
+            signature=_as_str(data["signature"]),
+            lastEventId=(_as_int(data["lastEventId"]) if data.get("lastEventId") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["deviceId"] = self.deviceId
-        wynik["signature"] = self.signature
+        result: dict[str, Any] = {}
+        result["deviceId"] = self.deviceId
+        result["signature"] = self.signature
         if self.lastEventId is not None:
-            wynik["lastEventId"] = self.lastEventId
-        return wynik
+            result["lastEventId"] = self.lastEventId
+        return result
 
 
 @dataclass
@@ -1377,22 +1379,22 @@ class StreamReady:
     resumed: bool  # Prawda, gdy rdzeń odtwarza zaległe zdarzenia od lastEventId.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> StreamReady:
-        _wymagane(dane, ("deviceId", "contractVersion", "lastSeq", "resumed"), "StreamReady")
+    def from_dict(cls, data: Any) -> StreamReady:
+        _require_fields(data, ("deviceId", "contractVersion", "lastSeq", "resumed"), "StreamReady")
         return cls(
-            deviceId=_jako_str(dane["deviceId"]),
-            contractVersion=_jako_str(dane["contractVersion"]),
-            lastSeq=_jako_int(dane["lastSeq"]),
-            resumed=_jako_bool(dane["resumed"]),
+            deviceId=_as_str(data["deviceId"]),
+            contractVersion=_as_str(data["contractVersion"]),
+            lastSeq=_as_int(data["lastSeq"]),
+            resumed=_as_bool(data["resumed"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["deviceId"] = self.deviceId
-        wynik["contractVersion"] = self.contractVersion
-        wynik["lastSeq"] = self.lastSeq
-        wynik["resumed"] = self.resumed
-        return wynik
+        result: dict[str, Any] = {}
+        result["deviceId"] = self.deviceId
+        result["contractVersion"] = self.contractVersion
+        result["lastSeq"] = self.lastSeq
+        result["resumed"] = self.resumed
+        return result
 
 
 @dataclass
@@ -1407,27 +1409,27 @@ class SystemSnapshot:
     modelAccounts: Any | None = None  # Kolejka kont modelu i rotacja (bez sekretów): mode, available, total, queue, switches24h, recent.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> SystemSnapshot:
-        _wymagane(dane, ("lastSeq", "pendingDecisions", "pendingJobs", "activeAgents", "conversations"), "SystemSnapshot")
+    def from_dict(cls, data: Any) -> SystemSnapshot:
+        _require_fields(data, ("lastSeq", "pendingDecisions", "pendingJobs", "activeAgents", "conversations"), "SystemSnapshot")
         return cls(
-            lastSeq=_jako_int(dane["lastSeq"]),
-            pendingDecisions=_jako_int(dane["pendingDecisions"]),
-            pendingJobs=_jako_int(dane["pendingJobs"]),
-            activeAgents=_jako_int(dane["activeAgents"]),
-            conversations=_jako_int(dane["conversations"]),
-            modelAccounts=(dane["modelAccounts"] if dane.get("modelAccounts") is not None else None),
+            lastSeq=_as_int(data["lastSeq"]),
+            pendingDecisions=_as_int(data["pendingDecisions"]),
+            pendingJobs=_as_int(data["pendingJobs"]),
+            activeAgents=_as_int(data["activeAgents"]),
+            conversations=_as_int(data["conversations"]),
+            modelAccounts=(data["modelAccounts"] if data.get("modelAccounts") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["lastSeq"] = self.lastSeq
-        wynik["pendingDecisions"] = self.pendingDecisions
-        wynik["pendingJobs"] = self.pendingJobs
-        wynik["activeAgents"] = self.activeAgents
-        wynik["conversations"] = self.conversations
+        result: dict[str, Any] = {}
+        result["lastSeq"] = self.lastSeq
+        result["pendingDecisions"] = self.pendingDecisions
+        result["pendingJobs"] = self.pendingJobs
+        result["activeAgents"] = self.activeAgents
+        result["conversations"] = self.conversations
         if self.modelAccounts is not None:
-            wynik["modelAccounts"] = self.modelAccounts
-        return wynik
+            result["modelAccounts"] = self.modelAccounts
+        return result
 
 
 @dataclass
@@ -1439,21 +1441,21 @@ class Notification:
     refId: str | None = None  # Identyfikator powiązanego zasobu.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> Notification:
-        _wymagane(dane, ("kind", "title"), "Notification")
+    def from_dict(cls, data: Any) -> Notification:
+        _require_fields(data, ("kind", "title"), "Notification")
         return cls(
-            kind=_jako_str(dane["kind"]),
-            title=_jako_str(dane["title"]),
-            refId=(_jako_str(dane["refId"]) if dane.get("refId") is not None else None),
+            kind=_as_str(data["kind"]),
+            title=_as_str(data["title"]),
+            refId=(_as_str(data["refId"]) if data.get("refId") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["kind"] = self.kind
-        wynik["title"] = self.title
+        result: dict[str, Any] = {}
+        result["kind"] = self.kind
+        result["title"] = self.title
         if self.refId is not None:
-            wynik["refId"] = self.refId
-        return wynik
+            result["refId"] = self.refId
+        return result
 
 
 @dataclass
@@ -1475,43 +1477,43 @@ class MailMessageInfo:
     snippet: str | None = None  # Krótki fragment treści.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> MailMessageInfo:
-        _wymagane(dane, ("id", "account", "sender", "subject", "receivedAt", "unread", "label", "category", "confidence", "reasons"), "MailMessageInfo")
+    def from_dict(cls, data: Any) -> MailMessageInfo:
+        _require_fields(data, ("id", "account", "sender", "subject", "receivedAt", "unread", "label", "category", "confidence", "reasons"), "MailMessageInfo")
         return cls(
-            id=_jako_int(dane["id"]),
-            account=_jako_str(dane["account"]),
-            sender=_jako_str(dane["sender"]),
-            subject=_jako_str(dane["subject"]),
-            receivedAt=_jako_str(dane["receivedAt"]),
-            unread=_jako_bool(dane["unread"]),
-            label=_jako_str(dane["label"]),
-            category=_jako_str(dane["category"]),
-            confidence=_jako_float(dane["confidence"]),
-            reasons=[_jako_str(x) for x in _jako_lista(dane["reasons"])],
-            threadId=(_jako_str(dane["threadId"]) if dane.get("threadId") is not None else None),
-            senderName=(_jako_str(dane["senderName"]) if dane.get("senderName") is not None else None),
-            snippet=(_jako_str(dane["snippet"]) if dane.get("snippet") is not None else None),
+            id=_as_int(data["id"]),
+            account=_as_str(data["account"]),
+            sender=_as_str(data["sender"]),
+            subject=_as_str(data["subject"]),
+            receivedAt=_as_str(data["receivedAt"]),
+            unread=_as_bool(data["unread"]),
+            label=_as_str(data["label"]),
+            category=_as_str(data["category"]),
+            confidence=_as_float(data["confidence"]),
+            reasons=[_as_str(x) for x in _as_list(data["reasons"])],
+            threadId=(_as_str(data["threadId"]) if data.get("threadId") is not None else None),
+            senderName=(_as_str(data["senderName"]) if data.get("senderName") is not None else None),
+            snippet=(_as_str(data["snippet"]) if data.get("snippet") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["id"] = self.id
-        wynik["account"] = self.account
-        wynik["sender"] = self.sender
-        wynik["subject"] = self.subject
-        wynik["receivedAt"] = self.receivedAt
-        wynik["unread"] = self.unread
-        wynik["label"] = self.label
-        wynik["category"] = self.category
-        wynik["confidence"] = self.confidence
-        wynik["reasons"] = [x for x in self.reasons]
+        result: dict[str, Any] = {}
+        result["id"] = self.id
+        result["account"] = self.account
+        result["sender"] = self.sender
+        result["subject"] = self.subject
+        result["receivedAt"] = self.receivedAt
+        result["unread"] = self.unread
+        result["label"] = self.label
+        result["category"] = self.category
+        result["confidence"] = self.confidence
+        result["reasons"] = [x for x in self.reasons]
         if self.threadId is not None:
-            wynik["threadId"] = self.threadId
+            result["threadId"] = self.threadId
         if self.senderName is not None:
-            wynik["senderName"] = self.senderName
+            result["senderName"] = self.senderName
         if self.snippet is not None:
-            wynik["snippet"] = self.snippet
-        return wynik
+            result["snippet"] = self.snippet
+        return result
 
 
 @dataclass
@@ -1521,36 +1523,36 @@ class MailList:
     items: list[MailMessageInfo]  # Wiadomości.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> MailList:
-        _wymagane(dane, ("items",), "MailList")
+    def from_dict(cls, data: Any) -> MailList:
+        _require_fields(data, ("items",), "MailList")
         return cls(
-            items=[MailMessageInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+            items=[MailMessageInfo.from_dict(x) for x in _as_list(data["items"])],
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["items"] = [x.to_dict() for x in self.items]
-        return wynik
+        result: dict[str, Any] = {}
+        result["items"] = [x.to_dict() for x in self.items]
+        return result
 
 
 @dataclass
 class MailDraftRequest:
-    """Ciało POST /api/poczta/{id}/szkic."""
+    """Ciało POST /api/mail/{id}/draft."""
 
     instruction: str | None = None  # Wskazówka dla szkicu (do 300 znaków).
 
     @classmethod
-    def from_dict(cls, dane: Any) -> MailDraftRequest:
-        _wymagane(dane, (), "MailDraftRequest")
+    def from_dict(cls, data: Any) -> MailDraftRequest:
+        _require_fields(data, (), "MailDraftRequest")
         return cls(
-            instruction=(_jako_str(dane["instruction"]) if dane.get("instruction") is not None else None),
+            instruction=(_as_str(data["instruction"]) if data.get("instruction") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
+        result: dict[str, Any] = {}
         if self.instruction is not None:
-            wynik["instruction"] = self.instruction
-        return wynik
+            result["instruction"] = self.instruction
+        return result
 
 
 @dataclass
@@ -1572,49 +1574,49 @@ class MailDraftInfo:
     reason: str | None = None  # Powód braku szkicu.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> MailDraftInfo:
-        _wymagane(dane, ("messageId", "category", "level", "state"), "MailDraftInfo")
+    def from_dict(cls, data: Any) -> MailDraftInfo:
+        _require_fields(data, ("messageId", "category", "level", "state"), "MailDraftInfo")
         return cls(
-            messageId=_jako_int(dane["messageId"]),
-            category=_jako_str(dane["category"]),
-            level=_jako_int(dane["level"]),
-            state=_jako_str(dane["state"]),
-            id=(_jako_int(dane["id"]) if dane.get("id") is not None else None),
-            account=(_jako_str(dane["account"]) if dane.get("account") is not None else None),
-            recipient=(_jako_str(dane["recipient"]) if dane.get("recipient") is not None else None),
-            subject=(_jako_str(dane["subject"]) if dane.get("subject") is not None else None),
-            body=(_jako_str(dane["body"]) if dane.get("body") is not None else None),
-            labeled=(_jako_bool(dane["labeled"]) if dane.get("labeled") is not None else None),
-            jobId=(_jako_int(dane["jobId"]) if dane.get("jobId") is not None else None),
-            createdAt=(_jako_str(dane["createdAt"]) if dane.get("createdAt") is not None else None),
-            reason=(_jako_str(dane["reason"]) if dane.get("reason") is not None else None),
+            messageId=_as_int(data["messageId"]),
+            category=_as_str(data["category"]),
+            level=_as_int(data["level"]),
+            state=_as_str(data["state"]),
+            id=(_as_int(data["id"]) if data.get("id") is not None else None),
+            account=(_as_str(data["account"]) if data.get("account") is not None else None),
+            recipient=(_as_str(data["recipient"]) if data.get("recipient") is not None else None),
+            subject=(_as_str(data["subject"]) if data.get("subject") is not None else None),
+            body=(_as_str(data["body"]) if data.get("body") is not None else None),
+            labeled=(_as_bool(data["labeled"]) if data.get("labeled") is not None else None),
+            jobId=(_as_int(data["jobId"]) if data.get("jobId") is not None else None),
+            createdAt=(_as_str(data["createdAt"]) if data.get("createdAt") is not None else None),
+            reason=(_as_str(data["reason"]) if data.get("reason") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["messageId"] = self.messageId
-        wynik["category"] = self.category
-        wynik["level"] = self.level
-        wynik["state"] = self.state
+        result: dict[str, Any] = {}
+        result["messageId"] = self.messageId
+        result["category"] = self.category
+        result["level"] = self.level
+        result["state"] = self.state
         if self.id is not None:
-            wynik["id"] = self.id
+            result["id"] = self.id
         if self.account is not None:
-            wynik["account"] = self.account
+            result["account"] = self.account
         if self.recipient is not None:
-            wynik["recipient"] = self.recipient
+            result["recipient"] = self.recipient
         if self.subject is not None:
-            wynik["subject"] = self.subject
+            result["subject"] = self.subject
         if self.body is not None:
-            wynik["body"] = self.body
+            result["body"] = self.body
         if self.labeled is not None:
-            wynik["labeled"] = self.labeled
+            result["labeled"] = self.labeled
         if self.jobId is not None:
-            wynik["jobId"] = self.jobId
+            result["jobId"] = self.jobId
         if self.createdAt is not None:
-            wynik["createdAt"] = self.createdAt
+            result["createdAt"] = self.createdAt
         if self.reason is not None:
-            wynik["reason"] = self.reason
-        return wynik
+            result["reason"] = self.reason
+        return result
 
 
 @dataclass
@@ -1624,16 +1626,16 @@ class MailDraftList:
     items: list[MailDraftInfo]  # Szkice.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> MailDraftList:
-        _wymagane(dane, ("items",), "MailDraftList")
+    def from_dict(cls, data: Any) -> MailDraftList:
+        _require_fields(data, ("items",), "MailDraftList")
         return cls(
-            items=[MailDraftInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+            items=[MailDraftInfo.from_dict(x) for x in _as_list(data["items"])],
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["items"] = [x.to_dict() for x in self.items]
-        return wynik
+        result: dict[str, Any] = {}
+        result["items"] = [x.to_dict() for x in self.items]
+        return result
 
 
 @dataclass
@@ -1647,24 +1649,24 @@ class CalendarEventInfo:
     allDay: bool  # Wydarzenie całodniowe.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> CalendarEventInfo:
-        _wymagane(dane, ("uid", "start", "end", "summary", "allDay"), "CalendarEventInfo")
+    def from_dict(cls, data: Any) -> CalendarEventInfo:
+        _require_fields(data, ("uid", "start", "end", "summary", "allDay"), "CalendarEventInfo")
         return cls(
-            uid=_jako_str(dane["uid"]),
-            start=_jako_str(dane["start"]),
-            end=_jako_str(dane["end"]),
-            summary=_jako_str(dane["summary"]),
-            allDay=_jako_bool(dane["allDay"]),
+            uid=_as_str(data["uid"]),
+            start=_as_str(data["start"]),
+            end=_as_str(data["end"]),
+            summary=_as_str(data["summary"]),
+            allDay=_as_bool(data["allDay"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["uid"] = self.uid
-        wynik["start"] = self.start
-        wynik["end"] = self.end
-        wynik["summary"] = self.summary
-        wynik["allDay"] = self.allDay
-        return wynik
+        result: dict[str, Any] = {}
+        result["uid"] = self.uid
+        result["start"] = self.start
+        result["end"] = self.end
+        result["summary"] = self.summary
+        result["allDay"] = self.allDay
+        return result
 
 
 @dataclass
@@ -1674,21 +1676,21 @@ class CalendarEventList:
     items: list[CalendarEventInfo]  # Wydarzenia.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> CalendarEventList:
-        _wymagane(dane, ("items",), "CalendarEventList")
+    def from_dict(cls, data: Any) -> CalendarEventList:
+        _require_fields(data, ("items",), "CalendarEventList")
         return cls(
-            items=[CalendarEventInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+            items=[CalendarEventInfo.from_dict(x) for x in _as_list(data["items"])],
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["items"] = [x.to_dict() for x in self.items]
-        return wynik
+        result: dict[str, Any] = {}
+        result["items"] = [x.to_dict() for x in self.items]
+        return result
 
 
 @dataclass
 class CalendarProposalRequest:
-    """Ciało POST /api/kalendarz/propozycja."""
+    """Ciało POST /api/calendar/proposal."""
 
     subject: str  # Temat spotkania.
     durationMinutes: int  # Czas trwania 5–480 minut.
@@ -1697,27 +1699,27 @@ class CalendarProposalRequest:
     count: int | None = None  # Liczba propozycji (domyślnie 3).
 
     @classmethod
-    def from_dict(cls, dane: Any) -> CalendarProposalRequest:
-        _wymagane(dane, ("subject", "durationMinutes"), "CalendarProposalRequest")
+    def from_dict(cls, data: Any) -> CalendarProposalRequest:
+        _require_fields(data, ("subject", "durationMinutes"), "CalendarProposalRequest")
         return cls(
-            subject=_jako_str(dane["subject"]),
-            durationMinutes=_jako_int(dane["durationMinutes"]),
-            windowStart=(_jako_str(dane["windowStart"]) if dane.get("windowStart") is not None else None),
-            windowEnd=(_jako_str(dane["windowEnd"]) if dane.get("windowEnd") is not None else None),
-            count=(_jako_int(dane["count"]) if dane.get("count") is not None else None),
+            subject=_as_str(data["subject"]),
+            durationMinutes=_as_int(data["durationMinutes"]),
+            windowStart=(_as_str(data["windowStart"]) if data.get("windowStart") is not None else None),
+            windowEnd=(_as_str(data["windowEnd"]) if data.get("windowEnd") is not None else None),
+            count=(_as_int(data["count"]) if data.get("count") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["subject"] = self.subject
-        wynik["durationMinutes"] = self.durationMinutes
+        result: dict[str, Any] = {}
+        result["subject"] = self.subject
+        result["durationMinutes"] = self.durationMinutes
         if self.windowStart is not None:
-            wynik["windowStart"] = self.windowStart
+            result["windowStart"] = self.windowStart
         if self.windowEnd is not None:
-            wynik["windowEnd"] = self.windowEnd
+            result["windowEnd"] = self.windowEnd
         if self.count is not None:
-            wynik["count"] = self.count
-        return wynik
+            result["count"] = self.count
+        return result
 
 
 @dataclass
@@ -1728,18 +1730,18 @@ class CalendarSlot:
     end: str  # Koniec.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> CalendarSlot:
-        _wymagane(dane, ("start", "end"), "CalendarSlot")
+    def from_dict(cls, data: Any) -> CalendarSlot:
+        _require_fields(data, ("start", "end"), "CalendarSlot")
         return cls(
-            start=_jako_str(dane["start"]),
-            end=_jako_str(dane["end"]),
+            start=_as_str(data["start"]),
+            end=_as_str(data["end"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["start"] = self.start
-        wynik["end"] = self.end
-        return wynik
+        result: dict[str, Any] = {}
+        result["start"] = self.start
+        result["end"] = self.end
+        return result
 
 
 @dataclass
@@ -1751,20 +1753,20 @@ class CalendarProposal:
     text: str  # Tekst propozycji.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> CalendarProposal:
-        _wymagane(dane, ("subject", "slots", "text"), "CalendarProposal")
+    def from_dict(cls, data: Any) -> CalendarProposal:
+        _require_fields(data, ("subject", "slots", "text"), "CalendarProposal")
         return cls(
-            subject=_jako_str(dane["subject"]),
-            slots=[CalendarSlot.from_dict(x) for x in _jako_lista(dane["slots"])],
-            text=_jako_str(dane["text"]),
+            subject=_as_str(data["subject"]),
+            slots=[CalendarSlot.from_dict(x) for x in _as_list(data["slots"])],
+            text=_as_str(data["text"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["subject"] = self.subject
-        wynik["slots"] = [x.to_dict() for x in self.slots]
-        wynik["text"] = self.text
-        return wynik
+        result: dict[str, Any] = {}
+        result["subject"] = self.subject
+        result["slots"] = [x.to_dict() for x in self.slots]
+        result["text"] = self.text
+        return result
 
 
 @dataclass
@@ -1778,24 +1780,24 @@ class ContextSnapshot:
     pendingApprovals: int  # Zadania czekające na zatwierdzenie.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> ContextSnapshot:
-        _wymagane(dane, ("generatedAt", "calendar", "unread", "openDecisions", "pendingApprovals"), "ContextSnapshot")
+    def from_dict(cls, data: Any) -> ContextSnapshot:
+        _require_fields(data, ("generatedAt", "calendar", "unread", "openDecisions", "pendingApprovals"), "ContextSnapshot")
         return cls(
-            generatedAt=_jako_str(dane["generatedAt"]),
-            calendar=dane["calendar"],
-            unread=dane["unread"],
-            openDecisions=_jako_int(dane["openDecisions"]),
-            pendingApprovals=_jako_int(dane["pendingApprovals"]),
+            generatedAt=_as_str(data["generatedAt"]),
+            calendar=data["calendar"],
+            unread=data["unread"],
+            openDecisions=_as_int(data["openDecisions"]),
+            pendingApprovals=_as_int(data["pendingApprovals"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["generatedAt"] = self.generatedAt
-        wynik["calendar"] = self.calendar
-        wynik["unread"] = self.unread
-        wynik["openDecisions"] = self.openDecisions
-        wynik["pendingApprovals"] = self.pendingApprovals
-        return wynik
+        result: dict[str, Any] = {}
+        result["generatedAt"] = self.generatedAt
+        result["calendar"] = self.calendar
+        result["unread"] = self.unread
+        result["openDecisions"] = self.openDecisions
+        result["pendingApprovals"] = self.pendingApprovals
+        return result
 
 
 @dataclass
@@ -1810,48 +1812,48 @@ class PhoneEventIn:
     occurredAt: str | None = None  # Czas zdarzenia.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> PhoneEventIn:
-        _wymagane(dane, ("externalId", "kind", "peer"), "PhoneEventIn")
+    def from_dict(cls, data: Any) -> PhoneEventIn:
+        _require_fields(data, ("externalId", "kind", "peer"), "PhoneEventIn")
         return cls(
-            externalId=_jako_str(dane["externalId"]),
-            kind=_jako_str(dane["kind"]),
-            peer=_jako_str(dane["peer"]),
-            peerName=(_jako_str(dane["peerName"]) if dane.get("peerName") is not None else None),
-            text=(_jako_str(dane["text"]) if dane.get("text") is not None else None),
-            occurredAt=(_jako_str(dane["occurredAt"]) if dane.get("occurredAt") is not None else None),
+            externalId=_as_str(data["externalId"]),
+            kind=_as_str(data["kind"]),
+            peer=_as_str(data["peer"]),
+            peerName=(_as_str(data["peerName"]) if data.get("peerName") is not None else None),
+            text=(_as_str(data["text"]) if data.get("text") is not None else None),
+            occurredAt=(_as_str(data["occurredAt"]) if data.get("occurredAt") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["externalId"] = self.externalId
-        wynik["kind"] = self.kind
-        wynik["peer"] = self.peer
+        result: dict[str, Any] = {}
+        result["externalId"] = self.externalId
+        result["kind"] = self.kind
+        result["peer"] = self.peer
         if self.peerName is not None:
-            wynik["peerName"] = self.peerName
+            result["peerName"] = self.peerName
         if self.text is not None:
-            wynik["text"] = self.text
+            result["text"] = self.text
         if self.occurredAt is not None:
-            wynik["occurredAt"] = self.occurredAt
-        return wynik
+            result["occurredAt"] = self.occurredAt
+        return result
 
 
 @dataclass
 class PhoneEventsRequest:
-    """Ciało POST /api/telefon/zdarzenia (do 50 zdarzeń)."""
+    """Ciało POST /api/phone/events (do 50 zdarzeń)."""
 
     events: list[PhoneEventIn]  # Zdarzenia.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> PhoneEventsRequest:
-        _wymagane(dane, ("events",), "PhoneEventsRequest")
+    def from_dict(cls, data: Any) -> PhoneEventsRequest:
+        _require_fields(data, ("events",), "PhoneEventsRequest")
         return cls(
-            events=[PhoneEventIn.from_dict(x) for x in _jako_lista(dane["events"])],
+            events=[PhoneEventIn.from_dict(x) for x in _as_list(data["events"])],
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["events"] = [x.to_dict() for x in self.events]
-        return wynik
+        result: dict[str, Any] = {}
+        result["events"] = [x.to_dict() for x in self.events]
+        return result
 
 
 @dataclass
@@ -1870,35 +1872,35 @@ class PhoneEventInfo:
     snippet: str | None = None  # Krótki fragment SMS.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> PhoneEventInfo:
-        _wymagane(dane, ("id", "externalId", "kind", "peer", "occurredAt", "label", "category", "confidence", "notified"), "PhoneEventInfo")
+    def from_dict(cls, data: Any) -> PhoneEventInfo:
+        _require_fields(data, ("id", "externalId", "kind", "peer", "occurredAt", "label", "category", "confidence", "notified"), "PhoneEventInfo")
         return cls(
-            id=_jako_int(dane["id"]),
-            externalId=_jako_str(dane["externalId"]),
-            kind=_jako_str(dane["kind"]),
-            peer=_jako_str(dane["peer"]),
-            occurredAt=_jako_str(dane["occurredAt"]),
-            label=_jako_str(dane["label"]),
-            category=_jako_str(dane["category"]),
-            confidence=_jako_float(dane["confidence"]),
-            notified=_jako_bool(dane["notified"]),
-            snippet=(_jako_str(dane["snippet"]) if dane.get("snippet") is not None else None),
+            id=_as_int(data["id"]),
+            externalId=_as_str(data["externalId"]),
+            kind=_as_str(data["kind"]),
+            peer=_as_str(data["peer"]),
+            occurredAt=_as_str(data["occurredAt"]),
+            label=_as_str(data["label"]),
+            category=_as_str(data["category"]),
+            confidence=_as_float(data["confidence"]),
+            notified=_as_bool(data["notified"]),
+            snippet=(_as_str(data["snippet"]) if data.get("snippet") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["id"] = self.id
-        wynik["externalId"] = self.externalId
-        wynik["kind"] = self.kind
-        wynik["peer"] = self.peer
-        wynik["occurredAt"] = self.occurredAt
-        wynik["label"] = self.label
-        wynik["category"] = self.category
-        wynik["confidence"] = self.confidence
-        wynik["notified"] = self.notified
+        result: dict[str, Any] = {}
+        result["id"] = self.id
+        result["externalId"] = self.externalId
+        result["kind"] = self.kind
+        result["peer"] = self.peer
+        result["occurredAt"] = self.occurredAt
+        result["label"] = self.label
+        result["category"] = self.category
+        result["confidence"] = self.confidence
+        result["notified"] = self.notified
         if self.snippet is not None:
-            wynik["snippet"] = self.snippet
-        return wynik
+            result["snippet"] = self.snippet
+        return result
 
 
 @dataclass
@@ -1910,20 +1912,20 @@ class PhoneEventsResult:
     items: list[PhoneEventInfo]  # Przyjęte zdarzenia.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> PhoneEventsResult:
-        _wymagane(dane, ("accepted", "duplicates", "items"), "PhoneEventsResult")
+    def from_dict(cls, data: Any) -> PhoneEventsResult:
+        _require_fields(data, ("accepted", "duplicates", "items"), "PhoneEventsResult")
         return cls(
-            accepted=_jako_int(dane["accepted"]),
-            duplicates=_jako_int(dane["duplicates"]),
-            items=[PhoneEventInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+            accepted=_as_int(data["accepted"]),
+            duplicates=_as_int(data["duplicates"]),
+            items=[PhoneEventInfo.from_dict(x) for x in _as_list(data["items"])],
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["accepted"] = self.accepted
-        wynik["duplicates"] = self.duplicates
-        wynik["items"] = [x.to_dict() for x in self.items]
-        return wynik
+        result: dict[str, Any] = {}
+        result["accepted"] = self.accepted
+        result["duplicates"] = self.duplicates
+        result["items"] = [x.to_dict() for x in self.items]
+        return result
 
 
 @dataclass
@@ -1934,18 +1936,18 @@ class QueueChanged:
     state: JobState  # Nowy stan.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> QueueChanged:
-        _wymagane(dane, ("jobId", "state"), "QueueChanged")
+    def from_dict(cls, data: Any) -> QueueChanged:
+        _require_fields(data, ("jobId", "state"), "QueueChanged")
         return cls(
-            jobId=_jako_int(dane["jobId"]),
-            state=JobState(dane["state"]),
+            jobId=_as_int(data["jobId"]),
+            state=JobState(data["state"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["jobId"] = self.jobId
-        wynik["state"] = self.state.value
-        return wynik
+        result: dict[str, Any] = {}
+        result["jobId"] = self.jobId
+        result["state"] = self.state.value
+        return result
 
 
 @dataclass
@@ -1955,16 +1957,16 @@ class Heartbeat:
     time: str  # Czas rdzenia.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> Heartbeat:
-        _wymagane(dane, ("time",), "Heartbeat")
+    def from_dict(cls, data: Any) -> Heartbeat:
+        _require_fields(data, ("time",), "Heartbeat")
         return cls(
-            time=_jako_str(dane["time"]),
+            time=_as_str(data["time"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["time"] = self.time
-        return wynik
+        result: dict[str, Any] = {}
+        result["time"] = self.time
+        return result
 
 
 @dataclass
@@ -1976,20 +1978,20 @@ class HealthStatus:
     sha: str  # Skrót commita wydania.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> HealthStatus:
-        _wymagane(dane, ("status", "version", "sha"), "HealthStatus")
+    def from_dict(cls, data: Any) -> HealthStatus:
+        _require_fields(data, ("status", "version", "sha"), "HealthStatus")
         return cls(
-            status=_jako_str(dane["status"]),
-            version=_jako_str(dane["version"]),
-            sha=_jako_str(dane["sha"]),
+            status=_as_str(data["status"]),
+            version=_as_str(data["version"]),
+            sha=_as_str(data["sha"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["status"] = self.status
-        wynik["version"] = self.version
-        wynik["sha"] = self.sha
-        return wynik
+        result: dict[str, Any] = {}
+        result["status"] = self.status
+        result["version"] = self.version
+        result["sha"] = self.sha
+        return result
 
 
 @dataclass
@@ -2000,18 +2002,18 @@ class ErrorPayload:
     message: str  # Opis po polsku, bez danych treści wiadomości.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> ErrorPayload:
-        _wymagane(dane, ("code", "message"), "ErrorPayload")
+    def from_dict(cls, data: Any) -> ErrorPayload:
+        _require_fields(data, ("code", "message"), "ErrorPayload")
         return cls(
-            code=_jako_str(dane["code"]),
-            message=_jako_str(dane["message"]),
+            code=_as_str(data["code"]),
+            message=_as_str(data["message"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["code"] = self.code
-        wynik["message"] = self.message
-        return wynik
+        result: dict[str, Any] = {}
+        result["code"] = self.code
+        result["message"] = self.message
+        return result
 
 
 @dataclass
@@ -2022,18 +2024,18 @@ class ChatCancelled:
     cancelled: bool  # Prawda: odpowiedź trwała i została przerwana (koniec strumienia: chat.end z powodem interrupted).
 
     @classmethod
-    def from_dict(cls, dane: Any) -> ChatCancelled:
-        _wymagane(dane, ("conversationId", "cancelled"), "ChatCancelled")
+    def from_dict(cls, data: Any) -> ChatCancelled:
+        _require_fields(data, ("conversationId", "cancelled"), "ChatCancelled")
         return cls(
-            conversationId=_jako_str(dane["conversationId"]),
-            cancelled=_jako_bool(dane["cancelled"]),
+            conversationId=_as_str(data["conversationId"]),
+            cancelled=_as_bool(data["cancelled"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["conversationId"] = self.conversationId
-        wynik["cancelled"] = self.cancelled
-        return wynik
+        result: dict[str, Any] = {}
+        result["conversationId"] = self.conversationId
+        result["cancelled"] = self.cancelled
+        return result
 
 
 @dataclass
@@ -2049,28 +2051,28 @@ class UsageSummary:
     costUsd: float  # Łączny koszt w USD.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> UsageSummary:
-        _wymagane(dane, ("days", "calls", "inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens", "costUsd"), "UsageSummary")
+    def from_dict(cls, data: Any) -> UsageSummary:
+        _require_fields(data, ("days", "calls", "inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens", "costUsd"), "UsageSummary")
         return cls(
-            days=_jako_int(dane["days"]),
-            calls=_jako_int(dane["calls"]),
-            inputTokens=_jako_int(dane["inputTokens"]),
-            outputTokens=_jako_int(dane["outputTokens"]),
-            cacheReadTokens=_jako_int(dane["cacheReadTokens"]),
-            cacheWriteTokens=_jako_int(dane["cacheWriteTokens"]),
-            costUsd=_jako_float(dane["costUsd"]),
+            days=_as_int(data["days"]),
+            calls=_as_int(data["calls"]),
+            inputTokens=_as_int(data["inputTokens"]),
+            outputTokens=_as_int(data["outputTokens"]),
+            cacheReadTokens=_as_int(data["cacheReadTokens"]),
+            cacheWriteTokens=_as_int(data["cacheWriteTokens"]),
+            costUsd=_as_float(data["costUsd"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["days"] = self.days
-        wynik["calls"] = self.calls
-        wynik["inputTokens"] = self.inputTokens
-        wynik["outputTokens"] = self.outputTokens
-        wynik["cacheReadTokens"] = self.cacheReadTokens
-        wynik["cacheWriteTokens"] = self.cacheWriteTokens
-        wynik["costUsd"] = self.costUsd
-        return wynik
+        result: dict[str, Any] = {}
+        result["days"] = self.days
+        result["calls"] = self.calls
+        result["inputTokens"] = self.inputTokens
+        result["outputTokens"] = self.outputTokens
+        result["cacheReadTokens"] = self.cacheReadTokens
+        result["cacheWriteTokens"] = self.cacheWriteTokens
+        result["costUsd"] = self.costUsd
+        return result
 
 
 @dataclass
@@ -2080,16 +2082,16 @@ class AgentList:
     items: list[AgentInfo]  # Agenci sesji.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> AgentList:
-        _wymagane(dane, ("items",), "AgentList")
+    def from_dict(cls, data: Any) -> AgentList:
+        _require_fields(data, ("items",), "AgentList")
         return cls(
-            items=[AgentInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+            items=[AgentInfo.from_dict(x) for x in _as_list(data["items"])],
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["items"] = [x.to_dict() for x in self.items]
-        return wynik
+        result: dict[str, Any] = {}
+        result["items"] = [x.to_dict() for x in self.items]
+        return result
 
 
 @dataclass
@@ -2102,23 +2104,23 @@ class VoiceTranscript:
     confidence: float | None = None  # Pewność pierwszego segmentu 0–1.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> VoiceTranscript:
-        _wymagane(dane, ("text", "language", "segments"), "VoiceTranscript")
+    def from_dict(cls, data: Any) -> VoiceTranscript:
+        _require_fields(data, ("text", "language", "segments"), "VoiceTranscript")
         return cls(
-            text=_jako_str(dane["text"]),
-            language=_jako_str(dane["language"]),
-            segments=_jako_int(dane["segments"]),
-            confidence=(_jako_float(dane["confidence"]) if dane.get("confidence") is not None else None),
+            text=_as_str(data["text"]),
+            language=_as_str(data["language"]),
+            segments=_as_int(data["segments"]),
+            confidence=(_as_float(data["confidence"]) if data.get("confidence") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["text"] = self.text
-        wynik["language"] = self.language
-        wynik["segments"] = self.segments
+        result: dict[str, Any] = {}
+        result["text"] = self.text
+        result["language"] = self.language
+        result["segments"] = self.segments
         if self.confidence is not None:
-            wynik["confidence"] = self.confidence
-        return wynik
+            result["confidence"] = self.confidence
+        return result
 
 
 @dataclass
@@ -2130,22 +2132,22 @@ class VoiceSpeak:
     voice: str | None = None  # Nazwa głosu (domyślnie z konfiguracji rdzenia).
 
     @classmethod
-    def from_dict(cls, dane: Any) -> VoiceSpeak:
-        _wymagane(dane, ("text",), "VoiceSpeak")
+    def from_dict(cls, data: Any) -> VoiceSpeak:
+        _require_fields(data, ("text",), "VoiceSpeak")
         return cls(
-            text=_jako_str(dane["text"]),
-            speakingRate=(_jako_float(dane["speakingRate"]) if dane.get("speakingRate") is not None else None),
-            voice=(_jako_str(dane["voice"]) if dane.get("voice") is not None else None),
+            text=_as_str(data["text"]),
+            speakingRate=(_as_float(data["speakingRate"]) if data.get("speakingRate") is not None else None),
+            voice=(_as_str(data["voice"]) if data.get("voice") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["text"] = self.text
+        result: dict[str, Any] = {}
+        result["text"] = self.text
         if self.speakingRate is not None:
-            wynik["speakingRate"] = self.speakingRate
+            result["speakingRate"] = self.speakingRate
         if self.voice is not None:
-            wynik["voice"] = self.voice
-        return wynik
+            result["voice"] = self.voice
+        return result
 
 
 @dataclass
@@ -2157,20 +2159,20 @@ class VoiceAudio:
     bytes: int  # Rozmiar dźwięku w bajtach przed kodowaniem.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> VoiceAudio:
-        _wymagane(dane, ("audio", "mimeType", "bytes"), "VoiceAudio")
+    def from_dict(cls, data: Any) -> VoiceAudio:
+        _require_fields(data, ("audio", "mimeType", "bytes"), "VoiceAudio")
         return cls(
-            audio=_jako_str(dane["audio"]),
-            mimeType=_jako_str(dane["mimeType"]),
-            bytes=_jako_int(dane["bytes"]),
+            audio=_as_str(data["audio"]),
+            mimeType=_as_str(data["mimeType"]),
+            bytes=_as_int(data["bytes"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["audio"] = self.audio
-        wynik["mimeType"] = self.mimeType
-        wynik["bytes"] = self.bytes
-        return wynik
+        result: dict[str, Any] = {}
+        result["audio"] = self.audio
+        result["mimeType"] = self.mimeType
+        result["bytes"] = self.bytes
+        return result
 
 
 @dataclass
@@ -2182,40 +2184,40 @@ class CredentialConfirmation:
     signature: str  # Podpis Ed25519 (Base64, 64 bajty) kluczem urządzenia.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> CredentialConfirmation:
-        _wymagane(dane, ("method", "signedAt", "signature"), "CredentialConfirmation")
+    def from_dict(cls, data: Any) -> CredentialConfirmation:
+        _require_fields(data, ("method", "signedAt", "signature"), "CredentialConfirmation")
         return cls(
-            method=ConfirmationMethod(dane["method"]),
-            signedAt=_jako_int(dane["signedAt"]),
-            signature=_jako_str(dane["signature"]),
+            method=ConfirmationMethod(data["method"]),
+            signedAt=_as_int(data["signedAt"]),
+            signature=_as_str(data["signature"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["method"] = self.method.value
-        wynik["signedAt"] = self.signedAt
-        wynik["signature"] = self.signature
-        return wynik
+        result: dict[str, Any] = {}
+        result["method"] = self.method.value
+        result["signedAt"] = self.signedAt
+        result["signature"] = self.signature
+        return result
 
 
 @dataclass
 class MemoryDeleteRequest:
-    """Ciało żądania DELETE /api/pamiec/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr twarde=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {"id": <id wpisu>, "twarde": true} (działanie podpisu: memory.delete_hard)."""
+    """Ciało żądania DELETE /api/memory/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr hard=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {"id": <id wpisu>, "hard": true} (działanie podpisu: memory.delete_hard)."""
 
-    confirmation: CredentialConfirmation | None = None  # Wymagane przy twarde=1; podpis nad {id, twarde:true}.
+    confirmation: CredentialConfirmation | None = None  # Wymagane przy hard=1; podpis nad {id, hard:true}.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> MemoryDeleteRequest:
-        _wymagane(dane, (), "MemoryDeleteRequest")
+    def from_dict(cls, data: Any) -> MemoryDeleteRequest:
+        _require_fields(data, (), "MemoryDeleteRequest")
         return cls(
-            confirmation=(CredentialConfirmation.from_dict(dane["confirmation"]) if dane.get("confirmation") is not None else None),
+            confirmation=(CredentialConfirmation.from_dict(data["confirmation"]) if data.get("confirmation") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
+        result: dict[str, Any] = {}
         if self.confirmation is not None:
-            wynik["confirmation"] = self.confirmation.to_dict()
-        return wynik
+            result["confirmation"] = self.confirmation.to_dict()
+        return result
 
 
 @dataclass
@@ -2228,22 +2230,22 @@ class CredentialCreate:
     confirmation: CredentialConfirmation  # Potwierdzenie krytyczne z urządzenia.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> CredentialCreate:
-        _wymagane(dane, ("kind", "name", "secret", "confirmation"), "CredentialCreate")
+    def from_dict(cls, data: Any) -> CredentialCreate:
+        _require_fields(data, ("kind", "name", "secret", "confirmation"), "CredentialCreate")
         return cls(
-            kind=CredentialKind(dane["kind"]),
-            name=_jako_str(dane["name"]),
-            secret=dane["secret"],
-            confirmation=CredentialConfirmation.from_dict(dane["confirmation"]),
+            kind=CredentialKind(data["kind"]),
+            name=_as_str(data["name"]),
+            secret=data["secret"],
+            confirmation=CredentialConfirmation.from_dict(data["confirmation"]),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["kind"] = self.kind.value
-        wynik["name"] = self.name
-        wynik["secret"] = self.secret
-        wynik["confirmation"] = self.confirmation.to_dict()
-        return wynik
+        result: dict[str, Any] = {}
+        result["kind"] = self.kind.value
+        result["name"] = self.name
+        result["secret"] = self.secret
+        result["confirmation"] = self.confirmation.to_dict()
+        return result
 
 
 @dataclass
@@ -2260,32 +2262,32 @@ class CredentialInfo:
     lastUsedAt: str | None = None  # Czas ostatniego użycia przez asystenta.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> CredentialInfo:
-        _wymagane(dane, ("id", "kind", "name", "scope", "state", "createdAt"), "CredentialInfo")
+    def from_dict(cls, data: Any) -> CredentialInfo:
+        _require_fields(data, ("id", "kind", "name", "scope", "state", "createdAt"), "CredentialInfo")
         return cls(
-            id=_jako_str(dane["id"]),
-            kind=CredentialKind(dane["kind"]),
-            name=_jako_str(dane["name"]),
-            scope=dane["scope"],
-            state=CredentialState(dane["state"]),
-            createdAt=_jako_str(dane["createdAt"]),
-            revokedAt=(_jako_str(dane["revokedAt"]) if dane.get("revokedAt") is not None else None),
-            lastUsedAt=(_jako_str(dane["lastUsedAt"]) if dane.get("lastUsedAt") is not None else None),
+            id=_as_str(data["id"]),
+            kind=CredentialKind(data["kind"]),
+            name=_as_str(data["name"]),
+            scope=data["scope"],
+            state=CredentialState(data["state"]),
+            createdAt=_as_str(data["createdAt"]),
+            revokedAt=(_as_str(data["revokedAt"]) if data.get("revokedAt") is not None else None),
+            lastUsedAt=(_as_str(data["lastUsedAt"]) if data.get("lastUsedAt") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["id"] = self.id
-        wynik["kind"] = self.kind.value
-        wynik["name"] = self.name
-        wynik["scope"] = self.scope
-        wynik["state"] = self.state.value
-        wynik["createdAt"] = self.createdAt
+        result: dict[str, Any] = {}
+        result["id"] = self.id
+        result["kind"] = self.kind.value
+        result["name"] = self.name
+        result["scope"] = self.scope
+        result["state"] = self.state.value
+        result["createdAt"] = self.createdAt
         if self.revokedAt is not None:
-            wynik["revokedAt"] = self.revokedAt
+            result["revokedAt"] = self.revokedAt
         if self.lastUsedAt is not None:
-            wynik["lastUsedAt"] = self.lastUsedAt
-        return wynik
+            result["lastUsedAt"] = self.lastUsedAt
+        return result
 
 
 @dataclass
@@ -2295,16 +2297,16 @@ class CredentialList:
     items: list[CredentialInfo]  # Dostępy.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> CredentialList:
-        _wymagane(dane, ("items",), "CredentialList")
+    def from_dict(cls, data: Any) -> CredentialList:
+        _require_fields(data, ("items",), "CredentialList")
         return cls(
-            items=[CredentialInfo.from_dict(x) for x in _jako_lista(dane["items"])],
+            items=[CredentialInfo.from_dict(x) for x in _as_list(data["items"])],
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["items"] = [x.to_dict() for x in self.items]
-        return wynik
+        result: dict[str, Any] = {}
+        result["items"] = [x.to_dict() for x in self.items]
+        return result
 
 
 @dataclass
@@ -2318,25 +2320,25 @@ class CredentialCheckResult:
     reason: str | None = None  # Kod przyczyny porażki (auth_failed, unreachable, ssh_failed, sudo_failed, timeout) — bez szczegółów poświadczeń.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> CredentialCheckResult:
-        _wymagane(dane, ("id", "ok", "mode", "checkedAt"), "CredentialCheckResult")
+    def from_dict(cls, data: Any) -> CredentialCheckResult:
+        _require_fields(data, ("id", "ok", "mode", "checkedAt"), "CredentialCheckResult")
         return cls(
-            id=_jako_str(dane["id"]),
-            ok=_jako_bool(dane["ok"]),
-            mode=_jako_str(dane["mode"]),
-            checkedAt=_jako_str(dane["checkedAt"]),
-            reason=(_jako_str(dane["reason"]) if dane.get("reason") is not None else None),
+            id=_as_str(data["id"]),
+            ok=_as_bool(data["ok"]),
+            mode=_as_str(data["mode"]),
+            checkedAt=_as_str(data["checkedAt"]),
+            reason=(_as_str(data["reason"]) if data.get("reason") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["id"] = self.id
-        wynik["ok"] = self.ok
-        wynik["mode"] = self.mode
-        wynik["checkedAt"] = self.checkedAt
+        result: dict[str, Any] = {}
+        result["id"] = self.id
+        result["ok"] = self.ok
+        result["mode"] = self.mode
+        result["checkedAt"] = self.checkedAt
         if self.reason is not None:
-            wynik["reason"] = self.reason
-        return wynik
+            result["reason"] = self.reason
+        return result
 
 
 @dataclass
@@ -2349,23 +2351,23 @@ class DeviceAction:
     deviceId: str | None = None  # Urządzenie docelowe; domyślnie urządzenie rozpoczynające turę.
 
     @classmethod
-    def from_dict(cls, dane: Any) -> DeviceAction:
-        _wymagane(dane, ("actionId", "tool", "args"), "DeviceAction")
+    def from_dict(cls, data: Any) -> DeviceAction:
+        _require_fields(data, ("actionId", "tool", "args"), "DeviceAction")
         return cls(
-            actionId=_jako_str(dane["actionId"]),
-            tool=_jako_str(dane["tool"]),
-            args=dane["args"],
-            deviceId=(_jako_str(dane["deviceId"]) if dane.get("deviceId") is not None else None),
+            actionId=_as_str(data["actionId"]),
+            tool=_as_str(data["tool"]),
+            args=data["args"],
+            deviceId=(_as_str(data["deviceId"]) if data.get("deviceId") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["actionId"] = self.actionId
-        wynik["tool"] = self.tool
-        wynik["args"] = self.args
+        result: dict[str, Any] = {}
+        result["actionId"] = self.actionId
+        result["tool"] = self.tool
+        result["args"] = self.args
         if self.deviceId is not None:
-            wynik["deviceId"] = self.deviceId
-        return wynik
+            result["deviceId"] = self.deviceId
+        return result
 
 
 @dataclass
@@ -2378,24 +2380,24 @@ class DeviceActionResult:
     error: str | None = None  # Opis błędu, gdy ok = false (bez danych wrażliwych).
 
     @classmethod
-    def from_dict(cls, dane: Any) -> DeviceActionResult:
-        _wymagane(dane, ("actionId", "ok"), "DeviceActionResult")
+    def from_dict(cls, data: Any) -> DeviceActionResult:
+        _require_fields(data, ("actionId", "ok"), "DeviceActionResult")
         return cls(
-            actionId=_jako_str(dane["actionId"]),
-            ok=_jako_bool(dane["ok"]),
-            result=(dane["result"] if dane.get("result") is not None else None),
-            error=(_jako_str(dane["error"]) if dane.get("error") is not None else None),
+            actionId=_as_str(data["actionId"]),
+            ok=_as_bool(data["ok"]),
+            result=(data["result"] if data.get("result") is not None else None),
+            error=(_as_str(data["error"]) if data.get("error") is not None else None),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        wynik: dict[str, Any] = {}
-        wynik["actionId"] = self.actionId
-        wynik["ok"] = self.ok
+        result: dict[str, Any] = {}
+        result["actionId"] = self.actionId
+        result["ok"] = self.ok
         if self.result is not None:
-            wynik["result"] = self.result
+            result["result"] = self.result
         if self.error is not None:
-            wynik["error"] = self.error
-        return wynik
+            result["error"] = self.error
+        return result
 
 
 EVENT_PAYLOADS: dict[str, type] = {

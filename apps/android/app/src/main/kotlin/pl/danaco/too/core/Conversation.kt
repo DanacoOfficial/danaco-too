@@ -33,7 +33,7 @@ data class ConversationState(
 
 /**
  * Reduktor rozmowy — przeniesiony z klienta web (`apps/web/src/core/conversation.ts`): fragmenty odpowiedzi dopisywane do
- * dymka w toku, duplikaty pomijane po numerze fragmentu, historia z `GET /api/rozmowy/{id}/wiadomosci`.
+ * dymka w toku, duplikaty pomijane po numerze fragmentu, historia z `GET /api/conversations/{id}/messages`.
  */
 object ConversationReducer {
     private val timeFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
@@ -83,7 +83,7 @@ object ConversationReducer {
         val at = streamingIndex(state)
         if (at < 0) {
             return if (target == BubbleState.AnswerFailed) {
-                state.copy(bubbles = state.bubbles + Bubble("odp-${state.bubbles.size}-blad", Role.Assistant, "", BubbleState.AnswerFailed, time))
+                state.copy(bubbles = state.bubbles + Bubble("odp-${state.bubbles.size}-error", Role.Assistant, "", BubbleState.AnswerFailed, time))
             } else {
                 state
             }

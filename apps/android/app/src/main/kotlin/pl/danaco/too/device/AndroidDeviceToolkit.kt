@@ -44,11 +44,11 @@ class AndroidDeviceToolkit(
                 if (num.isBlank()) return@withContext ToolResult.fail("Brak numeru do wybrania.")
                 // Decyzja „Model wykonuje działania”: z CALL_PHONE dzwonimy wprost (ACTION_CALL); zanim użytkownik przyzna uprawnienie w
                 // runtime, degradacja do dialera z numerem (ACTION_DIAL).
-                val akcja = if (has(Manifest.permission.CALL_PHONE)) Intent.ACTION_CALL else Intent.ACTION_DIAL
+                val action = if (has(Manifest.permission.CALL_PHONE)) Intent.ACTION_CALL else Intent.ACTION_DIAL
                 runCatching {
-                    context.startActivity(Intent(akcja, Uri.parse("tel:$num")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    context.startActivity(Intent(action, Uri.parse("tel:$num")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }.fold(
-                    { ToolResult(ok = true, result = buildJsonObject { put("ok", true); put("dialer", akcja == Intent.ACTION_DIAL) }) },
+                    { ToolResult(ok = true, result = buildJsonObject { put("ok", true); put("dialer", action == Intent.ACTION_DIAL) }) },
                     { ToolResult.fail("Nie udało się zadzwonić: ${it.message}") },
                 )
             }
@@ -103,13 +103,13 @@ class AndroidDeviceToolkit(
 
     override suspend fun setting(name: String, value: String?): ToolResult = withContext(Dispatchers.Main) {
         when (name) {
-            "flashlight", "latarka" -> toggleTorch(value.toBooleanOn())
-            "sound", "dzwiek", "ringer" -> setRinger(value)
+            "flashlight" -> toggleTorch(value.toBooleanOn())
+            "sound", "ringer" -> setRinger(value)
             "wifi" -> startExternal(
                 Intent(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Settings.Panel.ACTION_WIFI else Settings.ACTION_WIFI_SETTINGS),
                 "Nie udało się otworzyć ustawień Wi-Fi",
             )
-            "brightness", "jasnosc" -> setBrightness(value)
+            "brightness" -> setBrightness(value)
             else -> ToolResult.fail("Nieznane ustawienie: $name")
         }
     }
@@ -121,7 +121,7 @@ class AndroidDeviceToolkit(
     private fun ok(): ToolResult = ToolResult(ok = true, result = buildJsonObject { put("ok", true) })
 
     private fun String?.toBooleanOn(): Boolean =
-        this?.lowercase() in setOf("on", "true", "wlacz", "włącz", "1", "tak")
+        this?.lowercase() in setOf("on", "true", "enable", "włącz", "1", "tak")
 
     private fun toggleTorch(on: Boolean): ToolResult {
         val cm = context.getSystemService(CameraManager::class.java) ?: return ToolResult.fail("Brak dostępu do aparatu.")
@@ -137,9 +137,9 @@ class AndroidDeviceToolkit(
     private fun setRinger(value: String?): ToolResult {
         val am = context.getSystemService(AudioManager::class.java) ?: return ToolResult.fail("Brak usługi dźwięku.")
         val mode = when (value?.lowercase()) {
-            "silent", "cisza", "mute" -> AudioManager.RINGER_MODE_SILENT
-            "vibrate", "wibracja" -> AudioManager.RINGER_MODE_VIBRATE
-            "normal", "dzwiek", "on" -> AudioManager.RINGER_MODE_NORMAL
+            "silent", "mute" -> AudioManager.RINGER_MODE_SILENT
+            "vibrate" -> AudioManager.RINGER_MODE_VIBRATE
+            "normal", "on" -> AudioManager.RINGER_MODE_NORMAL
             else -> return ToolResult.fail("Nieznany tryb dźwięku: $value")
         }
         return runCatching { am.ringerMode = mode; ok() }
@@ -170,13 +170,13 @@ class AndroidDeviceToolkit(
     }
 
     override suspend fun notificationReply(key: String, text: String): ToolResult = withContext(Dispatchers.Main) {
-        val usluga = TooNotificationListenerService.biezaca()
-            ?: return@withContext if (TooNotificationListenerService.maDostep(context)) {
+        val service = TooNotificationListenerService.current()
+            ?: return@withContext if (TooNotificationListenerService.hasAccess(context)) {
                 ToolResult.fail("Usługa powiadomień jeszcze nie połączona — spróbuj ponownie za chwilę.")
             } else {
                 ToolResult.fail("Brak dostępu do powiadomień — włącz go w ustawieniach systemu.")
             }
-        if (usluga.odpowiedz(key, text)) ok() else ToolResult.fail("Powiadomienie bez pola odpowiedzi albo już zniknęło.")
+        if (service.answer(key, text)) ok() else ToolResult.fail("Powiadomienie bez pola odpowiedzi albo już zniknęło.")
     }
 
     override suspend fun contact(action: String, args: ToolArgs): ToolResult = withContext(Dispatchers.Main) {
