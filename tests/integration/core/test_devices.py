@@ -70,18 +70,18 @@ class TestRegistration(unittest.TestCase):
         code = self.s.new_code()
         data = {"pairingCode": code, "deviceName": "x", "deviceType": "android", "publicKey": u.key.public_b64}
         body = json.dumps(data, separators=(",", ":")).encode()
-        foreign = auth.DeviceKey()  # ktoś podpisuje cudzym kluczem
+        foreign = auth.DeviceKey()  # Ktoś podpisuje cudzym kluczem.
         headers = foreign.headers("POST", "/api/devices/registration", body, auth.REGISTRATION)
         answer = self.s.client.post("/api/devices/registration", content=body, headers={**headers, "content-type": "application/json"})
         self.assertEqual((answer.status_code, answer.json()["code"]), (401, "E_UNAUTHORIZED"))
         without_signature = self.s.client.post("/api/devices/registration", content=body, headers={"content-type": "application/json"})
         self.assertEqual(without_signature.status_code, 401)
-        # kod nie został zużyty przez nieudane próby
+        # Kod nie został zużyty przez nieudane próby.
         self.assertEqual(u.register(code).status_code, 201)
 
     def test_wrong_key_format_and_fields(self) -> None:
         u = auth_device(self.s)
-        answer = u.register(self.s.new_code(), publicKey="A" * 44)  # nie jest kluczem Ed25519 o 32 bajtach? 44×'A' = 33 bajty
+        answer = u.register(self.s.new_code(), publicKey="A" * 44)  # Nie jest kluczem Ed25519 o 32 bajtach? 44×'A' = 33 bajty.
         self.assertEqual(answer.status_code, 400)
         missing_field = self.s.client.post("/api/devices/registration", content=b"{}", headers={"content-type": "application/json"})
         self.assertEqual(missing_field.status_code, 400)
@@ -114,7 +114,7 @@ class TestRegistration(unittest.TestCase):
         computer = auth_device(self.s, "windows")
         self.assertEqual(computer.register(code).status_code, 201)
         browser = self.s.device("browser")
-        self.assertEqual(browser.post("/api/devices/pairing").status_code, 403)  # tylko full
+        self.assertEqual(browser.post("/api/devices/pairing").status_code, 403)  # Dostęp ma tylko urządzenie full.
 
 
 @require_db
@@ -172,7 +172,7 @@ class TestSignedRequests(unittest.TestCase):
         second = self.s.device()
         common = auth.new_nonce()
         self.assertEqual(self.u.get("/api/devices", nonce=common).status_code, 200)
-        self.assertEqual(second.get("/api/devices", nonce=common).status_code, 200)  # nonce jest per urządzenie
+        self.assertEqual(second.get("/api/devices", nonce=common).status_code, 200)  # Nonce jest per urządzenie.
 
     def test_failed_authentication_leaves_audit_entry_without_headers(self) -> None:
         self.s.client.get("/api/devices", headers={"X-Too-Device": "x", "X-Too-Signature": "SECRET-SIGNATURE"})
@@ -215,7 +215,7 @@ class TestKeysAndRevocation(unittest.TestCase):
 
     def test_revocation_by_other_device_blocks_requests_and_streams(self) -> None:
         phone, computer = self.s.device("android"), self.s.device("windows")
-        # oczekujące zatwierdzenie utworzone przez odwoływane urządzenie zostaje anulowane
+        # Oczekujące zatwierdzenie utworzone przez odwoływane urządzenie zostaje anulowane.
         task = phone.post("/api/queue", {"kind": "test.zadanie", "title": "do zatwierdzenia", "requiresApproval": True})
         self.assertEqual(task.status_code, 201, task.text)
         code = phone.post("/api/devices/pairing").json()["code"]
@@ -223,7 +223,7 @@ class TestKeysAndRevocation(unittest.TestCase):
             answer = computer.post(f"/api/devices/{phone.id}/revoke")
             self.assertEqual(answer.status_code, 200, answer.text)
             self.assertIsNotNone(answer.json()["revokedAt"])
-            # gniazdo odwołanego urządzenia zostaje zamknięte kodem 4403
+            # Gniazdo odwołanego urządzenia zostaje zamknięte kodem 4403.
             from starlette.websockets import WebSocketDisconnect
 
             with self.assertRaises(WebSocketDisconnect) as context:
@@ -234,7 +234,7 @@ class TestKeysAndRevocation(unittest.TestCase):
         self.assertEqual(rejected["state"], "rejected")
         blocked_items = phone.get("/api/devices")
         self.assertEqual((blocked_items.status_code, blocked_items.json()["code"]), (403, "E_DEVICE_REVOKED"))
-        # kod rejestracji utworzony przez odwołane urządzenie przestaje działać
+        # Kod rejestracji utworzony przez odwołane urządzenie przestaje działać.
         fresh = auth_device(self.s).register(code)
         self.assertEqual(fresh.status_code, 403)
         self.assertEqual(fresh.json()["code"], "E_PAIRING_CODE_EXPIRED")
@@ -282,12 +282,12 @@ class TestRevocationClosesStreams(unittest.TestCase):
 
     def test_revocation_by_separate_service_closes_open_sse_via_notification(self) -> None:
         phone = self.s.device("android")
-        with mock.patch.object(ws, "REVOCATION_CHECK_PERIOD_S", 3600.0):  # tylko powiadomienie, bez okresowego sprawdzenia
+        with mock.patch.object(ws, "REVOCATION_CHECK_PERIOD_S", 3600.0):  # Działa tylko powiadomienie, bez okresowego sprawdzenia.
             stream = phone.sse_in_background()
             self.assertTrue(stream.ready.wait(self.LIMIT_S), stream.lines)
             self.assertEqual(self.s.services.hub.subscribers_count(), 1)
             start = time.monotonic()
-            self.s.revoke_like_console(phone.id)  # osobny DeviceService i osobne centrum zdarzeń: hub aplikacji o tym nie wie
+            self.s.revoke_like_console(phone.id)  # Osobny DeviceService i osobne centrum zdarzeń: hub aplikacji o tym nie wie.
             self.assertTrue(stream.end.wait(self.LIMIT_S), "strumień SSE nie został zamknięty po odwołaniu")
             self.assertLess(time.monotonic() - start, 3.0)
         self.assertIsNone(stream.error)
@@ -299,7 +299,7 @@ class TestRevocationClosesStreams(unittest.TestCase):
             stream = phone.sse_in_background()
             self.assertTrue(stream.ready.wait(self.LIMIT_S))
             with phone.open_ws() as (socket, _):
-                # odwołanie bez pg_notify: tylko zapis w bazie (na przykład ręczna zmiana albo utrata powiadomienia)
+                # Odwołanie następuje bez pg_notify: tylko zapis w bazie (na przykład ręczna zmiana albo utrata powiadomienia).
                 self.s.database.sql("UPDATE devices SET revoked_at = now() WHERE id = $1", uuid.UUID(phone.id))
                 self.assertTrue(stream.end.wait(self.LIMIT_S), "SSE nie zauważył odwołania")
                 with self.assertRaises(WebSocketDisconnect) as context:

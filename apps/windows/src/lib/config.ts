@@ -12,9 +12,9 @@
 
 /** Największa długość zaznaczenia wysyłanego asystentowi, w znakach. */
 export const SELECTION_LIMIT = 8000;
-/** Limit oczekiwania na połączenie strumienia (WebSocket) przed wysłaniem polecenia, w milisekundach. */
+/** To jest limit oczekiwania na połączenie strumienia (WebSocket) przed wysłaniem polecenia, w milisekundach. */
 export const CONNECTION_LIMIT_MS = 5000;
-/** Rozmiar strony historii rozmowy. */
+/** To jest rozmiar strony historii rozmowy. */
 export const HISTORY_PAGE_SIZE = 100;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

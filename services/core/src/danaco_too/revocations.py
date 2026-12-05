@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Nasłuch odwołań urządzeń: `pg_notify('too_revoke', <deviceId>)` → zamknięcie strumieni WS/SSE w tym procesie.
+"""Nasłuch odwołań urządzeń: `pg_notify('too_revoke', <deviceId>)`, następnie zamknięcie strumieni WS/SSE w tym procesie.
 
 `DeviceService.revoke` zamyka strumienie tylko w procesie, który wykonał odwołanie. Odwołanie z konsoli administracyjnej
 (`python -m danaco_too.admin revoke`) albo z drugiego procesu API odbywa się w innym procesie, więc rdzeń nasłuchuje

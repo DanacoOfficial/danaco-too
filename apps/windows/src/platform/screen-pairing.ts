@@ -24,7 +24,7 @@ import { log } from './native.ts';
 const PU = TEXT.deviceFeatures.firstRun;
 const H = TEXT.deviceFeatures.hello;
 
-/** Wybory kreatora stosowane po udanym parowaniu (autostart: wpis HKCU\…\Run; przybornik: ustawienia aplikacji). */
+/** Funkcja stosuje wybory kreatora po udanym parowaniu (autostart: wpis HKCU\…\Run; przybornik: ustawienia aplikacji). */
 async function applyFirstRun(autostart: boolean, toolbox: boolean): Promise<void> {
   try {
     await invoke('autostart_set', { enabled: autostart });
@@ -96,7 +96,7 @@ export function mountPairing(app: App, root: HTMLElement, message?: string): voi
   const button = root.querySelector<HTMLButtonElement>('#button-pairing')!;
   const autostart = root.querySelector<HTMLInputElement>('#first-autostart')!;
   const toolbox = root.querySelector<HTMLInputElement>('#first-toolbox')!;
-  // stan bieżący (ponowne parowanie nie wyłącza tego, co już włączono)
+  // Stan bieżący (ponowne parowanie nie wyłącza tego, co już włączono).
   void invoke<boolean>('autostart_state').then((w) => { autostart.checked = w; }).catch(() => undefined);
   void invoke<{ enabled: boolean }>('get_toolbox_state').then((s) => { toolbox.checked = s.enabled; }).catch(() => undefined);
   const validator = attachValidation(form, { code: [required, pairingCode], name: [required, length(2, 60)] });
@@ -108,7 +108,7 @@ export function mountPairing(app: App, root: HTMLElement, message?: string): voi
   form.addEventListener('submit', async (eventValue) => {
     eventValue.preventDefault();
     errorMessage.innerHTML = '';
-    if (!validator.validateAll()) return; // komunikaty pod polami (TEXT.validation), ognisko na pierwszym błędnym polu
+    if (!validator.validateAll()) return; // Komunikaty pojawiają się pod polami (TEXT.validation), a ognisko trafia na pierwsze błędne pole.
     const cleanCode = cleanPairingCode(code.value);
     button.classList.add('too-btn--loading');
     button.disabled = true;
@@ -119,7 +119,7 @@ export function mountPairing(app: App, root: HTMLElement, message?: string): voi
     } catch (e) {
       button.classList.remove('too-btn--loading');
       button.disabled = false;
-      // odmowa w Windows Hello albo w oknie potwierdzenia — komunikat warstwy natywnej zamiast ogólnego błędu parowania
+      // Odmowa w Windows Hello albo w oknie potwierdzenia daje komunikat warstwy natywnej zamiast ogólnego błędu parowania.
       errorMessage.innerHTML = String(e).includes(H.refusal) ? error({ title: H.refusal, description: H.refusalDescription }) : error(errorDescription(e, p.errorGeneral));
       code.focus();
     }

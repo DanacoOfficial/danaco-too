@@ -61,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if not sys.stdin.isatty():
-        sys.stdin.read()  # wejście (prompt) jest ignorowane — atrapa nie interpretuje treści
+        sys.stdin.read()  # Wejście (prompt) jest ignorowane — atrapa nie interpretuje treści.
 
     events = load_scenario(args.scenario, args.name)
     print_events(events, args.delay_ms)

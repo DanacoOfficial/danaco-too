@@ -10,8 +10,8 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Kolejka zadań w PostgreSQL (decyzja „Kolejka zadań: PostgreSQL `SKIP LOCKED`”): FOR UPDATE SKIP LOCKED, opóźnienie, ponowienia z narastającym odstępem.
 
-Stany: pending_approval → (zatwierdź) queued → running → done | failed | deferred (wyczerpane próby);
-pending_approval → (odrzuć) rejected. Zadanie queued trafia do workera dopiero po upływie run_at, więc
+Stany: pending_approval, następnie (zatwierdź) queued, następnie running, następnie done | failed | deferred (wyczerpane próby);
+pending_approval, następnie (odrzuć) rejected. Zadanie queued trafia do workera dopiero po upływie run_at, więc
 opóźnienie po zatwierdzeniu działa jak okno „cofnij” (odrzucenie jest możliwe tylko przed zatwierdzeniem; po
 zatwierdzeniu — anulowanie zadania queued przez reject też jest dozwolone do czasu rozpoczęcia).
 """
@@ -141,7 +141,7 @@ class JobQueue:
         return True
 
     async def fail(self, job_id: int, error: str, *, worker_id: str, attempts: int, retry: bool = True) -> str:
-        """Błąd wykonania: ponowienie z odstępem 30 s · 2^(próba−1) albo deferred po wyczerpaniu prób.
+        """Po błędzie wykonania następuje ponowienie z odstępem 30 s · 2^(próba−1) albo deferred po wyczerpaniu prób.
 
         Działa tylko na zadaniu dzierżawionym przez `worker_id` w próbie `attempts`; przy utracie dzierżawy zwraca "lost".
         """

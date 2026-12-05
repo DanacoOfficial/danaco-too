@@ -12,7 +12,7 @@
 // Wspólne dla panelu rozszerzenia i pomocnika aplikacji Windows (WebView2) — bez zależności od API rozszerzenia.
 import { SilenceDetector, rms, chooseFormat } from './voice-logic.ts';
 
-/** Nagrywanie z mikrofonu z wykrywaniem końca wypowiedzi. */
+/** Klasa nagrywa z mikrofonu i wykrywa koniec wypowiedzi. */
 export class Recorder {
   private stream: MediaStream | null = null;
   private recorderInstance: MediaRecorder | null = null;
@@ -48,7 +48,7 @@ export class Recorder {
       this.recorderInstance.addEventListener('dataavailable', (z) => { if (z.data.size > 0) this.chunks.push(z.data); });
       this.recorderInstance.start(250);
 
-      // VAD: energia sygnału co 50 ms. Gdy kontekst audio nie wystartuje (zasady autoodtwarzania), zostaje limit czasu i przycisk.
+      // Detektor VAD mierzy energię sygnału co 50 ms. Gdy kontekst audio nie wystartuje (zasady autoodtwarzania), zostaje limit czasu i przycisk.
       const detector = new SilenceDetector();
       try {
         const context = new AudioContext();
@@ -97,7 +97,7 @@ export class Recorder {
 
   cancel(): void {
     this.cancelled = true;
-    try { if (this.recorderInstance?.state === 'recording') this.recorderInstance.stop(); } catch { /* już zatrzymany */ }
+    try { if (this.recorderInstance?.state === 'recording') this.recorderInstance.stop(); } catch { /* Nagrywarka jest już zatrzymana. */ }
     this.release();
   }
 

@@ -19,7 +19,7 @@ try:
     from danaco_too.integrations.settings import IntegrationsConfig
     from danaco_too.worker import Worker
     from danaco_too_worker import daemon
-except ImportError as error:  # środowisko bez zależności rdzenia (na przykład bez asyncpg)
+except ImportError as error:  # Środowisko nie ma zależności rdzenia (na przykład asyncpg).
     raise unittest.SkipTest(f"brak zależności: {error}") from error
 
 
@@ -44,7 +44,7 @@ class PoolStub:
         return _Context()
 
     async def fetchval(self, *_):
-        return True  # schedule_review: zadanie przeglądu już istnieje
+        return True  # `schedule_review:` zadanie przeglądu już istnieje.
 
 
 class QueueStub:
@@ -99,7 +99,7 @@ class TestDaemon(unittest.IsolatedAsyncioTestCase):
             pass
 
         self.prepare(QueueStub(error_claim=asyncpg.PostgresConnectionError("utrata połączenia")), handler)
-        stop = asyncio.Event()  # sygnał nie nadchodzi: demon musi wyjść sam, z błędem
+        stop = asyncio.Event()  # Sygnał nie nadchodzi: demon musi wyjść sam, z błędem.
         with self.assertRaises(daemon.DaemonFailure) as context:
             await asyncio.wait_for(daemon.run(self.pool, None, stop, poll_s=0.05), 5)
         self.assertIn("worker", str(context.exception))
@@ -132,7 +132,7 @@ class TestDaemon(unittest.IsolatedAsyncioTestCase):
 
         async def handler(_):
             started.set()
-            await asyncio.Event().wait()  # nigdy się nie kończy
+            await asyncio.Event().wait()  # Nigdy się nie kończy.
 
         self.prepare(queue, handler)
         stop = asyncio.Event()
@@ -152,7 +152,7 @@ class TestDaemon(unittest.IsolatedAsyncioTestCase):
         daemon_task = asyncio.create_task(daemon.run(self.pool, None, stop, poll_s=30))
         await asyncio.sleep(0.1)
         stop.set()
-        await asyncio.wait_for(daemon_task, 5)  # poll_s=30 s: wyjście dzięki wybudzeniu przez zatrzymaj()
+        await asyncio.wait_for(daemon_task, 5)  # `poll_s=30` s: wyjście następuje dzięki wybudzeniu przez zatrzymaj().
 
 
 if __name__ == "__main__":

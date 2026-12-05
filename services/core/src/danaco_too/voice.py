@@ -40,7 +40,7 @@ log = logging.getLogger("danaco_too.voice")
 STT_CODECS = ("LINEAR16", "OGG_OPUS", "WEBM_OPUS")
 FREQUENCIES_OPUS = (8000, 12000, 16000, 24000, 48000)
 PCM_WINDOW_S = 55
-TTS_TEXT_LIMIT_B = 4800  # limit usługi: 5000 bajtów na żądanie
+TTS_TEXT_LIMIT_B = 4800  # Limit usługi wynosi 5000 bajtów na żądanie.
 MIME_TTS = "audio/ogg"
 
 
@@ -108,7 +108,7 @@ class GoogleSpeech:
             async with httpx.AsyncClient(timeout=self.configuration.speech_timeout_s, transport=self.transport) as client:
                 answer = await client.post(address, json=body, headers=headers)
         except httpx.HTTPError as error:
-            # klasa wyjątku bez treści (adres i nagłówki nie trafiają do komunikatu)
+            # Klasa wyjątku bez treści (adres i nagłówki nie trafiają do komunikatu).
             raise ApiError("E_VOICE_UNAVAILABLE", f"Usługa mowy nie odpowiada ({type(error).__name__}).") from None
         if answer.status_code == 400:
             raise ApiError("E_BAD_REQUEST", "Usługa mowy odrzuciła dane (format audio lub tekst).")

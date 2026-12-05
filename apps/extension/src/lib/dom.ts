@@ -38,7 +38,7 @@ export function clear(el: Element, ...children: Child[]): void {
 
 const SVG = 'http://www.w3.org/2000/svg';
 
-/** Ikona z zestawu wstawionego do strony (symbol #i-<nazwa>), 20 px albo 16 px. */
+/** Funkcja zwraca ikonę z zestawu wstawionego do strony (symbol #i-<nazwa>), 20 px albo 16 px. */
 export function icon(name: string, small = false): SVGSVGElement {
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('class', small ? 'ik ik--s' : 'ik');
@@ -52,7 +52,7 @@ export function icon(name: string, small = false): SVGSVGElement {
 
 export type BadgeKind = 'ok' | 'warning' | 'error' | 'accent' | 'too' | 'decision' | '';
 
-/** Plakietka stanu — zawsze z tekstem, nie samym kolorem. */
+/** Funkcja zwraca plakietkę stanu, zawsze z tekstem, a nie samym kolorem. */
 export function badge(kind: BadgeKind, text: string): HTMLSpanElement {
   return h('span', { class: `plakietka${kind ? ` plakietka--${kind}` : ''}` }, text);
 }

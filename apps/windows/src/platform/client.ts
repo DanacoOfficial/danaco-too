@@ -43,8 +43,8 @@ export class WindowsClient extends CoreClient {
         const data = (await answer.json()) as { code?: string; message?: string };
         if (data.code) errorCode = data.code;
         if (data.message) message = data.message;
-      } catch { /* ciało nie jest JSON — zostaje komunikat ogólny */ }
-      // Teksty błędów z TEXT.errors (contracts/schemas/text-pl.json), jak w kliencie webowym.
+      } catch { /* Ciało odpowiedzi nie jest JSON, więc zostaje komunikat ogólny. */ }
+      // Teksty błędów pochodzą z TEXT.errors (contracts/schemas/text-pl.json), jak w kliencie webowym.
       throw new CoreError(errorCode, message, answer.status);
     }
     return (await answer.json()) as DeviceRegistered;

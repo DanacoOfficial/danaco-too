@@ -8,7 +8,7 @@
 // Author:           Danaco Official
 // Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
-// Kanał główny WebSocket: wyzwanie Ed25519, wznowienie lastEventId, pomijanie heartbeat, błędy przed gotowością (→ zapas SSE).
+// Kanał główny WebSocket: wyzwanie Ed25519, wznowienie lastEventId, pomijanie heartbeat, błędy przed gotowością (wtedy zapas SSE).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Envelope } from '@danaco-too/contract';
@@ -62,7 +62,7 @@ test('odpowiedź na wyzwanie: podpis nonce+deviceId i lastEventId tylko w pierws
   socket.receive('auth.challenge', { nonce: 'NONCE-B', expiresInSeconds: 15 });
   await tick();
   assert.equal(ready, 1);
-  assert.deepEqual(envelopes.map((k) => k.type), ['stream.ready', 'chat.chunk']); // heartbeat i wyzwanie nie trafiają do aplikacji
+  assert.deepEqual(envelopes.map((k) => k.type), ['stream.ready', 'chat.chunk']); // Heartbeat i wyzwanie nie trafiają do aplikacji.
   const second = socket.sent[1]!['payload'] as Record<string, unknown>;
   assert.equal('lastEventId' in second, false);
 
@@ -94,7 +94,7 @@ test('błąd fabryki gniazda (brak WebSocket) jest błędem przed gotowością',
   await assert.rejects(work, (e: unknown) => e instanceof WsChannelError && e.beforeReady);
 });
 
-// --- Ustalenie „Brak watchdogu i limitu gotowości połączenia”: limit na stream.ready i watchdog ciszy (fałszywe zegary) ---
+// Poniższe testy sprawdzają ustalenie „Brak watchdogu i limitu gotowości połączenia”: limit na stream.ready i watchdog ciszy (fałszywe zegary).
 
 test('brak stream.ready w 15 s: gniazdo zamknięte, BladKanaluWs przed gotowością (ponowienie lub zapas SSE)', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
@@ -102,7 +102,7 @@ test('brak stream.ready w 15 s: gniazdo zamknięte, BladKanaluWs przed gotowośc
   const socket = new SocketStub();
   const work = startWsChannel({ address: 'ws://x/ws', deviceId: 'd', privateKey: pair.privateKey, lastId: null, factory: () => socket }, () => undefined, new AbortController().signal);
   const check = assert.rejects(work, (e: unknown) => e instanceof WsChannelError && e.beforeReady === true && e.code === 0);
-  socket.receive('auth.challenge', { nonce: 'N', expiresInSeconds: 15 }); // wyzwanie bez dalszego ciągu
+  socket.receive('auth.challenge', { nonce: 'N', expiresInSeconds: 15 }); // Wyzwanie przychodzi bez dalszego ciągu.
   t.mock.timers.tick(14_999);
   assert.equal(socket.closed, null);
   t.mock.timers.tick(1);

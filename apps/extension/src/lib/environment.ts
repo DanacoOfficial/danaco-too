@@ -19,7 +19,7 @@ export const CORE: string = typeof __CORE__ === 'string' ? __CORE__ : PRODUCTION
 export const E2E: boolean = typeof __E2E__ === 'boolean' ? __E2E__ : false;
 export const TARGET: 'chromium' | 'firefox' = typeof __TARGET__ === 'string' ? __TARGET__ : 'chromium';
 
-/** Kanał zdarzeń WebSocket rdzenia — ten sam co klienta webowego (/ws z wyzwaniem Ed25519). */
+/** Funkcja zwraca adres kanału zdarzeń WebSocket rdzenia, tego samego co w kliencie webowym (/ws z wyzwaniem Ed25519). */
 export function wsChannelAddress(core: string = CORE): string {
   const url = new URL(core);
   return `${url.protocol === 'https:' ? 'wss' : 'ws'}://${url.host}/ws`;

@@ -45,7 +45,7 @@ from .tools import DeviceEventBridge, ToolExecutor, build_server_handlers
 from .voice import Speech, VoiceService, create_voice
 
 log = logging.getLogger("danaco_too.services")
-STEP_LOG_INTERVAL_S = 60.0  # powtarzający się błąd tego samego kroku obserwatora trafia do dziennika najwyżej raz na minutę
+STEP_LOG_INTERVAL_S = 60.0  # Powtarzający się błąd tego samego kroku obserwatora trafia do dziennika najwyżej raz na minutę.
 
 
 @dataclass
@@ -62,18 +62,18 @@ class Services:
     orders: OrderWatcher
     voice: VoiceService | None = None
     listener: ListenerNotifications | None = None
-    vault: Vault | None = None  # „Dostępy”: sejf poświadczeń, broker uprawnień, sprawdzanie
+    vault: Vault | None = None  # Sekcja obejmuje „Dostępy”: sejf poświadczeń, broker uprawnień, sprawdzanie.
     broker: PrivilegeBroker | None = None
     checker: Checker | None = None
-    model_accounts: AccountQueue | None = None  # kolejka kont modelu i historia rotacji (stan dla /api/status i panelu)
-    bridge: DeviceEventBridge | None = None  # most device.action/device.action.result (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Wykonanie narzędzi”)
-    integrations: Any = None  # integracje (poczta, kalendarz) — ustawiane po starcie; narzędzia modelu czytają je leniwie
-    last_authentication_error: float = 0.0  # ogranicza wpisy auth.failed do jednego na sekundę
+    model_accounts: AccountQueue | None = None  # Pole przechowuje kolejkę kont modelu i historię rotacji (stan dla /api/status i panelu).
+    bridge: DeviceEventBridge | None = None  # Most device.action/device.action.result (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Wykonanie narzędzi”).
+    integrations: Any = None  # Integracje (poczta, kalendarz) — ustawiane po starcie; narzędzia modelu czytają je leniwie.
+    last_authentication_error: float = 0.0  # Ogranicza wpisy auth.failed do jednego na sekundę.
     _tasks: list[asyncio.Task[None]] = field(default_factory=list)
     _last_step_log: dict[str, float] = field(default_factory=dict)
 
     async def save_turn_in_memory(self, conversation_id: str, question: str, answer: str) -> None:
-        """Po zakończonej turze: krótkotrwały wpis pamięci (z osadzeniem), źródło `conversation`."""
+        """Po zakończonej turze zapisujemy krótkotrwały wpis pamięci (z osadzeniem), źródło `conversation`."""
         if not self.config.memory_capture_turns:
             return
         content = f"Pytanie: {question.strip()}\nOdpowiedź: {answer.strip()}"[:7900]
@@ -87,7 +87,7 @@ class Services:
         return await synchronize(self.pool, self.config.decisions_dir, self.hub)
 
     def start_watcher(self) -> None:
-        """Pętla w tle: eksport decyzji, zlecenia, zadania utknięte w kolejce (interwał sync_interval_s > 0)."""
+        """Pętla w tle obsługuje eksport decyzji, zlecenia i zadania utknięte w kolejce (interwał sync_interval_s > 0)."""
         if self.listener is not None:
             self.listener.start()
         if self.config.sync_interval_s > 0 and not self._tasks:

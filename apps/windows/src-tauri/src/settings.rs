@@ -105,7 +105,7 @@ pub fn save(path: &Path, u: &Settings) -> Result<(), String> {
         std::fs::create_dir_all(k).map_err(|e| format!("katalog ustawień: {e}"))?;
     }
     let text = serde_json::to_string_pretty(u).map_err(|e| e.to_string())?;
-    // Zapis atomowy: najpierw plik tymczasowy, potem rename na docelowy. Przerwanie w trakcie (zanik zasilania, wyjątek)
+    // Zapis jest atomowy: najpierw plik tymczasowy, potem rename na docelowy. Przerwanie w trakcie (zanik zasilania, wyjątek)
     // nie zostawia wtedy obciętego `settings.json`, który `load` odrzuciłby i wrócił do adresu domyślnego.
     let temporary = path.with_extension("json.tmp");
     std::fs::write(&temporary, text).map_err(|e| format!("zapis ustawień: {e}"))?;

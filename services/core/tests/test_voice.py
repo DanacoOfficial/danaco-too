@@ -30,7 +30,7 @@ try:
     )
 
     MISSING = None
-except ImportError as error:  # środowisko bez zależności rdzenia
+except ImportError as error:  # Środowisko nie ma zależności rdzenia.
     MISSING = error
 
 PROBE_VALUE = "AIzaSy-key-trial-0123456789"
@@ -83,9 +83,9 @@ class TestVoice(unittest.IsolatedAsyncioTestCase):
     async def test_pcm_is_split_into_55_second_windows(self) -> None:
         speech = FakeSpeech("fragment")
         session = SttSession(speech, self.configuration, "LINEAR16", 16000)
-        session.feed(b"\x00\x01" * (16000 * 120))  # 120 s mono
+        session.feed(b"\x00\x01" * (16000 * 120))  # 120 s mono.
         result = await session.finish()
-        self.assertEqual([w[0] for w in speech.calls], ["stt", "stt", "stt"])  # 55 + 55 + 10 s
+        self.assertEqual([w[0] for w in speech.calls], ["stt", "stt", "stt"])  # 55 + 55 + 10 s.
         self.assertEqual(result.text, "fragment fragment fragment")
 
     async def test_codec_frequency_and_size_validation(self) -> None:
@@ -99,7 +99,7 @@ class TestVoice(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ApiError):
             session.feed(b"x" * 11)
         with self.assertRaises(ApiError):
-            await SttSession(speech, self.configuration, "OGG_OPUS", 48000).finish()  # brak danych
+            await SttSession(speech, self.configuration, "OGG_OPUS", 48000).finish()  # Brakuje danych.
 
     async def test_tts_request_and_response(self) -> None:
         tasks: list[httpx.Request] = []

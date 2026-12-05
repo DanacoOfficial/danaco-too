@@ -10,7 +10,7 @@
 // License:          see the LICENSE file or https://www.danaco-group.pl
 /**
  * Adapter wykonawcy oparty na API przeglądarki: nawigacja i karty przez chrome.tabs, działania w stronie (klik, wypełnienie,
- * odczyt) przez komunikat do stałego skryptu treści (chrome.tabs.sendMessage → src/content.ts). Działa na aktywnej karcie okna,
+ * odczyt) przez komunikat do stałego skryptu treści (chrome.tabs.sendMessage, następnie src/content.ts). Działa na aktywnej karcie okna,
  * z którego pochodzi tura (oknoId), tak jak odczyt „zapytaj o stronę”.
  */
 import { activeTab } from './browser.ts';

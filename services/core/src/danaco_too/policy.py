@@ -37,7 +37,7 @@ from . import auth
 from .errors import ApiError
 from .models import Device
 
-# Działanie → (poziom, tylko urządzenia full)
+# Słownik przypisuje działaniu parę (poziom, tylko urządzenia full).
 ACTIONS: dict[str, tuple[str, bool]] = {
     "device.list": ("read", False),
     "device.pair_start": ("change", True),
@@ -72,7 +72,7 @@ ACTIONS: dict[str, tuple[str, bool]] = {
     "audit.undo": ("change", False),
     "system.snapshot": ("read", False),
     "events.stream": ("read", False),
-    # model, głos, pamięć i agenci
+    # Sekcja obejmuje model, głos, pamięć i agentów.
     "chat.cancel": ("change", False),
     "usage.summary": ("read", False),
     "memory.review_list": ("read", False),
@@ -80,14 +80,14 @@ ACTIONS: dict[str, tuple[str, bool]] = {
     "agents.list": ("read", False),
     "voice.stt": ("change", False),
     "voice.tts": ("change", False),
-    # moduł „Dostępy” (sejf poświadczeń): dodanie = krytyczne z potwierdzeniem z urządzenia
+    # Moduł „Dostępy” (sejf poświadczeń): dodanie jest krytyczne i wymaga potwierdzenia z urządzenia.
     "access.list": ("read", True),
     "access.add": ("critical", True),
     "access.revoke": ("change", True),
     "access.check": ("change", True),
-    # działania systemowe (wpisy audytu bez trasy HTTP)
+    # Sekcja obejmuje działania systemowe (wpisy audytu bez trasy HTTP).
     "credential.use": ("change", False),
-    "exec.run": ("critical", True),  # wykonanie polecenia na serwerze albo komputerze (audyt startu i końca, bez trasy HTTP)
+    "exec.run": ("critical", True),  # Sekcja obejmuje wykonanie polecenia na serwerze albo komputerze (audyt startu i końca, bez trasy HTTP).
     "memory.review": ("read", False),
     "memory.capture": ("change", False),
 }
@@ -151,9 +151,9 @@ def check_model_output(record: Any, *, owner_initiated: bool = False) -> OutputC
 
 
 def check_model_event(event: dict[str, Any], *, owner_initiated: bool = False) -> OutputCheckResult:
-    """Zdarzenie strumienia procesu modelu.
+    """Zdarzenie pochodzi ze strumienia procesu modelu.
 
-    Rozróżnienie po POCHODZENIU tury (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”), nie po potwierdzeniach ani opóźnieniach:
+    Rozróżnienie opiera się na POCHODZENIU tury (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”), nie po potwierdzeniach ani opóźnieniach:
     w turze właściciela (owner_initiated) model ma narzędzia i `tool_use` jest dozwolone — rdzeń je wykona.
     W turze bez polecenia właściciela (automatyczne przetwarzanie treści osób trzecich) każde `tool_use`
     jest odrzucane: model może tylko klasyfikować/streszczać/powiadamiać.
@@ -168,7 +168,7 @@ def check_model_event(event: dict[str, Any], *, owner_initiated: bool = False) -
 
 
 def effective_level(setting: dict[str, Any] | None, default: int) -> int:
-    """Poziom autonomii kategorii: min(ustawiony, zablokowany maksymalny); brak ustawienia = domyślny."""
+    """Funkcja zwraca poziom autonomii kategorii: min(ustawiony, zablokowany maksymalny); brak ustawienia daje poziom domyślny."""
     if setting is None:
         return default
     return min(int(setting["level"]), int(setting["locked_max_level"]))

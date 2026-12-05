@@ -44,7 +44,7 @@ class TestContractRoutes(unittest.TestCase):
         from_app = set()
         for route in app.routes:
             if isinstance(route, Route):
-                path = re.sub(r"\{(\w+):\w+\}", r"{\1}", route.path)  # {nr:int} → {nr}
+                path = re.sub(r"\{(\w+):\w+\}", r"{\1}", route.path)  # Wzorzec {nr:int} zamienia się na {nr}.
                 from_app |= {(m, path) for m in route.methods if m not in {"HEAD", "OPTIONS"}}
             else:
                 self.assertIsInstance(route, WebSocketRoute)
@@ -62,7 +62,7 @@ class TestContractRoutes(unittest.TestCase):
         for file in SOURCES:
             used |= set(re.findall(r"""["'](E_[A-Z_]+)["']""", file.read_text(encoding="utf-8")))
         self.assertEqual(used - defined, set())
-        # kody, które API faktycznie zwraca w kodzie rdzenia, są pokryte
+        # Kody, które API faktycznie zwraca w kodzie rdzenia, są pokryte.
         unused = defined - used
         self.assertLessEqual(unused, {"E_CONTRACT_VERSION"})
 
@@ -82,7 +82,7 @@ class TestContractRoutes(unittest.TestCase):
         self.assertEqual(fields["confirmation"]["type"], "type:CredentialConfirmation")
         self.assertFalse(fields["confirmation"]["required"], "potwierdzenie dotyczy tylko usunięcia twardego (twarde=1)")
         self.assertIn("hard", types["MemoryDeleteRequest"]["description"])
-        # device.revoke to zmiana poziomu `change` bez potwierdzenia (policy.py): kontrakt nie nazywa go krytycznym
+        # Device.revoke to zmiana poziomu `change` bez potwierdzenia (policy.py): kontrakt nie nazywa go krytycznym.
         self.assertEqual(events["device.revoke"]["payload"], "Empty")
         self.assertNotIn("krytyczne", events["device.revoke"]["description"])
         self.assertIn("krytyczne", events["access.add"]["description"])

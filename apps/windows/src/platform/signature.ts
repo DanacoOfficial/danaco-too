@@ -71,7 +71,7 @@ export async function signatureHeaders(
 }
 
 /**
- * Potwierdzenie działania krytycznego przez Rust (Windows Hello). Sygnatura jak w kliencie webowym, ale deviceId, czas
+ * Funkcja potwierdza działanie krytyczne przez Rust (Windows Hello). Sygnatura jest jak w kliencie webowym, ale deviceId, czas
  * i metodę (`biometric` przy Windows Hello) wyznacza warstwa natywna — argumenty `deviceId`, `method` i `time` są pomijane,
  * żeby interfejs nie mógł wymusić innej metody ani podpisać cudzego identyfikatora.
  */

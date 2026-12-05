@@ -12,11 +12,11 @@
 
 /// Maksymalna liczba argumentów wiersza poleceń narzędzia `app.launch` (zapora przed nadużyciem).
 pub const ARGS_LIMIT: usize = 32;
-/// Maksymalna długość programu i pojedynczego argumentu narzędzia `app.launch`.
+/// To jest maksymalna długość programu i pojedynczego argumentu narzędzia `app.launch`.
 pub const ARG_LENGTH_LIMIT: usize = 4096;
-/// Górny rozmiar pliku dziennika, po którym następuje rotacja (too.log → too.log.1). Zapis bez limitu rósłby bez końca.
+/// Górny rozmiar pliku dziennika, po którym następuje rotacja (too.log, następnie too.log.1). Zapis bez limitu rósłby bez końca.
 pub const LOG_LIMIT: u64 = 512 * 1024;
-/// Górna długość pojedynczego wiersza dziennika (ucięcie treści doklejanej z zewnątrz).
+/// To jest górna długość pojedynczego wiersza dziennika (ucięcie treści doklejanej z zewnątrz).
 pub const LOG_LINE_LIMIT: usize = 1000;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -44,8 +44,8 @@ async function ask(button: HTMLButtonElement): Promise<void> {
   } catch (e) {
     button.disabled = false;
     let state: PermissionState | 'unknown' = 'unknown';
-    try { state = (await navigator.permissions.query({ name: 'microphone' as PermissionName })).state; } catch { /* Firefox */ }
-    // tu przeglądarka pokazała pytanie — odmowa jest ostateczna, nie odsyłamy do kolejnej karty
+    try { state = (await navigator.permissions.query({ name: 'microphone' as PermissionName })).state; } catch { /* Firefox zgłasza tu wyjątek, więc stan pozostaje nieznany. */ }
+    // Tu przeglądarka pokazała pytanie — odmowa jest ostateczna, nie odsyłamy do kolejnej karty.
     const { message: k } = microphoneError(e instanceof DOMException ? e.name : 'Error', state === 'prompt' ? 'denied' : state === 'unknown' ? 'denied' : state);
     clear(result, message('error', k.title, k.description));
   }

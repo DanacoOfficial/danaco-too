@@ -16,7 +16,7 @@ export interface MessageUi {
   role: 'user' | 'assistant' | 'system';
   text: string;
   status: 'ongoing' | 'complete' | 'interrupted' | 'failed';
-  /** Indeksy fragmentów już dołączonych (odporność na powtórzenia po wznowieniu). */
+  /** Pole zawiera indeksy fragmentów już dołączonych (odporność na powtórzenia po wznowieniu). */
   indexes: number[];
 }
 

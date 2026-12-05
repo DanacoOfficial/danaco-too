@@ -17,7 +17,7 @@ try:
     from starlette.testclient import TestClient
 
     NO_STARLETTE = None
-except (ImportError, RuntimeError) as error:  # na przykład brak starlette, httpx, asyncpg albo cryptography
+except (ImportError, RuntimeError) as error:  # Na przykład brakuje starlette, httpx, asyncpg albo cryptography.
     NO_STARLETTE = error
 
 

@@ -18,7 +18,7 @@ try:
     from danaco_too.integrations.settings import IntegrationsConfig
     from danaco_too.memory_review import schedule_review
     from danaco_too_worker import scheduler
-except ImportError as error:  # środowisko bez zależności rdzenia (na przykład bez asyncpg)
+except ImportError as error:  # Środowisko nie ma zależności rdzenia (na przykład asyncpg).
     raise unittest.SkipTest(f"brak zależności: {error}") from error
 
 
@@ -69,11 +69,11 @@ class TestScheduleReview(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await schedule_review(ReviewQueue({"id": 1})))
         for error in (ApiError("E_BAD_REQUEST", "zły parametr"), ConnectionError("database"), RuntimeError("other")):
             with self.subTest(error=type(error).__name__), self.assertRaises(type(error)):
-                await schedule_review(ReviewQueue(error))  # zadanie memory.review przejdzie ponowienie
+                await schedule_review(ReviewQueue(error))  # Zadanie memory.review przejdzie ponowienie.
 
 
 class TestIntervalSync(unittest.IsolatedAsyncioTestCase):
-    """sync_interval_s <= 0 wyłącza cykliczny sync integracji (żadnego mail.sync co 1 s)."""
+    """`sync_interval_s` <= 0 wyłącza cykliczny sync integracji (żadnego mail.sync co 1 s)."""
 
     async def _run_loop(self, settings, seconds: float) -> QueueStub:
         queue = QueueStub()

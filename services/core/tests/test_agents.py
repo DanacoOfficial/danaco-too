@@ -52,7 +52,7 @@ MODULE_WITH_TEAM = textwrap.dedent(
         return list(STATE.values())
     '''
 )
-OLD_MODULE = "def uruchom(sesja, typ, zadanie):\n    return {}\n"  # brak części funkcji interfejsu
+OLD_MODULE = "def uruchom(sesja, typ, zadanie):\n    return {}\n"  # Brakuje części funkcji interfejsu.
 
 
 def adapter_with_module(content: str, directory: str) -> BackgroundAgentsAdapter:
@@ -73,7 +73,7 @@ class TestAdapterAgents(unittest.IsolatedAsyncioTestCase):
                     "write_scope": ["/a"], "worktree": None},
         )  # fmt: skip
         self.assertEqual((info["sessionId"], info["number"], info["state"], info["agentType"]), ("s1", 1, "pracuje", "wykonawca"))
-        # moduł (jeszcze) nie przyjmuje budget_usd i write_scope — adapter je pomija i zgłasza
+        # Moduł (jeszcze) nie przyjmuje budget_usd i write_scope — adapter je pomija i zgłasza.
         self.assertEqual(info["ignoredParams"], ["budget_usd", "write_scope"])
         module = self.adapter._module
         self.assertIsNotNone(module)

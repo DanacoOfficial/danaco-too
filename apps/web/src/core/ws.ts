@@ -14,7 +14,7 @@ import type { Envelope } from '@danaco-too/contract';
 import { randomId } from './encoding.ts';
 import { sign, challengeText } from './signature.ts';
 
-/** Minimalny interfejs gniazda (przeglądarkowy WebSocket albo atrapa w testach). */
+/** To jest minimalny interfejs gniazda (przeglądarkowy WebSocket albo atrapa w testach). */
 export interface WsSocket {
   onopen: ((z: unknown) => void) | null;
   onmessage: ((z: { data: unknown }) => void) | null;
@@ -32,21 +32,21 @@ export interface WsChannelOptions {
   privateKey: CryptoKey;
   lastId: number | null;
   factory?: SocketFactory;
-  /** Wywoływane przy każdej kopercie (także heartbeat, auth.challenge) — do watchdogu aktywności. */
+  /** Wywołanie następuje przy każdej kopercie (także heartbeat, auth.challenge), na potrzeby watchdogu aktywności. */
   onActivity?: () => void;
-  /** Limit czasu od otwarcia gniazda do stream.ready (domyślnie 15 s). */
+  /** To jest limit czasu od otwarcia gniazda do stream.ready (domyślnie 15 s). */
   limitReadinessMs?: number;
   /** Limit ciszy w kanale: każda ramka, także system.heartbeat, odnawia odliczanie (domyślnie 35 s). */
   silenceLimitMs?: number;
 }
 
-/** Czas na dojście do gotowości kanału (stream.ready w WebSocket, nagłówki w SSE): wyzwanie, podpis, odpowiedź, gotowość. */
+/** To jest czas na dojście do gotowości kanału (stream.ready w WebSocket, nagłówki w SSE): wyzwanie, podpis, odpowiedź, gotowość. */
 export const LIMIT_READINESS_MS = 15_000;
 /** Rdzeń wysyła heartbeat co kilkanaście sekund; dłuższa cisza w kanale (WebSocket, SSE) oznacza zerwane połączenie (na przykład po uśpieniu). */
 export const SILENCE_LIMIT_MS = 35_000;
 
 export class WsChannelError extends Error {
-  /** Prawda, gdy gniazdo nie dotarło do stream.ready (kanał niedostępny → zapas SSE). */
+  /** Prawda, gdy gniazdo nie dotarło do stream.ready (kanał niedostępny, następnie zapas SSE). */
   readonly beforeReady: boolean;
   readonly code: number;
   constructor(message: string, beforeReady: boolean, code: number) {
@@ -99,7 +99,7 @@ export function startWsChannel(options: WsChannelOptions, onEvent: (k: Envelope)
     const drop = (message: string): void => {
       if (finished) return;
       finish(new WsChannelError(message, !ready, 0));
-      try { socket.close(4000); } catch { /* już zamknięte */ }
+      try { socket.close(4000); } catch { /* Gniazdo jest już zamknięte. */ }
     };
     const renewSilence = (): void => {
       clearTimeout(silenceClock);
@@ -107,10 +107,10 @@ export function startWsChannel(options: WsChannelOptions, onEvent: (k: Envelope)
     };
     readyClock = setTimeout(() => { if (!ready) drop('Kanał WebSocket nie osiągnął gotowości w wyznaczonym czasie.'); }, options.limitReadinessMs ?? LIMIT_READINESS_MS);
     renewSilence();
-    const interruption = (): void => { try { socket.close(1000); } catch { /* już zamknięte */ } finish(); };
+    const interruption = (): void => { try { socket.close(1000); } catch { /* Gniazdo jest już zamknięte. */ } finish(); };
     signal.addEventListener('abort', interruption, { once: true });
 
-    socket.onerror = () => { /* szczegóły w onclose */ };
+    socket.onerror = () => { /* Szczegóły są w onclose. */ };
     socket.onclose = (z) => {
       if (signal.aborted) { finish(); return; }
       if (z.code === 4401 || z.code === 4403) { finish(new WsChannelError(z.code === 4403 ? 'Urządzenie odwołane.' : 'Wyzwanie odrzucone.', !ready, z.code)); return; }

@@ -22,7 +22,7 @@ try:
     from danaco_too import auth
 
     MISSING = None
-except ImportError as error:  # brak pakietu cryptography
+except ImportError as error:  # Pakiet cryptography jest niedostępny.
     MISSING = error
 
 VECTORS = json.loads((Path(__file__).resolve().parents[3] / "contracts" / "fixtures" / "signatures.json").read_text(encoding="utf-8"))

@@ -28,7 +28,7 @@ export const KINDS: { kind: MemoryKind; name: string; badge: BadgeKind; descript
   { kind: 'process', name: T.kinds.process.name, badge: 'decision', description: T.kinds.process.description },
 ];
 
-/** Źródło wpisu w języku użytkownika; nieznane źródło bez zmian. */
+/** Funkcja zwraca źródło wpisu w języku użytkownika; nieznane źródło zostaje bez zmian. */
 export function sourceName(source: string): string {
   return (T.sources as Record<string, string>)[source] ?? source;
 }

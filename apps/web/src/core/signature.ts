@@ -35,7 +35,7 @@ export async function publicKeyBase64(publicKey: CryptoKey): Promise<string> {
   return toBase64(await crypto.subtle.exportKey('raw', publicKey));
 }
 
-/** Krótki odcisk klucza publicznego (16 znaków hex) do porównania na urządzeniu i po stronie rdzenia. */
+/** To jest krótki odcisk klucza publicznego (16 znaków hex) do porównania na urządzeniu i po stronie rdzenia. */
 export async function fingerprint(publicBase64: string): Promise<string> {
   const raw = Uint8Array.from(atob(publicBase64), (c) => c.charCodeAt(0));
   const hash = await sha256Hex(raw);
@@ -69,7 +69,7 @@ export interface SignatureHeaders {
   'X-Too-Signature': string;
 }
 
-/** Nagłówki podpisu żądania; przy rejestracji deviceId = „register” i brak nagłówka X-Too-Device. */
+/** Funkcja zwraca nagłówki podpisu żądania; przy rejestracji deviceId = „register” i brakuje nagłówka X-Too-Device. */
 export async function signatureHeaders(
   privateKey: CryptoKey,
   method: string,
@@ -92,12 +92,12 @@ export async function signatureHeaders(
 
 export { toHex };
 
-// --- Potwierdzenie działania krytycznego (docs/architecture/access-vault.md, rozdział „Potwierdzenie krytyczne (dodanie)”) ---
+// Ta sekcja dotyczy tematu: Potwierdzenie działania krytycznego (docs/architecture/access-vault.md, rozdział „Potwierdzenie krytyczne (dodanie)”).
 
 export const CONFIRMATION_PREFIX = 'DANACO-TOO-CONFIRM-V1';
 export type ConfirmationMethod = 'biometric' | 'device_password';
 
-/** Kanoniczny JSON: klucze posortowane, bez spacji, UTF-8 bez ucieczki znaków spoza ASCII (jak rdzeń: sort_keys, ensure_ascii=False). */
+/** Funkcja zwraca kanoniczny JSON: klucze posortowane, bez spacji, UTF-8 bez ucieczki znaków spoza ASCII (jak rdzeń: sort_keys, ensure_ascii=False). */
 export function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
   if (value !== null && typeof value === 'object') {

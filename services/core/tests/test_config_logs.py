@@ -62,7 +62,7 @@ class TestConfiguration(unittest.TestCase):
             self.assertEqual(configuration.pg_connection()["port"], 5440)
             self.assertEqual((configuration.vector_dim, configuration.default_autonomy), (768, 2))
             self.assertEqual(configuration.model_command, ["/usr/bin/prog", "--x"])
-            # zmienna środowiska wygrywa z plikiem
+            # Zmienna środowiska wygrywa z plikiem.
             overridden = load_config({"DANACO_TOO_ENV_FILE": str(file), "DANACO_TOO_VECTOR_DIM": "512"})
             self.assertEqual(overridden.vector_dim, 512)
 

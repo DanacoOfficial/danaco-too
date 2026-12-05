@@ -15,7 +15,7 @@ Model wykonuje wyłącznie polecenia właściciela: narzędzia działają TYLKO 
 na skutek przychodzącej treści osób trzecich (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”) — to rozróżnienie po POCHODZENIU tury, nie przez
 potwierdzenia ani opóźnienia.
 
-Narzędzia `server` wykonuje rdzeń od razu (handler → usługa domenowa). Narzędzia urządzeń (`android`, `windows`,
+Narzędzia `server` wykonuje rdzeń od razu (handler, następnie usługa domenowa). Narzędzia urządzeń (`android`, `windows`,
 `browser`) rdzeń przekazuje kopertą `device.action` do wskazanego urządzenia i czeka na `device.action.result`
 (most `DeviceActionBridge`).
 
@@ -37,7 +37,7 @@ from .errors import ApiError
 
 log = logging.getLogger("danaco_too.tools")
 
-# handler narzędzia serwerowego: (argumenty, actor, conversation_id) → wynik (słownik JSON)
+# Handler narzędzia serwerowego przyjmuje (argumenty, actor, conversation_id) i zwraca wynik (słownik JSON).
 Handler = Callable[[dict[str, Any], str, str | None], Awaitable[dict[str, Any]]]
 
 
@@ -49,7 +49,7 @@ def specification(name: str) -> dict[str, Any]:
 
 
 def list_for_model() -> list[dict[str, Any]]:
-    """Lista narzędzi przekazywana modelowi w turze właściciela (nazwa, opis, schemat argumentów)."""
+    """Funkcja zwraca listę narzędzi przekazywaną modelowi w turze właściciela (nazwa, opis, schemat argumentów)."""
     return [{"name": t["name"], "description": t["description"], "input_schema": t["argsSchema"]} for t in TOOLS]
 
 
@@ -68,7 +68,7 @@ class DeviceActionBridge(Protocol):
 
 
 class ToolExecutor:
-    """Dyspozytor narzędzi. `handlers` to narzędzia serwerowe; `bridge` obsługuje narzędzia urządzeń."""
+    """To dyspozytor narzędzi. `handlers` to narzędzia serwerowe; `bridge` obsługuje narzędzia urządzeń."""
 
     def __init__(self, handlers: dict[str, Handler], bridge: DeviceActionBridge | None = None) -> None:
         self.handlers = handlers
@@ -77,7 +77,7 @@ class ToolExecutor:
     async def execute(
         self, name: str, args: Any, *, actor: str, conversation_id: str | None, device_id: str | None = None
     ) -> dict[str, Any]:
-        """Wykonuje narzędzie i zwraca słownik wyniku. Wołane WYŁĄCZNIE z tury właściciela (conversation.py)."""
+        """Wykonuje narzędzie i zwraca słownik wyniku. Jest wołane WYŁĄCZNIE z tury właściciela (conversation.py)."""
         spec = specification(name)
         args = _check_arguments(spec, args)
         target = spec["target"]
@@ -86,7 +86,7 @@ class ToolExecutor:
             if handler is None:
                 raise ApiError("E_NOT_FOUND", f"Narzędzie serwerowe {name} nie jest podłączone w tym rdzeniu.")
             return await handler(args, actor, conversation_id)
-        # narzędzie urządzenia: koperta device.action → urządzenie, oczekiwanie na wynik
+        # Narzędzie urządzenia: koperta device.action trafia do urządzenia, po czym następuje oczekiwanie na wynik.
         if self.bridge is None:
             raise ApiError("E_INTEGRATION_UNAVAILABLE", f"Narzędzie urządzenia {name} wymaga sparowanego urządzenia.")
         if not device_id:
@@ -95,17 +95,17 @@ class ToolExecutor:
 
 
 class DeviceEventBridge:
-    """Most device.action/device.action.result przez centrum zdarzeń.
+    """Most device.action/device.action.result działa przez centrum zdarzeń.
 
-    `publish` wysyła kopertę device.action do sesji urządzenia; `resolve` wołane przez warstwę WS/SSE po odebraniu
+    `publish` wysyła kopertę device.action do sesji urządzenia; `resolve` jest wołane przez warstwę WS/SSE po odebraniu
     device.action.result. Klient (Android/Windows/przeglądarka) wykonuje narzędzie — to jest poza rdzeniem (decyzja „Model wykonuje działania”).
     """
 
     def __init__(self, publish: Callable[[str, dict[str, Any]], None], timeout_s: float = DEFAULTS.tools_timeout_s) -> None:
-        # publikuj(device_id, payload): wysyła zdarzenie device.action do sesji urządzenia (na przykład EventHub.publish)
+        # `publikuj(device_id`, payload): wysyła zdarzenie device.action do sesji urządzenia (na przykład EventHub.publish).
         self._publish = publish
         self._timeout_s = timeout_s
-        # actionId → (przyszły wynik, urządzenie docelowe): docelowe służy do kontroli, kto może oddać wynik
+        # `actionId`, następnie (przyszły wynik, urządzenie docelowe): docelowe służy do kontroli, kto może oddać wynik.
         self._pending: dict[str, tuple[asyncio.Future[dict[str, Any]], str]] = {}
 
     async def send(self, *, tool: str, args: dict[str, Any], device_id: str, actor: str) -> dict[str, Any]:

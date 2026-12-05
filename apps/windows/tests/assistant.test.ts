@@ -42,7 +42,7 @@ describe('polecenie pomocnika (ustalenie „Windows: zaznaczenie wstawiane surow
         expect(count(p, CLOSING)).toBe(1);
         expect(p.endsWith(CLOSING)).toBe(true);
         const before = p.slice(0, start);
-        expect(before).not.toContain(entry); // nic z treści zewnętrznej przed blokiem
+        expect(before).not.toContain(entry); // Przed blokiem nie ma nic z treści zewnętrznej.
         expect(before).not.toContain('przyklad.invalid');
       });
     }

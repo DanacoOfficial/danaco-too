@@ -99,7 +99,7 @@ export function mountDecisions(app: App, root: HTMLElement): () => void {
     if (firstLoading) panel.innerHTML = skeletonState();
     try {
       const [d, z] = await Promise.all([refresh ? app.client.refreshDecisions() : app.client.decisions(), app.client.orders()]);
-      if (!active || !generation.current(g)) return; // starsza odpowiedź nie nadpisuje nowszej
+      if (!active || !generation.current(g)) return; // Starsza odpowiedź nie nadpisuje nowszej.
       decisions = d.items;
       orders = z.items;
       firstLoading = false;

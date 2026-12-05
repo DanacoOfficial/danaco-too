@@ -41,7 +41,7 @@ from .constants import LINE_LIMIT_B
 from .errors import ApiError
 from .policy import check_model_event
 
-# Flagi trybu strumienia dopisywane do wiersza polecenia miejsca (wariant B).
+# Flagi trybu strumienia są dopisywane do wiersza polecenia miejsca (wariant B).
 STREAM_FLAGS = ["--print", "--output-format", "stream-json", "--include-partial-messages", "--verbose"]
 ALLOWED_ENVIRONMENT = ("PATH", "HOME", "USER", "LANG", "LC_ALL")
 # Limit jednego wiersza strumienia JSON: domyślne 64 KiB asyncio kończyłoby długą turę (duży wiersz `assistant`/`result`).
@@ -57,7 +57,7 @@ class ModelUnavailable(Exception):
 
 @dataclass
 class ModelEvent:
-    kind: str  # init | delta | final | result | rejected | error | tool_use
+    kind: str  # Init | delta | final | result | rejected | error | tool_use.
     text: str = ""
     data: dict[str, Any] = field(default_factory=dict)
 
@@ -69,7 +69,7 @@ class ModelGate(Protocol):
 
 
 class CodeCliModelGate:
-    """Adapter procesu Code CLI. `command` statyczne (mock, testy) albo rozwiązywane z miejsca (produkcja)."""
+    """Adapter procesu Code CLI. `command` jest statyczne (mock, testy) albo rozwiązywane z miejsca (produkcja)."""
 
     def __init__(self, configuration: Config, command: list[str] | None = None) -> None:
         self.configuration = configuration
@@ -86,14 +86,14 @@ class CodeCliModelGate:
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, env=environment,
             )  # fmt: skip
             output, _ = await asyncio.wait_for(process.communicate(), timeout=self.configuration.model_resolve_timeout_s)
-            data = json.loads(output)  # klucze `program`, `argumenty`, `zmienne`: format zewnętrznego programu danaco-code-cli
+            data = json.loads(output)  # Klucze `program`, `argumenty`, `zmienne`: format zewnętrznego programu danaco-code-cli.
             command = [data["program"], *data["argumenty"], *STREAM_FLAGS]
             config_directory = os.path.join(self.configuration.data_dir or system_environment(("HOME",)).get("HOME", ""), ".claude")
             for key, value in (data.get("zmienne") or {}).items():
                 if not str(value).startswith("<"):
                     environment[key] = str(value)
                 elif key == "CLAUDE_CONFIG_DIR":
-                    # zamiennik „<katalog konfiguracji miejsca>”: katalog danych konta programu (ten sam co HOME jednostki)
+                    # Zamiennik „<katalog konfiguracji miejsca>” oznacza katalog danych konta programu (ten sam co HOME jednostki).
                     environment[key] = config_directory
             environment.setdefault("CLAUDE_CONFIG_DIR", config_directory)
             # Brama Code CLI: silnik dostaje adres lokalny bramy i atrapę tokenu zamiast tokenu konta modelu.
@@ -125,7 +125,7 @@ class CodeCliModelGate:
                 process.stdin.write(prompt.encode("utf-8"))
                 await process.stdin.drain()
             except (BrokenPipeError, ConnectionResetError):
-                pass  # proces mógł zakończyć się przed odczytem promptu — wynik oceni strumień wyjścia
+                pass  # Proces mógł zakończyć się przed odczytem promptu — wynik oceni strumień wyjścia.
             finally:
                 with contextlib.suppress(Exception):
                     process.stdin.close()
@@ -134,7 +134,7 @@ class CodeCliModelGate:
                 while True:
                     try:
                         line = await process.stdout.readline()
-                    except (ValueError, asyncio.LimitOverrunError) as error:  # wiersz dłuższy niż LIMIT_WIERSZA_B
+                    except (ValueError, asyncio.LimitOverrunError) as error:  # Wiersz jest dłuższy niż LIMIT_WIERSZA_B.
                         raise ModelUnavailable("wiersz strumienia modelu przekracza dozwolony rozmiar") from error
                     if not line:
                         break
@@ -159,13 +159,13 @@ class CodeCliModelGate:
 
 
 def _gate_settings(path: str) -> dict[str, str] | None:
-    """Adres i atrapa tokenu bramy API Code CLI z pliku konfiguracji bramy (opcja DANACO_TOO_GATE_FILE); brak pliku albo brama wyłączona → None."""
+    """Adres i atrapa tokenu bramy API Code CLI z pliku konfiguracji bramy (opcja DANACO_TOO_GATE_FILE); brak pliku albo brama wyłączona, następnie None."""
     try:
         with open(path, encoding="utf-8") as file:
             data = json.load(file)
     except (OSError, ValueError):
         return None
-    # klucze `wlaczona`, `adres`, `atrapa`: format zewnętrznego pliku konfiguracji bramy (nie nasza nazwa)
+    # Klucze `wlaczona`, `adres`, `atrapa` tworzą format zewnętrznego pliku konfiguracji bramy (nie naszą nazwę).
     if not isinstance(data, dict) or not data.get("wlaczona") or not data.get("adres") or not data.get("atrapa"):
         return None
     return {"address": str(data["adres"]), "stub": str(data["atrapa"])}
@@ -184,7 +184,7 @@ def _translate(event: dict[str, Any], *, owner_initiated: bool = False) -> list[
     if kind == "system" and event.get("subtype") == "init":
         tools = event.get("tools")
         if not owner_initiated and tools != []:
-            # tura bez polecenia właściciela: brak narzędzi jest wymagany; brak pola `tools` też jest naruszeniem
+            # Tura bez polecenia właściciela: brak narzędzi jest wymagany; brak pola `tools` też jest naruszeniem.
             raise ModelPolicyError("sesja modelu ma dostępne narzędzia (oczekiwano pustej listy)")
         return [ModelEvent("init", data={"tools": list(tools or []), "session_id": event.get("session_id"),
                                          "model": event.get("model")})]  # fmt: skip
@@ -201,7 +201,7 @@ def _translate(event: dict[str, Any], *, owner_initiated: bool = False) -> list[
         text = "".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
         results: list[ModelEvent] = [ModelEvent("final", text=text)] if text else []
         if owner_initiated:
-            # w turze właściciela model wykonuje polecenia: wywołania narzędzi przekazujemy do pętli rdzenia
+            # W turze właściciela model wykonuje polecenia: wywołania narzędzi przekazujemy do pętli rdzenia.
             for b in content:
                 if isinstance(b, dict) and b.get("type") in {"tool_use", "server_tool_use"}:
                     results.append(ModelEvent("tool_use", data={

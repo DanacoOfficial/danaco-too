@@ -28,7 +28,7 @@ from danaco_too.privilege_broker import PrivilegeBroker, clean_output, secret_va
 from danaco_too.redact import redact
 
 PASSPHRASE = "Secret-Password-12345"
-KEY_HEADER = "-----BEGIN " + "OPENSSH PRIVATE" + " KEY-----"  # złożone, by nie wyglądało jak prawdziwy klucz
+KEY_HEADER = "-----BEGIN " + "OPENSSH PRIVATE" + " KEY-----"  # Złożone, by nie wyglądało jak prawdziwy klucz.
 SSH_KEY = f"{KEY_HEADER}\nAAAAB3NzaC1yc2EAAAADAQABAAABAQ\n-----END OPENSSH PRIVATE KEY-----\n"
 
 
@@ -44,7 +44,7 @@ class TestEncryption(unittest.TestCase):
         blob = s.encrypt({"password": PASSPHRASE}, b"aad")
         self.assertNotIn(PASSPHRASE.encode(), blob)
         self.assertEqual(s.decrypt(blob, b"aad"), {"password": PASSPHRASE})
-        self.assertNotEqual(blob, s.encrypt({"password": PASSPHRASE}, b"aad"))  # losowy nonce
+        self.assertNotEqual(blob, s.encrypt({"password": PASSPHRASE}, b"aad"))  # Nonce jest losowy.
 
     def test_aad_binds_value_to_row(self) -> None:
         s = Cipher(os.urandom(32))
@@ -289,7 +289,7 @@ class TestBroker(unittest.TestCase):
         self.assertFalse(os.path.exists(state["path"]))
         self.assertFalse(os.path.exists(os.path.dirname(state["path"])))
         self.assertNotIn("PRIVATE KEY", " ".join(state["argv"]))
-        self.assertNotIn("AAAAB3NzaC1yc2EAAAADAQABAAABAQ", result.stderr)  # wyjście oczyszczone
+        self.assertNotIn("AAAAB3NzaC1yc2EAAAADAQABAAABAQ", result.stderr)  # Wyjście jest oczyszczone.
         self.assertIn("[ukryto]", result.stderr)
 
     def test_ssh_password_via_askpass_in_file_not_in_env(self) -> None:
@@ -334,7 +334,7 @@ class TestBroker(unittest.TestCase):
 
     def test_server_ssh_argv_does_not_interpret_command_as_option(self) -> None:
         argv = server_ssh_argv("ssh", "danaco-nexus", ["sudo", "-n", "true"])
-        self.assertEqual(argv[-3:], ["--", "danaco-nexus", "sudo -n true"])  # `--` przed celem: cel nie bywa opcją ssh
+        self.assertEqual(argv[-3:], ["--", "danaco-nexus", "sudo -n true"])  # `--` przed celem: cel nie bywa opcją ssh.
         self.assertIn("BatchMode=yes", argv)
         self.assertEqual(argv.count("--"), 1)
 

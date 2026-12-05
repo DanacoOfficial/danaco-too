@@ -18,7 +18,7 @@
 import type { ActionResult } from './ws';
 import { call } from './bridge';
 
-/** Prefiks narzędzi wykonywanych na tym urządzeniu (target=windows w rejestrze kontraktu). */
+/** To jest prefiks narzędzi wykonywanych na tym urządzeniu (target=windows w rejestrze kontraktu). */
 const WINDOWS_TOOLS = new Set(['app.launch', 'files', 'clipboard', 'type', 'keys', 'windows']);
 
 /** Czy narzędzie o tej nazwie należy do urządzenia Windows (nazwa albo jej obszar przed kropką). */
@@ -29,7 +29,7 @@ export function isWindowsTool(tool: string): boolean {
 }
 
 /**
- * Wykonawca przekazywany do WsSession jako `executeAction`. Wywołuje polecenie natywne i sprowadza odpowiedź do
+ * Wykonawca jest przekazywany do WsSession jako `executeAction`. Wywołuje polecenie natywne i sprowadza odpowiedź do
  * kształtu DeviceActionResult ({ ok, result | error }). Nieznane narzędzie kończy się błędem, nie wyjątkiem.
  */
 export async function executeTool(tool: string, args: unknown): Promise<ActionResult> {

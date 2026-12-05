@@ -47,19 +47,19 @@ USER_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_.\-]{0,63}$")
 SSH_KEY_LIMIT = 16_000
 
 
-# --- szyfrowanie ------------------------------------------------------------------------------------------------------
+# Ta sekcja dotyczy tematu: szyfrowanie.
 
 
 def new_key_b64() -> str:
-    """Nowy klucz 256 bitów w Base64 (do pliku credentials.key)."""
+    """Funkcja tworzy nowy klucz 256 bitów w Base64 (do pliku credentials.key)."""
     return base64.b64encode(secrets.token_bytes(KEY_LENGTH)).decode("ascii")
 
 
 def load_key(path: str | Path) -> bytes:
-    """Klucz z pliku (Base64, 32 bajty); brak, brak uprawnień albo zły format = E_CREDENTIAL_KEY_UNAVAILABLE."""
+    """Klucz pochodzi z pliku (Base64, 32 bajty); brak, brak uprawnień albo zły format daje E_CREDENTIAL_KEY_UNAVAILABLE."""
     try:
         raw = base64.b64decode(Path(path).read_text(encoding="ascii").strip(), validate=True)
-    except (OSError, ValueError, binascii.Error) as error:  # w komunikacie ani w dzienniku nie ma zawartości pliku
+    except (OSError, ValueError, binascii.Error) as error:  # W komunikacie ani w dzienniku nie ma zawartości pliku.
         raise ApiError("E_CREDENTIAL_KEY_UNAVAILABLE") from error
     if len(raw) != KEY_LENGTH:
         raise ApiError("E_CREDENTIAL_KEY_UNAVAILABLE")
@@ -71,7 +71,7 @@ def aad_data(access_id: str, kind: str, name: str) -> bytes:
 
 
 class Cipher:
-    """AES-256-GCM: wersja formatu (1 B) ‖ nonce (12 B) ‖ szyfrogram z tagiem."""
+    """Szyfrowanie używa AES-256-GCM: wersja formatu (1 B) ‖ nonce (12 B) ‖ szyfrogram z tagiem."""
 
     def __init__(self, key: bytes) -> None:
         if len(key) != KEY_LENGTH:
@@ -88,12 +88,12 @@ class Cipher:
             raise ApiError("E_CREDENTIAL_KEY_UNAVAILABLE", "Zaszyfrowana wartość dostępu jest nieczytelna.")
         try:
             text = self._aes.decrypt(blob[1 : 1 + LENGTH_NONCE], blob[1 + LENGTH_NONCE :], aad)
-        except Exception as error:  # zły klucz albo naruszona wartość; bez szczegółów
+        except Exception as error:  # Przyczyną jest zły klucz albo naruszona wartość; szczegółów nie podajemy.
             raise ApiError("E_CREDENTIAL_KEY_UNAVAILABLE", "Zaszyfrowana wartość dostępu jest nieczytelna.") from error
         return json.loads(text)
 
 
-# --- rodzaje dostępów -------------------------------------------------------------------------------------------------
+# Ta sekcja dotyczy tematu: rodzaje dostępów.
 
 
 def _invalid(*fields: str) -> ApiError:
@@ -120,7 +120,7 @@ def _only(secret: Any, allowed: set[str]) -> dict[str, Any]:
     return secret
 
 
-Validator = Callable[[str, Any], tuple[dict[str, Any], dict[str, Any]]]  # (nazwa, secret) -> (payload, scope)
+Validator = Callable[[str, Any], tuple[dict[str, Any], dict[str, Any]]]  # (nazwa, secret) na (payload, scope).
 
 
 def _mail(name: str, secret: Any) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -143,7 +143,7 @@ def _computer(name: str, secret: Any) -> tuple[dict[str, Any], dict[str, Any]]:
     key = _text(secret, "privateKey", maximum=SSH_KEY_LIMIT, required=False)
     password = _text(secret, "password", required=False)
     if (key is None) == (password is None):
-        raise _invalid("secret.privateKey", "secret.password")  # dokładnie jedno z dwóch
+        raise _invalid("secret.privateKey", "secret.password")  # Dozwolone jest dokładnie jedno z dwóch.
     payload: dict[str, Any] = {"host": host, "user": user, "port": port}
     if key is not None:
         if "PRIVATE KEY" not in key:
@@ -191,11 +191,11 @@ KINDS: dict[str, AccessKind] = {
 }
 
 
-# --- sejf -------------------------------------------------------------------------------------------------------------
+# Ta sekcja dotyczy tematu: sejf.
 
 
 def access_description(w: asyncpg.Record | dict[str, Any]) -> dict[str, Any]:
-    """Jawny opis dostępu (bez wartości sekretnych)."""
+    """Opis dostępu jest jawny (bez wartości sekretnych)."""
     scope = w["scope"]
     if isinstance(scope, str):
         scope = json.loads(scope)
@@ -257,7 +257,7 @@ class Vault:
         if not NAME_PATTERN.match(name or ""):
             raise _invalid("name")
         payload, scope = definition.validate(name, secret)
-        cipher = self.cipher()  # brak klucza = E_CREDENTIAL_KEY_UNAVAILABLE, zanim cokolwiek trafi do bazy
+        cipher = self.cipher()  # Brak klucza = E_CREDENTIAL_KEY_UNAVAILABLE, zanim cokolwiek trafi do bazy.
         identifier = uuid.uuid4()
         blob = cipher.encrypt(payload, aad_data(str(identifier), kind, name))
         try:
@@ -296,11 +296,11 @@ class Vault:
         return line
 
     async def read_active(self, kind: str, name: str) -> AccessRead:
-        """Odszyfrowany aktywny dostęp (tylko broker). Brak = E_NOT_FOUND; wyłącznie odwołane = E_CREDENTIAL_REVOKED."""
+        """Funkcja zwraca odszyfrowany aktywny dostęp (tylko broker). Brak daje E_NOT_FOUND; wyłącznie odwołane daje E_CREDENTIAL_REVOKED."""
         return self._decrypt(await self._active_row(kind, name))
 
     async def active_scope(self, kind: str, name: str) -> dict[str, Any]:
-        """Jawny zakres (`scope`) aktywnego dostępu bez odszyfrowywania wartości; błędy jak w `read_active`."""
+        """Funkcja zwraca jawny zakres (`scope`) aktywnego dostępu bez odszyfrowywania wartości; błędy są jak w `read_active`."""
         description = access_description(await self._active_row(kind, name))
         return dict(description["scope"])
 

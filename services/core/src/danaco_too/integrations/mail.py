@@ -125,7 +125,7 @@ class MailService:
         client = self.jmap_factory(name)
         return await client if inspect.isawaitable(client) else client
 
-    # --- synchronizacja ----------------------------------------------------------------------------------------
+    # Ta sekcja dotyczy tematu: synchronizacja.
 
     async def sync_mailbox(self, name: str, *, max_age_days: int | None = None) -> dict[str, int]:
         """Pobiera skrzynkę, klasyfikuje nowe wiadomości, zapisuje metadane i zgłasza powiadomienia.
@@ -189,7 +189,7 @@ class MailService:
         finally:
             await client.close()
 
-    # --- autonomia i szkice ------------------------------------------------------------------------------------
+    # Ta sekcja dotyczy tematu: autonomia i szkice.
 
     async def prepare_draft(self, message_id: int, instruction: str = "", actor: str = "system") -> dict[str, Any]:
         """Przygotowuje szkic odpowiedzi NA POLECENIE właściciela. Szkic zawsze czeka na zatwierdzenie właściciela
@@ -202,7 +202,7 @@ class MailService:
             raise ApiError("E_BAD_REQUEST", "Wiadomość nie ma adresu nadawcy.")
         content = await self._draft_content(message, instruction)
         async with self.pool.acquire() as connection, connection.transaction():
-            await connection.execute(  # szkice z odrzuconym lub nieudanym zadaniem nie blokują nowego szkicu
+            await connection.execute(  # Szkice z odrzuconym lub nieudanym zadaniem nie blokują nowego szkicu.
                 "UPDATE mail_drafts SET state = 'cancelled' WHERE message_id = $1 AND state IN ('pending_approval', 'scheduled')"
                 " AND job_id IN (SELECT id FROM jobs WHERE state IN ('rejected', 'failed', 'deferred'))",
                 message_id,
@@ -237,7 +237,7 @@ class MailService:
                 return reply_template(message["subject"], message["category"])
             text = await self.model_drafts.draft(last, thread, instruction)
         except ModelPolicyError:
-            # sesja modelu naruszyła zasady: szablon zamiast tekstu modelu (bez treści w dzienniku)
+            # Sesja modelu naruszyła zasady: szablon zamiast tekstu modelu (bez treści w dzienniku).
             log.warning("model naruszył zasady przy szkicu — szablon odpowiedzi", extra={"messageId": message["id"]})
             text = None
         except (JmapError, ModelUnavailable, OSError):
@@ -255,14 +255,14 @@ class MailService:
         )
         return [draft_description({**dict(w)}) for w in lines]  # type: ignore[arg-type]
 
-    # --- wykonanie zadania mail.send -----------------------------------------------------------------------------
+    # Ta sekcja dotyczy tematu: wykonanie zadania mail.send.
 
     def _new_message_id(self) -> str:
         domain = self.settings.own_domains[0] if self.settings.own_domains else "danaco-too.invalid"
         return f"<{uuid.uuid4()}@{domain}>"
 
     async def send_job(self, task: asyncpg.Record) -> None:
-        """Obsługa zadania `mail.send`: wysyłka WYŁĄCZNIE po zatwierdzeniu właściciela, potem JMAP.
+        """Funkcja obsługuje zadanie `mail.send`: wysyła WYŁĄCZNIE po zatwierdzeniu właściciela, potem JMAP.
 
         Model i rdzeń nie wysyłają poczty samodzielnie (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): zadanie bez `decided_by` (brak zatwierdzenia
         właściciela) blokuje szkic zamiast wysyłać. Wysyłka jest odporna na ponowienie: przed wysłaniem szkic
@@ -277,7 +277,7 @@ class MailService:
                 return
             approved = task["decided_by"] is not None
             if not approved:
-                # bez zatwierdzenia właściciela nic nie wychodzi — żadnej samoczynnej wysyłki (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”)
+                # Bez zatwierdzenia właściciela nic nie wychodzi — żadnej samoczynnej wysyłki (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”).
                 await connection.execute("UPDATE mail_drafts SET state = 'blocked' WHERE id = $1", identifier)
                 await self.audit.record("system:worker", "mail.send", "change", "blocked:policy", params={"draftId": identifier})
                 return
@@ -294,7 +294,7 @@ class MailService:
         try:
             try:
                 if first_attempt is None and draft["message_id_header"] and await client.find_sent(draft["message_id_header"]):
-                    recovered = True  # poprzednia próba dotarła do serwera mimo błędu: nie wysyłamy drugi raz
+                    recovered = True  # Poprzednia próba dotarła do serwera mimo błędu: nie wysyłamy drugi raz.
                 else:
                     await client.send(
                         [draft["to_addr"]], draft["subject"], draft["body"],

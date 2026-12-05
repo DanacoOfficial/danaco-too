@@ -75,7 +75,7 @@ test('anulowanie w trakcie getUserMedia zatrzymuje ścieżki strumienia i nie st
   microphoneStub(() => new Promise<Stream>((ok) => { deliver = () => ok(stream); }));
   const n = new Recorder();
   const start = n.start(() => undefined);
-  n.cancel(); // użytkownik anuluje, zanim przeglądarka zakończy pytanie o zgodę
+  n.cancel(); // Użytkownik anuluje, zanim przeglądarka zakończy pytanie o zgodę.
   deliver();
   await assert.rejects(start, (e: unknown) => e instanceof DOMException && e.name === 'AbortError');
   assert.equal(stream.paths[0]!.stopped, true, 'mikrofon nie może zostać włączony');

@@ -58,7 +58,7 @@ test('nagłówki podpisu dostają skorygowany znacznik czasu', async () => {
 
 test('klient poprawia zegar z nagłówka Date nawet odpowiedzi 401 i ponawia żądanie raz z poprawnym znacznikiem czasu', async () => {
   const pair = await generatePair();
-  const coreClock = Math.floor(Date.now() / 1000) + 7_200; // zegar urządzenia 2 h do tyłu
+  const coreClock = Math.floor(Date.now() / 1000) + 7_200; // Zegar urządzenia jest opóźniony o 2 h.
   const markers: number[] = [];
   const k = new CoreClient('', async (_a, o) => {
     const headers = o?.headers as Record<string, string>;

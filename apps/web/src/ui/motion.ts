@@ -11,12 +11,12 @@
 // Ruch interfejsu: przejścia ekranów, pojawianie się wiadomości, kart i powiadomień, sygnał błędu pola.
 // Web Animations API zamiast nowych reguł CSS — wygląd (arkusze w src/styles) pozostaje bez zmian.
 // Zasady: „cichy, gdy nic się nie dzieje” (brak stałych animacji); prefers-reduced-motion albo ustawienie „Ogranicz ruch”
-// → animacje 0 ms (nie są uruchamiane wcale), stan zawsze podany tekstem; brak migotania częstszego niż 3 razy na sekundę.
+// Wtedy animacje 0 ms (nie są uruchamiane wcale), stan zawsze podany tekstem; brak migotania częstszego niż 3 razy na sekundę.
 
 /** Czasy z tokenów ruchu (ms): natychmiast, krótki (wciśnięcie), zwykły (szuflada, zakładka), długi. */
 export const DURATION = { immediately: 90, short: 140, plain: 240, long: 360 } as const;
 
-/** Krzywe z tokenów ruchu; sprężyna wyłącznie dla pojawienia się karty decyzji. */
+/** Krzywe pochodzą z tokenów ruchu; sprężyna służy wyłącznie do pojawienia się karty decyzji. */
 export const EASING = {
   standard: 'cubic-bezier(.2, .7, .2, 1)',
   output: 'cubic-bezier(.1, .6, .3, 1)',
@@ -24,7 +24,7 @@ export const EASING = {
   spring: 'cubic-bezier(.34, 1.4, .5, 1)',
 } as const;
 
-/** Ruch ograniczony: preferencja systemu albo ustawienie aplikacji (atrybut data-motion-reduced na <html>). */
+/** Funkcja zwraca, czy ruch jest ograniczony: preferencja systemu albo ustawienie aplikacji (atrybut data-motion-reduced na <html>). */
 export function reducedMotion(): boolean {
   if (typeof document !== 'undefined' && document.documentElement.hasAttribute('data-motion-reduced')) return true;
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -35,7 +35,7 @@ function animate(el: Element | null | undefined, frameList: Keyframe[], options:
   try {
     return (el as HTMLElement).animate(frameList, { fill: 'none', ...options });
   } catch {
-    return null; // przeglądarka bez Web Animations: interfejs działa bez ruchu
+    return null; // Przeglądarka bez Web Animations: interfejs działa bez ruchu.
   }
 }
 
@@ -57,13 +57,13 @@ export function listAppearance(container: Element | null | undefined, selector =
   [...container.querySelectorAll(selector)].slice(0, 7).forEach((el, i) => appearance(el, i));
 }
 
-/** Karta decyzji: sprężyste pojawienie (jedyne miejsce krzywej sprężyny). */
+/** Funkcja animuje kartę decyzji: sprężyste pojawienie (jedyne miejsce krzywej sprężyny). */
 export function cardAppearance(el: Element | null | undefined): Animation | null {
   return animate(el, [{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }],
     { duration: DURATION.long, easing: EASING.spring });
 }
 
-/** Powiadomienie (toast): wejście z dołu, wyjście przez przenikanie; `end` wywoływane po wyjściu (albo od razu bez ruchu). */
+/** Funkcja animuje powiadomienie (toast): wejście z dołu, wyjście przez przenikanie; `end` jest wywoływane po wyjściu (albo od razu bez ruchu). */
 export function notificationEntry(el: Element | null | undefined): Animation | null {
   return animate(el, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }],
     { duration: DURATION.plain, easing: EASING.output });
@@ -76,7 +76,7 @@ export function notificationExit(el: Element | null | undefined, end: () => void
   a.oncancel = end;
 }
 
-/** Sygnał błędu pola: krótkie, poziome drgnięcie (2 wychylenia w 240 ms — poniżej progu migotania). */
+/** Funkcja sygnalizuje błąd pola: krótkie, poziome drgnięcie (2 wychylenia w 240 ms — poniżej progu migotania). */
 export function signalError(el: Element | null | undefined): Animation | null {
   return animate(el, [
     { transform: 'translateX(0)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' },
@@ -84,7 +84,7 @@ export function signalError(el: Element | null | undefined): Animation | null {
   ], { duration: DURATION.plain, easing: EASING.standard });
 }
 
-/** Rozwinięcie bloku (na przykład komunikat walidacji): wysokość i przenikanie, czas krótki. */
+/** Funkcja rozwija blok (na przykład komunikat walidacji): wysokość i przenikanie, czas krótki. */
 export function expansion(el: Element | null | undefined): Animation | null {
   return animate(el, [{ opacity: 0, transform: 'translateY(-3px)' }, { opacity: 1, transform: 'none' }],
     { duration: DURATION.short, easing: EASING.standard });

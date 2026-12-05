@@ -24,7 +24,7 @@ from .errors import ApiError
 
 
 async def init_connections(connection: asyncpg.Connection) -> None:
-    # jsonb ↔ obiekty Pythona
+    # Jsonb i obiekty Pythona.
     await connection.set_type_codec("jsonb", encoder=json.dumps, decoder=json.loads, schema="pg_catalog")
     await connection.set_type_codec("json", encoder=json.dumps, decoder=json.loads, schema="pg_catalog")
 
@@ -46,7 +46,7 @@ def line(record: asyncpg.Record | Mapping[str, Any] | None) -> dict[str, Any] | 
 
 
 def iso(time: datetime | None) -> str | None:
-    """Czas RFC 3339 w UTC z milisekundami (jak w kopercie)."""
+    """Funkcja zwraca czas RFC 3339 w UTC z milisekundami (jak w kopercie)."""
     if time is None:
         return None
     if time.tzinfo is None:

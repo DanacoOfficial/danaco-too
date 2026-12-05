@@ -13,17 +13,17 @@
 
 /** Domyślny rozmiar strony list (rozmowy, dziennik, pamięć, poczta, szkice). */
 export const PAGE_SIZE = 50;
-/** Rozmiar strony wyników wyszukiwania w pamięci. */
+/** To jest rozmiar strony wyników wyszukiwania w pamięci. */
 export const SEARCH_PAGE_SIZE = 30;
-/** Rozmiar strony kalendarza. */
+/** To jest rozmiar strony kalendarza. */
 export const CALENDAR_PAGE_SIZE = 20;
-/** Rozmiar strony historii rozmowy. */
+/** To jest rozmiar strony historii rozmowy. */
 export const HISTORY_PAGE_SIZE = 200;
 /** Ile ostatnich wiadomości rozmowy trzymamy w stanie po pobraniu historii (limit bezpieczeństwa pamięci i czasu). */
 export const MAX_HISTORY_MESSAGES = 2000;
 /** Bezwzględny limit stron jednego pobrania (zabezpieczenie przed pętlą, gdyby rdzeń stale zgłaszał hasMore). */
 export const MAX_HISTORY_PAGES = 100;
-/** Czas na cofnięcie usunięcia wpisu pamięci, w sekundach. */
+/** To jest czas na cofnięcie usunięcia wpisu pamięci, w sekundach. */
 export const UNDO_WINDOW_S = 30;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

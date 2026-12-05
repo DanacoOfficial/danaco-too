@@ -29,7 +29,7 @@ class TestRegistry(unittest.TestCase):
         self.assertIn("sms.send", names)
         self.assertEqual(specification("exec.run")["target"], "server")
         self.assertEqual(specification("sms.send")["target"], "android")
-        # lista dla modelu niesie schemat argumentów
+        # Lista dla modelu niesie schemat argumentów.
         self.assertIn("input_schema", next(n for n in list_for_model() if n["name"] == "mail.send"))
 
     def test_unknown_tool(self) -> None:
@@ -84,7 +84,7 @@ class TestExecutor(unittest.IsolatedAsyncioTestCase):
         dev, payload = sent[0]
         self.assertEqual(dev, "phone")
         self.assertEqual((payload["tool"], payload["deviceId"]), ("sms.send", "phone"))
-        # urządzenie odsyła wynik (device.action.result)
+        # Urządzenie odsyła wynik (device.action.result).
         self.assertTrue(bridge.resolve({"actionId": payload["actionId"], "ok": True, "result": {"ok": True}}))
         self.assertEqual(await task, {"ok": True})
 
@@ -101,11 +101,11 @@ class TestExecutor(unittest.IsolatedAsyncioTestCase):
 
 
 class TestWsResultReceipt(unittest.IsolatedAsyncioTestCase):
-    """Strona odbioru device.action.result w warstwie WS (ws._wynik_dzialania) — bez bazy."""
+    """To jest strona odbioru device.action.result w warstwie WS (ws._wynik_dzialania) — bez bazy."""
 
     class _ConnectionStub:
         def __init__(self, bridge: DeviceEventBridge | None, device_id: str = "phone") -> None:
-            self.device = type("D", (), {"id": device_id})()  # urządzenie oddające wynik (kontrola pochodzenia)
+            self.device = type("D", (), {"id": device_id})()  # Urządzenie oddaje wynik (kontrola pochodzenia).
             self.s = type("U", (), {"bridge": bridge})()
 
     async def test_ws_resolves_pending_action(self) -> None:
@@ -120,7 +120,7 @@ class TestWsResultReceipt(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(0.05)
         action_id = sent[0][1]["actionId"]
         connection = self._ConnectionStub(bridge, "phone")
-        # klient odsyła wynik kopertą device.action.result (payload: actionId, ok, result)
+        # Klient odsyła wynik kopertą device.action.result (payload: actionId, ok, result).
         ws._action_result(connection, {"type": "device.action.result",
                                          "payload": {"actionId": action_id, "ok": True, "result": {"sent": True}}})  # fmt: skip
         self.assertEqual(await task, {"sent": True})
@@ -137,11 +137,11 @@ class TestWsResultReceipt(unittest.IsolatedAsyncioTestCase):
         )
         await asyncio.sleep(0.05)
         action_id = sent[0][1]["actionId"]
-        # komputer podszywa się pod wynik działania wysłanego do telefonu — odrzucone (działanie nadal czeka)
+        # Komputer podszywa się pod wynik działania wysłanego do telefonu — odrzucone (działanie nadal czeka).
         ws._action_result(self._ConnectionStub(bridge, "computer"),
                             {"type": "device.action.result", "payload": {"actionId": action_id, "ok": True, "result": {"x": 1}}})  # fmt: skip
         self.assertFalse(task.done())
-        # właściwe urządzenie oddaje wynik poprawnie
+        # Właściwe urządzenie oddaje wynik poprawnie.
         ws._action_result(self._ConnectionStub(bridge, "phone"),
                             {"type": "device.action.result", "payload": {"actionId": action_id, "ok": True, "result": {"sent": True}}})  # fmt: skip
         self.assertEqual(await task, {"sent": True})

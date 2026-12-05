@@ -12,7 +12,7 @@
 """Lokalna usługa osadzeń dla rdzenia Danaco Too (decyzja o osadzeniach liczonych lokalnie: osadzenia liczone na CPU, treść nie opuszcza infrastruktury).
 
 Protokół zgodny z OpenAI (`HttpEmbedder` w rdzeniu): POST /v1/embeddings {"model": "...", "input": ["...", ...]}
-→ {"data": [{"index": 0, "embedding": [...]}, ...], "model": "..."}; GET /health → {"status": "ok", ...}.
+Wtedy {"data": [{"index": 0, "embedding": [...]}, ...], "model": "..."}; GET /health, następnie {"status": "ok", ...}.
 
 Tryby:
   --model KATALOG   prawdziwy model sentence-transformers (bge-m3, 1024 wymiary, wektory znormalizowane); wymaga
@@ -41,7 +41,7 @@ from typing import Any, NamedTuple
 
 
 class Limits(NamedTuple):
-    """Limity żądań usługi (kontrakt z klientem HttpEmbedder rdzenia)."""
+    """Pola określają limity żądań usługi (kontrakt z klientem HttpEmbedder rdzenia)."""
 
     body_bytes: int = 4_000_000
     texts: int = 128
@@ -69,13 +69,13 @@ class EncoderStub:
 class ModelEncoder:
     def __init__(self, path: str, batch_size: int) -> None:
         from sentence_transformers import (
-            SentenceTransformer,  # import tutaj: tryb --mock nie wymaga zależności
+            SentenceTransformer,  # Import tutaj: tryb --mock nie wymaga zależności.
         )
 
         self.model = SentenceTransformer(path, device="cpu")
         self.dim = int(self.model.get_sentence_embedding_dimension())
         self.batch_size = batch_size
-        self.lock = threading.Lock()  # jeden przebieg modelu naraz (CPU)
+        self.lock = threading.Lock()  # Usługa wykonuje jeden przebieg modelu naraz (CPU).
 
     def encode(self, texts: list[str]) -> list[list[float]]:
         with self.lock:

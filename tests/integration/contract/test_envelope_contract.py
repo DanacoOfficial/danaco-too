@@ -39,7 +39,7 @@ class TestEnvelopeMatchesContract(unittest.TestCase):
             ENVELOPE_FIELDS,
             ["type", "id", "sessionId", "payload", "status", "timestamp", "seq", "correlationId"],
         )
-        # pola wymagane (v0) + opcjonalne seq i correlationId (kontrakt 0.2, decyzja „Kanał: WebSocket + SSE/HTTP”)
+        # Pola wymagane (v0) oraz opcjonalne seq i correlationId pochodzą z kontraktu 0.2 (decyzja „Kanał: WebSocket + SSE/HTTP”).
         self.assertEqual(REQUIRED_FIELDS, ["type", "id", "sessionId", "payload", "status", "timestamp"])
         self.assertEqual({field.name for field in fields(Envelope)}, set(ENVELOPE_FIELDS))
 

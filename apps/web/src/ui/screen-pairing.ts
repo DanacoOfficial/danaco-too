@@ -26,7 +26,7 @@ function suggestedName(): string {
   return `${browser}${system ? ` · ${system}` : ''}`;
 }
 
-/** Przeglądarka bez podpisów Ed25519 w WebCrypto — zgłaszane przez `Aplikacja.sparuj`. */
+/** Klasa opisuje przeglądarkę bez podpisów Ed25519 w WebCrypto, zgłaszaną przez `Aplikacja.sparuj`. */
 export class ErrorHandlers extends Error {
   constructor() {
     super(TEXT.pairing.noSupport.details);
@@ -104,7 +104,7 @@ export function mountPairing(app: App, root: HTMLElement, message?: string, mode
   form.addEventListener('submit', async (eventValue) => {
     eventValue.preventDefault();
     errorMessage.innerHTML = '';
-    if (!validator.validateAll()) return; // komunikaty pod polami, ognisko na pierwszym błędnym polu
+    if (!validator.validateAll()) return; // Komunikaty pojawiają się pod polami, a ognisko trafia na pierwsze błędne pole.
     const cleanCode = cleanPairingCode(code.value);
     button.classList.add('too-btn--loading');
     button.disabled = true;

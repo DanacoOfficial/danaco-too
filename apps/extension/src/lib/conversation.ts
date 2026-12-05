@@ -44,7 +44,7 @@ export interface ControllerEvents {
   error: (text: string) => void;
   /** Rdzeń odwołał urządzenie (E_DEVICE_REVOKED / WS 4403) — panel wraca do logowania. Odmowa podpisu (401) tego nie wywołuje. */
   loggedOut: (reason: string) => void;
-  /** Koniec odpowiedzi asystenta (chat.end) — tekst ostatniego dymka asystenta i powód zakończenia. */
+  /** Zdarzenie oznacza koniec odpowiedzi asystenta (chat.end) i niesie tekst ostatniego dymka asystenta oraz powód zakończenia. */
   answerEnd?: (text: string, reason: string) => void;
 }
 
@@ -136,9 +136,9 @@ export class ConversationController {
       } catch (error) {
         if (!(error instanceof WsChannelError)) return;
         const authorization = channelAuthorizationError(error);
-        if (authorization) throw authorization; // 4403 → odwołane; 4401 przed gotowością → odmowa podpisu (po gotowości: zwykłe rozłączenie)
+        if (authorization) throw authorization; // Kod 4403 oznacza odwołanie, a kod 4401 przed gotowością oznacza odmowę podpisu (po gotowości jest to zwykłe rozłączenie).
         if (!error.beforeReady) return;
-        this.wsSince = Date.now() + WS_PAUSE_MS; // WebSocket niedostępny (na przykład pośrednik bez /ws) — zapas SSE
+        this.wsSince = Date.now() + WS_PAUSE_MS; // WebSocket jest niedostępny (na przykład pośrednik bez /ws), więc klient używa zapasowego SSE.
       }
     }
     if (control.signal.aborted) return;
@@ -188,7 +188,7 @@ export class ConversationController {
         if (this.conversation.conversationId) {
           if (this.hadInterruption && payload['resumed'] !== true) void this.reload();
         } else {
-          void this.loadLast(); // start offline nie zdążył wczytać ostatniej rozmowy — ponów po gotowości kanału
+          void this.loadLast(); // Start offline nie zdążył wczytać ostatniej rozmowy — ponów po gotowości kanału.
         }
         this.hadInterruption = false;
         void this.sendInbox();
@@ -224,7 +224,7 @@ export class ConversationController {
   /** Wykonuje kopertę device.action wykonawcą przeglądarki i odsyła device.action.result. Błędy narzędzia mieszczą się w wyniku (ok=false). */
   private async executeAction(action: DeviceAction): Promise<void> {
     const exec = this.executor;
-    if (!exec || !action?.actionId) return; // bez wykonawcy ignorujemy (na przykład panel bez uprawnień); brak actionId = koperta nie do nas
+    if (!exec || !action?.actionId) return; // Bez wykonawcy ignorujemy (na przykład panel bez uprawnień); brak actionId = koperta nie do nas.
     const result = await executeAction(action, exec.adapter);
     try {
       await exec.send(result);
@@ -233,7 +233,7 @@ export class ConversationController {
     }
   }
 
-  // --- rozmowa ---
+  // Ta sekcja dotyczy tematu: rozmowa.
   private async remember(id: string | null): Promise<void> {
     if (id) await chrome.storage.local.set({ [CONVERSATION_KEY]: id }).catch(() => undefined);
     else await chrome.storage.local.remove(CONVERSATION_KEY).catch(() => undefined);
@@ -247,7 +247,7 @@ export class ConversationController {
     try {
       historyItems = await this.client.fullHistory(id);
     } catch {
-      return; // brak sieci na starcie — ponowimy po stream.ready, dopóki rozmowaId jest null
+      return; // Brak sieci na starcie — ponowimy po stream.ready, dopóki rozmowaId jest null.
     }
     // Nie nadpisuj, jeśli w międzyczasie użytkownik założył/otworzył rozmowę (token) albo rozmowa już ma identyfikator.
     if (this.conversationToken !== token || this.conversation.conversationId) return;
@@ -266,7 +266,7 @@ export class ConversationController {
     const unsent = this.conversation.conversationId === id ? this.conversation.bubbles.filter((d) => d.role === 'user' && (d.state === 'error' || d.state === 'sending')) : [];
     const z = fromHistory(id, historyItems.items);
     this.conversation = { ...z, bubbles: [...z.bubbles, ...unsent] };
-    this.conversationToken += 1; // otwarcie z inicjatywy użytkownika — startowe wczytanie nie może tego nadpisać
+    this.conversationToken += 1; // Otwarcie z inicjatywy użytkownika — startowe wczytanie nie może tego nadpisać.
     await this.remember(id);
     this.events.change();
   }
@@ -319,7 +319,7 @@ export class ConversationController {
   }
 
   private async sendOne(id: string, text: string, conversationId: string): Promise<boolean> {
-    if (!conversationId) return false; // nigdy nie wołamy API z pustym identyfikatorem rozmowy
+    if (!conversationId) return false; // Nigdy nie wołamy API z pustym identyfikatorem rozmowy.
     try {
       await this.client.send(conversationId, text, id);
       this.conversation = markSent(this.conversation, id, true);
@@ -369,16 +369,16 @@ export class ConversationController {
   }
 
   private async sendInbox(): Promise<void> {
-    if (this.outboxSend) return; // bez reentrancji: osierocony wpis (bez rozmowaId) nie może założyć dwóch rozmów równolegle
+    if (this.outboxSend) return; // Bez reentrancji: osierocony wpis (bez rozmowaId) nie może założyć dwóch rozmów równolegle.
     this.outboxSend = true;
     try {
       for (const w of [...this.outbox]) {
-        if (!this.outbox.includes(w)) continue; // porzucony w trakcie wysyłki
+        if (!this.outbox.includes(w)) continue; // Wiadomość została porzucona w trakcie wysyłki, więc pętla ją pomija.
         let conversationId = w.conversationId;
         if (!conversationId) {
           try { conversationId = await this.bindToConversation(w); } catch (error) { this.reportError(error); continue; }
         }
-        await this.sendOne(w.id, w.text, conversationId); // błąd jednej pozycji nie wstrzymuje kolejnych
+        await this.sendOne(w.id, w.text, conversationId); // Błąd jednej pozycji nie wstrzymuje kolejnych.
       }
     } finally {
       this.outboxSend = false;

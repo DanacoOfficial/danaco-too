@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Device:
-    """Uwierzytelnione urządzenie (wiersz rejestru bez dalszych pól)."""
+    """To jest uwierzytelnione urządzenie (wiersz rejestru bez dalszych pól)."""
 
     id: str
     type: str

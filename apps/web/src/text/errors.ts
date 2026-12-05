@@ -27,7 +27,7 @@ type ErrorCode = keyof typeof TEXT.errors.codes;
 /** Kody, dla których komunikat serwera jest konkretny (na przykład „Takie zadanie już czeka w kolejce.”) i lepszy od ogólnego. */
 const CODES_WITH_SERVER_MESSAGE = new Set(['E_BAD_REQUEST', 'E_CONFLICT', 'E_NOT_FOUND']);
 
-/** Komunikat dla kodu błędu kontraktu; dla kodów spoza kontraktu (na przykład HTTP_502) — komunikat ogólny. */
+/** Funkcja zwraca komunikat dla kodu błędu kontraktu; dla kodów spoza kontraktu (na przykład HTTP_502) zwraca komunikat ogólny. */
 export function codeMessage(code: string): Message {
   return (TEXT.errors.codes as Record<string, Message>)[code] ?? TEXT.errors.default;
 }
@@ -49,7 +49,7 @@ function hasCode(error: unknown): error is ErrorWithCode {
   return error instanceof Error && typeof (error as Partial<ErrorWithCode>).code === 'string' && typeof (error as Partial<ErrorWithCode>).description === 'string';
 }
 
-/** Opis dowolnego błędu: błąd serwera według kodu, inny wyjątek — komunikat domyślny ekranu z treścią wyjątku w szczegółach. */
+/** Funkcja opisuje dowolny błąd: błąd serwera według kodu, a inny wyjątek — komunikat domyślny ekranu z treścią wyjątku w szczegółach. */
 export function errorDescription(error: unknown, fallback: Message | string): ErrorDescription {
   const base: Message = typeof fallback === 'string' ? { title: fallback, description: TEXT.errors.default.description } : fallback;
   if (hasCode(error)) return { title: error.message, description: error.description, details: error.details };

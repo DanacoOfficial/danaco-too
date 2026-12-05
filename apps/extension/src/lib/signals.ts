@@ -9,9 +9,9 @@
 // Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Sygnały między tłem, kartą zgody i panelem (chrome.storage.session) — bez zależności, także dla skryptu tła.
-/** Sygnał „zacznij słuchać” od skrótu klawiaturowego (tło → panel przez chrome.storage.session). */
+/** Sygnał „zacznij słuchać” od skrótu klawiaturowego (tło, następnie panel przez chrome.storage.session). */
 export const VOICE_START_KEY = 'too-voice-start';
-/** Zgoda na mikrofon udzielona w karcie zgody (karta → panel). */
+/** Sygnał oznacza zgodę na mikrofon udzieloną w karcie zgody (z karty do panelu). */
 export const VOICE_CONSENT_KEY = 'too-voice-consent';
 /** Sygnał ze skrótu jest ważny przez 15 s (panel mógł się dopiero otwierać). */
 export function currentSignal(marker: unknown, now: number = Date.now(), validityMs = 15_000): boolean {

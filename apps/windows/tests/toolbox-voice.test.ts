@@ -72,7 +72,7 @@ describe('oczekiwanie na odpowiedź (limit i koperta error)', () => {
     g.awaitAnswer(20);
     g.cancel();
     await pause(60);
-    expect(states).toEqual(['idle']); // jedno przejście, z cancel()
+    expect(states).toEqual(['idle']); // Następuje jedno przejście, z cancel().
   });
 
   it('koperta error w trakcie oczekiwania kończy je komunikatem', () => {

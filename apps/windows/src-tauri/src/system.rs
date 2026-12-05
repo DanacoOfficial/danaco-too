@@ -17,7 +17,7 @@ pub fn cursor_position() -> (i32, i32) {
         use windows_sys::Win32::Foundation::POINT;
         use windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos;
         let mut p = POINT { x: 0, y: 0 };
-        // SAFETY: wskaźnik na lokalną strukturę.
+        // SAFETY: wskaźnik wskazuje lokalną strukturę.
         if unsafe { GetCursorPos(&mut p) } != 0 {
             return (p.x, p.y);
         }
@@ -25,7 +25,7 @@ pub fn cursor_position() -> (i32, i32) {
     (200, 200)
 }
 
-/// Wysyła Ctrl+C do okna na pierwszym planie (zaznaczenie trafia do schowka). Rezerwa dla UI Automation.
+/// Wysyła Ctrl+C do okna na pierwszym planie (zaznaczenie trafia do schowka). To rezerwa dla UI Automation.
 pub fn send_copy() {
     #[cfg(windows)]
     {
@@ -39,7 +39,7 @@ pub fn send_copy() {
             }
         }
         let inputs = [key_input(VK_CONTROL, false), key_input(0x43, false), key_input(0x43, true), key_input(VK_CONTROL, true)];
-        // SAFETY: tablica INPUT o poprawnym rozmiarze struktury.
+        // SAFETY: tablica INPUT ma poprawny rozmiar struktury.
         unsafe {
             SendInput(inputs.len() as u32, inputs.as_ptr(), std::mem::size_of::<INPUT>() as i32);
         }

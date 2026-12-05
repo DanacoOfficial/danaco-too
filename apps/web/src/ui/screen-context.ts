@@ -30,7 +30,7 @@ export function unread(context: ContextSnapshot): Unread {
   return { mail: Number(n.mail ?? 0), phone: Number(n.phone ?? 0), urgentMail: Array.isArray(n.urgentMail) ? n.urgentMail : [] };
 }
 
-/** Jedno zdanie podsumowania stanu (bez danych z treści wiadomości). */
+/** Funkcja zwraca jedno zdanie podsumowania stanu (bez danych z treści wiadomości). */
 export function contextSentence(context: ContextSnapshot, activeAgents: number, version: string): string {
   const n = unread(context);
   const parts: string[] = [version ? t(T.serverRunningVersion, { version }) : T.serverRunning];

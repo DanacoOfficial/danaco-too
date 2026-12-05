@@ -12,7 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PENDING_KEY, takePending, type Pending } from '../../src/lib/pending.ts';
 
-/** Atrapa chrome.storage.session na jednym kluczu. */
+/** Funkcja tworzy atrapę chrome.storage.session na jednym kluczu. */
 function withStore(start?: Pending): { restore: () => void; content: () => Pending | undefined } {
   let value = start;
   const old = Object.getOwnPropertyDescriptor(globalThis, 'chrome');

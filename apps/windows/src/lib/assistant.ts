@@ -27,7 +27,7 @@ export function buildCommand(d: Action, selection: string): string | null {
   return composeMessage(`${ACTIONS[d].instruction}\n${CAUTION}`, selectionBlock(selection, LIMIT));
 }
 
-/** Limit oczekiwania na połączenie strumienia (WebSocket) przed wysłaniem polecenia. */
+/** To jest limit oczekiwania na połączenie strumienia (WebSocket) przed wysłaniem polecenia. */
 export { CONNECTION_LIMIT_MS };
 
 /**

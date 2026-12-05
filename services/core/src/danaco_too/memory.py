@@ -109,7 +109,7 @@ class MemoryService:
         )  # fmt: skip
 
     async def delete(self, item_id: str, hard: bool = False) -> asyncpg.Record:
-        """Usunięcie miękkie (do przywrócenia w 7 dni) albo twarde (wektor i tekst, bez cofnięcia)."""
+        """Usunięcie jest miękkie (do przywrócenia w 7 dni) albo twarde (wektor i tekst, bez cofnięcia)."""
         if hard:
             line = await self.pool.fetchrow(
                 f"DELETE FROM memory_items WHERE id = $1 RETURNING {COLUMNS}", _uuid(item_id)
@@ -136,14 +136,14 @@ class MemoryService:
         return line
 
     async def search(self, query: str, limit: int = SEARCH_RESULT_LIMIT, max_distance: float | None = None) -> tuple[list[asyncpg.Record], str]:
-        """Wyszukiwanie semantyczne po indeksie pgvector; bez osadzeń — zapas tekstowy (pg_trgm)."""
+        """Wyszukiwanie semantyczne działa po indeksie pgvector; bez osadzeń używa zapasu tekstowego (pg_trgm)."""
         query = query.strip()
         if not query:
             raise ApiError("E_BAD_REQUEST", "Zapytanie nie może być puste.")
         limit = max(1, min(limit, 50))
         if self.embedder is None:
-            # %, _ i \ w zapytaniu to literały, nie wieloznaczniki ILIKE — escape (operand ILIKE), a tsquery/similarity
-            # dostają surowe zapytanie (tam znaki nie są wieloznacznikami)
+            # Znaki %, _ i \ w zapytaniu to literały, nie wieloznaczniki ILIKE — escape (operand ILIKE), a tsquery/similarity
+            # dostają surowe zapytanie (tam znaki nie są wieloznacznikami).
             lines = await self.pool.fetch(
                 f"SELECT {COLUMNS}, NULL::float8 AS distance FROM memory_items"
                 " WHERE deleted_at IS NULL AND (content ILIKE '%' ||"

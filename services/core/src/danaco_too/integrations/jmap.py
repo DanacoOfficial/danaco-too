@@ -38,7 +38,7 @@ PROPERTIES = [
 
 
 class JmapError(Exception):
-    """Błąd transportu albo odpowiedzi JMAP (bez treści wiadomości i bez poświadczeń)."""
+    """Klasa opisuje błąd transportu albo odpowiedzi JMAP (bez treści wiadomości i bez poświadczeń)."""
 
 
 @dataclass
@@ -110,7 +110,7 @@ class JmapClient:
         return self._session
 
     async def check_login(self) -> None:
-        """Próba logowania (sesja JMAP z Basic Auth). Błąd = JmapError z kodem: auth_failed | unreachable | timeout."""
+        """Funkcja próbuje zalogować (sesja JMAP z Basic Auth). Błąd to JmapError z kodem: auth_failed | unreachable | timeout."""
         try:
             answer = await self._http.get(f"{self.url}/.well-known/jmap")
         except httpx.TimeoutException as error:
@@ -181,7 +181,7 @@ class JmapClient:
         return _message(self.mailbox, items[0]) if items else None
 
     async def get_thread(self, thread_id: str) -> list[MailMessage]:
-        """Wiadomości wątku od najstarszej."""
+        """Funkcja zwraca wiadomości wątku od najstarszej."""
         account, _ = await self._account()
         result = await self.call([
             ["Thread/get", {"accountId": account, "ids": [thread_id]}, "t"],
@@ -196,7 +196,7 @@ class JmapClient:
         await self.call([["Email/set", {"accountId": account, "update": {message_id: {"keywords/$seen": True}}}, "s"]])
 
     async def find_sent(self, message_id_header: str) -> str | None:
-        """Identyfikator wysłanej wiadomości o danym Message-ID (w dowolnej skrzynce, bez słowa `$draft`) albo None.
+        """Funkcja zwraca identyfikator wysłanej wiadomości o danym Message-ID (w dowolnej skrzynce, bez słowa `$draft`) albo None.
 
         Służy do sprawdzenia, czy ponowienie po błędzie transportu nie wyśle odpowiedzi drugi raz: zgłoszona wiadomość
         traci `$draft` (onSuccessUpdateEmail w `send`), a sam szkic bez zgłoszenia go zachowuje.

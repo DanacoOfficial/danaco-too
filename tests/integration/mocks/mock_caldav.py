@@ -38,7 +38,7 @@ def ical(uid: str, start: datetime, end: datetime, title: str) -> str:
 class CalDavStub:
     def __init__(self, user: str, password: str) -> None:
         self.user, self.password = user, password
-        self.events: list[str] = []  # surowe VCALENDAR
+        self.events: list[str] = []  # Pole zawiera surowe VCALENDAR.
         self.queries = 0
         self.app = Starlette(routes=[Route("/dav/cal/dnaharnowicz/default/", self._report, methods=["REPORT"])])
 

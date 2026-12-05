@@ -42,7 +42,7 @@ class TestModelGate(unittest.IsolatedAsyncioTestCase):
         events = await collect(gate("welcome"))
         kinds = [z.kind for z in events]
         self.assertEqual(kinds[0], "init")
-        self.assertEqual(events[0].data["tools"], [])  # dowód z decyzji „Ścieżka dostępu do modelu”: pusta lista narzędzi
+        self.assertEqual(events[0].data["tools"], [])  # Dowód z decyzji „Ścieżka dostępu do modelu” to pusta lista narzędzi.
         self.assertEqual(kinds.count("delta"), 3)
         self.assertEqual("".join(z.text for z in events if z.kind == "delta"), "Dzień dobry, Danaco Official.")
         self.assertEqual(kinds[-1], "result")
@@ -138,7 +138,7 @@ class TestOwnerTurn(unittest.IsolatedAsyncioTestCase):
         events = [z async for z in gate_with_tool().run(
             conversation_id="c1", prompt="wyślij", resume_session=None, owner_initiated=True)]  # fmt: skip
         init = next(z for z in events if z.kind == "init")
-        self.assertEqual(init.data["tools"], ["mail.send"])  # decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”: lista narzędzi w turze właściciela
+        self.assertEqual(init.data["tools"], ["mail.send"])  # Decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”: lista narzędzi w turze właściciela.
         calls = [z for z in events if z.kind == "tool_use"]
         self.assertEqual(len(calls), 1)
         self.assertEqual((calls[0].data["name"], calls[0].data["id"]), ("mail.send", "t1"))

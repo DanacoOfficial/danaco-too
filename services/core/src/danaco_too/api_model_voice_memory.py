@@ -109,7 +109,7 @@ async def recognize_speech(request: Request, s: Services, device: Device) -> Res
     data: dict[str, Any] = {"text": result.text, "language": result.language, "segments": len(result.segments)}
     if confidence is not None:
         data["confidence"] = confidence
-    # w audycie: kodek, rozmiar i liczba znaków — nigdy treść nagrania ani transkrypcji
+    # W audycie zapisujemy kodek, rozmiar i liczbę znaków, nigdy treści nagrania ani transkrypcji.
     return Result(data, params={"codec": codec, "rate": frequency, "audioBytes": result.audio_bytes,
                                "chars": len(result.text)})  # fmt: skip
 

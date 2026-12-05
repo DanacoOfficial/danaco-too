@@ -20,7 +20,7 @@ PAGE_SIZE = 50
 LONG_PAGE_SIZE = 100
 SEARCH_RESULT_LIMIT = 10
 
-# Długości pól żądań (znaki; dla list liczba elementów): parowanie i urządzenia.
+# Sekcja obejmuje długości pól żądań (znaki; dla list liczba elementów): parowanie i urządzenia.
 PAIRING_CODE_MIN = 6
 PAIRING_CODE_MAX = 32
 DEVICE_NAME_MAX = 80
@@ -30,7 +30,7 @@ ATTESTATION_MAX = 10
 PROOF_MIN = 80
 PROOF_MAX = 120
 
-# Rozmowy, pamięć i agenci.
+# Sekcja obejmuje rozmowy, pamięć i agentów.
 CONVERSATION_TITLE_MAX = 120
 CLIENT_ID_MAX = 100
 SESSION_ID_MAX = 100
@@ -54,11 +54,11 @@ ACCESS_KIND_MAX = 60
 ACCESS_NAME_MAX = 120
 PASSWORD_LIMIT = 512
 
-# Decyzje i zlecenia.
+# Sekcja obejmuje decyzje i zlecenia.
 DECISION_ID_MAX = 100
 SUMMARY_LIMIT = 300
 TITLE_LIMIT = 200
-MAX_ITEM_NUMBER = 2**31 - 1  # kolumna point_nr to int4
+MAX_ITEM_NUMBER = 2**31 - 1  # Kolumna point_nr to int4.
 
 # Integracje.
 INSTRUCTION_MAX = 300
@@ -72,19 +72,19 @@ MODEL_TEXT_LIMIT = 4000
 MAIL_FRAGMENT_LIMIT = 300
 PHONE_FRAGMENT_LIMIT = 200
 
-# Pamięć, retencja tekstu i dzienniki.
+# Sekcja obejmuje pamięć, retencję tekstu i dzienniki.
 CONTENT_LIMIT = 8000
 TEXT_LIMIT = 120
 
-# Polecenia z podniesionymi uprawnieniami i kolejka.
+# Sekcja obejmuje polecenia z podniesionymi uprawnieniami i kolejkę.
 OUTPUT_LIMIT = 4000
 MIN_SECRET_LENGTH_FOR_MASK = 4
 BASE_LIMIT = 1000
-CODE_TIMEOUT = 124  # kod wyjścia polecenia `timeout` przy przekroczeniu czasu
+CODE_TIMEOUT = 124  # Kod wyjścia polecenia `timeout` oznacza przekroczenie czasu.
 
-# Konta modelu i strumień modelu.
+# Sekcja obejmuje konta modelu i strumień modelu.
 HISTORY_LIMIT = 50
-LINE_LIMIT_B = 16 * 1024 * 1024  # domyślne 64 KiB asyncio kończyłoby długą turę
+LINE_LIMIT_B = 16 * 1024 * 1024  # Domyślne 64 KiB asyncio kończyłoby długą turę.
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

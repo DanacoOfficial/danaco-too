@@ -51,7 +51,7 @@ pub fn json_request(
     byte_request(address, method, target, body.map(str::as_bytes), "application/json", store, device_id, time)
 }
 
-/// Typy ciała binarnego dozwolone dla rdzenia: nagrania mowy (voice.stt, `POST /api/voice/recognize`).
+/// Funkcja zwraca typy ciała binarnego dozwolone dla rdzenia: nagrania mowy (voice.stt, `POST /api/voice/recognize`).
 pub fn recording_type(mime: &str) -> Result<&'static str, String> {
     match mime.split(';').next().unwrap_or("").trim() {
         "audio/webm" => Ok("audio/webm"),
@@ -60,7 +60,7 @@ pub fn recording_type(mime: &str) -> Result<&'static str, String> {
     }
 }
 
-/// Żądanie z ciałem dowolnych bajtów (podpis Ed25519 nad skrótem SHA-256 bajtów — decyzja „Uwierzytelnienie urządzeń”).
+/// Funkcja buduje żądanie z ciałem dowolnych bajtów (podpis Ed25519 nad skrótem SHA-256 bajtów — decyzja „Uwierzytelnienie urządzeń”).
 #[allow(clippy::too_many_arguments)]
 pub fn byte_request(
     address: &str,
@@ -78,7 +78,7 @@ pub fn byte_request(
     let nonce = signature::new_nonce();
     let text = signature::request_text(&method, target, bytes, time, &nonce, device_id);
     let signature = store.sign(&text)?;
-    let limit = if kind.starts_with("audio/") { 45 } else { 20 }; // rozpoznanie mowy trwa dłużej niż zwykłe żądanie
+    let limit = if kind.starts_with("audio/") { 45 } else { 20 }; // Rozpoznanie mowy trwa dłużej niż zwykłe żądanie.
     let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(limit)).build();
     let pending = agent
         .request(&method, &format!("{address}{target}"))
@@ -95,7 +95,7 @@ pub fn byte_request(
     }
 }
 
-/// Rejestracja kodem jednorazowym: podpis kluczem z ciała, deviceId = `register`.
+/// Funkcja rejestruje urządzenie kodem jednorazowym: podpis kluczem z ciała, deviceId = `register`.
 pub fn registration(address: &str, code: &str, name: &str, store: &KeyStore) -> Result<CoreResponse, String> {
     let public_key = store.public_b64()?;
     let body = serde_json::json!({

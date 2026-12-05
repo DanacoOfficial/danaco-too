@@ -103,7 +103,7 @@ test('opisy stanów i sygnał skrótu', () => {
   assert.equal(currentSignal('x', 1_000), false);
 });
 
-// --- SterownikGlosu: błąd startu nagrywarki zwalnia mikrofon (ustalenie „Mikrofon zostaje włączony po anulowaniu”) ---
+// Poniższe testy dotyczą tematu: SterownikGlosu: błąd startu nagrywarki zwalnia mikrofon (ustalenie „Mikrofon zostaje włączony po anulowaniu”).
 
 function microphoneStub(getUserMedia: () => Promise<unknown>): () => void {
   const old = { nav: Object.getOwnPropertyDescriptor(globalThis, 'navigator'), mr: Object.getOwnPropertyDescriptor(globalThis, 'MediaRecorder') };
@@ -160,7 +160,7 @@ test('SterownikGlosu: anulowanie w trakcie prośby o zgodę nie zgłasza błędu
   }
 });
 
-// --- rozpoznajMowe: skorygowany zegar (czasRdzenia), ponowienie po 401, anulowanie wysyłki ---
+// Poniższe testy dotyczą tematu: rozpoznajMowe: skorygowany zegar (czasRdzenia), ponowienie po 401, anulowanie wysyłki.
 
 async function testIdentity(): Promise<{ keys: { privateKey: CryptoKey; publicKey: CryptoKey }; publicKey: string; deviceId: string; createdAt: string }> {
   const pair = await generatePair();
@@ -178,7 +178,7 @@ test('rozpoznajMowe: 401 z nagłówkiem Date koryguje zegar i ponawia raz z nowy
   const t = await testIdentity();
   const markers: number[] = [];
   const oldFetch = globalThis.fetch;
-  const coreDate = new Date(Date.now() + 3_600_000).toUTCString(); // rdzeń „godzinę do przodu”
+  const coreDate = new Date(Date.now() + 3_600_000).toUTCString(); // Rdzeń wskazuje „godzinę do przodu”.
   let calls = 0;
   globalThis.fetch = (async (_url: string, options: RequestInit) => {
     calls += 1;
@@ -201,7 +201,7 @@ test('rozpoznajMowe: 401 bez zmiany korekty nie ponawia (błąd zwracany)', asyn
   const t = await testIdentity();
   const oldFetch = globalThis.fetch;
   let calls = 0;
-  globalThis.fetch = (async () => { calls += 1; return answer(401, { code: 'E_UNAUTHORIZED' }); }) as typeof fetch; // bez nagłówka Date → brak korekty
+  globalThis.fetch = (async () => { calls += 1; return answer(401, { code: 'E_UNAUTHORIZED' }); }) as typeof fetch; // Bez nagłówka Date korekta nie następuje.
   try {
     await assert.rejects(recognizeSpeech(t, new Blob([new Uint8Array([1])]), 'audio/webm;codecs=opus', 'https://too.danaco-group.pl'),
       (e: unknown) => e instanceof CoreError && e.status === 401);

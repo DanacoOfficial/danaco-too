@@ -27,7 +27,7 @@ try:
     from starlette.testclient import TestClient
 
     MISSING = None
-except (ImportError, RuntimeError) as error:  # na przykład brak starlette albo zależności rdzenia
+except (ImportError, RuntimeError) as error:  # Na przykład brakuje starlette albo zależności rdzenia.
     MISSING = error
 
 VOICE_LIMIT_B = 10_000_000
@@ -72,12 +72,12 @@ class TestHeaderContentLength(unittest.TestCase):
         too_big = self.client.post("/api/voice/recognize", content=b"x" * (VOICE_LIMIT_B + 1))
         self.assertEqual((too_big.status_code, too_big.json()["code"]), (400, "E_BAD_REQUEST"))
         self.assertIn("10 MB", too_big.json()["message"])
-        self.assertEqual(self.events, ["authentication"])  # tylko nagranie 3 MB; reszta odrzucona przed handlerem
+        self.assertEqual(self.events, ["authentication"])  # Przechodzi tylko nagranie 3 MB; reszta jest odrzucona przed handlerem.
 
     def test_full_app_rejects_before_authentication_and_voice_limit_comes_from_config(self) -> None:
         client = TestClient(create_app(load_config({"DANACO_TOO_SPEECH_MAX_AUDIO_BYTES": "3000000"})))
         large = client.post("/api/queue", content=b"x" * (BODY_LIMIT_B + 1))
-        self.assertEqual((large.status_code, large.json()["code"]), (400, "E_BAD_REQUEST"))  # a nie 503 braku bazy
+        self.assertEqual((large.status_code, large.json()["code"]), (400, "E_BAD_REQUEST"))  # To nie jest 503 braku bazy.
         small = client.post("/api/queue", json={"kind": "x"})
         self.assertEqual((small.status_code, small.json()["code"]), (503, "E_DATABASE_UNAVAILABLE"))
         voice = client.post("/api/voice/recognize", content=b"x" * 3_000_001)
@@ -88,7 +88,7 @@ class TestHeaderContentLength(unittest.TestCase):
 
 @unittest.skipIf(MISSING is not None, f"brak zależności rdzenia: {MISSING}")
 class TestStreamWithoutHeader(unittest.TestCase):
-    """Wywołania ASGI wprost: chunked bez Content-Length, liczenie bajtów i przerwanie po przekroczeniu limitu."""
+    """Test wywołuje ASGI wprost: chunked bez Content-Length, liczenie bajtów i przerwanie po przekroczeniu limitu."""
 
     def call(self, path: str, chunks: list[bytes], events: list[str]) -> tuple[list[dict[str, Any]], int]:
         app = build_sample_app(events)
@@ -100,7 +100,7 @@ class TestStreamWithoutHeader(unittest.TestCase):
         async def receive() -> dict[str, Any]:
             nonlocal read_items
             if not queue:
-                await asyncio.sleep(3600)  # klient czeka na odpowiedź
+                await asyncio.sleep(3600)  # Klient czeka na odpowiedź.
             read_items += 1
             return queue.pop(0)
 

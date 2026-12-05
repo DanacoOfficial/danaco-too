@@ -18,7 +18,7 @@ from danaco_too_contract import ERRORS
 
 
 class ApiError(Exception):
-    """Błąd zwracany klientowi: kod z kontraktu + opcjonalny opis (bez danych treści wiadomości)."""
+    """Klasa opisuje błąd zwracany klientowi: kod z kontraktu plus opcjonalny opis (bez danych treści wiadomości)."""
 
     def __init__(self, code: str, message: str | None = None, *, details: dict[str, Any] | None = None):
         if code not in ERRORS:

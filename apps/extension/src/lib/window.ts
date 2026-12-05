@@ -60,7 +60,7 @@ export async function detachPanel(): Promise<number | undefined> {
     try {
       await chrome.windows.update(existing, { focused: true });
       return existing;
-    } catch { /* okno zamknięte — nowe poniżej */ }
+    } catch { /* Okno jest zamknięte, więc poniżej powstaje nowe. */ }
   }
   const saved = (await chrome.storage.local.get(POSITION_KEY))[POSITION_KEY];
   const appWindow = await chrome.windows.create(windowParams(chrome.runtime.getURL(`panel.html?${WINDOW_PARAM}=1`), saved));

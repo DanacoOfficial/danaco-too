@@ -23,7 +23,7 @@ from danaco_too.queue import JobQueue
 
 log = logging.getLogger("danaco_too_worker.scheduler")
 DAY_S = 86400
-STEP_MIN_S = 1.0  # najkrótszy odstęp między obiegami pętli planisty
+STEP_MIN_S = 1.0  # To jest najkrótszy odstęp między obiegami pętli planisty.
 
 
 async def schedule_once(queue: JobQueue, settings: IntegrationsConfig, *, with_calendar: bool, cleanup: bool) -> list[str]:
@@ -39,15 +39,15 @@ async def schedule_once(queue: JobQueue, settings: IntegrationsConfig, *, with_c
             await queue.enqueue(kind, {}, title=title, created_by="system:scheduler", dedupe_key=kind)
             added.append(kind)
         except ApiError:
-            pass  # E_CONFLICT: zadanie tego rodzaju już czeka
+            pass  # E_CONFLICT: zadanie tego rodzaju już czeka.
     return added
 
 
 async def loop(queue: JobQueue, settings: IntegrationsConfig) -> None:
     with_calendar = bool(settings.caldav_url)
-    since_cleanup = DAY_S  # pierwsze sprzątanie przy starcie
-    since_overview = DAY_S  # samoleczenie łańcucha memory.review: przy starcie i raz na dobę
-    # sync_interval_s <= 0 wyłącza cykliczny sync integracji (mail/kalendarz/sprzątanie) — bez tego krok spadłby do
+    since_cleanup = DAY_S  # Wartość powoduje pierwsze sprzątanie przy starcie.
+    since_overview = DAY_S  # Wartość powoduje samoleczenie łańcucha memory.review: przy starcie i raz na dobę.
+    # `sync_interval_s` <= 0 wyłącza cykliczny sync integracji (mail/kalendarz/sprzątanie) — bez tego krok spadłby do
     # STEP_MIN_S i planista zakładałby mail.sync co 1 s. Samoleczenie przeglądu pamięci (raz na dobę) działa dalej.
     schedule_integrations = settings.sync_interval_s > 0
     step = max(STEP_MIN_S, settings.sync_interval_s) if schedule_integrations else float(DAY_S)
@@ -64,7 +64,7 @@ async def loop(queue: JobQueue, settings: IntegrationsConfig) -> None:
                 log.exception("błąd planisty")
         if since_overview >= DAY_S:
             try:
-                # samoplanujący się łańcuch przeglądu pamięci mógł się urwać (błąd planowania, usunięte zadanie)
+                # Samoplanujący się łańcuch przeglądu pamięci mógł się urwać (błąd planowania, usunięte zadanie).
                 if await schedule_review(queue):
                     log.info("zaplanowano przegląd pamięci")
                 since_overview = 0

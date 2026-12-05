@@ -95,8 +95,8 @@ export class HelperVoice {
     try {
       await n.start((reason) => void this.finish(reason));
     } catch (e) {
-      n.cancel(); // zwolnienie mikrofonu także wtedy, gdy start zawiódł po otwarciu strumienia
-      if (this.recorder !== n) return; // anulowano w trakcie prośby o zgodę (lub zaczęła się nowsza wypowiedź)
+      n.cancel(); // Zwolnienie mikrofonu także wtedy, gdy start zawiódł po otwarciu strumienia.
+      if (this.recorder !== n) return; // Anulowano w trakcie prośby o zgodę (lub zaczęła się nowsza wypowiedź).
       this.recorder = null;
       this.set('idle');
       // WebView2 aplikacji nie pokazuje pytania (zgoda udzielana w Rust) — odmowa pochodzi z ustawień prywatności Windows.
@@ -135,7 +135,7 @@ export class HelperVoice {
     this.set('waiting');
     const sent = await this.events.utterance(text);
     if (!sent) { this.set('idle'); return; }
-    if (this.current() !== 'waiting') return; // odpowiedź lub anulowanie wyprzedziły powrót z wysyłki
+    if (this.current() !== 'waiting') return; // Odpowiedź lub anulowanie wyprzedziły powrót z wysyłki.
     this.awaitAnswer();
   }
 
@@ -145,7 +145,7 @@ export class HelperVoice {
     this.waitClock = setTimeout(() => { if (this.state === 'waiting') this.set('idle'); }, limitMs);
   }
 
-  /** Koperta `error` z rdzenia w trakcie oczekiwania na odpowiedź — koniec oczekiwania z komunikatem. */
+  /** Koperta `error` z rdzenia w trakcie oczekiwania na odpowiedź kończy oczekiwanie z komunikatem. */
   onError(code = ''): void {
     if (this.state !== 'waiting') return;
     this.clearClock();

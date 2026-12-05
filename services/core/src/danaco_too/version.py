@@ -24,7 +24,7 @@ VERSION = __version__
 
 @lru_cache(maxsize=1)
 def hash_git() -> str:
-    """Skrót commita: DANACO_TOO_SHA (ustawiane przy wydaniu) → `git rev-parse` → "unknown"."""
+    """Skrót commita pochodzi najpierw z DANACO_TOO_SHA (ustawiane przy wydaniu), potem z `git rev-parse`, a w ostateczności jest równy "unknown"."""
     configuration = load_config()
     if configuration.sha:
         return configuration.sha

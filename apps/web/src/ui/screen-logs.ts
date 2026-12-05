@@ -30,7 +30,7 @@ export function activityDescription(action: string): { description: string; icon
   return description ? { description, icon: ICONS[action] ?? 'log' } : { description: action, icon: 'log' };
 }
 
-/** Poziom wpisu w języku użytkownika (odczyt, zmiana, krytyczne). */
+/** Funkcja zwraca poziom wpisu w języku użytkownika (odczyt, zmiana, krytyczne). */
 export function levelName(level: string): string {
   return (T.levels as Record<string, string>)[level] ?? level;
 }

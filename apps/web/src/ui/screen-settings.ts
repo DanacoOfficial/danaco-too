@@ -67,7 +67,7 @@ export function mountSettings(app: App, root: HTMLElement, subpath = ''): () => 
 
   const full = (): boolean => app.identity?.level === 'full';
 
-  // --- Wygląd ---
+  // Ta sekcja dotyczy tematu: Wygląd.
   function renderAppearance(): void {
     const choice = loadChoice();
     container.innerHTML = `
@@ -84,7 +84,7 @@ export function mountSettings(app: App, root: HTMLElement, subpath = ''): () => 
       </div>`;
   }
 
-  // --- Autonomia ---
+  // Ta sekcja dotyczy tematu: Autonomia.
   function autonomyRow(u: { category: string; level: number; lockedMaxLevel: number; description: string }, fallback: boolean): string {
     const id = `aut-${u.category === '*' ? 'default' : u.category}`;
     return `<div class="app-category">
@@ -112,7 +112,7 @@ export function mountSettings(app: App, root: HTMLElement, subpath = ''): () => 
     block.setAttribute('aria-busy', 'false');
   }
 
-  // --- Urządzenia ---
+  // Ta sekcja dotyczy tematu: Urządzenia.
   async function renderDevices(): Promise<void> {
     const D = U.devices;
     const level = (p: string | undefined): string => (p ? (D.levels as Record<string, string>)[p] ?? p : TEXT.general.noData);
@@ -155,7 +155,7 @@ export function mountSettings(app: App, root: HTMLElement, subpath = ''): () => 
     }
   }
 
-  /** Wybór motywu: aria-checked i roving tabindex (tabIndex=0 tylko wybranej opcji). */
+  /** Funkcja wybiera motyw: aria-checked i roving tabindex (tabIndex=0 tylko wybranej opcji). */
   function chooseTheme(theme: HTMLElement): void {
     setChoice(theme.dataset['themeChoice'] as ThemeChoice);
     for (const b of root.querySelectorAll<HTMLElement>('[data-theme-choice]')) {

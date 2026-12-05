@@ -31,7 +31,7 @@ async def _loop(app: Starlette, services: Services) -> None:
             if integrations is None:
                 integrations = build_integrations(services.pool, services.queue, services.audit, services.config, services.hub, broker=services.broker)
                 app.state.integrations = integrations
-            services.integrations = integrations  # narzędzia modelu (mail.list/calendar.list) czytają integracje z usług
+            services.integrations = integrations  # Narzędzia modelu (mail.list/calendar.list) czytają integracje z usług.
             if integrations.relay is not None:
                 await integrations.relay.empty()
         except asyncio.CancelledError:

@@ -50,7 +50,7 @@ class EventHub:
         self.queue_limit = queue_limit
         self._buffer: deque[dict[str, Any]] = deque(maxlen=buffer_size)
         self._seq = int(time.time() * 1000)
-        self._floor = self._seq  # numery <= floor nie istnieją w tym procesie
+        self._floor = self._seq  # Numery <= floor nie istnieją w tym procesie.
         self._subscribers: set[Subscriber] = set()
 
     @property
@@ -90,7 +90,7 @@ class EventHub:
         return envelope
 
     def private_envelope(self, kind: str, session_id: str, payload: Any, status: str = "ok") -> dict[str, Any]:
-        """Koperta bez seq i bez buforowania (wyzwania, heartbeat, odpowiedzi bezpośrednie)."""
+        """Koperta jest bez seq i bez buforowania (wyzwania, heartbeat, odpowiedzi bezpośrednie)."""
         return new_envelope(kind, session_id, payload, status=status, id_=str(uuid.uuid4()))
 
     def _broadcast(self, envelope: dict[str, Any]) -> None:

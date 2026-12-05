@@ -36,7 +36,7 @@ test('parser SSE łączy wiele wierszy data i zwraca kilka zdarzeń naraz', () =
   assert.equal(z[0]!.eventValue, 'message');
 });
 
-// --- Ustalenie „Brak watchdogu i limitu gotowości połączenia”: limit na nagłówki i watchdog ciszy strumienia SSE (fałszywe zegary) ---
+// Poniższe testy sprawdzają ustalenie „Brak watchdogu i limitu gotowości połączenia”: limit na nagłówki i watchdog ciszy strumienia SSE (fałszywe zegary).
 
 function expectedOffline(e: unknown): boolean {
   return e instanceof CoreError && e.offline;
@@ -69,7 +69,7 @@ test('SSE: cisza 35 s w otwartym strumieniu kończy się E_OFFLINE, a każda ram
   let controller!: ReadableStreamDefaultController<Uint8Array>;
   const body = new ReadableStream<Uint8Array>({ start(c) { controller = c; } });
   const k = new CoreClient('', (_a, o) => {
-    o!.signal!.addEventListener('abort', () => { try { controller.error(new Error('abort')); } catch { /* już zamknięty */ } });
+    o!.signal!.addEventListener('abort', () => { try { controller.error(new Error('abort')); } catch { /* Kontroler jest już zamknięty. */ } });
     return Promise.resolve(new Response(body, { status: 200 }));
   });
   k.setIdentity({ deviceId: 'dev-1', privateKey: pair.privateKey });
@@ -87,7 +87,7 @@ test('SSE: cisza 35 s w otwartym strumieniu kończy się E_OFFLINE, a każda ram
   controller.enqueue(new TextEncoder().encode(': heartbeat\n\n'));
   await waits;
   assert.equal(bytes, 1);
-  t.mock.timers.tick(34_999); // odliczanie ruszyło od nowa po ramce
+  t.mock.timers.tick(34_999); // Odliczanie ruszyło od nowa po ramce.
   waits = afterBytes();
   controller.enqueue(new TextEncoder().encode(': heartbeat\n\n'));
   await waits;
@@ -101,7 +101,7 @@ test('SSE: przerwanie sygnałem przez wywołującego kończy strumień bez błę
   let controller!: ReadableStreamDefaultController<Uint8Array>;
   const body = new ReadableStream<Uint8Array>({ start(c) { controller = c; } });
   const k = new CoreClient('', (_a, o) => {
-    o!.signal!.addEventListener('abort', () => { try { controller.error(new Error('abort')); } catch { /* już zamknięty */ } });
+    o!.signal!.addEventListener('abort', () => { try { controller.error(new Error('abort')); } catch { /* Kontroler jest już zamknięty. */ } });
     return Promise.resolve(new Response(body, { status: 200 }));
   });
   k.setIdentity({ deviceId: 'dev-1', privateKey: pair.privateKey });

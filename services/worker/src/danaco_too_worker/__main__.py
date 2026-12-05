@@ -37,7 +37,7 @@ async def _main() -> int:
     try:
         await run(pool, configuration, stop)
     except DaemonFailure as error:
-        # kod ≠ 0: systemd (Restart=on-failure) uruchomi usługę ponownie; w komunikacie tylko nazwy zadań i klasy błędów
+        # Kod ≠ 0: systemd (Restart=on-failure) uruchomi usługę ponownie; w komunikacie tylko nazwy zadań i klasy błędów.
         print(f"worker: awaria zadania roboczego ({error})", file=sys.stderr)
         return 1
     finally:

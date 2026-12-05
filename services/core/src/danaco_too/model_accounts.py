@@ -66,7 +66,7 @@ AUTHENTICATION_PATTERN = re.compile(
 @dataclass(frozen=True)
 class ModelAccount:
     name: str
-    state: str  # ok | limited | invalid | error | disabled | unknown
+    state: str  # Ok | limited | invalid | error | disabled | unknown.
     usage_5h: float | None
     usage_7d: float | None
     renewal: int | None
@@ -81,7 +81,7 @@ class ModelAccount:
 
 
 def classify_error(data: dict[str, Any] | None, text: str = "") -> str | None:
-    """Klasa błędu modelu: `limit`, `authentication` albo None (inny błąd albo brak błędu)."""
+    """Funkcja zwraca klasę błędu modelu: `limit`, `authentication` albo None (inny błąd albo brak błędu)."""
     data = data or {}
     status = data.get("api_error_status")
     with contextlib.suppress(TypeError, ValueError):
@@ -103,12 +103,12 @@ def _count(value: Any) -> float | None:
         count = float(value) if value is not None else None
     except (TypeError, ValueError):
         return None
-    # json Pythona domyślnie wczytuje NaN/Infinity; odfiltruj je, by nie zatruwały porównań i int()
+    # Json Pythona domyślnie wczytuje NaN/Infinity; odfiltruj je, by nie zatruwały porównań i int().
     return count if count is None or math.isfinite(count) else None
 
 
 def _integer(value: Any) -> int | None:
-    """int() z pliku stanu tylko dla skończonej liczby — NaN/Infinity (dozwolone przez json) nie wywracają odczytu."""
+    """`int()` z pliku stanu tylko dla skończonej liczby — NaN/Infinity (dozwolone przez json) nie wywracają odczytu."""
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         return None
     if not math.isfinite(value):
@@ -117,7 +117,7 @@ def _integer(value: Any) -> int | None:
 
 
 class AccountQueue:
-    """Kolejka kont modelu z pliku stanu programu pomiaru i zapis historii przełączeń rdzenia."""
+    """Klasa łączy kolejkę kont modelu z pliku stanu programu pomiaru i zapis historii przełączeń rdzenia."""
 
     def __init__(
         self, state_path: str = ACCOUNT_STATE, save_directory: str = "", *, path_rules: str = ACCOUNT_RULES,
@@ -132,7 +132,7 @@ class AccountQueue:
         self._lock = threading.Lock()
         self._rotation = self._load_rotation()
 
-    # --- odczyt stanu kont (bez sekretów) ---
+    # Ta sekcja dotyczy tematu: odczyt stanu kont (bez sekretów).
     def _disabled(self) -> set[str]:
         try:
             data = json.loads(Path(self.path_rules).read_text(encoding="utf-8"))
@@ -141,7 +141,7 @@ class AccountQueue:
         return {str(k) for k in (data.get("disabled") or [])} if isinstance(data, dict) else set()
 
     def read_accounts(self) -> tuple[list[ModelAccount], float | None]:
-        """Konta w kolejności wyboru (dostępne od najmniejszego wykorzystania, potem pozostałe) i czas pomiaru."""
+        """Funkcja zwraca konta w kolejności wyboru (dostępne od najmniejszego wykorzystania, potem pozostałe) i czas pomiaru."""
         try:
             data = json.loads(Path(self.state_path).read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -176,13 +176,13 @@ class AccountQueue:
         return any(k.available(self.threshold) for k in accounts)
 
     def attempt_count(self, maximum: int) -> int:
-        """Prób tury: tyle, ile kont dostępnych (co najmniej 1, najwyżej `max`); brak pomiaru → `max`."""
+        """Funkcja zwraca liczbę prób tury: tyle, ile kont dostępnych (co najmniej 1, najwyżej `max`); brak pomiaru daje `max`."""
         accounts, measured = self.read_accounts()
         if not accounts or not self.is_fresh(measured):
             return max(1, maximum)
         return max(1, min(maximum, sum(1 for k in accounts if k.available(self.threshold))))
 
-    # --- zapis historii przełączeń ---
+    # Ta sekcja dotyczy tematu: zapis historii przełączeń.
     def _load_rotation(self) -> dict[str, Any]:
         empty: dict[str, Any] = {"version": 1, "switches": [], "mode": "normal", "last_error": None}
         if self.save_file is None:
@@ -224,7 +224,7 @@ class AccountQueue:
             self.save_event("return", "none", 1)
 
     def snapshot(self) -> dict[str, Any]:
-        """Stan dla `GET /api/status` i panelu: kolejka (bez sekretów), tryb, przełączenia z ostatniej doby."""
+        """Funkcja zwraca stan dla `GET /api/status` i panelu: kolejka (bez sekretów), tryb, przełączenia z ostatniej doby."""
         accounts, measured = self.read_accounts()
         boundary = self.now() - COUNTER_WINDOW_S
         switches = [p for p in self._rotation.get("switches", []) if p.get("time", 0) >= boundary]
@@ -281,7 +281,7 @@ class RotatingGate:
                             retry = error_class
                             break
                     if not text_sent and event.kind == "init":
-                        buffer.append(event)  # inicjalizacja przechodzi dalej tylko z próby, która się udała
+                        buffer.append(event)  # Inicjalizacja przechodzi dalej tylko z próby, która się udała.
                         continue
                     for z in buffer:
                         yield z
@@ -297,7 +297,7 @@ class RotatingGate:
                 close = getattr(stream, "aclose", None)
                 if close is not None:
                     with contextlib.suppress(Exception):
-                        await close()  # przerwana próba: proces modelu zabija blok finally bramy wewnętrznej
+                        await close()  # Przerwana próba: proces modelu zabija blok finally bramy wewnętrznej.
             if retry is None:
                 for z in buffer:
                     yield z

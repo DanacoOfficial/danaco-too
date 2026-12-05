@@ -25,7 +25,7 @@ export function greeting(now: Date = new Date()): string {
   return 'Dobry wieczór';
 }
 
-/** „wtorek, 14 października 2026” */
+/** Funkcja zwraca na przykład „wtorek, 14 października 2026”. */
 export function dataWords(now: Date = new Date()): string {
   return now.toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
@@ -65,7 +65,7 @@ export function hour(iso: string): string {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
 }
 
-/** „trwa”, „za 49 min”, „za 3 h”, „minęło” */
+/** „trwa”, „za 49 min”, „za 3 h”, „minęło”. */
 export function when(t: Deadline, now: Date = new Date()): string {
   const start = new Date(t.start).getTime();
   const end = t.end ? new Date(t.end).getTime() : start;
@@ -77,7 +77,7 @@ export function when(t: Deadline, now: Date = new Date()): string {
   return minutes < 60 ? `za ${minutes} min` : `za ${Math.round(minutes / 60)} h`;
 }
 
-/** Odmiana liczebnika: 1 decyzja, 2 decyzje, 5 decyzji. */
+/** Funkcja odmienia liczebnik: 1 decyzja, 2 decyzje, 5 decyzji. */
 export function inflection(n: number, one: string, few: string, many: string): string {
   if (n === 1) return one;
   const j = n % 10;

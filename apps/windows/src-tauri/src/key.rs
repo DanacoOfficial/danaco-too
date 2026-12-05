@@ -20,10 +20,10 @@ use rand_core::OsRng;
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 
-/// Nazwa poświadczenia w Menedżerze poświadczeń (Panel sterowania → Menedżer poświadczeń → Poświadczenia systemu Windows).
+/// Nazwa poświadczenia leży w Menedżerze poświadczeń (Panel sterowania, Menedżer poświadczeń, Poświadczenia systemu Windows).
 pub const CREDENTIAL_NAME: &str = "Danaco Too/device";
 
-/// Magazyn jednego sekretu tekstowego.
+/// Cecha opisuje magazyn jednego sekretu tekstowego.
 pub trait Store: Send + Sync {
     fn name(&self) -> &'static str;
     fn load(&self) -> Result<Option<String>, String>;
@@ -31,7 +31,7 @@ pub trait Store: Send + Sync {
     fn remove(&self) -> Result<(), String>;
 }
 
-/// Atrapa w pamięci procesu: NIE jest ochroną. Tylko testy i hosty inne niż Windows.
+/// Atrapa w pamięci procesu: NIE jest ochroną. Jest przeznaczona tylko dla testów i hostów innych niż Windows.
 #[derive(Default)]
 pub struct MemoryStore(Mutex<Option<String>>);
 
@@ -130,7 +130,7 @@ impl Store for CredentialManager {
     fn remove(&self) -> Result<(), String> {
         use windows_sys::Win32::Foundation::{GetLastError, ERROR_NOT_FOUND};
         use windows_sys::Win32::Security::Credentials::{CredDeleteW, CRED_TYPE_GENERIC};
-        // SAFETY: nazwa zakończona zerem.
+        // SAFETY: nazwa jest zakończona zerem.
         let ok = unsafe { CredDeleteW(self.target.as_ptr(), CRED_TYPE_GENERIC, 0) };
         if ok == 0 {
             let code = unsafe { GetLastError() };
@@ -156,11 +156,11 @@ pub fn default_store() -> Box<dyn Store> {
 /// Zgoda użytkownika przed operacją na kluczu: Windows Hello (`UserConsentVerifier`), a gdy Hello nie jest skonfigurowane —
 /// jawne okno potwierdzenia systemu z komunikatem, że Hello jest niedostępne. Poza Windows — atrapa (testy na Linuksie).
 pub trait Consent: Send + Sync {
-    /// Sposób potwierdzenia: `windows-hello`, `confirmation-window` albo `stub`.
+    /// Metoda zwraca sposób potwierdzenia: `windows-hello`, `confirmation-window` albo `stub`.
     fn name(&self) -> &'static str;
     /// Blokuje do decyzji użytkownika — wołać poza wątkiem interfejsu.
     fn confirm(&self, reason: &str) -> bool;
-    /// Okno-rodzic dialogu (uchwyt HWND okna głównego).
+    /// Metoda ustawia okno-rodzic dialogu (uchwyt HWND okna głównego).
     fn set_window(&self, _hwnd: isize) {}
     /// Sprawdza dostępność Hello (wołać w tle przy starcie).
     fn check(&self) {}
@@ -177,8 +177,8 @@ impl Consent for ConsentStub {
     }
 }
 
-/// Windows Hello przez WinRT (`Windows.Security.Credentials.UI.UserConsentVerifier`), dialog przypięty do okna aplikacji
-/// (`IUserConsentVerifierInterop::RequestVerificationForWindowAsync`). Fallback: `MessageBoxW` Tak/Nie z jawnym komunikatem.
+/// Windows Hello działa przez WinRT (`Windows.Security.Credentials.UI.UserConsentVerifier`), a dialog jest przypięty do okna aplikacji
+/// (`IUserConsentVerifierInterop::RequestVerificationForWindowAsync`). Rezerwą jest `MessageBoxW` Tak/Nie z jawnym komunikatem.
 #[cfg(windows)]
 pub struct WindowsConsent {
     window: std::sync::atomic::AtomicIsize,
@@ -227,7 +227,7 @@ impl WindowsConsent {
         let hwnd = self.window.load(std::sync::atomic::Ordering::Relaxed);
         let operation: IAsyncOperation<UserConsentVerificationResult> = if hwnd != 0 {
             let interop = factory::<UserConsentVerifier, IUserConsentVerifierInterop>().map_err(|e| e.to_string())?;
-            // SAFETY: uchwyt okna głównego aplikacji, ważny przez cały czas życia procesu.
+            // SAFETY: uchwyt okna głównego aplikacji jest ważny przez cały czas życia procesu.
             unsafe { interop.RequestVerificationForWindowAsync(HWND(hwnd as *mut core::ffi::c_void), &message) }.map_err(|e| e.to_string())?
         } else {
             UserConsentVerifier::RequestVerificationAsync(&message).map_err(|e| e.to_string())?
@@ -279,7 +279,7 @@ impl Consent for WindowsConsent {
     }
 }
 
-/// Zgoda właściwa dla systemu: Windows Hello na Windows, atrapa gdzie indziej.
+/// Funkcja zwraca zgodę właściwą dla systemu: Windows Hello na Windows, atrapę gdzie indziej.
 pub fn default_consent() -> Box<dyn Consent> {
     #[cfg(windows)]
     {
@@ -291,7 +291,7 @@ pub fn default_consent() -> Box<dyn Consent> {
     }
 }
 
-/// Zapis w poświadczeniu (JSON). `key` to 32 bajty ziarna Ed25519 w Base64.
+/// Struktura opisuje zapis w poświadczeniu (JSON). `key` to 32 bajty ziarna Ed25519 w Base64.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Persisted {
@@ -334,7 +334,7 @@ fn now_iso() -> String {
     let s = signature::unix_time();
     let (days, rest) = (s / 86_400, s % 86_400);
     let (h, m, sec) = (rest / 3600, (rest % 3600) / 60, rest % 60);
-    // Algorytm dni → data (Howard Hinnant, civil_from_days).
+    // Algorytm zamienia dni na datę (Howard Hinnant, civil_from_days).
     let z = days as i64 + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);
@@ -517,7 +517,7 @@ mod tests {
 
     #[test]
     fn rfc8032_test_vector_1() {
-        // RFC 8032 §7.1, TEST 1: pusta wiadomość.
+        // Test używa wektora RFC 8032 §7.1, TEST 1: pusta wiadomość.
         let sk: [u8; 32] = [
             0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a, 0xf4, 0x92, 0xec, 0x2c, 0xc4, 0x44, 0x49, 0xc5,
             0x69, 0x7b, 0x32, 0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60,

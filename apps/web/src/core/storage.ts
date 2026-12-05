@@ -64,7 +64,7 @@ export class IndexedDbStore implements Store {
   }
 }
 
-/** Magazyn w pamięci — do testów jednostkowych. */
+/** Klasa jest magazynem w pamięci, przeznaczonym do testów jednostkowych. */
 export class MemoryStore implements Store {
   private value: Identity | null = null;
   async load(): Promise<Identity | null> {

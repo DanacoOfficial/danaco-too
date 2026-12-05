@@ -23,7 +23,7 @@ export interface App {
   readonly client: CoreClient;
   identity: Identity | null;
   connection: ConnectionState;
-  /** Kanał zdarzeń w użyciu: WebSocket (główny) albo SSE (zapas). */
+  /** Pole wskazuje kanał zdarzeń w użyciu: WebSocket (główny) albo SSE (zapas). */
   transport: Transport;
   snapshot: SystemSnapshot | null;
   conversation: ConversationState;
@@ -35,13 +35,13 @@ export interface App {
   toast(text: string, kind?: 'info' | 'error'): void;
   /** Nasłuch kopert ze strumienia zdarzeń; zwraca funkcję wypisującą. */
   listen(fn: (envelope: Envelope) => void): () => void;
-  /** Nasłuch zmiany stanu połączenia lub migawki. */
+  /** Metoda nasłuchuje zmiany stanu połączenia lub migawki. */
   onChange(fn: () => void): () => void;
   /** Odświeża migawkę stanu rdzenia (GET /api/status). */
   refreshState(): Promise<void>;
   /** Rejestracja kodem jednorazowym; zgłasza BladRdzenia. */
   pair(code: string, name: string): Promise<void>;
-  /** Wylogowanie lokalne: usunięcie klucza i powrót do parowania. */
+  /** Metoda wylogowuje lokalnie: usuwa klucz i wraca do parowania. */
   forgetDevice(): Promise<void>;
   /** Otwiera istniejącą rozmowę z historii. */
   openConversation(id: string): Promise<void>;

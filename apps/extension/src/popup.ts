@@ -37,7 +37,7 @@ function actions(loggedIn: boolean): HTMLElement {
   if (!loggedIn) return h('div', { class: 'today__actions' }, openButton);
   const page = h('button', { class: 'btn btn--secondary btn--full', type: 'button', id: 'ask-page' }, icon('browser', true), 'Zapytaj o tę stronę');
   page.addEventListener('click', () => {
-    const panel = openPanel(windowId); // synchronicznie w geście kliknięcia
+    const panel = openPanel(windowId); // Wywołanie następuje synchronicznie w geście kliknięcia.
     void activeTab().then((tab) => submitQuery(tab, 'popup')).then(() => panel).then(() => window.close());
   });
   return h('div', { class: 'today__actions' }, openButton, page,

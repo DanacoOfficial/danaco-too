@@ -27,7 +27,7 @@ from . import access_vault_api, api, ws
 from .body_limit import BODY_LIMIT_B, BodyLimit
 from .config import Config, load_config
 from .errors import ApiError
-from .integrations import api as integrations_api  # poczta, kalendarz, kontekst, telefon
+from .integrations import api as integrations_api
 from .integrations import runtime as integrations_runtime
 from .revocations import ListenerRevocations
 from .services import Services, build_services
@@ -39,7 +39,7 @@ ServiceFactory = Callable[[Config], Awaitable[Services]]
 
 
 async def health(request: Request) -> JSONResponse:
-    """Punkt zdrowia — bez danych wrażliwych."""
+    """Punkt zdrowia nie zawiera danych wrażliwych."""
     return JSONResponse({"status": "ok", "version": VERSION, "sha": hash_git()})
 
 
@@ -56,7 +56,7 @@ async def handle_http(request: Request, error: Exception) -> JSONResponse:
 
 
 async def handle_exception(request: Request, error: Exception) -> JSONResponse:
-    # w dzienniku tylko klasa wyjątku i ścieżka — bez ciała żądania
+    # W dzienniku zapisujemy tylko klasę wyjątku i ścieżkę, bez ciała żądania.
     log.error("nieobsłużony błąd", extra={"path": request.url.path, "error": type(error).__name__})
     pattern = ApiError("E_INTERNAL")
     return JSONResponse({**pattern.as_payload(), "status": "error"}, status_code=pattern.status)
@@ -76,7 +76,7 @@ def create_app(configuration: Config | None = None, service_factory: ServiceFact
         integration_task = integrations_runtime.run(app, services)
         listener_revocations: ListenerRevocations | None = None
         if services is not None and configuration.db_configured:
-            # odwołanie urządzenia w innym procesie (konsola admin, drugi proces API) zamyka strumienie także tutaj
+            # Odwołanie urządzenia w innym procesie (konsola admin, drugi proces API) zamyka strumienie także tutaj.
             listener_revocations = ListenerRevocations(configuration, services.hub)
             listener_revocations.start()
         app.state.listener_revocations = listener_revocations
@@ -94,12 +94,12 @@ def create_app(configuration: Config | None = None, service_factory: ServiceFact
             Route("/api/health", health, methods=["GET"]),
             *api.routes(),
             *integrations_api.routes(),
-            *access_vault_api.routes(),  # „Dostępy”: sejf poświadczeń
+            *access_vault_api.routes(),  # Pozycja „Dostępy” oznacza sejf poświadczeń.
             *ws.routes(),
         ],
         lifespan=lifespan,
         middleware=[
-            # limit ciała przed uwierzytelnieniem: ogólny 2 MB, dla nagrań mowy wyższy z konfiguracji
+            # Limit ciała obowiązuje przed uwierzytelnieniem: ogólny 2 MB, dla nagrań mowy wyższy z konfiguracji.
             Middleware(BodyLimit, limit_b=BODY_LIMIT_B, path_limits={"/api/voice/recognize": configuration.speech_max_audio_bytes}),
         ],
         exception_handlers={

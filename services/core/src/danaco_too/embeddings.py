@@ -27,11 +27,11 @@ from .config import DEFAULTS, Config
 from .errors import ApiError
 
 WORD_PATTERN = re.compile(r"\w+", re.UNICODE)
-TOPIC_LENGTH = 6  # krótki rdzeń słowa: łagodzi odmianę polskich wyrazów w wersji próbnej
+TOPIC_LENGTH = 6  # Krótki rdzeń słowa: łagodzi odmianę polskich wyrazów w wersji próbnej.
 
 
 def vector_text(vector: list[float]) -> str:
-    """Literał pgvector '[a,b,c]' (po stronie SQL rzutowany ::text::vector)."""
+    """Literał pgvector '[a,b,c]' jest po stronie SQL rzutowany ::text::vector."""
     return "[" + ",".join(f"{x:.7g}" for x in vector) + "]"
 
 
@@ -56,7 +56,7 @@ class HashEmbedder:
             vector[index] += 1.0 if hash_value[4] % 2 == 0 else -1.0
         norm = math.sqrt(sum(x * x for x in vector))
         if norm == 0:
-            vector[0] = 1.0  # tekst bez słów: stały wektor jednostkowy
+            vector[0] = 1.0  # Tekst bez słów: stały wektor jednostkowy.
             return vector
         return [x / norm for x in vector]
 
@@ -65,7 +65,7 @@ class HashEmbedder:
 
 
 class HttpEmbedder:
-    """Klient lokalnej usługi osadzeń: POST {model, input:[...]} → {data:[{embedding:[...]}]} (zgodnie z OpenAI)."""
+    """Klient lokalnej usługi osadzeń wysyła POST {model, input:[...]} i odbiera {data:[{embedding:[...]}]} (zgodnie z OpenAI)."""
 
     def __init__(self, url: str, dim: int, label: str, timeout_s: float = DEFAULTS.embedding_timeout_s) -> None:
         self.url = url

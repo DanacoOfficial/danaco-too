@@ -104,7 +104,7 @@ class TestModel(unittest.IsolatedAsyncioTestCase):
         self.assertIn("model niedostępny", w.reasons)
 
     async def test_model_refines_when_more_confident_than_rules(self) -> None:
-        item = mail("ola@poczta.test", "Hej", "Coś ogólnego")  # reguły: niepewne
+        item = mail("ola@poczta.test", "Hej", "Coś ogólnego")  # Reguły uznają tę wiadomość za niepewną.
         model = ModelFixed({"label": "important", "category": "personal_family", "confidence": 0.92})
         w = await classify(item, SETTINGS, model)
         self.assertEqual((w.category, w.by), ("personal_family", "model"))

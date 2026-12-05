@@ -74,7 +74,7 @@ class TestProbeInstance(unittest.TestCase):
 
     @classmethod
     def server_output(cls) -> str:
-        """Dotychczasowe wyjście serwera (stdout i stderr) z pliku tymczasowego."""
+        """Funkcja zwraca dotychczasowe wyjście serwera (stdout i stderr) z pliku tymczasowego."""
         cls.log.flush()
         cls.log.seek(0)
         return cls.log.read()
@@ -90,7 +90,7 @@ class TestProbeInstance(unittest.TestCase):
         cls.log.close()
         cls.database.remove()
 
-    # --- pomocnicze ------------------------------------------------------------------------------------------
+    # Poniższe testy dotyczą tematu: pomocnicze.
 
     def request(self, key: auth.DeviceKey, device_id: str, method: str, path: str, data=None):
         body = b"" if data is None else json.dumps(data, separators=(",", ":")).encode()
@@ -115,7 +115,7 @@ class TestProbeInstance(unittest.TestCase):
         self.assertEqual(status, 201, answer)
         return key, answer["deviceId"]
 
-    # --- testy ------------------------------------------------------------------------------------------------
+    # Poniższe testy dotyczą tematu: testy.
 
     def test_health_and_unknown_paths(self) -> None:
         with urllib.request.urlopen(f"{self.address}/api/health", timeout=5) as answer:
@@ -125,7 +125,7 @@ class TestProbeInstance(unittest.TestCase):
             urllib.request.urlopen(f"{self.address}/api/nie-ma", timeout=5)
         self.assertEqual(context.exception.code, 404)
         with self.assertRaises(urllib.error.HTTPError) as context:
-            urllib.request.urlopen(f"{self.address}/api/conversations", timeout=5)  # bez podpisu
+            urllib.request.urlopen(f"{self.address}/api/conversations", timeout=5)  # Żądanie jest bez podpisu.
         self.assertEqual(context.exception.code, 401)
 
     def test_full_client_path_registration_message_live_sse_stream(self) -> None:
@@ -170,23 +170,23 @@ class TestProbeInstance(unittest.TestCase):
         status, history = self.request(key, device_id, "GET", f"/api/conversations/{conversation_id}/messages")
         self.assertEqual([m["role"] for m in history["items"]], ["user", "assistant"])
         audit_count = self.database.sql("SELECT count(*) FROM audit_log WHERE conversation_id = $1", uuid.UUID(conversation_id), value=True)
-        self.assertGreaterEqual(audit_count, 2)  # dowód z planu: ≥ 2 wpisy audytu na rozmowę
+        self.assertGreaterEqual(audit_count, 2)  # Dowód z planu to co najmniej 2 wpisy audytu na rozmowę.
 
     def test_zzz_technical_log_contains_no_content_and_shutdown_is_graceful(self) -> None:
-        """Ostatni test klasy (kolejność alfabetyczna): SIGTERM, czysty kod wyjścia, zwolniony port, dziennik JSON."""
+        """To jest ostatni test klasy (kolejność alfabetyczna): SIGTERM, czysty kod wyjścia, zwolniony port, dziennik JSON."""
         self.process.send_signal(signal.SIGTERM)
         code = self.process.wait(timeout=30)
-        # uvicorn po łagodnym zamknięciu ponownie podnosi przechwycony sygnał, więc kod bywa 0 albo −SIGTERM;
-        # systemd traktuje SIGTERM wysłany przez siebie jako zakończenie prawidłowe
+        # Uvicorn po łagodnym zamknięciu ponownie podnosi przechwycony sygnał, więc kod bywa 0 albo −SIGTERM;
+        # systemd traktuje SIGTERM wysłany przez siebie jako zakończenie prawidłowe.
         self.assertIn(code, (0, -signal.SIGTERM))
         output = self.server_output()
-        self.assertIn("Application shutdown complete", output)  # wyłączenie aplikacji (zamknięcie puli bazy) wykonane
+        self.assertIn("Application shutdown complete", output)  # Wyłączenie aplikacji (zamknięcie puli bazy) zostało wykonane.
         self.assertNotIn("SECRET-CONTENT-SERVER-TRIAL", output)
         lines = [w for w in output.splitlines() if w.strip()]
         self.assertTrue(lines)
         for line in lines:
             if line.startswith("{"):
-                json.loads(line)  # dziennik techniczny to JSON jeden obiekt na wiersz
+                json.loads(line)  # Dziennik techniczny to JSON jeden obiekt na wiersz.
         with socket.socket() as sock:
             sock.settimeout(1)
             self.assertNotEqual(sock.connect_ex(("127.0.0.1", self.port)), 0, "port nadal zajęty po zakończeniu")

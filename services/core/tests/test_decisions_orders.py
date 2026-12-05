@@ -22,7 +22,7 @@ try:
     from danaco_too import decisions, orders
 
     MISSING = None
-except ImportError as error:  # brak pydantic/asyncpg
+except ImportError as error:  # Brak pydantic/asyncpg.
     MISSING = error
 
 SCHEMA = Path(__file__).resolve().parents[3] / "contracts" / "schemas" / "decisions-v1.schema.json"
@@ -79,7 +79,7 @@ class TestDecisionReader(unittest.TestCase):
         self.save("admin-11111111.json", "{to nie jest json")
         self.save("admin-22222222.json", export_data(version=2))
         self.save("admin-33333333.json", {"version": 1, "pending": "nie lista"})
-        self.save("admin-44444444.json", export_data(pending=[{"kind": "plan"}]))  # brak id decyzji
+        self.save("admin-44444444.json", export_data(pending=[{"kind": "plan"}]))  # Brakuje id decyzji.
         self.save("zly nazwa.json", export_data())
         self.save("admin-55555555.json", export_data())
         result, rejected = decisions.load_exports(self.directory)
@@ -89,7 +89,7 @@ class TestDecisionReader(unittest.TestCase):
     def test_links_directories_and_other_extensions_are_ignored(self) -> None:
         target = self.save("admin-66666666.json", export_data())
         os.symlink(target, self.directory / "admin-77777777.json")
-        (self.directory / "replies").mkdir()  # wersja 2 — katalog odpowiedzi nie jest czytany ani tworzony
+        (self.directory / "replies").mkdir()  # Wersja 2 — katalog odpowiedzi nie jest czytany ani tworzony.
         self.save("notatka.txt", "x")
         result, rejected = decisions.load_exports(self.directory)
         self.assertEqual([k for k, _ in result], ["admin-66666666"])
@@ -134,7 +134,7 @@ class TestDecisionReader(unittest.TestCase):
     def test_schema_has_contract_keys_and_reader_accepts_them(self) -> None:
         schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
         self.assertEqual(set(schema["required"]), {"version", "updated_at", "session", "pending", "resolved_recent"})
-        self.assertIn("work-decisions", schema["description"])  # opis ścieżki eksportu
+        self.assertIn("work-decisions", schema["description"])  # To jest opis ścieżki eksportu.
         self.save("admin-99999999.json", export_data())
         self.assertEqual(len(decisions.load_exports(self.directory)[0]), 1)
 
@@ -208,7 +208,7 @@ class TestSyncWithdrawal(unittest.TestCase):
         result = self.synchronize()
         self.assertEqual((result.files, result.invalid), (0, 1))
         (withdrawal,) = self.pool.withdrawals()
-        self.assertEqual(withdrawal, (["admin-11111111"],))  # klucz uszkodzonego pliku jest chroniony
+        self.assertEqual(withdrawal, (["admin-11111111"],))  # Klucz uszkodzonego pliku jest chroniony.
 
     def test_present_file_list_does_not_depend_on_validity(self) -> None:
         (self.directory / "admin-22222222.json").write_text(json.dumps(export_data(pending=[])), encoding="utf-8")
@@ -266,7 +266,7 @@ class TestWatcherLoop(unittest.IsolatedAsyncioTestCase):
 
         with self.assertLogs("danaco_too.services", level="ERROR"):
             await self.step("decisions", decisions)
-        await self.step("orders", orders)  # krok synchroniczny też jest obsługiwany
+        await self.step("orders", orders)  # Krok synchroniczny też jest obsługiwany.
         await self.step("queue.reclaim_stale", queue)
         self.assertEqual(executed, ["orders", "reclaim_stale"])
 
@@ -278,7 +278,7 @@ class TestWatcherLoop(unittest.IsolatedAsyncioTestCase):
             for _ in range(5):
                 await self.step("decisions", invalid)
             self.assertEqual(len(log.records), 1)
-            await self.step("orders", invalid)  # osobny krok ma własny limit
+            await self.step("orders", invalid)  # Osobny krok ma własny limit.
             self.assertEqual(len(log.records), 2)
             self.service._last_step_log["decisions"] -= self.services.STEP_LOG_INTERVAL_S + 1
             await self.step("decisions", invalid)
@@ -308,7 +308,7 @@ class TestOrderReader(unittest.TestCase):
 
     def test_reading_orders_normalizes_to_ordersinfo(self) -> None:
         self.save("admin-aaaaaaaa.json", self.orders())
-        self.save("admin-bbbbbbbb.json", {"version": 3, "orders": []})  # zła wersja — pominięty
+        self.save("admin-bbbbbbbb.json", {"version": 3, "orders": []})  # Zła wersja powoduje pominięcie.
         items = orders.load_orders(self.directory)
         self.assertEqual(items, [{"id": "admin-aaaaaaaa:1", "sessionId": "s", "account": "admin", "role": "wykonawca",
                                   "state": "running", "title": "Zadanie", "costUsd": 1.5}])  # fmt: skip

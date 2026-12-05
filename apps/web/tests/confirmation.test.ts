@@ -15,8 +15,8 @@ import { generatePair } from '../src/core/signature.ts';
 import { canonicalJson, confirmationText, composeConfirmation } from '../src/core/signature.ts';
 import { sha256Hex, zBase64 } from '../src/core/encoding.ts';
 
-// Wektor złotego wzorca policzony w Pythonie tak jak w rdzeniu (auth.skrot_ciala_potwierdzenia):
-// json.dumps(bez_confirmation, sort_keys=True, ensure_ascii=False, separators=(",", ":")) → SHA-256 (hex).
+// Wektor złotego wzorca jest policzony w Pythonie tak jak w rdzeniu (auth.skrot_ciala_potwierdzenia):
+// `json.dumps(bez_confirmation, sort_keys=True, ensure_ascii=False, separators=(",", ":"))` jest wejściem dla SHA-256 (hex).
 const BODY = {
   kind: 'computer_tunnel', name: 'Komputer biurowy',
   secret: { host: '192.168.1.5', user: 'zażółć', port: 22, privateKey: '-----BEGIN-----\nżółw "x"\n-----END-----', extra: null, flag: true, lista: [3, 1, { b: 2, a: 1 }] },

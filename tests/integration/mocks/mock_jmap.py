@@ -33,14 +33,14 @@ ANSWER_ID = itertools.count(1)
 
 class JmapStub:
     def __init__(self, accounts: dict[str, str]) -> None:
-        self.accounts = accounts  # użytkownik → hasło
+        self.accounts = accounts  # Słownik przypisuje użytkownikowi hasło.
         self.mail: dict[str, dict[str, dict[str, Any]]] = {u: {} for u in accounts}
         self.sent: dict[str, list[dict[str, Any]]] = {u: [] for u in accounts}
-        self.queries: list[tuple[str, str]] = []  # (użytkownik, metoda) — do sprawdzeń w testach
+        self.queries: list[tuple[str, str]] = []  # Lista zawiera pary (użytkownik, metoda) — do sprawdzeń w testach.
         self.unavailable: set[str] = set()
-        # awarie wysyłki do testów ponowień: ile kolejnych wywołań ma się nie powieść
-        self.send_response_loss = 0  # serwer przyjął i zgłosił wiadomość, ale odpowiedź nie dotarła (timeout klienta)
-        self.reject_report = 0  # Email/set się udał, EmailSubmission/set zwraca notCreated (wiadomość zostaje szkicem)
+        # Awarie wysyłki do testów ponowień: ile kolejnych wywołań ma się nie powieść.
+        self.send_response_loss = 0  # Serwer przyjął i zgłosił wiadomość, ale odpowiedź nie dotarła (timeout klienta).
+        self.reject_report = 0  # Email/set się udał, EmailSubmission/set zwraca notCreated (wiadomość zostaje szkicem).
         self.app = Starlette(routes=[
             Route("/.well-known/jmap", self._session, methods=["GET"]),
             Route("/jmap/", self._api, methods=["POST"]),
@@ -49,12 +49,12 @@ class JmapStub:
     def transport(self) -> httpx.ASGITransport:
         return httpx.ASGITransport(app=self.app)
 
-    # --- dane -------------------------------------------------------------------------------------------------
+    # Poniższe testy dotyczą tematu: dane.
 
     def add_message(self, user: str, *, sender: str, subject: str, content: str, name: str = "", id_: str | None = None,
                         thread: str | None = None, received: str | None = None, read: bool = False,
                         list_unsubscribe: str = "") -> str:  # fmt: skip
-        if received is None:  # domyślnie świeża wiadomość (retencja treści osób trzecich pomija stare)
+        if received is None:  # Domyślnie świeża wiadomość (retencja treści osób trzecich pomija stare).
             received = (datetime.now(UTC) - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         identifier = id_ or f"m{next(ANSWER_ID)}"
         self.mail[user][identifier] = {
@@ -67,7 +67,7 @@ class JmapStub:
         }  # fmt: skip
         return identifier
 
-    # --- protokół ---------------------------------------------------------------------------------------------
+    # Poniższe testy dotyczą tematu: protokół.
 
     def _user(self, request: Request) -> str | None:
         header = request.headers.get("authorization", "")
@@ -99,7 +99,7 @@ class JmapStub:
             reported = reported or (name == "EmailSubmission/set" and bool(result[-1][1].get("created")))
         if reported and self.send_response_loss > 0:
             self.send_response_loss -= 1
-            raise httpx.ReadTimeout("odpowiedź serwera nie dotarła")  # skutek (wysłana wiadomość) zostaje po stronie serwera
+            raise httpx.ReadTimeout("odpowiedź serwera nie dotarła")  # Skutek (wysłana wiadomość) zostaje po stronie serwera.
         return JSONResponse({"methodResponses": result})
 
     @staticmethod
@@ -131,7 +131,7 @@ class JmapStub:
             messages = [m for m in messages if filter_value["inMailbox"] in m["mailboxIds"]]
         if filter_value.get("notKeyword"):
             messages = [m for m in messages if filter_value["notKeyword"] not in m["keywords"]]
-        if filter_value.get("header"):  # ["Message-ID", wartość]: dopasowanie po identyfikatorze (bez nawiasów ostrych)
+        if filter_value.get("header"):  # Filtr ["Message-ID", wartość] dopasowuje po identyfikatorze (bez nawiasów ostrych).
             name, *value = filter_value["header"]
             if name.lower() != "message-id":
                 raise ValueError(f"atrapa obsługuje tylko filtr nagłówka Message-ID, nie {name}")
@@ -173,7 +173,7 @@ class JmapStub:
                 identifier = self._last_created[identifier[1:]]["id"]
             self.sent[u].append(self.mail[u][identifier])
             createdAt[key] = {"id": f"sub-{identifier}", "emailId": identifier}
-        # onSuccessUpdateEmail: zmiany wiadomości po zgłoszeniu (na przykład zdjęcie $draft); serwer przenosi ją też do „Wysłane”
+        # `onSuccessUpdateEmail:` zmiany wiadomości po zgłoszeniu (na przykład zdjęcie $draft); serwer przenosi ją też do „Wysłane”.
         for revocation, changes in (a.get("onSuccessUpdateEmail") or {}).items():
             if revocation.startswith("#") and revocation[1:] in createdAt:
                 message = self.mail[u][createdAt[revocation[1:]]["emailId"]]

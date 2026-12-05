@@ -118,9 +118,9 @@ async def schedule_review(queue: JobQueue, slot: int = 0, delay_s: int = 0) -> b
             dedupe_key=f"{TASK_KIND}.{slot}",
         )  # fmt: skip
     except ApiError as error:
-        if error.code == "E_CONFLICT":  # konflikt klucza = zadanie już zaplanowane
+        if error.code == "E_CONFLICT":  # Konflikt klucza oznacza, że zadanie jest już zaplanowane.
             return False
-        raise  # inne błędy (na przykład baza) przechodzą dalej: zadanie przeglądu zostanie ponowione
+        raise  # Inne błędy (na przykład baza) przechodzą dalej: zadanie przeglądu zostanie ponowione.
     return True
 
 
@@ -136,7 +136,7 @@ def overview_handler(pool: asyncpg.Pool, configuration: Config):
 
 
 class ListenerNotifications:
-    """Rdzeń: LISTEN na `too_events`, powiadomienia z innych procesów (worker) → `notify.created` w centrum zdarzeń."""
+    """Rdzeń nasłuchuje (LISTEN) na `too_events`, a powiadomienia z innych procesów (worker) zamienia na `notify.created` w centrum zdarzeń."""
 
     def __init__(self, configuration: Config, hub: EventHub) -> None:
         self.configuration = configuration

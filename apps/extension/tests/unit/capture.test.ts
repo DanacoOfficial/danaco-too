@@ -21,7 +21,7 @@ function zChrome(executeScript: (options: unknown) => Promise<unknown[]>): () =>
 const tab = { id: 1, url: 'https://przyklad.pl/a' } as chrome.tabs.Tab;
 
 test('zaznaczenie z menu kontekstowego gdy strona (iframe/pole) nie zwraca zaznaczenia', async () => {
-  // odczyt dokumentu głównego nie widzi zaznaczenia w iframe ani w input/textarea — wraca pusty
+  // Odczyt dokumentu głównego nie widzi zaznaczenia w iframe ani w input/textarea — wraca pusty.
   const restore = zChrome(async () => [{ result: { title: 'Strona', address: 'https://przyklad.pl/a', selection: '', content: 'cała strona' } }]);
   try {
     const k = await readTab(tab, { selection: 'zaznaczony fragment w polu', address: 'https://przyklad.pl/a' });

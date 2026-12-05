@@ -35,7 +35,7 @@ def build_daemon(pool: asyncpg.Pool, configuration: Config, integrations: Integr
     queue = JobQueue.from_config(pool, configuration or DEFAULTS)
     integrations = integrations or build_integrations(pool, queue, AuditLog(pool), configuration)
     handlers = {**default_handlers(pool, configuration), **integration_handlers(integrations, pool, configuration)}
-    if integrations.broker is not None:  # zadania na serwerach i komputerze z dostępami z sejfu „Dostępy”
+    if integrations.broker is not None:  # Zadania działają na serwerach i komputerze z dostępami z sejfu „Dostępy”.
         handlers.update(executor_handlers(Executor(integrations.broker, configuration)))
     return Worker(pool, handlers, queue=queue), integrations
 
@@ -54,7 +54,7 @@ async def _stop_gracefully(worker: Worker, worker_task: asyncio.Task[None], othe
         await asyncio.wait({worker_task}, timeout=stop_time_s)
         if not worker_task.done():
             log.warning("zadanie nie skończyło się w czasie zatrzymania — przerywam", extra={"timeout_s": stop_time_s})
-            worker_task.cancel()  # run_once zwolni zadanie przez fail(retry) i przepuści anulowanie
+            worker_task.cancel()  # `run_once` zwolni zadanie przez fail(retry) i przepuści anulowanie.
     for task in [worker_task, *other]:
         with contextlib.suppress(asyncio.CancelledError, Exception):
             await task
@@ -70,7 +70,7 @@ async def run(pool: asyncpg.Pool, configuration: Config, stop: asyncio.Event, *,
     Awaria: jeśli worker albo planista zakończy się sam (na przykład wyjątek po utracie bazy), demon zatrzymuje drugie
     zadanie i zgłasza `DaemonFailure`, żeby proces wyszedł z kodem ≠ 0 i systemd (Restart=on-failure) go wznowił.
     """
-    settings = configuration or DEFAULTS  # testy przekazują None razem z gotowymi integracjami
+    settings = configuration or DEFAULTS  # Testy przekazują None razem z gotowymi integracjami.
     poll_s = settings.worker_poll_s if poll_s is None else poll_s
     stop_time_s = settings.worker_stop_time_s if stop_time_s is None else stop_time_s
     worker, integrations = build_daemon(pool, configuration, integrations)

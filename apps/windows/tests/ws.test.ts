@@ -188,10 +188,10 @@ describe('WsSession: limity czasu (ustalenie „Brak watchdogu i limitu gotowoś
       factory: () => { const x = new Fake(); g.push(x); return x; },
     });
     s.start();
-    g[0]!.onclose?.({ code: 1006 }); // planuje ponowienie przez realny setTimeout
+    g[0]!.onclose?.({ code: 1006 }); // Planuje ponowienie przez realny setTimeout.
     s.stop();
     vi.advanceTimersByTime(60_000);
-    expect(g).toHaveLength(1); // anulowany zegar nie otworzył nowego gniazda
+    expect(g).toHaveLength(1); // Anulowany zegar nie otworzył nowego gniazda.
   });
 
   it('connect zamyka stare gniazdo przed otwarciem nowego', () => {
@@ -199,9 +199,9 @@ describe('WsSession: limity czasu (ustalenie „Brak watchdogu i limitu gotowoś
     const u = layout();
     u.session.start();
     u.sockets[0]!.receive({ type: 'stream.ready', payload: { deviceId: 'd', resumed: false } });
-    vi.advanceTimersByTime(35_000); // cisza zrywa — zamyka gniazdo 0 i planuje ponowienie
+    vi.advanceTimersByTime(35_000); // Cisza zrywa — zamyka gniazdo 0 i planuje ponowienie.
     expect(u.sockets[0]!.closed).toBe(1);
-    u.plan.at(-1)!.f(); // ponowne połączenie
+    u.plan.at(-1)!.f(); // Następuje ponowne połączenie.
     expect(u.sockets).toHaveLength(2);
     vi.useRealTimers();
   });
@@ -286,7 +286,7 @@ describe('WsSession: narzędzia urządzenia (device.action, decyzja „Model wyk
     const u = layoutWithExecutor(async () => ({ ok: true, result: { done: true } }));
     u.session.start();
     ready(u.sockets[0]!);
-    // id koperty (envelope-5) celowo różni się od actionId (proper-id): rdzeń dopasowuje po payload.actionId, nie po id/correlationId.
+    // Id koperty (envelope-5) celowo różni się od actionId (proper-id): rdzeń dopasowuje po payload.actionId, nie po id/correlationId.
     u.sockets[0]!.receive({ type: 'device.action', id: 'envelope-5', sessionId: 's1', payload: { actionId: 'proper-id', tool: 'app.launch', args: {} } });
     await wait();
     const reply = JSON.parse(u.sockets[0]!.sent.at(-1)!);

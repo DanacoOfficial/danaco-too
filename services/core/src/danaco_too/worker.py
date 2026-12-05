@@ -43,7 +43,7 @@ log = logging.getLogger("danaco_too.worker")
 
 Handler = Callable[[asyncpg.Record], Awaitable[None]]
 
-HEARTBEAT_S = 60.0  # odświeżanie dzierżawy zadania (locked_at); reclaim_stale odbiera zadania nieodświeżane przez 600 s
+HEARTBEAT_S = 60.0  # Odświeżanie dzierżawy zadania (locked_at); reclaim_stale odbiera zadania nieodświeżane przez 600 s.
 
 
 class Worker:
@@ -90,7 +90,7 @@ class Worker:
             try:
                 await handler(task)
             except asyncio.CancelledError:
-                # zatrzymanie w trakcie zadania: zwolnij je do ponowienia (nie zostawiaj w `running` do reclaim_stale)
+                # Zatrzymanie w trakcie zadania: zwolnij je do ponowienia (nie zostawiaj w `running` do reclaim_stale).
                 with contextlib.suppress(Exception):
                     await asyncio.shield(
                         self.queue.fail(task_id, "interrupted", retry=True, worker_id=self.worker_id, attempts=attempt)
@@ -133,7 +133,7 @@ class Worker:
                     with contextlib.suppress(TimeoutError):
                         await asyncio.wait_for(self._wakeup.wait(), timeout=poll_s)
             finally:
-                with contextlib.suppress(Exception):  # połączenie mogło paść razem z bazą
+                with contextlib.suppress(Exception):  # Połączenie mogło paść razem z bazą.
                     await listener.remove_listener("too_jobs", wake)
 
 
@@ -153,7 +153,7 @@ async def _main() -> int:
         return 1
     pool = await asyncpg.create_pool(min_size=1, max_size=configuration.worker_pool_max, init=init_connections, **args)
     try:
-        await schedule_review(JobQueue(pool))  # przegląd pamięci co 90 dni: samoplanujące się zadanie
+        await schedule_review(JobQueue(pool))  # Przegląd pamięci co 90 dni jest samoplanującym się zadaniem.
         await Worker(pool, default_handlers(pool, configuration)).run_forever(pool)
     finally:
         await pool.close()

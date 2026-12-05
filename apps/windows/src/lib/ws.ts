@@ -8,7 +8,7 @@
 // Author:           Danaco Official
 // Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
-// Sesja WebSocket z rdzeniem (decyzje „Kanał: WebSocket + SSE/HTTP” i „Uwierzytelnienie urządzeń”): wyzwanie → podpis → strumień, wznowienie od lastEventId, ponawianie.
+// Sesja WebSocket z rdzeniem (decyzje „Kanał: WebSocket + SSE/HTTP” i „Uwierzytelnienie urządzeń”): wyzwanie, następnie podpis, następnie strumień, wznowienie od lastEventId, ponawianie.
 import type { Envelope } from '@danaco-too/contract';
 
 export type ConnectionState = 'unpaired' | 'connecting' | 'authenticating' | 'connected' | 'offline' | 'revoked';
@@ -38,7 +38,7 @@ export interface WsOptions {
   delay?(attempt: number): number;
   onGap?(): void;
   /**
-   * Wykonawca narzędzi urządzenia (ADR-15 pkt 1–2). Wywoływany wyłącznie dla kopert `device.action`
+   * To jest wykonawca narzędzi urządzenia (ADR-15 pkt 1–2). Jest wywoływany wyłącznie dla kopert `device.action`
    * na uwierzytelnionym (sparowanym) gnieździe — czyli w turze właściciela, którą rozpoznaje rdzeń.
    * Zwraca wynik, który sesja odsyła rdzeniowi kopertą `device.action.result`.
    */
@@ -97,7 +97,7 @@ export class WsSession {
     try {
       g.close();
     } catch {
-      /* już zamknięte */
+      /* Gniazdo jest już zamknięte. */
     }
   }
 
@@ -145,7 +145,7 @@ export class WsSession {
     this.authenticated = false;
     g.onmessage = null;
     g.onclose = null;
-    try { g.close(); } catch { /* już zamknięte */ }
+    try { g.close(); } catch { /* Gniazdo jest już zamknięte. */ }
     if (this.stopped) return;
     this.scheduleRetry();
   }
@@ -201,7 +201,7 @@ export class WsSession {
         this.o.onState('authenticating');
         const nonce = (k.payload as { nonce: string }).nonce;
         const { deviceId, signature } = await this.o.sign(nonce);
-        if (this.socket !== g) return; // gniazdo zerwane w trakcie podpisywania
+        if (this.socket !== g) return; // Gniazdo zostało zerwane w trakcie podpisywania.
         const reply: Envelope = {
           type: 'auth.response',
           id: crypto.randomUUID(),
@@ -223,7 +223,7 @@ export class WsSession {
       case 'system.heartbeat':
         return;
       case 'device.action':
-        // decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Wykonanie narzędzi” i „Jedyne zabezpieczenie, które zostaje”: narzędzie urządzenia wykonujemy wyłącznie na uwierzytelnionym (sparowanym) gnieździe —
+        // Decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Wykonanie narzędzi” i „Jedyne zabezpieczenie, które zostaje”: narzędzie urządzenia wykonujemy wyłącznie na uwierzytelnionym (sparowanym) gnieździe —
         // rdzeń wysyła device.action tylko w turze właściciela; wynik odsyłamy kopertą device.action.result.
         void this.executeDeviceAction(g, k);
         return;
@@ -256,7 +256,7 @@ export class WsSession {
         result = { ok: false, error: String(error).slice(0, 300) };
       }
     }
-    if (this.socket !== g) return; // gniazdo zerwane w trakcie wykonywania — wynik byłby już nieaktualny
+    if (this.socket !== g) return; // Gniazdo zerwane w trakcie wykonywania — wynik byłby już nieaktualny.
     const reply: Envelope = {
       type: 'device.action.result',
       id: crypto.randomUUID(),

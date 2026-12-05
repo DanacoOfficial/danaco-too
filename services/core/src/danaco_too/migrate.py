@@ -75,7 +75,7 @@ async def applied(connection: asyncpg.Connection) -> dict[str, str | None]:
 
 
 def version_number(version: str) -> int | None:
-    """Numer migracji z początku nazwy wersji (cyfry przed pierwszym separatorem) albo None."""
+    """Funkcja zwraca numer migracji z początku nazwy wersji (cyfry przed pierwszym separatorem) albo None."""
     match = re.match(r"\d+", version)
     return int(match.group()) if match else None
 

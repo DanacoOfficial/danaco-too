@@ -18,7 +18,7 @@ from typing import Any
 
 
 def timestamp() -> str:
-    """Bieżący czas RFC 3339 w UTC z milisekundami (pole timestamp koperty)."""
+    """Funkcja zwraca bieżący czas RFC 3339 w UTC z milisekundami (pole timestamp koperty)."""
     return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 

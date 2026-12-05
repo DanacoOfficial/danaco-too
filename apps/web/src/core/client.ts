@@ -38,7 +38,7 @@ export class CoreError extends Error {
     this.description = codeMessage(code).description;
     this.details = serverMessage && serverMessage !== this.message ? `${code}: ${serverMessage}` : t(TEXT.general.errorCode, { code });
   }
-  /** Brak połączenia z rdzeniem (sieć, DNS, przekroczony czas). */
+  /** Getter zwraca true, gdy brakuje połączenia z rdzeniem (sieć, DNS, przekroczony czas). */
   get offline(): boolean {
     return this.code === 'E_OFFLINE';
   }
@@ -74,7 +74,7 @@ export function errorReaction(error: unknown): ErrorReaction {
 }
 
 /**
- * Licznik kolejnych odmów podpisu (401 / 4401 przed gotowością). Odmowa, po której zegar urządzenia został skorygowany
+ * Klasa liczy kolejne odmowy podpisu (401 / 4401 przed gotowością). Odmowa, po której zegar urządzenia został skorygowany
  * z nagłówka Date, jest wyjaśniona przesunięciem i zeruje licznik; dopiero seria odmów przy poprawnym zegarze oznacza
  * problem z kluczem — wtedy (co `prog` odmów) zwraca true: pora zaproponować ponowne parowanie. Tożsamości nie kasuje.
  */
@@ -140,7 +140,7 @@ export class CoreClient {
     // Korekta zegara z nagłówka Date każdej odpowiedzi (także 401): kolejny podpis dostaje poprawiony znacznik czasu.
     const received = Date.now();
     if (received - sent < MAX_RTT_CORRECTION_MS) {
-      try { setFromHeaderDate(answer.headers?.get('date') ?? null, sent, received); } catch { /* atrapy bez nagłówków */ }
+      try { setFromHeaderDate(answer.headers?.get('date') ?? null, sent, received); } catch { /* Atrapy w testach nie mają nagłówków. */ }
     }
     return answer;
   }
@@ -168,7 +168,7 @@ export class CoreClient {
       if (payload.code) code = payload.code;
       if (payload.message) message = payload.message;
     } catch {
-      /* ciało nie jest JSON — zostaje komunikat ogólny */
+      /* Ciało nie jest JSON — zostaje komunikat ogólny. */
     }
     return new CoreError(code, message, answer.status);
   }
@@ -179,7 +179,7 @@ export class CoreClient {
     return (await reply.json()) as HealthStatus;
   }
 
-  /** Rejestracja kodem jednorazowym; żądanie podpisane rejestrowanym kluczem (dowód posiadania). */
+  /** Metoda rejestruje urządzenie kodem jednorazowym, a żądanie podpisuje rejestrowanym kluczem (dowód posiadania). */
   async register(code: string, name: string, publicKey: string, privateKey: CryptoKey): Promise<DeviceRegistered> {
     const path = '/api/devices/registration';
     const body = JSON.stringify({ pairingCode: code, deviceName: name, deviceType: 'browser', publicKey: publicKey });
@@ -204,13 +204,13 @@ export class CoreClient {
     return (await reply.json()) as T;
   }
 
-  // --- trasy ---
+  // Ta sekcja dotyczy tematu: trasy.
   state = () => this.task<SystemSnapshot>('GET', '/api/status');
   conversations = (limit = PAGE_SIZE) => this.task<ConversationList>('GET', `/api/conversations?limit=${limit}`);
   createConversation = (title?: string) => this.task<ConversationInfo>('POST', '/api/conversations', title ? { title: title } : {});
   historyItems = (id: string, after = 0, limit = HISTORY_PAGE_SIZE) =>
     this.task<MessageList>('GET', `/api/conversations/${encodeURIComponent(id)}/messages?after=${after}&limit=${limit}`);
-  /** Cała rozmowa: kolejne strony (po = seq ostatniej wiadomości), dopóki hasMore; w wyniku koniec rozmowy (do 2000 wiadomości). */
+  /** Metoda pobiera całą rozmowę: kolejne strony (po = seq ostatniej wiadomości), dopóki hasMore; w wyniku jest koniec rozmowy (do 2000 wiadomości). */
   fullHistory = (id: string, max?: number): Promise<HistoryPage<MessageInfo>> =>
     collectHistory<MessageInfo>((after) => this.historyItems(id, after), max);
   send = (id: string, text: string, clientId: string) =>
@@ -225,11 +225,11 @@ export class CoreClient {
   audit = (limit = PAGE_SIZE) => this.task<AuditList>('GET', `/api/audit?limit=${limit}`);
   undo = (auditId: number) => this.task<Record<string, unknown>>('POST', `/api/audit/${auditId}/undo`, {});
   devices = () => this.task<DeviceList>('GET', '/api/devices');
-  /** Odesłanie wyniku narzędzia urządzenia (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”) trasą HTTP — dla klientów na kanale SSE (rozszerzenie). Podpisane jak każde żądanie. */
+  /** Metoda odsyła wynik narzędzia urządzenia (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”) trasą HTTP, dla klientów na kanale SSE (rozszerzenie). Żądanie jest podpisane jak każde inne. */
   sendActionResult = (result: DeviceActionResult) =>
     this.task<Record<string, never>>('POST', '/api/devices/action-result', result);
 
-  // pamięć
+  // Pamięć.
   memorySearch = (q: string, limit = SEARCH_PAGE_SIZE) => this.task<MemoryList>('GET', `/api/memory/search?q=${encodeURIComponent(q)}&limit=${limit}`);
   memoryOverview = (limit = PAGE_SIZE) => this.task<MemoryList>('GET', `/api/memory/review?limit=${limit}`);
   memorySave = (entry: MemoryWrite) => this.task<MemoryItem>('POST', '/api/memory', entry);
@@ -237,12 +237,12 @@ export class CoreClient {
   memoryRemove = (id: string) => this.task<MemoryDeleted>('DELETE', `/api/memory/${encodeURIComponent(id)}`);
   memoryConfirm = (id: string) => this.task<MemoryItem>('POST', `/api/memory/${encodeURIComponent(id)}/confirm`, {});
 
-  // kontekst, kalendarz, koszt
+  // Poniższe metody pobierają kontekst, kalendarz i koszt.
   context = () => this.task<ContextSnapshot>('GET', '/api/context');
   calendar = (limit = CALENDAR_PAGE_SIZE) => this.task<CalendarEventList>('GET', `/api/calendar?limit=${limit}`);
   cost = (days = 1) => this.task<UsageSummary>('GET', `/api/cost?days=${days}`);
 
-  // wiadomości (poczta)
+  // Poniższe metody obsługują wiadomości (poczta).
   mail = (label?: string, unread = false, limit = PAGE_SIZE) =>
     this.task<MailList>('GET', `/api/mail?limit=${limit}${label ? `&label=${encodeURIComponent(label)}` : ''}${unread ? '&unread=1' : ''}`);
   refreshMail = () => this.task<JobInfo>('POST', '/api/mail/refresh', {});
@@ -252,13 +252,13 @@ export class CoreClient {
   approveTask = (id: number) => this.task<JobInfo>('POST', `/api/queue/${id}/approve`, {});
   rejectTask = (id: number) => this.task<JobInfo>('POST', `/api/queue/${id}/reject`, {});
 
-  // dostępy (sejf poświadczeń)
+  // Poniższe metody obsługują dostępy (sejf poświadczeń).
   accesses = () => this.task<CredentialList>('GET', '/api/credentials');
   addAccess = (task: CredentialCreate) => this.task<CredentialInfo>('POST', '/api/credentials', task);
   revokeAccess = (id: string) => this.task<CredentialInfo>('DELETE', `/api/credentials/${encodeURIComponent(id)}`);
   checkAccess = (id: string) => this.task<CredentialCheckResult>('POST', `/api/credentials/${encodeURIComponent(id)}/verify`, {});
 
-  /** Tożsamość do składania potwierdzeń działań krytycznych (null przed zalogowaniem). */
+  /** Metoda zwraca tożsamość do składania potwierdzeń działań krytycznych (null przed zalogowaniem). */
   identityForConfirmations(): Identity2 | null {
     return this.identity;
   }
@@ -320,7 +320,7 @@ export class CoreClient {
             try {
               onEvent(JSON.parse(z.data) as Envelope);
             } catch {
-              /* uszkodzona ramka — pomijamy, strumień trwa */
+              /* Uszkodzona ramka — pomijamy, strumień trwa. */
             }
           }
         }

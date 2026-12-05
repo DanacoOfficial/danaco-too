@@ -11,7 +11,7 @@
 """Broker uprawnień: jedyna droga od sejfu („Dostępy”) do procesu wykonującego zadanie.
 
 Zasady:
-- poświadczenie wydawane jest tylko na zadeklarowany cel dozwolony dla rodzaju (na przykład `server_sudo` → `exec.server`);
+- poświadczenie wydawane jest tylko na zadeklarowany cel dozwolony dla rodzaju (na przykład `server_sudo`, następnie `exec.server`);
 - sekret trafia do procesu przez stdin albo plik tymczasowy 0600 w katalogu 0700, nadpisywany zerami i kasowany po
   użyciu (także po błędzie i przekroczeniu czasu); nigdy przez argv ani zmienne środowiska;
 - każde wydanie to wpis audytu `credential.use` (rodzaj, nazwa, cel — bez wartości) i `last_used_at` w sejfie;
@@ -67,7 +67,7 @@ class ProcessResult:
     timed_out: bool = False
 
 
-# (argv, stdin, env, timeout_s) -> (kod, stdout, stderr, przekroczono_czas)
+# (argv, stdin, env, timeout_s) na (kod, stdout, stderr, przekroczono_czas).
 Launcher = Callable[[list[str], bytes | None, dict[str, str], float], Awaitable[tuple[int, bytes, bytes, bool]]]
 ScopeArgv = Callable[[dict[str, Any]], tuple[list[str], dict[str, str]]]
 
@@ -120,7 +120,7 @@ def _remove_safely(directory: str) -> None:
 
 
 def secret_values(payload: dict[str, Any]) -> list[str]:
-    """Teksty do wymazania z wyjścia: pola tekstowe payloadu (poza opisem hosta/użytkownika) i wiersze klucza."""
+    """Funkcja zwraca teksty do wymazania z wyjścia: pola tekstowe payloadu (poza opisem hosta/użytkownika) i wiersze klucza."""
     result: list[str] = []
     for key in ("password", "privateKey"):
         value = payload.get(key)
@@ -154,7 +154,7 @@ class PrivilegeBroker:
         return await self.vault.active_scope(kind, name)
 
     async def issue(self, kind: str, name: str, *, target: str, actor: str) -> Credential:
-        """Poświadczenie dla procesu wykonującego zadanie (na przykład adapter poczty, sprawdzenie dostępu)."""
+        """Funkcja zwraca poświadczenie dla procesu wykonującego zadanie (na przykład adapter poczty, sprawdzenie dostępu)."""
         params = {"kind": kind, "name": name, "purpose": target}
         if target not in ALLOWED_TARGETS.get(kind, frozenset()):
             await self.audit.record(actor, "credential.use", "change", "denied:purpose", plane="system", params=params)
@@ -176,9 +176,9 @@ class PrivilegeBroker:
     ) -> ProcessResult:  # fmt: skip
         """Uruchamia proces z poświadczeniem.
 
-        `argv` to lista albo funkcja (zakres dostępu) → (argv, env) — wtedy argumenty zależą od jawnego zakresu dostępu.
-        Znaczniki w argv i wartościach env: `{key_file}` (klucz SSH, 0600), `{password_file}` (hasło, 0600) i `{askpass}`
-        (skrypt SSH_ASKPASS 0700 czytający hasło z pliku obok). `stdin_field` = pole payloadu podane na stdin (+ nowy wiersz).
+        `argv` to lista albo funkcja (zakres dostępu), która zwraca (argv, env) — wtedy argumenty zależą od jawnego zakresu dostępu.
+        Znaczniki w argv i wartościach env to: `{key_file}` (klucz SSH, 0600), `{password_file}` (hasło, 0600) i `{askpass}`
+        (skrypt SSH_ASKPASS 0700 czytający hasło z pliku obok). `stdin_field` oznacza pole payloadu podane na stdin (+ nowy wiersz).
         """
         timeout_s = self.default_timeout_s if timeout_s is None else timeout_s
         credential = await self.issue(kind, name, target=target, actor=actor)

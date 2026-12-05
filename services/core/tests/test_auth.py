@@ -19,7 +19,7 @@ try:
     from danaco_too.errors import ApiError
 
     MISSING = None
-except ImportError as error:  # brak pakietu cryptography
+except ImportError as error:  # Pakiet cryptography jest niedostępny.
     MISSING = error
 
 
@@ -74,14 +74,14 @@ class TestSignatures(unittest.TestCase):
         auth.decode_public_key(self.key.public_b64)
 
     def test_public_key_must_be_canonical(self) -> None:
-        # niekanoniczny zapis (niezerowe bity końcowe) dekoduje się do tych samych 32 bajtów, ale musi być odrzucony,
-        # żeby jedno urządzenie nie dało się zapisać pod wieloma tożsamościami
+        # Niekanoniczny zapis (niezerowe bity końcowe) dekoduje się do tych samych 32 bajtów, ale musi być odrzucony,
+        # żeby jedno urządzenie nie dało się zapisać pod wieloma tożsamościami.
         raw = bytes(range(32))
         canon = base64.b64encode(raw).decode()
         noncanonical = canon[:-2] + chr(ord(canon[-2]) + 1) + canon[-1]
-        self.assertEqual(base64.b64decode(noncanonical, validate=True), raw)  # te same bajty
+        self.assertEqual(base64.b64decode(noncanonical, validate=True), raw)  # Bajty są te same.
         self.assertNotEqual(noncanonical, canon)
-        auth.decode_public_key(canon)  # kanoniczny przechodzi
+        auth.decode_public_key(canon)  # Kanoniczny przechodzi.
         with self.assertRaises(ApiError) as context:
             auth.decode_public_key(noncanonical)
         self.assertEqual(context.exception.code, "E_BAD_REQUEST")

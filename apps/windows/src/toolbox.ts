@@ -15,7 +15,7 @@ import './styles.css';
 import { TEXT } from '../../web/src/text/pl.ts';
 import { loadTheme } from '../../web/src/ui/theme.ts';
 
-// motyw okna głównego (wspólny localStorage — okna pomocnicze na tym samym schemacie https)
+// Funkcja stosuje motyw okna głównego (wspólny localStorage — okna pomocnicze na tym samym schemacie https).
 const applyTheme = (): void => document.documentElement.setAttribute('data-theme', loadTheme());
 applyTheme();
 window.addEventListener('storage', applyTheme);

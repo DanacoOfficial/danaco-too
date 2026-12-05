@@ -57,7 +57,7 @@ def mask_secrets(text: str) -> str:
 
 
 def redact(value: Any, depth: int = 0) -> Any:
-    """Kopia parametrów bez treści i sekretów; długie teksty skrócone, struktury ograniczone."""
+    """Funkcja zwraca kopię parametrów bez treści i sekretów; długie teksty są skrócone, struktury ograniczone."""
     if depth > 4:
         return "[...]"
     if isinstance(value, dict):
@@ -90,7 +90,7 @@ def hash_params(params: Any) -> bytes:
 
 
 def truncate_text(text: str, limit: int) -> str:
-    """Streszczenie ≤ limit znaków po zamaskowaniu sekretów."""
+    """Funkcja zwraca streszczenie o długości do limitu znaków po zamaskowaniu sekretów."""
     text = mask_secrets(text)
     return text if len(text) <= limit else text[: limit - 1] + "…"
 

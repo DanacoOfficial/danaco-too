@@ -56,7 +56,7 @@ async def _reject(send: Send, limit_b: int) -> None:
     headers = [
         (b"content-type", b"application/json"),
         (b"content-length", str(len(content)).encode("ascii")),
-        (b"connection", b"close"),  # reszta ciała nie zostanie przeczytana
+        (b"connection", b"close"),  # Reszta ciała nie zostanie przeczytana.
     ]
     await send({"type": "http.response.start", "status": error.status, "headers": headers})
     await send({"type": "http.response.body", "body": content})

@@ -50,14 +50,14 @@ pub struct AppState {
     voice_pending: AtomicBool,
     consent: Box<dyn Consent>,
     shortcut_suspended: AtomicBool,
-    /// Poprawka zegara wobec rdzenia (s) dla podpisów żądań wykonywanych w Rust (pomocnik).
+    /// Pole przechowuje poprawkę zegara wobec rdzenia (s) dla podpisów żądań wykonywanych w Rust (pomocnik).
     clock_offset: AtomicI64,
     autostart_entry: Mutex<Option<CheckMenuItem<Wry>>>,
     toolbox_entry: Mutex<Option<CheckMenuItem<Wry>>>,
     /// Bieżący tryb przybornika krawędzi i numer animacji (nowsza przerywa starszą).
     toolbox_mode: Mutex<Mode>,
     toolbox_animation: AtomicU64,
-    /// Przybornik zarejestrowany jako AppBar (rezerwacja miejsca przy krawędzi).
+    /// Pole wskazuje, że przybornik jest zarejestrowany jako AppBar (rezerwacja miejsca przy krawędzi).
     #[cfg_attr(not(windows), allow(dead_code))]
     appbar: AtomicBool,
 }
@@ -158,7 +158,7 @@ fn capture_selection(app: &AppHandle) -> String {
     std::thread::sleep(std::time::Duration::from_millis(180));
     let text = app.clipboard().read_text().unwrap_or_default();
     if let Some(p) = before {
-        let _ = app.clipboard().write_text(p); // przywróć tekst użytkownika
+        let _ = app.clipboard().write_text(p); // Kod przywraca tekst użytkownika.
     }
     text.chars().take(8000).collect()
 }
@@ -174,7 +174,7 @@ fn allow_microphone(app: &AppHandle, window: &tauri::WebviewWindow) {
             COREWEBVIEW2_PERMISSION_STATE_ALLOW,
         };
         use webview2_com::PermissionRequestedEventHandler;
-        // SAFETY: wywołania COM na kontrolerze WebView2 tego okna, w wątku interfejsu (with_webview).
+        // SAFETY: wywołania COM dotyczą kontrolera WebView2 tego okna i są wykonywane w wątku interfejsu (with_webview).
         unsafe {
             let Ok(core) = w.controller().CoreWebView2() else { return };
             let mut marker = Default::default();
@@ -384,7 +384,7 @@ fn hwnd(o: &tauri::WebviewWindow) -> isize {
 }
 
 /// Układa przybornik w trybie `mode` przy krawędzi wybranego monitora; z animacją, gdy okno jest już widoczne.
-/// Wołać poza wątkiem interfejsu (tworzenie okna i klatki animacji).
+/// Funkcję należy wołać poza wątkiem interfejsu (tworzenie okna i klatki animacji).
 fn arrange_toolbox(app: &AppHandle, mode: Mode) {
     let state = app.state::<Arc<AppState>>();
     let u = state.settings.lock().unwrap().toolbox.clone();
@@ -393,9 +393,9 @@ fn arrange_toolbox(app: &AppHandle, mode: Mode) {
     let scale = m.scale_factor();
     let working = m.work_area();
     let area = Rect { x: working.position.x, y: working.position.y, w: working.size.width as i32, h: working.size.height as i32 };
-    // Rezerwacja miejsca: pasek zawsze wysunięty, zarejestrowany jako AppBar na całej długości krawędzi.
+    // Przy rezerwacji miejsca pasek jest zawsze wysunięty i zarejestrowany jako AppBar na całej długości krawędzi.
     let mode = if u.reserve && mode == Mode::Hidden { Mode::Extended } else { mode };
-    #[allow(unused_mut)] // zmieniane tylko przy AppBar (Windows)
+    #[allow(unused_mut)] // Zmienna jest zmieniana tylko przy AppBar (Windows).
     let mut target = toolbox::rect(u.edge, area, mode, scale);
     #[cfg(windows)]
     {
@@ -406,7 +406,7 @@ fn arrange_toolbox(app: &AppHandle, mode: Mode) {
             match toolbox::appbar::register(h, u.edge, whole, thickness) {
                 Ok(p) => {
                     state.appbar.store(true, Ordering::SeqCst);
-                    // pasek na rezerwacji: grubość z AppBar, długość wyśrodkowana jak zwykle
+                    // Pasek na rezerwacji ma grubość z AppBar, a długość wyśrodkowaną jak zwykle.
                     target = if u.edge.vertical() { Rect { x: p.x, w: p.w, ..target } } else { Rect { y: p.y, h: p.h, ..target } };
                     log(app, &format!("przybornik: AppBar {:?} {}x{}", u.edge, p.w, p.h));
                 }
@@ -425,7 +425,7 @@ fn arrange_toolbox(app: &AppHandle, mode: Mode) {
         Some(start) if start != target => {
             for k in toolbox::frames(start, target, 8) {
                 if state.toolbox_animation.load(Ordering::SeqCst) != number {
-                    return; // nowsze polecenie przejęło przybornik
+                    return; // Nowsze polecenie przejęło przybornik.
                 }
                 set_rect(&window, k);
                 std::thread::sleep(std::time::Duration::from_millis(14));
@@ -510,9 +510,9 @@ fn set_autostart(app: &AppHandle, enabled: bool) -> Result<bool, String> {
     Ok(now)
 }
 
-// ---------- polecenia dla frontu ----------
+// Ta sekcja dotyczy tematu: polecenia dla frontu.
 
-/// Adres rdzenia i opis warstwy natywnej (bez sekretów).
+/// Funkcja zwraca adres rdzenia i opis warstwy natywnej (bez sekretów).
 #[tauri::command]
 fn configuration(state: Common<'_>) -> Configuration {
     Configuration {
@@ -542,7 +542,7 @@ fn device_status(state: Common<'_>) -> DeviceState {
 // a CSP (`connect-src`) i uprawnienie `core-http` dopuszczają tylko ten host — polecenie zmiany adresu byłoby martwe
 // (webview i tak nie połączyłby się z innym hostem) i tylko mnożyłoby ścieżki kodu wokół podpisanych żądań (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedna instalacja na system”).
 
-/// Tożsamość urządzenia z Menedżera poświadczeń (klucz publiczny, deviceId, nazwa, poziom) — bez klucza prywatnego.
+/// Funkcja zwraca tożsamość urządzenia z Menedżera poświadczeń (klucz publiczny, deviceId, nazwa, poziom) — bez klucza prywatnego.
 #[tauri::command]
 fn identity_load(state: Common<'_>) -> Result<Option<PublicIdentity>, String> {
     state.store.identity()
@@ -644,7 +644,7 @@ async fn identity_invalidate(app: AppHandle, state: Common<'_>) -> Result<(), St
     .map_err(|e| e.to_string())?
 }
 
-/// Podpis Ed25519 kluczem urządzenia. Dozwolone wyłącznie teksty protokołu rdzenia (decyzja „Uwierzytelnienie urządzeń”): żądanie HTTP
+/// Funkcja podpisuje tekst kluczem urządzenia (Ed25519). Dozwolone są wyłącznie teksty protokołu rdzenia (decyzja „Uwierzytelnienie urządzeń”): żądanie HTTP
 /// i wyzwanie WebSocket. Potwierdzenia działań krytycznych podpisuje wyłącznie `sign_confirmation` (po zgodzie Hello).
 #[tauri::command]
 fn sign_text(state: Common<'_>, text: String) -> Result<String, String> {
@@ -696,7 +696,7 @@ struct HttpResult {
     body: String,
 }
 
-/// Żądanie do rdzenia podpisane w Rust — dla pomocnika przy kursorze.
+/// Funkcja wysyła żądanie do rdzenia podpisane w Rust, dla pomocnika przy kursorze.
 #[tauri::command]
 async fn core_request(state: Common<'_>, method: String, target: String, body: Option<String>) -> Result<HttpResult, String> {
     let state = Arc::clone(&state);
@@ -711,7 +711,7 @@ async fn core_request(state: Common<'_>, method: String, target: String, body: O
     .map_err(|e| e.to_string())?
 }
 
-/// Rozpoznanie mowy przez rdzeń (voice.stt, `POST /api/voice/recognize`): nagranie Opus w Base64 z pomocnika, podpis
+/// Funkcja rozpoznaje mowę przez rdzeń (voice.stt, `POST /api/voice/recognize`): nagranie Opus w Base64 z pomocnika, podpis
 /// urządzenia nad bajtami nagrania (decyzja „Uwierzytelnienie urządzeń”). Kodek wynika z formatu nagrania (WebM/Opus z WebView2), 48 kHz.
 #[tauri::command]
 async fn core_voice_recognize(state: Common<'_>, mime: String, audio: String) -> Result<HttpResult, String> {
@@ -743,7 +743,7 @@ fn core_sign_challenge(state: Common<'_>, nonce: String) -> Result<(String, Stri
     Ok((id, signature))
 }
 
-/// Poprawka zegara wobec rdzenia ustalona przez interfejs z nagłówka Date (ograniczona do ±1 doby).
+/// Funkcja ustawia poprawkę zegara wobec rdzenia, ustaloną przez interfejs z nagłówka Date (ograniczoną do ±1 doby).
 #[tauri::command]
 fn set_clock_offset(state: Common<'_>, seconds: i64) {
     state.clock_offset.store(seconds.clamp(-86_400, 86_400), Ordering::Relaxed);
@@ -773,7 +773,7 @@ fn open_helper(app: AppHandle) {
     std::thread::spawn(move || show_helper(&app));
 }
 
-/// Pomocnik od razu w trybie rozmowy głosowej (przycisk „Mów” przybornika).
+/// Funkcja otwiera pomocnika od razu w trybie rozmowy głosowej (przycisk „Mów” przybornika).
 #[tauri::command]
 fn open_helper_voice(app: AppHandle) {
     std::thread::spawn(move || show_helper_from(&app, true));
@@ -784,7 +784,7 @@ fn get_toolbox_state(app: AppHandle) -> ToolboxState {
     toolbox_snapshot(&app)
 }
 
-/// Tryb przybornika z interfejsu: najechanie kursorem (wysunięty), opuszczenie (schowany), ustawienia.
+/// Funkcja ustawia tryb przybornika z interfejsu: najechanie kursorem (wysunięty), opuszczenie (schowany), ustawienia.
 #[tauri::command]
 fn set_toolbox_mode(app: AppHandle, mode: String) -> Result<(), String> {
     let mode = Mode::from_string(&mode).ok_or("Nieznany tryb przybornika")?;
@@ -846,7 +846,7 @@ fn autostart_set(app: AppHandle, enabled: bool) -> Result<bool, String> {
     set_autostart(&app, enabled)
 }
 
-/// Powiadomienie systemowe Windows (centrum akcji). Tytuł i treść ucinane — bez pełnych wiadomości.
+/// Funkcja pokazuje powiadomienie systemowe Windows (centrum akcji). Tytuł i treść są ucinane, bez pełnych wiadomości.
 #[tauri::command]
 fn notify(app: AppHandle, title: String, content: String) -> Result<(), String> {
     let title: String = title.chars().take(80).collect();
@@ -856,7 +856,7 @@ fn notify(app: AppHandle, title: String, content: String) -> Result<(), String> 
     Ok(())
 }
 
-/// Wykonawca narzędzia urządzenia target=windows (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Model ma narzędzia i sam je wywołuje” i „Wykonanie narzędzi”). Wołany przez ws.ts dla koperty `device.action`
+/// Funkcja jest wykonawcą narzędzia urządzenia target=windows (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Model ma narzędzia i sam je wywołuje” i „Wykonanie narzędzi”). Funkcja jest wołana przez ws.ts dla koperty `device.action`
 /// na uwierzytelnionym (sparowanym) gnieździe — czyli w turze właściciela. Dodatkowa zapora (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”): bez
 /// sparowania (brak deviceId) nie wykonujemy niczego. Zwraca `result` z rejestru; błąd trafia do `error` wyniku.
 #[tauri::command]
@@ -940,7 +940,7 @@ pub fn run() {
             let handle = app.handle().clone();
             log(&handle, &format!("start {} (ochrona klucza: {})", env!("CARGO_PKG_VERSION"), state.store.protection()));
 
-            // Windows Hello: dialog przypięty do okna głównego; dostępność sprawdzana w tle (wynik w dzienniku).
+            // Windows Hello: dialog jest przypięty do okna głównego, a dostępność sprawdzamy w tle (wynik w dzienniku).
             #[cfg(windows)]
             if let Some(o) = app.get_webview_window("main") {
                 state.consent.set_window(hwnd(&o));

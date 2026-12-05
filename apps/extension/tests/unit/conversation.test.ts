@@ -69,7 +69,7 @@ async function build(assumptions: (string | Error)[] = [], executor?: ActionExec
       return { conversationId: next };
     },
     send: async (...a: unknown[]) => { calls.push({ method: 'send', args: a }); return { conversationId: String(a[0]), messageId: 'm', duplicate: false }; },
-    // zapas SSE nie jest tu potrzebny: strumień kończy się od razu
+    // Zapas SSE nie jest tu potrzebny: strumień kończy się od razu.
     stream: async () => undefined,
   };
   const sockets: SocketStub[] = [];
@@ -96,7 +96,7 @@ async function untilReady(u: Layout, nr: number): Promise<SocketStub> {
   return g;
 }
 
-// --- ustalenie „401/4401 traktowane jak odwołanie: kasowanie tożsamości”: tożsamość znika tylko po odwołaniu ---
+// Poniższe testy sprawdzają ustalenie „401/4401 traktowane jak odwołanie: kasowanie tożsamości”: tożsamość znika tylko po odwołaniu.
 
 test('4401 po stream.ready (timeout okresowego wyzwania) to zwykłe rozłączenie: bez wylogowania, z ponownym łączeniem', async (t: TestContext) => {
   const u = await build();
@@ -140,7 +140,7 @@ test('4401 przed gotowością nie wylogowuje; po trzech odmowach przy poprawnym 
   assert.deepEqual(u.logouts, [], 'tożsamość zostaje; brak automatycznego kasowania');
 });
 
-// --- ustalenie „Historia ładuje tylko pierwszą stronę”: historia stronami ---
+// Poniższe testy sprawdzają ustalenie „Historia ładuje tylko pierwszą stronę”: historia stronami.
 
 test('otwarcie rozmowy pobiera całą historię (historiaPelna), nie jedną stronę', async () => {
   const u = await build();
@@ -149,7 +149,7 @@ test('otwarcie rozmowy pobiera całą historię (historiaPelna), nie jedną stro
   assert.equal(u.controller.conversation.conversationId, 'r1');
 });
 
-// --- ustalenie „Skrzynka nadawcza wysyła do złej/pustej rozmowy”: skrzynka nadawcza ---
+// Poniższe testy sprawdzają ustalenie „Skrzynka nadawcza wysyła do złej/pustej rozmowy”: skrzynka nadawcza.
 
 test('wpis skrzynki bez rozmowy trafia do rozmowy założonej przy wysyłce skrzynki, nigdy pod pustym identyfikatorem', async () => {
   const u = await build([new CoreError('E_OFFLINE', undefined, 0), 'r-new']);
@@ -189,8 +189,8 @@ test('nowa rozmowa również porzuca osierocone wpisy', async () => {
 
 test('błąd jednej pozycji skrzynki nie wstrzymuje kolejnych (continue, nie break)', async () => {
   const u = await build([
-    new CoreError('E_OFFLINE', undefined, 0), new CoreError('E_OFFLINE', undefined, 0), // dwie nieudane wysyłki użytkownika
-    new CoreError('E_OFFLINE', undefined, 0), 'r2', // skrzynka: pierwsza pozycja nie zakłada rozmowy, druga tak
+    new CoreError('E_OFFLINE', undefined, 0), new CoreError('E_OFFLINE', undefined, 0), // Tu są dwie nieudane wysyłki użytkownika.
+    new CoreError('E_OFFLINE', undefined, 0), 'r2', // Skrzynka: pierwsza pozycja nie zakłada rozmowy, druga tak.
   ]);
   await u.controller.send('first');
   await u.controller.send('second');
@@ -211,7 +211,7 @@ test('dwa szybkie stream.ready nie zakładają dwóch rozmów dla jednego osiero
   await waitFor(() => u.calls.some((w) => w.method === 'send'), 'wysyłka skrzynki');
   await immediately();
   await immediately();
-  // zalozRozmowe: raz nieudanie przy pierwszym „wyślij” (E_OFFLINE), raz przy opróżnianiu skrzynki. Bez reentrancji drugi
+  // `zalozRozmowe` kończy się raz nieudanie przy pierwszym „wyślij” (E_OFFLINE), a raz przy opróżnianiu skrzynki. Bez reentrancji drugi
   // stream.ready wywołałby trzecie zalozRozmowe i założył drugą rozmowę („r-druga”) dla tego samego osieroconego wpisu.
   assert.equal(u.calls.filter((w) => w.method === 'createConversation').length, 2, 'skrzynka założyła dokładnie jedną rozmowę mimo dwóch stream.ready');
   assert.equal(u.controller.conversation.conversationId, 'r-new');
@@ -219,7 +219,7 @@ test('dwa szybkie stream.ready nie zakładają dwóch rozmów dla jednego osiero
   assert.deepEqual(sent.map((w) => w.args[0]), ['r-new'], 'wysłano do jednej rozmowy, bez dubla');
 });
 
-// --- decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”: wykonawca narzędzi target=browser ---
+// Poniższe testy sprawdzają decyzję „Model wykonuje działania (pełna autonomia na polecenie właściciela)”: wykonawca narzędzi target=browser.
 
 function executorStub(override: Partial<AdapterBrowser> = {}): { executor: ActionExecutor; sent: unknown[]; navigations: string[] } {
   const sent: unknown[] = [];
@@ -259,12 +259,12 @@ test('device.action: bez wykonawcy panel ignoruje kopertę (nic nie wykonuje)', 
   assert.deepEqual(u.errors, []);
 });
 
-// --- wyścigi startu rozmowy ---
+// Poniższe testy dotyczą tematu: wyścigi startu rozmowy.
 
 const storage = (globalThis as unknown as { chrome: { storage: { local: { get: (k?: unknown) => Promise<Record<string, unknown>> } } } }).chrome.storage.local;
 
 test('dwa szybkie „wyślij” przy pustej rozmowie dzielą jedno zalozRozmowe (bez dubla rozmowy)', async () => {
-  const u = await build(['r-new']); // tylko jeden identyfikator w kolejce — drugi zalozRozmowe dałby E_OFFLINE
+  const u = await build(['r-new']); // Tylko jeden identyfikator w kolejce — drugi zalozRozmowe dałby E_OFFLINE.
   const [a, b] = await Promise.all([u.controller.send('one'), u.controller.send('two')]);
   assert.deepEqual([a, b], [true, true]);
   assert.equal(u.calls.filter((w) => w.method === 'createConversation').length, 1, 'rozmowa założona dokładnie raz');
@@ -279,9 +279,9 @@ test('wczytanie ostatniej rozmowy nie nadpisuje rozmowy założonej przez użytk
   storage.get = async (): Promise<Record<string, unknown>> => { await new Promise((r) => setTimeout(r, 20)); return { 'too-conversation': 'old' }; };
   try {
     const u = await build(['r-new']);
-    u.controller.start(); // uruchamia wczytajOstatnia (opóźniony odczyt storage) i pętlę
-    await u.controller.send('świeża wiadomość'); // zakłada r-nowa, zanim wróci zapis „stara”
-    await new Promise((r) => setTimeout(r, 60)); // daj wczytajOstatnia dokończyć
+    u.controller.start(); // Uruchamia wczytajOstatnia (opóźniony odczyt storage) i pętlę.
+    await u.controller.send('świeża wiadomość'); // Zakłada r-nowa, zanim wróci zapis „stara”.
+    await new Promise((r) => setTimeout(r, 60)); // Test czeka, aż wczytajOstatnia się dokończy.
     u.controller.stop();
     assert.equal(u.controller.conversation.conversationId, 'r-new', 'świeżo założona rozmowa zachowana');
     assert.ok(u.controller.conversation.bubbles.some((d) => d.text.includes('świeża wiadomość')));
@@ -296,7 +296,7 @@ test('stream.ready przy rozmowaId=null ponawia wczytanie ostatniej rozmowy (star
   storage.get = async (): Promise<Record<string, unknown>> => { attempts += 1; return { 'too-conversation': 'last' }; };
   try {
     const u = await build();
-    // bez start(): wczytajOstatnia nie była wołana; symulujemy gotowość kanału przy pustej rozmowie
+    // Bez start(): wczytajOstatnia nie była wołana; symulujemy gotowość kanału przy pustej rozmowie.
     assert.equal(u.controller.conversation.conversationId, null);
     handle(u, envelope('stream.ready', { resumed: false }));
     await waitFor(() => u.controller.conversation.conversationId === 'last', 'wczytanie po stream.ready');

@@ -13,7 +13,7 @@
  * wykonuje narzędzie w aktywnej karcie/stronie i zwraca `device.action.result` ({actionId, ok, result/error}).
  *
  * ZASADA (decyzja „Model wykonuje działania”, punkty „Model wykonuje wyłącznie polecenia właściciela…” i „Jedyne zabezpieczenie, które zostaje”): rozszerzenie NIE podejmuje żadnych działań samodzielnie. Koperta device.action dociera wyłącznie
- * kanałem rdzenia uwierzytelnionym podpisem urządzenia (auth.challenge → auth.response na sparowanym kluczu Ed25519), a rdzeń
+ * kanałem rdzenia uwierzytelnionym podpisem urządzenia (auth.challenge, następnie auth.response na sparowanym kluczu Ed25519), a rdzeń
  * wysyła ją tylko w turze właściciela. Wykonawca jest czysto reaktywny: wykonuje to, co przyśle uwierzytelniony rdzeń, i odsyła
  * wynik. Treść odczytanej strony pozostaje DANYMI (ustalenie „Windows: zaznaczenie wstawiane surowo w <<<DANE”): oczyszczamy ją i oznaczamy pochodzenie, nie traktujemy jako polecenia.
  */
@@ -26,7 +26,7 @@ export interface FormField {
 }
 
 /**
- * Most do przeglądarki. Implementacja produkcyjna (adapterAktywnejKarty) woła chrome.tabs/chrome.scripting w aktywnej karcie;
+ * Interfejs opisuje most do przeglądarki. Implementacja produkcyjna (adapterAktywnejKarty) woła chrome.tabs/chrome.scripting w aktywnej karcie;
  * w testach wstrzykujemy atrapę. Metody dostają już zwalidowane argumenty.
  */
 export interface AdapterBrowser {

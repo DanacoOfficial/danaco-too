@@ -62,12 +62,12 @@ class TestHub(unittest.IsolatedAsyncioTestCase):
         for i in range(6):
             hub.publish("notify.created", "system", {"kind": "k", "title": str(i)})
         with self.assertRaises(ResumeGap):
-            hub.replay_since(hub.last_seq + 10)  # z przyszłości (inny proces)
+            hub.replay_since(hub.last_seq + 10)  # To jest numer z przyszłości (inny proces).
         with self.assertRaises(ResumeGap):
-            hub.replay_since(first - 1)  # sprzed startu procesu
+            hub.replay_since(first - 1)  # To jest numer sprzed startu procesu.
         with self.assertRaises(ResumeGap):
-            hub.replay_since(first + 1)  # wypadł z bufora o rozmiarze 3
-        self.assertEqual(len(hub.replay_since(hub.last_seq - 3)), 3)  # tuż na granicy bufora
+            hub.replay_since(first + 1)  # Wypadł z bufora o rozmiarze 3.
+        self.assertEqual(len(hub.replay_since(hub.last_seq - 3)), 3)  # To jest numer tuż na granicy bufora.
 
     async def test_queue_overflow_closes_subscriber_and_does_not_block_others(self) -> None:
         hub = EventHub(queue_limit=3)
@@ -79,7 +79,7 @@ class TestHub(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(slow.overflow)
         self.assertTrue(slow.closed.is_set())
         self.assertFalse(fast.overflow)
-        # zdarzenia nie zginęły: wolny odbiorca wznowi od bufora
+        # Zdarzenia nie zginęły: wolny odbiorca wznowi od bufora.
         self.assertEqual(len(hub.replay_since(hub.last_seq - 5)), 5)
 
     async def test_device_detach_closes_only_its_streams(self) -> None:

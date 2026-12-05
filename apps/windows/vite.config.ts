@@ -41,7 +41,7 @@ function webModuleSubstitution(): Plugin {
 export default defineConfig({
   root: '.',
   base: '/',
-  // Zasoby statyczne klienta webowego (fonty, ikony, logo, theme-init.js) — wspólne z apps/web.
+  // Zasoby statyczne klienta webowego (fonty, ikony, logo, theme-init.js) są wspólne z apps/web.
   publicDir: path.resolve(here, '../web/public'),
   plugins: [webModuleSubstitution()],
   resolve: { alias: { '@danaco-too/contract': contract } },

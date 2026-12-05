@@ -20,7 +20,7 @@ export function loadChoice(): ThemeChoice {
   try {
     saved = localStorage.getItem(KEY);
   } catch {
-    /* magazyn niedostępny */
+    /* Magazyn jest niedostępny. */
   }
   return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'dark';
 }
@@ -40,7 +40,7 @@ export function setChoice(choice: ThemeChoice): Theme {
   try {
     localStorage.setItem(KEY, choice);
   } catch {
-    /* magazyn niedostępny */
+    /* Magazyn jest niedostępny. */
   }
   return theme;
 }
@@ -62,14 +62,14 @@ export function loadTextSize(): number {
   try {
     const w = Number(localStorage.getItem(TEXT_KEY));
     if (w >= 100 && w <= 200) return w;
-  } catch { /* magazyn niedostępny */ }
+  } catch { /* Magazyn jest niedostępny. */ }
   return 100;
 }
 
 export function setTextSize(percent: number): void {
   const p = Math.min(200, Math.max(100, Math.round(percent)));
   document.documentElement.style.setProperty('--app-scale', String(p / 100));
-  try { localStorage.setItem(TEXT_KEY, String(p)); } catch { /* magazyn niedostępny */ }
+  try { localStorage.setItem(TEXT_KEY, String(p)); } catch { /* Magazyn jest niedostępny. */ }
 }
 
 export function loadReduceMotion(): boolean {
@@ -78,7 +78,7 @@ export function loadReduceMotion(): boolean {
 
 export function setReduceMotion(enabled: boolean): void {
   document.documentElement.toggleAttribute('data-motion-reduced', enabled);
-  try { localStorage.setItem(MOTION_KEY, enabled ? '1' : '0'); } catch { /* magazyn niedostępny */ }
+  try { localStorage.setItem(MOTION_KEY, enabled ? '1' : '0'); } catch { /* Magazyn jest niedostępny. */ }
 }
 
 /** Przywraca zapisane ustawienia wyglądu przy starcie. */

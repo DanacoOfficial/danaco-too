@@ -21,7 +21,7 @@ export const MAX_OFFSET_S = 86_400;
 /** Różnice do tylu sekund pomijamy — mieszczą się w oknie rdzenia, a korekta wprowadzałaby tylko szum. */
 export const CORRECTION_THRESHOLD_S = 5;
 
-/** Bieżący czas rdzenia (s od epoki Unix): zegar urządzenia plus ustalone przesunięcie. */
+/** Funkcja zwraca bieżący czas rdzenia (s od epoki Unix): zegar urządzenia plus ustalone przesunięcie. */
 export function coreTime(): number {
   return Math.floor(Date.now() / 1000) + offsetS;
 }

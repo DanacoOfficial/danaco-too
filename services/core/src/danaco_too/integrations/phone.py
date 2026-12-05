@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Zdarzenia telefonu z Androida (SMS, nieodebrane połączenia) → klasyfikacja → powiadomienie (decyzja „SMS: telefon jako jedyna bramka”).
+"""Zdarzenia telefonu z Androida (SMS, nieodebrane połączenia), następnie klasyfikacja, następnie powiadomienie (decyzja „SMS: telefon jako jedyna bramka”).
 
 Treść SMS jest danymi: zapisujemy co najwyżej krótki fragment, a dla kodów jednorazowych nic. Powiadomienie nie zawiera treści.
 """
@@ -49,11 +49,11 @@ class PhoneEventService:
         """Przyjmuje paczkę zdarzeń; powtórzone `externalId` są pomijane (idempotencja ponowień telefonu)."""
         accepted: list[dict[str, Any]] = []
         skipped = 0
-        seen: set[str] = set()  # externalId już przetworzone w tej paczce: dedupe PRZED klasyfikacją
+        seen: set[str] = set()  # Wartości `externalId` zostały już przetworzone w tej paczce: deduplikacja następuje PRZED klasyfikacją.
         for z in events:
             external_id = str(z["externalId"])[:120]
             if external_id in seen:
-                skipped += 1  # powtórka w tej samej paczce — nie klasyfikujemy jej drugi raz
+                skipped += 1  # Powtórka w tej samej paczce — nie klasyfikujemy jej drugi raz.
                 continue
             seen.add(external_id)
             kind, peer = str(z["kind"]), str(z["peer"])[:120]
@@ -68,10 +68,10 @@ class PhoneEventService:
                 occurred = datetime.fromisoformat(str(time)) if time else datetime.now(UTC)
             except ValueError:
                 occurred = datetime.now(UTC)
-            if occurred.tzinfo is None:  # czas bez strefy: traktujemy jako UTC, by kolumna timestamptz nie przyjęła czasu lokalnego serwera
+            if occurred.tzinfo is None:  # Czas bez strefy: traktujemy jako UTC, by kolumna timestamptz nie przyjęła czasu lokalnego serwera.
                 occurred = occurred.replace(tzinfo=UTC)
-            # zdarzenie i powiadomienie w jednej transakcji: awaria między zapisami nie gubi powiadomienia
-            # (ponowienie telefonu uznałoby zdarzenie za duplikat i nikt nie zostałby powiadomiony)
+            # Zdarzenie i powiadomienie w jednej transakcji: awaria między zapisami nie gubi powiadomienia
+            # (ponowienie telefonu uznałoby zdarzenie za duplikat i nikt nie zostałby powiadomiony).
             async with self.pool.acquire() as connection, connection.transaction():
                 line = await connection.fetchrow(
                     "INSERT INTO phone_events (device_id, external_id, kind, peer, snippet, occurred_at, label, category, confidence, reasons)"

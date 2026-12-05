@@ -26,7 +26,7 @@ REQUIRED_TABLES = [
 
 class TestSqlMigrations(unittest.TestCase):
     def test_numbering_ascending_without_repeats(self) -> None:
-        # luki są dozwolone: numery 0007–0009 nie są używane
+        # Luki są dozwolone: numery 0007–0009 nie są używane.
         numbers = [int(p.name[:3]) for p in FILES]
         self.assertEqual(numbers, sorted(set(numbers)))
         self.assertEqual(numbers[:6], [1, 2, 3, 4, 5, 6])
@@ -40,7 +40,7 @@ class TestSqlMigrations(unittest.TestCase):
             self.assertRegex(CONTENT, rf"CREATE TABLE IF NOT EXISTS {table}\b", table)
 
     def test_migrations_are_idempotent(self) -> None:
-        """Żadnego gołego CREATE TABLE/INDEX/FUNCTION/TRIGGER — każde z IF NOT EXISTS, OR REPLACE albo poprzedzone DROP."""
+        """Nie może być żadnego gołego CREATE TABLE/INDEX/FUNCTION/TRIGGER — każde jest z IF NOT EXISTS, OR REPLACE albo poprzedzone DROP."""
         for file in FILES:
             content = file.read_text(encoding="utf-8")
             for line in content.splitlines():
@@ -64,7 +64,7 @@ class TestSqlMigrations(unittest.TestCase):
             "approval_id", "result", "undo_token", "conversation_id", "prev_hash",
         ):  # fmt: skip
             self.assertRegex(block.group(1), rf"\b{field}\b", field)
-        # żadnej kolumny na treść wiadomości (kolumna zaczyna wiersz definicji)
+        # Żadnej kolumny na treść wiadomości (kolumna zaczyna wiersz definicji).
         self.assertNotRegex(block.group(1), r"(?m)^\s+(content|body|text|message|payload)\s")
 
     def test_audit_does_not_allow_update_delete(self) -> None:

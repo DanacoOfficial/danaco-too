@@ -79,7 +79,7 @@ fn not_yet(tool: &str) -> Result<Value, String> {
     Err(format!("Narzędzie {tool} nie jest jeszcze zaimplementowane na tym urządzeniu"))
 }
 
-/// Dyspozytor narzędzi target=windows. `clipboard_*` są wstrzykiwane (zależą od Tauri), więc tę funkcję da się testować.
+/// Dyspozytor obsługuje narzędzia target=windows. `clipboard_*` są wstrzykiwane (zależą od Tauri), więc tę funkcję da się testować.
 pub fn dispatcher(
     tool: &str,
     args: &Value,

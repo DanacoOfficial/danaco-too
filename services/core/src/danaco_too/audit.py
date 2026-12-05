@@ -97,7 +97,7 @@ class AuditLog:
         ]  # fmt: skip
 
     async def verify(self) -> int | None:
-        """Pierwszy wpis o błędnym skrócie albo łączu (None = łańcuch poprawny)."""
+        """Funkcja zwraca pierwszy wpis o błędnym skrócie albo łączu (None oznacza, że łańcuch jest poprawny)."""
         return await self.pool.fetchval("SELECT audit_log_verify()")
 
     async def write_daily_digest(self, directory: str | Path, day: date | None = None) -> Path | None:
