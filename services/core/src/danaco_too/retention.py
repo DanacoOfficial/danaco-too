@@ -115,7 +115,7 @@ async def _run(dry_run: bool) -> int:
     args = configuration.pg_connection()
     if not args:
         raise ApiError("E_DATABASE_UNAVAILABLE", "Baza danych nie jest skonfigurowana (pg_host albo pg_dsn).")
-    pool = await asyncpg.create_pool(min_size=1, max_size=2, init=init_connections, **args)
+    pool = await asyncpg.create_pool(min_size=1, max_size=configuration.retention_pool_max, init=init_connections, **args)
     try:
         result = await run_retention(pool, configuration, dry_run)
     finally:

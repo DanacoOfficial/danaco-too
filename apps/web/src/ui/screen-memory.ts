@@ -16,6 +16,7 @@ import { relativeTime, esc, icon, badge, emptyState, skeletonState, type BadgeKi
 import { errorMessageFrom, titleFromError } from './text-html.ts';
 import { length, check, setError, required } from './validation.ts';
 import { generationCounter } from './screen-messages.ts';
+import { UNDO_WINDOW_S as LIMIT_UNDO_S } from '../core/config.ts';
 import type { App } from './types.ts';
 
 type KindFilter = 'all' | MemoryKind;
@@ -31,7 +32,6 @@ export const KINDS: { kind: MemoryKind; name: string; badge: BadgeKind; descript
 export function sourceName(source: string): string {
   return (T.sources as Record<string, string>)[source] ?? source;
 }
-const LIMIT_UNDO_S = 30;
 
 export function kindName(kind: string): string {
   return KINDS.find((r) => r.kind === kind)?.name ?? kind;

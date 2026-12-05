@@ -12,13 +12,14 @@
 # P02/P03: start aplikacji Android — zimny (≤ 1,5 s) i ciepły (≤ 0,5 s), mediana z 10 przebiegów (`adb shell am start -W`, TotalTime).
 #   tests/performance/devices/start_android.sh cold|warm [package] [activity]
 # Wymaga emulatora `android` (trend) albo telefonu referencyjnego (pomiar odbiorczy).
-# Polecenie adb: ADB (domyślnie `adb`); na nexusie przez program android-emulator (describe przed użyciem).
+# Polecenie adb: DANACO_TOO_ADB (domyślnie `adb`); na nexusie przez program android-emulator (describe przed użyciem).
 set -u
+. "$(dirname "${BASH_SOURCE[0]}")/../../../tools/config.sh" || exit 2
 MODE="${1:-cold}"
 PACKAGE="${2:-pl.danaco.too}"
 ACTIVITY="${3:-.MainActivity}"
-ADB="${ADB:-adb}"
-command -v "$ADB" > /dev/null 2>&1 || { echo "[POMINIĘTO] brak adb (ustaw ADB albo uruchom na nexusie z emulatorem)"; exit 0; }
+ADB="$DANACO_TOO_ADB"
+command -v "$ADB" > /dev/null 2>&1 || { echo "[POMINIĘTO] brak adb (ustaw DANACO_TOO_ADB albo uruchom na nexusie z emulatorem)"; exit 0; }
 $ADB shell pm list packages 2> /dev/null | grep -q "package:$PACKAGE" || { echo "[POMINIĘTO] aplikacja $PACKAGE nie jest zainstalowana"; exit 0; }
 TIMES=()
 for _ in $(seq 1 10); do

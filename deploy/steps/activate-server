@@ -14,13 +14,15 @@ stage="${1:?brak etapu}"
 release_dir="${2:?brak katalogu wydania}"
 project_dir="${DANACO_PROJECT_DIR:?brak DANACO_PROJECT_DIR}"
 server_dir="$project_dir/data/$stage/server"
-account=danaco-too-embedding-api
-python=/danaco-nexus/danaco-services/runtimes/venv-too/app/bin/python
+# shellcheck source=deploy/steps/config.sh
+. "$(dirname "${BASH_SOURCE[0]}")/config.sh"
+account="$DANACO_TOO_SERVICE_ACCOUNT"
+python="$DANACO_TOO_SERVER_PYTHON"
 
 [ -S "$server_dir/databases/run/.s.PGSQL.5432" ] || { echo "activate-server: baza etapu $stage nie działa" >&2; exit 1; }
 runuser -u "$account" -- env HOME="$server_dir" \
-  DANACO_TOO_ENV_FILE=/etc/danaco/secrets/danaco-too/environment.env \
-  DANACO_TOO_PG_HOST="$server_dir/databases/run" DANACO_TOO_PG_USER=too_migrate DANACO_TOO_PG_DATABASE=too \
+  DANACO_TOO_ENV_FILE="$DANACO_TOO_ENV_FILE" \
+  DANACO_TOO_PG_HOST="$server_dir/databases/run" DANACO_TOO_PG_USER="$DANACO_TOO_MIGRATION_ROLE" DANACO_TOO_PG_DATABASE="$DANACO_TOO_PG_DATABASE" \
   DANACO_TOO_MIGRATIONS_DIR="$release_dir/databases/migrations" DANACO_TOO_DATA_DIR="$server_dir" \
   PYTHONPATH="$release_dir/services/core/src:$release_dir/packages/python" PYTHONDONTWRITEBYTECODE=1 \
   "$python" -m danaco_too.migrate up

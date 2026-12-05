@@ -11,7 +11,7 @@
 
 [tool.pytest.ini_options]
 pythonpath = ["services/core/src", "services/worker/src", "packages/python"]
-testpaths = ["services/core/tests", "services/worker/tests", "tests/integration"]
+testpaths = ["services/core/tests", "services/worker/tests", "tests/integration", "tests/tools"]
 addopts = "-p no:cacheprovider"
 
 [tool.ruff]

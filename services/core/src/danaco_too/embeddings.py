@@ -23,7 +23,7 @@ import math
 import re
 from typing import Protocol
 
-from .config import Config
+from .config import DEFAULTS, Config
 from .errors import ApiError
 
 WORD_PATTERN = re.compile(r"\w+", re.UNICODE)
@@ -67,7 +67,7 @@ class HashEmbedder:
 class HttpEmbedder:
     """Klient lokalnej usługi osadzeń: POST {model, input:[...]} → {data:[{embedding:[...]}]} (zgodnie z OpenAI)."""
 
-    def __init__(self, url: str, dim: int, label: str, timeout_s: float = 30.0) -> None:
+    def __init__(self, url: str, dim: int, label: str, timeout_s: float = DEFAULTS.embedding_timeout_s) -> None:
         self.url = url
         self.dim = dim
         self.label = label
@@ -101,7 +101,7 @@ def create_embedder(configuration: Config) -> Embedder | None:
     if configuration.embedder == "http":
         if not configuration.embedding_url:
             raise ValueError("embedder=http wymaga embedding_url")
-        return HttpEmbedder(configuration.embedding_url, configuration.vector_dim, configuration.embedding_model)
+        return HttpEmbedder(configuration.embedding_url, configuration.vector_dim, configuration.embedding_model, configuration.embedding_timeout_s)
     return None
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

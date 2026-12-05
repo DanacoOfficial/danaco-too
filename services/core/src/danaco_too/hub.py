@@ -25,6 +25,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Any
 
+from .config import DEFAULTS
 from .envelope import new_envelope
 
 
@@ -44,7 +45,7 @@ class Subscriber:
 
 
 class EventHub:
-    def __init__(self, buffer_size: int = 2000, queue_limit: int = 256) -> None:
+    def __init__(self, buffer_size: int = DEFAULTS.event_buffer, queue_limit: int = DEFAULTS.subscriber_queue_limit) -> None:
         self.buffer_size = buffer_size
         self.queue_limit = queue_limit
         self._buffer: deque[dict[str, Any]] = deque(maxlen=buffer_size)

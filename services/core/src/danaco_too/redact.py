@@ -17,6 +17,8 @@ import json
 import re
 from typing import Any
 
+from .constants import TEXT_LIMIT
+
 # Klucze niosące treść użytkownika — wartość nigdy nie trafia do dziennika.
 CONTENT_KEYS = frozenset(
     {
@@ -41,7 +43,6 @@ SECRET_PATTERNS = (
     re.compile(r"Bearer\s+[A-Za-z0-9._\-]{16,}", re.IGNORECASE),
 )
 MASK = "[ukryto]"
-TEXT_LIMIT = 120
 
 
 def _normalize_key(key: str) -> str:

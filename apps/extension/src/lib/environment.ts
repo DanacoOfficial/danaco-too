@@ -9,11 +9,13 @@
 // Version:          1.0.0, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Stałe kompilacji (esbuild define) i adresy rdzenia. Kompilacja produkcyjna zna wyłącznie https://too.danaco-group.pl.
+import { PRODUCTION_CORE } from './config.ts';
+
 declare const __CORE__: string;
 declare const __E2E__: boolean;
 declare const __TARGET__: 'chromium' | 'firefox';
 
-export const CORE: string = typeof __CORE__ === 'string' ? __CORE__ : 'https://too.danaco-group.pl';
+export const CORE: string = typeof __CORE__ === 'string' ? __CORE__ : PRODUCTION_CORE;
 export const E2E: boolean = typeof __E2E__ === 'boolean' ? __E2E__ : false;
 export const TARGET: 'chromium' | 'firefox' = typeof __TARGET__ === 'string' ? __TARGET__ : 'chromium';
 

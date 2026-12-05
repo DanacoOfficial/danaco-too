@@ -16,7 +16,6 @@ podpisane żądania po prawdziwym HTTP, strumień SSE na żywo, dziennik technic
 
 import http.client
 import json
-import os
 import signal
 import socket
 import subprocess
@@ -29,7 +28,7 @@ import urllib.request
 import uuid
 
 from danaco_too import auth
-from helpers import MODEL_MOCK, ROOT, TestDatabase, require_db
+from helpers import MODEL_MOCK, ROOT, TestDatabase, require_db, system_environment
 
 
 def free_port() -> int:
@@ -46,7 +45,7 @@ class TestProbeInstance(unittest.TestCase):
         cls.config = cls.database.create()
         cls.port = free_port()
         cls.environment = {
-            **{k: os.environ[k] for k in ("PATH", "HOME", "LANG", "LC_ALL") if k in os.environ},
+            **system_environment(("PATH", "HOME", "LANG", "LC_ALL")),
             "PYTHONPATH": f"{ROOT / 'services/core/src'}:{ROOT / 'packages/python'}", "PYTHONDONTWRITEBYTECODE": "1",
             "DANACO_TOO_HOST": "127.0.0.1", "DANACO_TOO_PORT": str(cls.port), "DANACO_TOO_LOG_LEVEL": "INFO",
             "DANACO_TOO_PG_HOST": cls.config.pg_host, "DANACO_TOO_PG_PORT": str(cls.config.pg_port),

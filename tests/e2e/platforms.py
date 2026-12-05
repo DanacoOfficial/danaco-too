@@ -14,15 +14,19 @@ Część „rdzeniowa” każdego scenariusza działa zawsze na aplikacji rdzeni
 niezależnie od klienta). Część „urządzeniowa” to szkielet z atrapą: `DevicePlatform.require()` pomija test z powodem, dopóki
 odpowiedni klient nie jest dostępny; włącza się zmienną `DANACO_TOO_E2E_<PLATFORM>=1` (ANDROID, WINDOWS, EXTENSION)
 oraz podmianą implementacji `ADAPTERS[...]` przez klienta. Gdy zmienna jest ustawiona na 1, a adaptera nie ma,
-`require()` kończy test porażką (AssertionError), a nie pominięciem — bramka wydania (`tools/ladder.sh release`, `LADDER_<PLATFORM>=1`)
+`require()` kończy test porażką (AssertionError), a nie pominięciem — bramka wydania (`tools/ladder.sh release`, `DANACO_TOO_LADDER_<PLATFORM>=1`)
 dodatkowo liczy pominięte testy w junit i traktuje je jako błąd (docs/runbooks/tests.md).
 """
 
 from __future__ import annotations
 
-import os
+import sys
 import unittest
+from pathlib import Path
 from typing import Any, Protocol
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+from config import platform_enabled
 
 
 class DeviceAdapter(Protocol):
@@ -50,7 +54,7 @@ class DevicePlatform:
         self.adapter: DeviceAdapter | None = None
 
     def require(self, scenario: str, step: str) -> DeviceAdapter:
-        if os.environ.get(self.variable) != "1":
+        if not platform_enabled(self.variable):
             raise unittest.SkipTest(f"{scenario} ({step}): wymaga platformy {self.name} — włącza się po udostępnieniu {self.phase}, "
                                     f"{self.variable}=1, narzędzie: {self.tool}")  # fmt: skip
         if self.adapter is None:

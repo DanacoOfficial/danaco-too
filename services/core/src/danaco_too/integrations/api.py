@@ -22,6 +22,15 @@ from starlette.routing import Route
 from .. import api as core
 from .. import policy
 from ..api import Result, body_json, route, services
+from ..constants import (
+    EXTERNAL_ID_MAX,
+    INSTRUCTION_MAX,
+    MAIL_SUBJECT_MAX,
+    PHONE_EVENTS_MAX,
+    PHONE_PEER_MAX,
+    PHONE_PEER_NAME_MAX,
+    PHONE_TEXT_MAX,
+)
 from ..errors import ApiError
 from ..models import Device
 from ..queue import task_description
@@ -46,11 +55,11 @@ policy.ACTIONS.update(INTEGRATION_ACTIONS)
 
 
 class MailDraftRequestIn(_Task):
-    instruction: str | None = Field(default=None, max_length=300)
+    instruction: str | None = Field(default=None, max_length=INSTRUCTION_MAX)
 
 
 class CalendarProposalIn(_Task):
-    subject: str = Field(min_length=1, max_length=200)
+    subject: str = Field(min_length=1, max_length=MAIL_SUBJECT_MAX)
     durationMinutes: int
     windowStart: datetime | None = None
     windowEnd: datetime | None = None
@@ -58,16 +67,16 @@ class CalendarProposalIn(_Task):
 
 
 class PhoneEventIn(_Task):
-    externalId: str = Field(min_length=1, max_length=120)
+    externalId: str = Field(min_length=1, max_length=EXTERNAL_ID_MAX)
     kind: Literal["sms", "missed_call"]
-    peer: str = Field(min_length=1, max_length=120)
-    peerName: str | None = Field(default=None, max_length=120)
-    text: str | None = Field(default=None, max_length=5000)
+    peer: str = Field(min_length=1, max_length=PHONE_PEER_MAX)
+    peerName: str | None = Field(default=None, max_length=PHONE_PEER_NAME_MAX)
+    text: str | None = Field(default=None, max_length=PHONE_TEXT_MAX)
     occurredAt: datetime | None = None
 
 
 class PhoneEventsRequestIn(_Task):
-    events: list[PhoneEventIn] = Field(min_length=1, max_length=50)
+    events: list[PhoneEventIn] = Field(min_length=1, max_length=PHONE_EVENTS_MAX)
 
 
 def integrations(request: Request) -> Integrations:

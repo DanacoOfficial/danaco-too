@@ -15,20 +15,21 @@
 # komentarz po „#” z uzasadnieniem i terminem). Programy z katalogu danaco-programs na nexusie; brakujący program = krok POMINIĘTY.
 # Raporty (bez wartości sekretów) trafiają do katalogu resultów; kod wyjścia ≠ 0 przy krytycznych, trafieniach sekretów
 # albo awarii skanera (brak pliku wyniku, błąd odczytu raportu) — failure nie może wyglądać jak zielony result.
-# SCANS_REQUIRED=1 (ustawia ladder release): brak narzędzia też jest błędem, a nie pominięciem.
+# DANACO_TOO_SCANS_REQUIRED=1 (ustawia ladder release): brak narzędzia też jest błędem, a nie pominięciem.
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT" || exit 2
+. "$ROOT/tools/config.sh" || exit 2
 RESULTS="${1:-${TMPDIR:-/tmp}/too-scans}"
 mkdir -p "$RESULTS"
 EXCEPTIONS="tests/security/sec11-exceptions.txt"
-RULES="${SEMGREP_RULES:-/danaco-nexus/danaco-programs/bezpieczenstwo/semgrep/reguly}"
+RULES="$DANACO_TOO_SEMGREP_RULES"
 PY="${PYTHON:-$(command -v python3)}"
 STATUS=0
-REQUIRE="${SCANS_REQUIRED:-0}"
+REQUIRE="$DANACO_TOO_SCANS_REQUIRED"
 skip() {
   if [ "$REQUIRE" = 1 ]; then
-    printf '   [BŁĄD] brak narzędzia (SCANS_REQUIRED=1): %s\n' "$1"
+    printf '   [BŁĄD] brak narzędzia (DANACO_TOO_SCANS_REQUIRED=1): %s\n' "$1"
     STATUS=1
   else
     printf '   [POMINIĘTO] %s\n' "$1"

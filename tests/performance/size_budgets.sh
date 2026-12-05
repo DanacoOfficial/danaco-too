@@ -10,7 +10,7 @@
 # Version:          1.0.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # Budżety rozmiaru paczek: APK arm64 ≤ 25 MB (uniwersalny ≤ 45 MB), NSIS ≤ 15 MB,
-# ZIP rozszerzenia ≤ EXTENSION_ZIP_BUDGET (tools/release/lib.sh, 500 KB).
+# ZIP rozszerzenia ≤ DANACO_TOO_EXTENSION_ZIP_BUDGET (tools/config.sh, 500 KB).
 #   tests/performance/size_budgets.sh [--require] [artifacts_directory]
 # Bez katalogu szuka wytworów BIEŻĄCEJ wersji (contracts/schemas/version.json): w apps/ (wyniki budowy, np. apps/extension/out)
 # i w artifacts/release/<version>/ (wydanie z tools/release/build-*.sh). Z katalogiem — w całym katalogu.
@@ -79,7 +79,7 @@ printf '== ZIP rozszerzenia (wersja %s)\n' "$VERSION"
 while IFS= read -r file; do
   [ -n "$file" ] || continue
   found=1
-  check "ZIP rozszerzenia" "$file" "$EXTENSION_ZIP_BUDGET"
+  check "ZIP rozszerzenia" "$file" "$DANACO_TOO_EXTENSION_ZIP_BUDGET"
 done < <(search -name "danaco-too-*-$VERSION.zip")
 
 if [ "$found" -ne 1 ]; then

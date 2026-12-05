@@ -13,22 +13,23 @@
 #   tools/test-cluster.sh <polecenie> [argumenty...]
 # Polecenie dostaje zmienne DANACO_TOO_TEST_PG_HOST, _PORT i _USER. Po poleceniu klaster jest zatrzymywany i usuwany.
 # Kod wyjścia = kod polecenia.
-# Programy PostgreSQL: katalog z `pg_config --bindir` albo zmienna PG_BIN. Rozszerzenie pgvector: katalog z `share/` i `lib/`
+# Programy PostgreSQL: katalog z `pg_config --bindir` albo zmienna DANACO_TOO_PG_BIN. Rozszerzenie pgvector: katalog z `share/` i `lib/`
 # (domyślnie /danaco-nexus/danaco-services/postgresql/extensions/pgvector) albo zmienna DANACO_TOO_PGVECTOR.
 set -u
+. "$(dirname "${BASH_SOURCE[0]}")/config.sh" || exit 2
 [ "$#" -ge 1 ] || { echo "Użycie: tools/test-cluster.sh <polecenie> [argumenty...]" >&2; exit 2; }
 
-PG_BIN="${PG_BIN:-$(pg_config --bindir 2> /dev/null)}"
-PGVECTOR="${DANACO_TOO_PGVECTOR:-/danaco-nexus/danaco-services/postgresql/extensions/pgvector}"
+PG_BIN="$DANACO_TOO_PG_BIN"
+PGVECTOR="$DANACO_TOO_PGVECTOR"
 [ -x "$PG_BIN/initdb" ] && [ -d "$PGVECTOR/share" ] && [ -d "$PGVECTOR/lib" ] || {
-  echo "test-cluster: brak programów PostgreSQL (PG_BIN=$PG_BIN) albo pgvector ($PGVECTOR) — uruchom na danaco-nexus" >&2
+  echo "test-cluster: brak programów PostgreSQL (DANACO_TOO_PG_BIN=$PG_BIN) albo pgvector ($PGVECTOR) — uruchom na danaco-nexus" >&2
   exit 3
 }
 PY="${PYTHON:-$(command -v python3)}"
 BASE="${TMPDIR:-/tmp}"
 [ -d "$BASE" ] || BASE=/tmp
 DIRECTORY="$(mktemp -d "$BASE/too-pg.XXXXXX")"
-PORT="$("$PY" -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+PORT="$("$PY" -c 'import socket, sys; s = socket.socket(); s.bind((sys.argv[1], 0)); print(s.getsockname()[1])' "$DANACO_TOO_LOOPBACK_ADDRESS")"
 stop() {
   "$PG_BIN/pg_ctl" -D "$DIRECTORY/data" -m immediate stop > /dev/null 2>&1
   rm -rf "$DIRECTORY"

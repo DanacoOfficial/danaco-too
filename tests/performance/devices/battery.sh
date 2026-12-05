@@ -15,10 +15,11 @@
 # `dumpsys batterystats <pakiet>` → „Estimated power use (mAh)”, przeliczenie na dobę × 24/N. Emulator: tylko wybudzenia i czas CPU (trend).
 # Pomiar odbiorczy wykonuje się na telefonie Danaco Official.
 set -u
+. "$(dirname "${BASH_SOURCE[0]}")/../../../tools/config.sh" || exit 2
 MODE="${1:-total}"
 PACKAGE="${2:-pl.danaco.too}"
 HOURS="${3:-8}"
-ADB="${ADB:-adb}"
+ADB="$DANACO_TOO_ADB"
 command -v "$ADB" > /dev/null 2>&1 || { echo "[POMINIĘTO] brak adb"; exit 0; }
 $ADB shell pm list packages 2> /dev/null | grep -q "package:$PACKAGE" || { echo "[POMINIĘTO] aplikacja $PACKAGE nie jest zainstalowana"; exit 0; }
 case "$MODE" in

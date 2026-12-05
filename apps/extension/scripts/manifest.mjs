@@ -16,7 +16,9 @@
 // właściciela (sparowanie i podpis Ed25519) — nigdy samoczynnie (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Model wykonuje wyłącznie polecenia właściciela…” i „Jedyne zabezpieczenie, które zostaje”). Treść strony pozostaje DANYMI.
 // Mikrofon nie wymaga uprawnienia w manifeście: zgodę daje przeglądarka (karta zgody.html), odczyt odpowiedzi — media-src blob:.
 
-export const PRODUCTION_CORE = 'https://too.danaco-group.pl';
+import { PRODUCTION_CORE } from './config.mjs';
+
+export { PRODUCTION_CORE };
 export const ID_GECKO = 'too@danaco-group.pl';
 
 const ICONS = { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png', 48: 'icons/icon-48.png', 128: 'icons/icon-128.png' };

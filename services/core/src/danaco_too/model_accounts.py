@@ -41,15 +41,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .config import DEFAULTS
+from .constants import HISTORY_LIMIT
 from .modelgate import ModelEvent, ModelGate, ModelUnavailable
 
 log = logging.getLogger("danaco_too.model_accounts")
 
-ACCOUNT_STATE = "/danaco-nexus/danaco-cache/system/model-accounts/state.json"
-ACCOUNT_RULES = "/etc/danaco/model-accounts/rules.json"
-THRESHOLD = 0.9
-MAX_STATE_AGE_S = 900
-HISTORY_LIMIT = 50
+ACCOUNT_STATE = DEFAULTS.model_accounts_state_file
+ACCOUNT_RULES = DEFAULTS.model_accounts_rules_file
+THRESHOLD = DEFAULTS.model_accounts_threshold
+MAX_STATE_AGE_S = DEFAULTS.model_accounts_max_state_age_s
 COUNTER_WINDOW_S = 24 * 3600
 
 LIMIT_CODES = {429, 529}
@@ -252,7 +253,7 @@ class AccountQueue:
 class RotatingGate:
     """Brama modelu z rotacją kont: ponawia turę po limicie lub błędzie uwierzytelnienia, zanim klient dostał tekst."""
 
-    def __init__(self, internal: ModelGate, queue: AccountQueue, max_attempts: int = 3) -> None:
+    def __init__(self, internal: ModelGate, queue: AccountQueue, max_attempts: int = DEFAULTS.model_rotation_max_attempts) -> None:
         self.internal = internal
         self.queue = queue
         self.max_attempts = max(1, max_attempts)

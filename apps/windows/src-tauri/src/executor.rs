@@ -24,9 +24,7 @@
 
 use serde_json::{json, Value};
 
-/// Maksymalna liczba argumentów wiersza poleceń i ich łączna długość (zapora przed nadużyciem).
-const ARGS_LIMIT: usize = 32;
-const ARG_LENGTH_LIMIT: usize = 4096;
+use crate::config::{ARGS_LIMIT, ARG_LENGTH_LIMIT};
 
 /// Rozkłada argumenty narzędzia `app.launch` na program i listę argumentów (bez dotykania systemu — funkcja czysta,
 /// testowalna). Program musi być niepustym napisem; argumenty, jeśli są, to tablica napisów w rozsądnych granicach.

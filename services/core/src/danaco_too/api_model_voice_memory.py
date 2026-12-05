@@ -25,6 +25,7 @@ from starlette.requests import Request
 from starlette.routing import Route
 
 from .api import Result, _int_from_query, body_json, route
+from .constants import MEMORY_TEXT_MAX, VOICE_NAME_MAX
 from .errors import ApiError
 from .memory import COLUMNS, entry_description
 from .memory_review import confirm_entry, entries_for_review
@@ -35,9 +36,9 @@ from .voice import VoiceService
 
 
 class VoiceSpeakIn(_Task):
-    text: str = Field(min_length=1, max_length=5000)
+    text: str = Field(min_length=1, max_length=MEMORY_TEXT_MAX)
     speakingRate: float = 1.0
-    voice: str | None = Field(default=None, max_length=80)
+    voice: str | None = Field(default=None, max_length=VOICE_NAME_MAX)
 
 
 def _voice(s: Services) -> VoiceService:

@@ -27,6 +27,7 @@ from . import policy
 from .access_vault import Vault
 from .access_vault_check import Checker
 from .api import Result, body_json, route
+from .constants import ACCESS_KIND_MAX, ACCESS_NAME_MAX
 from .errors import ApiError
 from .models import Device
 from .schemas import _Task, parse
@@ -34,8 +35,8 @@ from .services import Services
 
 
 class CredentialCreateIn(_Task):
-    kind: str = Field(min_length=1, max_length=60)
-    name: str = Field(min_length=1, max_length=120)
+    kind: str = Field(min_length=1, max_length=ACCESS_KIND_MAX)
+    name: str = Field(min_length=1, max_length=ACCESS_NAME_MAX)
     secret: dict[str, Any]
     confirmation: dict[str, Any] | None = None
 

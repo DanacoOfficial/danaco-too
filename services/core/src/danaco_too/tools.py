@@ -32,6 +32,7 @@ from typing import Any, Protocol
 
 from danaco_too_contract import TOOLS, TOOLS_BY_NAME
 
+from .config import DEFAULTS
 from .errors import ApiError
 
 log = logging.getLogger("danaco_too.tools")
@@ -100,7 +101,7 @@ class DeviceEventBridge:
     device.action.result. Klient (Android/Windows/przeglądarka) wykonuje narzędzie — to jest poza rdzeniem (decyzja „Model wykonuje działania”).
     """
 
-    def __init__(self, publish: Callable[[str, dict[str, Any]], None], timeout_s: float = 60.0) -> None:
+    def __init__(self, publish: Callable[[str, dict[str, Any]], None], timeout_s: float = DEFAULTS.tools_timeout_s) -> None:
         # publikuj(device_id, payload): wysyła zdarzenie device.action do sesji urządzenia (np. EventHub.publish)
         self._publish = publish
         self._timeout_s = timeout_s

@@ -60,7 +60,6 @@ from .services import Services
 
 log = logging.getLogger("danaco_too.api")
 
-AGENT_LIMIT_PER_SESSION = 8
 
 
 @dataclass
@@ -490,8 +489,8 @@ async def start_agent(request: Request, s: Services, device: Device) -> Result:
     adapter = _adapter(s)
     data = parse(AgentStartIn, await body_json(request))
     session = data.sessionId or s.config.agents_session
-    if await adapter.active_count(session) >= AGENT_LIMIT_PER_SESSION:
-        raise ApiError("E_CONFLICT", f"Osiągnięto limit {AGENT_LIMIT_PER_SESSION} agentów działających jednocześnie w sesji.")
+    if await adapter.active_count(session) >= s.config.agent_limit_per_session:
+        raise ApiError("E_CONFLICT", f"Osiągnięto limit {s.config.agent_limit_per_session} agentów działających jednocześnie w sesji.")
     params = {
         "role": data.role, "effort": data.effort, "max_turns": data.maxTurns, "budget_usd": data.budgetUsd,
         "write_scope": data.writeScope, "worktree": data.worktree,

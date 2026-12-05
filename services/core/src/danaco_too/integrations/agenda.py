@@ -17,6 +17,7 @@ from typing import Any
 
 import asyncpg
 
+from ..constants import LONG_PAGE_SIZE
 from ..db import iso
 from ..errors import ApiError
 from .caldav import CalDavClient, CalDavError, CalendarEvent, free_slots, proposal_text
@@ -55,7 +56,7 @@ class CalendarService:
                 )  # fmt: skip
         return len(events)
 
-    async def list(self, od: datetime | None = None, do: datetime | None = None, limit: int = 100) -> list[dict[str, Any]]:
+    async def list(self, od: datetime | None = None, do: datetime | None = None, limit: int = LONG_PAGE_SIZE) -> list[dict[str, Any]]:
         od = od or datetime.now(UTC) - timedelta(hours=1)
         do = do or od + timedelta(days=7)
         lines = await self.pool.fetch(

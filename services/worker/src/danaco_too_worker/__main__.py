@@ -16,7 +16,7 @@ import asyncio
 import sys
 
 import asyncpg
-from danaco_too.config import load_config
+from danaco_too.config import ConfigError, load_config
 from danaco_too.db import init_connections
 from danaco_too.logs import configure_logging
 
@@ -24,13 +24,14 @@ from .daemon import DaemonFailure, attach_signals, run
 
 
 async def _main() -> int:
-    configuration = load_config()
+    try:
+        configuration = load_config(component="worker")
+    except ConfigError as error:
+        print(f"worker: {error}", file=sys.stderr)
+        return 1
     configure_logging(configuration.log_level)
     args = configuration.pg_connection()
-    if not args:
-        print("worker: baza danych nie jest skonfigurowana (pg_host albo pg_dsn)", file=sys.stderr)
-        return 1
-    pool = await asyncpg.create_pool(min_size=1, max_size=4, init=init_connections, **args)
+    pool = await asyncpg.create_pool(min_size=1, max_size=configuration.worker_pool_max, init=init_connections, **args)
     stop = asyncio.Event()
     attach_signals(stop)
     try:
@@ -41,7 +42,7 @@ async def _main() -> int:
         return 1
     finally:
         try:
-            await asyncio.wait_for(pool.close(), timeout=15)
+            await asyncio.wait_for(pool.close(), timeout=configuration.worker_pool_close_timeout_s)
         except TimeoutError:
             pool.terminate()
     return 0

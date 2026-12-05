@@ -35,7 +35,7 @@ import asyncpg
 
 from .access_vault import new_key_b64
 from .audit import AuditLog
-from .config import load_config
+from .config import DEFAULTS, load_config
 from .db import create_pool as _create_pool
 from .db import iso
 from .devices import DeviceService
@@ -80,7 +80,7 @@ async def _execute(args: list[str]) -> int:
     return 0
 
 
-def init_access_key(path: str) -> int:
+def init_access_key(path: str, owner: str = DEFAULTS.credentials_key_owner, group: str = DEFAULTS.credentials_key_group) -> int:
     """Tworzy klucz sejfu dostępów (256 bitów, Base64) z prawami 0640 root:danaco-too; istniejącego nigdy nie nadpisuje."""
     file = Path(path)
     if file.exists():
@@ -93,21 +93,22 @@ def init_access_key(path: str) -> int:
     finally:
         os.close(descriptor)
     try:
-        shutil.chown(file, user="root", group="danaco-too")
+        shutil.chown(file, user=owner, group=group)
         os.chmod(file, 0o640)
     except (PermissionError, LookupError) as error:
         os.unlink(file)  # plik bez właściwego właściciela nie może zostać
-        print(f"admin: nie można ustawić właściciela root:danaco-too ({type(error).__name__}); uruchom jako root.", file=sys.stderr)
+        print(f"admin: nie można ustawić właściciela {owner}:{group} ({type(error).__name__}); uruchom jako root.", file=sys.stderr)
         return 1
-    print(f"Utworzono klucz sejfu dostępów: {path} (0640 root:danaco-too). Wartość nie jest wypisywana.")
+    print(f"Utworzono klucz sejfu dostępów: {path} (0640 {owner}:{group}). Wartość nie jest wypisywana.")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args[:1] == ["init-credentials-key"]:
-        path = args[args.index("--file") + 1] if "--file" in args else load_config().credentials_key_file
-        return init_access_key(path)
+        configuration = load_config()
+        path = args[args.index("--file") + 1] if "--file" in args else configuration.credentials_key_file
+        return init_access_key(path, configuration.credentials_key_owner, configuration.credentials_key_group)
     try:
         return asyncio.run(_execute(args))
     except (ApiError, OSError, asyncpg.PostgresError) as error:

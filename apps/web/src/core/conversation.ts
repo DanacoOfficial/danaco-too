@@ -117,14 +117,14 @@ export function fromHistory(conversationId: string, messages: HistoryMessage[]):
 }
 
 /** Odstępy ponawiania połączenia strumienia: 1 s, 2 s, 4 s … do 30 s. */
+import { MAX_HISTORY_MESSAGES, MAX_HISTORY_PAGES } from './config.ts';
+
 export function retryDelayMs(attempt: number): number {
   return Math.min(30_000, 1000 * 2 ** Math.max(0, attempt));
 }
 
 /** Ile ostatnich wiadomości rozmowy trzymamy w stanie po pobraniu historii (limit bezpieczeństwa pamięci i czasu). */
-export const MAX_HISTORY_MESSAGES = 2000;
-/** Bezwzględny limit stron jednego pobrania (zabezpieczenie przed pętlą, gdyby rdzeń stale zgłaszał hasMore). */
-export const MAX_HISTORY_PAGES = 100;
+export { MAX_HISTORY_MESSAGES, MAX_HISTORY_PAGES }; // definicje i opisy: config.ts
 
 export interface HistoryPage<W> {
   items: W[];

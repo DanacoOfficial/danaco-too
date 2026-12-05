@@ -14,7 +14,8 @@
 #   tests/security/api_staging.sh https://staging.example.invalid [results_directory]
 # Adres może też pochodzić ze zmiennej DANACO_TOO_STAGING_URL. Cel musi być własną instancją próbną (nie produkcją).
 set -u
-ADDRESS="${1:-${DANACO_TOO_STAGING_URL:-}}"
+. "$(dirname "${BASH_SOURCE[0]}")/../../tools/config.sh" || exit 2
+ADDRESS="${1:-$DANACO_TOO_STAGING_URL}"
 RESULTS="${2:-${TMPDIR:-/tmp}/too-staging}"
 if [ -z "$ADDRESS" ]; then
   echo "[POMINIĘTO] brak adresu staging (argument albo DANACO_TOO_STAGING_URL) — kontrola TLS i API wymaga adresu"

@@ -24,6 +24,7 @@ pub mod system;
 pub mod texts;
 pub mod settings;
 pub mod executor;
+pub mod config;
 
 use key::{KeyStore, PublicIdentity, Consent};
 use toolbox::{Edge, Rect, Mode};
@@ -38,6 +39,7 @@ use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
 use settings::Settings;
+use config::{LOG_LIMIT, LOG_LINE_LIMIT};
 
 pub struct AppState {
     store: KeyStore,
@@ -261,10 +263,6 @@ fn show_helper_from(app: &AppHandle, voice: bool) {
     log(app, "pomocnik: okno pokazane");
 }
 
-/// Górny rozmiar pliku dziennika, po którym następuje rotacja (too.log → too.log.1). Zapis bez limitu rósłby bez końca.
-const LOG_LIMIT: u64 = 512 * 1024;
-/// Górna długość pojedynczego wiersza dziennika (ucięcie treści doklejanej z zewnątrz).
-const LOG_LINE_LIMIT: usize = 1000;
 
 /// Dziennik techniczny aplikacji (bez treści zaznaczeń, wiadomości i kluczy): `%LOCALAPPDATA%\pl.danaco.too.windows\logs\too.log`.
 /// Plik rotuje po przekroczeniu `LOG_LIMIT` (jeden plik zapasowy too.log.1), więc nie rośnie bez ograniczenia.

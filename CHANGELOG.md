@@ -25,6 +25,13 @@ nazwą wydania (`<RRRRMMDD-GGMMSS>-<commit>`, `danaco-release status`), klienci 
 - Kontrola PR i kolejki scalania `.github/workflows/pr-checks.yml`: analiza statyczna, testy, zależności, gitleaks,
   budowa elementów; szablony PR i zgłoszeń; hak `pre-push`; wzór zmiennych `.env.example`.
 
+### Dodane (konfiguracja środowiska)
+- Jedyny moduł czytający środowisko w każdym składniku: `services/core/src/danaco_too/config.py` (jawna lista `OPTIONS` z 110 opcjami, walidacja przy starcie,
+  opcje wymagane przez worker), `tools/config.sh` i `tools/config.py` (skrypty i narzędzia), `deploy/steps/config.sh` (kroki wydania),
+  `apps/extension/tests/e2e/environment.mjs` (testy E2E rozszerzenia). Stałe limity kontraktu: `services/core/src/danaco_too/constants.py` oraz
+  `config.ts`, `config.mjs` i `config.rs` klientów. Opis wszystkich zmiennych: `.env.example`; wyjątki od schematu: `.github/verify-exceptions.tsv`.
+- Testy modułów konfiguracji: `services/core/tests/test_config.py`, `tests/tools/test_tools_config.py`, `apps/extension/tests/unit/config.test.ts`.
+
 ### Dodane (standard projektu)
 - Kontrola standardu projektu (warstwa 1) `tools/standard` z konfiguracją `.github/project-standard.json` (profil `wieloskladnikowy`, tryb `report`)
   i wyjątkami `.github/standard-exceptions.tsv`; testy `tests/standard`; wywołania w hakach `pre-commit` (`--staged`) i `pre-push` (`--full`).
@@ -35,6 +42,11 @@ nazwą wydania (`<RRRRMMDD-GGMMSS>-<commit>`, `danaco-release status`), klienci 
   Dependabot jest wyłączony).
 
 ### Zmienione
+- Zmienne środowiska narzędzi i testów mają schemat `DANACO_TOO_<NAZWA>` bez aliasów (`LADDER_*`, `SCANS_REQUIRED`, `SEMGREP_RULES`, `PG_BIN`, `PYTHON_BASE`,
+  `PYTHON_VERSION`, `ADB`, `ANDROID_HOME`, `DANACO_HOOK_FULL`, `TOO_*_PORT`, `FIREFOX_BIN`); zmienne systemowe i `DANACO_PROJECT_DIR` są wyjątkami.
+- Wartości domyślne ścieżek, adresów, kont, limitów i czasów rdzenia leżą w `config.py` (opcje) albo `constants.py` (stałe kontraktu); `integrations/settings.py`
+  buduje ustawienia z `Config`. `tools/embedding-server.py` wymaga `--host` i `--port`.
+- `tools/ladder.sh` wykonuje wszystkie kroki w prywatnym katalogu `TMPDIR` usuwanym przy zakończeniu (po przebiegu w katalogu tymczasowym nic nie zostaje).
 - Konfiguracja `pytest.ini` i `ruff.toml` przeniesiona do `pyproject.toml` w korzeniu (korzeń repozytorium zawiera tylko wpisy ze wzorca profilu).
 - Instalatory klientów publikuje `tools/release/publish.sh` do katalogu `data/production/web/downloads` projektu
   (adres bez zmian: https://too.danaco-group.pl/releases/).

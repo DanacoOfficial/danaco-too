@@ -33,6 +33,7 @@ from typing import Any, Protocol
 import asyncpg
 
 from ..audit import AuditLog
+from ..constants import MAIL_FRAGMENT_LIMIT, PAGE_SIZE
 from ..db import iso
 from ..errors import ApiError
 from ..modelgate import ModelGate, ModelPolicyError, ModelUnavailable
@@ -45,7 +46,6 @@ from .settings import IntegrationsConfig
 
 log = logging.getLogger("danaco_too.integrations.mail")
 
-FRAGMENT_LIMIT = 300
 JmapFactory = Callable[[str], JmapClient | Awaitable[JmapClient]]
 
 
@@ -158,7 +158,7 @@ class MailService:
                 " received_at, is_read, label, category, confidence, reasons, classified_by)"
                 " VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) ON CONFLICT (account, jmap_id) DO NOTHING RETURNING id",
                 name, m.id, m.thread_id, m.message_id, m.from_addr, m.from_name,
-                "(kod jednorazowy)" if codes else m.subject[:300], None if codes else (m.preview or m.body)[:FRAGMENT_LIMIT],
+                "(kod jednorazowy)" if codes else m.subject[:300], None if codes else (m.preview or m.body)[:MAIL_FRAGMENT_LIMIT],
                 m.received_at, not m.unread, result.label, result.category, result.confidence, result.reasons, result.by,
             )  # fmt: skip
             if line is None:
@@ -171,7 +171,7 @@ class MailService:
                 notifications += 1
         return {"fetched": len(messages), "new": fresh, "notified": notifications, "skipped_old": skipped}
 
-    async def list(self, *, label: str | None = None, unread_only: bool = False, limit: int = 50) -> list[dict[str, Any]]:
+    async def list(self, *, label: str | None = None, unread_only: bool = False, limit: int = PAGE_SIZE) -> list[dict[str, Any]]:
         lines = await self.pool.fetch(
             "SELECT * FROM mail_messages WHERE ($1::text IS NULL OR label = $1) AND (NOT $2 OR NOT is_read)"
             " ORDER BY received_at DESC LIMIT $3",
@@ -248,7 +248,7 @@ class MailService:
             return reply_template(message["subject"], message["category"])
         return text
 
-    async def list_drafts(self, limit: int = 50) -> list[dict[str, Any]]:
+    async def list_drafts(self, limit: int = PAGE_SIZE) -> list[dict[str, Any]]:
         lines = await self.pool.fetch(
             "SELECT d.*, j.state AS job_state FROM mail_drafts d LEFT JOIN jobs j ON j.id = d.job_id ORDER BY d.id DESC LIMIT $1",
             max(1, min(limit, 200)),

@@ -16,6 +16,7 @@ import { dataWords, hour, when, inflection, greeting, deadlinesOfDay, dayRange, 
 import { activeTab, openPanel, loadTheme, applyTheme } from './lib/browser.ts';
 import { CoreError, setIdentity, createClient, loadIdentity } from './lib/session.ts';
 import { coreHost } from './lib/environment.ts';
+import { CALENDAR_LIMIT } from './lib/config.ts';
 import { submitQuery } from './lib/task.ts';
 
 const client = createClient();
@@ -65,7 +66,7 @@ async function loadDay(body: HTMLElement): Promise<void> {
   try {
     const [context, calendar, state] = await Promise.all([
       client.task<ContextSnapshot>('GET', '/api/context'),
-      client.task<{ items: Deadline[] }>('GET', `/api/calendar?from=${encodeURIComponent(scope.start)}&to=${encodeURIComponent(scope.end)}&limit=20`).catch(() => ({ items: [] as Deadline[] })),
+      client.task<{ items: Deadline[] }>('GET', `/api/calendar?from=${encodeURIComponent(scope.start)}&to=${encodeURIComponent(scope.end)}&limit=${CALENDAR_LIMIT}`).catch(() => ({ items: [] as Deadline[] })),
       client.state().catch(() => null as SystemSnapshot | null),
     ]);
     const cal = (context.calendar ?? {}) as { now?: Deadline[]; next24h?: Deadline[] };

@@ -28,11 +28,12 @@ import shutil
 import tempfile
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 from .access_vault import AccessRead, Vault
 from .audit import AuditLog
+from .config import DEFAULTS, system_environment
+from .constants import MIN_SECRET_LENGTH_FOR_MASK, OUTPUT_LIMIT
 from .errors import ApiError
 from .redact import MASK
 
@@ -45,8 +46,6 @@ ALLOWED_TARGETS: dict[str, frozenset[str]] = {
     "session_password": frozenset({"session.unlock", "credential.check"}),
 }
 FILE_MARKERS = ("{key_file}", "{password_file}", "{askpass}")
-OUTPUT_LIMIT = 4000
-MIN_SECRET_LENGTH_FOR_MASK = 4
 
 
 @dataclass(frozen=True)
@@ -90,10 +89,7 @@ async def run_process(argv: list[str], stdin: bytes | None, env: dict[str, str],
 
 
 def _temp_directory() -> str:
-    base = os.environ.get("TMPDIR") or "/tmp"
-    if not Path(base).is_dir():
-        base = "/tmp"
-    directory = tempfile.mkdtemp(prefix="too-dostep-", dir=base)
+    directory = tempfile.mkdtemp(prefix="too-dostep-", dir=tempfile.gettempdir())
     os.chmod(directory, 0o700)
     return directory
 
@@ -143,7 +139,12 @@ def clean_output(data: bytes, secrets: list[str]) -> str:
 
 
 class PrivilegeBroker:
-    def __init__(self, vault: Vault, audit: AuditLog, launcher: Launcher | None = None) -> None:
+    def __init__(
+        self, vault: Vault, audit: AuditLog, launcher: Launcher | None = None, *,
+        default_timeout_s: float = DEFAULTS.broker_timeout_s, fallback_path: str = DEFAULTS.fallback_path,
+    ) -> None:  # fmt: skip
+        self.default_timeout_s = default_timeout_s
+        self.fallback_path = fallback_path
         self.vault = vault
         self.audit = audit
         self.launcher: Launcher = launcher or run_process
@@ -171,7 +172,7 @@ class PrivilegeBroker:
 
     async def execute(
         self, kind: str, name: str, argv: list[str] | ScopeArgv, *, target: str, actor: str,
-        stdin_field: str | None = None, timeout_s: float = 30.0, env: dict[str, str] | None = None,
+        stdin_field: str | None = None, timeout_s: float | None = None, env: dict[str, str] | None = None,
     ) -> ProcessResult:  # fmt: skip
         """Uruchamia proces z poświadczeniem.
 
@@ -179,6 +180,7 @@ class PrivilegeBroker:
         Znaczniki w argv i wartościach env: `{key_file}` (klucz SSH, 0600), `{password_file}` (hasło, 0600) i `{askpass}`
         (skrypt SSH_ASKPASS 0700 czytający hasło z pliku obok). `stdin_field` = pole payloadu podane na stdin (+ nowy wiersz).
         """
+        timeout_s = self.default_timeout_s if timeout_s is None else timeout_s
         credential = await self.issue(kind, name, target=target, actor=actor)
         if callable(argv):
             argv, scope_env = argv(credential.scope)
@@ -209,7 +211,7 @@ class PrivilegeBroker:
                     text = text.replace(marker, value)
                 return text
 
-            environment = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LANG": "C.UTF-8", **{k: substitute(v) for k, v in (env or {}).items()}}
+            environment = {"PATH": system_environment(("PATH",)).get("PATH", self.fallback_path), "LANG": "C.UTF-8", **{k: substitute(v) for k, v in (env or {}).items()}}
             stdin = (str(payload[stdin_field]) + "\n").encode() if stdin_field else None
             code, output, errors, time = await self.launcher([substitute(a) for a in argv], stdin, environment, timeout_s)
             return ProcessResult(code, clean_output(output, secrets), clean_output(errors, secrets), time)

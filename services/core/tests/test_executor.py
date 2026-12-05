@@ -168,7 +168,9 @@ class TestTargetValidation(ExecutorTestBase):
         for argv in (server_ssh_argv("ssh", "nexus", ["id"]), computer_ssh_argv("ssh", {"user": "a", "host": "h", "auth": "password"}, ["id"])[0]):
             self.assertEqual([argv[i + 1] for i, a in enumerate(argv) if a == "-o" and argv[i + 1].startswith(("ProxyCommand", "PermitLocalCommand"))],
                              ["ProxyCommand=none", "PermitLocalCommand=no"])  # fmt: skip
-        self.assertEqual(executor.SSH_OPTIONS.count("-o"), len(executor.SSH_OPTIONS) // 2)
+        options = executor._ssh_options(10)
+        self.assertEqual(options.count("-o"), len(options) // 2)
+        self.assertIn("ConnectTimeout=10", options)
 
 
 class TestVaultWithoutSudo(ExecutorTestBase):

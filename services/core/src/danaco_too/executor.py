@@ -34,36 +34,43 @@ from typing import Any
 
 import asyncpg
 
-from .config import Config
+from .config import DEFAULTS, Config, system_environment
 from .errors import ApiError
 from .policy import action_level
 from .privilege_broker import PrivilegeBroker, ProcessResult
 
 log = logging.getLogger("danaco_too.executor")
 EXECUTOR_ACTOR = "system:executor"
-ARGS_LIMIT = 50
-ARGUMENT_LIMIT = 2000
-SSH_OPTIONS = ["-o", "ConnectTimeout=10", "-o", "StrictHostKeyChecking=accept-new", "-o", "LogLevel=ERROR",
-             "-o", "ProxyCommand=none", "-o", "PermitLocalCommand=no"]  # fmt: skip
+
+
+def _ssh_options(connect_timeout_s: int) -> list[str]:
+    return ["-o", f"ConnectTimeout={connect_timeout_s}", "-o", "StrictHostKeyChecking=accept-new", "-o", "LogLevel=ERROR",
+            "-o", "ProxyCommand=none", "-o", "PermitLocalCommand=no"]  # fmt: skip
+
+
 SERVER_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 
 
-def computer_ssh_argv(program: str, scope: dict[str, Any], command: list[str]) -> tuple[list[str], dict[str, str]]:
+def computer_ssh_argv(
+    program: str, scope: dict[str, Any], command: list[str], connect_timeout_s: int = DEFAULTS.executor_ssh_connect_timeout_s
+) -> tuple[list[str], dict[str, str]]:
     """Argumenty `ssh` do komputera wg zakresu dostępu; klucz/hasło tylko jako znaczniki plików brokera."""
     target = f"{scope['user']}@{scope['host']}"
     if scope.get("auth") == "key":
-        argv = [program, "-i", "{key_file}", "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", *SSH_OPTIONS]
+        argv = [program, "-i", "{key_file}", "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", *_ssh_options(connect_timeout_s)]
         env: dict[str, str] = {}
     else:
         argv = [program, "-o", "PreferredAuthentications=password", "-o", "PubkeyAuthentication=no",
-                "-o", "NumberOfPasswordPrompts=1", *SSH_OPTIONS]  # fmt: skip
+                "-o", "NumberOfPasswordPrompts=1", *_ssh_options(connect_timeout_s)]  # fmt: skip
         env = {"SSH_ASKPASS": "{askpass}", "SSH_ASKPASS_REQUIRE": "force"}
     argv += ["-p", str(scope.get("port", 22)), "--", target, *([shlex.join(command)] if command else [])]
     return argv, env
 
 
-def server_ssh_argv(program: str, ssh_target: str, command: list[str]) -> list[str]:
-    return [program, "-o", "BatchMode=yes", *SSH_OPTIONS, "--", ssh_target, shlex.join(command)]
+def server_ssh_argv(
+    program: str, ssh_target: str, command: list[str], connect_timeout_s: int = DEFAULTS.executor_ssh_connect_timeout_s
+) -> list[str]:
+    return [program, "-o", "BatchMode=yes", *_ssh_options(connect_timeout_s), "--", ssh_target, shlex.join(command)]
 
 
 def validate_server(server: Any) -> str:
@@ -73,12 +80,14 @@ def validate_server(server: Any) -> str:
     return server
 
 
-def _command_list(value: Any) -> list[str]:
+def _command_list(
+    value: Any, args_limit: int = DEFAULTS.executor_args_limit, argument_limit: int = DEFAULTS.executor_argument_limit
+) -> list[str]:
     if (
-        not isinstance(value, list) or not 1 <= len(value) <= ARGS_LIMIT
-        or not all(isinstance(a, str) and 0 < len(a) <= ARGUMENT_LIMIT and "\x00" not in a for a in value)
+        not isinstance(value, list) or not 1 <= len(value) <= args_limit
+        or not all(isinstance(a, str) and 0 < len(a) <= argument_limit and "\x00" not in a for a in value)
     ):
-        raise ApiError("E_BAD_REQUEST", "Pole command musi być niepustą listą tekstów (do 50 argumentów).")
+        raise ApiError("E_BAD_REQUEST", f"Pole command musi być niepustą listą tekstów (do {args_limit} argumentów).")
     return list(value)
 
 
@@ -87,47 +96,51 @@ class Executor:
         self.broker = broker
         self.configuration = configuration
 
-    async def on_server(self, server: str, command: list[str], *, sudo: bool = False, timeout_s: float = 120.0,
+    async def on_server(self, server: str, command: list[str], *, sudo: bool = False, timeout_s: float | None = None,
                           actor: str = EXECUTOR_ACTOR) -> ProcessResult:  # fmt: skip
         """Polecenie na serwerze przez SSH; z `sudo` — `sudo -S -p ''` z hasłem z sejfu na stdin (hasło nie trafia do argv)."""
         server = validate_server(server)
-        command = _command_list(command)
+        command = _command_list(command, self.configuration.executor_args_limit, self.configuration.executor_argument_limit)
         program = self.configuration.ssh_program
+        connect = self.configuration.executor_ssh_connect_timeout_s
+        timeout_s = self.configuration.executor_timeout_s if timeout_s is None else timeout_s
         if not sudo:
             # także bez sudo cel musi być serwerem znanym sejfowi (aktywny wpis server_sudo); cel SSH bierzemy z jego zakresu
             scope = await self.broker.access_scope("server_sudo", server)
             code, output, errors, time = await self.broker.launcher(
-                server_ssh_argv(program, scope.get("sshTarget") or server, command), None, _base_environment(), timeout_s
+                server_ssh_argv(program, scope.get("sshTarget") or server, command, connect), None,
+                _base_environment(self.configuration.fallback_path), timeout_s
             )
             return ProcessResult(code, output.decode("utf-8", "replace")[:4000], errors.decode("utf-8", "replace")[:4000], time)
 
         def args(scope: dict[str, Any]) -> tuple[list[str], dict[str, str]]:
-            return server_ssh_argv(program, scope.get("sshTarget") or server, ["sudo", "-S", "-p", "", *command]), {}
+            return server_ssh_argv(program, scope.get("sshTarget") or server, ["sudo", "-S", "-p", "", *command], connect), {}
 
         return await self.broker.execute("server_sudo", server, args, target="exec.server", actor=actor,
                                          stdin_field="password", timeout_s=timeout_s)  # fmt: skip
 
-    async def on_computer(self, computer: str, command: list[str], *, timeout_s: float = 120.0,
+    async def on_computer(self, computer: str, command: list[str], *, timeout_s: float | None = None,
                             actor: str = EXECUTOR_ACTOR) -> ProcessResult:  # fmt: skip
-        command = _command_list(command)
+        command = _command_list(command, self.configuration.executor_args_limit, self.configuration.executor_argument_limit)
         program = self.configuration.ssh_program
+        connect = self.configuration.executor_ssh_connect_timeout_s
+        timeout_s = self.configuration.executor_timeout_s if timeout_s is None else timeout_s
 
         def args(scope: dict[str, Any]) -> tuple[list[str], dict[str, str]]:
-            return computer_ssh_argv(program, scope, command)
+            return computer_ssh_argv(program, scope, command, connect)
 
         return await self.broker.execute("computer_tunnel", computer, args, target="exec.computer", actor=actor,
                                          timeout_s=timeout_s)  # fmt: skip
 
-    async def unlock_session(self, session: str, argv: list[str], *, timeout_s: float = 60.0, actor: str = EXECUTOR_ACTOR) -> ProcessResult:
+    async def unlock_session(self, session: str, argv: list[str], *, timeout_s: float | None = None, actor: str = EXECUTOR_ACTOR) -> ProcessResult:
         """Podaje hasło `session_password` na stdin wskazanego procesu odblokowującego sesję Code CLI."""
+        timeout_s = self.configuration.executor_unlock_timeout_s if timeout_s is None else timeout_s
         return await self.broker.execute("session_password", session, argv, target="session.unlock", actor=actor,
                                          stdin_field="password", timeout_s=timeout_s)  # fmt: skip
 
 
-def _base_environment() -> dict[str, str]:
-    import os
-
-    return {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LANG": "C.UTF-8"}
+def _base_environment(fallback_path: str) -> dict[str, str]:
+    return {"PATH": system_environment(("PATH",)).get("PATH", fallback_path), "LANG": "C.UTF-8"}
 
 
 def command_hash(command: list[str]) -> str:
@@ -166,7 +179,7 @@ async def _execute_with_audit(
     try:
         if validate_target is not None:
             validate_target()
-        command = _command_list(raw_command)
+        command = _command_list(raw_command, executor.configuration.executor_args_limit, executor.configuration.executor_argument_limit)
         await _check_requester(executor, requester)
     except ApiError as error:
         await save(f"denied:{error.code}")

@@ -17,27 +17,20 @@
 # shellcheck disable=SC2034
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export ROOT
-SECRETS="${DANACO_TOO_SECRETS:-/etc/danaco/secrets/danaco-too}"
-KEYSTORE="${DANACO_TOO_KEYSTORE:-$SECRETS/android-keystore/danaco-too-release.jks}"
-KEYSTORE_PASSWORD="${DANACO_TOO_KEYSTORE_PASSWORD:-$SECRETS/android-keystore/android-keystore.pass}"
-UPDATE_KEY="${DANACO_TOO_UPDATE_KEY:-$SECRETS/updater-signing.key}"
-UPDATE_PASSWORD="${DANACO_TOO_UPDATE_PASSWORD:-$SECRETS/updater-signing.pass}"
-PUBLIC_KEY="${DANACO_TOO_PUBLIC_KEY:-$SECRETS/updater-signing.pub}"
-# `rsign` (rsign2 0.6.7) to minisign w Rust: ten sam format kluczy i podpisów. Kolejność: DANACO_TOO_RSIGN → katalog budów
-# nexusa (układ E5: /danaco-nexus/danaco-cache/build/rsign2) → rsign w PATH. Odtworzenie:
-# cargo install rsign2 --version 0.6.7 --locked --root /danaco-nexus/danaco-cache/build/rsign2
-RSIGN_DEFAULT="/danaco-nexus/danaco-cache/build/rsign2/bin/rsign"
-if [ -n "${DANACO_TOO_RSIGN:-}" ]; then RSIGN="$DANACO_TOO_RSIGN"
-elif [ -x "$RSIGN_DEFAULT" ]; then RSIGN="$RSIGN_DEFAULT"
-else RSIGN="$(command -v rsign 2>/dev/null || printf '%s' "$RSIGN_DEFAULT")"; fi
-ALIAS_KEYSTORE="danaco-too"
-
-# Budżet rozmiaru ZIP rozszerzenia (500 KB, metryka „Rozmiar rozszerzenia (ZIP)”) — wspólny dla build-extension.sh i tests/performance/size_budgets.sh.
-EXTENSION_ZIP_BUDGET=512000
-export EXTENSION_ZIP_BUDGET
+. "$ROOT/tools/config.sh" || exit 2
+SECRETS="$DANACO_TOO_SECRETS"
+KEYSTORE="$DANACO_TOO_KEYSTORE"
+KEYSTORE_PASSWORD="$DANACO_TOO_KEYSTORE_PASSWORD"
+UPDATE_KEY="$DANACO_TOO_UPDATE_KEY"
+UPDATE_PASSWORD="$DANACO_TOO_UPDATE_PASSWORD"
+PUBLIC_KEY="$DANACO_TOO_PUBLIC_KEY"
+# `rsign` (rsign2 0.6.7) to minisign w Rust: ten sam format kluczy i podpisów; wybór programu: tools/config.sh (DANACO_TOO_RSIGN).
+RSIGN="$DANACO_TOO_RSIGN"
+ALIAS_KEYSTORE="$DANACO_TOO_KEYSTORE_ALIAS"
+EXTENSION_ZIP_BUDGET="$DANACO_TOO_EXTENSION_ZIP_BUDGET"
 
 # Katalog wytworów: <RESULT>/<version>/ (poza repozytorium: artifacts/ jest w .gitignore).
-RESULT="${DANACO_TOO_RELEASE_RESULT:-$ROOT/artifacts/release}"
+RESULT="$DANACO_TOO_RELEASE_RESULT"
 
 info() { printf '[wydanie] %s\n' "$*"; }
 error() { printf '[wydanie] BŁĄD: %s\n' "$*" >&2; exit 1; }

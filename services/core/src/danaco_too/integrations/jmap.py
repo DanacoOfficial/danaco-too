@@ -23,6 +23,8 @@ from typing import Any
 
 import httpx
 
+from ..constants import PAGE_SIZE
+
 USED = [
     "urn:ietf:params:jmap:core",
     "urn:ietf:params:jmap:mail",
@@ -157,7 +159,7 @@ class JmapClient:
             raise JmapError(f"brak skrzynki o roli {role}")
         return identifiers[0]
 
-    async def list_messages(self, limit: int = 50, *, unread_only: bool = False, with_body: bool = False) -> list[MailMessage]:
+    async def list_messages(self, limit: int = PAGE_SIZE, *, unread_only: bool = False, with_body: bool = False) -> list[MailMessage]:
         account, _ = await self._account()
         input_value = await self._mailbox("inbox")
         filter_value: dict[str, Any] = {"inMailbox": input_value}

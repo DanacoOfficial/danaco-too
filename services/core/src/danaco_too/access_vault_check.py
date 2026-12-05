@@ -33,7 +33,6 @@ from .integrations.jmap import JmapClient, JmapError
 from .privilege_broker import PrivilegeBroker
 
 CODE_SSH_ERROR = 255
-CODE_TIMEOUT = 124
 
 
 class Checker:
@@ -71,7 +70,7 @@ class Checker:
     async def _computer_tunnel(self, name: str, actor: str) -> tuple[bool, str]:
         program = self.configuration.ssh_program
         result = await self.broker.execute(
-            "computer_tunnel", name, lambda scope: computer_ssh_argv(program, scope, ["true"]),
+            "computer_tunnel", name, lambda scope: computer_ssh_argv(program, scope, ["true"], self.configuration.executor_ssh_connect_timeout_s),
             target="credential.check", actor=actor, timeout_s=self.configuration.credential_check_timeout_s,
         )  # fmt: skip
         if result.timed_out:
@@ -80,12 +79,13 @@ class Checker:
 
     async def _server_sudo(self, name: str, actor: str) -> tuple[bool, str]:
         program, limit = self.configuration.ssh_program, self.configuration.credential_check_timeout_s
+        connect = self.configuration.executor_ssh_connect_timeout_s
 
         def without_password(scope: dict[str, Any]) -> tuple[list[str], dict[str, str]]:
-            return server_ssh_argv(program, scope.get("sshTarget") or name, ["sudo", "-n", "true"]), {}
+            return server_ssh_argv(program, scope.get("sshTarget") or name, ["sudo", "-n", "true"], connect), {}
 
         def with_password(scope: dict[str, Any]) -> tuple[list[str], dict[str, str]]:
-            return server_ssh_argv(program, scope.get("sshTarget") or name, ["sudo", "-S", "-p", "", "true"]), {}
+            return server_ssh_argv(program, scope.get("sshTarget") or name, ["sudo", "-S", "-p", "", "true"], connect), {}
 
         first = await self.broker.execute("server_sudo", name, without_password, target="credential.check", actor=actor, timeout_s=limit)
         if first.timed_out:

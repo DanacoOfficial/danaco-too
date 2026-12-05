@@ -34,7 +34,6 @@ from .decisions import SyncResult, synchronize
 from .devices import DeviceService
 from .embeddings import Embedder, create_embedder
 from .hub import EventHub
-from .integrations.settings import load_settings
 from .memory import MemoryService
 from .memory_review import ListenerNotifications
 from .model_accounts import AccountQueue, RotatingGate
@@ -145,24 +144,26 @@ async def build_services(
     embedder = embedder or create_embedder(configuration)
     account_queue = AccountQueue(
         configuration.model_accounts_state_file, configuration.data_dir, path_rules=configuration.model_accounts_rules_file,
-        threshold=configuration.model_accounts_threshold,
+        threshold=configuration.model_accounts_threshold, max_age_s=configuration.model_accounts_max_state_age_s,
     )  # fmt: skip
     gate = model_gate or create_gate(configuration)
     if gate is not None and model_gate is None and configuration.model_rotation:
         gate = RotatingGate(gate, account_queue, configuration.model_rotation_max_attempts)
     vault = Vault(pool, configuration.credentials_key_file)
-    broker = PrivilegeBroker(vault, audit, launcher)
+    broker = PrivilegeBroker(
+        vault, audit, launcher, default_timeout_s=configuration.broker_timeout_s, fallback_path=configuration.fallback_path
+    )
     services = Services(
         vault=vault,
         broker=broker,
-        checker=Checker(broker, configuration, load_settings().jmap_url, jmap_transport=jmap_transport),
+        checker=Checker(broker, configuration, configuration.jmap_url, jmap_transport=jmap_transport),
         config=configuration,
         pool=pool,
         hub=hub,
         audit=audit,
         devices=DeviceService(pool, configuration, hub),
         memory=MemoryService(pool, configuration, embedder),
-        queue=JobQueue(pool),
+        queue=JobQueue.from_config(pool, configuration),
         conversations=ConversationService(pool, configuration, hub, audit, gate),
         agents=adapter_agents or create_adapter_agents(configuration),
         orders=OrderWatcher(configuration.orders_dir, hub),
@@ -173,7 +174,9 @@ async def build_services(
     services.conversations.after_turn = services.save_turn_in_memory
     # Wykonawca narzędzi modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): narzędzia serwerowe z usług rdzenia, narzędzia urządzeń przez most
     # device.action. Używany WYŁĄCZNIE w turach właściciela (conversation.py przekazuje owner_initiated=True).
-    bridge = DeviceEventBridge(lambda device_id, payload: hub.publish("device.action", device_id, payload))
+    bridge = DeviceEventBridge(
+        lambda device_id, payload: hub.publish("device.action", device_id, payload), timeout_s=configuration.tools_timeout_s
+    )
     services.bridge = bridge
     services.conversations.tools = ToolExecutor(
         build_server_handlers(services, integration_provider=lambda: services.integrations), bridge

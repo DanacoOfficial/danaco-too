@@ -35,8 +35,8 @@ Uruchomienie na serwerze: `tools/test-cluster.sh python -m pytest -q tests/e2e`.
 Pominięcie testu nie jest zaliczeniem bramki wydania:
 
 - gdy `DANACO_TOO_E2E_<PLATFORM>=1`, a adapter platformy nie jest zarejestrowany, `require()` zgłasza `AssertionError`; pominięcie zostaje tylko wtedy, gdy platforma nie jest włączona zmienną;
-- `tools/ladder.sh release` z `LADDER_EXTENSION=1` uruchamia zestaw rozszerzenia (`pnpm --dir apps/extension run build:e2e` i `run e2e --reporter=list,junit`) i liczy elementy `skipped` w raporcie junit; wartość większa od 0 oraz brak pliku junit są błędem kroku;
-- `LADDER_ANDROID=1` i `LADDER_WINDOWS=1` uruchamiają `tests/e2e` z odpowiednią zmienną `DANACO_TOO_E2E_<P>=1`; do czasu rejestracji adaptera kończy się to porażką, bo bramka nie może zostać zaliczona bez klienta.
+- `tools/ladder.sh release` z `DANACO_TOO_LADDER_EXTENSION=1` uruchamia zestaw rozszerzenia (`pnpm --dir apps/extension run build:e2e` i `run e2e --reporter=list,junit`) i liczy elementy `skipped` w raporcie junit; wartość większa od 0 oraz brak pliku junit są błędem kroku;
+- `DANACO_TOO_LADDER_ANDROID=1` i `DANACO_TOO_LADDER_WINDOWS=1` uruchamiają `tests/e2e` z odpowiednią zmienną `DANACO_TOO_E2E_<P>=1`; do czasu rejestracji adaptera kończy się to porażką, bo bramka nie może zostać zaliczona bez klienta.
 
 ## Testy bezpieczeństwa (`tests/security`)
 
@@ -48,8 +48,8 @@ Testy SEC01–SEC13 i uzupełniające. Rdzeniowe działają na tymczasowym klast
 | `test_sec_devices.py` | SEC03 (odwołanie, WebSocket ≤ 5 s), SEC05 (działania krytyczne), SEC06 (kod rejestracji, limit prób), SEC07 (integralność, powtórzenia), podszycie urządzenia, odwołany klucz, limit szybkości, fuzzing wejść |
 | `test_sec_audit_logs.py` | SEC08 (łańcuch skrótów), audyt bez treści, redakcja sekretów, wyciek w dzienniku technicznym |
 | `test_sec_artifacts.py` | SEC04 (klucze i adresy wewnętrzne), SEC12 (sudo, klucze SSH) w źródłach i rozpakowanych artefaktach (`DANACO_TOO_ARTIFACTS`) |
-| `test_sec_manifests.py` | uprawnienia Androida, CSP i uprawnienia rozszerzenia (manifesty Chromium i Firefox budowane przez `node`; przy `LADDER_RELEASE=1` brak `node` jest błędem), CSP i uprawnienia Tauri, regresja `tools/secret-scan.sh` |
-| `scans.sh` | SEC11: osv-scanner, trivy fs, semgrep, gitleaks (bramka: 0 krytycznych bez wyjątku w `sec11-exceptions.txt`; brak wyniku lub błąd odczytu raportu to błąd skanu; `SCANS_REQUIRED=1` czyni błędem także brak narzędzia) |
+| `test_sec_manifests.py` | uprawnienia Androida, CSP i uprawnienia rozszerzenia (manifesty Chromium i Firefox budowane przez `node`; przy `DANACO_TOO_LADDER_RELEASE=1` brak `node` jest błędem), CSP i uprawnienia Tauri, regresja `tools/secret-scan.sh` |
+| `scans.sh` | SEC11: osv-scanner, trivy fs, semgrep, gitleaks (bramka: 0 krytycznych bez wyjątku w `sec11-exceptions.txt`; brak wyniku lub błąd odczytu raportu to błąd skanu; `DANACO_TOO_SCANS_REQUIRED=1` czyni błędem także brak narzędzia) |
 | `api_staging.sh` | SEC13 i TLS: testssl.sh, nagłówki, ZAP; wymaga adresu staging |
 
 SEC09 (klucz w sprzęcie) wymaga klienta na urządzeniu; kryterium jest w `tests/e2e` (część urządzeniowa S01). Znane błędy rdzenia są oznaczone dekoratorem z `known_issues.py`: test opisuje bezpieczne zachowanie i jest oczekiwaną porażką, a po poprawce kodu unittest zgłasza „unexpected success” i znacznik należy usunąć.

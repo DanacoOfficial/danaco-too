@@ -37,8 +37,6 @@ from .errors import ApiError
 
 log = logging.getLogger("danaco_too.voice")
 
-STT_ADDRESS = "https://speech.googleapis.com/v1/speech:recognize"
-TTS_ADDRESS = "https://texttospeech.googleapis.com/v1/text:synthesize"
 STT_CODECS = ("LINEAR16", "OGG_OPUS", "WEBM_OPUS")
 FREQUENCIES_OPUS = (8000, 12000, 16000, 24000, 48000)
 PCM_WINDOW_S = 55
@@ -128,7 +126,7 @@ class GoogleSpeech:
             "encoding": encoding, "sampleRateHertz": rate, "languageCode": language,
             "enableAutomaticPunctuation": True, "audioChannelCount": 1,
         }  # fmt: skip
-        data = await self._post(STT_ADDRESS, {"config": configuration, "audio": {"content": base64.b64encode(audio).decode()}})
+        data = await self._post(self.configuration.speech_stt_url, {"config": configuration, "audio": {"content": base64.b64encode(audio).decode()}})
         segments = []
         for result in data.get("results") or []:
             alternatives = result.get("alternatives") or []
@@ -142,7 +140,7 @@ class GoogleSpeech:
         if voice:
             voice_config["name"] = voice
         data = await self._post(
-            TTS_ADDRESS,
+            self.configuration.speech_tts_url,
             {"input": {"text": text}, "voice": voice_config, "audioConfig": {"audioEncoding": "OGG_OPUS", "speakingRate": rate}},
         )
         try:

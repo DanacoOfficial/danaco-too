@@ -37,10 +37,17 @@ import re
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any
+from typing import Any, NamedTuple
 
-BODY_LIMIT_B = 4_000_000
-TEXTS_LIMIT = 128
+
+class Limits(NamedTuple):
+    """Limity żądań usługi (kontrakt z klientem HttpEmbedder rdzenia)."""
+
+    body_bytes: int = 4_000_000
+    texts: int = 128
+
+
+LIMITS = Limits()
 
 
 class EncoderStub:
@@ -97,7 +104,7 @@ def build_server(encoder: Any, name: str, host: str, port: int) -> ThreadingHTTP
                 self._answer(404, {"error": "not_found"})
                 return
             length = int(self.headers.get("Content-Length") or 0)
-            if length <= 0 or length > BODY_LIMIT_B:
+            if length <= 0 or length > LIMITS.body_bytes:
                 self._answer(400, {"error": "bad_length"})
                 return
             try:
@@ -105,7 +112,7 @@ def build_server(encoder: Any, name: str, host: str, port: int) -> ThreadingHTTP
                 texts = request_body["input"]
                 if isinstance(texts, str):
                     texts = [texts]
-                if not isinstance(texts, list) or not texts or len(texts) > TEXTS_LIMIT or not all(isinstance(t, str) for t in texts):
+                if not isinstance(texts, list) or not texts or len(texts) > LIMITS.texts or not all(isinstance(t, str) for t in texts):
                     raise ValueError("input")
             except (ValueError, KeyError, TypeError):
                 self._answer(400, {"error": "bad_request"})
@@ -127,8 +134,8 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument("--mock", dest="stub", action="store_true", help="wektory haszujące bez modelu (testy)")
     parser.add_argument("--name", dest="name", default="bge-m3", help="etykieta modelu w odpowiedziach")
     parser.add_argument("--dim", type=int, default=1024, help="wymiar wektora w trybie --mock")
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=18482)
+    parser.add_argument("--host", required=True, help="adres nasłuchu")
+    parser.add_argument("--port", type=int, required=True, help="port nasłuchu")
     parser.add_argument("--batch-size", dest="batch_size", type=int, default=16)
     args = parser.parse_args(argv)
     encoder = EncoderStub(args.dim) if args.stub else ModelEncoder(args.model, args.batch_size)

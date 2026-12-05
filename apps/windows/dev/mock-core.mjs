@@ -12,6 +12,7 @@
 // Uruchomienie: node dev/mock-core.mjs [port]   (domyślnie 18491). Wymaga Node ≥ 22 (WebSocket serwerowy przez moduł `ws` niepotrzebny: własna ramka).
 import http from 'node:http';
 import crypto from 'node:crypto';
+import { CHALLENGE_TTL_S } from './config.mjs';
 
 const PORT = Number(process.argv[2] ?? 18491);
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
@@ -62,7 +63,7 @@ function wav(seconds = 1.2, frequency = 24_000) {
 const voiceRequests = [];
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://x');
+  const url = new URL(req.url, 'http://' + (req.headers.host ?? 'mock'));
   const p = url.pathname;
   if (p === '/api/health') return json(res, 200, { status: 'ok', version: '0.2.0', sha: 'mock' });
   if (p === '/__voice') return json(res, 200, { items: voiceRequests });
@@ -108,7 +109,7 @@ server.on('upgrade', (req, socket) => {
   if (req.url !== '/ws') return socket.destroy();
   const accept = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + GUID).digest('base64');
   socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
-  socket.write(frame(JSON.stringify(envelope('auth.challenge', { nonce: crypto.randomBytes(18).toString('base64url'), expiresInSeconds: 30 }))));
+  socket.write(frame(JSON.stringify(envelope('auth.challenge', { nonce: crypto.randomBytes(18).toString('base64url'), expiresInSeconds: CHALLENGE_TTL_S }))));
   let authenticated = false;
   socket.on('data', (buf) => {
     if ((buf[0] & 0x0f) === 8) return socket.end();

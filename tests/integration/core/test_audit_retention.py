@@ -12,7 +12,6 @@
 
 import itertools
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -21,9 +20,9 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
-from helpers import ROOT, Environment, require_db
+from helpers import ROOT, Environment, require_db, system_environment
 
-BASE_PROCESS_ENVIRONMENT = {k: os.environ[k] for k in ("PATH", "HOME", "LANG", "LC_ALL") if k in os.environ}
+BASE_PROCESS_ENVIRONMENT = system_environment(("PATH", "HOME", "LANG", "LC_ALL"))
 
 
 def run_module(s: Environment, module: str, *args: str, **env) -> subprocess.CompletedProcess:
