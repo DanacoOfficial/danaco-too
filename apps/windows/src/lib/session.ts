@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/windows/src/lib/session.ts
+// Responsibility:   Implements session.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Wspólne dla okien: stan urządzenia i uruchomienie sesji WebSocket z podpisem z Rust.
 import type { Envelope } from '@danaco-too/contract';
 import { call } from './bridge';
@@ -47,3 +54,7 @@ export const STATE_LABELS: Record<ConnectionState, string> = {
   offline: 'Offline',
   revoked: 'Urządzenie odwołane',
 };
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

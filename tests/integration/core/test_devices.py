@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/integration/core/test_devices.py
+# Responsibility:   Implements test_devices.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Uwierzytelnienie urządzeń (decyzja „Uwierzytelnienie urządzeń”): rejestracja kodem, podpisane żądania, nonce, okno czasu, rotacja klucza, odwołanie."""
 
 import json
@@ -324,3 +331,7 @@ def auth_device(environment, kind: str = "android"):
 
 if __name__ == "__main__":
     unittest.main()
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

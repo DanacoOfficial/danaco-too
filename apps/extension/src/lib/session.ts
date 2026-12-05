@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/extension/src/lib/session.ts
+// Responsibility:   Implements session.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Tożsamość urządzenia i klient rdzenia — ten sam kod co klient webowy (apps/web/src/core): podpisy Ed25519, trasy /api, kanał /ws.
 import { CoreClient } from '../../../web/src/core/client.ts';
 import { IndexedDbStore, type Store, type Identity } from '../../../web/src/core/storage.ts';
@@ -60,3 +67,7 @@ export function suggestedName(): string {
   const system = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
   return `Rozszerzenie · ${browser}${system ? ` · ${system}` : ''}`;
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/windows/src/platform/signature.ts
+// Responsibility:   Implements signature.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Podmiana modułu apps/web/src/core/signature.ts w aplikacji Windows (wtyczka `web-module-substitution` w vite.config.ts).
 // Klucz Ed25519 nie żyje w WebCrypto webview, tylko w Rust: jest zapisany w Menedżerze poświadczeń Windows i nigdy nie
 // trafia do JavaScriptu. Interfejs dostaje nieprzezroczyste uchwyty zamiast CryptoKey, a podpis wykonuje polecenie
@@ -78,3 +85,7 @@ export async function composeConfirmation(
 ): Promise<Confirmation> {
   return invoke<Confirmation>('sign_confirmation', { action, body: bodyWithoutConfirmation });
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

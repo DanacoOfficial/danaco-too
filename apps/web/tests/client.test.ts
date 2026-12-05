@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/web/tests/client.test.ts
+// Responsibility:   Implements client.test.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CoreError, CoreClient, SignatureRefusalCounter, channelAuthorizationError, errorReaction } from '../src/core/client.ts';
@@ -186,3 +193,7 @@ test('historiaPelna nie zapętla się, gdy rdzeń zgłasza hasMore bez postępu 
   assert.equal(calls, 2, 'drugie pobranie z po=3 zwraca te same seq, więc przerywamy');
   assert.equal(result.hasMore, true);
 });
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

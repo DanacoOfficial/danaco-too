@@ -20,6 +20,9 @@ refusal() {
 # Format: białe znaki w zindeksowanych zmianach (zgodnie z .editorconfig).
 git diff --cached --check || refusal "błędy białych znaków w zindeksowanych zmianach (git diff --cached --check)."
 
+# Standard projektu (warstwa 1): szybki podzbiór reguł dla zmian w indeksie.
+python3 -I tools/standard/check-project-standard.py --root "$ROOT" --staged || refusal "kontrola standardu projektu (tools/standard/check-project-standard.py --staged) zgłasza naruszenia."
+
 PYTHON_FILES=()
 SHELL_FILES=()
 while IFS= read -r -d '' file; do
@@ -32,7 +35,7 @@ done < <(git -c core.quotepath=off diff --cached --name-only -z --diff-filter=AC
 # Analiza statyczna zmienionych plików Pythona.
 if [ "${#PYTHON_FILES[@]}" -gt 0 ]; then
   if command -v ruff > /dev/null 2>&1; then
-    ruff check --no-cache "${PYTHON_FILES[@]}" || refusal "ruff check zgłasza błędy w zmienionych plikach Pythona."
+    ruff check --no-cache --force-exclude "${PYTHON_FILES[@]}" || refusal "ruff check zgłasza błędy w zmienionych plikach Pythona."
   else
     echo "pre-commit: pominięto ruff (program niedostępny)." >&2
   fi

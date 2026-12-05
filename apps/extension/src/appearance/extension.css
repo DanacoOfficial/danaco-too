@@ -1,6 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
+/* */
+/* Module:           apps/extension/src/appearance/extension.css */
+/* Responsibility:   Configures extension.css. */
+/* Dependencies:     none */
+/* Author:           Danaco Official */
+/* Version:          1.0.0, 2026-12-05 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 /* Danaco Too — rozszerzenie: panel boczny i okienko „Dziś”.
    Używa WYŁĄCZNIE zmiennych --too-* z tokens.css (plik podmienialny, scripts/sync-tokens.mjs) — bez własnych kolorów. */
 
@@ -275,3 +282,7 @@ html:not([data-theme=dark]) .switch-theme .ik:first-child { display: none; }
 
 /* paski przewijania w barwach motywu (Firefox rysuje je inaczej niż Chromium) */
 .thread, .login, .hints { scrollbar-width: thin; scrollbar-color: var(--too-line-strong) transparent; }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/core/src/danaco_too/access_vault.py
+# Responsibility:   Implements access_vault.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Moduł „Dostępy”: sejf poświadczeń Danaco Official (menedżer haseł z automatycznym użyciem przez asystenta).
 
 Wartości sekretne są zapisane wyłącznie jako AES-256-GCM w kolumnie `credentials.encrypted_payload`; klucz leży poza
@@ -310,3 +317,7 @@ class Vault:
 
     async def mark_used(self, access_id: str) -> None:
         await self.pool.execute("UPDATE credentials SET last_used_at = now() WHERE id = $1", uuid.UUID(access_id))
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

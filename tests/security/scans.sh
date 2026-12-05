@@ -2,6 +2,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/security/scans.sh
+# Responsibility:   Implements scans.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 # SEC11: skany zależności i kodu (osv-scanner, trivy fs, semgrep) + gitleaks na repozytorium.
 #   tests/security/scans.sh [results_directory]
 # Bramka: 0 krytycznych (CVSS ≥ 9,0 / CRITICAL) bez uzasadnienia w tests/security/sec11-exceptions.txt (jeden identyfikator w wierszu,
@@ -175,3 +182,7 @@ fi
 
 [ "$STATUS" -eq 0 ] && printf 'skany zależności i kodu: OK\n' || printf 'skany zależności i kodu: BŁĄD (critical bez wyjątku, sekrety, failure skanera albo brak wymaganego narzędzia)\n'
 exit "$STATUS"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

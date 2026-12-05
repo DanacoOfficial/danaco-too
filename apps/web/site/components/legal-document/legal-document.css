@@ -1,6 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
+/* */
+/* Module:           apps/web/site/components/legal-document/legal-document.css */
+/* Responsibility:   Configures legal-document.css. */
+/* Dependencies:     none */
+/* Author:           Danaco Official */
+/* Version:          1.0.0, 2026-12-05 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 /* Komponent legal-document: czytelny skład dokumentów (polityka prywatności). */
 .legal-document { padding: var(--interval-8) 0 var(--interval-9); background-color: var(--color-background); }
 .legal-document-content { max-width: 760px; }
@@ -11,3 +18,7 @@
 .legal-document-content p { margin-top: var(--interval-3); }
 .legal-document-content ul { margin: var(--interval-3) 0 0; padding-left: var(--interval-5); }
 .legal-document-content li { margin-top: var(--interval-2); }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

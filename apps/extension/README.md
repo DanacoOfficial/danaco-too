@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           apps/extension/README.md -->
+<!-- Responsibility:   Documents README.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # apps/extension — rozszerzenie przeglądarki Danaco Too
 
 Manifest V3 z jednego źródła dla **Chromium** (Chrome, Edge: `side_panel`, service worker) i **Firefoksa** (`sidebar_action`, skrypt tła, `gecko.id` `too@danaco-group.pl`). Rdzeń: `https://too.danaco-group.pl`.
@@ -69,3 +76,7 @@ Chrome/Edge: `chrome://extensions` → Tryb dewelopera → Załaduj rozpakowane 
 - Panel boczny i okienko nie są sterowalne z Playwrighta — w E2E ich strony są otwierane jako karty rozszerzenia; menu i skróty wywołuje haczyk testowy tła.
 - Przycisk „Zapytaj o tę stronę” w panelu nie otrzymuje `activeTab` (przeglądarka przyznaje go tylko ikonie okienka, menu kontekstowemu i skrótom), a manifest nie deklaruje uprawnień opcjonalnych. Działa więc wyłącznie na karcie, dla której dostęp już przyznano (otwarcie panelu skrótem, okienko, menu, `Alt+Shift+Y`); w innym wypadku panel pokazuje komunikat „Użyj skrótu Alt+Shift+Y lub menu kontekstowego, aby zapytać o tę stronę.” zamiast błędu. W oknie odłączonym karta jest szukana w oknie przeglądarki (`tabs.query({active:true, windowId})`), nie w oknie panelu. Haczyk `e2eTargetTab` działa tylko w kompilacji testowej.
 - Rozszerzenie nie wykonuje działań krytycznych (poziom `browser`).
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

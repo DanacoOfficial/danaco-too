@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/e2e/platforms.py
+# Responsibility:   Implements platforms.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Platformy scenariuszy odbioru S01–S15: rdzeń w procesie (zawsze), emulator Androida, maszyna `windows`, rozszerzenie.
 
 Część „rdzeniowa” każdego scenariusza działa zawsze na aplikacji rdzenia z mock-model i mock-agentami (to, co rdzeń gwarantuje
@@ -55,3 +62,7 @@ class DevicePlatform:
 ANDROID = DevicePlatform("Android (emulator `android` API 35 / telefon)", "DANACO_TOO_E2E_ANDROID", "klienta Android", "android-emulator, maestro")
 WINDOWS = DevicePlatform("Windows (maszyna `windows`)", "DANACO_TOO_E2E_WINDOWS", "klienta Windows", "maszyna-windows, tauri-driver")
 EXTENSION = DevicePlatform("rozszerzenie przeglądarki (Playwright --load-extension)", "DANACO_TOO_E2E_EXTENSION", "rozszerzenia", "playwright")
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

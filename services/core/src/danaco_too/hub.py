@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/core/src/danaco_too/hub.py
+# Responsibility:   Implements hub.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Centrum zdarzeń: numerowanie (seq), bufor wznowienia i rozgłaszanie do subskrybentów WS/SSE (decyzja „Kanał: WebSocket + SSE/HTTP”).
 
 Jeden licznik `seq` dla całego rdzenia (jedno urządzenie osobiste, jeden proces). Licznik startuje od czasu
@@ -115,3 +122,7 @@ class EventHub:
                 subscriber.close()
                 count += 1
         return count
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/integration/core/test_access_vault.py
+# Responsibility:   Implements test_access_vault.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Moduł „Dostępy” na prawdziwej bazie: API (lista, dodanie z potwierdzeniem, odwołanie, sprawdzenie), szyfrowanie w bazie,
 audyt bez wartości, broker, adapter poczty z sejfu, adapter wykonawczy — z atrapami JMAP i SSH."""
 
@@ -379,3 +386,7 @@ class TestVaultWithoutKey(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

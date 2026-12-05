@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           CONTRIBUTING.md -->
+<!-- Responsibility:   Documents CONTRIBUTING.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Zasady pracy w repozytorium
 
 ## Gałęzie i zmiany
@@ -22,7 +29,9 @@ bash tools/secret-scan.sh        # wzorce sekretów
 gitleaks git --redact --no-banner .
 ```
 
-Kontrola PR (`.github/workflows/pr-checks.yml`) powtarza te kontrole, sprawdza zależności i buduje każdy element wydania.
+Kontrole uruchamiają hooki lokalne (`.githooks`, aktywacja: `git config core.hooksPath .githooks`): `pre-commit` sprawdza zindeksowane zmiany
+(białe znaki, ruff, shellcheck, gitleaks, `python3 -I tools/standard/check-project-standard.py --staged`), `pre-push` uruchamia gitleaks na nowych
+commitach, `python3 -I tools/standard/check-project-standard.py --full` i `bash tools/ladder.sh fast`. Workflow GitHub Actions i Dependabot są wyłączone.
 
 ## Wydania
 Kod trafia na serwer wyłącznie wydaniem z commita wypchniętego na GitHub (`deploy/README.md`):
@@ -31,3 +40,7 @@ Kod trafia na serwer wyłącznie wydaniem z commita wypchniętego na GitHub (`de
 
 ## Zmiany w historii
 Każda zmiana widoczna dla użytkowników trafia do `CHANGELOG.md` w sekcji `Niewydane`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

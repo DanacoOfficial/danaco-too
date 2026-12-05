@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/windows/dev/mock-core.mjs
+// Responsibility:   Implements mock-core.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Atrapa rdzenia w kształcie prawdziwego API (/api/…, WS /ws z wyzwaniem) — BEZ weryfikacji podpisów. Tylko do prób lokalnych.
 // Uruchomienie: node dev/mock-core.mjs [port]   (domyślnie 18491). Wymaga Node ≥ 22 (WebSocket serwerowy przez moduł `ws` niepotrzebny: własna ramka).
 import http from 'node:http';
@@ -115,3 +122,7 @@ server.on('upgrade', (req, socket) => {
 });
 setInterval(() => { for (const s of sockets) s.write(frame(JSON.stringify(envelope('system.heartbeat', { time: now() })))); }, 10_000);
 server.listen(PORT, '0.0.0.0', () => console.log(`mock-core (kształt prawdziwego API, bez podpisów) na :${PORT}`));
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/windows/src-tauri/src/toolbox.rs
+// Responsibility:   Implements toolbox.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 //! Przybornik krawędzi: wąski uchwyt przy wybranej krawędzi wybranego monitora, wysuwany po najechaniu kursorem albo
 //! skrótem (Ctrl+Alt+P) do paska z szybkimi działaniami. Okno zawsze na wierzchu, bez paska zadań, z animacją wysuwania.
 //! Opcja „Rezerwuj miejsce przy krawędzi” rejestruje wysunięty pasek jako AppBar (`SHAppBarMessage`): system zmniejsza
@@ -217,3 +224,7 @@ mod tests {
         assert_eq!(serde_json::from_str::<ToolboxSettings>("{}").unwrap(), ToolboxSettings::default());
     }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

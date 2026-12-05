@@ -1,0 +1,27 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           pyproject.toml
+# Responsibility:   Configures pyproject.toml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+[tool.pytest.ini_options]
+pythonpath = ["services/core/src", "services/worker/src", "packages/python"]
+testpaths = ["services/core/tests", "services/worker/tests", "tests/integration"]
+addopts = "-p no:cacheprovider"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["packages/python/danaco_too_contract", ".venv", "tools/standard"]
+
+[tool.ruff.lint]
+extend-select = ["I", "UP", "B"]
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

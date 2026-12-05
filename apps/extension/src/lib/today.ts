@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/extension/src/lib/today.ts
+// Responsibility:   Implements today.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Dzisiejszy dzień dla okienka: data po polsku, powitanie, zakres doby i terminy dnia (z /api/context i /api/calendar).
 
 export interface Deadline {
@@ -77,3 +84,7 @@ export function inflection(n: number, one: string, few: string, many: string): s
   const d = n % 100;
   return j >= 2 && j <= 4 && (d < 12 || d > 14) ? few : many;
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/core/src/danaco_too/voice.py
+# Responsibility:   Implements voice.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Głos (decyzja „Głos: STT/TTS Google Cloud przez rdzeń”): rozpoznawanie mowy (STT, pl-PL) i synteza mowy (TTS, Opus) przez REST API Google z kluczem API.
 
 Klucz (decyzja o kluczu: istniejący klucz Google `api/google-api.key`) rdzeń czyta z pliku
@@ -227,3 +234,7 @@ def create_voice(configuration: Config) -> VoiceService | None:
     if configuration.speech_mode == "google":
         return VoiceService(GoogleSpeech(configuration), configuration)
     return None
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

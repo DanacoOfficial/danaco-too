@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/core/src/danaco_too/revocations.py
+# Responsibility:   Implements revocations.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Nasłuch odwołań urządzeń: `pg_notify('too_revoke', <deviceId>)` → zamknięcie strumieni WS/SSE w tym procesie.
 
 `DeviceService.revoke` zamyka strumienie tylko w procesie, który wykonał odwołanie. Odwołanie z konsoli administracyjnej
@@ -72,3 +79,7 @@ class ListenerRevocations:
                     with contextlib.suppress(Exception):
                         await connection.close()
             await asyncio.sleep(self.retry_s)
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

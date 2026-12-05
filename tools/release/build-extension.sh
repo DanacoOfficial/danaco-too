@@ -2,6 +2,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tools/release/build-extension.sh
+# Responsibility:   Implements build-extension.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 # Budowa wydania rozszerzenia przeglądarki (Manifest V3, apps/extension): ZIP-y Chromium i Firefox (esbuild, bez eval) + SHA-256.
 #   tools/release/build-extension.sh
 # Wynik: <RESULT>/<version>/danaco-too-extension-<version>.zip (Chromium: Chrome, Edge)
@@ -45,3 +52,7 @@ package_extension() { # cel (chromium|firefox) plik_docelowy nazwa_czytelna
 
 package_extension chromium "$DIRECTORY/danaco-too-extension-$VERSION.zip" "Rozszerzenie przeglądarki (ZIP)"
 package_extension firefox "$DIRECTORY/danaco-too-extension-firefox-$VERSION.zip" "Rozszerzenie przeglądarki — Firefox (ZIP)"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

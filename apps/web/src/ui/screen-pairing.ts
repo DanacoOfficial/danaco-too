@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/web/src/ui/screen-pairing.ts
+// Responsibility:   Implements screen-pairing.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Ekran parowania: kod jednorazowy + klucz Ed25519 tej przeglądarki (niewyeksportowywalny). Teksty: TEKST.parowanie.
 // Dwa tryby z tym samym formularzem: „Pierwsze urządzenie” (kod rejestracji wydany na serwerze przez Danaco Official,
 // `python -m danaco_too.admin pair`) i „Kolejne urządzenie” (kod parowania z już sparowanego telefonu lub komputera).
@@ -112,3 +119,7 @@ export function mountPairing(app: App, root: HTMLElement, message?: string, mode
   });
   code.focus();
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

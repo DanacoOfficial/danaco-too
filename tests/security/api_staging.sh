@@ -2,6 +2,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/security/api_staging.sh
+# Responsibility:   Implements api_staging.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 # Kontrola TLS i API próbnej instancji za Caddy (staging) — protokoły i szyfry (testssl.sh), nagłówki bezpieczeństwa,
 # skan bazowy ZAP (gdy program jest dostępny). Wymaga adresu HTTPS staging; bez adresu krok jest POMINIĘTY (kod 0).
 #   tests/security/api_staging.sh https://staging.example.invalid [results_directory]
@@ -72,3 +79,7 @@ fi
 
 [ "$STATUS" -eq 0 ] && echo "api_staging: OK" || echo "api_staging: BŁĄD"
 exit "$STATUS"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

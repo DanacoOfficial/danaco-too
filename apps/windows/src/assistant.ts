@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/windows/src/assistant.ts
+// Responsibility:   Implements assistant.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Pomocnik przy kursorze: dymek przy zaznaczonym tekście. Zaznaczenie jest wyłącznie danymi — nie poleceniem.
 // Rozmowa głosowa (przycisk mikrofonu, skrót Ctrl+Alt+M, „Mów” w przyborniku): wypowiedź rozpoznaje rdzeń, odpowiedź jest
 // czytana na głos; zaznaczony tekst (jeśli jest) trafia do polecenia jako dane.
@@ -222,3 +229,7 @@ void import('@tauri-apps/api/event').then((m) => {
   void m.listen('helper:voice', () => void takeVoiceStart());
 });
 render();
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

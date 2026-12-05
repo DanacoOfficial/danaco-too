@@ -1,3 +1,14 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/extension/tests/e2e/extension.spec.mjs
+// Responsibility:   Implements extension.spec.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 // E2E Chromium z załadowanym rozszerzeniem (--load-extension, kompilacja dist-e2e/chromium) i atrapą rdzenia.
 // Panel boczny i okienko nie są sterowalne z Playwrighta, więc ich strony (panel.html, popup.html) otwierane są jako karty
 // rozszerzenia w rozmiarze panelu; menu kontekstowe i skróty wywoływane są przez haczyk testowy w service workerze.
@@ -273,3 +284,7 @@ test('kompilacja testowa łączy się wyłącznie z atrapą rdzenia', async () =
   expect(m.host_permissions).toEqual(['http://127.0.0.1/*']);
   expect(m.content_security_policy.extension_pages).toContain(CORE);
 });
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

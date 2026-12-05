@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/windows/src-tauri/src/autostart.rs
+// Responsibility:   Implements autostart.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 //! Autostart po zalogowaniu: wartość „Danaco Too” w `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` z poleceniem
 //! `"<ścieżka exe>" --hidden` (start w zasobniku). Tylko bieżący użytkownik — jak instalator NSIS (`currentUser`);
 //! plugin autostartu Tauri w trybie domyślnym pisze do HKLM, gdy proces ma token administratora.
@@ -32,3 +39,7 @@ pub fn set(enable: bool) -> Result<bool, String> {
     if enable { a.enable() } else { a.disable() }.map_err(|e| e.to_string())?;
     Ok(a.is_enabled().unwrap_or(enable))
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

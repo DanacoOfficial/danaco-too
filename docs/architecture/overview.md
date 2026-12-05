@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/architecture/overview.md -->
+<!-- Responsibility:   Documents overview.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Danaco Too — przegląd architektury
 
 ## Składniki i połączenia
@@ -55,3 +62,7 @@ Dane i usługi:
 | Pętla zwrotna serwera | brama `127.0.0.1:18480`, JMAP i CalDAV pod adresami z konfiguracji integracji (`services/core/src/danaco_too/integrations/settings.py`), gniazdo panelu | klucze i hasła w `/etc/danaco/secrets/danaco-too/`, nigdy w odpowiedziach do klientów |
 
 Decyzje architektoniczne: [`../adr/`](../adr/). Procedury: [`../runbooks/`](../runbooks/).
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

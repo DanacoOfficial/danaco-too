@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/web/tests/time.test.ts
+// Responsibility:   Implements time.test.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Korekta zegara z nagłówka Date odpowiedzi rdzenia: znacznik czasu podpisu ma mieścić się w oknie ±120 s rdzenia.
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -80,3 +87,7 @@ test('401 przy poprawnym zegarze nie jest ponawiane w kółko i nie wymaga korek
   await assert.rejects(k.state(), (e: unknown) => e instanceof CoreError && e.status === 401 && e.unauthorized && !e.revoked);
   assert.equal(calls, 1);
 });
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

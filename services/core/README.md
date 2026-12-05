@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           services/core/README.md -->
+<!-- Responsibility:   Documents README.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # services/core — rdzeń Danaco Too
 
 Rdzeń (Python ≥ 3.13, Starlette + uvicorn, `asyncpg`, `pydantic`): rejestr i uwierzytelnienie urządzeń, rozmowy ze strumieniem
@@ -115,3 +122,7 @@ tools/ladder.sh full                       # wszystko razem
 - Dziennik audytowy nie ma retencji (nienaruszalny); partycjonowanie i archiwizacja nie są zaimplementowane.
 
 Model (brama), głos, pamięć i osadzenia, agenci w tle, przegląd pamięci: [docs/runbooks/core-model-voice-memory-agents.md](../../docs/runbooks/core-model-voice-memory-agents.md).
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

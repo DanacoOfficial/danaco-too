@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/runbooks/core-model-voice-memory-agents.md -->
+<!-- Responsibility:   Documents core-model-voice-memory-agents.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Rdzeń — model, głos, pamięć, agenci
 
 Dokument uruchomieniowy modelu, głosu, pamięci i agentów (`services/core`). Podpisano: Danaco Official. Wszystkie wartości sekretów pozostają w plikach 0600 poza repozytorium.
@@ -60,3 +67,7 @@ Klucz (decyzja „istniejący klucz Google”): istniejący klucz Google (`api/g
 ## 5. Dziennik audytowy
 
 Każda trasa zapisuje wpis (kto, co, kiedy, skutek; parametry zredagowane, bez treści): nowe działania `chat.cancel`, `usage.summary`, `memory.review_list`, `memory.review_confirm`, `agents.list`, `voice.stt`, `voice.tts`, a systemowe `memory.capture` i `memory.review`. Odmowy i błędy też trafiają do dziennika (`denied:*`, `error:*`).
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

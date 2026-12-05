@@ -1,6 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
+/* */
+/* Module:           apps/windows/src/appearance/window.css */
+/* Responsibility:   Configures window.css. */
+/* Dependencies:     none */
+/* Author:           Danaco Official */
+/* Version:          1.0.0, 2026-12-05 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 /* Okno Windows bez ramy: belka klienta webowego jako pasek tytułu i przyciski sterowania oknem.
    Wyłącznie zmienne --too-* z tokens.css — po podmianie tokenów wygląd idzie za nimi. */
 html[data-platform='windows'], html[data-platform='windows'] body { height: 100%; overflow: hidden; }
@@ -25,3 +32,7 @@ html[data-platform='windows'], html[data-platform='windows'] body { height: 100%
 .app-first__description { display: block; color: var(--too-text-2); font-size: var(--too-fs-small); }
 .app-first { border: 0; margin: 4px 0 0; padding: 12px 0 0; min-width: 0; border-top: 1px solid var(--too-line); display: grid; gap: 2px; }
 .app-first legend { float: left; width: 100%; padding: 0; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--too-text-2); }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

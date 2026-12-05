@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/extension/src/lib/context.ts
+// Responsibility:   Implements context.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 /**
  * Kontekst strony = DANE, nigdy polecenie. Treść z karty idzie do rdzenia wyłącznie jako blok `EXTERNAL-DATA`
  * (source=web, trust=external), a pytanie użytkownika jest osobnym tekstem przed blokiem. Blok jest JSON-em,
@@ -125,3 +132,7 @@ export const DEFAULT_QUESTIONS = {
   selection: 'Wyjaśnij zaznaczony fragment.',
   page: 'Streść tę stronę w kilku punktach.',
 } as const;
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

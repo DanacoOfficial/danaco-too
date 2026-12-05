@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/core/src/danaco_too/integrations/phone.py
+# Responsibility:   Implements phone.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Zdarzenia telefonu z Androida (SMS, nieodebrane połączenia) → klasyfikacja → powiadomienie (decyzja „SMS: telefon jako jedyna bramka”).
 
 Treść SMS jest danymi: zapisujemy co najwyżej krótki fragment, a dla kodów jednorazowych nic. Powiadomienie nie zawiera treści.
@@ -87,3 +94,7 @@ class PhoneEventService:
     async def list(self, limit: int = 50) -> list[dict[str, Any]]:
         lines = await self.pool.fetch("SELECT * FROM phone_events ORDER BY occurred_at DESC LIMIT $1", max(1, min(limit, 200)))
         return [event_description(w) for w in lines]
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

@@ -1,3 +1,14 @@
+-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+-- https://github.com/DanacoOfficial | support@danaco-group.pl
+--
+-- Module:           databases/migrations/002_devices.sql
+-- Responsibility:   Implements 002_devices.
+-- Dependencies:     none
+-- Author:           Danaco Official
+-- Version:          1.0.0, 2026-12-05
+-- License:          see the LICENSE file or https://www.danaco-group.pl
+
 -- Danaco Too — migracja 0002: urządzenia, kody rejestracji, nonce żądań (ADR-12). Idempotentna.
 
 -- Rejestr urządzeń. public_key = klucz publiczny Ed25519 (32 bajty, Base64).
@@ -40,3 +51,7 @@ CREATE TABLE IF NOT EXISTS request_nonces (
     PRIMARY KEY (device_id, nonce)
 );
 CREATE INDEX IF NOT EXISTS request_nonces_expires_idx ON request_nonces (expires_at);
+
+-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+-- Support: support@danaco-group.pl

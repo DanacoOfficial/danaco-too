@@ -2,6 +2,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tools/release/build-web.sh
+# Responsibility:   Implements build-web.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 # Budowa wydania klienta web (apps/web, Vite): ZIP zbudowanego katalogu dist + SHA-256 + manifest wytworu.
 #   tools/release/build-web.sh
 # Wynik: <RESULT>/<version>/danaco-too-web-<version>.zip (+ .sha256, .manifest.json). Ta sama zawartość trafia na
@@ -35,3 +42,7 @@ unzip -l "$TARGET" | grep -q ' index.html$' || error "w paczce brak index.html"
 write_manifest "$TARGET" "Web (klient przeglądarkowy, ZIP)" false "brak (paczka statyczna; integralność: minisign latest.json)"
 write_sha256 "$TARGET"
 info "gotowe: $TARGET ($(file_size "$TARGET") B)"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

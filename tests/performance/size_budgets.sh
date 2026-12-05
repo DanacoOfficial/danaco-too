@@ -2,6 +2,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/performance/size_budgets.sh
+# Responsibility:   Implements size_budgets.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 # Budżety rozmiaru paczek: APK arm64 ≤ 25 MB (uniwersalny ≤ 45 MB), NSIS ≤ 15 MB,
 # ZIP rozszerzenia ≤ EXTENSION_ZIP_BUDGET (tools/release/lib.sh, 500 KB).
 #   tests/performance/size_budgets.sh [--require] [artifacts_directory]
@@ -85,3 +92,7 @@ if [ "$found" -ne 1 ]; then
 fi
 [ "$STATUS" -eq 0 ] && echo "budżety rozmiaru: OK" || echo "budżety rozmiaru: BŁĄD"
 exit "$STATUS"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

@@ -2,6 +2,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/web/tools/build-site.mjs
+// Responsibility:   Implements build-site.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Budowa witryny Danaco Too (strona główna, polityka prywatności, SEO) z komponentów site/components/<nazwa>/.
 // Strony źródłowe (site/pages/**/index.html) są punktami montowania: zawierają wyłącznie metadane i wpisy
 // <div data-component="name"></div>. Budowa wstawia HTML komponentów (treść w HTML — SEO i szybkie pierwsze malowanie),
@@ -120,3 +127,7 @@ function copyPublic(source, target) {
 copyPublic(join(DIR, 'public'), TARGET);
 for (const p of ['robots.txt', 'sitemap.xml']) cpSync(join(W, 'seo', p), join(TARGET, p));
 console.log(`arkusz ${cssFile} (${css.length} B), moduły: ${[...jsFiles.values()].join(', ') || 'brak'}, komponenty: ${used.length}`);
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           tools/contracts/emitter-rust.mjs
+// Responsibility:   Implements emitter-rust.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Emiter Rust (serde) → apps/windows/src-tauri/src/contract.rs
 import { toSnake, parseType } from './load-contract.mjs';
 
@@ -106,3 +113,7 @@ export function emitRust(contract, hash) {
   w.push('];');
   return `${w.join('\n')}\n`;
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

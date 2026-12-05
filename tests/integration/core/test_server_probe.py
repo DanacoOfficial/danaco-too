@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/integration/core/test_server_probe.py
+# Responsibility:   Implements test_server_probe.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Próbna instancja rdzenia na wolnym porcie lokalnym (uvicorn jako osobny proces) + mock procesu Code CLI.
 
 Sprawdza to, co widzi Danaco Official: start z konfiguracji środowiska, /api/health, rejestrację kodem z konsoli admin,
@@ -188,3 +195,7 @@ class TestProbeInstance(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

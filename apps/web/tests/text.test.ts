@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/web/tests/text.test.ts
+// Responsibility:   Implements text.test.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Zestaw tekstów: zgodność eksportu JSON, typografia, słownictwo i formy liczebników.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -77,3 +84,7 @@ test('szablony i formy liczebników', () => {
   assert.equal(form(25, TEXT.memory.hits), 'trafień');
   assert.equal(form(112, TEXT.memory.hits), 'trafień');
 });
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

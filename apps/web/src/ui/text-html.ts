@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/web/src/ui/text-html.ts
+// Responsibility:   Implements text-html.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Wstawianie tekstów z zestawu do HTML: fragmenty `code` jako <code>, rozwijany blok „Szczegóły”.
 import { TEXT } from '../text/pl.ts';
 import { errorDescription, type Message } from '../text/errors.ts';
@@ -27,3 +34,7 @@ export function errorMessageFrom(error: unknown, fallback: Message, action?: str
 export function titleFromError(error: unknown, fallback: string): string {
   return errorDescription(error, fallback).title;
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

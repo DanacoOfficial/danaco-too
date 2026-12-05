@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/extension/tests/unit/window.test.ts
+// Responsibility:   Implements window.test.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_SIZE, isDetachedWindow, windowParams, validPosition } from '../../src/lib/window.ts';
@@ -20,3 +27,7 @@ test('parametry chrome.windows.create: okno typu popup, zapamiętane położenie
   assert.equal(isDetachedWindow(address), true);
   assert.equal(isDetachedWindow('chrome-extension://x/panel.html'), false);
 });
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

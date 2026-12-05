@@ -1,6 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
+/* */
+/* Module:           apps/web/site/components/page-footer/page-footer.css */
+/* Responsibility:   Configures page-footer.css. */
+/* Dependencies:     none */
+/* Author:           Danaco Official */
+/* Version:          1.0.0, 2026-12-05 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 /* Komponent page-footer: marka, kolumny odnośników, kontakt, dane spółki i polityka prywatności. */
 .page-footer { border-top: 1px solid var(--color-line); background: var(--color-background-2); padding: var(--interval-8) 0 var(--interval-6); }
 .page-footer-top { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); gap: var(--interval-6); }
@@ -12,3 +19,7 @@
 .page-footer-column a:hover { color: var(--color-text); text-decoration: underline; }
 .page-footer-bottom { margin-top: var(--interval-7); padding-top: var(--interval-5); border-top: 1px solid var(--color-line); color: var(--color-text-3); font-size: 13px; }
 @media (max-width: 860px) { .page-footer-top { grid-template-columns: 1fr 1fr; } .page-footer-brand { grid-column: 1 / -1; } }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

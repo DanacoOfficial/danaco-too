@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/adr/0001-android-native.md -->
+<!-- Responsibility:   Documents 0001-android-native.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # ADR-1 — Android: natywnie (Kotlin + Jetpack Compose)
 
 Status: obowiązująca. Podpisano: Danaco Official.
@@ -19,3 +26,7 @@ Natywnie (A): cała logika systemowa i interfejs w jednym zestawie narzędzi; We
 - Compose w nakładce wymaga własnych właścicieli cyklu życia (`ComposeView` w `WindowManager`).
 - Dwa języki interfejsu (Compose, TypeScript).
 - Wymagania systemowe (powiadomienia, SMS, połączenia, nakładka, mikrofon w tle, Keystore/StrongBox) wymagają odpowiednich uprawnień i mechanizmów systemu Android; wybór biblioteki słowa aktywującego rozstrzyga pomiar na telefonie.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/adr/0014-model-access-path.md -->
+<!-- Responsibility:   Documents 0014-model-access-path.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # ADR-14 — Ścieżka dostępu do modelu
 
 Status: obowiązująca. Podpisano: Danaco Official.
@@ -22,3 +29,7 @@ Hybryda (C): zaczynamy od B — miejsca konfiguracji `danaco-too/{voice,classifi
 
 - Atrapa `mock-model` (`tests/integration/mocks`) odtwarza strumień JSON takiego procesu, w tym pustą listę narzędzi i scenariusz `tool_use` do testu zasad niezależnych od modelu.
 - Koszt i `modelUsage` pochodzą ze zdarzenia wyniku.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

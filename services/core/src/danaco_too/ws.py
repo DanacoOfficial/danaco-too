@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/core/src/danaco_too/ws.py
+# Responsibility:   Implements ws.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Kanał zdarzeń: WebSocket /ws i zapas SSE GET /api/events (decyzje „Kanał: WebSocket + SSE/HTTP” i „Uwierzytelnienie urządzeń”).
 
 WebSocket: po otwarciu rdzeń wysyła `auth.challenge`; klient odpowiada `auth.response` (podpis Ed25519 nad nonce
@@ -441,3 +448,7 @@ def routes() -> list[Route | WebSocketRoute]:
         Route("/api/events", sse_events, methods=["GET"]),
         WebSocketRoute("/ws", ws_endpoint),
     ]
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

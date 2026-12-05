@@ -1,3 +1,14 @@
+-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+-- https://github.com/DanacoOfficial | support@danaco-group.pl
+--
+-- Module:           databases/migrations/012_access_vault.sql
+-- Responsibility:   Implements 012_access_vault.
+-- Dependencies:     none
+-- Author:           Danaco Official
+-- Version:          1.0.0, 2026-12-05
+-- License:          see the LICENSE file or https://www.danaco-group.pl
+
 -- Danaco Too — migracja 0012: moduł „Dostępy” (sejf poświadczeń Danaco Official). Idempotentna.
 -- encrypted_payload = AES-256-GCM (bajt wersji 0x01 ‖ nonce 12 B ‖ szyfrogram z tagiem); klucz poza bazą
 -- (/etc/danaco/secrets/danaco-too/credentials.key), dane dodatkowe uwierzytelnione (AAD) = id|kind|name.
@@ -19,3 +30,7 @@ CREATE TABLE IF NOT EXISTS credentials (
 CREATE UNIQUE INDEX IF NOT EXISTS credentials_active_name_idx
     ON credentials (kind, name) WHERE revoked_at IS NULL;
 CREATE INDEX IF NOT EXISTS credentials_created_idx ON credentials (created_at DESC);
+
+-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+-- Support: support@danaco-group.pl

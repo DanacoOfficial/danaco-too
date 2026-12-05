@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/core/src/danaco_too/orders.py
+# Responsibility:   Implements orders.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Zlecenia agentów: odczyt eksportu work-orders/*.json i wykrywanie zmian stanu.
 
 Schemat `work-orders.schema.json` leży w danaco-config (`hooks/work-mode/contracts/`); czytnik jest tolerancyjny:
@@ -100,3 +107,7 @@ class OrderWatcher:
             return False  # pusty stan początkowy nie jest zmianą
         self.hub.publish("agents.state", "system", {"items": orders})
         return True
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

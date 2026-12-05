@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           packages/kotlin/client-core/src/test/kotlin/pl/danaco/too/client/EnvelopeCodecTest.kt
+// Responsibility:   Implements EnvelopeCodecTest.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 package pl.danaco.too.client
 
 import java.time.Instant
@@ -106,3 +113,7 @@ class EnvelopeCodecTest {
         assertEquals(EnvelopeStatus.OK, envelope.status)
     }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

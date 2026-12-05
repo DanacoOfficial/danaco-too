@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/extension/src/lib/capture.ts
+// Responsibility:   Implements capture.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 /**
  * Odczyt karty WYŁĄCZNIE na gest użytkownika przez activeTab (ikona okienka, menu kontekstowe, skrót klawiszowy,
  * otwarcie panelu skrótem). Rozszerzenie nie ma stałego dostępu do stron ani skryptów treści; wstrzykiwana funkcja
@@ -44,3 +51,7 @@ export async function readTab(tab: chrome.tabs.Tab | undefined, margin?: Partial
     throw new ReadError(`Rozszerzenie nie ma teraz dostępu do tej karty. ${GESTURE_HINT}`);
   }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

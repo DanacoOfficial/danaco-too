@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/android/app/src/main/kotlin/pl/danaco/too/ui/too/Motion.kt
+// Responsibility:   Implements Motion.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 package pl.danaco.too.ui.too
 
 import android.provider.Settings
@@ -69,3 +76,7 @@ fun MessageWithMotion(visible: Boolean, content: @Composable () -> Unit) {
         exit = fadeOut(tween(Motion.time(TooMotion.INSTANT_MS, reduced))) + shrinkVertically(tween(Motion.time(TooMotion.INSTANT_MS, reduced))),
     ) { content() }
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

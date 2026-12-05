@@ -1,3 +1,14 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/web/tests/e2e/helper.cjs
+// Responsibility:   Implements helper.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 // Uruchamianie serwera atrapy (statyczny dist/ + atrapa rdzenia + mock-core) i oczekiwanie na gotowość portu.
 const { spawn } = require('node:child_process');
 const http = require('node:http');
@@ -27,3 +38,7 @@ async function startServer({ dist, port, mockScript, portMock = 18491 }) {
 }
 
 module.exports = { startServer };
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

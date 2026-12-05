@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/runbooks/release.md -->
+<!-- Responsibility:   Documents release.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Wydanie Danaco Too — budowa, podpis i publikacja
 
 Skrypty w `tools/release/` uruchamia na **danaco-nexus** konto `danaco-official`. Wytwory trafiają do katalogu
@@ -90,3 +97,7 @@ W katalogu zostają wytwory bieżącej i poprzedniej wersji (starsze usuwa się 
 - Zmiana hasła keystore'a: `keytool -storepasswd` na kopii, podmiana pliku i `.pass` przez root (`sudo install`, ACL odczytu dla konta budowy), wpis w rejestrze.
 - Wymiana klucza minisign: nowy klucz publiczny trzeba wbudować w klienty **przed** wydaniem podpisanym nowym kluczem.
 - `Brak read …` w skrypcie: ACL konta budowy zginęła po odtworzeniu pliku — `sudo setfacl -m u:danaco-official:r <file>`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

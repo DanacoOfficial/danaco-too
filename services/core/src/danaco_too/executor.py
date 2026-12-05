@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/core/src/danaco_too/executor.py
+# Responsibility:   Implements executor.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Adapter wykonawczy: zadania na serwerach i komputerze z poświadczeniami z sejfu (przez PrivilegeBroker).
 
 Zadania kolejki (worker):
@@ -206,3 +213,7 @@ def executor_handlers(executor: Executor) -> dict[str, Any]:
         await _execute_with_audit(executor, task, {"computer": computer[:100]}, data.get("command"), run)
 
     return {"exec.server": exec_server, "exec.computer": exec_computer}
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/extension/src/lib/environment.ts
+// Responsibility:   Implements environment.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Stałe kompilacji (esbuild define) i adresy rdzenia. Kompilacja produkcyjna zna wyłącznie https://too.danaco-group.pl.
 declare const __CORE__: string;
 declare const __E2E__: boolean;
@@ -19,3 +26,7 @@ export function wsChannelAddress(core: string = CORE): string {
 export function coreHost(core: string = CORE): string {
   return new URL(core).host;
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

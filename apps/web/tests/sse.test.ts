@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/web/tests/sse.test.ts
+// Responsibility:   Implements sse.test.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ParserSse } from '../src/core/sse.ts';
@@ -116,3 +123,7 @@ test('SSE: odpowiedź 401 pozostaje błędem BladRdzenia (bez kasowania tożsamo
   revoked.setIdentity({ deviceId: 'dev-1', privateKey: pair.privateKey });
   await assert.rejects(revoked.stream(null, () => undefined, new AbortController().signal), (e: unknown) => e instanceof CoreError && e.revoked);
 });
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

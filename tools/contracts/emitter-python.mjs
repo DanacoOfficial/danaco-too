@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           tools/contracts/emitter-python.mjs
+// Responsibility:   Implements emitter-python.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Emiter Python (stdlib: dataclass + enum, bez zależności) → packages/python/danaco_too_contract/
 import { parseType } from './load-contract.mjs';
 
@@ -189,3 +196,7 @@ export function emitPython(contract, hash) {
   ].join('\n');
   return { 'contract.py': `${w.join('\n')}\n`, '__init__.py': init, 'py.typed': '' };
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

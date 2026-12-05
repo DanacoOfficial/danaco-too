@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/architecture/signature-vectors.md -->
+<!-- Responsibility:   Documents signature-vectors.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # contracts/fixtures
 
 Wspólne przykłady JSON kontraktu (koperty, zdarzenia), odczytywane i zapisywane przez Kotlin, Rust, TypeScript i rdzeń; zgodność języków porównywana po kanonizacji (`ladder full`).
@@ -34,3 +41,7 @@ Skrót ciała to SHA-256 (hex) kanonicznego JSON-u ciała żądania **bez pola `
 5. **Zakaz liczb niecałkowitych i zapisanych wykładniczo w polu `secret`** (i w ogóle w ciele potwierdzanym): `1.0`, `0.5`, `1e3` serializują się różnie w Pythonie, JavaScripcie, Rust i Kotlinie, więc skrót by się rozjechał. Wartości takie przekazuje się jako napis albo liczba całkowita (np. `"0.5"`, `500`).
 
 Zmiana reguły albo prefiksu wymaga nowej wersji tekstu (`…-V2`), decyzji „Uwierzytelnienie urządzeń” i regeneracji wektorów funkcjami rdzenia.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

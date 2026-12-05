@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/windows/src/lib/chat.ts
+// Responsibility:   Implements chat.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Stan rozmowy: czyste funkcje — scalanie strumienia chat.chunk / chat.end.
 import type { ChatChunk, ChatEnd, MessageInfo } from '@danaco-too/contract';
 
@@ -66,3 +73,7 @@ export function applyEnd(s: ConversationState, e: ChatEnd): ConversationState {
 }
 
 export const answerOngoing = (s: ConversationState): boolean => s.messages.some((w) => w.status === 'ongoing');
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

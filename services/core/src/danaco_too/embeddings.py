@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/core/src/danaco_too/embeddings.py
+# Responsibility:   Implements embeddings.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Osadzenia tekstu liczone lokalnie (decyzja o osadzeniach na CPU; treść nie opuszcza infrastruktury): interfejs i dwie implementacje.
 
 - HashEmbedder: deterministyczny, bez modelu (haszowanie cech słów do wektora o stałym wymiarze). Służy testom
@@ -96,3 +103,7 @@ def create_embedder(configuration: Config) -> Embedder | None:
             raise ValueError("embedder=http wymaga embedding_url")
         return HttpEmbedder(configuration.embedding_url, configuration.vector_dim, configuration.embedding_model)
     return None
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

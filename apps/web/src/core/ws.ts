@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/web/src/core/ws.ts
+// Responsibility:   Implements ws.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Kanał główny zdarzeń: WebSocket /ws (decyzje „Kanał: WebSocket + SSE/HTTP” i „Uwierzytelnienie urządzeń”). Po otwarciu rdzeń wysyła `auth.challenge`; klient odpowiada `auth.response`
 // (podpis Ed25519 nad nonce i deviceId, opcjonalnie lastEventId). Wyzwanie wraca co 15 minut — odpowiadamy na każde.
 import type { Envelope } from '@danaco-too/contract';
@@ -134,3 +141,7 @@ export function startWsChannel(options: WsChannelOptions, onEvent: (k: Envelope)
     };
   });
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

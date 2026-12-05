@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           apps/windows/src-tauri/Cargo.toml
+# Responsibility:   Configures Cargo.toml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 [package]
 name = "danaco-too-windows"
 version.workspace = true
@@ -50,3 +57,7 @@ windows = { version = "0.62", features = [
 webview2-com = "0.39"
 # IAsyncOperation::join (oczekiwanie na wynik WinRT) — wydzielone z `windows` od 0.62.
 windows-future = "0.3"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

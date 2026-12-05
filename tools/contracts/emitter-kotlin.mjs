@@ -1,3 +1,14 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           tools/contracts/emitter-kotlin.mjs
+// Responsibility:   Implements emitter-kotlin.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 // Emiter Kotlin (kotlinx.serialization) → packages/kotlin/contract/
 import { parseType } from './load-contract.mjs';
 
@@ -105,3 +116,7 @@ export function emitKotlin(contract, hash) {
   w.push('}');
   return { 'Contract.kt': `${w.join('\n')}\n` };
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

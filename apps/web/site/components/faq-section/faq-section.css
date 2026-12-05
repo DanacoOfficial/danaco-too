@@ -1,6 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
+/* */
+/* Module:           apps/web/site/components/faq-section/faq-section.css */
+/* Responsibility:   Configures faq-section.css. */
+/* Dependencies:     none */
+/* Author:           Danaco Official */
+/* Version:          1.0.0, 2026-12-05 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 /* Komponent faq-section: lista pytań i odpowiedzi na natywnych elementach details/summary. */
 .faq-section-grid { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: var(--interval-7); align-items: start; }
 .faq-section-list { display: grid; gap: var(--interval-3); }
@@ -12,3 +19,7 @@
 .faq-section-position[open] summary::after { content: "−"; }
 .faq-section-position p { padding: 0 var(--interval-5) var(--interval-5); color: var(--color-text-2); }
 @media (max-width: 860px) { .faq-section-grid { grid-template-columns: 1fr; gap: var(--interval-5); } }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

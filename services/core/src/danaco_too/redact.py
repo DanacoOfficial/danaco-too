@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/core/src/danaco_too/redact.py
+# Responsibility:   Implements redact.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Redakcja parametrów do dziennika audytowego i technicznego: bez treści wiadomości i bez sekretów."""
 
 from __future__ import annotations
@@ -85,3 +92,7 @@ def truncate_text(text: str, limit: int) -> str:
     """Streszczenie ≤ limit znaków po zamaskowaniu sekretów."""
     text = mask_secrets(text)
     return text if len(text) <= limit else text[: limit - 1] + "…"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

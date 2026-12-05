@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/web/tools/export-texts.ts
+// Responsibility:   Implements export-texts.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Eksport zestawu tekstów (src/text/pl.ts) do contracts/schemas/text-pl.json — wspólne źródło dla Androida, Windows i rozszerzenia.
 // Uruchomienie z katalogu apps/web: node tools/export-texts.ts   (sprawdzenie zgodności: node tools/export-texts.ts --check)
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -22,3 +29,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   writeFileSync(PATH_JSON, textJson());
   console.log(`zapisano ${PATH_JSON}`);
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

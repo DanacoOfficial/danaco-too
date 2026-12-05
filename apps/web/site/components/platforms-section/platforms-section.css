@@ -1,6 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
+/* */
+/* Module:           apps/web/site/components/platforms-section/platforms-section.css */
+/* Responsibility:   Configures platforms-section.css. */
+/* Dependencies:     none */
+/* Author:           Danaco Official */
+/* Version:          1.0.0, 2026-12-05 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 /* Komponent platforms-section: cztery karty platform ze zrzutem, opisem i przyciskami pobierania. */
 .platforms-section-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--interval-5); margin-top: var(--interval-7); }
 .platforms-section-card { display: flex; flex-direction: column; border-radius: var(--radius-l); background: var(--color-pow); border: 1px solid var(--color-line); overflow: hidden; }
@@ -18,3 +25,7 @@
   .platforms-section-grid { grid-template-columns: 1fr; }
   .platforms-section-screenshot { height: 260px; }
 }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

@@ -1,6 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
+/* */
+/* Module:           apps/web/public/download/page.css */
+/* Responsibility:   Configures page.css. */
+/* Dependencies:     none */
+/* Author:           Danaco Official */
+/* Version:          1.0.0, 2026-12-05 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 /* Strony pobierania i instalacji Danaco Too (statyczne, poza klientem SPA). Wartości = tokeny Too, motyw ciemny
    (contracts/schemas/design-tokens.json); arkusz nie zmienia wyglądu aplikacji (src/styles). */
 @font-face { font-family: Inter; src: url('/fonts/inter.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
@@ -54,3 +61,7 @@ table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--s-line); vertical-align: top; }
 td code { overflow-wrap: anywhere; }
 footer { max-width: 1080px; margin: 0 auto; padding: 24px; color: var(--s-text-3); font-size: 13px; border-top: 1px solid var(--s-line); }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

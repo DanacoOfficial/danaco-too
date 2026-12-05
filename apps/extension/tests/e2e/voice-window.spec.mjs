@@ -1,3 +1,14 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/extension/tests/e2e/voice-window.spec.mjs
+// Responsibility:   Implements voice-window.spec.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 // E2E Chromium: rozmowa głosowa w panelu (atrapa mikrofonu --use-fake-device-for-media-stream z plikiem WAV: ton, potem
 // cisza — koniec wypowiedzi wykrywa VAD), rozpoznanie i synteza przez trasy rdzenia (voice.stt, voice.tts), skrót
 // Alt+Shift+M, odmowa i karta zgody na mikrofon, odłączenie panelu do okna (chrome.windows.create, zapamiętane położenie).
@@ -262,3 +273,7 @@ test('okno odłączone: chrome.windows.create typu popup, zapamiętane położen
   await window2.close();
   await panel.close();
 });
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

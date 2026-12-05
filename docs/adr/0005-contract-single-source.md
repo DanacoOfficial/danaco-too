@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           docs/adr/0005-contract-single-source.md -->
+<!-- Responsibility:   Documents 0005-contract-single-source.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # ADR-5 — Kontrakt: jedno źródło
 
 Status: obowiązująca. Podpisano: Danaco Official.
@@ -18,3 +25,7 @@ Pięć światów (Kotlin, Rust, TypeScript ×2, Python) bez wspólnego kompilato
 - Test świeżości (`tools/check-freshness.sh`) w `tools/ladder.sh fast` i w hooku `pre-commit`: ręczna zmiana wytworu albo `contract.json` bez generatora zatrzymuje commit.
 - Test zgodności koperty z kontraktem w `tests/integration/contract`.
 - Emiter Pythona generuje klasy `dataclass` ze stdlib (bez `pydantic`), by pakiet działał bez zależności; warstwa `pydantic` może zostać dodana bez zmiany kontraktu.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

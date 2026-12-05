@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           services/worker/README.md -->
+<!-- Responsibility:   Documents README.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # services/worker
 
 Worker (`danaco-too-worker`, moduł `danaco_too_worker`): kolejka w PostgreSQL (`SKIP LOCKED`, decyzja „Kolejka zadań: PostgreSQL `SKIP LOCKED`”), planista integracji,
@@ -49,3 +56,7 @@ pobierają te same rodzaje zadań (rodzaje się nakładają), a obsługi integra
 
 Planista zakłada `mail.sync` (i `calendar.sync`, gdy ustawiono `DANACO_TOO_CALDAV_URL`) co `DANACO_TOO_INTEGRATIONS_SYNC_INTERVAL_S`
 (domyślnie 300 s) oraz `integrations.cleanup` raz na dobę; klucz deduplikacji = rodzaj, więc czeka najwyżej jedno zadanie danego rodzaju.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

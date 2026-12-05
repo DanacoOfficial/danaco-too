@@ -1,6 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
+/* */
+/* Module:           apps/web/site/components/page-header/page-header.css */
+/* Responsibility:   Configures page-header.css. */
+/* Dependencies:     none */
+/* Author:           Danaco Official */
+/* Version:          1.0.0, 2026-12-05 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 /* Komponent page-header: przyklejony pasek z logo, nawigacją i przyciskiem „Otwórz”. */
 .page-header { position: sticky; top: 0; z-index: 40; background: var(--color-glass); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); border-bottom: 1px solid var(--color-line); }
 .page-header-interior { display: flex; align-items: center; gap: var(--interval-5); min-height: 68px; }
@@ -17,3 +24,7 @@
   .page-header-navigation ul { flex-direction: column; gap: 0; }
   .page-header-navigation ul a { display: block; padding: var(--interval-3) var(--interval-2); font-size: 17px; border-bottom: 1px solid var(--color-line); }
 }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

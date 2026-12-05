@@ -2,7 +2,18 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           apps/android/app/src/main/res/drawable/ic_launcher_monochrome.xml -->
+<!-- Responsibility:   Configures ic_launcher_monochrome.xml. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
     <path android:fillColor="#00000000" android:strokeColor="#FF000000" android:strokeWidth="7" android:pathData="M46,54m-15,0a15,15 0 1,1 30,0a15,15 0 1,1 -30,0" />
     <path android:fillColor="#00000000" android:strokeColor="#FF000000" android:strokeWidth="7" android:pathData="M68,54m-15,0a15,15 0 1,1 30,0a15,15 0 1,1 -30,0" />
 </vector>
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

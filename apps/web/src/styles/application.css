@@ -1,6 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
+/* */
+/* Module:           apps/web/src/styles/application.css */
+/* Responsibility:   Configures application.css. */
+/* Dependencies:     none */
+/* Author:           Danaco Official */
+/* Version:          1.0.0, 2026-12-05 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 /* Danaco Too — układ klienta webowego na komponentach too-* (kit.css) i tokenach --too-* (too.css).
    Wygląd ekranów wg makiet design/mockups/too-02, -04, -05, -06, -07, -11, -12; tu wyłącznie układ aplikacji (przedrostek app-). */
 
@@ -236,3 +243,7 @@ html[data-motion-reduced] *, html[data-motion-reduced] *::before, html[data-moti
   .app-themes { grid-template-columns: repeat(3, 1fr); }
 }
 @media print { .app-side, .app-bottom, .app-composer { display: none; } }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

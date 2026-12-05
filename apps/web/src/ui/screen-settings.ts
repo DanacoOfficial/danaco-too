@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/web/src/ui/screen-settings.ts
+// Responsibility:   Implements screen-settings.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Ustawienia (makieta too-11): grupy w pasku bocznym — Wygląd, Autonomia, Dostępy, Urządzenia. Dostępy: screen-access-vault.ts. Teksty: TEKST.ustawienia.
 import type { AutonomyList, DeviceInfo } from '@danaco-too/contract';
 import { fingerprint } from '../core/signature.ts';
@@ -207,3 +214,7 @@ export function mountSettings(app: App, root: HTMLElement, subpath = ''): () => 
   render();
   return () => { active = false; unmountChild?.(); };
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

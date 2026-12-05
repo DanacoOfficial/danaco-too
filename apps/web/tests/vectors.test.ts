@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/web/tests/vectors.test.ts
+// Responsibility:   Implements vectors.test.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Wspólne wektory podpisów z decyzji „Uwierzytelnienie urządzeń” (contracts/fixtures/signatures.json) względem funkcji klienta webowego (src/core/signature.ts).
 // Ten sam plik czyta rdzeń (services/core/tests/test_signature_vectors.py): tekst do podpisu, skrót ciała, kanoniczny JSON
 // potwierdzenia i prawdziwe podpisy Ed25519 muszą być bajt w bajt takie same w każdym języku.
@@ -56,3 +63,7 @@ for (const p of vectors.signatures) {
     assert.equal(await crypto.subtle.verify({ name: 'Ed25519' }, key, signature, new TextEncoder().encode(`${p.text}x`)), false);
   });
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

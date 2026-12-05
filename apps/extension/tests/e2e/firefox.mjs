@@ -1,3 +1,14 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/extension/tests/e2e/firefox.mjs
+// Responsibility:   Implements firefox.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
 // E2E Firefox: rozszerzenie (dist-e2e/firefox) instalowane jako dodatek tymczasowy przez geckodriver (WebDriver W3C,
 // /moz/addon/install) w Firefoksie z pakietu Playwright, strony panelu i okienka otwierane pod stałym UUID moz-extension.
 // Uruchomienie: node tests/e2e/firefox.mjs  (zrzuty w out/zrzuty/firefox-*.png, kod wyjścia 1 przy błędzie)
@@ -172,3 +183,7 @@ async function main() {
 }
 
 main().catch((e) => { console.error(e); process.exitCode = 1; });
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

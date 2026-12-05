@@ -1,6 +1,13 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           apps/web/tests/app.test.ts
+// Responsibility:   Implements app.test.
+// Dependencies:     none
+// Author:           Danaco Official
+// Version:          1.0.0, 2026-12-05
+// License:          see the LICENSE file or https://www.danaco-group.pl
 // Testy powłoki AplikacjaToo: zakładanie rozmowy (brak podwójnych rozmów), wyścig i buforowanie otworzRozmowe, ponawianie stanu.
 // Fałszywy klient i magazyn (bez DOM): sprawdzamy czystą logikę stanu rozmowy i serializacji żądań.
 import test from 'node:test';
@@ -109,3 +116,7 @@ test('odswiezStan: wywołanie w trakcie trwającego żądania nie przepada — j
 
   assert.equal(calls, 2, 'zgubione odświeżenie zostało powtórzone');
 });
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/core/src/danaco_too/auth.py
+# Responsibility:   Implements auth.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Uwierzytelnienie urządzeń (decyzja „Uwierzytelnienie urządzeń”): podpisy Ed25519 żądań, wyzwania WebSocket, kody rejestracji.
 
 Podpisywany tekst żądania (znaki nowego wiersza między polami, kodowanie UTF-8):
@@ -206,3 +213,7 @@ class DeviceKey:
             "X-Too-Nonce": nonce,
             "X-Too-Signature": self.sign(request_text(method, target, body, time, nonce, device_id)),
         }
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
