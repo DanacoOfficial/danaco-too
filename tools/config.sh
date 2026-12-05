@@ -53,7 +53,7 @@ done
 : "${DANACO_TOO_ADB:=adb}"
 : "${DANACO_TOO_TEST_VENV:=$CONFIG_ROOT/build/test-venv}"
 : "${DANACO_TOO_LOOPBACK_ADDRESS:=127.0.0.1}"
-: "${DANACO_TOO_ANDROID_SDK:=}"
+: "${DANACO_TOO_ANDROID_SDK:=/danaco-nexus/danaco-programs/code/android/sdk}"
 : "${DANACO_TOO_STAGING_URL:=}"
 : "${DANACO_TOO_ARTIFACTS:=}"
 : "${DANACO_TOO_PG_BIN:=$(pg_config --bindir 2> /dev/null)}"

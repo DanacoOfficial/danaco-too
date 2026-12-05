@@ -356,9 +356,9 @@ function conversationScreen(t: Identity): void {
     z.preventDefault();
     const question = field.value.trim();
     if (!question || !controller) return;
-    const attachment = attachment;
-    const text = attachment ? composeMessage(question, dataBlock(attachment.context, attachment.scope)) : question;
-    const title = attachment ? `${question} — ${attachment.context.title || addressHost(attachment.context.address)}` : question;
+    const attached = attachment;
+    const text = attached ? composeMessage(question, dataBlock(attached.context, attached.scope)) : question;
+    const title = attached ? `${question} — ${attached.context.title || addressHost(attached.context.address)}` : question;
     field.value = '';
     fitHeight(field);
     attachment = null;
@@ -509,7 +509,9 @@ async function start(): Promise<void> {
 
 void start();
 
-if (E2E) {
+// Warunek na stałej kompilacji (esbuild define), nie na wyeksportowanej stałej: minifikator usuwa blok w paczce produkcyjnej razem z nazwą haczyka.
+declare const __E2E__: boolean | undefined;
+if (typeof __E2E__ !== 'undefined' && __E2E__) {
   // Haczyk wyłącznie w kompilacji testowej: wstrzyknięcie zlecenia jak z menu kontekstowego.
   (globalThis as Record<string, unknown>)['__tooPanelE2E'] = { savePending, voice: () => voice };
 }

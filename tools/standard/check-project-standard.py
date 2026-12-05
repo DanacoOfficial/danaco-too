@@ -7,7 +7,7 @@
 # Responsibility:   Layer 1 of the project standard checks: layout, names, phase documents, one-off scripts, untracked files, host paths.
 # Dependencies:     git, python3 (standard library only)
 # Author:           Danaco Official
-# Version:          1.1.0, 2026-12-05
+# Version:          1.1.1, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Kontrola zgodności repozytorium ze standardem projektu Danaco (warstwa 1).
 
@@ -29,7 +29,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable, Iterable
 
-STANDARD_VERSION = "1.1.0"
+STANDARD_VERSION = "1.2.0"
 CONFIG_FILE = ".github/project-standard.json"
 EXCEPTIONS_FILE = ".github/standard-exceptions.tsv"
 MEMBERS_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "polish-members.txt")
@@ -47,6 +47,11 @@ HEADER_COPYRIGHT = re.compile(r"^Copyright \(c\) \d{4} Danaco Official \| Danaco
 HEADER_LICENSE = "Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl"
 HEADER_CONTACT = "https://github.com/DanacoOfficial | support@danaco-group.pl"
 FOOTER_CONTACT = "Support: support@danaco-group.pl"
+#: Wzorce migracji bazy danych (Drizzle, Alembic, Flyway, Prisma, Rails, własne katalogi migrations): zastosowana migracja ma sumę kontrolną, więc nagłówka się do niej nie dodaje, a jej treści się nie zmienia.
+MIGRATION_PATTERNS = ("migrations/**", "**/migrations/**", "drizzle/**", "**/drizzle/**", "alembic/**", "**/alembic/**", "flyway/**", "**/flyway/**", "db/migrate/**", "**/db/migrate/**")
+#: Wzorce domyślnie wyłączone z reguły nagłówków: migracje, fixtures, dane testowe i pliki danych; wpisy `header_exempt` konfiguracji są dopisywane do tej listy.
+DEFAULT_HEADER_EXEMPT = MIGRATION_PATTERNS + ("fixtures/**", "**/fixtures/**", "testdata/**", "**/testdata/**", "test-data/**", "**/test-data/**", "seed/**", "**/seed/**", "seeds/**", "**/seeds/**",
+                                              "__snapshots__/**", "**/__snapshots__/**", "*.csv", "**/*.csv", "*.tsv", "**/*.tsv", "*.ndjson", "**/*.ndjson", "*.jsonl", "**/*.jsonl")
 HEADER_FIELDS = ("Module", "Responsibility", "Dependencies", "Author", "Version", "License")
 GENERATED_MARKER = re.compile(r"@generated\b|Code generated .* DO NOT EDIT|Plik wygenerowany|Wygenerowano automatycznie|Nie edytuj ręcznie", re.IGNORECASE)
 GENERATED_SCAN_LINES = 12
@@ -164,7 +169,7 @@ class ConfigError(Exception):
 
 def git_environment(root: str) -> dict[str, str]:
     """Środowisko git bez blokad indeksu i z zaufanym katalogiem repozytorium (kontrola może działać z konta innego niż właściciel)."""
-    return {**os.environ, "GIT_OPTIONAL_LOCKS": "0", "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "safe.directory", "GIT_CONFIG_VALUE_0": root}
+    return {**environment_without_git_location(), "GIT_OPTIONAL_LOCKS": "0", "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "safe.directory", "GIT_CONFIG_VALUE_0": root}
 
 
 def fold(text: str) -> str:
@@ -192,7 +197,7 @@ def load_config(path: str) -> Config:
         raise ConfigError(f"konfiguracja {path}: tryb musi być jednym z {', '.join(MODES)}")
     return Config(profile=data["profile"], mode=data.get("mode", "block"), host_independent=bool(data.get("host_independent", False)),
                   root_allow=list(data.get("root_allow", [])), case_exempt=list(data.get("case_exempt", [])),
-                  header_exempt=list(data.get("header_exempt", [])))
+                  header_exempt=list(DEFAULT_HEADER_EXEMPT) + list(data.get("header_exempt", [])))
 
 
 def load_exceptions(path: str) -> list[tuple[str, str]]:
@@ -594,6 +599,52 @@ def rule_headers(ctx: Context) -> list[Violation]:
     return found
 
 
+def is_migration(path: str) -> bool:
+    """Rozpoznaje plik migracji bazy danych po katalogu (migrations, drizzle, alembic, flyway, db/migrate); dokumenty Markdown nie są migracjami."""
+    return not path.endswith(".md") and matches_any(path, MIGRATION_PATTERNS)
+
+
+def migration_references(ctx: Context) -> list[str]:
+    """Zwraca punkty odniesienia zastosowanych migracji: origin/main i najnowszy tag wydania scalony z HEAD (brak commitów albo tagów daje pustą listę)."""
+    if not ctx.run_git("rev-parse", "--verify", "--quiet", "HEAD").strip():
+        return []
+    references = []
+    if ctx.run_git("rev-parse", "--verify", "--quiet", "origin/main^{commit}").strip():
+        references.append("origin/main")
+    tags = ctx.run_git("tag", "--merged", "HEAD", "--sort=-creatordate").decode("utf-8", "replace").split()
+    if tags:
+        references.append(tags[0])
+    return references
+
+
+def first_changed_line(diff: str) -> int:
+    """Zwraca numer pierwszego zmienionego wiersza nowej wersji pliku z różnicy w formacie unified (1, gdy zmiana tylko usuwa wiersze)."""
+    match = re.search(r"^@{2} -\S+ \+(\d+)", diff, re.MULTILINE)
+    return max(1, int(match.group(1))) if match else 1
+
+
+def rule_applied_migrations(ctx: Context) -> list[Violation]:
+    """Reguła migrations.applied-changed: treść migracji istniejącej w poprzednim tagu wydania albo w origin/main nie może się zmienić (zastosowana migracja ma sumę kontrolną), a plik nie może zniknąć."""
+    candidates = [entry.path for entry in ctx.entries if is_migration(entry.path)]
+    references = migration_references(ctx) if candidates or not ctx.staged else []
+    found: list[Violation] = []
+    for reference in references:
+        for path in candidates:
+            if not ctx.run_git("ls-tree", "--name-only", reference, "--", path).strip():
+                continue
+            diff = ctx.run_git("diff", "--unified=0", "--no-color", reference, "--", path).decode("utf-8", "replace")
+            if diff.strip():
+                found.append(Violation("migrations.applied-changed", path, first_changed_line(diff), f"migracja {path} istnieje w {reference} i została zmieniona; zastosowana migracja ma sumę kontrolną, więc zmiana jej treści blokuje wdrożenie",
+                                       f"Przywróć treść poleceniem git checkout {reference} -- {path} i dodaj nową migrację z potrzebną zmianą; migracji nie zmienia się po zastosowaniu."))
+        if ctx.staged:
+            continue
+        listed = ctx.run_git("ls-tree", "-r", "--name-only", reference).decode("utf-8", "replace").splitlines()
+        for path in sorted(item for item in listed if is_migration(item) and not os.path.exists(os.path.join(ctx.root, item))):
+            found.append(Violation("migrations.applied-changed", path, 1, f"migracja {path} istnieje w {reference}, a w drzewie roboczym jej nie ma",
+                                   f"Przywróć plik poleceniem git checkout {reference} -- {path}; zastosowanej migracji się nie usuwa."))
+    return found
+
+
 #: Reguły w kolejności wykonania; „staged” oznacza udział w kontroli przed commitem (szybki podzbiór).
 RULES: tuple[tuple[str, bool, Callable[[Context], list[Violation]]], ...] = (
     ("layout.required", False, rule_required),
@@ -608,6 +659,7 @@ RULES: tuple[tuple[str, bool, Callable[[Context], list[Violation]]], ...] = (
     ("worktree.untracked", False, rule_untracked),
     ("host.paths", True, rule_host_paths),
     ("headers.required", True, rule_headers),
+    ("migrations.applied-changed", True, rule_applied_migrations),
 )
 
 
@@ -629,10 +681,22 @@ def run(root: str, config: Config, exceptions: list[tuple[str, str]], staged: bo
     return violations, timing
 
 
+GIT_LOCATION_VARIABLES = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES")
+
+
+def environment_without_git_location() -> dict[str, str]:
+    """Funkcja zwraca środowisko bez zmiennych, którymi hook git wskazuje katalog repozytorium (GIT_DIR i podobne), aby korzeń wyznaczało położenie plików."""
+    return {name: value for name, value in os.environ.items() if name not in GIT_LOCATION_VARIABLES}
+
+
 def default_root() -> str:
-    """Wyznacza korzeń repozytorium: najpierw położenie skryptu, potem katalog bieżący, na końcu sam katalog bieżący."""
+    """Funkcja wyznacza korzeń repozytorium: katalog zawierający `tools/standard` ze skryptem (z plikiem konfiguracji), potem `git rev-parse` w środowisku bez GIT_DIR."""
+    script_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+    if os.path.isfile(os.path.join(script_root, CONFIG_FILE)):
+        return script_root
     for directory in (os.path.dirname(os.path.realpath(__file__)), os.getcwd()):
-        done = subprocess.run(["git", "-C", directory, "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False)
+        done = subprocess.run(["git", "-C", directory, "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False,
+                              env=environment_without_git_location())
         if done.returncode == 0 and done.stdout.strip():
             return done.stdout.strip()
     return os.getcwd()
