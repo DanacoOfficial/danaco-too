@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Testy jednostkowe modułu „Dostępy”: szyfrowanie, rodzaje, potwierdzenie krytyczne, broker (bez bazy, z atrapami)."""
+"""Testy jednostkowe modułu „Dostępy”: szyfrowanie, rodzaje, potwierdzenie krytyczne, broker (bez bazy, z mockami)."""
 
 import asyncio
 import os
@@ -193,7 +193,7 @@ class TestRedaction(unittest.TestCase):
 
 
 class FakeVault:
-    """Atrapa sejfu (bez bazy): zwraca odszyfrowany dostęp albo błąd, liczy oznaczenia użycia."""
+    """Mock magazynu poświadczeń (bez bazy): zwraca odszyfrowany dostęp albo błąd, liczy oznaczenia użycia."""
 
     def __init__(self, accesses_: dict[tuple[str, str], AccessRead | str]) -> None:
         self.accesses = accesses_

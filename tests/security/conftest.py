@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Wspólna konfiguracja testów bezpieczeństwa: dostęp do pomocnika integracyjnego rdzenia (klaster próbny, klient podpisujący)."""
+"""Wspólna konfiguracja testów bezpieczeństwa: dostęp do programu integracyjnego rdzenia (klaster próbny, klient podpisujący)."""
 
 import sys
 from pathlib import Path

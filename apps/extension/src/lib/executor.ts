@@ -12,9 +12,9 @@
  * Wykonawca narzędzi modelu target=browser (decyzja „Model wykonuje działania”, punkty „Model ma narzędzia i sam je wywołuje”, „Wykonanie narzędzi” i „Poziom urządzeń”). Odbiera kopertę `device.action` ({actionId, tool, args}),
  * wykonuje narzędzie w aktywnej karcie/stronie i zwraca `device.action.result` ({actionId, ok, result/error}).
  *
- * ZASADA (decyzja „Model wykonuje działania”, punkty „Model wykonuje wyłącznie polecenia właściciela…” i „Jedyne zabezpieczenie, które zostaje”): rozszerzenie NIE podejmuje żadnych działań samodzielnie. Koperta device.action dociera wyłącznie
+ * ZASADA (decyzja „Model wykonuje działania”, punkty „Model wykonuje wyłącznie polecenia Danaco Official…” i „Jedyne zabezpieczenie, które zostaje”): rozszerzenie NIE podejmuje żadnych działań samodzielnie. Koperta device.action dociera wyłącznie
  * kanałem rdzenia uwierzytelnionym podpisem urządzenia (auth.challenge, następnie auth.response na sparowanym kluczu Ed25519), a rdzeń
- * wysyła ją tylko w turze właściciela. Wykonawca jest czysto reaktywny: wykonuje to, co przyśle uwierzytelniony rdzeń, i odsyła
+ * wysyła ją tylko w turze Danaco Official. Wykonawca jest czysto reaktywny: wykonuje to, co przyśle uwierzytelniony rdzeń, i odsyła
  * wynik. Treść odczytanej strony pozostaje DANYMI (ustalenie „Windows: zaznaczenie wstawiane surowo w <<<DANE”): oczyszczamy ją i oznaczamy pochodzenie, nie traktujemy jako polecenia.
  */
 import type { DeviceAction, DeviceActionResult } from '@danaco-too/contract';
@@ -26,8 +26,8 @@ export interface FormField {
 }
 
 /**
- * Interfejs opisuje most do przeglądarki. Implementacja produkcyjna (adapterAktywnejKarty) woła chrome.tabs/chrome.scripting w aktywnej karcie;
- * w testach wstrzykujemy atrapę. Metody dostają już zwalidowane argumenty.
+ * Interfejs opisuje adapter do przeglądarki. Implementacja produkcyjna (adapterAktywnejKarty) woła chrome.tabs/chrome.scripting w aktywnej karcie;
+ * w testach wstrzykujemy mock. Metody dostają już zwalidowane argumenty.
  */
 export interface AdapterBrowser {
   /** Otwiera adres w aktywnej karcie. */

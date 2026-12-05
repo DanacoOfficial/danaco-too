@@ -9,10 +9,10 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Atrapa rdzenia: minimalny serwer HTTP/WebSocket (tylko stdlib) z trasami, których używają klienty.
+"""Mock rdzenia: minimalny serwer HTTP/WebSocket (tylko stdlib) z trasami, których używają klienty.
 
 Trasy (jak w rdzeniu, decyzja „Kanał: WebSocket + SSE/HTTP”):
-    GET  /api/health  , następnie {"status":"ok","version":"<stała atrapy, niezależna od wersji kontraktu i wydania>","sha":"mock"}
+    GET  /api/health  , następnie {"status":"ok","version":"<stała mocki, niezależna od wersji kontraktu i wydania>","sha":"mock"}
     POST /pair         , następnie rejestracja urządzenia (koperta device.register, następnie device.registered)
     POST /v1/commands  , następnie przyjęcie komendy (chat.message, następnie 202 + status pending)
     GET  /v1/events    , następnie strumień SSE: chat.chunk ×3 i chat.end

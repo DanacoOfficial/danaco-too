@@ -191,7 +191,7 @@ test('wiadomości: E_CONFLICT to odświeżenie listy, a nie błąd; inne błędy
   assert.equal(inProgress.size, 0, 'po błędzie przycisk wraca do działania');
 });
 
-// Poniższe testy dotyczą tematu: rozmowa: aktualizacja dymka bez przebudowy regionu role=log (atrapa DOM).
+// Poniższe testy dotyczą tematu: rozmowa: aktualizacja dymka bez przebudowy regionu role=log (mock DOM).
 
 class Node implements BubbleNode {
   parentNode: Stub | null = null;

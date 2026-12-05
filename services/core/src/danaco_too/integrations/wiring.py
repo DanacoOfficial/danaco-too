@@ -52,9 +52,9 @@ def build_integrations(
     caldav_transport: httpx.AsyncBaseTransport | None = None, classifier: ContentModel | None = None,
     model_drafts: DraftModel | None = None, zone: str = "Europe/Warsaw", broker: PrivilegeBroker | None = None,
 ) -> Integrations:  # fmt: skip
-    """Buduje integracje; transporty i modele można podmienić (atrapy w testach).
+    """Buduje integracje; transporty i modele można podmienić (mocki w testach).
 
-    Hasła skrzynek pochodzą z sejfu „Dostępy” (broker); zapas: mail.env tylko, gdy w sejfie nigdy nie było dostępu
+    Hasła skrzynek pochodzą z magazynu poświadczeń „Dostępy” (broker); zapas: mail.env tylko, gdy w magazynie poświadczeń nigdy nie było dostępu
     o tej nazwie (odwołany dostęp NIE wraca do mail.env — odwołanie ma być natychmiastowe).
     """
     settings = settings or settings_from_config(config)

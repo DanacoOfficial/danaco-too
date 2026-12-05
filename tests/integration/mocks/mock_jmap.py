@@ -8,10 +8,10 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Atrapa serwera JMAP (Stalwart) dla testów: sesja, Mailbox/Email/Thread/Identity/EmailSubmission w pamięci.
+"""Mock serwera JMAP (Stalwart) dla testów: sesja, Mailbox/Email/Thread/Identity/EmailSubmission w pamięci.
 
 Każde konto (Basic auth) ma własną skrzynkę. Aplikacja ASGI jest podpinana do klienta httpx przez ASGITransport —
-bez sieci i bez portów. Pomocnik `add_message` buduje wiadomości w formacie JMAP.
+bez sieci i bez portów. Program `add_message` buduje wiadomości w formacie JMAP.
 """
 
 from __future__ import annotations

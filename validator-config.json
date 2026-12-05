@@ -1,3 +1,7 @@
 {
-  "abbreviation_allowlist": ["ws."]
+  "abbreviation_allowlist": ["ws."],
+  "data_files": {
+    "patterns": ["tools/standard/polish-members.txt"],
+    "justification": "Wykaz polskich członów nazw (jedno słowo w wierszu) służy kontroli standardu projektu i z definicji zawiera zakazane określenia; nie jest prozą produktu."
+  }
 }

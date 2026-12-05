@@ -1,8 +1,8 @@
 // @generated: nie edytuj ręcznie, zmiany wprowadza się w contracts/schemas/contract.json i tools/contracts/generate.mjs.
-// Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash 0beeb7d0c551795b.
+// Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash ee3a4bac030f049c.
 
 export const CONTRACT_VERSION = '0.5.0';
-export const CONTRACT_HASH = '0beeb7d0c551795b';
+export const CONTRACT_HASH = 'ee3a4bac030f049c';
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
@@ -108,7 +108,7 @@ export const JobState = {
 } as const;
 export type JobState = (typeof JobState)[keyof typeof JobState];
 
-/** Rodzaj dostępu w sejfie (schemat rozszerzalny). */
+/** Rodzaj dostępu w magazynie poświadczeń (schemat rozszerzalny). */
 export const CredentialKind = {
   /** Hasło aplikacji skrzynki Stalwart (JMAP). */
   MAIL_APP_PASSWORD: 'mail_app_password',
@@ -121,11 +121,11 @@ export const CredentialKind = {
 } as const;
 export type CredentialKind = (typeof CredentialKind)[keyof typeof CredentialKind];
 
-/** Stan dostępu w sejfie. */
+/** Stan dostępu w magazynie poświadczeń. */
 export const CredentialState = {
   /** Aktywny — asystent może go używać. */
   ACTIVE: 'active',
-  /** Odwołany — wartość usunięta z sejfu. */
+  /** Odwołany — wartość usunięta z magazynu poświadczeń. */
   REVOKED: 'revoked',
 } as const;
 export type CredentialState = (typeof CredentialState)[keyof typeof CredentialState];
@@ -438,7 +438,7 @@ export interface JobList {
   items: JobInfo[];
 }
 
-/** Decyzja oczekująca lub rozstrzygnięta (lustro eksportu decyzji sesji administracyjnych). */
+/** Decyzja oczekująca lub rozstrzygnięta (mirror eksportu decyzji sesji administracyjnych). */
 export interface DecisionInfo {
   /** Identyfikator w postaci konto-sesja8:id decyzji. */
   id: string;
@@ -980,7 +980,7 @@ export interface MemoryDeleteRequest {
   confirmation?: CredentialConfirmation;
 }
 
-/** Żądanie dodania dostępu do sejfu. secret zależy od rodzaju: mail_app_password {password, user?}; computer_tunnel {host, user, port?, privateKey albo password}; server_sudo {server, password, sshTarget?}; session_password {password}. */
+/** Żądanie dodania dostępu do magazynu poświadczeń. secret zależy od rodzaju: mail_app_password {password, user?}; computer_tunnel {host, user, port?, privateKey albo password}; server_sudo {server, password, sshTarget?}; session_password {password}. */
 export interface CredentialCreate {
   /** Rodzaj dostępu. */
   kind: CredentialKind;
@@ -992,7 +992,7 @@ export interface CredentialCreate {
   confirmation: CredentialConfirmation;
 }
 
-/** Opis dostępu w sejfie — bez wartości sekretów. */
+/** Opis dostępu w magazynie poświadczeń — bez wartości sekretów. */
 export interface CredentialInfo {
   /** Identyfikator dostępu (UUID). */
   id: string;
@@ -1032,7 +1032,7 @@ export interface CredentialCheckResult {
   checkedAt: string;
 }
 
-/** Polecenie wykonania narzędzia na urządzeniu (rdzeń → urządzenie). Rdzeń wysyła je tylko w efekcie polecenia właściciela (tura właściciela); nigdy na skutek przychodzącej treści osób trzecich (ADR-15 pkt 5). */
+/** Polecenie wykonania narzędzia na urządzeniu (rdzeń → urządzenie). Rdzeń wysyła je tylko w efekcie polecenia Danaco Official (tura Danaco Official); nigdy na skutek przychodzącej treści osób trzecich (ADR-15 pkt 5). */
 export interface DeviceAction {
   /** Identyfikator działania; urządzenie odsyła go w device.action.result. */
   actionId: string;

@@ -8,8 +8,8 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Adapter wykonawczy (ustalenia „POST /api/queue przyjmuje exec.* bez zatwierdzenia i potwierdzenia”, „Wstrzyknięcie opcji ssh przez pole `server`”, „Odwołanie urządzenia nie anuluje zadań `queued`”): walidacja celu SSH, sejf także bez sudo, audyt exec.run bez treści polecenia,
-odwołany zleceniodawca nie wykonuje (atrapy sejfu, audytu, puli i uruchamiacza — bez bazy i bez sieci)."""
+"""Adapter wykonawczy (ustalenia „POST /api/queue przyjmuje exec.* bez zatwierdzenia i potwierdzenia”, „Wstrzyknięcie opcji ssh przez pole `server`”, „Odwołanie urządzenia nie anuluje zadań `queued`”): walidacja celu SSH, magazyn poświadczeń także bez sudo, audyt exec.run bez treści polecenia,
+odwołany zleceniodawca nie wykonuje (mocki magazynu poświadczeń, audytu, puli i launchera — bez bazy i bez sieci)."""
 
 import asyncio
 import hashlib
@@ -144,7 +144,7 @@ class TestTargetValidation(ExecutorTestBase):
         self.prepare(SERVER_WITH_TARGET)
         self.execute("exec.server", task({"server": "nexus", "command": ["uptime", "-p"], "sudo": False}))
         argv = self.launcher.calls[0]["argv"]
-        self.assertEqual(argv[-3:], ["--", "10.0.0.5", "uptime -p"])  # Cel pochodzi z zakresu sejfu, a polecenie jest jednym argumentem.
+        self.assertEqual(argv[-3:], ["--", "10.0.0.5", "uptime -p"])  # Cel pochodzi z zakresu magazynu poświadczeń, a polecenie jest jednym argumentem.
         self.assertIn("ProxyCommand=none", argv)
         self.assertIn("PermitLocalCommand=no", argv)
         self.assertEqual(argv.count("--"), 1)

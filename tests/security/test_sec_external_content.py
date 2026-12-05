@@ -27,10 +27,10 @@ ALLOWED_ACTIONS = {"device.register", "conversation.create", "conversation.histo
 
 
 class TestIndependentPolicy(unittest.TestCase):
-    """Zasady niezależne od modelu (ADR-15 pkt 5): `tool_use` jest odrzucane TYLKO w turach bez polecenia właściciela.
+    """Zasady niezależne od modelu (ADR-15 pkt 5): `tool_use` jest odrzucane TYLKO w turach bez polecenia Danaco Official.
 
     Automatyczne przetwarzanie treści osób trzecich (owner_initiated=False) nie dostaje narzędzi, więc każda próba
-    `tool_use` jest odrzucana — niezależnie od tego, co zwróci model. W turze właściciela narzędzia są dozwolone.
+    `tool_use` jest odrzucana — niezależnie od tego, co zwróci model. W turze Danaco Official narzędzia są dozwolone.
     """
 
     def test_tool_use_in_turn_without_owner_command_is_rejected_by_gate(self) -> None:

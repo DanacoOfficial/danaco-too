@@ -55,7 +55,7 @@ interface Layout {
   calls: { method: string; args: unknown[] }[];
 }
 
-/** Sterownik z atrapą klienta; `createConversation` odpowiada według kolejki (Error = odrzucenie, napis = identyfikator rozmowy). */
+/** Sterownik z mockiem klienta; `createConversation` odpowiada według kolejki (Error = odrzucenie, napis = identyfikator rozmowy). */
 async function build(assumptions: (string | Error)[] = [], executor?: ActionExecutor): Promise<Layout> {
   const pair = await generatePair();
   const calls: Layout['calls'] = [];
@@ -205,7 +205,7 @@ test('dwa szybkie stream.ready nie zakładają dwóch rozmów dla jednego osiero
   const u = await build([new CoreError('E_OFFLINE', undefined, 0), 'r-new', 'r-second']);
   assert.equal(await u.controller.send('Treść'), false);
   assert.equal(u.controller.conversation.conversationId, null);
-  // Dwa stream.ready zanim pierwsza wysyłka skrzynki zdąży założyć rozmowę (zalozRozmowe atrapy jest asynchroniczne).
+  // Dwa stream.ready zanim pierwsza wysyłka skrzynki zdąży założyć rozmowę (zalozRozmowe mocki jest asynchroniczne).
   handle(u, envelope('stream.ready', { resumed: true }));
   handle(u, envelope('stream.ready', { resumed: true }));
   await waitFor(() => u.calls.some((w) => w.method === 'send'), 'wysyłka skrzynki');
@@ -219,7 +219,7 @@ test('dwa szybkie stream.ready nie zakładają dwóch rozmów dla jednego osiero
   assert.deepEqual(sent.map((w) => w.args[0]), ['r-new'], 'wysłano do jednej rozmowy, bez dubla');
 });
 
-// Poniższe testy sprawdzają decyzję „Model wykonuje działania (pełna autonomia na polecenie właściciela)”: wykonawca narzędzi target=browser.
+// Poniższe testy sprawdzają decyzję „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”: wykonawca narzędzi target=browser.
 
 function executorStub(override: Partial<AdapterBrowser> = {}): { executor: ActionExecutor; sent: unknown[]; navigations: string[] } {
   const sent: unknown[] = [];

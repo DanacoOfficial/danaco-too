@@ -49,7 +49,7 @@ src/lib/                   sesja (klient i tożsamość z apps/web/src/core), ro
 src/appearance/                tokens.css (podmienialny), extension.css, fonts/, icons.svg (wstawiany do stron), symbol.svg
 scripts/build.mjs         esbuild + manifest (scripts/manifest.mjs) dla obu celów + paczki ZIP (scripts/zip.mjs, deterministyczne)
 tests/unit/                node --test: kontekst, dzień, manifest i paczki produkcyjne
-tests/e2e/                 Playwright (Chromium --load-extension), firefox.mjs (geckodriver, dodatek tymczasowy); atrapa rdzenia
+tests/e2e/                 Playwright (Chromium --load-extension), firefox.mjs (geckodriver, dodatek tymczasowy); mock rdzenia
                            = apps/web/tests/e2e/mock-server.mjs (podpisy Ed25519, /ws, SSE) + tests/integration/mocks/mock_core.py
 ```
 
@@ -65,7 +65,7 @@ PLAYWRIGHT_BROWSERS_PATH=/danaco-nexus/danaco-programs/web/playwright node_modul
 node tests/e2e/firefox.mjs               # geckodriver + Firefox z pakietu Playwright
 ```
 
-Zrzuty E2E: `out/screenshots/{chromium,firefox}-*.png`. Kompilacja `--e2e` (adres atrapy, haczyki testowe) trafia tylko do `dist-e2e/`; `tests/unit/manifest.test.ts` sprawdza, że paczki produkcyjne ich nie zawierają.
+Zrzuty E2E: `out/screenshots/{chromium,firefox}-*.png`. Kompilacja `--e2e` (adres mocki, haczyki testowe) trafia tylko do `dist-e2e/`; `tests/unit/manifest.test.ts` sprawdza, że paczki produkcyjne ich nie zawierają.
 
 ## Instalacja ręczna
 

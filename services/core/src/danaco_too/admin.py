@@ -16,7 +16,7 @@
                         zamyka powiadomieniem too_revoke)
   audit-verify          sprawdza łańcuch skrótów dziennika audytowego (kod 0 = poprawny)
   init-credentials-key [--file ŚCIEŻKA]
-                        tworzy klucz sejfu „Dostępy” (0640 root:danaco-too; uruchom jako root; nie nadpisuje istniejącego)
+                        tworzy klucz magazynu poświadczeń „Dostępy” (0640 root:danaco-too; uruchom jako root; nie nadpisuje istniejącego)
 
 Kod rejestracji zatwierdza Danaco Official w sesji: tworzy go tym poleceniem i przepisuje na urządzenie. Każde
 polecenie zostawia wpis w dzienniku audytowym (aktor admin:<nazwa>).
@@ -81,7 +81,7 @@ async def _execute(args: list[str]) -> int:
 
 
 def init_access_key(path: str, owner: str = DEFAULTS.credentials_key_owner, group: str = DEFAULTS.credentials_key_group) -> int:
-    """Tworzy klucz sejfu dostępów (256 bitów, Base64) z prawami 0640 root:danaco-too; istniejącego nigdy nie nadpisuje."""
+    """Tworzy klucz magazynu poświadczeń dostępów (256 bitów, Base64) z prawami 0640 root:danaco-too; istniejącego nigdy nie nadpisuje."""
     file = Path(path)
     if file.exists():
         print(f"Klucz sejfu już istnieje ({path}); nie nadpisuję (utrata klucza = utrata zapisanych dostępów).")
@@ -96,7 +96,7 @@ def init_access_key(path: str, owner: str = DEFAULTS.credentials_key_owner, grou
         shutil.chown(file, user=owner, group=group)
         os.chmod(file, 0o640)
     except (PermissionError, LookupError) as error:
-        os.unlink(file)  # Plik bez właściwego właściciela nie może zostać.
+        os.unlink(file)  # Plik bez właściwego Danaco Official nie może zostać.
         print(f"admin: nie można ustawić właściciela {owner}:{group} ({type(error).__name__}); uruchom jako root.", file=sys.stderr)
         return 1
     print(f"Utworzono klucz sejfu dostępów: {path} (0640 {owner}:{group}). Wartość nie jest wypisywana.")

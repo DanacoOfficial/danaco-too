@@ -8,15 +8,15 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Adapter wykonawczy: zadania na serwerach i komputerze z poświadczeniami z sejfu (przez PrivilegeBroker).
+"""Adapter wykonawczy: zadania na serwerach i komputerze z poświadczeniami z magazynu poświadczeń (przez PrivilegeBroker).
 
 Zadania kolejki (worker):
   exec.server    {"server": "<nazwa>", "command": ["arg", …], "sudo": true|false}   — hasło `server_sudo` przez stdin sudo -S
   exec.computer  {"computer": "<nazwa>", "command": ["arg", …]}                    — tunel SSH `computer_tunnel` (klucz albo hasło)
 Polecenie jest listą argumentów (bez interpretacji powłoki po stronie rdzenia); kod wyjścia ≠ 0 = błąd zadania (ponowienie).
-Odwołany albo brakujący dostęp = błąd zadania bez ponowień po stronie sejfu (ApiError). Wyjście procesu nie trafia do dziennika.
+Odwołany albo brakujący dostęp = błąd zadania bez ponowień po stronie magazynu poświadczeń (ApiError). Wyjście procesu nie trafia do dziennika.
 
-Zabezpieczenia: nazwa serwera musi pasować do `SERVER_PATTERN` i mieć aktywny wpis `server_sudo` w sejfie (także bez sudo);
+Zabezpieczenia: nazwa serwera musi pasować do `SERVER_PATTERN` i mieć aktywny wpis `server_sudo` w magazynie poświadczeń (także bez sudo);
 cel SSH jest poprzedzony `--`, a `ProxyCommand` i `LocalCommand` są wyłączone; zleceniodawca będący odwołanym urządzeniem
 nie wykonuje niczego. Każde wykonanie zostawia w audycie wpisy `exec.run` (start i koniec) ze skrótem SHA-256 polecenia,
 bez jego treści.
@@ -98,14 +98,14 @@ class Executor:
 
     async def on_server(self, server: str, command: list[str], *, sudo: bool = False, timeout_s: float | None = None,
                           actor: str = EXECUTOR_ACTOR) -> ProcessResult:  # fmt: skip
-        """Polecenie na serwerze przez SSH; z `sudo` — `sudo -S -p ''` z hasłem z sejfu na stdin (hasło nie trafia do argv)."""
+        """Polecenie na serwerze przez SSH; z `sudo` — `sudo -S -p ''` z hasłem z magazynu poświadczeń na stdin (hasło nie trafia do argv)."""
         server = validate_server(server)
         command = _command_list(command, self.configuration.executor_args_limit, self.configuration.executor_argument_limit)
         program = self.configuration.ssh_program
         connect = self.configuration.executor_ssh_connect_timeout_s
         timeout_s = self.configuration.executor_timeout_s if timeout_s is None else timeout_s
         if not sudo:
-            # Także bez sudo cel musi być serwerem znanym sejfowi (aktywny wpis server_sudo); cel SSH bierzemy z jego zakresu.
+            # Także bez sudo cel musi być serwerem znanym magazynowi poświadczeń (aktywny wpis server_sudo); cel SSH bierzemy z jego zakresu.
             scope = await self.broker.access_scope("server_sudo", server)
             code, output, errors, time = await self.broker.launcher(
                 server_ssh_argv(program, scope.get("sshTarget") or server, command, connect), None,

@@ -14,7 +14,7 @@ import type { Envelope } from '@danaco-too/contract';
 import { randomId } from './encoding.ts';
 import { sign, challengeText } from './signature.ts';
 
-/** To jest minimalny interfejs gniazda (przeglądarkowy WebSocket albo atrapa w testach). */
+/** To jest minimalny interfejs gniazda (przeglądarkowy WebSocket albo mock w testach). */
 export interface WsSocket {
   onopen: ((z: unknown) => void) | null;
   onmessage: ((z: { data: unknown }) => void) | null;
@@ -32,7 +32,7 @@ export interface WsChannelOptions {
   privateKey: CryptoKey;
   lastId: number | null;
   factory?: SocketFactory;
-  /** Wywołanie następuje przy każdej kopercie (także heartbeat, auth.challenge), na potrzeby watchdogu aktywności. */
+  /** Wywołanie następuje przy każdej kopercie (także heartbeat, auth.challenge), na potrzeby monitora aktywności. */
   onActivity?: () => void;
   /** To jest limit czasu od otwarcia gniazda do stream.ready (domyślnie 15 s). */
   limitReadinessMs?: number;

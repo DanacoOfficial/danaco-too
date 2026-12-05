@@ -13,7 +13,7 @@
 Okno główne to **klient webowy `apps/web`** (te same ekrany: rozmowa ze strumieniem, kontekst, decyzje, wiadomości, pamięć,
 dziennik, historia, aplikacje, ustawienia z dostępami) uruchomiony w WebView2. Warstwa natywna (`src-tauri/`, Rust) daje
 to, czego przeglądarka nie ma: tożsamość urządzenia w Menedżerze poświadczeń Windows, zasobnik, skróty globalne,
-powiadomienia systemowe, autostart, pomocnik przy kursorze i przybornik krawędzi. Rdzeń: `https://too.danaco-group.pl`.
+powiadomienia systemowe, autostart, program przy kursorze i przybornik krawędzi. Rdzeń: `https://too.danaco-group.pl`.
 
 | Element | Gdzie |
 |---|---|
@@ -24,9 +24,9 @@ powiadomienia systemowe, autostart, pomocnik przy kursorze i przybornik krawędz
 | magazyn tożsamości (zamiast IndexedDB) | `src/platform/storage.ts`, `src-tauri/src/key.rs` |
 | rejestracja jako `windows` (poziom `full`), ekran logowania komputera | `src/platform/client.ts`, `src/platform/screen-pairing.ts` |
 | HTTP do rdzenia przez Rust (plugin `http`, zakres tylko `too.danaco-group.pl`, strumień SSE) | `src/platform/native.ts`, `src-tauri/capabilities/core-http.json` |
-| zasobnik, skróty, autostart, powiadomienia, pomocnik, przybornik | `src-tauri/src/lib.rs`, `src/assistant.ts`, `src/toolbox.ts` |
+| zasobnik, skróty, autostart, powiadomienia, program, przybornik | `src-tauri/src/lib.rs`, `src/assistant.ts`, `src/toolbox.ts` |
 
-Podmianę dwóch modułów klienta webowego (podpis, ekran parowania) robi wtyczka `substitution-modules-web` w `vite.config.ts`
+Podmianę dwóch modułów klienta webowego (podpis, ekran parowania) robi plugin `substitution-modules-web` w `vite.config.ts`
 — wyłącznie dla importów z `apps/web/src`, więc kod `apps/web` zostaje nietknięty i zmiany z gałęzi klienta webowego
 przechodzą do aplikacji same (komponenty `kit.css` i układ `application.css` są importowane wprost z `apps/web`).
 
@@ -46,20 +46,20 @@ Najpierw WebSocket `wss://too.danaco-group.pl/ws` (podpisane wyzwanie), a gdy gn
 `GET /api/events` przez plugin `http` (strumień czytany fragmentami). Ta sama logika co w kliencie webowym.
 Stan 14.10.2026: Caddy produkcji nie przekazuje jeszcze `/ws` do rdzenia (odpowiada stroną SPA, kod 200), więc aplikacja
 pracuje na SSE; po dodaniu bloku `handle /ws*` (README klienta webowego) przejdzie na WebSocket bez zmian w kodzie.
-Pomocnik przy kursorze ma własny klient WS; gdy strumień nie dochodzi, odczytuje gotową odpowiedź z historii rozmowy
+Program przy kursorze ma własny klient WS; gdy strumień nie dochodzi, odczytuje gotową odpowiedź z historii rozmowy
 (co 1,5 s, najwyżej 90 s).
 
 ## Natywne
 
-- Zasobnik: lewy klik otwiera okno; menu: Otwórz okno, Nowa rozmowa, Pomocnik, Przybornik, **Uruchamiaj przy logowaniu**
+- Zasobnik: lewy klik otwiera okno; menu: Otwórz okno, Nowa rozmowa, Program, Przybornik, **Uruchamiaj przy logowaniu**
   (wartość „Danaco Too” w `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`: `"…\danaco-too-windows.exe" --hidden` —
   start w zasobniku, tylko bieżący użytkownik), Wstrzymaj skróty globalne, Ustawienia, Wyłącz awaryjnie.
-- Skróty: **Ctrl+Alt+Spacja** — pokaż / schowaj okno; **Ctrl+Spacja** — pomocnik przy kursorze z zaznaczonym tekstem;
-  **Ctrl+Alt+M** — rozmowa głosowa (pomocnik od razu słucha); **Ctrl+Alt+P** — przybornik krawędzi (włącz / wysuń / schowaj).
+- Skróty: **Ctrl+Alt+Spacja** — pokaż / schowaj okno; **Ctrl+Spacja** — program przy kursorze z zaznaczonym tekstem;
+  **Ctrl+Alt+M** — rozmowa głosowa (program od razu słucha); **Ctrl+Alt+P** — przybornik krawędzi (włącz / wysuń / schowaj).
 - Rozmowa głosowa (`src/lib/voice.ts`, nagrywarka wspólna z rozszerzeniem): nagranie WebM/Opus w WebView2 (zgoda WebView2 na
   mikrofon udzielana w Rust wyłącznie stronom aplikacji `tauri.localhost`; ustawienia prywatności Windows obowiązują), koniec
   wypowiedzi po ciszy, rozpoznanie `POST /api/voice/recognize` (polecenie `core_voice_recognize`, podpis nad bajtami nagrania),
-  odpowiedź w pomocniku i odczyt `POST /api/voice/synthesize`; zaznaczony tekst trafia do polecenia jako dane.
+  odpowiedź w programie i odczyt `POST /api/voice/synthesize`; zaznaczony tekst trafia do polecenia jako dane.
 - Przybornik krawędzi (`src-tauri/src/toolbox.rs`, `src/toolbox.ts`): uchwyt 6 px przy krawędzi, wysuwany z animacją
   po najechaniu kursorem albo skrótem, chowany po odejściu kursora; ustawienia: krawędź (lewa, prawa, górna, dolna),
   monitor, „Rezerwuj miejsce przy krawędzi” — AppBar przez `SHAppBarMessage` (obszar roboczy zmniejszony, pasek zawsze
@@ -79,8 +79,8 @@ Pomocnik przy kursorze ma własny klient WS; gdy strumień nie dochodzi, odczytu
 
 ```bash
 pnpm install                                     # w korzeniu monorepo
-pnpm --filter @danaco-too/windows run test       # vitest (platforma, pomocnik, WS)
-pnpm --filter @danaco-too/windows run build      # tsc + vite → dist/ (okno główne, pomocnik, przybornik)
+pnpm --filter @danaco-too/windows run test       # vitest (platforma, program, WS)
+pnpm --filter @danaco-too/windows run build      # tsc + vite → dist/ (okno główne, program, przybornik)
 cargo test -p danaco-too-windows                 # testy Rust (host Linux; Menedżer poświadczeń tylko na Windows)
 # instalatory na maszynie `windows` nexusa (dist/ zbudowany wcześniej; przesłać Cargo.toml, Cargo.lock, apps/windows/{dist,src-tauri}):
 cargo tauri build --target x86_64-pc-windows-msvc   # → target\x86_64-pc-windows-msvc\release\bundle\{nsis,msi}
@@ -90,7 +90,7 @@ Instalator NSIS instaluje dla bieżącego użytkownika (bez UAC), MSI — dla ko
 
 ## Instalator (`src-tauri/installer`)
 
-Jeden instalator NSIS niesie aplikację (okno główne to klient webowy), pomocnika przy kursorze i przybornik krawędzi. Rozszerzenie przeglądarki instaluje się osobno z paczki na stronie pobierania.
+Jeden instalator NSIS niesie aplikację (okno główne to klient webowy), program przy kursorze i przybornik krawędzi. Rozszerzenie przeglądarki instaluje się osobno z paczki na stronie pobierania.
 
 | Plik | Rola |
 |---|---|

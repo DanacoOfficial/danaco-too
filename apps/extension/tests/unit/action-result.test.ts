@@ -8,7 +8,7 @@
 // Author:           Danaco Official
 // Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
-// Round-trip narzędzi urządzeń (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): wynik device.action rozszerzenie odsyła trasą HTTP POST /api/devices/action-result
+// Round-trip narzędzi urządzeń (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”): wynik device.action rozszerzenie odsyła trasą HTTP POST /api/devices/action-result
 // (kanał SSE, bez WebSocketu z klienta do rdzenia). Sprawdzamy, że wynik trafia na właściwą trasę z poprawnym actionId i podpisem,
 // oraz że błąd wykonania narzędzia jedzie jako {ok:false,error} — przez prawdziwy sterownik, następnie wykonawca, następnie klient HTTP.
 import test from 'node:test';

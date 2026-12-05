@@ -80,7 +80,7 @@ class PhoneEventsRequestIn(_Task):
 
 
 def integrations(request: Request) -> Integrations:
-    """Integracje z `app.state.integrations` (testy podstawiają atrapy) albo budowane z ustawień środowiska."""
+    """Integracje z `app.state.integrations` (testy podstawiają mocki) albo budowane z ustawień środowiska."""
     s: Services = services(request)
     ready = getattr(request.app.state, "integrations", None)
     if ready is None:

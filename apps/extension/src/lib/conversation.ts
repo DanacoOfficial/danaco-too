@@ -49,7 +49,7 @@ export interface ControllerEvents {
 }
 
 /**
- * Wykonawca narzędzi urządzeń target=browser (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): adapter wykonuje działanie w aktywnej karcie, `send` odsyła
+ * Wykonawca narzędzi urządzeń target=browser (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”): adapter wykonuje działanie w aktywnej karcie, `send` odsyła
  * device.action.result do rdzenia. Przekazywany opcjonalnie — bez niego sterownik ignoruje koperty device.action.
  */
 export interface ActionExecutor {
@@ -138,7 +138,7 @@ export class ConversationController {
         const authorization = channelAuthorizationError(error);
         if (authorization) throw authorization; // Kod 4403 oznacza odwołanie, a kod 4401 przed gotowością oznacza odmowę podpisu (po gotowości jest to zwykłe rozłączenie).
         if (!error.beforeReady) return;
-        this.wsSince = Date.now() + WS_PAUSE_MS; // WebSocket jest niedostępny (na przykład pośrednik bez /ws), więc klient używa zapasowego SSE.
+        this.wsSince = Date.now() + WS_PAUSE_MS; // WebSocket jest niedostępny (na przykład proxy bez /ws), więc klient używa zapasowego SSE.
       }
     }
     if (control.signal.aborted) return;
@@ -209,7 +209,7 @@ export class ConversationController {
       }
       case 'device.action':
         // Narzędzie modelu target=browser: koperta dociera wyłącznie kanałem uwierzytelnionym podpisem urządzenia, a rdzeń
-        // wysyła ją tylko w turze właściciela (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Wykonanie narzędzi” i „Jedyne zabezpieczenie, które zostaje”). Wykonujemy i odsyłamy wynik; stan rozmowy się nie zmienia.
+        // wysyła ją tylko w turze Danaco Official (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkty „Wykonanie narzędzi” i „Jedyne zabezpieczenie, które zostaje”). Wykonujemy i odsyłamy wynik; stan rozmowy się nie zmienia.
         void this.executeAction(payload as unknown as DeviceAction);
         return;
       case 'error':

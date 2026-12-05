@@ -69,7 +69,7 @@ export async function recognizeSpeech(t: Identity, recording: Blob, mime: string
     const received = Date.now();
     // Korekta zegara z nagłówka Date (także przy 401): kolejny podpis dostaje poprawiony znacznik czasu.
     if (received - sent < MAX_RTT_CORRECTION_MS) {
-      try { setFromHeaderDate(reply.headers?.get('date') ?? null, sent, received); } catch { /* Atrapy w testach nie mają nagłówków. */ }
+      try { setFromHeaderDate(reply.headers?.get('date') ?? null, sent, received); } catch { /* Mocki w testach nie mają nagłówków. */ }
     }
     return reply;
   };

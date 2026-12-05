@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Atrapa serwera CalDAV: odpowiada na REPORT calendar-query zestawem wydarzeń iCalendar (Basic auth)."""
+"""Mock serwera CalDAV: odpowiada na REPORT calendar-query zestawem wydarzeń iCalendar (Basic auth)."""
 
 from __future__ import annotations
 

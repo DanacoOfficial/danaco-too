@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Głos: klucz z pliku, żądania REST Google (atrapa HTTP), okna PCM, brak wycieku klucza, atrapa mowy."""
+"""Głos: klucz z pliku, żądania REST Google (mock HTTP), okna PCM, brak wycieku klucza, mock mowy."""
 
 import base64
 import json

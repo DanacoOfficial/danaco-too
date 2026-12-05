@@ -8,17 +8,17 @@
 // Author:           Danaco Official
 // Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
-//! Wykonawca narzędzi urządzenia target=windows (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Model ma narzędzia i sam je wywołuje” i „Wykonanie narzędzi”). Rdzeń przekazuje kopertą `device.action`
+//! Wykonawca narzędzi urządzenia target=windows (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkty „Model ma narzędzia i sam je wywołuje” i „Wykonanie narzędzi”). Rdzeń przekazuje kopertą `device.action`
 //! nazwę narzędzia z rejestru kontraktu (sekcja `tools`, `ToolTarget::WINDOWS`) i argumenty; interfejs (ws.ts)
 //! woła polecenie `device_execute`, które trafia tutaj. Dyspozytor dobiera implementację po nazwie narzędzia,
 //! waliduje argumenty i zwraca wynik (kształt `result` z rejestru), odsyłany rdzeniowi kopertą `device.action.result`.
 //!
-//! ZASADA (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”): narzędzia wolno wykonywać wyłącznie na sparowanym urządzeniu, w turze właściciela. Pochodzenie
-//! tury gwarantuje rdzeń (wysyła `device.action` tylko w turze właściciela) i uwierzytelnione gniazdo (ws.ts), a tu
+//! ZASADA (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Jedyne zabezpieczenie, które zostaje”): narzędzia wolno wykonywać wyłącznie na sparowanym urządzeniu, w turze Danaco Official. Pochodzenie
+//! tury gwarantuje rdzeń (wysyła `device.action` tylko w turze Danaco Official) i uwierzytelnione gniazdo (ws.ts), a tu
 //! dokładamy warunek zaporowy: bez sparowania (brak deviceId) nie wykonujemy niczego.
 //!
 //! Zaimplementowane: `app.launch` (uruchamianie programów) oraz schowek (`clipboard.read`/`clipboard.write`).
-//! Narzędzia „kolejne” z decyzji „Model wykonuje działania (pełna autonomia na polecenie właściciela)” (pliki, wpisywanie tekstu i klawisze, okna) mają zarezerwowane gałęzie dyspozytora
+//! Narzędzia „kolejne” z decyzji „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)” (pliki, wpisywanie tekstu i klawisze, okna) mają zarezerwowane gałęzie dyspozytora
 //! i zwracają jednoznaczny błąd „jeszcze niezaimplementowane”, dopóki nie trafią do rejestru kontraktu i nie dostaną
 //! implementacji — dzięki temu rdzień wdrożenia kolejnego narzędzia nie zmienia kształtu koperty ani ścieżki TS.
 
@@ -74,7 +74,7 @@ pub fn app_launch(args: &Value) -> Result<Value, String> {
         .map_err(|e| format!("app.launch: nie udało się uruchomić „{program}”: {e}"))
 }
 
-/// Narzędzie nie ma jeszcze implementacji (zarezerwowane w decyzji „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, poza bieżącym rejestrem kontraktu).
+/// Narzędzie nie ma jeszcze implementacji (zarezerwowane w decyzji „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, poza bieżącym rejestrem kontraktu).
 fn not_yet(tool: &str) -> Result<Value, String> {
     Err(format!("Narzędzie {tool} nie jest jeszcze zaimplementowane na tym urządzeniu"))
 }
@@ -97,7 +97,7 @@ pub fn dispatcher(
             write_clipboard(text)?;
             Ok(json!({ "ok": true }))
         }
-        // Zarezerwowane narzędzia „kolejne” z decyzji „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Model ma narzędzia i sam je wywołuje” (dopiero po dodaniu do rejestru kontraktu i implementacji).
+        // Zarezerwowane narzędzia „kolejne” z decyzji „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Model ma narzędzia i sam je wywołuje” (dopiero po dodaniu do rejestru kontraktu i implementacji).
         t if t.starts_with("files") || t.starts_with("type") || t.starts_with("keys") || t.starts_with("windows") => not_yet(t),
         other => Err(format!("Nieznane narzędzie urządzenia: {other}")),
     }

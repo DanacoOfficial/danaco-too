@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Testy rejestru i wykonawcy narzędzi modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): walidacja, narzędzia serwerowe, most urządzeń."""
+"""Testy rejestru i wykonawcy narzędzi modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”): walidacja, narzędzia serwerowe, adapter urządzeń."""
 
 import asyncio
 import unittest

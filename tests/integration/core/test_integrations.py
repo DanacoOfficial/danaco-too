@@ -8,8 +8,8 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Integracje na tymczasowym klastrze PostgreSQL: poczta JMAP (atrapa), autonomia i kolejka zatwierdzeń, kalendarz CalDAV
-(atrapa), kontekst, zdarzenia telefonu, zadania workera. Treść zewnętrzna jest danymi — sprawdzamy brak skutków działania."""
+"""Integracje na tymczasowym klastrze PostgreSQL: poczta JMAP (mock), autonomia i kolejka zatwierdzeń, kalendarz CalDAV
+(mock), kontekst, zdarzenia telefonu, zadania workera. Treść zewnętrzna jest danymi — sprawdzamy brak skutków działania."""
 
 import asyncio
 import sys
@@ -75,7 +75,7 @@ class ClassificationModel:
 
 @require_db
 class IntegrationsDatabase(unittest.TestCase):
-    """To jest wspólne środowisko: aplikacja z bazą próbną, atrapy JMAP i CalDAV, urządzenie z Androidem."""
+    """To jest wspólne środowisko: aplikacja z bazą próbną, mocki JMAP i CalDAV, urządzenie z Androidem."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -110,7 +110,7 @@ class IntegrationsDatabase(unittest.TestCase):
         self.caldav.events = []
         self.set_value()
 
-    # Poniższe testy dotyczą tematu: pomocnicy.
+    # Poniższe testy dotyczą tematu: programy.
 
     def send_results(self) -> list[str]:
         lines = self.s.database.sql("SELECT result FROM audit_log WHERE action = 'mail.send' AND id > $1 ORDER BY id", self.audit_start)
@@ -235,7 +235,7 @@ class TestAutonomyAndSending(IntegrationsDatabase):
             sender = "obcy@gdzies.test" if category in {"unknown_sender", "one_time_codes"} else "ola@poczta.test"
             self.jmap.add_message(d, sender=sender, subject=subject, content=content, id_=f"k-{category}")
         self.sync()
-        # Migracja 014: model nie działa samodzielnie, więc nawet po „odblokowaniu” kategorii w tabeli szkic czeka na właściciela.
+        # Migracja 014: model nie działa samodzielnie, więc nawet po „odblokowaniu” kategorii w tabeli szkic czeka na Danaco Official.
         self.s.database.sql("UPDATE autonomy_settings SET locked_max_level = 3, level = 3 WHERE category = ANY($1)", list(samples))
         for line in self.s.database.sql("SELECT id, category FROM mail_messages"):
             answer = self.draft(line["id"])

@@ -34,7 +34,7 @@ VOICE_LIMIT_B = 10_000_000
 
 
 def build_sample_app(events: list[str]) -> "Starlette":
-    """Atrapa trasy: „uwierzytelnienie” czyta całe ciało (jak devices.authenticate), dopiero potem wchodzi do handlera."""
+    """Mock trasy: „uwierzytelnienie” czyta całe ciało (jak devices.authenticate), dopiero potem wchodzi do handlera."""
 
     async def route(request: Request) -> JSONResponse:
         await request.body()

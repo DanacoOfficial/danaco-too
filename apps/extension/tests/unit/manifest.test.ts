@@ -56,14 +56,14 @@ test('E2E: host_permissions i skrypt treści ograniczone do atrapy (bez <all_url
 });
 
 for (const target of ['chromium', 'firefox']) {
-  test(`paczka produkcyjna ${target}: bez haczyków testowych i adresów atrapy`, { skip: !existsSync(join(root, 'dist', target)) }, () => {
+  test(`paczka produkcyjna ${target}: bez haczyków testowych i adresów mocka`, { skip: !existsSync(join(root, 'dist', target)) }, () => {
     const directory = join(root, 'dist', target);
     const manifest = JSON.parse(readFileSync(join(directory, 'manifest.json'), 'utf8'));
     assert.deepEqual(manifest.host_permissions, ['<all_urls>']);
     for (const file of readdirSync(directory).filter((p) => p.endsWith('.js'))) {
       const code = readFileSync(join(directory, file), 'utf8');
       assert.ok(!code.includes('__tooE2E') && !code.includes('__tooPanelE2E'), `${file}: haczyk E2E w paczce`);
-      assert.ok(!code.includes('127.0.0.1'), `${file}: adres atrapy w paczce`);
+      assert.ok(!code.includes('127.0.0.1'), `${file}: adres mocka w paczce`);
       assert.ok(!/\beval\(|new Function\(/.test(code), `${file}: eval`);
       // Test dopuszcza tylko czyszczenie (innerHTML = "" z walidacji pól klienta webowego), bez wstawiania znaczników.
       assert.ok(!code.replace(/innerHTML\s*=\s*""/g, '').includes('innerHTML'), `${file}: innerHTML`);

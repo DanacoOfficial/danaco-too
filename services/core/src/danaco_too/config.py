@@ -128,7 +128,7 @@ class Config:
     tts_voice: str = ""  # Pusta wartość oznacza domyślny głos języka; na przykład pl-PL-Wavenet-E.
     speech_timeout_s: float = 30.0
     speech_max_audio_bytes: int = 10_000_000
-    # Sejf dostępów („Dostępy”) trzyma klucz AES-GCM tylko w pliku (0640 root:danaco-too), nigdy w bazie ani w dzienniku.
+    # Magazyn poświadczeń dostępów („Dostępy”) trzyma klucz AES-GCM tylko w pliku (0640 root:danaco-too), nigdy w bazie ani w dzienniku.
     credentials_key_file: str = "/etc/danaco/secrets/danaco-too/credentials.key"
     credentials_key_owner: str = "root"
     credentials_key_group: str = "danaco-too"
@@ -156,7 +156,7 @@ class Config:
     queue_reclaim_timeout_s: int = 600
     queue_max_attempts: int = 5
     version_git_timeout_s: float = 3.0
-    # Retencja (dni); decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Retencja konfigurowalna”: jest konfigurowalna dla każdej klasy danych, domyślnie 30 dni. Ręczne usuwanie jest zawsze
+    # Retencja (dni); decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Retencja konfigurowalna”: jest konfigurowalna dla każdej klasy danych, domyślnie 30 dni. Ręczne usuwanie jest zawsze
     # dostępne. Dziennik audytowy ma osobną, nienaruszalną ścieżkę.
     retention_assistant_conversation_days: int = 30
     retention_third_party_content_days: int = 30

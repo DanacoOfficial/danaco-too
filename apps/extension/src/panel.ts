@@ -367,7 +367,7 @@ function conversationScreen(t: Identity): void {
     field.focus();
   });
 
-  // Wykonawca narzędzi modelu target=browser (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Poziom urządzeń”): działania w aktywnej karcie okna przeglądarki (to samo okno
+  // Wykonawca narzędzi modelu target=browser (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Poziom urządzeń”): działania w aktywnej karcie okna przeglądarki (to samo okno
   // co odczyt „zapytaj o stronę”). Rozszerzenie działa na kanale SSE (bez WebSocketu z klienta do rdzenia), więc wynik odsyłamy
   // trasą HTTP POST /api/devices/action-result — tym samym podpisanym klientem co POST /api/conversations.
   const executor: ActionExecutor = {

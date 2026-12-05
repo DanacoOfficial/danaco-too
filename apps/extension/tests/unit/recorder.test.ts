@@ -8,7 +8,7 @@
 // Author:           Danaco Official
 // Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
-// Nagrywarka: zwalnianie mikrofonu przy anulowaniu w trakcie getUserMedia i przy błędzie MediaRecorder (atrapy API przeglądarki).
+// Nagrywarka: zwalnianie mikrofonu przy anulowaniu w trakcie getUserMedia i przy błędzie MediaRecorder (mocki API przeglądarki).
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Recorder } from '../../src/lib/recorder.ts';

@@ -246,7 +246,7 @@ async def revoke_device(request: Request, s: Services, device: Device) -> Result
 
 @route("device.result")
 async def action_result(request: Request, s: Services, device: Device) -> Result:
-    # Odesłanie wyniku narzędzia urządzenia przez kanał SSE (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): klienci bez WebSocketu (rozszerzenie)
+    # Odesłanie wyniku narzędzia urządzenia przez kanał SSE (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”): klienci bez WebSocketu (rozszerzenie)
     # oddają wynik tą trasą. bridge.resolve przyjmuje wynik tylko od urządzenia, do którego działanie wysłano
     # (device_id z uwierzytelnionego żądania), więc obce urządzenie nie podrobi cudzego actionId.
     if s.bridge is None:

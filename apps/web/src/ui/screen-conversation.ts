@@ -21,7 +21,7 @@ const HINTS = T.hints;
 
 const answerContent = (d: Bubble): string => d.text || (d.state === 'failed' ? '' : '…');
 
-/** To jest najmniejszy zestaw operacji na węźle dymka i kontenerze wątku (prawdziwy DOM albo atrapa w testach). */
+/** To jest najmniejszy zestaw operacji na węźle dymka i kontenerze wątku (prawdziwy DOM albo mock w testach). */
 export interface BubbleNode {
   replaceWith(next: BubbleNode): void;
   querySelector(selector: string): { textContent: string | null } | null;

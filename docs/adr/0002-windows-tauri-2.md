@@ -8,13 +8,13 @@
 <!-- Author:           Danaco Official -->
 <!-- Version:          1.0.0 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
-# ADR-2 — Windows: Tauri 2, aktualizacje, pomocnik przy kursorze
+# ADR-2 — Windows: Tauri 2, aktualizacje, program przy kursorze
 
 Status: obowiązująca. Podpisano: Danaco Official.
 
 ## Kontekst
 
-Menu Start, zasobnik, skrót globalny, pomocnik przy kursorze (okno nad aplikacjami przy zaznaczeniu), przybornik na krawędzi monitora, autostart, klucz w TPM. Opcje powłoki: Tauri 2 (Rust + TypeScript), Electron 44, natywnie WinUI/.NET.
+Menu Start, zasobnik, skrót globalny, program przy kursorze (okno nad aplikacjami przy zaznaczeniu), przybornik na krawędzi monitora, autostart, klucz w TPM. Opcje powłoki: Tauri 2 (Rust + TypeScript), Electron 44, natywnie WinUI/.NET.
 
 ## Decyzja
 

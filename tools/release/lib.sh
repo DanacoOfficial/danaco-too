@@ -53,7 +53,7 @@ require_readable() { # plik — czy konto budowy może odczytać plik z sekretam
   [ -r "$1" ] || error "brak odczytu $1 (ACL konta budowy: setfacl -m u:danaco-official:r; opis w docs/runbooks/release.md)"
 }
 
-# Podpis minisign: hasło klucza z pliku podaje pomocnik przez pseudoterminal (rsign pyta tylko na terminalu).
+# Podpis minisign: hasło klucza z pliku podaje program przez pseudoterminal (rsign pyta tylko na terminalu).
 sign_minisign() { # plik [komentarz zaufany] -> plik.minisig
   local file="$1" comment="${2:-}"
   require_readable "$UPDATE_KEY"; require_readable "$UPDATE_PASSWORD"

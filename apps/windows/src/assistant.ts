@@ -8,7 +8,7 @@
 // Author:           Danaco Official
 // Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
-// Pomocnik przy kursorze: dymek przy zaznaczonym tekście. Zaznaczenie jest wyłącznie danymi — nie poleceniem.
+// Program przy kursorze: dymek przy zaznaczonym tekście. Zaznaczenie jest wyłącznie danymi — nie poleceniem.
 // Rozmowa głosowa (przycisk mikrofonu, skrót Ctrl+Alt+M, „Mów” w przyborniku): wypowiedź rozpoznaje rdzeń, odpowiedź jest
 // czytana na głos; zaznaczony tekst (jeśli jest) trafia do polecenia jako dane.
 import './styles.css';
@@ -112,7 +112,7 @@ async function ensureSession(coreUrl: string): Promise<void> {
   await waitFor(() => connectionState === 'connected', CONNECTION_LIMIT_MS, { interrupt: () => connectionState === 'revoked' });
 }
 
-/** Funkcja zamienia rozpoznaną wypowiedź na nową rozmowę pomocnika (zaznaczenie jako dane), odpowiedź strumieniem i odczyt. */
+/** Funkcja zamienia rozpoznaną wypowiedź na nową rozmowę program (zaznaczenie jako dane), odpowiedź strumieniem i odczyt. */
 async function sendUtterance(text: string): Promise<boolean> {
   const utterance = document.getElementById('too-helper-utterance');
   if (utterance) { utterance.textContent = `„${text}”`; utterance.hidden = false; }
@@ -206,7 +206,7 @@ function render(): void {
 }
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { voice.cancel(); closeHelper(); } });
-// Utrata ognia zamyka pomocnika — chyba że trwa rozmowa głosowa (nagranie, rozpoznanie, odczyt).
+// Utrata ognia zamyka program — chyba że trwa rozmowa głosowa (nagranie, rozpoznanie, odczyt).
 window.addEventListener('blur', () => setTimeout(() => !document.hasFocus() && voice.state === 'idle' && closeHelper(), 150));
 
 /** Start rozmowy głosowej zlecony przez Rust (skrót, przybornik) — flaga odbierana raz, także gdy okno dopiero powstało. */

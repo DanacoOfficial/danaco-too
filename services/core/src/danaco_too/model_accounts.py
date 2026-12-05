@@ -10,7 +10,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Rotacja kont modelu w rdzeniu (uzupełnienie bramy Code CLI, decyzja „Ścieżka dostępu do modelu”).
 
-Rdzeń nie dotyka tokenów: konto wybiera brama Code CLI (`danaco-model-accounts pick`, przypięcie do sesji silnika,
+Rdzeń nie dotyka tokenów: konto wybiera brama Code CLI (`danaco-model-accounts pick`, przypięcie do sesji Code CLI,
 wykluczenie konta na 300 s po 401/403/429 i jedno ponowienie). Rdzeń dokłada warstwę, której brama nie ma:
 
 - **kolejka kont** — odczyt `state.json` programu `danaco-model-accounts` (bez sekretów: stan, wykorzystanie 5 h i 7 dni,

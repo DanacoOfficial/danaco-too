@@ -118,7 +118,7 @@ class TestMigrations(unittest.TestCase):
 
     def test_08_chain_violation_is_detected(self) -> None:
         first = self.database.sql("SELECT id FROM audit_log ORDER BY id LIMIT 1 OFFSET 2", value=True)
-        # Właściciel bazy może wyłączyć wyzwalacz, ale zmiana zostawia ślad w łańcuchu skrótów.
+        # Administrator bazy może wyłączyć wyzwalacz, ale zmiana zostawia ślad w łańcuchu skrótów.
         self.database.sql("ALTER TABLE audit_log DISABLE TRIGGER audit_log_no_update_delete")
         self.database.sql("UPDATE audit_log SET result = 'sfałszowany' WHERE id = $1", first)
         self.database.sql("ALTER TABLE audit_log ENABLE TRIGGER audit_log_no_update_delete")

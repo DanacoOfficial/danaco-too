@@ -39,7 +39,7 @@ export interface WsOptions {
   onGap?(): void;
   /**
    * To jest wykonawca narzędzi urządzenia (ADR-15 pkt 1–2). Jest wywoływany wyłącznie dla kopert `device.action`
-   * na uwierzytelnionym (sparowanym) gnieździe — czyli w turze właściciela, którą rozpoznaje rdzeń.
+   * na uwierzytelnionym (sparowanym) gnieździe — czyli w turze Danaco Official, którą rozpoznaje rdzeń.
    * Zwraca wynik, który sesja odsyła rdzeniowi kopertą `device.action.result`.
    */
   executeAction?(tool: string, args: unknown): Promise<ActionResult>;
@@ -64,7 +64,7 @@ export class WsSession {
   private lastSeq: number | undefined;
   private attempt = 0;
   private stopped = false;
-  /** Gniazdo doszło do stream.ready — dopiero wtedy wolno wykonywać narzędzia urządzenia (sesja właściciela). */
+  /** Gniazdo doszło do stream.ready — dopiero wtedy wolno wykonywać narzędzia urządzenia (sesja Danaco Official). */
   private authenticated = false;
   private readyClock: ReturnType<typeof setTimeout> | undefined;
   private silenceClock: ReturnType<typeof setTimeout> | undefined;
@@ -124,7 +124,7 @@ export class WsSession {
     this.silenceClock = setTimeout(() => this.drop(g), this.o.silenceLimitMs ?? SILENCE_LIMIT_MS);
   }
 
-  /** Planuje ponowne połączenie z narastającym opóźnieniem (po zamknięciu gniazda albo zerwaniu przez watchdog). */
+  /** Planuje ponowne połączenie z narastającym opóźnieniem (po zamknięciu gniazda albo zerwaniu przez monitor). */
   private scheduleRetry(): void {
     this.o.onState('offline');
     const ms = (this.o.delay ?? defaultDelay)(this.attempt++);
@@ -136,7 +136,7 @@ export class WsSession {
 
   /**
    * Gniazdo nie doszło do stream.ready w limicie albo zamilkło (brak jakiejkolwiek ramki, także heartbeat) — zamykamy je
-   * sami, bo zerwane połączenie (uśpienie komputera, pośrednik) może nigdy nie zgłosić `onclose`. Późne zdarzenia ignorujemy.
+   * sami, bo zerwane połączenie (uśpienie komputera, proxy) może nigdy nie zgłosić `onclose`. Późne zdarzenia ignorujemy.
    */
   private drop(g: SocketLike): void {
     if (this.socket !== g) return;
@@ -151,7 +151,7 @@ export class WsSession {
   }
 
   private connect(): void {
-    // Stare gniazdo (na przykład po zerwaniu przez pośrednika, które nie zgłosiło onclose) zamykamy, nim otworzymy nowe —
+    // Stare gniazdo (na przykład po zerwaniu przez proxy, które nie zgłosiło onclose) zamykamy, nim otworzymy nowe —
     // inaczej zostawałoby otwarte, a jego spóźnione ramki mieszałyby się z nowym połączeniem.
     this.closeSocket();
     this.o.onState('connecting');
@@ -223,8 +223,8 @@ export class WsSession {
       case 'system.heartbeat':
         return;
       case 'device.action':
-        // Decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Wykonanie narzędzi” i „Jedyne zabezpieczenie, które zostaje”: narzędzie urządzenia wykonujemy wyłącznie na uwierzytelnionym (sparowanym) gnieździe —
-        // rdzeń wysyła device.action tylko w turze właściciela; wynik odsyłamy kopertą device.action.result.
+        // Decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkty „Wykonanie narzędzi” i „Jedyne zabezpieczenie, które zostaje”: narzędzie urządzenia wykonujemy wyłącznie na uwierzytelnionym (sparowanym) gnieździe —
+        // rdzeń wysyła device.action tylko w turze Danaco Official; wynik odsyłamy kopertą device.action.result.
         void this.executeDeviceAction(g, k);
         return;
       case 'error':
@@ -238,7 +238,7 @@ export class WsSession {
 
   /**
    * Wykonuje narzędzie urządzenia z koperty device.action i odsyła rdzeniowi device.action.result.
-   * Bez wykonawcy albo na nieuwierzytelnionym gnieździe odmawia (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”) — nie wykonuje niczego samodzielnie.
+   * Bez wykonawcy albo na nieuwierzytelnionym gnieździe odmawia (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Jedyne zabezpieczenie, które zostaje”) — nie wykonuje niczego samodzielnie.
    */
   private async executeDeviceAction(g: SocketLike, k: Envelope): Promise<void> {
     const p = (k.payload ?? {}) as { actionId?: unknown; tool?: unknown; args?: unknown };

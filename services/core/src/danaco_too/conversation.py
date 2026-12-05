@@ -10,9 +10,9 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Rozmowy: zapis wiadomości, tury z procesem modelu, strumień odpowiedzi (chat.chunk / chat.end).
 
-Jedna tura naraz na rozmowę (blokada na rozmowę). Wiadomość użytkownika jest poleceniem właściciela (tura
+Jedna tura naraz na rozmowę (blokada na rozmowę). Wiadomość użytkownika jest poleceniem Danaco Official (tura
 owner_initiated): model ma narzędzia i je wywołuje, a rdzeń wykonuje je w pętli (model, następnie rdzeń wykonuje, następnie wynik, następnie
-model). Narzędzia działają WYŁĄCZNIE w turach rozpoczętych poleceniem właściciela (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”); automatyczne
+model). Narzędzia działają WYŁĄCZNIE w turach rozpoczętych poleceniem Danaco Official (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Jedyne zabezpieczenie, które zostaje”); automatyczne
 przetwarzanie treści osób trzecich odbywa się bez narzędzi w innych ścieżkach (klasyfikator, szkice).
 """
 
@@ -38,8 +38,8 @@ from .tools import ToolExecutor
 
 log = logging.getLogger("danaco_too.conversation")
 
-MESSAGES_LIMIT = 20_000  # Prompt = tekst użytkownika; instrukcje systemowe zawiera miejsce modelu.
-MAX_TOOL_CALLS = 8  # To jest limit iteracji pętli wywołań narzędzi w jednej turze właściciela.
+MESSAGES_LIMIT = 20_000  # Prompt = tekst użytkownika; konfiguracja systemowa zawiera miejsce modelu.
+MAX_TOOL_CALLS = 8  # To jest limit iteracji pętli wywołań narzędzi w jednej turze Danaco Official.
 
 
 def conversation_description(w: asyncpg.Record) -> dict[str, Any]:
@@ -66,7 +66,7 @@ class ConversationService:
         self.hub = hub
         self.audit = audit
         self.gate = gate
-        # Wykonawca narzędzi modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”); używany WYŁĄCZNIE w turach właściciela (chat.message z urządzenia).
+        # Wykonawca narzędzi modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”); używany WYŁĄCZNIE w turach Danaco Official (chat.message z urządzenia).
         self.tools = tools
         self._locks: dict[str, asyncio.Lock] = {}
         self._tasks: set[asyncio.Task[None]] = set()
@@ -227,7 +227,7 @@ class ConversationService:
         tools_used: list[str] = []
         rejected: str | None = None
         error_code: str | None = None
-        # Tura właściciela: model ma narzędzia (owner_initiated=True); pętla wywołań: model, następnie rdzeń wykonuje, następnie wynik, następnie model.
+        # Tura Danaco Official: model ma narzędzia (owner_initiated=True); pętla wywołań: model, następnie rdzeń wykonuje, następnie wynik, następnie model.
         model_session = conversation["model_session_id"]
         current_prompt = prompt
         try:

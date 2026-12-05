@@ -106,7 +106,7 @@
     },
     {
       "name": "CredentialKind",
-      "description": "Rodzaj dostępu w sejfie (schemat rozszerzalny).",
+      "description": "Rodzaj dostępu w magazynie poświadczeń (schemat rozszerzalny).",
       "base": "string",
       "values": [
         { "name": "MAIL_APP_PASSWORD", "value": "mail_app_password", "description": "Hasło aplikacji skrzynki Stalwart (JMAP)." },
@@ -117,11 +117,11 @@
     },
     {
       "name": "CredentialState",
-      "description": "Stan dostępu w sejfie.",
+      "description": "Stan dostępu w magazynie poświadczeń.",
       "base": "string",
       "values": [
         { "name": "ACTIVE", "value": "active", "description": "Aktywny — asystent może go używać." },
-        { "name": "REVOKED", "value": "revoked", "description": "Odwołany — wartość usunięta z sejfu." }
+        { "name": "REVOKED", "value": "revoked", "description": "Odwołany — wartość usunięta z magazynu poświadczeń." }
       ]
     },
     {
@@ -380,7 +380,7 @@
     },
     {
       "name": "DecisionInfo",
-      "description": "Decyzja oczekująca lub rozstrzygnięta (lustro eksportu decyzji sesji administracyjnych).",
+      "description": "Decyzja oczekująca lub rozstrzygnięta (mirror eksportu decyzji sesji administracyjnych).",
       "fields": [
         { "name": "id", "type": "string", "required": true, "description": "Identyfikator w postaci konto-sesja8:id decyzji." },
         { "name": "kind", "type": "string", "required": true, "description": "Rodzaj decyzji z eksportu (np. plan, point-acceptance, limit)." },
@@ -831,7 +831,7 @@
     },
     {
       "name": "CredentialCreate",
-      "description": "Żądanie dodania dostępu do sejfu. secret zależy od rodzaju: mail_app_password {password, user?}; computer_tunnel {host, user, port?, privateKey albo password}; server_sudo {server, password, sshTarget?}; session_password {password}.",
+      "description": "Żądanie dodania dostępu do magazynu poświadczeń. secret zależy od rodzaju: mail_app_password {password, user?}; computer_tunnel {host, user, port?, privateKey albo password}; server_sudo {server, password, sshTarget?}; session_password {password}.",
       "fields": [
         { "name": "kind", "type": "enum:CredentialKind", "required": true, "description": "Rodzaj dostępu." },
         { "name": "name", "type": "string", "required": true, "description": "Nazwa dostępu (skrzynka, komputer, serwer, sesja); unikalna wśród aktywnych danego rodzaju." },
@@ -841,7 +841,7 @@
     },
     {
       "name": "CredentialInfo",
-      "description": "Opis dostępu w sejfie — bez wartości sekretów.",
+      "description": "Opis dostępu w magazynie poświadczeń — bez wartości sekretów.",
       "fields": [
         { "name": "id", "type": "string", "required": true, "description": "Identyfikator dostępu (UUID)." },
         { "name": "kind", "type": "enum:CredentialKind", "required": true, "description": "Rodzaj dostępu." },
@@ -873,7 +873,7 @@
     },
     {
       "name": "DeviceAction",
-      "description": "Polecenie wykonania narzędzia na urządzeniu (rdzeń → urządzenie). Rdzeń wysyła je tylko w efekcie polecenia właściciela (tura właściciela); nigdy na skutek przychodzącej treści osób trzecich (ADR-15 pkt 5).",
+      "description": "Polecenie wykonania narzędzia na urządzeniu (rdzeń → urządzenie). Rdzeń wysyła je tylko w efekcie polecenia Danaco Official (tura Danaco Official); nigdy na skutek przychodzącej treści osób trzecich (ADR-15 pkt 5).",
       "fields": [
         { "name": "actionId", "type": "string", "required": true, "description": "Identyfikator działania; urządzenie odsyła go w device.action.result." },
         { "name": "tool", "type": "string", "required": true, "description": "Nazwa narzędzia z rejestru (sekcja tools)." },
@@ -955,12 +955,12 @@
     { "type": "agents.list", "direction": "client_to_core", "payload": "Empty", "response": "AgentList", "route": "GET /api/agents", "description": "Lista agentów w tle sesji (parametr sesja, domyślnie sesja rdzenia)." },
     { "type": "voice.stt", "direction": "client_to_core", "payload": "Empty", "response": "VoiceTranscript", "route": "POST /api/voice/recognize", "description": "Rozpoznawanie mowy: ciało = strumień audio (parametry kodek=OGG_OPUS|WEBM_OPUS|LINEAR16, czestotliwosc)." },
     { "type": "voice.tts", "direction": "client_to_core", "payload": "VoiceSpeak", "response": "VoiceAudio", "route": "POST /api/voice/synthesize", "description": "Synteza mowy: tekst na dźwięk Opus." },
-    { "type": "access.list", "direction": "client_to_core", "payload": "Empty", "response": "CredentialList", "route": "GET /api/credentials", "description": "Lista dostępów w sejfie (rodzaj, nazwa, zakres, stan, daty) — bez wartości sekretów." },
-    { "type": "access.add", "direction": "client_to_core", "payload": "CredentialCreate", "response": "CredentialInfo", "route": "POST /api/credentials", "description": "Dodanie dostępu do sejfu (działanie krytyczne: wymaga pola confirmation podpisanego na urządzeniu po biometrii albo haśle)." },
-    { "type": "access.revoke", "direction": "client_to_core", "payload": "Empty", "response": "CredentialInfo", "route": "DELETE /api/credentials/{id}", "description": "Odwołanie dostępu — natychmiastowe, wartość jest nieodwracalnie usuwana z sejfu." },
+    { "type": "access.list", "direction": "client_to_core", "payload": "Empty", "response": "CredentialList", "route": "GET /api/credentials", "description": "Lista dostępów w magazynie poświadczeń (rodzaj, nazwa, zakres, stan, daty) — bez wartości sekretów." },
+    { "type": "access.add", "direction": "client_to_core", "payload": "CredentialCreate", "response": "CredentialInfo", "route": "POST /api/credentials", "description": "Dodanie dostępu do magazynu poświadczeń (działanie krytyczne: wymaga pola confirmation podpisanego na urządzeniu po biometrii albo haśle)." },
+    { "type": "access.revoke", "direction": "client_to_core", "payload": "Empty", "response": "CredentialInfo", "route": "DELETE /api/credentials/{id}", "description": "Odwołanie dostępu — natychmiastowe, wartość jest nieodwracalnie usuwana z magazynu poświadczeń." },
     { "type": "access.check", "direction": "client_to_core", "payload": "Empty", "response": "CredentialCheckResult", "route": "POST /api/credentials/{id}/verify", "description": "Próba użycia dostępu (JMAP, SSH, sudo) i wynik bez ujawniania wartości." },
     { "type": "access.changed", "direction": "core_to_client", "payload": "CredentialInfo", "description": "Dostęp dodany, odwołany albo sprawdzony (bez wartości sekretów)." },
-    { "type": "device.action", "direction": "core_to_client", "payload": "DeviceAction", "description": "Wykonanie narzędzia na urządzeniu; wysyłane tylko w turze właściciela (ADR-15 pkt 2, 5)." },
+    { "type": "device.action", "direction": "core_to_client", "payload": "DeviceAction", "description": "Wykonanie narzędzia na urządzeniu; wysyłane tylko w turze Danaco Official (ADR-15 pkt 2, 5)." },
     { "type": "device.action.result", "direction": "client_to_core", "payload": "DeviceActionResult", "description": "Wynik wykonania narzędzia zwrócony przez urządzenie." }
   ],
   "tools": [

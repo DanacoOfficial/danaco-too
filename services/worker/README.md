@@ -51,7 +51,7 @@ pobierają te same rodzaje zadań (rodzaje się nakładają), a obsługi integra
 | `retention.run` | retencja rdzenia (rozmowy, transkrypcje, pamięć krótkoterminowa, zadania) |
 | `mail.sync` | pobranie skrzynek JMAP, klasyfikacja, powiadomienia (payload `mailbox` zawęża do jednej skrzynki) |
 | `mail.send` | wysyłka odpowiedzi ze szkicu po ponownej kontroli zasad autonomii (payload `draftId`) |
-| `calendar.sync` | lustro kalendarza CalDAV na 14 dni |
+| `calendar.sync` | mirror kalendarza CalDAV na 14 dni |
 | `integrations.cleanup` | retencja wiadomości i zdarzeń telefonu (okres `retention_third_party_content_days`) |
 
 Planista zakłada `mail.sync` (i `calendar.sync`, gdy ustawiono `DANACO_TOO_CALDAV_URL`) co `DANACO_TOO_INTEGRATIONS_SYNC_INTERVAL_S`

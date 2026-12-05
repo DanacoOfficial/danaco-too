@@ -8,7 +8,7 @@
 // Author:           Danaco Official
 // Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
-// Most do warstwy natywnej (Rust): konfiguracja, HTTP do rdzenia przez plugin http (bez CORS, ze strumieniem SSE),
+// Adapter do warstwy natywnej (Rust): konfiguracja, HTTP do rdzenia przez plugin http (bez CORS, ze strumieniem SSE),
 // gniazdo WebSocket do rdzenia, powiadomienia i dziennik techniczny.
 import { invoke } from '@tauri-apps/api/core';
 import { fetch as fetchTauri } from '@tauri-apps/plugin-http';

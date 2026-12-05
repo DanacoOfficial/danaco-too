@@ -94,7 +94,7 @@ def create_app(configuration: Config | None = None, service_factory: ServiceFact
             Route("/api/health", health, methods=["GET"]),
             *api.routes(),
             *integrations_api.routes(),
-            *access_vault_api.routes(),  # Pozycja „Dostępy” oznacza sejf poświadczeń.
+            *access_vault_api.routes(),  # Pozycja „Dostępy” oznacza magazyn poświadczeń.
             *ws.routes(),
         ],
         lifespan=lifespan,

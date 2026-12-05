@@ -62,11 +62,11 @@ class Services:
     orders: OrderWatcher
     voice: VoiceService | None = None
     listener: ListenerNotifications | None = None
-    vault: Vault | None = None  # Sekcja obejmuje „Dostępy”: sejf poświadczeń, broker uprawnień, sprawdzanie.
+    vault: Vault | None = None  # Sekcja obejmuje „Dostępy”: magazyn poświadczeń, broker uprawnień, sprawdzanie.
     broker: PrivilegeBroker | None = None
     checker: Checker | None = None
     model_accounts: AccountQueue | None = None  # Pole przechowuje kolejkę kont modelu i historię rotacji (stan dla /api/status i panelu).
-    bridge: DeviceEventBridge | None = None  # Most device.action/device.action.result (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Wykonanie narzędzi”).
+    bridge: DeviceEventBridge | None = None  # Adapter device.action/device.action.result (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”, punkt „Wykonanie narzędzi”).
     integrations: Any = None  # Integracje (poczta, kalendarz) — ustawiane po starcie; narzędzia modelu czytają je leniwie.
     last_authentication_error: float = 0.0  # Ogranicza wpisy auth.failed do jednego na sekundę.
     _tasks: list[asyncio.Task[None]] = field(default_factory=list)
@@ -172,8 +172,8 @@ async def build_services(
         model_accounts=account_queue,
     )
     services.conversations.after_turn = services.save_turn_in_memory
-    # Wykonawca narzędzi modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): narzędzia serwerowe z usług rdzenia, narzędzia urządzeń przez most
-    # device.action. Używany WYŁĄCZNIE w turach właściciela (conversation.py przekazuje owner_initiated=True).
+    # Wykonawca narzędzi modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie Danaco Official)”): narzędzia serwerowe z usług rdzenia, narzędzia urządzeń przez adapter
+    # device.action. Używany WYŁĄCZNIE w turach Danaco Official (conversation.py przekazuje owner_initiated=True).
     bridge = DeviceEventBridge(
         lambda device_id, payload: hub.publish("device.action", device_id, payload), timeout_s=configuration.tools_timeout_s
     )

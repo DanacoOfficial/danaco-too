@@ -108,7 +108,7 @@ def sender_process(address: str, device_id: str, key_hex: str, events_s: float, 
 
 
 async def new_client(server: ProbeServer, kind: str = "windows", name: str = "attempt") -> Any:
-    """Rejestracja urządzenia w wątku (pomocnik bazy używa asyncio.run, niedozwolonego w działającej pętli)."""
+    """Rejestracja urządzenia w wątku (program bazy używa asyncio.run, niedozwolonego w działającej pętli)."""
     return await asyncio.to_thread(server.client, kind, name)
 
 
