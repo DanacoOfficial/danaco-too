@@ -7,7 +7,7 @@
 # Responsibility:   Layer 1 of the project standard checks: layout, names, phase documents, one-off scripts, untracked files, host paths.
 # Dependencies:     git, python3 (standard library only)
 # Author:           Danaco Official
-# Version:          1.1.1
+# Version:          1.1.1, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Kontrola zgodności repozytorium ze standardem projektu Danaco (warstwa 1).
 
@@ -29,7 +29,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable, Iterable
 
-STANDARD_VERSION = "1.2.0"
+STANDARD_VERSION = "1.3.0"
 CONFIG_FILE = ".github/project-standard.json"
 EXCEPTIONS_FILE = ".github/standard-exceptions.tsv"
 MEMBERS_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "polish-members.txt")
@@ -58,14 +58,15 @@ GENERATED_SCAN_LINES = 12
 MINIFIED_LINE_LENGTH = 3000
 CODING_LINE = re.compile(r"^[ \t\f]*#.*?coding[:=][ \t]*[-\w.]+")
 
-#: Katalogi wymagane przez profil (standard projektów, rozdział 2.3); alternatywa w krotce oznacza „jeden z”.
+#: Katalogi wymagane przez profil (standard projektów, rozdział 2.3); alternatywa w krotce oznacza „jeden z”. Wartości profili są nazwami ustalonymi przez Danaco Official jako dane (właściwość `profil` repozytorium), więc znacznik nazwy-ok nie oznacza nazwy do zmiany.
+ARCHIVE_PROFILE = "archiwum"  # nazwy-ok
 PROFILES: dict[str, tuple] = {
     "aplikacja": ("apps", "deploy", "docs", "tests"),
     "usluga": ("services", "deploy", "docs", "tests"),
     "wieloskladnikowy": ("apps", "services", "packages", "contracts", "deploy", "docs", "tests"),
     "biblioteka": (("packages", "crates"), "docs", "tests"),
     "konfiguracja": ("docs", "tests"),
-    "archiwum": (),
+    ARCHIVE_PROFILE: (),
 }
 REQUIRED_FILES = ("README.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "LICENSE", ".gitignore", ".github/CODEOWNERS")
 ROOT_DIRECTORIES = {"apps", "services", "packages", "crates", "contracts", "databases", "tests", "docs", "design", "deploy", "tools",
@@ -168,7 +169,7 @@ class ConfigError(Exception):
 
 
 def git_environment(root: str) -> dict[str, str]:
-    """Środowisko git bez blokad indeksu i z zaufanym katalogiem repozytorium (kontrola może działać z konta innego niż Danaco Official)."""
+    """Środowisko git bez blokad indeksu i z zaufanym katalogiem repozytorium (kontrola może działać z konta innego niż konto pliku katalogu repozytorium)."""
     return {**environment_without_git_location(), "GIT_OPTIONAL_LOCKS": "0", "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "safe.directory", "GIT_CONFIG_VALUE_0": root}
 
 
@@ -265,7 +266,7 @@ def rule_required(ctx: Context) -> list[Violation]:
             found.append(Violation("layout.required", "/".join(alternatives), 0,
                                    f"brak katalogu wymaganego przez profil {ctx.config.profile}: {' albo '.join(alternatives)}",
                                    "Dodaj katalog z plikiem README.md opisującym jego rolę."))
-    files = REQUIRED_FILES if ctx.config.profile != "archiwum" else ("README.md",)
+    files = REQUIRED_FILES if ctx.config.profile != ARCHIVE_PROFILE else ("README.md",)
     for name in files:
         if name not in paths:
             found.append(Violation("layout.required", name, 0, f"brak pliku wymaganego przez standard projektu: {name}",
