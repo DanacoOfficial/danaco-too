@@ -6,7 +6,7 @@
 // Responsibility:   Implements screen-decisions.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Decyzje i agenci (makieta too-07): karty decyzji oczekujących/rozstrzygniętych, zlecenia agentów w tle. Rozstrzygnięcie zapada w sesji. Teksty: TEKST.decyzje.
 import type { DecisionInfo, DecisionShown, OrderInfo } from '@danaco-too/contract';

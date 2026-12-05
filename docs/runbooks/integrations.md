@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents integrations.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- Version:          1.0.0 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Integracje rdzenia
 
@@ -32,7 +32,7 @@ bez modelu działają reguły i szablony.
 ## Zasady (egzekwowane w kodzie)
 
 - Treść wiadomości i SMS jest danymi: do modelu trafia w bloku `<<EXTERNAL-DATA … EXTERNAL-DATA>>`, osobno od instrukcji; wyjście przechodzi `policy.check_model_output`
-  (pola `tool`, `action` itp. = odrzucenie jako `injection_suspected`); proces modelu nie ma narzędzi.
+  (pola `tool`, `action` i tym podobne = odrzucenie jako `injection_suspected`); proces modelu nie ma narzędzi.
 - Model nie działa samodzielnie (ADR-15, migracja 014): poziom i górna granica autonomii wynoszą 0 w każdej kategorii, a próba ich podniesienia kończy się odpowiedzią 403 (`E_FORBIDDEN`). Każdy szkic odpowiedzi czeka na zatwierdzenie właściciela (`jobs.state = pending_approval`, `/api/queue/{id}/approve`), także w kategoriach klientów i spraw prawnych, finansów, zobowiązań, kodów i haseł, spamu oraz nadawcy nieznanego; samoczynnej wysyłki nie ma.
 - Wiadomość z kodem jednorazowym nie ma zapisanej treści. Model nie może poluzować kategorii ścisłej z reguł.
 - Przy wysyłce zasady są sprawdzane ponownie (blokada w międzyczasie → szkic `blocked`, wpis audytu `blocked:policy`).

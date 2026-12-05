@@ -7,7 +7,7 @@
 # Responsibility:   Sets, validates and exports the DANACO_TOO_* variables of the shell scripts in tools/, tests/ and .githooks/.
 # Dependencies:     bash
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # Jedyny moduł konfiguracji skryptów powłoki: wczytywany przez `source`, nie uruchamiany. Wartości domyślne leżą tylko tutaj;
 # skrypty czytają zmienne DANACO_TOO_* po wczytaniu modułu. Opis wszystkich zmiennych: .env.example. Zła wartość kończy skrypt kodem 2.

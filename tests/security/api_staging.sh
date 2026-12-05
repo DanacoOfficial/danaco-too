@@ -7,7 +7,7 @@
 # Responsibility:   Implements api_staging.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # Kontrola TLS i API próbnej instancji za Caddy (staging) — protokoły i szyfry (testssl.sh), nagłówki bezpieczeństwa,
 # skan bazowy ZAP (gdy program jest dostępny). Wymaga adresu HTTPS staging; bez adresu krok jest POMINIĘTY (kod 0).

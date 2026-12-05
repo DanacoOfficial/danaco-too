@@ -7,7 +7,7 @@
 # Responsibility:   Implements check-freshness.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # Test świeżości: wytwory generatorów w repozytorium muszą być identyczne z tym, co generatory
 # wyemitują ze źródeł (contracts/schemas/contract.json, contracts/schemas/design-tokens.json).

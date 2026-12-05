@@ -6,9 +6,9 @@
 // Responsibility:   Implements window.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
-// Panel odłączony do osobnego okna (np. na drugim monitorze obok pracy): chrome.windows.create typu „popup” z tą samą
+// Panel odłączony do osobnego okna (na przykład na drugim monitorze obok pracy): chrome.windows.create typu „popup” z tą samą
 // stroną panelu (panel.html?window=1). Położenie i rozmiar okna są zapamiętywane w chrome.storage.local i przywracane
 // przy kolejnym odłączeniu — także na innym monitorze (współrzędne ekranu wirtualnego).
 

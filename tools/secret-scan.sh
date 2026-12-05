@@ -7,7 +7,7 @@
 # Responsibility:   Implements secret-scan.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # Kontrola sekretów w dodawanych wierszach (staged). Wypisuje tylko ścieżkę i numer wzorca — nigdy wartość.
 #   tools/secret-scan.sh            sprawdza zmiany w indeksie (git diff --cached)

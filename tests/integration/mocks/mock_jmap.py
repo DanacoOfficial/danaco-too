@@ -6,7 +6,7 @@
 # Responsibility:   Implements mock_jmap.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Atrapa serwera JMAP (Stalwart) dla testów: sesja, Mailbox/Email/Thread/Identity/EmailSubmission w pamięci.
 
@@ -173,7 +173,7 @@ class JmapStub:
                 identifier = self._last_created[identifier[1:]]["id"]
             self.sent[u].append(self.mail[u][identifier])
             createdAt[key] = {"id": f"sub-{identifier}", "emailId": identifier}
-        # onSuccessUpdateEmail: zmiany wiadomości po zgłoszeniu (np. zdjęcie $draft); serwer przenosi ją też do „Wysłane”
+        # onSuccessUpdateEmail: zmiany wiadomości po zgłoszeniu (na przykład zdjęcie $draft); serwer przenosi ją też do „Wysłane”
         for revocation, changes in (a.get("onSuccessUpdateEmail") or {}).items():
             if revocation.startswith("#") and revocation[1:] in createdAt:
                 message = self.mail[u][createdAt[revocation[1:]]["emailId"]]

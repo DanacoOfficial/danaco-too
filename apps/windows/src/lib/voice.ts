@@ -6,7 +6,7 @@
 // Responsibility:   Implements voice.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Rozmowa głosowa w pomocniku (skrót Ctrl+Alt+M, przycisk „Mów” pomocnika i przybornika): nagranie w WebView2
 // (klasa `Recorder` wspólna z rozszerzeniem — getUserMedia, MediaRecorder Opus, VAD), rozpoznanie i synteza przez rdzeń tym samym
@@ -26,7 +26,7 @@ const G = TEXT.deviceFeatures.voice;
 /** Jak w rozszerzeniu: tyle czeka stan „oczekiwanie” na odpowiedź, zanim wróci do „bezczynny”. */
 export const ANSWER_WAIT_MS = 120_000;
 
-/** Polecenie z wypowiedzi: z zaznaczonym tekstem jako danymi (np. „przetłumacz to”) albo sama wypowiedź. */
+/** Polecenie z wypowiedzi: z zaznaczonym tekstem jako danymi (na przykład „przetłumacz to”) albo sama wypowiedź. */
 export function voiceCommand(utterance: string, selection: string, limit = 8000): string {
   const w = utterance.trim();
   if (!sanitizeText(selection, limit)) return w;

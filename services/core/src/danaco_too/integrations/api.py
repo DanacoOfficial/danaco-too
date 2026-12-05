@@ -6,9 +6,9 @@
 # Responsibility:   Implements api.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Trasy HTTP integracji (poczta, kalendarz, kontekst, telefon) — ładunki wg contracts/schemas/contract.json."""
+"""Trasy HTTP integracji (poczta, kalendarz, kontekst, telefon) — ładunki według contracts/schemas/contract.json."""
 
 from __future__ import annotations
 

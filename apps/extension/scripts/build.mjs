@@ -6,7 +6,7 @@
 // Responsibility:   Implements build.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Budowa rozszerzenia dla dwóch celów: esbuild (iife, bez eval) + manifest + statyczne zasoby + paczki ZIP.
 //   node scripts/build.mjs                                   → dist/chromium, dist/firefox (rdzeń produkcyjny)

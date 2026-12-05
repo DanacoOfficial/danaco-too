@@ -6,7 +6,7 @@
 // Responsibility:   Implements storage.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Magazyn tożsamości urządzenia w Menedżerze poświadczeń Windows (zamiast IndexedDB klienta webowego).
 // Rust trzyma w jednym poświadczeniu klucz Ed25519 oraz deviceId, nazwę i poziom z parowania; do interfejsu wraca

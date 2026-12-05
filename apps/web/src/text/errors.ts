@@ -6,7 +6,7 @@
 // Responsibility:   Implements errors.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Komunikaty błędów dla użytkownika: co się stało (tytuł) i co zrobić (opis); szczegóły techniczne osobno.
 import { TEXT } from './pl.ts';
@@ -24,10 +24,10 @@ export interface Message {
 
 type ErrorCode = keyof typeof TEXT.errors.codes;
 
-/** Kody, dla których komunikat serwera jest konkretny (np. „Takie zadanie już czeka w kolejce.”) i lepszy od ogólnego. */
+/** Kody, dla których komunikat serwera jest konkretny (na przykład „Takie zadanie już czeka w kolejce.”) i lepszy od ogólnego. */
 const CODES_WITH_SERVER_MESSAGE = new Set(['E_BAD_REQUEST', 'E_CONFLICT', 'E_NOT_FOUND']);
 
-/** Komunikat dla kodu błędu kontraktu; dla kodów spoza kontraktu (np. HTTP_502) — komunikat ogólny. */
+/** Komunikat dla kodu błędu kontraktu; dla kodów spoza kontraktu (na przykład HTTP_502) — komunikat ogólny. */
 export function codeMessage(code: string): Message {
   return (TEXT.errors.codes as Record<string, Message>)[code] ?? TEXT.errors.default;
 }

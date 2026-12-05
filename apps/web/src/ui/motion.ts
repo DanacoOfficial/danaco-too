@@ -6,7 +6,7 @@
 // Responsibility:   Implements motion.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Ruch interfejsu: przejścia ekranów, pojawianie się wiadomości, kart i powiadomień, sygnał błędu pola.
 // Web Animations API zamiast nowych reguł CSS — wygląd (arkusze w src/styles) pozostaje bez zmian.
@@ -51,7 +51,7 @@ export function appearance(el: Element | null | undefined, index = 0): Animation
     { duration: DURATION.short + 60, delay: Math.min(index, 6) * 30, easing: EASING.standard });
 }
 
-/** Kolejne pozycje kontenera (np. lista wyników) pojawiają się stopniowo — najwyżej 7 pierwszych, reszta bez ruchu. */
+/** Kolejne pozycje kontenera (na przykład lista wyników) pojawiają się stopniowo — najwyżej 7 pierwszych, reszta bez ruchu. */
 export function listAppearance(container: Element | null | undefined, selector = ':scope > *'): void {
   if (!container || reducedMotion()) return;
   [...container.querySelectorAll(selector)].slice(0, 7).forEach((el, i) => appearance(el, i));
@@ -84,7 +84,7 @@ export function signalError(el: Element | null | undefined): Animation | null {
   ], { duration: DURATION.plain, easing: EASING.standard });
 }
 
-/** Rozwinięcie bloku (np. komunikat walidacji): wysokość i przenikanie, czas krótki. */
+/** Rozwinięcie bloku (na przykład komunikat walidacji): wysokość i przenikanie, czas krótki. */
 export function expansion(el: Element | null | undefined): Animation | null {
   return animate(el, [{ opacity: 0, transform: 'translateY(-3px)' }, { opacity: 1, transform: 'none' }],
     { duration: DURATION.short, easing: EASING.standard });

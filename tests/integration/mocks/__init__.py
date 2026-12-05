@@ -6,7 +6,7 @@
 # Responsibility:   Implements __init__.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Atrapy do testów integracyjnych: mock_model (proces Code CLI) i mock_core (serwer rdzenia dla klientów)."""
 

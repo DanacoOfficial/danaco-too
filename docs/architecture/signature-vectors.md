@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents signature-vectors.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- Version:          1.0.0 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # contracts/fixtures
 
@@ -36,9 +36,9 @@ Skrót ciała to SHA-256 (hex) kanonicznego JSON-u ciała żądania **bez pola `
 
 1. Klucze obiektów posortowane rosnąco (Python: `sort_keys=True`; porównanie punktów kodowych), na każdym poziomie zagnieżdżenia. Kolejność elementów tablic bez zmian.
 2. Bez białych znaków: separatory `,` i `:` (Python: `separators=(",", ":")`).
-3. UTF-8 bez ucieczki znaków spoza ASCII (Python: `ensure_ascii=False`); ucieczki tylko tam, gdzie wymaga ich JSON (`"`, `\`, znaki sterujące, np. `\n`).
+3. UTF-8 bez ucieczki znaków spoza ASCII (Python: `ensure_ascii=False`); ucieczki tylko tam, gdzie wymaga ich JSON (`"`, `\`, znaki sterujące, na przykład `\n`).
 4. Pola o wartości niezdefiniowanej (TypeScript: `undefined`) są pomijane; `null` zostaje jako `null`.
-5. **Zakaz liczb niecałkowitych i zapisanych wykładniczo w polu `secret`** (i w ogóle w ciele potwierdzanym): `1.0`, `0.5`, `1e3` serializują się różnie w Pythonie, JavaScripcie, Rust i Kotlinie, więc skrót by się rozjechał. Wartości takie przekazuje się jako napis albo liczba całkowita (np. `"0.5"`, `500`).
+5. **Zakaz liczb niecałkowitych i zapisanych wykładniczo w polu `secret`** (i w ogóle w ciele potwierdzanym): `1.0`, `0.5`, `1e3` serializują się różnie w Pythonie, JavaScripcie, Rust i Kotlinie, więc skrót by się rozjechał. Wartości takie przekazuje się jako napis albo liczba całkowita (na przykład `"0.5"`, `500`).
 
 Zmiana reguły albo prefiksu wymaga nowej wersji tekstu (`…-V2`), decyzji „Uwierzytelnienie urządzeń” i regeneracji wektorów funkcjami rdzenia.
 

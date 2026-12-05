@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_audit_retention.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Dziennik audytowy (kto, co, kiedy, skutek — bez treści), retencja (`python -m danaco_too.retention`) i konsola admin."""
 

@@ -6,7 +6,7 @@
 // Responsibility:   Implements panel.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Panel boczny Danaco Too: logowanie (parowanie kodem jednorazowym), rozmowa na żywo (WebSocket /ws, zapas SSE),
 // „zapytaj o tę stronę” z kartą zgody — treść strony opuszcza przeglądarkę dopiero po kliknięciu „Dołącz do pytania”.

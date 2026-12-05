@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents README.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- Version:          1.0.0 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # apps/extension — rozszerzenie przeglądarki Danaco Too
 
@@ -21,7 +21,7 @@ Manifest V3 z jednego źródła dla **Chromium** (Chrome, Edge: `side_panel`, se
 | „Zapytaj o tę stronę” | skrót `Alt+Shift+Y`, menu kontekstowe (strona / zaznaczenie), przycisk w okienku; odczyt karty tylko przez `activeTab` z gestu użytkownika (przycisk w panelu działa wyłącznie na karcie, dla której dostęp już przyznano — inaczej panel podpowiada skrót lub menu); **karta zgody** z podglądem (tytuł, adres, zaznaczenie, długości) i wyborem zakresu — nic nie wychodzi przed „Dołącz do pytania”; treść idzie jako blok `<<EXTERNAL-DATA source=web trust=external …>>` (JSON, ograniczniki neutralizowane, znaki sterujące i niewidoczne usuwane, limity długości), kontekst jednorazowy |
 | Skróty | `Alt+Shift+D` okienko „Dziś”, `Alt+Shift+O` panel (Chromium: komenda `open-panel`, Firefox: `_execute_sidebar_action`), `Alt+Shift+Y` zapytaj o tę stronę, `Alt+Shift+M` rozmowa głosowa (komenda `conversation-voice`) |
 | Rozmowa głosowa | przycisk mikrofonu w kompozytorze panelu i skrót `Alt+Shift+M`: nagranie w dokumencie panelu (`getUserMedia` + `MediaRecorder`, WebM/Opus w Chromium, Ogg/Opus w Firefoksie), koniec wypowiedzi po 1,2 s ciszy (VAD po energii, `src/lib/voice-logic.ts`, `src/lib/recorder.ts`), rozpoznanie przez rdzeń `POST /api/voice/recognize` (voice.stt, podpis Ed25519 nad bajtami nagrania), tekst wysyłany zwykłą wiadomością, odpowiedź czytana przez `POST /api/voice/synthesize` (voice.tts, `media-src blob:`); panel boczny nie pokazuje pytania o zgodę — przy stanie „prompt” otwiera kartę `consent.html`, po zgodzie panel sam zaczyna słuchać; komunikaty: brak zgody, brak mikrofonu, mikrofon zajęty, cisza, błąd rozpoznania, mowa wyłączona na serwerze, brak połączenia (teksty `TEXT.deviceFeatures.voice`) |
-| Okno odłączone | przycisk „Odłącz panel do okna”: `chrome.windows.create` typu `popup` z `panel.html?window=1` (np. na drugim monitorze), położenie i rozmiar zapamiętane w `chrome.storage.local` (`too-window-location`), drugie kliknięcie wysuwa istniejące okno; w oknie „Wróć do panelu bocznego”; skrót `Alt+Shift+M` przy otwartym oknie kieruje rozmowę głosową do niego |
+| Okno odłączone | przycisk „Odłącz panel do okna”: `chrome.windows.create` typu `popup` z `panel.html?window=1` (na przykład na drugim monitorze), położenie i rozmiar zapamiętane w `chrome.storage.local` (`too-window-location`), drugie kliknięcie wysuwa istniejące okno; w oknie „Wróć do panelu bocznego”; skrót `Alt+Shift+M` przy otwartym oknie kieruje rozmowę głosową do niego |
 | Okienko „Dziś” | data i powitanie, terminy dnia (`/api/context` + `/api/calendar?from&to`), decyzje, zatwierdzenia, poczta, agenci (`/api/status`), przejście do rozmowy i „zapytaj o tę stronę” |
 | Uprawnienia | `storage`, `activeTab`, `scripting`, `contextMenus` (+ `sidePanel` w Chromium); `host_permissions` wyłącznie adres rdzenia; brak skryptów treści, `tabs`, `<all_urls>`, uprawnień opcjonalnych |
 | CSP | `script-src 'self'`, `style-src 'self'`, `connect-src` tylko rdzeń (`https` + `wss`); DOM budowany bez `innerHTML` |

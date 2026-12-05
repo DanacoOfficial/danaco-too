@@ -6,7 +6,7 @@
 // Responsibility:   Implements lib.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 //! Danaco Too — klient Windows (Tauri 2). Interfejs okna głównego to klient webowy `apps/web` (te same ekrany),
 //! a ta warstwa daje funkcje natywne: zasobnik, skróty globalne, powiadomienia, autostart, pomocnik przy kursorze

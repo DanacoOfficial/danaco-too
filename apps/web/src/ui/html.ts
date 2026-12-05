@@ -6,7 +6,7 @@
 // Responsibility:   Implements html.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Pomocniki szablonów: ucieczka znaków, ikony (zestaw too-icons.svg), plakietki i formatowanie czasu.
 import { TEXT } from '../text/pl.ts';
@@ -78,7 +78,7 @@ export function relativeTime(iso: string | undefined, now: Date = new Date()): s
   return d.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' });
 }
 
-/** Kwota w złotych z przecinkiem; przeliczenie z USD wg stałego kursu nie jest robione — wartości pokazujemy w USD. */
+/** Kwota w złotych z przecinkiem; przeliczenie z USD według stałego kursu nie jest robione — wartości pokazujemy w USD. */
 export function usd(amount: number | undefined): string {
   return `${(amount ?? 0).toFixed(2).replace('.', ',')} USD`;
 }

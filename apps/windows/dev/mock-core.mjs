@@ -6,7 +6,7 @@
 // Responsibility:   Implements mock-core.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Atrapa rdzenia w kształcie prawdziwego API (/api/…, WS /ws z wyzwaniem) — BEZ weryfikacji podpisów. Tylko do prób lokalnych.
 // Uruchomienie: node dev/mock-core.mjs [port]   (domyślnie 18491). Wymaga Node ≥ 22 (WebSocket serwerowy przez moduł `ws` niepotrzebny: własna ramka).

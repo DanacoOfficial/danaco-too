@@ -6,7 +6,7 @@
 // Responsibility:   Implements screen-memory.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Pamięć (makieta too-04): wyszukiwanie po znaczeniu, trzy rodzaje, poprawianie i usuwanie z potwierdzeniem oraz „Cofnij” przez 30 s.
 // API rdzenia: GET /api/memory/search, GET /api/memory/review, POST /api/memory, PUT/DELETE /api/memory/{id}, POST /api/audit/{id}/undo.
@@ -83,7 +83,7 @@ export function mountMemory(app: App, root: HTMLElement): () => void {
   let next = false;
   let delay: number | undefined;
   let undoCounter: number | undefined;
-  // Wspólny licznik generacji dla przeglądu i wyszukiwania: starsza odpowiedź (np. przegląd po skasowaniu zapytania,
+  // Wspólny licznik generacji dla przeglądu i wyszukiwania: starsza odpowiedź (na przykład przegląd po skasowaniu zapytania,
   // który wrócił po nowszym wyszukiwaniu) nie nadpisuje nowszego wyniku.
   const generation = generationCounter();
 

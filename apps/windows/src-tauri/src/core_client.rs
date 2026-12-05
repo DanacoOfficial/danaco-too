@@ -6,7 +6,7 @@
 // Responsibility:   Implements core_client.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 //! Klient HTTP rdzenia z podpisem urządzenia. Żądania wykonuje Rust (webview nie ma CORS do rdzenia).
 

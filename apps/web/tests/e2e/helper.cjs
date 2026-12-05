@@ -6,7 +6,7 @@
 // Responsibility:   Implements helper.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Uruchamianie serwera atrapy (statyczny dist/ + atrapa rdzenia + mock-core) i oczekiwanie na gotowość portu.

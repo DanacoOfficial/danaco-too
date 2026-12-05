@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents CHANGELOG.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- Version:          1.0.0 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Historia zmian
 
@@ -74,7 +74,7 @@ nazwą wydania (`<RRRRMMDD-GGMMSS>-<commit>`, `danaco-release status`), klienci 
 - Nazwy techniczne w całym repozytorium są angielskie (pliki, katalogi, identyfikatory, klucze konfiguracji, zmienne
   środowiska, flagi, trasy, pola JSON, typy komunikatów, kody błędów, klasy i atrybuty `data-`, tokeny `--too-*`),
   bez aliasów starych nazw; komentarze, dokumentacja i teksty interfejsu pozostają po polsku. Zmienione nazwy
-  zewnętrzne: zmienne `DANACO_TOO_*` (m.in. `GATE_FILE`, `ARTIFACTS`, `RELEASES_DIRECTORY`, `RELEASES_ADDRESS`,
+  zewnętrzne: zmienne `DANACO_TOO_*` (między innymi `GATE_FILE`, `ARTIFACTS`, `RELEASES_DIRECTORY`, `RELEASES_ADDRESS`,
   `UPDATE_KEY`, `UPDATE_PASSWORD`, `PUBLIC_KEY`, `SECRETS`, `RELEASE_RESULT`), parametr SSE `?mode=readout`, pola
   `latest.json` (`version`, `date`, `files`, `signingMethod`), flagi `publish.sh` (`--dry-run`, `--join`), trasa makiet
   `/mockups/`, plik stanu `model-accounts/rotation.json`. Pierwsze `publish.sh` po zmianie musi być pełne (bez `--join`).

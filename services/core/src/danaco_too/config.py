@@ -6,7 +6,7 @@
 # Responsibility:   Reads the process environment once, validates the options of the core and the worker and exposes them as Config.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          2.0.0, 2026-12-05
+# Version:          2.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Konfiguracja rdzenia i workera: jedyny moduł czytający środowisko procesu.
 
@@ -125,7 +125,7 @@ class Config:
     speech_stt_url: str = "https://speech.googleapis.com/v1/speech:recognize"
     speech_tts_url: str = "https://texttospeech.googleapis.com/v1/text:synthesize"
     stt_language: str = "pl-PL"
-    tts_voice: str = ""  # pusta = domyślny głos języka; np. pl-PL-Wavenet-E
+    tts_voice: str = ""  # pusta = domyślny głos języka; na przykład pl-PL-Wavenet-E
     speech_timeout_s: float = 30.0
     speech_max_audio_bytes: int = 10_000_000
     # sejf dostępów („Dostępy”): klucz AES-GCM tylko z pliku (0640 root:danaco-too), nigdy w bazie ani w dzienniku

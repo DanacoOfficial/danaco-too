@@ -6,7 +6,7 @@
 // Responsibility:   Implements client.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Klient HTTP rdzenia: podpisane żądania (decyzja „Uwierzytelnienie urządzeń”), błędy typowane, strumień zdarzeń SSE przez fetch.
 import type {
@@ -54,7 +54,7 @@ export class CoreError extends Error {
 
 /**
  * Błąd rdzenia odpowiadający zamknięciu kanału WebSocket kodem uwierzytelnienia albo null, gdy to zwykłe rozłączenie:
- * 4403 (urządzenie odwołane) zawsze; 4401 tylko przed gotowością strumienia — po gotowości oznacza np. brak odpowiedzi na
+ * 4403 (urządzenie odwołane) zawsze; 4401 tylko przed gotowością strumienia — po gotowości oznacza na przykład brak odpowiedzi na
  * okresowe wyzwanie (uśpienie komputera), więc traktujemy je jak zwykłe rozłączenie i łączymy się ponownie.
  */
 export function channelAuthorizationError(error: { code: number; beforeReady: boolean }): CoreError | null {

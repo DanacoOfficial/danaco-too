@@ -6,9 +6,9 @@
 // Responsibility:   Implements screen-access-vault.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
-// Ustawienia → Dostępy (docs/architecture/access-vault.md, rozdział „Ekran Ustawienia → Dostępy”): lista wg rodzaju, formularz dodania wg rodzaju, „Sprawdź”, „Odwołaj”, potwierdzenie krytyczne. Teksty: TEKST.ustawienia.dostepy.
+// Ustawienia → Dostępy (docs/architecture/access-vault.md, rozdział „Ekran Ustawienia → Dostępy”): lista według rodzaju, formularz dodania według rodzaju, „Sprawdź”, „Odwołaj”, potwierdzenie krytyczne. Teksty: TEKST.ustawienia.dostepy.
 // Wartości sekretów nigdy nie są pokazywane ani odczytywalne po zapisie; pola formularza są zerowane po wysłaniu.
 import type { CredentialCheckResult, CredentialInfo, CredentialKind } from '@danaco-too/contract';
 import { CoreError } from '../core/client.ts';
@@ -79,7 +79,7 @@ export interface FormFields {
   alias?: string;
 }
 
-/** Składa ciało `POST /api/credentials` (bez `confirmation`) wg rodzaju albo zwraca listę brakujących pól. */
+/** Składa ciało `POST /api/credentials` (bez `confirmation`) według rodzaju albo zwraca listę brakujących pól. */
 export function buildBody(kind: CredentialKind, p: FormFields): { body?: { kind: CredentialKind; name: string; secret: Record<string, unknown> }; missing: string[] } {
   const missing: string[] = [];
   const name = p.name.trim();
@@ -165,7 +165,7 @@ function formFields(kind: CredentialKind): string {
   }
 }
 
-/** Reguły pól formularza dostępu dla rodzaju (pola ukryte, np. hasło przy logowaniu kluczem, walidator pomija). */
+/** Reguły pól formularza dostępu dla rodzaju (pola ukryte, na przykład hasło przy logowaniu kluczem, walidator pomija). */
 export function rulesAccess(kind: CredentialKind): RuleMap {
   const name = [required, length(2, 80)];
   switch (kind) {

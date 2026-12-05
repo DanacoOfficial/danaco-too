@@ -6,7 +6,7 @@
 // Responsibility:   Implements consent.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Karta zgody na mikrofon. Panel boczny (i sidebar Firefoksa) nie pokazuje pytania przeglądarki o zgodę, więc panel otwiera
 // tę stronę rozszerzenia w zwykłej karcie: zgoda udzielona tutaj obowiązuje dla całego rozszerzenia (to samo pochodzenie).

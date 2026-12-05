@@ -6,7 +6,7 @@
 # Responsibility:   Implements memory_review.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Przegląd pamięci długoterminowej co 90 dni (decyzja „Pamięć: PostgreSQL 18 + pgvector”) — zadanie workera, bez usuwania danych.
 
@@ -120,7 +120,7 @@ async def schedule_review(queue: JobQueue, slot: int = 0, delay_s: int = 0) -> b
     except ApiError as error:
         if error.code == "E_CONFLICT":  # konflikt klucza = zadanie już zaplanowane
             return False
-        raise  # inne błędy (np. baza) przechodzą dalej: zadanie przeglądu zostanie ponowione
+        raise  # inne błędy (na przykład baza) przechodzą dalej: zadanie przeglądu zostanie ponowione
     return True
 
 

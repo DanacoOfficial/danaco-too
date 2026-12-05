@@ -6,7 +6,7 @@
 # Responsibility:   Builds the settings of the mail, calendar and phone integrations from the validated core configuration.
 # Dependencies:     services/core/src/danaco_too/config.py
 # Author:           Danaco Official
-# Version:          2.0.0, 2026-12-05
+# Version:          2.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Konfiguracja integracji (poczta JMAP, CalDAV, autonomia odpowiedzi).
 

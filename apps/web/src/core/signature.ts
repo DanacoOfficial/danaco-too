@@ -6,9 +6,9 @@
 // Responsibility:   Implements signature.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
-// Podpisy żądań i wyzwań wg decyzji „Uwierzytelnienie urządzeń” (Ed25519, WebCrypto). Klucz prywatny jest niewyeksportowywalny.
+// Podpisy żądań i wyzwań według decyzji „Uwierzytelnienie urządzeń” (Ed25519, WebCrypto). Klucz prywatny jest niewyeksportowywalny.
 import { coreTime } from './time.ts';
 import { toBase64, randomNonce, sha256Hex, toHex } from './encoding.ts';
 

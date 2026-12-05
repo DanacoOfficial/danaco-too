@@ -6,7 +6,7 @@
 # Responsibility:   Implements hub.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Centrum zdarzeń: numerowanie (seq), bufor wznowienia i rozgłaszanie do subskrybentów WS/SSE (decyzja „Kanał: WebSocket + SSE/HTTP”).
 

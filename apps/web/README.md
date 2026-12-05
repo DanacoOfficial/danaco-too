@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents README.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- Version:          1.0.0 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # apps/web — klient webowy Danaco Too
 
@@ -42,7 +42,7 @@ System projektowy Too: tokeny `--too-*` z `packages/typescript/design-tokens/dis
 - Kontekst (`/api/context`, `/api/cost`, `/api/work-orders`): zdanie podsumowania, kafle, najbliższe terminy, agenci.
 - Wiadomości (poczta, `/api/mail*`): poziom autonomii kategorii, wiadomość z poleceniem jako dane, szkic odpowiedzi, zatwierdzenie/cofnięcie w kolejce. SMS nie ma trasy listy w rdzeniu — nie jest pokazywany.
 - Decyzje i agenci, Dziennik (oś czasu / tabela, filtry, cofnięcie, eksport CSV), Ustawienia: Wygląd, Autonomia, **Dostępy**, Urządzenia.
-- Ustawienia → Dostępy (`docs/architecture/access-vault.md`, `/api/credentials*`): lista wg rodzaju, formularz wg rodzaju (poczta, komputer, serwer sudo, sesja), „Sprawdź”, „Odwołaj”, potwierdzenie krytyczne (`confirmation` podpisane kluczem urządzenia: `DANACO-TOO-CONFIRM-V1`, deviceId, `access.add`, SHA-256 kanonicznego ciała, czas). Sejf obsługują wyłącznie urządzenia poziomu `full`; urządzenie `browser` dostaje objaśnienie zamiast listy. Wartości sekretów nie są pokazywane, a pola formularza są zerowane po zapisie.
+- Ustawienia → Dostępy (`docs/architecture/access-vault.md`, `/api/credentials*`): lista według rodzaju, formularz według rodzaju (poczta, komputer, serwer sudo, sesja), „Sprawdź”, „Odwołaj”, potwierdzenie krytyczne (`confirmation` podpisane kluczem urządzenia: `DANACO-TOO-CONFIRM-V1`, deviceId, `access.add`, SHA-256 kanonicznego ciała, czas). Sejf obsługują wyłącznie urządzenia poziomu `full`; urządzenie `browser` dostaje objaśnienie zamiast listy. Wartości sekretów nie są pokazywane, a pola formularza są zerowane po zapisie.
 - Aplikacje: lista wersji testowych z `/releases/latest.json`.
 - Układ mobilny (nawigacja dolna, lista/szczegół), motyw, rozmiar tekstu do 200 %, ograniczenie ruchu, klawiatura i fokus.
 

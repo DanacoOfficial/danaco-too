@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_routes_contract.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Zgodność tras rdzenia z contracts/schemas/contract.json: każda trasa HTTP jest w kontrakcie i odwrotnie; kody błędów istnieją."""
 

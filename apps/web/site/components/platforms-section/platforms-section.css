@@ -6,7 +6,7 @@
 /* Responsibility:   Configures platforms-section.css. */
 /* Dependencies:     none */
 /* Author:           Danaco Official */
-/* Version:          1.0.0, 2026-12-05 */
+/* Version:          1.0.0 */
 /* License:          see the LICENSE file or https://www.danaco-group.pl */
 /* Komponent platforms-section: cztery karty platform ze zrzutem, opisem i przyciskami pobierania. */
 .platforms-section-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--interval-5); margin-top: var(--interval-7); }

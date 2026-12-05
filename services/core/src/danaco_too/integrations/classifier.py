@@ -6,7 +6,7 @@
 # Responsibility:   Implements classifier.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Klasyfikator wiadomości i powiadomień: pilne / ważne / informacyjne / szum + kategoria autonomii.
 
@@ -160,7 +160,7 @@ async def classify(item: Incoming, settings: IntegrationsConfig, model: ContentM
         try:
             raw = await model.classify(item)
         except ModelPolicyError:
-            # sesja modelu naruszyła zasady (np. dostępne narzędzia): wynik z reguł, bez treści w dzienniku
+            # sesja modelu naruszyła zasady (na przykład dostępne narzędzia): wynik z reguł, bez treści w dzienniku
             raw = None
             result.reasons.append("model: naruszenie zasad")
             log.warning("model naruszył zasady przy klasyfikacji — wynik z reguł", extra={"channel": item.channel})

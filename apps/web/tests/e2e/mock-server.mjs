@@ -6,7 +6,7 @@
 // Responsibility:   Implements mock-server.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Serwer testowy klienta webowego: statyczny dist/ + atrapa tras rdzenia (/api/…) z prawdziwą weryfikacją podpisów Ed25519

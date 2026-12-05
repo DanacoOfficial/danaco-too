@@ -6,7 +6,7 @@
 // Responsibility:   Implements signature.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 //! Podpisy żądań i wyzwań WebSocket zgodne z rdzeniem (`danaco_too.auth`, decyzja „Uwierzytelnienie urządzeń”).
 
@@ -87,7 +87,7 @@ const SENSITIVE_FIELDS: [&str; 5] = ["secret", "confirmation", "privatekey", "pa
 
 /// Krótkie, czytelne podsumowanie ciała działania do okna zgody — żeby właściciel widział, CO potwierdza (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Potwierdzenia”).
 /// Pokazuje tylko płytkie pola skalarne (napis/liczba/bool) spoza listy wrażliwej; zagnieżdżone obiekty i tablice pomija
-/// (ich wartości, np. `secret`, nie mogą wyciec na ekran). Każda wartość przycięta, całość ograniczona długością.
+/// (ich wartości, na przykład `secret`, nie mogą wyciec na ekran). Każda wartość przycięta, całość ograniczona długością.
 pub fn body_summary(body: &Value) -> String {
     let Value::Object(fields) = body else { return String::new() };
     let mut keys: Vec<&String> = fields.keys().collect();
@@ -117,7 +117,7 @@ pub fn confirmation_text(device_id: &str, action: &str, hash_body: &str, time: u
     [CONFIRMATION_PREFIX, device_id, action, hash_body, &time.to_string()].join("\n").into_bytes()
 }
 
-/// Nazwa działania krytycznego (np. `access.add`): małe litery, kropki i podkreślenia — bez znaku nowego wiersza, który
+/// Nazwa działania krytycznego (na przykład `access.add`): małe litery, kropki i podkreślenia — bez znaku nowego wiersza, który
 /// pozwoliłby podsunąć inny tekst do podpisu.
 pub fn action_valid(action: &str) -> bool {
     !action.is_empty() && action.len() <= 64 && action.chars().all(|c| c.is_ascii_lowercase() || c == '.' || c == '_')

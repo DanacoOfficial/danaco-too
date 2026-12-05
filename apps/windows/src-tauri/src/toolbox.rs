@@ -6,7 +6,7 @@
 // Responsibility:   Implements toolbox.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 //! Przybornik krawędzi: wąski uchwyt przy wybranej krawędzi wybranego monitora, wysuwany po najechaniu kursorem albo
 //! skrótem (Ctrl+Alt+P) do paska z szybkimi działaniami. Okno zawsze na wierzchu, bez paska zadań, z animacją wysuwania.
@@ -66,7 +66,7 @@ impl Mode {
 pub struct ToolboxSettings {
     pub enabled: bool,
     pub edge: Edge,
-    /// Nazwa monitora systemu (np. `\\.\DISPLAY2`); brak = monitor główny.
+    /// Nazwa monitora systemu (na przykład `\\.\DISPLAY2`); brak = monitor główny.
     pub monitor: Option<String>,
     pub reserve: bool,
 }

@@ -6,7 +6,7 @@
 // Responsibility:   Implements conversation.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Sterownik rozmowy panelu: ten sam kanał i te same trasy co klient webowy — WebSocket /ws jako główny (wyzwanie
 // auth.challenge podpisane kluczem urządzenia, wznowienie lastEventId), SSE GET /api/events jako zapas,
@@ -138,7 +138,7 @@ export class ConversationController {
         const authorization = channelAuthorizationError(error);
         if (authorization) throw authorization; // 4403 → odwołane; 4401 przed gotowością → odmowa podpisu (po gotowości: zwykłe rozłączenie)
         if (!error.beforeReady) return;
-        this.wsSince = Date.now() + WS_PAUSE_MS; // WebSocket niedostępny (np. pośrednik bez /ws) — zapas SSE
+        this.wsSince = Date.now() + WS_PAUSE_MS; // WebSocket niedostępny (na przykład pośrednik bez /ws) — zapas SSE
       }
     }
     if (control.signal.aborted) return;
@@ -224,7 +224,7 @@ export class ConversationController {
   /** Wykonuje kopertę device.action wykonawcą przeglądarki i odsyła device.action.result. Błędy narzędzia mieszczą się w wyniku (ok=false). */
   private async executeAction(action: DeviceAction): Promise<void> {
     const exec = this.executor;
-    if (!exec || !action?.actionId) return; // bez wykonawcy ignorujemy (np. panel bez uprawnień); brak actionId = koperta nie do nas
+    if (!exec || !action?.actionId) return; // bez wykonawcy ignorujemy (na przykład panel bez uprawnień); brak actionId = koperta nie do nas
     const result = await executeAction(action, exec.adapter);
     try {
       await exec.send(result);

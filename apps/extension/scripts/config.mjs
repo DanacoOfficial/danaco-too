@@ -6,7 +6,7 @@
 // Responsibility:   Holds the production core address and the package size limit of the extension build.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Stałe kompilacji rozszerzenia. Adres rdzenia ma tę samą wartość co src/lib/config.ts (test tests/unit/config.test.ts).
 

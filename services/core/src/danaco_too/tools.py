@@ -6,7 +6,7 @@
 # Responsibility:   Implements tools.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Rejestr i wykonawca narzędzi modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Model ma narzędzia i sam je wywołuje” i „Wykonanie narzędzi”).
 
@@ -102,7 +102,7 @@ class DeviceEventBridge:
     """
 
     def __init__(self, publish: Callable[[str, dict[str, Any]], None], timeout_s: float = DEFAULTS.tools_timeout_s) -> None:
-        # publikuj(device_id, payload): wysyła zdarzenie device.action do sesji urządzenia (np. EventHub.publish)
+        # publikuj(device_id, payload): wysyła zdarzenie device.action do sesji urządzenia (na przykład EventHub.publish)
         self._publish = publish
         self._timeout_s = timeout_s
         # actionId → (przyszły wynik, urządzenie docelowe): docelowe służy do kontroli, kto może oddać wynik

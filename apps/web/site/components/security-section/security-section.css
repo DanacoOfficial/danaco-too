@@ -6,7 +6,7 @@
 /* Responsibility:   Configures security-section.css. */
 /* Dependencies:     none */
 /* Author:           Danaco Official */
-/* Version:          1.0.0, 2026-12-05 */
+/* Version:          1.0.0 */
 /* License:          see the LICENSE file or https://www.danaco-group.pl */
 /* Komponent security-section: hasło sekcji i cztery zasady (klucze, szyfrowanie, audyt, podpisy wydań). */
 .security-section-grid { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: var(--interval-7); align-items: start; }

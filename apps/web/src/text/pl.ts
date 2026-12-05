@@ -6,7 +6,7 @@
 // Responsibility:   Implements pl.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Teksty interfejsu Danaco Too (język polski) — jedyne źródło tekstów widocznych dla użytkownika w kliencie web.
 // Ten sam zestaw trafia do contracts/schemas/text-pl.json (tools/export-texts.ts) dla klientów Android, Windows i rozszerzenia.

@@ -6,7 +6,7 @@
 # Responsibility:   Implements caldav.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Kalendarz CalDAV (Stalwart): odczyt wydarzeń w oknie czasu i propozycja wolnych terminów. Bez zapisu do kalendarza."""
 
@@ -91,13 +91,13 @@ def _decode_text(value: str) -> str:
 def parse_ical(text: str, zone: str = "Europe/Warsaw") -> list[CalendarEvent]:
     """Wydarzenia VEVENT z treści iCalendar (powtarzanie rozwija serwer przez `expand`).
 
-    Właściwości zbierane są wyłącznie z samego VEVENT — zagnieżdżone komponenty (np. VALARM) są pomijane
+    Właściwości zbierane są wyłącznie z samego VEVENT — zagnieżdżone komponenty (na przykład VALARM) są pomijane
     (śledzenie BEGIN/END). Wydarzenia STATUS:CANCELLED oraz TRANSP:TRANSPARENT (nie zajmują czasu) są odrzucane.
     """
     default = ZoneInfo(zone)
     events: list[CalendarEvent] = []
     current: dict[str, tuple[str, str]] | None = None
-    nesting = 0  # komponenty zagnieżdżone w VEVENT (VALARM itp.): ich właściwości nie należą do wydarzenia
+    nesting = 0  # komponenty zagnieżdżone w VEVENT (VALARM i tym podobne): ich właściwości nie należą do wydarzenia
     for line in _unfold_lines(text):
         if line == "BEGIN:VEVENT" and current is None:
             current, nesting = {}, 0

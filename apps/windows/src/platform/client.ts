@@ -6,7 +6,7 @@
 // Responsibility:   Implements client.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Klient rdzenia aplikacji Windows: ten sam CoreClient co w kliencie webowym, z rejestracją typu „windows”
 // (rdzeń nadaje wtedy poziom „full”: sejf dostępów, autonomia, potwierdzenia krytyczne).

@@ -6,7 +6,7 @@
 // Responsibility:   Implements export-texts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Eksport zestawu tekstów (src/text/pl.ts) do contracts/schemas/text-pl.json — wspólne źródło dla Androida, Windows i rozszerzenia.
 // Uruchomienie z katalogu apps/web: node tools/export-texts.ts   (sprawdzenie zgodności: node tools/export-texts.ts --check)

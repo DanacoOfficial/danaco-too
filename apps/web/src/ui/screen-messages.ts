@@ -6,7 +6,7 @@
 // Responsibility:   Implements screen-messages.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Wiadomości (makieta too-06): poczta z poziomem autonomii, podsumowanie, projekt odpowiedzi i zatwierdzenie.
 // API rdzenia: GET /api/mail, POST /api/mail/refresh, GET /api/mail/drafts, POST /api/mail/{id}/draft, POST /api/queue/{id}/approve|odrzuc, GET /api/autonomy.
@@ -193,7 +193,7 @@ export function mountMessages(app: App, root: HTMLElement): () => void {
         app.client.mailDrafts().catch(() => ({ items: [] as MailDraftInfo[] })),
         autonomy ? Promise.resolve(autonomy) : app.client.autonomy().catch(() => null),
       ]);
-      if (!active || !generation.current(g)) return; // starsza odpowiedź (np. po zmianie filtra) nie nadpisuje nowszej
+      if (!active || !generation.current(g)) return; // starsza odpowiedź (na przykład po zmianie filtra) nie nadpisuje nowszej
       messages = p.items; drafts = s.items; autonomy = a;
       if (selectedId !== null && !messages.some((m) => m.id === selectedId)) selectedId = null;
       renderList();

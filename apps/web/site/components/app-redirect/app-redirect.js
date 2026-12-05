@@ -6,7 +6,7 @@
 // Responsibility:   Implements app-redirect.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Komponent app-redirect: aplikacja web przeniosła się z / pod /app/. Stare zakładki i skróty w postaci
 // https://too.danaco-group.pl/#<ekran> (trasy aplikacji w części po #) trafiają do /app/#<ekran>. Kotwice sekcji

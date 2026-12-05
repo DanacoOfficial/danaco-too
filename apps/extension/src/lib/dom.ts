@@ -6,7 +6,7 @@
 // Responsibility:   Implements dom.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Budowa DOM bez innerHTML (lint AMO, brak wstrzyknięć): h('div', { class: 'x' }, 'text', dziecko).
 type Child = Node | string | number | null | undefined | false;

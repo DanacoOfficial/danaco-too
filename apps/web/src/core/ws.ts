@@ -6,7 +6,7 @@
 // Responsibility:   Implements ws.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Kanał główny zdarzeń: WebSocket /ws (decyzje „Kanał: WebSocket + SSE/HTTP” i „Uwierzytelnienie urządzeń”). Po otwarciu rdzeń wysyła `auth.challenge`; klient odpowiada `auth.response`
 // (podpis Ed25519 nad nonce i deviceId, opcjonalnie lastEventId). Wyzwanie wraca co 15 minut — odpowiadamy na każde.
@@ -42,7 +42,7 @@ export interface WsChannelOptions {
 
 /** Czas na dojście do gotowości kanału (stream.ready w WebSocket, nagłówki w SSE): wyzwanie, podpis, odpowiedź, gotowość. */
 export const LIMIT_READINESS_MS = 15_000;
-/** Rdzeń wysyła heartbeat co kilkanaście sekund; dłuższa cisza w kanale (WebSocket, SSE) oznacza zerwane połączenie (np. po uśpieniu). */
+/** Rdzeń wysyła heartbeat co kilkanaście sekund; dłuższa cisza w kanale (WebSocket, SSE) oznacza zerwane połączenie (na przykład po uśpieniu). */
 export const SILENCE_LIMIT_MS = 35_000;
 
 export class WsChannelError extends Error {

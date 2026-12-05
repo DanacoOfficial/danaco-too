@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents README.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- Version:          1.0.0 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # apps/android
 
@@ -24,7 +24,7 @@ Aplikacja łączy się z działającym rdzeniem `https://too.danaco-group.pl` ty
 | Rozmowa | `core/Conversation.kt`, `core/TooSession.kt`, `ui/too/ConversationScreen.kt` | `POST /api/conversations`, `…/messages`, strumień `chat.chunk`/`chat.end`, kolejka wysyłki i „Ponów”, historia z rdzenia, ostatnia rozmowa po restarcie |
 | Dzień | `ui/too/DayScreen.kt` | `/api/context`, `/api/cost`, `/api/work-orders`, `/api/status`: zdanie podsumowania, kafle, najbliższe wydarzenia, agenci, pilne wiadomości |
 | Pamięć | `ui/too/MemoryScreen.kt` | przegląd, szukanie po znaczeniu, rodzaje, dodanie, poprawka, usunięcie z „Cofnij” (30 s, `/api/audit/{id}/undo`) |
-| Dostępy | `ui/too/AccessScreen.kt` | sejf: lista wg rodzaju, formularz wg rodzaju, potwierdzenie (BiometricPrompt → `biometric`; bez blokady ekranu — zgoda w oknie → `device_password`), „Sprawdź”, „Odwołaj” |
+| Dostępy | `ui/too/AccessScreen.kt` | sejf: lista według rodzaju, formularz według rodzaju, potwierdzenie (BiometricPrompt → `biometric`; bez blokady ekranu — zgoda w oknie → `device_password`), „Sprawdź”, „Odwołaj” |
 | Powiadomienia | `notify/CoreNotifier.kt` | kanał „Odpowiedzi Too” (odpowiedź, gdy aplikacja nie jest na ekranie), „Z rdzenia” (`notify.created`) |
 | Widżet | `widget/TooWidget.kt`, `res/layout/widget_too.xml` | stan połączenia, decyzje/agenci/zadania, ostatnia odpowiedź, „Napisz do Too” |
 | Wygląd | `ui/theme/TooTokens.kt` | **jedyny plik tokenów** (kolory, skala tekstu, promienie) przepisany z `apps/web/src/styles/too.css`. Motyw domyślnie ciemny jak w web |
@@ -49,7 +49,7 @@ Caddy Nexusa przekazuje `/ws*` do rdzenia (blok `handle /ws*` w `danaco-config`)
 Skrót przyciskiem głośności nie jest oferowany: Android nie przekazuje aplikacjom przycisków głośności w tle bez usługi ułatwień dostępu.
 Słowo wybudzające nie jest zaimplementowane.
 
-Testy: `gradle testDebugUnitTest` (m.in. `assistant/VoiceConversationTest.kt`, `assistant/AssistantRulesTest.kt`), na urządzeniu
+Testy: `gradle testDebugUnitTest` (między innymi `assistant/VoiceConversationTest.kt`, `assistant/AssistantRulesTest.kt`), na urządzeniu
 `gradle assembleDebugAndroidTest` i `am instrument -w -e class pl.danaco.too.assistant.AssistantDeviceTest pl.danaco.too.test/androidx.test.runner.AndroidJUnitRunner`.
 Tylko debug: `am broadcast -n pl.danaco.too/.debug.DebugActionsReceiver -a pl.danaco.too.debug.OVERLAY --ez enable true`,
 `am start -n pl.danaco.too/.debug.AssistantPreviewActivity --es screen wizard|settings`.

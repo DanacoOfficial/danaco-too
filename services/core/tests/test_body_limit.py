@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_body_limit.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Limit ciała żądania (ustalenie „Ciało żądania buforowane przed limitem”): odrzucenie przed uwierzytelnieniem po nagłówku Content-Length i w strumieniu bez nagłówka."""
 
@@ -27,7 +27,7 @@ try:
     from starlette.testclient import TestClient
 
     MISSING = None
-except (ImportError, RuntimeError) as error:  # np. brak starlette albo zależności rdzenia
+except (ImportError, RuntimeError) as error:  # na przykład brak starlette albo zależności rdzenia
     MISSING = error
 
 VOICE_LIMIT_B = 10_000_000

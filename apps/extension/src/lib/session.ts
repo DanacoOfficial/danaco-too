@@ -6,7 +6,7 @@
 // Responsibility:   Implements session.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Tożsamość urządzenia i klient rdzenia — ten sam kod co klient webowy (apps/web/src/core): podpisy Ed25519, trasy /api, kanał /ws.
 import { CoreClient } from '../../../web/src/core/client.ts';

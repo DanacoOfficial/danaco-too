@@ -6,7 +6,7 @@
 // Responsibility:   Implements ws.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Sesja WebSocket z rdzeniem (decyzje „Kanał: WebSocket + SSE/HTTP” i „Uwierzytelnienie urządzeń”): wyzwanie → podpis → strumień, wznowienie od lastEventId, ponawianie.
 import type { Envelope } from '@danaco-too/contract';
@@ -85,7 +85,7 @@ export class WsSession {
     this.closeSocket();
   }
 
-  /** Odpina obsługę i zamyka bieżące gniazdo (np. przed ponownym połączeniem albo przy stop). */
+  /** Odpina obsługę i zamyka bieżące gniazdo (na przykład przed ponownym połączeniem albo przy stop). */
   private closeSocket(): void {
     const g = this.socket;
     if (!g) return;
@@ -105,7 +105,7 @@ export class WsSession {
     return this.lastSeq;
   }
 
-  /** Wysyła kopertę polecenia (np. chat.message) przez otwarte gniazdo. */
+  /** Wysyła kopertę polecenia (na przykład chat.message) przez otwarte gniazdo. */
   send(envelope: Envelope): boolean {
     if (!this.socket) return false;
     this.socket.send(JSON.stringify(envelope));
@@ -151,7 +151,7 @@ export class WsSession {
   }
 
   private connect(): void {
-    // Stare gniazdo (np. po zerwaniu przez pośrednika, które nie zgłosiło onclose) zamykamy, nim otworzymy nowe —
+    // Stare gniazdo (na przykład po zerwaniu przez pośrednika, które nie zgłosiło onclose) zamykamy, nim otworzymy nowe —
     // inaczej zostawałoby otwarte, a jego spóźnione ramki mieszałyby się z nowym połączeniem.
     this.closeSocket();
     this.o.onState('connecting');
@@ -160,7 +160,7 @@ export class WsSession {
     try {
       g = factory(this.o.url);
     } catch {
-      // Fabryka gniazda rzuciła (np. zły adres) — nie przerywamy sesji, planujemy ponowienie.
+      // Fabryka gniazda rzuciła (na przykład zły adres) — nie przerywamy sesji, planujemy ponowienie.
       this.scheduleRetry();
       return;
     }

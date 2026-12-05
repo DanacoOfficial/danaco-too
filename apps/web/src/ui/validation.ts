@@ -6,7 +6,7 @@
 // Responsibility:   Implements validation.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Walidacja pól i stanów formularzy klienta web. Komunikaty: TEKST.walidacja (eksport do contracts/schemas/text-pl.json).
 // Stan błędu korzysta z istniejących klas zestawu (`too-field--error`, `too-field__message`) — bez nowych stylów.
@@ -90,7 +90,7 @@ export function check(value: string, rules: readonly Rule[]): string | null {
 export interface FieldClasses { field: string; message: string; error: string }
 export const WEB_CLASSES: FieldClasses = { field: 'too-field', message: 'too-field__message', error: 'too-field--error' };
 let classes: FieldClasses = WEB_CLASSES;
-/** Ustawia klasy pól dla całego klienta (wywołanie raz przy starcie, np. w rozszerzeniu). */
+/** Ustawia klasy pól dla całego klienta (wywołanie raz przy starcie, na przykład w rozszerzeniu). */
 export function setFieldClasses(k: FieldClasses): void { classes = k; }
 
 interface FieldState { originalDescription: string | null; touched: boolean }
@@ -156,9 +156,9 @@ export type RuleMap = Record<string, readonly Rule[]>;
 export interface Validator {
   /** Sprawdza wszystkie pola; przy błędach ustawia stany, ognisko na pierwszym i podsumowanie. Zwraca `true`, gdy poprawne. */
   validateAll(): boolean;
-  /** Sprawdza jedno pole (np. po zmianie zależnej). */
+  /** Sprawdza jedno pole (na przykład po zmianie zależnej). */
   checkField(id: string): boolean;
-  /** Czyści stany błędów (np. po anulowaniu formularza). */
+  /** Czyści stany błędów (na przykład po anulowaniu formularza). */
   clear(): void;
   detach(): void;
 }

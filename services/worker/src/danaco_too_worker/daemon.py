@@ -6,7 +6,7 @@
 # Responsibility:   Implements daemon.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Demon workera: obsługa kolejki (SKIP LOCKED) + planista; łagodne zatrzymanie sygnałem SIGTERM/SIGINT, awaria = wyjście z błędem."""
 
@@ -67,7 +67,7 @@ async def run(pool: asyncpg.Pool, configuration: Config, stop: asyncio.Event, *,
     Zatrzymanie (sygnał): worker nie pobiera nowych zadań i czeka na bieżące najwyżej `stop_time_s` (domyślnie
     30 s; jednostka systemd potrzebuje TimeoutStopSec większego, ≥ 40 s). Zadanie niedokończone w tym czasie jest
     przerywane i zwalniane do ponowienia (`fail`, retry), nie zostaje w `running`.
-    Awaria: jeśli worker albo planista zakończy się sam (np. wyjątek po utracie bazy), demon zatrzymuje drugie
+    Awaria: jeśli worker albo planista zakończy się sam (na przykład wyjątek po utracie bazy), demon zatrzymuje drugie
     zadanie i zgłasza `DaemonFailure`, żeby proces wyszedł z kodem ≠ 0 i systemd (Restart=on-failure) go wznowił.
     """
     settings = configuration or DEFAULTS  # testy przekazują None razem z gotowymi integracjami

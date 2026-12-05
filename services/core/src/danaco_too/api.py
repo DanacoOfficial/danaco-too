@@ -6,9 +6,9 @@
 # Responsibility:   Implements api.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Trasy HTTP rdzenia `/api/...` (nazwy po polsku, ładunki wg contracts/schemas/contract.json).
+"""Trasy HTTP rdzenia `/api/...` (nazwy po polsku, ładunki według contracts/schemas/contract.json).
 
 Każda trasa (poza /api/health i rejestracją) wymaga podpisu urządzenia (decyzja „Uwierzytelnienie urządzeń”), przechodzi kontrolę zasad
 (policy) i zostawia wpis w dzienniku audytowym (kto, co, kiedy, skutek — bez treści).
@@ -81,7 +81,7 @@ def services(request: Any) -> Services:
 
 async def body_json(request: Request) -> Any:
     """Ciało żądania jako JSON; czytane strumieniowo z licznikiem (limit pilnuje też middleware `limit_body`)."""
-    if hasattr(request, "_body"):  # już przeczytane (np. przez uwierzytelnienie), a limit sprawdziło middleware
+    if hasattr(request, "_body"):  # już przeczytane (na przykład przez uwierzytelnienie), a limit sprawdziło middleware
         raw = request._body
         if len(raw) > BODY_LIMIT_B:
             raise ApiError("E_BAD_REQUEST", limit_message(BODY_LIMIT_B))

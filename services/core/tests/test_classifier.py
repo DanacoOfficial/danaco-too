@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_classifier.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Klasyfikator wiadomości i powiadomień: reguły, kategorie wyłączone, model opcjonalny, odporność na wstrzyknięcie."""
 
@@ -88,7 +88,7 @@ class ModelThrowing:
 
 class TestModel(unittest.IsolatedAsyncioTestCase):
     async def test_policy_violation_by_model_gives_rules_result(self) -> None:
-        """Ustalenie „ModelPolicyError zatrzymuje synchronizację i paczkę SMS”: ModelPolicyError (np. dostępne narzędzia) nie przerywa synchronizacji — klasyfikacja z reguł."""
+        """Ustalenie „ModelPolicyError zatrzymuje synchronizację i paczkę SMS”: ModelPolicyError (na przykład dostępne narzędzia) nie przerywa synchronizacji — klasyfikacja z reguł."""
         item = mail("szef@firma.test", "Projekt Danaco", "Wdrożenie")
         without_model = await classify(item, SETTINGS, None)
         with self.assertLogs("danaco_too.integrations.classifier", level="WARNING") as log:

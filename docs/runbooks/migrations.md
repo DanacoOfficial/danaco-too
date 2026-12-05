@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents migrations.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- Version:          1.0.0 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Migracje bazy: niezmienność i sumy kontrolne
@@ -21,7 +21,7 @@ W tabeli `schema_migrations` każda zastosowana migracja ma wersję i sumę kont
 - Zastosowana migracja jest niezmienna co do bajtu. Zmiana schematu to nowa migracja z kolejnym numerem.
 - Pliki w `databases/migrations/` nie mają nagłówka ani stopki producenta. Katalog `databases/migrations/**` jest w polu `header_exempt` pliku
   `.github/project-standard.json`, więc `tools/standard/add-headers.py` i kontrola `headers.required` pomijają go. Powód: dopisanie nagłówka zmienia sumę
-  kontrolną zastosowanej migracji (stało się to w commicie 4d1c93f i zatrzymało wdrożenie na staging).
+  kontrolną zastosowanej migracji, a zmieniona suma zatrzymuje wdrożenie na staging.
 - Wykaz sum leży w `databases/migrations/checksums.tsv` (wiersz: nazwa pliku, tabulator, SHA-256). Nową migrację i jej plik powrotu dopisuje się
   wierszami na końcu wykazu; istniejących wierszy się nie zmienia.
 

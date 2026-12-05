@@ -6,7 +6,7 @@
 // Responsibility:   Implements key.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 //! Tożsamość urządzenia: klucz Ed25519 (kontrakt wymaga Ed25519; TPM/NCrypt nie wspiera tej krzywej) oraz deviceId,
 //! nazwa i poziom nadane przy parowaniu. Całość jest jednym poświadczeniem w Menedżerze poświadczeń Windows
@@ -184,7 +184,7 @@ pub struct WindowsConsent {
     window: std::sync::atomic::AtomicIsize,
     /// 0 = nie sprawdzono, 1 = Hello dostępne, 2 = trwale niedostępne (tylko wynik `CheckAvailabilityAsync`).
     availability: std::sync::atomic::AtomicU8,
-    /// Serializuje wywołania zgody: WinRT i `MessageBoxW` nie mogą biec równolegle z dwóch wątków (np. dwa polecenia naraz).
+    /// Serializuje wywołania zgody: WinRT i `MessageBoxW` nie mogą biec równolegle z dwóch wątków (na przykład dwa polecenia naraz).
     gate: Mutex<()>,
 }
 
@@ -263,7 +263,7 @@ impl Consent for WindowsConsent {
             match self.hello(reason) {
                 Ok(result) => return result,
                 Err(_) => {
-                    // Hello zgłosiło dostępność, ale to konkretne wywołanie się nie powiodło (np. czujnik chwilowo zajęty).
+                    // Hello zgłosiło dostępność, ale to konkretne wywołanie się nie powiodło (na przykład czujnik chwilowo zajęty).
                     // NIE zapamiętujemy niedostępności na stałe — to degradowałoby wszystkie kolejne potwierdzenia do okna
                     // Tak/Nie (poziom device_password zamiast biometric). Awaryjne okno dotyczy tylko tego jednego wywołania.
                 }

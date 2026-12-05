@@ -6,7 +6,7 @@
 // Responsibility:   Implements pending.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Zlecenie „zapytaj o tę stronę” przekazywane z tła lub okienka do panelu przez chrome.storage.session (nie opuszcza przeglądarki).
 import type { PageContext } from './context.ts';
@@ -21,7 +21,7 @@ export interface Pending {
   id: string;
   source: OrderSource;
   context: PageContext | null;
-  /** Komunikat, gdy karty nie dało się odczytać (np. strona wewnętrzna przeglądarki). */
+  /** Komunikat, gdy karty nie dało się odczytać (na przykład strona wewnętrzna przeglądarki). */
   error?: string;
   /** Okno przeglądarki, w którym padł gest — zlecenie odbiera tylko panel tego okna (inaczej trafiłoby do panelu w innym oknie). */
   windowId?: number;

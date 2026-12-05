@@ -6,7 +6,7 @@
 // Responsibility:   Implements screen-more.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // „Więcej” (telefon — czwarta pozycja nawigacji dolnej): pozostałe moduły i ustawienia.
 import { TEXT } from '../text/pl.ts';

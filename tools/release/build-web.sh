@@ -7,7 +7,7 @@
 # Responsibility:   Implements build-web.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # Budowa wydania klienta web (apps/web, Vite): ZIP zbudowanego katalogu dist + SHA-256 + manifest wytworu.
 #   tools/release/build-web.sh

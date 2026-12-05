@@ -6,7 +6,7 @@
 // Responsibility:   Implements time.test.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Korekta zegara z nagłówka Date odpowiedzi rdzenia: znacznik czasu podpisu ma mieścić się w oknie ±120 s rdzenia.
 import test, { afterEach } from 'node:test';

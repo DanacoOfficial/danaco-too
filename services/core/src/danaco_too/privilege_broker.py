@@ -6,12 +6,12 @@
 # Responsibility:   Implements privilege_broker.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Broker uprawnień: jedyna droga od sejfu („Dostępy”) do procesu wykonującego zadanie.
 
 Zasady:
-- poświadczenie wydawane jest tylko na zadeklarowany cel dozwolony dla rodzaju (np. `server_sudo` → `exec.server`);
+- poświadczenie wydawane jest tylko na zadeklarowany cel dozwolony dla rodzaju (na przykład `server_sudo` → `exec.server`);
 - sekret trafia do procesu przez stdin albo plik tymczasowy 0600 w katalogu 0700, nadpisywany zerami i kasowany po
   użyciu (także po błędzie i przekroczeniu czasu); nigdy przez argv ani zmienne środowiska;
 - każde wydanie to wpis audytu `credential.use` (rodzaj, nazwa, cel — bez wartości) i `last_used_at` w sejfie;
@@ -154,7 +154,7 @@ class PrivilegeBroker:
         return await self.vault.active_scope(kind, name)
 
     async def issue(self, kind: str, name: str, *, target: str, actor: str) -> Credential:
-        """Poświadczenie dla procesu wykonującego zadanie (np. adapter poczty, sprawdzenie dostępu)."""
+        """Poświadczenie dla procesu wykonującego zadanie (na przykład adapter poczty, sprawdzenie dostępu)."""
         params = {"kind": kind, "name": name, "purpose": target}
         if target not in ALLOWED_TARGETS.get(kind, frozenset()):
             await self.audit.record(actor, "credential.use", "change", "denied:purpose", plane="system", params=params)

@@ -7,7 +7,7 @@
 # Responsibility:   Implements publish.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # Publikacja wydania Danaco Too: podpis minisign wytworów i latest.json, kopia do katalogu data/production/web/downloads projektu na danaco-nexus
 # (serwowanego przez Caddy pod https://too.danaco-group.pl/releases/), kontrola przez HTTPS.

@@ -6,7 +6,7 @@
 # Responsibility:   Tests the configuration modules of the tools: tools/config.py, tools/config.sh and deploy/steps/config.sh.
 # Dependencies:     tools/config.py, tools/config.sh, deploy/steps/config.sh, .env.example
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy modułów konfiguracji narzędzi: wartości domyślne, zła wartość, zgodność z `.env.example`."""
 

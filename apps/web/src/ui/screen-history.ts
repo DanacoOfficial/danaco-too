@@ -6,7 +6,7 @@
 // Responsibility:   Implements screen-history.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Historia rozmów: lista z rdzenia (GET /api/conversations), otwarcie wybranej rozmowy.
 import { t, TEXT } from '../text/pl.ts';

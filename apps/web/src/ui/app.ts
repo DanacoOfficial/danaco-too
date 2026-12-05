@@ -6,9 +6,9 @@
 // Responsibility:   Implements app.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
-// Powłoka aplikacji: stan, kanał zdarzeń (WebSocket główny, SSE zapas), nawigacja i układ okna (wg makiet too-02, too-05, too-07).
+// Powłoka aplikacji: stan, kanał zdarzeń (WebSocket główny, SSE zapas), nawigacja i układ okna (według makiet too-02, too-05, too-07).
 import type { ChatChunk, ChatEnd, ConversationInfo, Envelope, SystemSnapshot } from '@danaco-too/contract';
 import { CoreError, CoreClient, SignatureRefusalCounter, channelAuthorizationError, errorReaction } from '../core/client.ts';
 import { clockOffset } from '../core/time.ts';
@@ -46,7 +46,7 @@ interface NavigationItem {
   panel?: boolean;
 }
 
-/** Moduły w pasku bocznym (kolejność wg makiety too-02). */
+/** Moduły w pasku bocznym (kolejność według makiety too-02). */
 const MODULES: NavigationItem[] = [
   { appScreen: 'conversation', name: TEXT.navigation.conversation, icon: 'conversation', mount: mountConversation, panel: true },
   { appScreen: 'context', name: TEXT.navigation.context, icon: 'context', mount: mountContext },
@@ -195,7 +195,7 @@ export class TooApp implements App {
   }
 
   /**
-   * Odłącza urządzenie (Ustawienia). Błąd usunięcia tożsamości — np. odmowa Windows Hello — nie jest połykany: urządzenie
+   * Odłącza urządzenie (Ustawienia). Błąd usunięcia tożsamości — na przykład odmowa Windows Hello — nie jest połykany: urządzenie
    * zostaje sparowane, a użytkownik widzi komunikat i zostaje w Ustawieniach.
    */
   async forgetDevice(): Promise<void> {
@@ -416,7 +416,7 @@ export class TooApp implements App {
         const authorization = channelAuthorizationError(error);
         if (authorization) throw authorization; // 4403 → odwołane; 4401 przed gotowością → odmowa podpisu (po gotowości: zwykłe rozłączenie)
         if (!error.beforeReady) return;
-        this.wsSince = Date.now() + WS_PAUSE_MS; // WebSocket niedostępny (np. proxy bez /ws) — zapas SSE
+        this.wsSince = Date.now() + WS_PAUSE_MS; // WebSocket niedostępny (na przykład proxy bez /ws) — zapas SSE
       }
     }
     if (control.signal.aborted) return;

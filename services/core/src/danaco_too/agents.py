@@ -6,7 +6,7 @@
 # Responsibility:   Implements agents.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Adapter agentów w tle: start, stop, wiadomość i stan przez moduł `agenci_w_tle`.
 
@@ -14,7 +14,7 @@ Interfejs `AgentAdapter` pozwala podmienić implementację (mock w testach). `Ba
 moduł `agenci_w_tle.py` ze wskazanego katalogu dopiero przy pierwszym wywołaniu i sprawdza wersję interfejsu
 (obecność funkcji). Wywołanie wymaga konta rdzenia dopisanego do `agenci.json` — prawdziwa droga jest „do dowodu”.
 
-Jedna lista parametrów uruchomienia wg części A §A4.13: role, effort, max_turns, budget_usd, write_scope, worktree.
+Jedna lista parametrów uruchomienia według części A §A4.13: role, effort, max_turns, budget_usd, write_scope, worktree.
 Parametry, których funkcja `uruchom` jeszcze nie przyjmuje, są pomijane i zgłaszane w `ignoredParams`.
 """
 

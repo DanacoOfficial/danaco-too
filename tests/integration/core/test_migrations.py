@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_migrations.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Migracje na żywym PostgreSQL 18 + pgvector: stosowanie, idempotencja, suma kontrolna, powrót, wymiar wektora, audyt."""
 

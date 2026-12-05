@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_decisions_agents_autonomy.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Integracja decyzji (eksport work-decisions), zlecenia, agenci w tle (mock adaptera) i ustawienia autonomii."""
 

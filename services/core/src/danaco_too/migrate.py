@@ -6,7 +6,7 @@
 # Responsibility:   Implements migrate.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Migracje SQL: python -m danaco_too.migrate up|status|down.
 
@@ -32,7 +32,7 @@ FILE_PATTERN = re.compile(r"^(\d{3})_[a-z0-9_]+\.sql$")
 
 
 class MigrationError(RuntimeError):
-    """Migracja nie może być zastosowana (np. zmieniona po zastosowaniu)."""
+    """Migracja nie może być zastosowana (na przykład zmieniona po zastosowaniu)."""
 
 
 def migration_list(directory: str | Path) -> list[Path]:

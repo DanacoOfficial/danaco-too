@@ -6,7 +6,7 @@
 # Responsibility:   Implements queue.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Kolejka zadań w PostgreSQL (decyzja „Kolejka zadań: PostgreSQL `SKIP LOCKED`”): FOR UPDATE SKIP LOCKED, opóźnienie, ponowienia z narastającym odstępem.
 

@@ -6,7 +6,7 @@
 // Responsibility:   Implements toolbox.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Przybornik krawędzi: uchwyt przy krawędzi ekranu (tryb „schowany”), wysuwany po najechaniu kursorem albo skrótem
 // Ctrl+Alt+P do paska z szybkimi działaniami (Mów, Pomocnik, Okno, Ustawienia) i chowany po odejściu kursora.

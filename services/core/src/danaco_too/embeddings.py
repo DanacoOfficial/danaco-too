@@ -6,13 +6,13 @@
 # Responsibility:   Implements embeddings.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Osadzenia tekstu liczone lokalnie (decyzja o osadzeniach na CPU; treść nie opuszcza infrastruktury): interfejs i dwie implementacje.
 
 - HashEmbedder: deterministyczny, bez modelu (haszowanie cech słów do wektora o stałym wymiarze). Służy testom
   i środowisku próbnemu; zachowuje bliskość tekstów o wspólnych słowach, ale nie jest modelem semantycznym.
-- HttpEmbedder: lokalna usługa osadzeń (np. bge-m3) pod adresem z konfiguracji; treść nie opuszcza serwera.
+- HttpEmbedder: lokalna usługa osadzeń (na przykład bge-m3) pod adresem z konfiguracji; treść nie opuszcza serwera.
   Prawdziwa usługa wymaga uruchomienia modelu — „do dowodu z żywą usługą”.
 """
 

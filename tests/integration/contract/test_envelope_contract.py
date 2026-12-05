@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_envelope_contract.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Zgodność koperty rdzenia z contracts/schemas/contract.json (stdlib, bez Starlette)."""
 

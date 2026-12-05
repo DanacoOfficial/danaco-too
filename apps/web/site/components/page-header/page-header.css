@@ -6,7 +6,7 @@
 /* Responsibility:   Configures page-header.css. */
 /* Dependencies:     none */
 /* Author:           Danaco Official */
-/* Version:          1.0.0, 2026-12-05 */
+/* Version:          1.0.0 */
 /* License:          see the LICENSE file or https://www.danaco-group.pl */
 /* Komponent page-header: przyklejony pasek z logo, nawigacją i przyciskiem „Otwórz”. */
 .page-header { position: sticky; top: 0; z-index: 40; background: var(--color-glass); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); border-bottom: 1px solid var(--color-line); }

@@ -6,7 +6,7 @@
 // Responsibility:   Implements e2e.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // E2E klienta webowego (Playwright, Chromium): parowanie → rozmowa przez WebSocket → pamięć → kontekst → wiadomości → decyzje → dziennik →
 // ustawienia → zapas SSE po utracie /ws → urządzenie pełne: Dostępy (dodawanie zablokowane bez natywnego potwierdzenia, sprawdź, odwołaj) → układ mobilny → offline.

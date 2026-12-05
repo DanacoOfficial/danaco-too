@@ -6,7 +6,7 @@
 # Responsibility:   Implements executor.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Adapter wykonawczy: zadania na serwerach i komputerze z poświadczeniami z sejfu (przez PrivilegeBroker).
 
@@ -54,7 +54,7 @@ SERVER_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 def computer_ssh_argv(
     program: str, scope: dict[str, Any], command: list[str], connect_timeout_s: int = DEFAULTS.executor_ssh_connect_timeout_s
 ) -> tuple[list[str], dict[str, str]]:
-    """Argumenty `ssh` do komputera wg zakresu dostępu; klucz/hasło tylko jako znaczniki plików brokera."""
+    """Argumenty `ssh` do komputera według zakresu dostępu; klucz/hasło tylko jako znaczniki plików brokera."""
     target = f"{scope['user']}@{scope['host']}"
     if scope.get("auth") == "key":
         argv = [program, "-i", "{key_file}", "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", *_ssh_options(connect_timeout_s)]

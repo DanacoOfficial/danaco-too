@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_daemon.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Demon workera (atrapy puli i kolejki, bez bazy): awaria zadania roboczego i łagodne zatrzymanie."""
 
@@ -19,7 +19,7 @@ try:
     from danaco_too.integrations.settings import IntegrationsConfig
     from danaco_too.worker import Worker
     from danaco_too_worker import daemon
-except ImportError as error:  # środowisko bez zależności rdzenia (np. bez asyncpg)
+except ImportError as error:  # środowisko bez zależności rdzenia (na przykład bez asyncpg)
     raise unittest.SkipTest(f"brak zależności: {error}") from error
 
 

@@ -6,7 +6,7 @@
 /* Responsibility:   Configures page-footer.css. */
 /* Dependencies:     none */
 /* Author:           Danaco Official */
-/* Version:          1.0.0, 2026-12-05 */
+/* Version:          1.0.0 */
 /* License:          see the LICENSE file or https://www.danaco-group.pl */
 /* Komponent page-footer: marka, kolumny odnośników, kontakt, dane spółki i polityka prywatności. */
 .page-footer { border-top: 1px solid var(--color-line); background: var(--color-background-2); padding: var(--interval-8) 0 var(--interval-6); }

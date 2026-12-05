@@ -6,7 +6,7 @@
 // Responsibility:   Implements text.test.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Zestaw tekstów: zgodność eksportu JSON, typografia, słownictwo i formy liczebników.
 import test from 'node:test';

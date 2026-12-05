@@ -6,7 +6,7 @@
 // Responsibility:   Implements conversation.test.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Sterownik rozmowy panelu: odmowa podpisu (401 / 4401) nie wylogowuje, odwołanie (4403) tak; skrzynka nadawcza nie wysyła do złej rozmowy.
 import test, { type TestContext } from 'node:test';
@@ -55,7 +55,7 @@ interface Layout {
   calls: { method: string; args: unknown[] }[];
 }
 
-/** Sterownik z atrapą klienta; `createConversation` odpowiada wg kolejki (Error = odrzucenie, napis = identyfikator rozmowy). */
+/** Sterownik z atrapą klienta; `createConversation` odpowiada według kolejki (Error = odrzucenie, napis = identyfikator rozmowy). */
 async function build(assumptions: (string | Error)[] = [], executor?: ActionExecutor): Promise<Layout> {
   const pair = await generatePair();
   const calls: Layout['calls'] = [];

@@ -6,7 +6,7 @@
 // Responsibility:   Implements popup.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Okienko akcji „Dziś”: data i powitanie, terminy dnia, liczby z rdzenia (decyzje, zatwierdzenia, poczta, agenci)
 // i dwa przejścia: rozmowa w panelu oraz „zapytaj o tę stronę” (odczyt karty dzięki activeTab z kliknięcia ikony).

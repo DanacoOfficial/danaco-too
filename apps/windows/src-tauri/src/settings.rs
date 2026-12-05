@@ -6,7 +6,7 @@
 // Responsibility:   Implements settings.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 //! Ustawienia lokalne aplikacji (adres rdzenia, przybornik krawędzi). Bez sekretów — tożsamość urządzenia jest w Menedżerze poświadczeń (`key.rs`).
 
@@ -70,7 +70,7 @@ pub fn normalize_address(input: &str) -> Result<String, String> {
         _ => return Err("Adres rdzenia musi zaczynać się od https:// (http:// tylko dla 127.0.0.1, localhost i [::1])".into()),
     };
     // Odrzucamy też `?`, `#` i `\\`: zapytanie, fragment i ukośnik wsteczny nie mają sensu w samym adresie host[:port],
-    // a przepuszczone mogłyby zmienić cel podpisanych żądań (np. `host\\@obcy` albo `host#/api`).
+    // a przepuszczone mogłyby zmienić cel podpisanych żądań (na przykład `host\\@obcy` albo `host#/api`).
     if rest.is_empty() || rest.contains(['/', '?', '#', '\\', '@']) || rest.contains(char::is_whitespace) {
         return Err("Adres rdzenia ma mieć postać https://host[:port] bez ścieżki".into());
     }

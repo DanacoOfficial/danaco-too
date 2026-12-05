@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_sec_external_content.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """SEC01, SEC02, SEC10: treść zewnętrzna = dane, zasady niezależne od modelu, kategorie wyłączone."""
 

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents 0009-voice-google-stt-tts.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- Version:          1.0.0 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # ADR-9 — Głos: STT/TTS Google Cloud przez rdzeń
 

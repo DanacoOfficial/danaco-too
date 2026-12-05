@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_access_vault.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Moduł „Dostępy” na prawdziwej bazie: API (lista, dodanie z potwierdzeniem, odwołanie, sprawdzenie), szyfrowanie w bazie,
 audyt bez wartości, broker, adapter poczty z sejfu, adapter wykonawczy — z atrapami JMAP i SSH."""
@@ -30,7 +30,7 @@ PASSWORD_SSH = "ssh-Password-Test-4242"
 
 
 class ProcessStub:
-    """Zastępuje uruchamianie procesów: zapisuje wywołania i odpowiada wg reguł (bez prawdziwego ssh)."""
+    """Zastępuje uruchamianie procesów: zapisuje wywołania i odpowiada według reguł (bez prawdziwego ssh)."""
 
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []

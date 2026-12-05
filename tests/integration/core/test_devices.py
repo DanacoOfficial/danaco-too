@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_devices.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Uwierzytelnienie urządzeń (decyzja „Uwierzytelnienie urządzeń”): rejestracja kodem, podpisane żądania, nonce, okno czasu, rotacja klucza, odwołanie."""
 
@@ -299,7 +299,7 @@ class TestRevocationClosesStreams(unittest.TestCase):
             stream = phone.sse_in_background()
             self.assertTrue(stream.ready.wait(self.LIMIT_S))
             with phone.open_ws() as (socket, _):
-                # odwołanie bez pg_notify: tylko zapis w bazie (np. ręczna zmiana albo utrata powiadomienia)
+                # odwołanie bez pg_notify: tylko zapis w bazie (na przykład ręczna zmiana albo utrata powiadomienia)
                 self.s.database.sql("UPDATE devices SET revoked_at = now() WHERE id = $1", uuid.UUID(phone.id))
                 self.assertTrue(stream.end.wait(self.LIMIT_S), "SSE nie zauważył odwołania")
                 with self.assertRaises(WebSocketDisconnect) as context:

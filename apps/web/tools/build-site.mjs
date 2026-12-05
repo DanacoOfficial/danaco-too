@@ -7,7 +7,7 @@
 // Responsibility:   Implements build-site.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Budowa witryny Danaco Too (strona główna, polityka prywatności, SEO) z komponentów site/components/<nazwa>/.
 // Strony źródłowe (site/pages/**/index.html) są punktami montowania: zawierają wyłącznie metadane i wpisy

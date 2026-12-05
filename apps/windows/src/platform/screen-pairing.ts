@@ -6,7 +6,7 @@
 // Responsibility:   Implements screen-pairing.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Podmiana ekranu parowania klienta webowego (apps/web/src/ui/screen-pairing.ts) w aplikacji Windows: ten sam układ,
 // komponenty too-* i teksty TEXT.pairing (contracts/schemas/text-pl.json). Własne są tylko treści o komputerze:

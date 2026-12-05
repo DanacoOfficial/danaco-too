@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents access-vault.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- Version:          1.0.0 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Dostępy — sejf poświadczeń Danaco Too
 
@@ -119,8 +119,8 @@ nie wykona się (`E_DEVICE_REVOKED`, wpis audytu `exec.run` z wynikiem `denied`)
 
 Wspólny dla Androida i Windowsa (rozszerzenie przeglądarki ekranu nie pokazuje — poziom `browser`).
 
-**Lista.** Karty pogrupowane wg rodzaju (Poczta, Komputer, Serwery, Sesje). Karta: nazwa, ikona rodzaju, jawny zakres
-(np. `admin@computer`, `danaco-nexus`), stan, „Ostatnie użycie: …” albo „Jeszcze nie użyto”. Wartości sekretów nigdy nie są
+**Lista.** Karty pogrupowane według rodzaju (Poczta, Komputer, Serwery, Sesje). Karta: nazwa, ikona rodzaju, jawny zakres
+(na przykład `admin@computer`, `danaco-nexus`), stan, „Ostatnie użycie: …” albo „Jeszcze nie użyto”. Wartości sekretów nigdy nie są
 pokazywane ani odczytywalne — po dodaniu nie ma „pokaż hasło”. Odwołane dostępy: szara karta „Odwołany <data>”, bez akcji, na
 końcu listy, zwijane.
 

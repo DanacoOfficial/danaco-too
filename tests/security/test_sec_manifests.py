@@ -6,11 +6,11 @@
 # Responsibility:   Implements test_sec_manifests.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Kontrola manifestów klientów: uprawnienia Androida, CSP rozszerzenia (MV3) i CSP Tauri.
 
-Korzeń aplikacji można zmienić zmienną `DANACO_TOO_APPS` (np. kopia gałęzi z klientem); rozpakowane artefakty
+Korzeń aplikacji można zmienić zmienną `DANACO_TOO_APPS` (na przykład kopia gałęzi z klientem); rozpakowane artefakty
 rozszerzenia wskazuje `DANACO_TOO_ARTIFACTS` (katalogi rozdzielone dwukropkiem). Testy Androida i Tauri pomijają się, gdy
 odpowiedniego manifestu nie ma. Manifesty rozszerzenia (apps/extension, Chromium i Firefox) powstają z `buildManifest`
 przez `node` (oraz z dist/*/manifest.json, gdy istnieją); bez `node` test się pomija, a przy `DANACO_TOO_LADDER_RELEASE=1` kończy błędem.

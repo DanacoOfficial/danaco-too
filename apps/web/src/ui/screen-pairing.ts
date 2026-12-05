@@ -6,7 +6,7 @@
 // Responsibility:   Implements screen-pairing.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Ekran parowania: kod jednorazowy + klucz Ed25519 tej przeglądarki (niewyeksportowywalny). Teksty: TEKST.parowanie.
 // Dwa tryby z tym samym formularzem: „Pierwsze urządzenie” (kod rejestracji wydany na serwerze przez Danaco Official,

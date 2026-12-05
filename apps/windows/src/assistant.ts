@@ -6,7 +6,7 @@
 // Responsibility:   Implements assistant.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Pomocnik przy kursorze: dymek przy zaznaczonym tekście. Zaznaczenie jest wyłącznie danymi — nie poleceniem.
 // Rozmowa głosowa (przycisk mikrofonu, skrót Ctrl+Alt+M, „Mów” w przyborniku): wypowiedź rozpoznaje rdzeń, odpowiedź jest
@@ -135,7 +135,7 @@ async function sendUtterance(text: string): Promise<boolean> {
 
 const pause = (ms: number): Promise<void> => new Promise((r) => window.setTimeout(r, ms));
 
-// Zapas, gdy gniazdo WS nie dostarcza strumienia (np. proxy bez /ws): odpowiedź z historii rozmowy co 1,5 s, najwyżej 90 s.
+// Zapas, gdy gniazdo WS nie dostarcza strumienia (na przykład proxy bez /ws): odpowiedź z historii rozmowy co 1,5 s, najwyżej 90 s.
 // Po chat.end (albo po upływie limitu) zawsze pobiera pełny tekst z historii i podmienia nim wynik — strumień mógł zgubić fragment.
 async function pullFromHistory(id: string): Promise<void> {
   for (let attempt = 0; attempt < 60; attempt++) {

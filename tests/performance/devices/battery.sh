@@ -7,7 +7,7 @@
 # Responsibility:   Implements battery.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # P06–P08: bateria — słowo aktywujące ≤ 250 mAh/dobę, usługa w tle ≤ 90 mAh/dobę, łącznie ≤ 350 mAh/dobę.
 #   tests/performance/devices/battery.sh word|background|total [package] [hours]

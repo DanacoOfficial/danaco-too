@@ -7,7 +7,7 @@
 # Responsibility:   Runs the tests of the layer 1 checks and the check on the repository itself.
 # Dependencies:     tests/standard/test_check_project_standard.py, tools/standard/check-project-standard.py
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Uruchamia testy kontroli standardu projektu i samą kontrolę na bieżącym repozytorium.

@@ -6,7 +6,7 @@
 // Responsibility:   Implements browser-adapter.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 /**
  * Adapter wykonawcy oparty na API przeglądarki: nawigacja i karty przez chrome.tabs, działania w stronie (klik, wypełnienie,

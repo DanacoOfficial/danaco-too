@@ -6,7 +6,7 @@
 # Responsibility:   Implements jmap.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Adapter JMAP (RFC 8620/8621) do Stalwart: lista, odczyt, wątki, wysyłka.
 
@@ -213,7 +213,7 @@ class JmapClient:
                    message_id: str = "") -> str:  # fmt: skip
         """Tworzy wiadomość i składa ją do wysłania (EmailSubmission); zwraca identyfikator wiadomości.
 
-        `message_id` (np. `<uuid@domena>`) ustawia nagłówek Message-ID, po którym `find_sent` rozpozna wysłaną wiadomość.
+        `message_id` (na przykład `<uuid@domena>`) ustawia nagłówek Message-ID, po którym `find_sent` rozpozna wysłaną wiadomość.
         """
         account, _ = await self._account()
         drafts = await self._mailbox("drafts")
