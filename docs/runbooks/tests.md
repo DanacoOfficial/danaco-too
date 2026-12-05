@@ -12,11 +12,22 @@
 
 Testy jednostkowe leżą w `tests/` każdego składnika (`apps/*/tests`, `services/*/tests`). Katalog `tests/` zawiera testy przekrojowe: `integration/`, `e2e/`, `security/` i `performance/`. Poziomy uruchamia `tools/ladder.sh fast|full|release`.
 
+## Środowisko testów Pythona
+
+`tools/ladder.sh` sam przygotowuje środowisko testów poleceniem `tools/test-environment.sh`: tworzy `build/test-venv` (katalog poza gitem; zmienna `DANACO_TOO_TEST_VENV`)
+z zależności zadeklarowanych w `services/core/pyproject.toml` (grupa `dev`: pytest, pytest-timeout, httpx, ruff, jsonschema) i `services/worker/pyproject.toml`.
+Odcisk deklaracji zapisany w środowisku decyduje, czy zostanie odtworzone; środowisko produkcyjne (`venv-too`) nie jest używane. Zmienna `PYTHON` wskazuje
+inny interpreter (wybór operatora). Ścieżki pakietów ustawia `pyproject.toml` (`pythonpath`) i drabina, więc ręczny `PYTHONPATH` nie jest potrzebny.
+Każdy test ma limit czasu `timeout = 60` s (pytest-timeout, metoda `signal`).
+
+Poziom `full` wykonuje pełny zestaw w jednym przebiegu: testy jednostkowe, integracyjne z atrapami, testy rdzenia na tymczasowym klastrze PostgreSQL
+(brak `initdb` to błąd, nie pominięcie), `vitest` i `cargo test` klienta Windows. Pominięty zostaje tylko `gradle test` bez Android SDK.
+
 ## Testy integracyjne (`tests/integration`)
 
 | Katalog | Zawartość |
 |---|---|
-| `core/` | testy rdzenia na tymczasowym klastrze PostgreSQL 18 + pgvector; uruchomienie: `tests/run-integration.sh core` |
+| `core/` | testy rdzenia na tymczasowym klastrze PostgreSQL 18 + pgvector; uruchomienie: `tests/run-integration.sh core` (w drabinie `full` bez ręcznych ustawień). Strumienie SSE czyta `Environment.live_client`: prawdziwy serwer uvicorn w pętli aplikacji, bo `TestClient` Starlette zwraca odpowiedź dopiero po jej zakończeniu |
 | `contract/` | zgodność koperty i tras rdzenia z `contracts/schemas/contract.json` (bez bazy) |
 | `mocks/` | atrapy usług zewnętrznych używane przez testy rdzenia i bezpieczeństwa |
 

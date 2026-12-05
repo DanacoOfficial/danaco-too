@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import socket
 import sys
 import threading
 import time
@@ -30,11 +31,14 @@ from pathlib import Path
 from typing import Any
 
 import asyncpg
+import httpx
 
 ROOT = Path(__file__).resolve().parents[3]
+LIVE_START_LIMIT_S = 10.0
 MODEL_MOCK = ROOT / "tests" / "integration" / "mocks" / "mock_model.py"
 sys.path.insert(0, str(ROOT / "tools"))
 from config import (  # noqa: F401 - używane przez testy importujące z helpers
+    LOOPBACK_ADDRESS,
     database_for_tests,
     system_environment,
 )
@@ -184,6 +188,9 @@ class Environment:
         self.agents = MockAgents() if agents else None
         self.gate: SwitchableGate | None = None
         self.client: TestClient | None = None
+        self._live: Any = None
+        self._live_task: Any = None
+        self._live_client: httpx.Client | None = None
 
     def start(self, model_mode: str = "on") -> Environment:
         config = self.database.create()
@@ -205,7 +212,32 @@ class Environment:
         """Wywołuje funkcję w wątku pętli zdarzeń aplikacji (centrum zdarzeń nie jest bezpieczne wątkowo)."""
         return self.client.portal.call(fn, *args)
 
+    @property
+    def live_client(self) -> httpx.Client:
+        """Klient HTTP do prawdziwego serwera uvicorn w pętli aplikacji.
+
+        TestClient Starlette zwraca odpowiedź dopiero po zakończeniu aplikacji, więc nie czyta strumienia na żywo (SSE).
+        Serwer działa w tej samej pętli co usługi aplikacji (pula bazy i centrum zdarzeń nie przechodzą między pętlami).
+        """
+        if self._live_client is None:
+            import uvicorn
+
+            with socket.socket() as sock:
+                sock.bind((LOOPBACK_ADDRESS, 0))
+                port = sock.getsockname()[1]
+            configuration = uvicorn.Config(self.app, host=LOOPBACK_ADDRESS, port=port, lifespan="off", log_config=None, access_log=False)
+            self._live = uvicorn.Server(configuration)
+            self._live_task = self.client.portal.start_task_soon(self._live.serve)
+            self.wait(lambda: self._live.started, LIVE_START_LIMIT_S)
+            self._live_client = httpx.Client(base_url=f"http://{LOOPBACK_ADDRESS}:{port}", timeout=None)
+        return self._live_client
+
     def stop(self) -> None:
+        if self._live_client is not None:
+            self._live_client.close()
+            self._live.should_exit = True
+            self._live_task.result(LIVE_START_LIMIT_S)
+            self._live_client = None
         if self.client is not None:
             self.client.__exit__(None, None, None)
         self.database.remove()
@@ -337,7 +369,7 @@ class StreamSse:
         u = self._u
         try:
             headers = u.key.headers("GET", self._path, b"", u.id or "")
-            with u.s.client.stream("GET", self._path, headers=headers) as answer:
+            with u.s.live_client.stream("GET", self._path, headers=headers) as answer:
                 for line in answer.iter_lines():
                     self.lines.append(line)
                     if line == "event: stream.ready":

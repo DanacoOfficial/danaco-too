@@ -13,11 +13,13 @@
 pythonpath = ["services/core/src", "services/worker/src", "packages/python"]
 testpaths = ["services/core/tests", "services/worker/tests", "tests/integration", "tests/tools"]
 addopts = "-p no:cacheprovider"
+timeout = 60
+timeout_method = "signal"
 
 [tool.ruff]
 line-length = 100
 target-version = "py313"
-extend-exclude = ["packages/python/danaco_too_contract", ".venv", "tools/standard"]
+extend-exclude = ["packages/python/danaco_too_contract", ".venv", "build", "tools/standard"]
 
 [tool.ruff.lint]
 extend-select = ["I", "UP", "B"]

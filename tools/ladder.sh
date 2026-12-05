@@ -19,6 +19,8 @@
 #                            Na release brak narzędzia (node, ruff, cargo, gradle, skanery zależności i kodu, pnpm) to błąd, nie pominięcie
 #                            (zmienne DANACO_TOO_LADDER_RELEASE=1 i DANACO_TOO_SCANS_REQUIRED=1 ustawia drabina).
 #                            Tylko na danaco-nexus (klaster próbny, programy skanujące). Wyniki: artifacts/test-runs/release/<sha>-<krok>.log
+# Środowisko testów Pythona (build/test-venv) przygotowuje tools/test-environment.sh z zależności pyproject.toml; PYTHON wskazuje inny interpreter.
+# Każdy test ma limit czasu (pyproject.toml, opcja timeout). Na full brak initdb (PostgreSQL 18 z pgvector) jest błędem, nie pominięciem.
 # Kod wyjścia: 0 = wszystko zielone, ≠ 0 = pierwszy nieudany krok.
 set -u
 set -o pipefail
@@ -47,26 +49,16 @@ export TMPDIR="$WORK" # podprocesy (testy, node, cargo, klaster próbny) zapisuj
 export PYTHONPYCACHEPREFIX="$WORK/pycache"
 export PYTHONDONTWRITEBYTECODE=1
 export PYTHONPATH="$ROOT/services/core/src:$ROOT/services/worker/src:$ROOT/packages/python${PYTHONPATH:+:$PYTHONPATH}"
-# Interpreter: PYTHON z otoczenia, potem .venv (jeśli jest), na końcu python3 z PATH.
+# Interpreter: PYTHON z otoczenia (wybór operatora), w przeciwnym razie środowisko testów budowane w katalogu projektu
+# (tools/test-environment.sh: build/test-venv z zależności zadeklarowanych w pyproject.toml; venv produkcyjny nie jest używany).
 if [ -n "${PYTHON:-}" ]; then
   PY="$PYTHON"
-elif [ -x "$ROOT/.venv/bin/python" ]; then
-  PY="$ROOT/.venv/bin/python"
 else
-  PY="$(command -v python3 || true)"
+  PY="$(bash "$ROOT/tools/test-environment.sh")" || { echo "ladder: nie udało się przygotować środowiska testów (tools/test-environment.sh)" >&2; exit 2; }
 fi
-# Uruchamia testy: pytest, gdy jest w interpreterze; w przeciwnym razie unittest (testy są zgodne z oboma).
+# Uruchamia testy pytestem środowiska testów (limit czasu każdego testu: pyproject.toml, opcja timeout).
 run_tests() {
-  if "$PY" -c 'import pytest' > /dev/null 2>&1; then
-    "$PY" -m pytest -q -p no:cacheprovider "$@"
-  else
-    echo "   (pytest niedostępny w $PY — uruchamiam unittest; testy wymagające Starlette są pomijane)"
-    local directory status=0
-    for directory in "$@"; do
-      "$PY" -m unittest discover -s "$directory" -p 'test_*.py' || status=1
-    done
-    return "$status"
-  fi
+  "$PY" -m pytest -q -p no:cacheprovider "$@"
 }
 
 STEPS_OK=0
@@ -174,10 +166,10 @@ show "3b. testy TypeScript (node --test) i zgodność tekstów"
 if command -v node > /dev/null 2>&1 && node -e 'process.exit(process.features.typescript ? 0 : 1)' > /dev/null 2>&1; then
   node --test 'apps/web/tests/*.test.ts' > "$WORK/node-web.log" 2>&1 \
     || { tail -n 40 "$WORK/node-web.log"; error "testy klienta webowego (node --test apps/web/tests)"; }
-  ok "testy: apps/web/tests ($(grep -E '^# pass ' "$WORK/node-web.log" | tr -dc '0-9') przeszło)"
+  ok "testy: apps/web/tests ($(grep -E '^ℹ pass ' "$WORK/node-web.log" | tr -dc '0-9') przeszło)"
   (cd apps/extension && node --test 'tests/unit/*.test.ts') > "$WORK/node-ext.log" 2>&1 \
     || { tail -n 40 "$WORK/node-ext.log"; error "testy jednostkowe rozszerzenia (apps/extension: node --test tests/unit)"; }
-  ok "testy: apps/extension/tests/unit ($(grep -E '^# pass ' "$WORK/node-ext.log" | tr -dc '0-9') przeszło)"
+  ok "testy: apps/extension/tests/unit ($(grep -E '^ℹ pass ' "$WORK/node-ext.log" | tr -dc '0-9') przeszło)"
   node apps/web/tools/export-texts.ts --check || error "teksty interfejsu niezgodne z contracts/schemas/text-pl.json (node apps/web/tools/export-texts.ts)"
   ok "teksty interfejsu zgodne z contracts/schemas/text-pl.json"
 else
@@ -192,26 +184,24 @@ ok "kontrakt i tokeny świeże"
 # --- 5. Testy integracyjne (full i release) --------------------------------------
 if [ "$MODE" = full ] || [ "$MODE" = release ]; then
   show "5. testy integracyjne (mocki)"
-  if "$PY" -c 'import pytest' > /dev/null 2>&1; then
-    # testy rdzenia z bazą (tests/integration/core) uruchamia krok „testy integracyjne rdzenia” na tymczasowym klastrze PostgreSQL
-    "$PY" -m pytest -q -p no:cacheprovider tests/integration --ignore=tests/integration/core || error "testy integracyjne (mocki)"
-  else
-    run_tests tests/integration || error "testy integracyjne (mocki)"
-  fi
+  # testy rdzenia z bazą (tests/integration/core) uruchamia krok „testy integracyjne rdzenia” na tymczasowym klastrze PostgreSQL
+  run_tests tests/integration --ignore=tests/integration/core || error "testy integracyjne (mocki)"
   ok "testy: tests/integration (mock-model i mock-core)"
 
-  # --- 6. Testy integracyjne rdzenia z klastrem PostgreSQL 18 + pgvector (tylko full) ---------------------------
+  # --- 6. Testy integracyjne rdzenia z klastrem PostgreSQL 18 + pgvector (full i release) ---------------------------
   show "6. testy integracyjne rdzenia (tymczasowy klaster PostgreSQL 18 + pgvector)"
-  if command -v initdb > /dev/null 2>&1 && "$PY" -c 'import pytest, asyncpg, starlette' > /dev/null 2>&1; then
-    bash tests/run-integration.sh core || error "testy integracyjne rdzenia (tests/run-integration.sh core)"
-    ok "testy: tests/integration/core (klaster próbny)"
-  else
-    skipped "brak initdb albo zależności rdzenia (pytest, asyncpg, starlette) — krok wykonuje się na danaco-nexus"
-  fi
+  # Pełny zestaw obejmuje testy z bazą: brak programów PostgreSQL (initdb) jest błędem, nie pominięciem.
+  command -v "${DANACO_TOO_PG_BIN:+$DANACO_TOO_PG_BIN/}initdb" > /dev/null 2>&1 || error "brak initdb (DANACO_TOO_PG_BIN): testy z bazą wymagają PostgreSQL 18 z pgvector (danaco-nexus)"
+  PYTHON="$PY" bash tests/run-integration.sh core || error "testy integracyjne rdzenia (tests/run-integration.sh core)"
+  ok "testy: tests/integration/core (klaster próbny)"
 
   # --- 6b. Testy klientów: Windows (TypeScript i Rust), biblioteki Kotlin (ustalenie „Drabina nie uruchamia testów TS/Kotlin/Rust”) --------------------------------
   # Narzędzie „działa”, gdy da się je uruchomić w tym środowisku; na full brak to jawne pominięcie, na release — błąd.
   show "6b. testy klientów (tsc i vitest Windows, cargo test, gradle test)"
+  # Zależności Node klienta Windows instaluje drabina z pnpm-lock.yaml (świeże drzewo robocze nie ma node_modules).
+  if [ ! -x apps/windows/node_modules/.bin/vitest ] && command -v pnpm > /dev/null 2>&1; then
+    pnpm install --frozen-lockfile --prefer-offline > "$WORK/pnpm-install.log" 2>&1 || { tail -n 20 "$WORK/pnpm-install.log"; error "pnpm install (zależności klienta Windows)"; }
+  fi
   if [ -x apps/windows/node_modules/.bin/tsc ] && [ -x apps/windows/node_modules/.bin/vitest ]; then
     (cd apps/windows && node_modules/.bin/tsc --noEmit && node_modules/.bin/vitest run) || error "tsc/vitest klienta Windows (apps/windows)"
     ok "testy: apps/windows (tsc --noEmit, vitest run)"

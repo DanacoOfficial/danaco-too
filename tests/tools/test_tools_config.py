@@ -100,6 +100,12 @@ class TestShellConfig(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("DANACO_TOO_EXTENSION_ZIP_BUDGET", result.stderr)
 
+    def test_test_environment_defaults_to_the_project_build_directory(self) -> None:
+        result = source_shell("tools/config.sh", 'printf "%s" "$DANACO_TOO_TEST_VENV"')
+        self.assertEqual(result.stdout, str(ROOT / "build" / "test-venv"))
+        result = source_shell("tools/config.sh", 'printf "%s" "$DANACO_TOO_TEST_VENV"', DANACO_TOO_TEST_VENV="/inny/venv")
+        self.assertEqual(result.stdout, "/inny/venv")
+
     def test_rsign_from_the_environment(self) -> None:
         result = source_shell("tools/config.sh", 'printf "%s" "$DANACO_TOO_RSIGN"', DANACO_TOO_RSIGN="/inny/rsign")
         self.assertEqual(result.stdout, "/inny/rsign")
