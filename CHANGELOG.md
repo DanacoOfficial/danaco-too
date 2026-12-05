@@ -15,6 +15,11 @@ nazwą wydania (`<RRRRMMDD-GGMMSS>-<commit>`, `danaco-release status`), klienci 
 
 ## Niewydane
 
+### Naprawione
+- Migracje `databases/migrations/*.sql` przywrócone bajt w bajt do treści z 80c82a4 (nagłówki producenta z 4d1c93f zmieniły sumy kontrolne zastosowanych migracji i zatrzymały wdrożenie).
+  Katalog `databases/migrations/**` i `pnpm-lock.yaml` są w `header_exempt`; wykaz sum `databases/migrations/checksums.tsv` i test `test_migration_checksums.py`
+  (drabina `fast`) pilnują niezmienności (`docs/runbooks/migrations.md`).
+
 ### Dodane
 - Przepis wydań `deploy/release.conf` dla programu `danaco-release`: elementy `server` i `web`, staging
   (https://test-too.danaco-group.pl) i produkcja (https://too.danaco-group.pl), promocja bez przebudowy,
