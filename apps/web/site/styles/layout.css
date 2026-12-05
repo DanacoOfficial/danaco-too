@@ -6,7 +6,7 @@
 /* Responsibility:   Configures layout.css. */
 /* Dependencies:     none */
 /* Author:           Danaco Official */
-/* Version:          1.0.0, 2026-12-05 */
+/* Version:          1.0.0 */
 /* License:          see the LICENSE file or https://www.danaco-group.pl */
 /* Witryna Danaco Too — układ: kontener, rytm sekcji, nagłówki sekcji, przyciski, odnośnik „przejdź do treści”. */
 .layout-container { width: 100%; max-width: var(--width-container); margin: 0 auto; padding: 0 var(--interval-5); }

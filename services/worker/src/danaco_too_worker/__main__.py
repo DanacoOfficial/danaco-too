@@ -6,7 +6,7 @@
 # Responsibility:   Implements __main__.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Punkt wejścia: python -m danaco_too_worker. Kontrakt jednostki systemd w README.md tego katalogu."""
 
@@ -37,7 +37,7 @@ async def _main() -> int:
     try:
         await run(pool, configuration, stop)
     except DaemonFailure as error:
-        # kod ≠ 0: systemd (Restart=on-failure) uruchomi usługę ponownie; w komunikacie tylko nazwy zadań i klasy błędów
+        # Kod ≠ 0: systemd (Restart=on-failure) uruchomi usługę ponownie; w komunikacie tylko nazwy zadań i klasy błędów.
         print(f"worker: awaria zadania roboczego ({error})", file=sys.stderr)
         return 1
     finally:

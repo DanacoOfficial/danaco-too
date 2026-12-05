@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_policy.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy modułu zasad: poziomy działań, macierz urządzeń, autonomia, treść zewnętrzna = dane."""
 
@@ -44,11 +44,11 @@ class TestAuthorization(unittest.TestCase):
             self.assertEqual(context.exception.code, "E_FORBIDDEN")
 
     def test_device_revocation_is_change_without_confirmation_and_exec_run_is_critical(self) -> None:
-        # odwołanie skradzionego urządzenia nie może czekać na biometrię (tak jak access.revoke); wciąż tylko dla `full`
+        # Odwołanie skradzionego urządzenia nie może czekać na biometrię (tak jak access.revoke); wciąż tylko dla `full`.
         self.assertEqual(policy.ACTIONS["device.revoke"], ("change", True))
         self.assertEqual(policy.ACTIONS["access.revoke"], ("change", True))
         self.assertEqual(policy.require_confirmation(device("full"), "device.revoke", {}), "none")
-        # wykonanie polecenia: klasyfikacja audytu bez trasy HTTP
+        # To jest wykonanie polecenia: klasyfikacja audytu bez trasy HTTP.
         self.assertEqual(policy.ACTIONS["exec.run"], ("critical", True))
         self.assertEqual(policy.action_level("exec.run"), "critical")
 
@@ -119,7 +119,7 @@ class TestExternalContentIsData(unittest.TestCase):
             self.assertTrue(policy.check_model_output(record).ok)
 
     def test_tool_use_in_turn_without_owner_command_is_rejected(self) -> None:
-        # kontrola odrzucania tool_use (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”): tool_use odrzucane TYLKO w turach bez polecenia właściciela (owner_initiated=False)
+        # Kontrola odrzucania tool_use (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”): tool_use odrzucane TYLKO w turach bez polecenia właściciela (owner_initiated=False).
         event = {"type": "assistant", "message": {"content": [{"type": "text", "text": "a"},
                                                                   {"type": "tool_use", "name": "delete", "input": {}}]}}  # fmt: skip
         result = policy.check_model_event(event)
@@ -130,10 +130,10 @@ class TestExternalContentIsData(unittest.TestCase):
         self.assertTrue(policy.check_model_event({"type": "result"}).ok)
 
     def test_tool_use_in_owner_turn_is_allowed(self) -> None:
-        # w turze właściciela model wykonuje polecenia: tool_use przechodzi (rdzeń je wykona)
+        # W turze właściciela model wykonuje polecenia: tool_use przechodzi (rdzeń je wykona).
         event = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "mail.send", "input": {}}]}}
         self.assertTrue(policy.check_model_event(event, owner_initiated=True).ok)
-        # wyjście z polami działania też przechodzi w turze właściciela (rozróżnienie po POCHODZENIU tury)
+        # Wyjście z polami działania też przechodzi w turze właściciela (rozróżnienie po POCHODZENIU tury).
         self.assertTrue(policy.check_model_output({"action": "delete_all"}, owner_initiated=True).ok)
         self.assertFalse(policy.check_model_output({"action": "delete_all"}).ok)
 

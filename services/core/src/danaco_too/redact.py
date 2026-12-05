@@ -6,7 +6,7 @@
 # Responsibility:   Implements redact.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Redakcja parametrów do dziennika audytowego i technicznego: bez treści wiadomości i bez sekretów."""
 
@@ -30,7 +30,7 @@ SECRET_KEYS = frozenset(
     {"password", "token", "secret", "signature", "private_key", "authorization", "publickey",
      "public_key", "code", "pairingcode", "privatekey", "passphrase", "confirmation"}
 )  # fmt: skip
-# Fragmenty nazwy klucza: wystarczy, że znormalizowana nazwa je zawiera (np. api_token, access_token, aws_secret_key,
+# Fragmenty nazwy klucza: wystarczy, że znormalizowana nazwa je zawiera (na przykład api_token, access_token, aws_secret_key,
 # db_password, x_auth_token, oauth_key) — redakcja woli zamaskować za dużo niż przepuścić sekret.
 SECRET_FRAGMENTS = (
     "token", "secret", "key", "pass", "auth", "signature", "credential",
@@ -57,7 +57,7 @@ def mask_secrets(text: str) -> str:
 
 
 def redact(value: Any, depth: int = 0) -> Any:
-    """Kopia parametrów bez treści i sekretów; długie teksty skrócone, struktury ograniczone."""
+    """Funkcja zwraca kopię parametrów bez treści i sekretów; długie teksty są skrócone, struktury ograniczone."""
     if depth > 4:
         return "[...]"
     if isinstance(value, dict):
@@ -90,7 +90,7 @@ def hash_params(params: Any) -> bytes:
 
 
 def truncate_text(text: str, limit: int) -> str:
-    """Streszczenie ≤ limit znaków po zamaskowaniu sekretów."""
+    """Funkcja zwraca streszczenie o długości do limitu znaków po zamaskowaniu sekretów."""
     text = mask_secrets(text)
     return text if len(text) <= limit else text[: limit - 1] + "…"
 

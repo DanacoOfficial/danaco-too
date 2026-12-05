@@ -6,7 +6,7 @@
 # Responsibility:   Implements version.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Wersja rdzenia i skrót commita git (do /api/health)."""
 
@@ -24,7 +24,7 @@ VERSION = __version__
 
 @lru_cache(maxsize=1)
 def hash_git() -> str:
-    """Skrót commita: DANACO_TOO_SHA (ustawiane przy wydaniu) → `git rev-parse` → "unknown"."""
+    """Skrót commita pochodzi najpierw z DANACO_TOO_SHA (ustawiane przy wydaniu), potem z `git rev-parse`, a w ostateczności jest równy "unknown"."""
     configuration = load_config()
     if configuration.sha:
         return configuration.sha

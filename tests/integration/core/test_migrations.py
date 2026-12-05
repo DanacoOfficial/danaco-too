@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_migrations.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Migracje na żywym PostgreSQL 18 + pgvector: stosowanie, idempotencja, suma kontrolna, powrót, wymiar wektora, audyt."""
 
@@ -65,7 +65,7 @@ class TestMigrations(unittest.TestCase):
         self.database.sql("UPDATE schema_migrations SET checksum = 'changed' WHERE version LIKE '003\\_%'")
         with self.assertRaises(migrate.MigrationError):
             self._execute(lambda p: migrate.migrate_up(p, self.config))
-        self.database.sql("UPDATE schema_migrations SET checksum = NULL WHERE version LIKE '003\\_%'")  # NULL = jeszcze nieznana suma
+        self.database.sql("UPDATE schema_migrations SET checksum = NULL WHERE version LIKE '003\\_%'")  # NULL oznacza jeszcze nieznaną sumę.
         self._execute(lambda p: migrate.migrate_up(p, self.config))
 
     def test_04b_registry_is_reconciled_after_file_rename(self) -> None:
@@ -97,7 +97,7 @@ class TestMigrations(unittest.TestCase):
 
     def test_06_autonomy_categories_and_default_level(self) -> None:
         settings = {w["category"]: w for w in self.database.sql("SELECT * FROM autonomy_settings")}
-        # migracja 014: model nie działa samodzielnie, więc poziom i górna granica wynoszą 0 w każdej kategorii
+        # Migracja 014: model nie działa samodzielnie, więc poziom i górna granica wynoszą 0 w każdej kategorii.
         self.assertEqual(settings["*"]["level"], 0)
         for category in ("clients_legal", "finance", "commitments", "one_time_codes", "spam", "unknown_sender", "work_admin"):
             self.assertEqual(settings[category]["locked_max_level"], 0, category)
@@ -118,7 +118,7 @@ class TestMigrations(unittest.TestCase):
 
     def test_08_chain_violation_is_detected(self) -> None:
         first = self.database.sql("SELECT id FROM audit_log ORDER BY id LIMIT 1 OFFSET 2", value=True)
-        # właściciel bazy może wyłączyć wyzwalacz, ale zmiana zostawia ślad w łańcuchu skrótów
+        # Właściciel bazy może wyłączyć wyzwalacz, ale zmiana zostawia ślad w łańcuchu skrótów.
         self.database.sql("ALTER TABLE audit_log DISABLE TRIGGER audit_log_no_update_delete")
         self.database.sql("UPDATE audit_log SET result = 'sfałszowany' WHERE id = $1", first)
         self.database.sql("ALTER TABLE audit_log ENABLE TRIGGER audit_log_no_update_delete")
@@ -127,7 +127,7 @@ class TestMigrations(unittest.TestCase):
     def test_09_revert_of_last_migration(self) -> None:
         before = self.database.sql("SELECT count(*) FROM schema_migrations", value=True)
         undone = self._execute(lambda p: migrate.revert_last(p, self.config))
-        self.assertEqual(undone, migrate.version(migrate.migration_list(MIGRATIONS)[-1]))  # ostatnia z katalogu
+        self.assertEqual(undone, migrate.version(migrate.migration_list(MIGRATIONS)[-1]))  # To jest ostatnia migracja z katalogu.
         self.assertEqual(self.database.sql("SELECT count(*) FROM schema_migrations", value=True), before - 1)
         self.assertEqual(self._execute(lambda p: migrate.migrate_up(p, self.config)), [undone])
         self.assertEqual(self.database.sql("SELECT count(*) FROM autonomy_settings", value=True), 12)
@@ -170,7 +170,7 @@ class TestVectorDimension(unittest.TestCase):
                 value=True,
             )
             self.assertEqual(dimension, 64)
-            # migracja 014 ustawia poziom 0 niezależnie od domyślnej autonomii z konfiguracji
+            # Migracja 014 ustawia poziom 0 niezależnie od domyślnej autonomii z konfiguracji.
             self.assertEqual(base.sql("SELECT level FROM autonomy_settings WHERE category = '*'", value=True), 0)
         finally:
             base.remove()

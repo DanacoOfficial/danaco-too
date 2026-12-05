@@ -6,7 +6,7 @@
 // Responsibility:   Implements conversation.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Model rozmowy: lista dymków z odpowiedzią strumieniową (reduktor czysty, testowany jednostkowo).
 
@@ -19,9 +19,9 @@ export interface Bubble {
   text: string;
   state: BubbleState;
   time: string;
-  /** Kolejny oczekiwany numer fragmentu odpowiedzi (kontrola duplikatów i kolejności). */
+  /** To jest kolejny oczekiwany numer fragmentu odpowiedzi (kontrola duplikatów i kolejności). */
   nextFragment?: number;
-  /** Numer wiadomości w rdzeniu (kursor stronicowania historii); brak w dymkach jeszcze niezapisanych. */
+  /** To jest numer wiadomości w rdzeniu (kursor stronicowania historii); brak w dymkach jeszcze niezapisanych. */
   seq?: number;
 }
 
@@ -94,7 +94,7 @@ export function finishAnswer(state: ConversationState, conversationId: string, r
 
 export interface HistoryMessage {
   messageId: string;
-  /** Numer wiadomości w rdzeniu (rosnący; kursor `po` kolejnej strony historii). */
+  /** To jest numer wiadomości w rdzeniu (rosnący; kursor `po` kolejnej strony historii). */
   seq?: number;
   role: string;
   text: string;
@@ -116,7 +116,7 @@ export function fromHistory(conversationId: string, messages: HistoryMessage[]):
   return { conversationId, bubbles };
 }
 
-/** Odstępy ponawiania połączenia strumienia: 1 s, 2 s, 4 s … do 30 s. */
+/** Odstępy ponawiania połączenia strumienia rosną: 1 s, 2 s, 4 s … do 30 s. */
 import { MAX_HISTORY_MESSAGES, MAX_HISTORY_PAGES } from './config.ts';
 
 export function retryDelayMs(attempt: number): number {
@@ -124,7 +124,7 @@ export function retryDelayMs(attempt: number): number {
 }
 
 /** Ile ostatnich wiadomości rozmowy trzymamy w stanie po pobraniu historii (limit bezpieczeństwa pamięci i czasu). */
-export { MAX_HISTORY_MESSAGES, MAX_HISTORY_PAGES }; // definicje i opisy: config.ts
+export { MAX_HISTORY_MESSAGES, MAX_HISTORY_PAGES }; // Definicje i opisy znajdują się w config.ts.
 
 export interface HistoryPage<W> {
   items: W[];

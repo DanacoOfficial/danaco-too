@@ -6,7 +6,7 @@
 # Responsibility:   Implements decisions.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Integracja decyzji: odczyt eksportu work-decisions/*.json i lustro w bazie.
 
@@ -56,7 +56,7 @@ class ExportSession(_Flexible):
 class PendingDecision(_Flexible):
     id: str = Field(min_length=1, max_length=DECISION_ID_MAX)
     kind: str = "unknown"
-    point_nr: int | None = Field(default=None, ge=0, le=MAX_ITEM_NUMBER)  # kolumna point_nr to int4
+    point_nr: int | None = Field(default=None, ge=0, le=MAX_ITEM_NUMBER)  # Kolumna point_nr to int4.
     title: str | None = None
     summary: str | None = None
     irreversible: bool = False
@@ -108,7 +108,7 @@ def load_exports(directory: str | Path) -> tuple[list[tuple[str, DecisionExport]
             if export_data.version != 1:
                 raise ValueError(f"nieobsługiwana wersja eksportu: {export_data.version}")
         except Exception as error:  # noqa: BLE001 - dowolny błąd jednego pliku (np. zbyt głęboki JSON) = plik niepoprawny
-            # w dzienniku tylko nazwa pliku i klasa błędu — nie treść eksportu
+            # W dzienniku zapisujemy tylko nazwę pliku i klasę błędu, nie treść eksportu.
             log.warning("odrzucono plik eksportu decyzji", extra={"file": file.name, "error": type(error).__name__})
             rejected += 1
             continue
@@ -117,7 +117,7 @@ def load_exports(directory: str | Path) -> tuple[list[tuple[str, DecisionExport]
 
 
 def export_names(directory: str | Path) -> set[str] | None:
-    """Klucze (nazwy bez rozszerzenia) wszystkich plików *.json w katalogu, niezależnie od poprawności treści.
+    """Funkcja zwraca klucze (nazwy bez rozszerzenia) wszystkich plików *.json w katalogu, niezależnie od poprawności treści.
 
     None = katalog nie istnieje albo nie da się go odczytać: wtedy nic nie wiadomo o plikach i niczego się nie wycofuje.
     """
@@ -149,7 +149,7 @@ def _time(text: str | None) -> datetime | None:
 
 
 def resolution_instruction(w: asyncpg.Record | dict[str, Any]) -> str:
-    """Polecenie do wpisania w oknie sesji (wersja 1 eksportu: rozstrzygnięcie tylko w sesji)."""
+    """Funkcja zwraca polecenie do wpisania w oknie sesji (wersja 1 eksportu: rozstrzygnięcie tylko w sesji)."""
     if w["point_nr"] is not None:
         number = w["point_nr"]
         return f"nadzor-akceptuj {number}  albo  nadzor-odrzuc {number} <uwaga>"
@@ -170,9 +170,9 @@ async def synchronize(pool: asyncpg.Pool, directory: str | Path, hub: EventHub |
             async with pool.acquire() as connection, connection.transaction():
                 await _reconcile_file(connection, key, export_data, partial, new_notifications)
         except asyncpg.PostgresConnectionError:
-            raise  # awaria bazy, nie błąd pliku
+            raise  # To awaria bazy, a nie błąd pliku.
         except asyncpg.PostgresError as error:
-            # transakcja pliku jest cofnięta; jeden zły plik nie blokuje pozostałych (liczony jako niepoprawny)
+            # Transakcja pliku jest cofnięta; jeden zły plik nie blokuje pozostałych (liczony jako niepoprawny).
             log.warning("nie zapisano eksportu decyzji", extra={"file": f"{key}.json", "error": type(error).__name__})
             result.files -= 1
             result.invalid += 1
@@ -230,7 +230,7 @@ async def _reconcile_file(
         if previous != "pending":
             result.new_count += 1
             notifications.append(decision_description(line))
-    # oczekujące w bazie, których już nie ma w pending: rozstrzygnięte (jeśli w resolved_recent) albo wycofane
+    # Oczekujące w bazie, których już nie ma w pending: rozstrzygnięte (jeśli w resolved_recent) albo wycofane.
     resolved = {r.id: r for r in export_data.resolved_recent}
     overdue = await connection.fetch(
         "SELECT id, decision_id FROM decisions WHERE export_key = $1 AND state = 'pending'", key
@@ -251,7 +251,7 @@ async def _reconcile_file(
                 "UPDATE decisions SET state = 'withdrawn', resolved_at = now() WHERE id = $1", z["id"]
             )
             result.withdrawn_items += 1
-    # historia: ostatnio rozstrzygnięte, których rdzeń nie widział jako oczekujących
+    # Historia: ostatnio rozstrzygnięte, których rdzeń nie widział jako oczekujących.
     for r in export_data.resolved_recent:
         await connection.execute(
             "INSERT INTO decisions (id, export_key, decision_id, session_id, account, place, session_title,"

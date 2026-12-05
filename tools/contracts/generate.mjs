@@ -7,7 +7,7 @@
 // Responsibility:   Implements generate.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Generator typów kontraktu Danaco Too (Node ESM, bez zależności).
 //   node tools/contracts/generate.mjs [--root KATALOG]

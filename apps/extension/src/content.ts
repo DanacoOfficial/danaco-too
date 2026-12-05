@@ -6,7 +6,7 @@
 // Responsibility:   Implements content.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 /**
  * Stały skrypt treści (decyzja „Model wykonuje działania”, punkt „Poziom urządzeń”). Nie robi nic z własnej inicjatywy ani nie obserwuje strony — czeka na komunikat od

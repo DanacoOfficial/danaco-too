@@ -6,7 +6,7 @@
 // Responsibility:   Implements emitter-python.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Emiter Python (stdlib: dataclass + enum, bez zależności) → packages/python/danaco_too_contract/
 import { parseType } from './load-contract.mjs';
@@ -83,7 +83,7 @@ def _as_list(v: Any) -> list[Any]:
 
 export function emitPython(contract, hash) {
   const w = [];
-  w.push('"""WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/schemas/contract.json i generate.mjs).');
+  w.push('"""@generated: nie edytuj ręcznie, zmiany wprowadza się w contracts/schemas/contract.json i tools/contracts/generate.mjs.');
   w.push('');
   w.push(`Źródło: contracts/schemas/contract.json, contractVersion ${contract.contractVersion}, hash ${hash}.`);
   w.push('Atrybuty mają nazwy pól JSON (camelCase), dzięki czemu to_dict/from_dict nie tłumaczą nazw.');
@@ -188,7 +188,7 @@ export function emitPython(contract, hash) {
   w.push('');
 
   const init = [
-    '"""WYTWÓR GENERATORA — nie edytuj ręcznie. Typy kontraktu Danaco Too."""',
+    '"""@generated: nie edytuj ręcznie. Typy kontraktu Danaco Too."""',
     '',
     'from .contract import *  # noqa: F401,F403',
     'from .contract import CONTRACT_HASH, CONTRACT_VERSION  # noqa: F401',

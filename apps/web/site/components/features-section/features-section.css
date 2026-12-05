@@ -6,7 +6,7 @@
 /* Responsibility:   Configures features-section.css. */
 /* Dependencies:     none */
 /* Author:           Danaco Official */
-/* Version:          1.0.0, 2026-12-05 */
+/* Version:          1.0.0 */
 /* License:          see the LICENSE file or https://www.danaco-group.pl */
 /* Komponent features-section: siatka ośmiu kafli funkcji z ikonami, opisem i platformami. */
 .features-section-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--interval-4); list-style: none; padding: 0; margin: var(--interval-7) 0 0; }

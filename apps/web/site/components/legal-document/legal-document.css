@@ -6,7 +6,7 @@
 /* Responsibility:   Configures legal-document.css. */
 /* Dependencies:     none */
 /* Author:           Danaco Official */
-/* Version:          1.0.0, 2026-12-05 */
+/* Version:          1.0.0 */
 /* License:          see the LICENSE file or https://www.danaco-group.pl */
 /* Komponent legal-document: czytelny skład dokumentów (polityka prywatności). */
 .legal-document { padding: var(--interval-8) 0 var(--interval-9); background-color: var(--color-background); }

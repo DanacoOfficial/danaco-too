@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_decisions_agents_autonomy.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Integracja decyzji (eksport work-decisions), zlecenia, agenci w tle (mock adaptera) i ustawienia autonomii."""
 
@@ -51,7 +51,7 @@ class TestDecisionsIntegration(unittest.TestCase):
         file = self.directory / name
         temporary = file.with_suffix(".tmp")
         temporary.write_text(json.dumps(data), encoding="utf-8")
-        temporary.replace(file)  # zapis atomowy jak w hooku
+        temporary.replace(file)  # Zapis jest atomowy jak w hooku.
 
     def items(self, state: str = "pending") -> dict:
         return {d["id"]: d for d in self.u.get(f"/api/decisions?status={state}").json()["items"]}
@@ -68,14 +68,14 @@ class TestDecisionsIntegration(unittest.TestCase):
         decision_api = self.items()["admin-aaaaaaaa:p3"]
         self.assertEqual((decision_api["kind"], decision_api["pointNr"], decision_api["account"], decision_api["place"]),
                          ("point-acceptance", 3, "admin", "danaco-official/admin"))  # fmt: skip
-        self.assertNotIn("abcdefghijklmnop", decision_api["summary"])  # sekret w streszczeniu zamaskowany
+        self.assertNotIn("abcdefghijklmnop", decision_api["summary"])  # Sekret w streszczeniu jest zamaskowany.
 
     def test_rereading_same_file_does_not_duplicate_notifications(self) -> None:
         self.save("admin-bbbbbbbb.json", export_data([decision(1)]))
         before = self.s.services.hub.last_seq
         self.u.post("/api/decisions/refresh")
         after_first = self.s.services.hub.last_seq
-        self.assertEqual(after_first - before, 2)  # decisions.pending + notify.created
+        self.assertEqual(after_first - before, 2)  # Decisions.pending + notify.created.
         self.u.post("/api/decisions/refresh")
         self.assertEqual(self.s.services.hub.last_seq, after_first)
 
@@ -88,10 +88,10 @@ class TestDecisionsIntegration(unittest.TestCase):
         self.assertNotIn("admin-cccccccc:p5", self.items())
         resolved = self.items("resolved")["admin-cccccccc:p5"]
         self.assertEqual(resolved["state"], "resolved")
-        self.save("admin-cccccccc.json", export_data([]))  # p6 zniknęło bez wpisu w resolved_recent
+        self.save("admin-cccccccc.json", export_data([]))  # `p6` zniknęło bez wpisu w resolved_recent.
         self.u.post("/api/decisions/refresh")
         self.assertEqual(self.items("withdrawn")["admin-cccccccc:p6"]["state"], "withdrawn")
-        # usunięcie pliku wycofuje oczekujące decyzje
+        # Usunięcie pliku wycofuje oczekujące decyzje.
         self.save("admin-dddddddd.json", export_data([decision(9)]))
         self.u.post("/api/decisions/refresh")
         self.assertIn("admin-dddddddd:p9", self.items())
@@ -103,10 +103,10 @@ class TestDecisionsIntegration(unittest.TestCase):
         self.save("admin-abababab.json", export_data([decision(21)]))
         self.u.post("/api/decisions/refresh")
         self.assertIn("admin-abababab:p21", self.items())
-        (self.directory / "admin-abababab.json").write_text('{"version": 1, "pending": [{"id"', encoding="utf-8")  # zapis w toku
+        (self.directory / "admin-abababab.json").write_text('{"version": 1, "pending": [{"id"', encoding="utf-8")  # Zapis jest w toku.
         self.u.post("/api/decisions/refresh")
         self.assertIn("admin-abababab:p21", self.items(), "ucięty plik nie wycofuje swoich decyzji")
-        # brak katalogu eksportu: nic nie jest wycofywane (nie dubluje się też powiadomień po powrocie katalogu)
+        # Brak katalogu eksportu: nic nie jest wycofywane (nie dubluje się też powiadomień po powrocie katalogu).
         shifted = self.directory.with_name(self.directory.name + "-shifted")
         self.directory.rename(shifted)
         try:
@@ -189,7 +189,7 @@ class TestOrders(unittest.TestCase):
         with self.u.open_ws() as (ws, _):
             self.assertTrue(self.s.in_loop(self.s.services.orders.poll))
             event = receive_until(ws, "agents.state")[-1]
-            self.assertFalse(self.s.in_loop(self.s.services.orders.poll))  # bez zmian = bez zdarzenia
+            self.assertFalse(self.s.in_loop(self.s.services.orders.poll))  # Bez zmian nie ma zdarzenia.
             data["orders"][0].update(state="completed", cost_usd=1.25)
             file.write_text(json.dumps(data), encoding="utf-8")
             self.assertTrue(self.s.in_loop(self.s.services.orders.poll))
@@ -249,8 +249,8 @@ class TestBackgroundAgents(unittest.TestCase):
         self.assertEqual(self.u.post("/api/agents", {"agentType": "ogolny", "task": "z", "maxTurns": 0}).status_code, 400)
         browser = self.s.device("browser")
         self.assertEqual(browser.post("/api/agents", {"agentType": "ogolny", "task": "z"}).status_code, 403)
-        self.assertEqual(browser.post("/api/agents/session-b/1/message", {"text": "x"}).status_code, 403)  # wiadomość: tylko full
-        self.assertEqual(browser.post("/api/agents/session-b/1/stop").status_code, 200)  # zatrzymanie wolno
+        self.assertEqual(browser.post("/api/agents/session-b/1/message", {"text": "x"}).status_code, 403)  # Wiadomość może wysłać tylko urządzenie full.
+        self.assertEqual(browser.post("/api/agents/session-b/1/stop").status_code, 200)  # Zatrzymanie wolno.
 
     def test_agents_disabled_is_503(self) -> None:
         without = Environment(agents=False).start()
@@ -273,7 +273,7 @@ class TestAutonomy(unittest.TestCase):
         cls.s.stop()
 
     def test_list_contains_categories_and_all_levels_are_zero(self) -> None:
-        # migracja 014: model nie działa samodzielnie, więc poziom i górna granica wynoszą 0 w każdej kategorii
+        # Migracja 014: model nie działa samodzielnie, więc poziom i górna granica wynoszą 0 w każdej kategorii.
         data = self.u.get("/api/autonomy").json()
         self.assertEqual(data["defaultLevel"], 0)
         categories = {k["category"]: k for k in data["items"]}
@@ -295,7 +295,7 @@ class TestAutonomy(unittest.TestCase):
         for category in ("finance", "one_time_codes", "commitments"):
             answer = self.u.put(f"/api/autonomy/{category}", {"level": 1})
             self.assertEqual((answer.status_code, answer.json()["code"]), (403, "E_FORBIDDEN"), category)
-        self.assertEqual(self.u.put("/api/autonomy/work_admin", {"level": 3}).status_code, 403)  # maksimum 2
+        self.assertEqual(self.u.put("/api/autonomy/work_admin", {"level": 3}).status_code, 403)  # Maksimum 2.
 
     def test_level_3_is_rejected_and_level_stays_zero(self) -> None:
         answer = self.u.put("/api/autonomy/personal_family", {"level": 3})

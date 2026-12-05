@@ -6,7 +6,7 @@
 # Responsibility:   Implements api_model_voice_memory.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Trasy modelu, głosu i pamięci: przerwanie odpowiedzi modelu, koszt, przegląd pamięci, lista agentów, głos (STT/TTS).
 
@@ -109,7 +109,7 @@ async def recognize_speech(request: Request, s: Services, device: Device) -> Res
     data: dict[str, Any] = {"text": result.text, "language": result.language, "segments": len(result.segments)}
     if confidence is not None:
         data["confidence"] = confidence
-    # w audycie: kodek, rozmiar i liczba znaków — nigdy treść nagrania ani transkrypcji
+    # W audycie zapisujemy kodek, rozmiar i liczbę znaków, nigdy treści nagrania ani transkrypcji.
     return Result(data, params={"codec": codec, "rate": frequency, "audioBytes": result.audio_bytes,
                                "chars": len(result.text)})  # fmt: skip
 

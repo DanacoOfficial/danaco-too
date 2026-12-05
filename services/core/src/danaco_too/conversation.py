@@ -6,12 +6,12 @@
 # Responsibility:   Implements conversation.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Rozmowy: zapis wiadomości, tury z procesem modelu, strumień odpowiedzi (chat.chunk / chat.end).
 
 Jedna tura naraz na rozmowę (blokada na rozmowę). Wiadomość użytkownika jest poleceniem właściciela (tura
-owner_initiated): model ma narzędzia i je wywołuje, a rdzeń wykonuje je w pętli (model → rdzeń wykonuje → wynik →
+owner_initiated): model ma narzędzia i je wywołuje, a rdzeń wykonuje je w pętli (model, następnie rdzeń wykonuje, następnie wynik, następnie
 model). Narzędzia działają WYŁĄCZNIE w turach rozpoczętych poleceniem właściciela (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Jedyne zabezpieczenie, które zostaje”); automatyczne
 przetwarzanie treści osób trzecich odbywa się bez narzędzi w innych ścieżkach (klasyfikator, szkice).
 """
@@ -38,8 +38,8 @@ from .tools import ToolExecutor
 
 log = logging.getLogger("danaco_too.conversation")
 
-MESSAGES_LIMIT = 20_000  # prompt = tekst użytkownika; instrukcje systemowe zawiera miejsce modelu
-MAX_TOOL_CALLS = 8  # limit iteracji pętli wywołań narzędzi w jednej turze właściciela
+MESSAGES_LIMIT = 20_000  # Prompt = tekst użytkownika; instrukcje systemowe zawiera miejsce modelu.
+MAX_TOOL_CALLS = 8  # To jest limit iteracji pętli wywołań narzędzi w jednej turze właściciela.
 
 
 def conversation_description(w: asyncpg.Record) -> dict[str, Any]:
@@ -66,20 +66,20 @@ class ConversationService:
         self.hub = hub
         self.audit = audit
         self.gate = gate
-        # wykonawca narzędzi modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”); używany WYŁĄCZNIE w turach właściciela (chat.message z urządzenia)
+        # Wykonawca narzędzi modelu (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”); używany WYŁĄCZNIE w turach właściciela (chat.message z urządzenia).
         self.tools = tools
         self._locks: dict[str, asyncio.Lock] = {}
         self._tasks: set[asyncio.Task[None]] = set()
-        # rozmowa → tura, która zdobyła blokadę (trwa proces modelu) i tury czekające na blokadę; obie grupy da się przerwać
+        # Rozmowa, następnie tura, która zdobyła blokadę (trwa proces modelu) i tury czekające na blokadę; obie grupy da się przerwać.
         self._active: dict[str, asyncio.Task[None]] = {}
         self._pending: dict[str, set[asyncio.Task[None]]] = {}
-        # zadania przerwane przez użytkownika (cancel); znacznik jest per zadanie, więc zamknięcie usługi
-        # (shutdown anuluje zadania bez znacznika) nie jest brane za przerwanie użytkownika
+        # Zadania przerwane przez użytkownika (cancel); znacznik jest per zadanie, więc zamknięcie usługi
+        # (shutdown anuluje zadania bez znacznika) nie jest brane za przerwanie użytkownika.
         self._interrupted: set[asyncio.Task[None]] = set()
-        # wywoływane po zakończonej turze: (conversation_id, tekst użytkownika, odpowiedź); błąd nie psuje tury
+        # Wywoływane po zakończonej turze: (conversation_id, tekst użytkownika, odpowiedź); błąd nie psuje tury.
         self.after_turn: Callable[[str, str, str], Awaitable[None]] | None = None
 
-    # --- rozmowy i historia ---------------------------------------------------------------------------------
+    # Ta sekcja dotyczy tematu: rozmowy i historia.
 
     async def create(self, device_id: str, title: str | None) -> asyncpg.Record:
         return await self.pool.fetchrow(
@@ -109,7 +109,7 @@ class ConversationService:
         )  # fmt: skip
         return lines[:limit], len(lines) > limit
 
-    # --- wysłanie wiadomości ----------------------------------------------------------------------------------
+    # Ta sekcja dotyczy tematu: wysłanie wiadomości.
 
     async def send(self, conversation_id: str, device_id: str, text: str, client_id: str | None) -> tuple[asyncpg.Record, bool]:
         """Zapisuje wiadomość użytkownika (idempotentnie po client_id) i uruchamia turę modelu w tle."""
@@ -117,7 +117,7 @@ class ConversationService:
         content = text.strip()
         if not content or len(content) > MESSAGES_LIMIT:
             raise ApiError("E_BAD_REQUEST", f"Wiadomość musi mieć od 1 do {MESSAGES_LIMIT} znaków.")
-        require_gate(self.gate)  # bez dostępu do modelu wiadomość nie jest przyjmowana (brak cichej utraty)
+        require_gate(self.gate)  # Bez dostępu do modelu wiadomość nie jest przyjmowana (brak cichej utraty).
         conversation_id = conversation["id"]
         try:
             line = await self.pool.fetchrow(
@@ -137,7 +137,7 @@ class ConversationService:
     def _run_turn(self, conversation_id: str, prompt: str, client_id: str | None, device_id: str) -> asyncio.Task[None]:
         task = asyncio.create_task(self._turn(conversation_id, prompt, client_id, device_id))
         self._tasks.add(task)
-        self._pending.setdefault(conversation_id, set()).add(task)  # do czasu zdobycia blokady rozmowy
+        self._pending.setdefault(conversation_id, set()).add(task)  # Zadanie jest śledzone do czasu zdobycia blokady rozmowy.
         task.add_done_callback(lambda z, k=conversation_id: self._finish_task(k, z))
         return task
 
@@ -180,14 +180,14 @@ class ConversationService:
             task.cancel()
         await asyncio.gather(*list(self._tasks), return_exceptions=True)
 
-    # --- tura ---------------------------------------------------------------------------------------------------
+    # Ta sekcja dotyczy tematu: tura.
 
     async def _turn(self, conversation_id: str, prompt: str, client_id: str | None, device_id: str) -> None:
         task = asyncio.current_task()
         assert task is not None
         lock = self._locks.setdefault(conversation_id, asyncio.Lock())
         try:
-            async with lock:  # tura czekająca na blokadę też da się przerwać (CancelledError już tutaj)
+            async with lock:  # Tura czekająca na blokadę też da się przerwać (CancelledError już tutaj).
                 self._active[conversation_id] = task
                 pending = self._pending.get(conversation_id)
                 if pending is not None:
@@ -195,9 +195,9 @@ class ConversationService:
                 await self._execute_turn(conversation_id, prompt, client_id, device_id)
         except asyncio.CancelledError:
             if task not in self._interrupted:
-                raise  # zamknięcie usługi
-            # przerwanie przez użytkownika poza pętlą strumienia (czekanie na blokadę, start procesu modelu):
-            # zamknij odpowiedź tak samo jak przerwanie w trakcie strumienia
+                raise  # Następuje zamknięcie usługi.
+            # Przerwanie przez użytkownika poza pętlą strumienia (czekanie na blokadę, start procesu modelu):
+            # należy zamknąć odpowiedź tak samo jak przerwanie w trakcie strumienia.
             self._interrupted.discard(task)
             task.uncancel()
             await self.audit.record(f"device:{device_id}", "model.call", "change", "interrupted",
@@ -227,7 +227,7 @@ class ConversationService:
         tools_used: list[str] = []
         rejected: str | None = None
         error_code: str | None = None
-        # tura właściciela: model ma narzędzia (owner_initiated=True); pętla wywołań: model → rdzeń wykonuje → wynik → model
+        # Tura właściciela: model ma narzędzia (owner_initiated=True); pętla wywołań: model, następnie rdzeń wykonuje, następnie wynik, następnie model.
         model_session = conversation["model_session_id"]
         current_prompt = prompt
         try:
@@ -251,7 +251,7 @@ class ConversationService:
                         )  # fmt: skip
                         index += 1
                     elif event.kind == "final" and not deltas_in_run and event.text:
-                        # odpowiedź bez strumienia fragmentów: jeden fragment z tekstem końcowym
+                        # Odpowiedź bez strumienia fragmentów ma jeden fragment z tekstem końcowym.
                         fragments.append(event.text)
                         self.hub.publish(
                             "chat.chunk", conversation_id,
@@ -288,7 +288,7 @@ class ConversationService:
         except asyncio.CancelledError:
             task = asyncio.current_task()
             if task is None or task not in self._interrupted:
-                raise  # zamknięcie usługi, nie decyzja użytkownika
+                raise  # Następuje zamknięcie usługi, a nie decyzja użytkownika.
             self._interrupted.discard(task)
             task.uncancel()
             reason = "interrupted"
@@ -325,7 +325,7 @@ class ConversationService:
                     "UPDATE conversations SET model_session_id = $2, updated_at = now() WHERE id = $1",
                     uuid.UUID(conversation_id), str(result["session_id"]),
                 )  # fmt: skip
-        # audyt wywołania modelu: lista narzędzi z inicjalizacji (dowód: tools == []), bez treści
+        # Audyt wywołania modelu zawiera listę narzędzi z inicjalizacji (dowód: tools == []), bez treści.
         await self.audit.record(
             f"device:{device_id}", "model.call", "change",
             "interrupted" if reason == "interrupted" else ("ok" if error_code is None else f"error:{error_code}"),

@@ -6,7 +6,7 @@
 // Responsibility:   Implements access-vault.test.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Dodawanie dostępu (ustalenie „„device_password” bez weryfikacji użytkownika (web, Windows)”): czysta przeglądarka nie składa potwierdzenia `device_password` po samym kliknięciu.
 import test from 'node:test';

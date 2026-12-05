@@ -6,7 +6,7 @@
 # Responsibility:   Implements wiring.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Złożenie integracji z usług rdzenia (pula, kolejka, audyt, centrum zdarzeń) i ustawień."""
 
@@ -80,7 +80,7 @@ def build_integrations(
             user, password = cred.payload.get("user") or user, cred.payload["password"]
         except ApiError as error:
             if error.code not in {"E_NOT_FOUND", "E_CREDENTIAL_KEY_UNAVAILABLE"}:
-                raise  # w tym E_CREDENTIAL_REVOKED: odwołanego dostępu nie zastępujemy hasłem z mail.env
+                raise  # W tym E_CREDENTIAL_REVOKED: odwołanego dostępu nie zastępujemy hasłem z mail.env.
         return JmapClient(settings.jmap_url, name, user, password, transport=jmap_transport)
 
     caldav = (

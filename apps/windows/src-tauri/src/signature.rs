@@ -6,7 +6,7 @@
 // Responsibility:   Implements signature.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 //! Podpisy żądań i wyzwań WebSocket zgodne z rdzeniem (`danaco_too.auth`, decyzja „Uwierzytelnienie urządzeń”).
 
@@ -31,14 +31,14 @@ pub fn allowed_text(text: &str) -> bool {
         _ => false,
     }
 }
-/// deviceId użyty w podpisie rejestracji (urządzenie nie ma jeszcze identyfikatora).
+/// `deviceId` użyty w podpisie rejestracji (urządzenie nie ma jeszcze identyfikatora).
 pub const REGISTRATION: &str = "register";
 
 pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Tekst podpisywany dla żądania HTTP: wiersze rozdzielone `\n`.
+/// Funkcja zwraca tekst podpisywany dla żądania HTTP: wiersze rozdzielone `\n`.
 pub fn request_text(method: &str, target: &str, body: &[u8], time: u64, nonce: &str, device_id: &str) -> Vec<u8> {
     let hash = hex(&Sha256::digest(body));
     [REQUEST_PREFIX, &method.to_uppercase(), target, &hash, &time.to_string(), nonce, device_id]
@@ -50,7 +50,7 @@ pub fn challenge_text(nonce: &str, device_id: &str) -> Vec<u8> {
     format!("{WS_PREFIX}\n{nonce}\n{device_id}").into_bytes()
 }
 
-/// Kanoniczny JSON jak w rdzeniu (`json.dumps(sort_keys=True, ensure_ascii=False, separators=(",", ":"))`): klucze
+/// Funkcja zwraca kanoniczny JSON jak w rdzeniu (`json.dumps(sort_keys=True, ensure_ascii=False, separators=(",", ":"))`): klucze
 /// posortowane, bez spacji, znaki spoza ASCII bez ucieczki. Napisy koduje serde_json tak samo jak Python (cudzysłów,
 /// ukośnik wsteczny, `\n`, `\r`, `\t`, `\b`, `\f`, pozostałe znaki sterujące jako `\u00xx`).
 pub fn canonical_json(value: &Value) -> String {
@@ -71,7 +71,7 @@ fn json_string(text: &str) -> String {
     serde_json::to_string(text).unwrap_or_default()
 }
 
-/// SHA-256 (hex) kanonicznego JSON ciała bez pola `confirmation` — reguła `auth.confirmation_body_hash` rdzenia.
+/// Funkcja zwraca SHA-256 (hex) kanonicznego JSON ciała bez pola `confirmation` — reguła `auth.confirmation_body_hash` rdzenia.
 /// Skrót liczy Rust sam, więc interfejs nie podsunie podpisu pod inną treść niż ta, którą rdzeń zweryfikuje.
 pub fn confirmation_body_hash(body: &Value) -> Result<String, String> {
     let Value::Object(fields) = body else {
@@ -85,9 +85,9 @@ pub fn confirmation_body_hash(body: &Value) -> Result<String, String> {
 /// Klucze pól, których wartości są wrażliwe i nie trafiają do podsumowania pokazywanego w oknie zgody (Windows Hello).
 const SENSITIVE_FIELDS: [&str; 5] = ["secret", "confirmation", "privatekey", "password", "token"];
 
-/// Krótkie, czytelne podsumowanie ciała działania do okna zgody — żeby właściciel widział, CO potwierdza (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Potwierdzenia”).
+/// Funkcja zwraca krótkie, czytelne podsumowanie ciała działania do okna zgody — żeby właściciel widział, CO potwierdza (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Potwierdzenia”).
 /// Pokazuje tylko płytkie pola skalarne (napis/liczba/bool) spoza listy wrażliwej; zagnieżdżone obiekty i tablice pomija
-/// (ich wartości, np. `secret`, nie mogą wyciec na ekran). Każda wartość przycięta, całość ograniczona długością.
+/// (ich wartości, na przykład `secret`, nie mogą wyciec na ekran). Każda wartość jest przycięta, a całość ograniczona długością.
 pub fn body_summary(body: &Value) -> String {
     let Value::Object(fields) = body else { return String::new() };
     let mut keys: Vec<&String> = fields.keys().collect();
@@ -102,7 +102,7 @@ pub fn body_summary(body: &Value) -> String {
             Value::String(s) => s.chars().take(60).collect::<String>(),
             Value::Number(n) => n.to_string(),
             Value::Bool(b) => b.to_string(),
-            _ => continue, // obiekty/tablice/null pomijamy (mogą kryć dane wrażliwe)
+            _ => continue, // `obiekty/tablice/null` pomijamy (mogą kryć dane wrażliwe).
         };
         lines.push(format!("{k}: {value}"));
         if lines.len() >= 6 {
@@ -112,12 +112,12 @@ pub fn body_summary(body: &Value) -> String {
     lines.join("\n").chars().take(400).collect()
 }
 
-/// Tekst potwierdzenia działania krytycznego: prefiks, urządzenie, działanie, skrót ciała, czas (wiersze rozdzielone `\n`).
+/// Funkcja zwraca tekst potwierdzenia działania krytycznego: prefiks, urządzenie, działanie, skrót ciała, czas (wiersze rozdzielone `\n`).
 pub fn confirmation_text(device_id: &str, action: &str, hash_body: &str, time: u64) -> Vec<u8> {
     [CONFIRMATION_PREFIX, device_id, action, hash_body, &time.to_string()].join("\n").into_bytes()
 }
 
-/// Nazwa działania krytycznego (np. `access.add`): małe litery, kropki i podkreślenia — bez znaku nowego wiersza, który
+/// Nazwa działania krytycznego (na przykład `access.add`): małe litery, kropki i podkreślenia — bez znaku nowego wiersza, który
 /// pozwoliłby podsunąć inny tekst do podpisu.
 pub fn action_valid(action: &str) -> bool {
     !action.is_empty() && action.len() <= 64 && action.chars().all(|c| c.is_ascii_lowercase() || c == '.' || c == '_')
@@ -133,7 +133,7 @@ pub fn confirmation_method(consent_method: &str) -> &'static str {
     }
 }
 
-/// Pole `confirmation` zwracane interfejsowi.
+/// Pole `confirmation` jest zwracane interfejsowi.
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Confirmation {
@@ -186,7 +186,7 @@ mod tests {
         assert_eq!(w[0], "DANACO-TOO-V1");
         assert_eq!(w[1], "POST");
         assert_eq!(w[2], "/api/conversations?limit=5");
-        // SHA-256("{}")
+        // SHA-256("{}").
         assert_eq!(w[3], "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a");
         assert_eq!(w[4], "1700000000");
         assert_eq!(w[6], "dev-1");
@@ -215,7 +215,7 @@ mod tests {
         assert!(!allowed_text("DANACO-TOO-WS-V1\nnonce"));
     }
 
-    // Wektor złotego wzorca z apps/web/tests/confirmation.test.ts, policzony w Pythonie jak w rdzeniu
+    // Wektor złotego wzorca pochodzi z apps/web/tests/confirmation.test.ts, policzony w Pythonie jak w rdzeniu
     // (auth.confirmation_body_hash): json.dumps(without_confirmation, sort_keys=True, ensure_ascii=False, separators=(",", ":")).
     const CANON: &str = r#"{"kind":"computer_tunnel","name":"Komputer biurowy","secret":{"extra":null,"flag":true,"host":"192.168.1.5","lista":[3,1,{"a":1,"b":2}],"port":22,"privateKey":"-----BEGIN-----\nżółw \"x\"\n-----END-----","user":"zażółć"}}"#;
     const HASH: &str = "a1b7da3e107ac43667480834bdd1767ffb797b39425e34fbea3d83ad806779a0";
@@ -252,7 +252,7 @@ mod tests {
         assert!(!p.contains("secret"), "wartość secret nie może trafić na ekran");
         assert!(!p.contains("192.168.1.5"));
         assert!(!p.contains("privateKey"));
-        // potwierdzenie i pola wrażliwe są pomijane po nazwie (bez względu na wielkość liter)
+        // Potwierdzenie i pola wrażliwe są pomijane po nazwie (bez względu na wielkość liter).
         let z = serde_json::json!({ "action": "x", "Password": "secret", "token": "t", "flag": true, "count": 3 });
         let s = body_summary(&z);
         assert!(s.contains("action: x") && s.contains("flag: true") && s.contains("count: 3"));

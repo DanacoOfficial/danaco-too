@@ -6,7 +6,7 @@
 # Responsibility:   Reads the process environment for the Python tools and tests and validates the values.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Konfiguracja narzędzi i testów w Pythonie: jedyny moduł czytający środowisko poza rdzeniem.
 
@@ -24,7 +24,7 @@ SYSTEM_VARIABLES = ("PATH", "HOME", "USER", "LANG", "LC_ALL", "TMPDIR")
 DEFAULT_PG_PORT = 5432
 DEFAULT_PG_USER = "admin"
 PROBE_REQUEST_TIMEOUT_S = 30
-LOOPBACK_ADDRESS = "127.0.0.1"  # adres nasłuchu serwerów próbnych i klastra próbnego
+LOOPBACK_ADDRESS = "127.0.0.1"  # To jest adres nasłuchu serwerów próbnych i klastra próbnego.
 
 
 class ConfigurationError(ValueError):
@@ -54,7 +54,7 @@ def _port(variable: str, default: int) -> int:
 
 
 def database_for_tests() -> tuple[str, int, str]:
-    """Gniazdo, port i rola klastra próbnego PostgreSQL (`tools/test-cluster.sh`); pusty host = brak klastra."""
+    """Funkcja zwraca gniazdo, port i rolę klastra próbnego PostgreSQL (`tools/test-cluster.sh`); pusty host oznacza brak klastra."""
     return (
         os.environ.get("DANACO_TOO_TEST_PG_HOST", ""),
         _port("DANACO_TOO_TEST_PG_PORT", DEFAULT_PG_PORT),
@@ -63,18 +63,18 @@ def database_for_tests() -> tuple[str, int, str]:
 
 
 def loopback_url(port: int) -> str:
-    """Adres HTTP serwera próbnego nasłuchującego na adresie pętli zwrotnej."""
+    """Funkcja zwraca adres HTTP serwera próbnego nasłuchującego na adresie pętli zwrotnej."""
     return f"http://{LOOPBACK_ADDRESS}:{port}"
 
 
 def apps_directory(default: Path) -> Path:
-    """Katalog klientów (DANACO_TOO_APPS); bez zmiennej katalog `apps/` repozytorium."""
+    """Funkcja zwraca katalog klientów (DANACO_TOO_APPS); bez zmiennej jest to katalog `apps/` repozytorium."""
     value = os.environ.get("DANACO_TOO_APPS", "")
     return Path(value) if value else default
 
 
 def artifact_directories() -> list[Path]:
-    """Rozpakowane artefakty klientów (DANACO_TOO_ARTIFACTS, katalogi rozdzielone dwukropkiem)."""
+    """Funkcja zwraca rozpakowane artefakty klientów (DANACO_TOO_ARTIFACTS, katalogi rozdzielone dwukropkiem)."""
     return [Path(p) for p in os.environ.get("DANACO_TOO_ARTIFACTS", "").split(":") if p]
 
 

@@ -6,7 +6,7 @@
 # Responsibility:   Implements devices.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Rejestr urządzeń: kody rejestracji, rejestracja, odświeżenie klucza, odwołanie, weryfikacja żądań (decyzja „Uwierzytelnienie urządzeń”)."""
 
@@ -27,7 +27,7 @@ from .hub import EventHub
 from .models import Device
 
 REFRESHING_LAST_SEEN_S = 60
-CHANNEL_REVOCATIONS = "too_revoke"  # pg_notify przy odwołaniu urządzenia: nasłuch w revocations.py zamyka strumienie we wszystkich procesach
+CHANNEL_REVOCATIONS = "too_revoke"  # `pg_notify` przy odwołaniu urządzenia: nasłuch w revocations.py zamyka strumienie we wszystkich procesach.
 
 
 def _device(w: asyncpg.Record) -> Device:
@@ -38,7 +38,7 @@ def _device(w: asyncpg.Record) -> Device:
 
 
 def device_description(w: asyncpg.Record) -> dict[str, Any]:
-    """Wpis rejestru dla klienta (DeviceInfo) — bez klucza publicznego."""
+    """Funkcja zwraca wpis rejestru dla klienta (DeviceInfo) — bez klucza publicznego."""
     return {
         "deviceId": str(w["id"]), "name": w["name"], "deviceType": w["type"], "level": w["level"],
         "createdAt": iso(w["created_at"]), "lastSeen": iso(w["last_seen"]), "revokedAt": iso(w["revoked_at"]),
@@ -51,12 +51,12 @@ class DeviceService:
         self.configuration = configuration
         self.hub = hub
         self.code_limiter = auth.RateLimiter(configuration.pairing_failures_per_10min, 600)
-        # ograniczanie wpisów audytu błędów anonimowych (api.py): najwyżej jeden na sekundę + licznik pominiętych
+        # Pola ograniczają wpisy audytu błędów anonimowych (api.py): najwyżej jeden na sekundę plus licznik pominiętych.
         self.last_registration_error = 0.0
         self.skipped_registration_errors = 0
         self.skipped_authentication_errors = 0
 
-    # --- kody rejestracji -------------------------------------------------------------------------------------
+    # Ta sekcja dotyczy tematu: kody rejestracji.
 
     async def create_pairing_code(self, created_by: str) -> tuple[str, datetime]:
         """Tworzy kod jednorazowy (10 znaków, 10 minut); w bazie tylko skrót."""
@@ -74,7 +74,7 @@ class DeviceService:
         """Rejestruje urządzenie kodem jednorazowym (atomowo: zużycie kodu + wpis w rejestrze)."""
         if self.code_limiter.locked():
             raise ApiError("E_RATE_LIMITED")
-        auth.decode_public_key(public_key)  # E_BAD_REQUEST przy złym kluczu
+        auth.decode_public_key(public_key)  # Zły klucz daje E_BAD_REQUEST.
         level = "browser" if kind == "browser" else "full"
         hash_value = auth.code_hash(code)
         async with self.pool.acquire() as connection, connection.transaction():
@@ -100,7 +100,7 @@ class DeviceService:
             )  # fmt: skip
         return device
 
-    # --- odczyt i weryfikacja ----------------------------------------------------------------------------------
+    # Ta sekcja dotyczy tematu: odczyt i weryfikacja.
 
     async def get(self, device_id: str) -> asyncpg.Record | None:
         try:
@@ -144,7 +144,7 @@ class DeviceService:
         return _device(line)
 
     async def authenticate_registration(self, request: Request, public_key: str) -> None:
-        """Rejestracja: dowód posiadania klucza z ciała — podpis żądania tym kluczem (deviceId = `register`)."""
+        """Rejestracja wymaga dowodu posiadania klucza z ciała — podpisu żądania tym kluczem (deviceId = `register`)."""
         headers = request.headers
         try:
             time = int(headers["x-too-timestamp"])
@@ -176,10 +176,10 @@ class DeviceService:
         if recently is None or (datetime.now(UTC) - recently).total_seconds() > REFRESHING_LAST_SEEN_S:
             await self.pool.execute("UPDATE devices SET last_seen = now() WHERE id = $1", line["id"])
 
-    # --- zmiany ------------------------------------------------------------------------------------------------
+    # Ta sekcja dotyczy tematu: zmiany.
 
     async def rotate_key(self, device: Device, new_key: str, evidence: str) -> asyncpg.Record:
-        """Odświeżenie klucza: dowód posiadania nowego klucza (podpis nad deviceId i nowym kluczem)."""
+        """Odświeżenie klucza wymaga dowodu posiadania nowego klucza (podpis nad deviceId i nowym kluczem)."""
         auth.decode_public_key(new_key)
         if new_key == device.public_key:
             raise ApiError("E_BAD_REQUEST", "Nowy klucz jest taki sam jak dotychczasowy.")
@@ -215,7 +215,7 @@ class DeviceService:
             if line is None:
                 raise ApiError("E_NOT_FOUND")
             actor = f"device:{device_id}"
-            # zadania urządzenia i zatwierdzone przez nie (także już zaplanowane z opóźnieniem) nie wykonają się
+            # Zadania urządzenia i zatwierdzone przez nie (także już zaplanowane z opóźnieniem) nie wykonają się.
             cancelled = await connection.fetch(
                 "UPDATE jobs SET state = 'rejected', decided_by = $2, decided_at = now(), finished_at = now()"
                 " WHERE state IN ('pending_approval', 'queued') AND (created_by = $1 OR decided_by = $1) RETURNING id",
@@ -235,14 +235,14 @@ class DeviceService:
             await connection.execute(
                 "UPDATE outbox SET state = 'cancelled' WHERE state = 'pending' AND device_id = $1", identifier
             )
-            # po zatwierdzeniu transakcji powiadamia wszystkie procesy rdzenia (CLI administracyjne, drugi proces API)
+            # Po zatwierdzeniu transakcji powiadamia wszystkie procesy rdzenia (CLI administracyjne, drugi proces API).
             await connection.execute("SELECT pg_notify($1, $2)", CHANNEL_REVOCATIONS, device_id)
         self.hub.disconnect_device(device_id)
         return line
 
 
 def _task_target(request: Request) -> str:
-    """Cel żądania dokładnie jak w linii żądania: ścieżka (zakodowana) + ewentualne zapytanie."""
+    """Cel żądania jest dokładnie taki jak w linii żądania: ścieżka (zakodowana) plus ewentualne zapytanie."""
     raw = request.scope.get("raw_path")
     path = raw.decode("latin-1") if raw else request.url.path
     query = request.scope.get("query_string", b"").decode("latin-1")

@@ -6,9 +6,9 @@
 // Responsibility:   Implements screen-access-vault.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
-// Ustawienia → Dostępy (docs/architecture/access-vault.md, rozdział „Ekran Ustawienia → Dostępy”): lista wg rodzaju, formularz dodania wg rodzaju, „Sprawdź”, „Odwołaj”, potwierdzenie krytyczne. Teksty: TEKST.ustawienia.dostepy.
+// Ustawienia > Dostępy (docs/architecture/access-vault.md, rozdział „Ekran Ustawienia > Dostępy”): lista według rodzaju, formularz dodania według rodzaju, „Sprawdź”, „Odwołaj”, potwierdzenie krytyczne. Teksty: TEKST.ustawienia.dostepy.
 // Wartości sekretów nigdy nie są pokazywane ani odczytywalne po zapisie; pola formularza są zerowane po wysłaniu.
 import type { CredentialCheckResult, CredentialInfo, CredentialKind } from '@danaco-too/contract';
 import { CoreError } from '../core/client.ts';
@@ -36,13 +36,13 @@ export const KINDS: KindDescription[] = [
 const MODES: Record<string, string> = T.checkOk;
 const REASONS: Record<string, string> = T.checkError;
 
-/** Komunikat po sprawdzeniu dostępu (tabela z docs/architecture/access-vault.md). */
+/** Funkcja zwraca komunikat po sprawdzeniu dostępu (tabela z docs/architecture/access-vault.md). */
 export function checkMessage(w: CredentialCheckResult): { ok: boolean; text: string } {
   if (w.ok) return { ok: true, text: MODES[w.mode] ?? T.checkOkDefault };
   return { ok: false, text: REASONS[w.reason ?? ''] ?? T.checkErrorDefault };
 }
 
-/** Jawny zakres dostępu do pokazania na karcie (bez wartości sekretów). */
+/** Funkcja zwraca jawny zakres dostępu do pokazania na karcie (bez wartości sekretów). */
 export function scopeDescription(d: CredentialInfo): string {
   const s = (d.scope ?? {}) as Record<string, unknown>;
   switch (d.kind) {
@@ -79,7 +79,7 @@ export interface FormFields {
   alias?: string;
 }
 
-/** Składa ciało `POST /api/credentials` (bez `confirmation`) wg rodzaju albo zwraca listę brakujących pól. */
+/** Składa ciało `POST /api/credentials` (bez `confirmation`) według rodzaju albo zwraca listę brakujących pól. */
 export function buildBody(kind: CredentialKind, p: FormFields): { body?: { kind: CredentialKind; name: string; secret: Record<string, unknown> }; missing: string[] } {
   const missing: string[] = [];
   const name = p.name.trim();
@@ -165,7 +165,7 @@ function formFields(kind: CredentialKind): string {
   }
 }
 
-/** Reguły pól formularza dostępu dla rodzaju (pola ukryte, np. hasło przy logowaniu kluczem, walidator pomija). */
+/** Reguły pól formularza dostępu dla rodzaju (pola ukryte, na przykład hasło przy logowaniu kluczem, walidator pomija). */
 export function rulesAccess(kind: CredentialKind): RuleMap {
   const name = [required, length(2, 80)];
   switch (kind) {
@@ -221,7 +221,7 @@ export function mountAccesses(app: App, container: HTMLElement): () => void {
     try {
       accesses = (await app.client.accesses()).items;
       if (!active) return;
-      addButton.disabled = !NATIVE_CONFIRMATION; // dodanie wymaga natywnego potwierdzenia (Windows Hello / biometria)
+      addButton.disabled = !NATIVE_CONFIRMATION; // Dodanie wymaga natywnego potwierdzenia (Windows Hello / biometria).
       renderList();
     } catch (error) {
       if (!active) return;

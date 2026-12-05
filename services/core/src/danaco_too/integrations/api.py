@@ -6,9 +6,9 @@
 # Responsibility:   Implements api.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Trasy HTTP integracji (poczta, kalendarz, kontekst, telefon) — ładunki wg contracts/schemas/contract.json."""
+"""Trasy HTTP integracji (poczta, kalendarz, kontekst, telefon) — ładunki według contracts/schemas/contract.json."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ from ..services import Services
 from .classifier import LABELS
 from .wiring import Integrations, build_integrations
 
-# Działania modułu zgłaszane do policy (poziom, tylko urządzenia full) — osobny blok, bez zmian w policy.py.
+# Działania modułu są zgłaszane do policy (poziom, tylko urządzenia full) — osobny blok, bez zmian w policy.py.
 INTEGRATION_ACTIONS: dict[str, tuple[str, bool]] = {
     "mail.list": ("read", False),
     "mail.sync": ("change", False),
@@ -86,7 +86,7 @@ def integrations(request: Request) -> Integrations:
     if ready is None:
         ready = build_integrations(s.pool, s.queue, s.audit, s.config, s.hub, broker=s.broker)
         request.app.state.integrations = ready
-    s.integrations = ready  # współdzielone z narzędziami modelu (mail.list/calendar.list)
+    s.integrations = ready  # Obiekt jest współdzielony z narzędziami modelu (mail.list/calendar.list).
     return ready
 
 

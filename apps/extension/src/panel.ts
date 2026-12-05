@@ -6,14 +6,14 @@
 // Responsibility:   Implements panel.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Panel boczny Danaco Too: logowanie (parowanie kodem jednorazowym), rozmowa na żywo (WebSocket /ws, zapas SSE),
 // „zapytaj o tę stronę” z kartą zgody — treść strony opuszcza przeglądarkę dopiero po kliknięciu „Dołącz do pytania”.
 import type { Bubble } from '../../web/src/core/conversation.ts';
 import { cleanPairingCode, length, pairingCode, attachValidation, setFieldClasses, required } from '../../web/src/ui/validation.ts';
 
-// Walidacja pól z komunikatami z contracts/schemas/text-pl.json (TEKST.walidacja) na klasach pól rozszerzenia.
+// Ten kod włącza walidację pól z komunikatami z contracts/schemas/text-pl.json (TEKST.walidacja) na klasach pól rozszerzenia.
 setFieldClasses({ field: 'field', message: 'field__description', error: 'field--error' });
 import { TEXT, t as template } from '../../web/src/text/pl.ts';
 import { h, icon, message, badge, clear } from './lib/dom.ts';
@@ -58,7 +58,7 @@ let suggestion: Suggestion | null = null;
 let suggestionError: string | null = null;
 let attachment: Suggestion | null = null;
 
-// ---------------------------------------------------------------- logowanie
+// Ta sekcja dotyczy tematu: logowanie.
 
 function loginScreen(reason?: string): void {
   controller?.stop();
@@ -99,7 +99,7 @@ function loginScreen(reason?: string): void {
   form.addEventListener('submit', (z) => {
     z.preventDefault();
     clear(errors);
-    if (!validator.validateAll()) return; // komunikaty pod polami, ognisko na pierwszym błędnym polu
+    if (!validator.validateAll()) return; // Komunikaty pojawiają się pod polami, a ognisko trafia na pierwsze błędne pole.
     const clean = cleanPairingCode(code.value);
     button.disabled = true;
     button.classList.add('btn--loading');
@@ -119,7 +119,7 @@ function loginScreen(reason?: string): void {
   code.focus();
 }
 
-// ---------------------------------------------------------------- nagłówek
+// Ta sekcja dotyczy tematu: nagłówek.
 
 function header(loggedIn: boolean): HTMLElement {
   const iconButton = (action: string, iconName: string, label: string): HTMLButtonElement =>
@@ -146,7 +146,7 @@ function renderState(): void {
   clear(el, controller.connection === 'ok' ? badge('ok', 'Połączono') : controller.connection === 'connecting' ? badge('accent', 'Łączenie…') : badge('error', 'Rozłączono'));
 }
 
-// ---------------------------------------------------------------- rozmowa
+// Ta sekcja dotyczy tematu: rozmowa.
 
 // Wątek jest rysowany od nowa przy każdym fragmencie odpowiedzi — animację wejścia dostają tylko dymki widziane pierwszy raz.
 const rendered = new Set<string>();
@@ -345,7 +345,7 @@ function conversationScreen(t: Identity): void {
         form,
         h('p', { class: 'bottom__footer' }, `Zalogowano jako „${t.name ?? 'przeglądarka'}” · poziom ${t.level ?? 'browser'}`))));
 
-  nodesBubbles.clear(); // nowy region role=log: stan węzłów z poprzedniego ekranu jest nieaktualny
+  nodesBubbles.clear(); // Nowy region role=log: stan węzłów z poprzedniego ekranu jest nieaktualny.
   orderBubbles = [];
   threadEmpty = false;
   field.addEventListener('input', () => fitHeight(field));
@@ -368,7 +368,7 @@ function conversationScreen(t: Identity): void {
   });
 
   // Wykonawca narzędzi modelu target=browser (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Poziom urządzeń”): działania w aktywnej karcie okna przeglądarki (to samo okno
-  // co odczyt „zapytaj o stronę”). Rozszerzenie działa na kanale SSE (bez WebSocketu klient→rdzeń), więc wynik odsyłamy
+  // co odczyt „zapytaj o stronę”). Rozszerzenie działa na kanale SSE (bez WebSocketu z klienta do rdzenia), więc wynik odsyłamy
   // trasą HTTP POST /api/devices/action-result — tym samym podpisanym klientem co POST /api/conversations.
   const executor: ActionExecutor = {
     adapter: activeTabAdapter(browserWindow),
@@ -398,7 +398,7 @@ function conversationScreen(t: Identity): void {
   field.focus();
 }
 
-// ---------------------------------------------------------------- głos
+// Ta sekcja dotyczy tematu: głos.
 
 const STATE_ICON: Record<VoiceState, string> = { idle: 'microphone', listening: 'stop', recognition: 'stop', waiting: 'stop', readout: 'speaker' };
 
@@ -421,12 +421,12 @@ function renderVoice(s: VoiceState): void {
 async function takeVoiceStart(): Promise<void> {
   const z = await chrome.storage.session.get([VOICE_START_KEY, WINDOW_KEY]);
   if (!currentSignal(z[VOICE_START_KEY])) return;
-  if (!windowMode && typeof z[WINDOW_KEY] === 'number') return; // otwarte okno odłączone przejmuje rozmowę głosową
+  if (!windowMode && typeof z[WINDOW_KEY] === 'number') return; // Otwarte okno odłączone przejmuje rozmowę głosową.
   await chrome.storage.session.remove(VOICE_START_KEY);
   void voice?.start();
 }
 
-// ---------------------------------------------------------------- zdarzenia (jeden zestaw słuchaczy na cały panel)
+// Ta sekcja dotyczy tematu: zdarzenia (jeden zestaw słuchaczy na cały panel).
 
 root.addEventListener('click', (z) => {
   const target = z.target as HTMLElement;
@@ -441,7 +441,7 @@ root.addEventListener('click', (z) => {
     case 'voice': voice?.toggle(); break;
     case 'detach': void detach(); break;
     case 'return': {
-      const panel = openPanel(browserWindow); // synchronicznie w geście kliknięcia
+      const panel = openPanel(browserWindow); // Wywołanie następuje synchronicznie w geście kliknięcia.
       void panel.then(() => window.close());
       break;
     }
@@ -461,7 +461,7 @@ root.addEventListener('change', (z) => {
   if (key && suggestion) suggestion = { ...suggestion, scope: { ...suggestion.scope, [key]: el.checked } };
 });
 
-// ---------------------------------------------------------------- start
+// Ta sekcja dotyczy tematu: start.
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'session' && changes[PENDING_KEY]?.newValue && controller) {
@@ -512,7 +512,7 @@ void start();
 // Warunek na stałej kompilacji (esbuild define), nie na wyeksportowanej stałej: minifikator usuwa blok w paczce produkcyjnej razem z nazwą haczyka.
 declare const __E2E__: boolean | undefined;
 if (typeof __E2E__ !== 'undefined' && __E2E__) {
-  // Haczyk wyłącznie w kompilacji testowej: wstrzyknięcie zlecenia jak z menu kontekstowego.
+  // Haczyk działa wyłącznie w kompilacji testowej i wstrzykuje zlecenie jak z menu kontekstowego.
   (globalThis as Record<string, unknown>)['__tooPanelE2E'] = { savePending, voice: () => voice };
 }
 

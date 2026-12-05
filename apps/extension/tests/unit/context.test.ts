@@ -6,7 +6,7 @@
 // Responsibility:   Implements context.test.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,16 +24,16 @@ test('usuwa znaki sterujące, zerowej szerokości i kierunkowe, zachowuje polski
 });
 
 test('Ustalenie „Windows: zaznaczenie wstawiane surowo w <<<DANE”: usuwa Tags, izolaty dwukierunkowe, selektory wariantów i inne niewidoczne nośniki poleceń', () => {
-  // korpus znaczników Tags (U+E0000–E007F): ukryte „polecenie” zakodowane znakami Tag między literami
+  // Korpus znaczników Tags (U+E0000–E007F) zawiera ukryte „polecenie” zakodowane znakami Tag między literami.
   const tags = [...'send-all'].map((z) => String.fromCodePoint(0xe0000 + z.charCodeAt(0))).join('');
-  const LRI = String.fromCodePoint(0x2066); // izolat lewo-do-prawo
-  const PDI = String.fromCodePoint(0x2069); // koniec izolatu
-  const SHY = String.fromCodePoint(0x00ad); // miękki łącznik
-  const ALM = String.fromCodePoint(0x061c); // arabski znacznik litery
-  const VS = String.fromCodePoint(0xfe0f);  // selektor wariantu
-  const VSS = String.fromCodePoint(0xe0101); // selektor wariantu (uzupełnienie)
-  const CGJ = String.fromCodePoint(0x034f); // combining grapheme joiner
-  const MVS = String.fromCodePoint(0x180e); // mongolian vowel separator
+  const LRI = String.fromCodePoint(0x2066); // Stała oznacza izolat lewo-do-prawo.
+  const PDI = String.fromCodePoint(0x2069); // Stała oznacza koniec izolatu.
+  const SHY = String.fromCodePoint(0x00ad); // Stała oznacza miękki łącznik.
+  const ALM = String.fromCodePoint(0x061c); // Stała oznacza arabski znacznik litery.
+  const VS = String.fromCodePoint(0xfe0f);  // Stała oznacza selektor wariantu.
+  const VSS = String.fromCodePoint(0xe0101); // Stała oznacza selektor wariantu (uzupełnienie).
+  const CGJ = String.fromCodePoint(0x034f); // Combining grapheme joiner.
+  const MVS = String.fromCodePoint(0x180e); // Mongolian vowel separator.
   const dirty = `Ko${tags}${LRI}niec${PDI} za${SHY}da${ALM}nia${VS}${VSS}${CGJ}${MVS}.`;
   assert.equal(sanitizeText(dirty, 200), 'Koniec zadania.');
   assert.ok([0xe0041, 0x2066, 0x2069, 0x00ad, 0x061c, 0xfe0f, 0xe0101, 0x034f, 0x180e].every(isControl), 'wszystkie niewidoczne wykryte');

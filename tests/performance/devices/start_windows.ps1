@@ -6,7 +6,7 @@
 # Responsibility:   Implements start_windows.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # P04: start aplikacji Windows — zimny do okna (<= 1500 ms) i z zasobnika (<= 200 ms); mediana z 10 przebiegow.

@@ -6,7 +6,7 @@
 // Responsibility:   Implements storage.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Trwały magazyn tożsamości urządzenia w IndexedDB. CryptoKey (niewyeksportowywalny) zapisuje się przez klonowanie strukturalne.
 import type { KeyPair } from './signature.ts';
@@ -64,7 +64,7 @@ export class IndexedDbStore implements Store {
   }
 }
 
-/** Magazyn w pamięci — do testów jednostkowych. */
+/** Klasa jest magazynem w pamięci, przeznaczonym do testów jednostkowych. */
 export class MemoryStore implements Store {
   private value: Identity | null = null;
   async load(): Promise<Identity | null> {

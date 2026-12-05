@@ -6,7 +6,7 @@
 // Responsibility:   Implements overlay_injection.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // P05: wstrzyknięcie nakładki rozszerzenia <= 150 ms po załadowaniu wyników (mediana z 20 przebiegów), Playwright + Chrome for Testing.

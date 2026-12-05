@@ -6,7 +6,7 @@
 // Responsibility:   Implements screen-logs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Dziennik działań (makieta too-12): oś czasu (telefon) i tabela (komputer) z wpisami audytu rdzenia (GET /api/audit), cofnięcie, eksport CSV.
 import type { AuditEntry } from '@danaco-too/contract';
@@ -30,7 +30,7 @@ export function activityDescription(action: string): { description: string; icon
   return description ? { description, icon: ICONS[action] ?? 'log' } : { description: action, icon: 'log' };
 }
 
-/** Poziom wpisu w języku użytkownika (odczyt, zmiana, krytyczne). */
+/** Funkcja zwraca poziom wpisu w języku użytkownika (odczyt, zmiana, krytyczne). */
 export function levelName(level: string): string {
   return (T.levels as Record<string, string>)[level] ?? level;
 }

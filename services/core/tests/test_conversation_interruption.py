@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_conversation_interruption.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Przerywanie tur rozmowy (bez bazy i procesu modelu): tura aktywna, tura czekająca na blokadę, zamknięcie usługi."""
 
@@ -21,7 +21,7 @@ try:
     from danaco_too.modelgate import ModelEvent
 
     MISSING = None
-except ImportError as error:  # środowisko bez zależności rdzenia
+except ImportError as error:  # Środowisko nie ma zależności rdzenia.
     MISSING = error
 
 CONVERSATION = str(uuid.uuid4())
@@ -70,7 +70,7 @@ class TestTurnInterruption(unittest.IsolatedAsyncioTestCase):
         self.start = self.hub.last_seq
 
     def finish(self) -> dict[str, str]:
-        """correlationId → reason ze zdarzeń chat.end."""
+        """`correlationId` prowadzi do reason ze zdarzeń chat.end."""
         return {
             e.get("correlationId", ""): e["payload"]["reason"]
             for e in self.hub.replay_since(self.start) if e["type"] == "chat.end"
@@ -78,9 +78,9 @@ class TestTurnInterruption(unittest.IsolatedAsyncioTestCase):
 
     async def two_turns(self) -> tuple[asyncio.Task, asyncio.Task]:
         a = self.services._run_turn(CONVERSATION, "A", "ca", DEVICE)
-        await asyncio.wait_for(self.gate.started.wait(), 5)  # A trzyma blokadę rozmowy
+        await asyncio.wait_for(self.gate.started.wait(), 5)  # A trzyma blokadę rozmowy.
         b = self.services._run_turn(CONVERSATION, "B", "cb", DEVICE)
-        await asyncio.sleep(0.05)  # B czeka na blokadę
+        await asyncio.sleep(0.05)  # B czeka na blokadę.
         self.assertEqual(self.gate.runs, 1)
         return a, b
 
@@ -96,14 +96,14 @@ class TestTurnInterruption(unittest.IsolatedAsyncioTestCase):
 
     async def test_interrupting_waiting_turn_does_not_block_subsequent_cancel(self) -> None:
         a, b = await self.two_turns()
-        # przerwana tylko B (czekająca): A działa dalej, a B zamyka odpowiedź zdarzeniem chat.end
+        # Przerwana tylko B (czekająca): A działa dalej, a B zamyka odpowiedź zdarzeniem chat.end.
         self.services._interrupted.add(b)
         b.cancel()
         await asyncio.wait_for(b, 5)
         self.assertEqual(self.finish(), {"cb": "interrupted"})
         self.assertFalse(a.done())
         self.assertFalse(self.services._interrupted)
-        # kolejne cancel() nadal działa i przerywa A
+        # Kolejne cancel() nadal działa i przerywa A.
         self.assertTrue(self.services.cancel(CONVERSATION))
         await asyncio.wait_for(a, 5)
         self.assertEqual(self.finish(), {"ca": "interrupted", "cb": "interrupted"})
@@ -124,7 +124,7 @@ class TestTurnInterruption(unittest.IsolatedAsyncioTestCase):
         a, b = await self.two_turns()
         await asyncio.wait_for(self.services.shutdown(), 5)
         self.assertTrue(a.cancelled() and b.cancelled())
-        self.assertEqual(self.finish(), {})  # shutdown nie publikuje chat.end(interrupted)
+        self.assertEqual(self.finish(), {})  # Shutdown nie publikuje chat.end(interrupted).
         self.assertFalse(self.services._interrupted)
 
 

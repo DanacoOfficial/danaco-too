@@ -6,9 +6,9 @@
 // Responsibility:   Implements screens.test.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
-// Czysta logika ekranów: dostępy (formularz wg rodzaju, komunikaty), pamięć, dziennik, kontekst, wiadomości, trasy.
+// Czysta logika ekranów: dostępy (formularz według rodzaju, komunikaty), pamięć, dziennik, kontekst, wiadomości, trasy.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { AuditEntry, AutonomyList, ContextSnapshot, MailMessageInfo, MemoryItem } from '@danaco-too/contract';
@@ -191,7 +191,7 @@ test('wiadomości: E_CONFLICT to odświeżenie listy, a nie błąd; inne błędy
   assert.equal(inProgress.size, 0, 'po błędzie przycisk wraca do działania');
 });
 
-// --- rozmowa: aktualizacja dymka bez przebudowy regionu role=log (atrapa DOM) ---
+// Poniższe testy dotyczą tematu: rozmowa: aktualizacja dymka bez przebudowy regionu role=log (atrapa DOM).
 
 class Node implements BubbleNode {
   parentNode: Stub | null = null;
@@ -232,7 +232,7 @@ test('rozmowa: fragment odpowiedzi zmienia tylko tekst ostatniego dymka, pozosta
   assert.equal(wat.children[0], questionNode);
   assert.equal(wat.children[1], answerNode, 'węzeł odpowiedzi ten sam — zmienił się tylko textContent');
   assert.equal(answerNode.text.textContent, 'Dzień dobry');
-  // koniec odpowiedzi: zmiana struktury podmienia wyłącznie ten dymek, a aria-busy jest zdejmowane
+  // Koniec odpowiedzi: zmiana struktury podmienia wyłącznie ten dymek, a aria-busy jest zdejmowane.
   syncBubbles(wat, [question, reply('Dzień dobry', 'complete')], state, create, '<pusty>');
   assert.equal(wat.attributes['aria-busy'], 'false');
   assert.equal(wat.children[0], questionNode);

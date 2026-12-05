@@ -6,7 +6,7 @@
 // Responsibility:   Implements client.test.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -75,7 +75,7 @@ test('strumień: przerwanie podczas podpisywania (po wejściu, przed podpięciem
   k.setIdentity({ deviceId: 'dev-1', privateKey: pair.privateKey });
   const ster = new AbortController();
   const p = k.stream(null, () => {}, ster.signal);
-  ster.abort(); // sygnał przerwany w oknie wyścigu: w trakcie await podpisane, zanim podpięto słuchacz „abort”
+  ster.abort(); // Sygnał przerwany w oknie wyścigu: w trakcie await podpisane, zanim podpięto słuchacz „abort”.
   await p;
   assert.equal(calls, 0, 'żądanie strumienia nie zostało wysłane po przerwaniu');
 });
@@ -105,7 +105,7 @@ test('błąd rdzenia: komunikat dla użytkownika z pliku tekstów, komunikat ser
   await assert.rejects(unknown.state(), (e: unknown) => e instanceof CoreError && e.code === 'HTTP_502' && e.message === TEXT.errors.default.title);
 });
 
-// --- ustalenie „401/4401 traktowane jak odwołanie: kasowanie tożsamości”: tożsamość znika wyłącznie po odwołaniu urządzenia ---
+// Poniższe testy sprawdzają ustalenie „401/4401 traktowane jak odwołanie: kasowanie tożsamości”: tożsamość znika wyłącznie po odwołaniu urządzenia.
 
 test('reakcja na błąd: kasowanie tożsamości tylko dla E_DEVICE_REVOKED, 401 to odmowa podpisu', () => {
   assert.equal(errorReaction(new CoreError('E_DEVICE_REVOKED', undefined, 403)), 'revoked');
@@ -148,7 +148,7 @@ test('propozycja ponownego parowania dopiero po trzech kolejnych odmowach przy s
   assert.equal(counter.refusal(false), false, 'po osiągnięciu gotowości licznik jest zerowany');
 });
 
-// --- ustalenie „Historia ładuje tylko pierwszą stronę”: historia stronami ---
+// Poniższe testy sprawdzają ustalenie „Historia ładuje tylko pierwszą stronę”: historia stronami.
 
 function page(start: number, count: number, hasMore: boolean): Response {
   const items = Array.from({ length: count }, (_, i) => ({ messageId: `m${start + i}`, seq: start + i, role: 'user', text: 't', status: 'complete', createdAt: 't' }));

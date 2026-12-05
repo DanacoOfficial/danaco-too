@@ -6,9 +6,9 @@
 # Responsibility:   Implements api.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Trasy HTTP rdzenia `/api/...` (nazwy po polsku, ładunki wg contracts/schemas/contract.json).
+"""Trasy HTTP rdzenia `/api/...` (nazwy po polsku, ładunki według contracts/schemas/contract.json).
 
 Każda trasa (poza /api/health i rejestracją) wymaga podpisu urządzenia (decyzja „Uwierzytelnienie urządzeń”), przechodzi kontrolę zasad
 (policy) i zostawia wpis w dzienniku audytowym (kto, co, kiedy, skutek — bez treści).
@@ -64,7 +64,7 @@ log = logging.getLogger("danaco_too.api")
 
 @dataclass
 class Result:
-    data: Any  # słownik albo funkcja (id wpisu audytu) → słownik
+    data: Any  # Pole zawiera słownik albo funkcję (id wpisu audytu), która zwraca słownik.
     status: int = 200
     params: Any = None
     conversation_id: str | None = None
@@ -81,7 +81,7 @@ def services(request: Any) -> Services:
 
 async def body_json(request: Request) -> Any:
     """Ciało żądania jako JSON; czytane strumieniowo z licznikiem (limit pilnuje też middleware `limit_body`)."""
-    if hasattr(request, "_body"):  # już przeczytane (np. przez uwierzytelnienie), a limit sprawdziło middleware
+    if hasattr(request, "_body"):  # Już przeczytane (na przykład przez uwierzytelnienie), a limit sprawdziło middleware.
         raw = request._body
         if len(raw) > BODY_LIMIT_B:
             raise ApiError("E_BAD_REQUEST", limit_message(BODY_LIMIT_B))
@@ -94,7 +94,7 @@ async def body_json(request: Request) -> Any:
                 raise ApiError("E_BAD_REQUEST", limit_message(BODY_LIMIT_B))
             chunks.append(chunk)
         raw = b"".join(chunks)
-        request._body = raw  # jak Request.body(): kolejne odczyty (podpis żądania) dostają to samo ciało
+        request._body = raw  # Jak Request.body(): kolejne odczyty (podpis żądania) dostają to samo ciało.
     try:
         return json.loads(raw or b"{}")
     except ValueError as error:
@@ -115,7 +115,7 @@ Handler = Callable[[Request, Services, Device], Awaitable[Result]]
 
 
 def route(action: str) -> Callable[[Handler], Callable[[Request], Awaitable[Response]]]:
-    """Dekorator: uwierzytelnienie podpisem, kontrola zasad, audyt (także odmów i błędów)."""
+    """Dekorator wykonuje uwierzytelnienie podpisem, kontrolę zasad i audyt (także odmów i błędów)."""
 
     def decorator(fn: Handler) -> Callable[[Request], Awaitable[Response]]:
         async def endpoint(request: Request) -> Response:
@@ -153,7 +153,7 @@ def route(action: str) -> Callable[[Handler], Callable[[Request], Awaitable[Resp
 
 
 async def _require_critical_confirmation(request: Request, s: Services, device: Device, action: str) -> None:
-    """Działanie krytyczne: pole `confirmation` w ciele JSON podpisane kluczem urządzenia (policy.wymagaj_potwierdzenia)."""
+    """Działanie krytyczne wymaga pola `confirmation` w ciele JSON, podpisanego kluczem urządzenia (policy.wymagaj_potwierdzenia)."""
     body = await body_json(request)
     if not isinstance(body, dict):
         raise ApiError("E_BAD_REQUEST", "Ciało żądania musi być obiektem JSON.")
@@ -161,7 +161,7 @@ async def _require_critical_confirmation(request: Request, s: Services, device: 
 
 
 async def _audit_authentication_error(s: Services, error: ApiError) -> None:
-    """Nieudane uwierzytelnienie: wpis `auth.failed` ograniczony do jednego na sekundę (bez adresu i nagłówków).
+    """Nieudane uwierzytelnienie: wpis `auth.failed` jest ograniczony do jednego na sekundę (bez adresu i nagłówków).
 
     Pominięte w tym czasie błędy trafiają do licznika zbiorczego (`suppressed`) następnego wpisu.
     """
@@ -176,7 +176,7 @@ async def _audit_authentication_error(s: Services, error: ApiError) -> None:
 
 
 async def _audit_registration_error(s: Services, error: ApiError, device_kind: str) -> None:
-    """Nieudana rejestracja: wpis `device.register error:*` ograniczony do jednego na sekundę (jak `auth.failed`)."""
+    """Nieudana rejestracja: wpis `device.register error:*` jest ograniczony do jednego na sekundę (jak `auth.failed`)."""
     devices = s.devices
     now = time.monotonic()
     if now - devices.last_registration_error >= 1.0:
@@ -190,16 +190,16 @@ async def _audit_registration_error(s: Services, error: ApiError, device_kind: s
         devices.skipped_registration_errors += 1
 
 
-# --- zdrowie jest w aplikacji; poniżej trasy z uwierzytelnieniem -------------------------------------------------
+# Ta sekcja dotyczy tematu: zdrowie jest w aplikacji; poniżej trasy z uwierzytelnieniem.
 
 
 async def device_registration(request: Request) -> Response:
-    """POST /api/devices/registration — kod jednorazowy + dowód posiadania klucza (podpis żądania)."""
+    """Trasa POST /api/devices/registration przyjmuje kod jednorazowy i dowód posiadania klucza (podpis żądania)."""
     s = services(request)
     data = parse(DeviceRegistrationIn, await body_json(request))
-    auth.decode_public_key(data.publicKey)  # zły format klucza = E_BAD_REQUEST, zanim sprawdzimy podpis
+    auth.decode_public_key(data.publicKey)  # Zły format klucza = E_BAD_REQUEST, zanim sprawdzimy podpis.
     try:
-        # limit nieudanych kodów sprawdzany PRZED weryfikacją podpisu i zużyciem nonce: zablokowany klient nie zapisuje w bazie
+        # Limit nieudanych kodów sprawdzany PRZED weryfikacją podpisu i zużyciem nonce: zablokowany klient nie zapisuje w bazie.
         if s.devices.code_limiter.locked():
             raise ApiError("E_RATE_LIMITED")
         await s.devices.authenticate_registration(request, data.publicKey)
@@ -258,7 +258,7 @@ async def action_result(request: Request, s: Services, device: Device) -> Result
     return Result({})
 
 
-# --- rozmowy ----------------------------------------------------------------------------------------------------
+# Ta sekcja dotyczy tematu: rozmowy.
 
 
 @route("conversation.create")
@@ -287,7 +287,7 @@ async def conversation_history(request: Request, s: Services, device: Device) ->
 
 
 async def accept_message(s: Services, device: Device, conversation_id: str, text: str, client_id: str | None) -> Result:
-    """Wspólna ścieżka dla REST i WebSocket: zapis wiadomości i start tury modelu."""
+    """Ścieżka jest wspólna dla REST i WebSocket: zapisuje wiadomość i startuje turę modelu."""
     line, duplicate = await s.conversations.send(conversation_id, device.id, text, client_id)
     return Result(
         {"conversationId": conversation_id, "messageId": str(line["id"]), "duplicate": duplicate}, 202,
@@ -303,7 +303,7 @@ async def send_message(request: Request, s: Services, device: Device) -> Result:
 
 @route("chat.message")
 async def command_envelope(request: Request, s: Services, device: Device) -> Result:
-    """POST /api/commands — zapas HTTP dla kanału WebSocket: koperta z kontraktu (klucz idempotencji = id)."""
+    """Trasa POST /api/commands jest zapasem HTTP dla kanału WebSocket: przyjmuje kopertę z kontraktu (klucz idempotencji = id)."""
     raw = await body_json(request)
     try:
         envelope = Envelope.from_dict(raw)
@@ -315,7 +315,7 @@ async def command_envelope(request: Request, s: Services, device: Device) -> Res
     return await accept_message(s, device, payload.conversationId, payload.text, envelope.id)
 
 
-# --- pamięć -----------------------------------------------------------------------------------------------------
+# Ta sekcja dotyczy tematu: pamięć.
 
 
 @route("memory.write")
@@ -350,7 +350,7 @@ async def remove_memory(request: Request, s: Services, device: Device) -> Result
     action = "memory.delete_hard" if hard else "memory.delete"
     if hard:
         policy.authorize(device, action)
-        # nieodwracalne usunięcie: confirmation w ciele DELETE, podpisane nad kanonicznym ciałem {"id": <id>, "hard": true}
+        # Nieodwracalne usunięcie wymaga `confirmation` w ciele DELETE, podpisanego nad kanonicznym ciałem {"id": <id>, "hard": true}.
         body = await body_json(request)
         if not isinstance(body, dict):
             raise ApiError("E_BAD_REQUEST", "Ciało żądania musi być obiektem JSON.")
@@ -368,7 +368,7 @@ async def remove_memory(request: Request, s: Services, device: Device) -> Result
     return Result(data, params={"memoryId": identifier, "hard": hard}, undo=not hard, audit_action=action)
 
 
-# --- kolejka ----------------------------------------------------------------------------------------------------
+# Ta sekcja dotyczy tematu: kolejka.
 
 
 @route("queue.list")
@@ -378,7 +378,7 @@ async def queue_list(request: Request, s: Services, device: Device) -> Result:
 
 
 # Rodzaje zadań obsługiwane przez workera (obslugi_domyslne, obslugi_integracji, obslugi_wykonawcze, planista) i ich rodziny:
-# klient nie zleca ich przez POST /api/queue. Wyjątek: odświeżenia poczty i kalendarza (bez ładunku, bez skutków ubocznych).
+# klient nie zleca ich przez POST /api/queue. Wyjątkiem są odświeżenia poczty i kalendarza (bez ładunku, bez skutków ubocznych).
 SYSTEM_TASK_PREFIXES = ("exec.", "mail.", "calendar.", "sms.", "phone.", "integrations.", "memory.", "retention.",
                               "agents.", "credential.")  # fmt: skip
 TASK_KINDS_ALLOWED_FROM_API = frozenset({"mail.sync", "calendar.sync"})
@@ -393,7 +393,7 @@ def reserved_kind(kind: str) -> bool:
 async def add_task(request: Request, s: Services, device: Device) -> Result:
     data = parse(JobCreateIn, await body_json(request))
     if reserved_kind(data.kind):
-        # rodzaje systemowe zakłada tylko rdzeń (integracje, planista); wpis audytu zawiera rodzaj, ale nie ładunek
+        # Rodzaje systemowe zakłada tylko rdzeń (integracje, planista); wpis audytu zawiera rodzaj, ale nie ładunek.
         raise ApiError("E_FORBIDDEN", "Ten rodzaj zadania nie może być zlecony przez API.", details={"kind": data.kind[:80]})
     line = await s.queue.enqueue(
         data.kind, data.payload, title=data.title, delay_s=data.delaySeconds, max_attempts=data.maxAttempts,
@@ -429,7 +429,7 @@ def _number(request: Request) -> int:
         raise ApiError("E_NOT_FOUND") from error
 
 
-# --- decyzje i zlecenia -----------------------------------------------------------------------------------------
+# Ta sekcja dotyczy tematu: decyzje i zlecenia.
 
 
 @route("decisions.list")
@@ -471,7 +471,7 @@ async def order_list(request: Request, s: Services, device: Device) -> Result:
     return Result({"items": orders}, params={"count": len(orders)})
 
 
-# --- agenci w tle -----------------------------------------------------------------------------------------------
+# Ta sekcja dotyczy tematu: agenci w tle.
 
 
 def _adapter(s: Services) -> AgentAdapter:
@@ -524,7 +524,7 @@ async def stop_agent(request: Request, s: Services, device: Device) -> Result:
     return Result(info, params={"session": info["sessionId"], "number": info["number"]})
 
 
-# --- autonomia, audyt, stan -------------------------------------------------------------------------------------
+# Ta sekcja dotyczy tematu: autonomia, audyt, stan.
 
 
 @route("autonomy.list")
@@ -566,7 +566,7 @@ async def audit_list(request: Request, s: Services, device: Device) -> Result:
 
 @route("audit.undo")
 async def undo(request: Request, s: Services, device: Device) -> Result:
-    """Cofnięcie działania z tokenem cofnięcia: usunięcie wpisu pamięci (miękkie) w ciągu 7 dni."""
+    """Funkcja cofa działanie z tokenem cofnięcia: usuwa wpis pamięci (miękko) w ciągu 7 dni."""
     number = _number(request)
     entry = await s.pool.fetchrow(
         "SELECT action, params_redacted, undo_token, ts FROM audit_log WHERE id = $1", number
@@ -609,7 +609,7 @@ async def snapshot(s: Services) -> dict[str, Any]:
 
 def routes() -> list[Route]:
     from .api_model_voice_memory import (
-        routes_model_voice_memory,  # import w funkcji: moduł korzysta z dekoratora `route` z tego pliku
+        routes_model_voice_memory,  # Import w funkcji: moduł korzysta z dekoratora `route` z tego pliku.
     )
 
     return [

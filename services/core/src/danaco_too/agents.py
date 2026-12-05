@@ -6,7 +6,7 @@
 # Responsibility:   Implements agents.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Adapter agentów w tle: start, stop, wiadomość i stan przez moduł `agenci_w_tle`.
 
@@ -14,7 +14,7 @@ Interfejs `AgentAdapter` pozwala podmienić implementację (mock w testach). `Ba
 moduł `agenci_w_tle.py` ze wskazanego katalogu dopiero przy pierwszym wywołaniu i sprawdza wersję interfejsu
 (obecność funkcji). Wywołanie wymaga konta rdzenia dopisanego do `agenci.json` — prawdziwa droga jest „do dowodu”.
 
-Jedna lista parametrów uruchomienia wg części A §A4.13: role, effort, max_turns, budget_usd, write_scope, worktree.
+Jedna lista parametrów uruchomienia według części A §A4.13: role, effort, max_turns, budget_usd, write_scope, worktree.
 Parametry, których funkcja `uruchom` jeszcze nie przyjmuje, są pomijane i zgłaszane w `ignoredParams`.
 """
 
@@ -33,7 +33,7 @@ from .errors import ApiError
 
 TEAM_PARAMS = ("role", "effort", "max_turns", "budget_usd", "write_scope", "worktree")
 INTERFACE_FEATURES = ("uruchom", "wynik", "wiadomosc", "zatrzymaj", "agenci_sesji")
-WORK_STATES = ("uruchamianie", "pracuje", "gotowy")  # stany „aktywne” w agenci_w_tle (do liczenia limitu)
+WORK_STATES = ("uruchamianie", "pracuje", "gotowy")  # Stany „aktywne” w agenci_w_tle służą do liczenia limitu.
 
 
 class AgentAdapter(Protocol):
@@ -80,14 +80,14 @@ class BackgroundAgentsAdapter:
             raise ApiError("E_AGENT_UNAVAILABLE", "Moduł agentów w tle nie jest dostępny na tym serwerze.")
         directory = str(file.parent)
         if directory not in sys.path:
-            sys.path.insert(0, directory)  # moduł importuje pomocnicze moduły z własnego katalogu
+            sys.path.insert(0, directory)  # Moduł importuje pomocnicze moduły z własnego katalogu.
         spec = importlib.util.spec_from_file_location("agenci_w_tle", file)
         if spec is None or spec.loader is None:
             raise ApiError("E_AGENT_UNAVAILABLE", "Nie można załadować modułu agentów w tle.")
         module = importlib.util.module_from_spec(spec)
         try:
             spec.loader.exec_module(module)
-        except Exception as error:  # błąd importu cudzego modułu nie może zatrzymać rdzenia
+        except Exception as error:  # Błąd importu cudzego modułu nie może zatrzymać rdzenia.
             raise ApiError("E_AGENT_UNAVAILABLE", "Moduł agentów w tle nie zaimportował się poprawnie.") from error
         missing = [f for f in INTERFACE_FEATURES if not callable(getattr(module, f, None))]
         if missing:
@@ -103,7 +103,7 @@ class BackgroundAgentsAdapter:
             return fn(*args, **kwargs)
         except ApiError:
             raise
-        except Exception as error:  # BladAgenta i błędy odczytu stanu → jedna klasa błędu API
+        except Exception as error:  # BladAgenta i błędy odczytu stanu, następnie jedna klasa błędu API.
             message = str(error)[:200] if error.__class__.__name__ == "BladAgenta" else "Agent w tle zgłosił błąd."
             raise ApiError("E_AGENT_UNAVAILABLE", message) from error
 

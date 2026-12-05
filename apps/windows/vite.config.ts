@@ -6,7 +6,7 @@
 // Responsibility:   Implements vite.config.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 import { defineConfig, type Plugin } from 'vite';
 import { fileURLToPath } from 'node:url';
@@ -41,7 +41,7 @@ function webModuleSubstitution(): Plugin {
 export default defineConfig({
   root: '.',
   base: '/',
-  // Zasoby statyczne klienta webowego (fonty, ikony, logo, theme-init.js) — wspólne z apps/web.
+  // Zasoby statyczne klienta webowego (fonty, ikony, logo, theme-init.js) są wspólne z apps/web.
   publicDir: path.resolve(here, '../web/public'),
   plugins: [webModuleSubstitution()],
   resolve: { alias: { '@danaco-too/contract': contract } },

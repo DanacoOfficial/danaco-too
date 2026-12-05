@@ -6,7 +6,7 @@
 // Responsibility:   Implements voice-window.spec.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // E2E Chromium: rozmowa głosowa w panelu (atrapa mikrofonu --use-fake-device-for-media-stream z plikiem WAV: ton, potem

@@ -6,9 +6,9 @@
 <!-- Responsibility:   Documents 0003-browser-extension-mv3.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- Version:          1.0.0 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
-# ADR-3 — Rozszerzenie przeglądarki (Manifest V3)
+# ADR-0003 — Rozszerzenie przeglądarki (Manifest w wersji 3)
 
 Status: obowiązująca. Podpisano: Danaco Official.
 

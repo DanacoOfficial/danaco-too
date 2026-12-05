@@ -6,7 +6,7 @@
 // Responsibility:   Implements voice-logic.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Logika rozmowy głosowej bez zależności od przeglądarki (testy jednostkowe): wykrywanie końca wypowiedzi (VAD po energii),
 // wybór formatu nagrania i kodeka rdzenia, komunikaty błędów mikrofonu, przycięcie odpowiedzi do odczytu.
@@ -61,7 +61,7 @@ export class SilenceDetector {
   }
 }
 
-/** Średnia kwadratowa próbek (Float32 z AnalyserNode). */
+/** Funkcja liczy średnią kwadratową próbek (Float32 z AnalyserNode). */
 export function rms(samples: ArrayLike<number>): number {
   if (samples.length === 0) return 0;
   let sum = 0;
@@ -71,7 +71,7 @@ export function rms(samples: ArrayLike<number>): number {
 
 export const RECORDING_FORMATS = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm'] as const;
 
-/** Pierwszy format obsługiwany przez MediaRecorder (Chromium: WebM/Opus, Firefox: Ogg/Opus). */
+/** Funkcja zwraca pierwszy format obsługiwany przez MediaRecorder (Chromium: WebM/Opus, Firefox: Ogg/Opus). */
 export function chooseFormat(handles: (mime: string) => boolean): string | null {
   return RECORDING_FORMATS.find((f) => handles(f)) ?? null;
 }
@@ -89,7 +89,7 @@ export function recognitionPath(mime: string): string {
 const G = TEXT.deviceFeatures.voice;
 
 /**
- * Błąd getUserMedia → komunikat. `consentState` z navigator.permissions ('prompt' w panelu bocznym Chromium oznacza,
+ * Funkcja zamienia błąd getUserMedia na komunikat. `consentState` z navigator.permissions ('prompt' w panelu bocznym Chromium oznacza,
  * że okna zgody nie da się tam pokazać — panel otwiera wtedy kartę z prośbą o zgodę).
  */
 export function microphoneError(errorName: string, consentState: PermissionState | 'unknown'): { message: Message; openConsentTab: boolean } {
@@ -113,14 +113,14 @@ export function microphoneError(errorName: string, consentState: PermissionState
   }
 }
 
-/** Błąd rdzenia przy rozpoznaniu lub syntezie → komunikat. */
+/** Funkcja zamienia błąd rdzenia przy rozpoznaniu lub syntezie na komunikat. */
 export function serverError(code: string, offline: boolean, onReadout: boolean): Message {
   if (offline) return G.noConnection;
   if (code === 'E_VOICE_UNAVAILABLE') return G.voiceDisabled;
   return onReadout ? G.readError : G.recognitionError;
 }
 
-/** Odpowiedź do odczytu: bez bloków kodu i znaczników, przycięta na granicy zdania (limit syntezy rdzenia 4800 bajtów). */
+/** Funkcja przygotowuje odpowiedź do odczytu: bez bloków kodu i znaczników, przyciętą na granicy zdania (limit syntezy rdzenia 4800 bajtów). */
 export function textToRead(text: string, limitChars = 1_500): string {
   const clean = text
     .replace(/```[\s\S]*?```/g, ' ')
@@ -135,7 +135,7 @@ export function textToRead(text: string, limitChars = 1_500): string {
   return sentenceEnd > limitChars / 2 ? cut.slice(0, sentenceEnd + 1) : `${cut.trimEnd()}…`;
 }
 
-/** Etykieta stanu pod przyciskiem mikrofonu. */
+/** Funkcja zwraca etykietę stanu pod przyciskiem mikrofonu. */
 export function stateDescription(state: VoiceState): string {
   switch (state) {
     case 'listening': return G.listening;

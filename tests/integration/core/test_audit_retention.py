@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_audit_retention.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Dziennik audytowy (kto, co, kiedy, skutek — bez treści), retencja (`python -m danaco_too.retention`) i konsola admin."""
 
@@ -52,7 +52,7 @@ class TestAuditLog(unittest.TestCase):
         self.u.post("/api/conversations", {"title": "Tytuł rozmowy"})
         self.u.get("/api/conversations")
         self.u.post("/api/memory", {"kind": "long_term", "text": "SECRET-CONTENT-MEMORY"})
-        self.u.put("/api/autonomy/finance", {"level": 2})  # odmowa
+        self.u.put("/api/autonomy/finance", {"level": 2})  # Odmowa.
         fresh = self.s.database.sql("SELECT * FROM audit_log WHERE id > $1 ORDER BY id", before)
         self.assertEqual([(w["action"], w["result"]) for w in fresh],
                          [("conversation.create", "ok"), ("conversation.list", "ok"), ("memory.write", "ok"),
@@ -73,8 +73,8 @@ class TestAuditLog(unittest.TestCase):
         for secret_items in ("SECRET-CONTENT", "SECRET-TITLE", "SECRET-MESSAGE", "SECRET-TASK", "BEGIN PRIVATE", "X-Too-Signature"):
             self.assertNotIn(secret_items, screenshot)
         message_entry = self.s.database.sql("SELECT params_redacted, params_hash FROM audit_log WHERE action = 'chat.message' ORDER BY id DESC LIMIT 1", one=True)
-        self.assertEqual(message_entry["params_redacted"]["length"], len("SECRET-MESSAGE"))  # tylko długość
-        self.assertEqual(len(message_entry["params_hash"]), 32)  # tylko skrót
+        self.assertEqual(message_entry["params_redacted"]["length"], len("SECRET-MESSAGE"))  # Zapisana jest tylko długość.
+        self.assertEqual(len(message_entry["params_hash"]), 32)  # Zapisany jest tylko skrót.
 
     def test_hash_chain_is_valid_after_many_concurrent_writes(self) -> None:
         import concurrent.futures
@@ -151,17 +151,17 @@ class TestRetention(unittest.TestCase):
         sql("INSERT INTO pairing_codes (code_hash, expires_at) VALUES ('\\x01', now() - interval '3 days')")
         sql("INSERT INTO pairing_codes (code_hash, expires_at) VALUES ('\\x02', now() + interval '3 minutes')")
         sql("INSERT INTO jobs (kind, state, finished_at) VALUES ('old', 'done', now() - interval '60 days'), ('new', 'done', now() - interval '1 day'), ('hangs', 'queued', NULL)")
-        # odłożone przez reclaim_stale sprzed poprawki: bez finished_at, retencja liczy od run_at (ustalenie „reclaim_stale → deferred bez finished_at”)
+        # Odłożone przez reclaim_stale sprzed poprawki: bez finished_at, retencja liczy od run_at (ustalenie „reclaim_stale → deferred bez finished_at”).
         sql("INSERT INTO jobs (kind, state, run_at, created_at) VALUES ('postponed-old', 'deferred', now() - interval '60 days', now() - interval '61 days'),"
             " ('postponed-fresh', 'deferred', now() - interval '1 day', now() - interval '2 days')")  # fmt: skip
-        # outbox: zakończone wpisy starsze niż 7 dni są usuwane, oczekujące i świeże zostają (ustalenie „outbox i conversations bez retencji”)
+        # Outbox: zakończone wpisy starsze niż 7 dni są usuwane, oczekujące i świeże zostają (ustalenie „outbox i conversations bez retencji”).
         sql("INSERT INTO outbox (channel, payload, send_at, expires_at, state) VALUES"
             " ('notify', '{}', now() - interval '10 days', now() - interval '10 days', 'sent'),"
             " ('notify', '{}', now() - interval '10 days', now() - interval '10 days', 'expired'),"
             " ('notify', '{}', now() - interval '10 days', now() - interval '10 days', 'cancelled'),"
             " ('notify', '{}', now() - interval '1 day', now() + interval '1 hour', 'sent'),"
             " ('notify', '{}', now() - interval '10 days', now() + interval '1 hour', 'pending')")  # fmt: skip
-        # rozmowy: pusta i stara jest usuwana; stara z kosztem w model_usage (CASCADE skasowałby historię), świeża pusta i z wiadomością zostają
+        # Rozmowy: pusta i stara jest usuwana; stara z kosztem w model_usage (CASCADE skasowałby historię), świeża pusta i z wiadomością zostają.
         sql("INSERT INTO conversations (device_id, title, updated_at) VALUES ($1, 'empty-old', now() - interval '120 days'),"
             " ($1, 'empty-fresh', now() - interval '1 day'), ($1, 'from-cost', now() - interval '120 days')", uuid.UUID(self.u.id))  # fmt: skip
         sql("INSERT INTO model_usage (conversation_id, model_label) SELECT id, 'm' FROM conversations WHERE title = 'from-cost'")
@@ -192,7 +192,7 @@ class TestRetention(unittest.TestCase):
         self.assertNotIn(memory["old_shortterm"], alive)
         self.assertNotIn(memory["removed_old"], alive)
         for name in ("fresh_shortterm", "removed_recently", "longterm_to_overview"):
-            self.assertIn(memory[name], alive, name)  # pamięć długoterminowa tylko do przeglądu, nie kasowana
+            self.assertIn(memory[name], alive, name)  # Pamięć długoterminowa służy tylko do przeglądu i nie jest kasowana.
         self.assertEqual(self.s.database.sql("SELECT nonce FROM request_nonces WHERE nonce LIKE '%-nonce-%'")[0]["nonce"], "zywy-nonce-01234567890")
         tasks = {w["kind"] for w in self.s.database.sql("SELECT kind FROM jobs")}
         self.assertEqual(tasks, {"new", "hangs", "postponed-fresh"})

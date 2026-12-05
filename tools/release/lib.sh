@@ -7,7 +7,7 @@
 # Responsibility:   Implements lib.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # Wspólne funkcje skryptów wydań Danaco Too. Wczytywane przez `source`, nie uruchamiane.
 # Budowa i podpis wyłącznie na danaco-nexus: klucze są w /etc/danaco/secrets/danaco-too/ (decyzja „klucze podpisu tylko na danaco-nexus”) i nigdy

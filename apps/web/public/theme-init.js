@@ -6,12 +6,12 @@
 // Responsibility:   Implements theme-init.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 /* Ustawia motyw i rozmiar tekstu przed pierwszym malowaniem (bez błysku jasnego tła). Domyślnie ciemny. */
 (function () {
   var choice = null;
-  try { choice = localStorage.getItem('too-theme'); } catch (e) { /* brak magazynu */ }
+  try { choice = localStorage.getItem('too-theme'); } catch (e) { /* Magazyn jest niedostępny. */ }
   var theme = 'dark';
   if (choice === 'light') theme = 'light';
   else if (choice === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) theme = 'light';

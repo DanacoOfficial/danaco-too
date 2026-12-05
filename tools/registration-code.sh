@@ -7,7 +7,7 @@
 # Responsibility:   Implements registration-code.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # Danaco Too — wydanie kodu rejestracji urządzenia (pierwszego albo kolejnego) na danaco-nexus.
 # Uruchamia `python -m danaco_too.admin pair` w środowisku usługi danaco-too.service: użytkownik usługi (danaco-too-embedding-api),

@@ -6,7 +6,7 @@
 // Responsibility:   Implements time.test.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Korekta zegara z nagłówka Date odpowiedzi rdzenia: znacznik czasu podpisu ma mieścić się w oknie ±120 s rdzenia.
 import test, { afterEach } from 'node:test';
@@ -58,7 +58,7 @@ test('nagłówki podpisu dostają skorygowany znacznik czasu', async () => {
 
 test('klient poprawia zegar z nagłówka Date nawet odpowiedzi 401 i ponawia żądanie raz z poprawnym znacznikiem czasu', async () => {
   const pair = await generatePair();
-  const coreClock = Math.floor(Date.now() / 1000) + 7_200; // zegar urządzenia 2 h do tyłu
+  const coreClock = Math.floor(Date.now() / 1000) + 7_200; // Zegar urządzenia jest opóźniony o 2 h.
   const markers: number[] = [];
   const k = new CoreClient('', async (_a, o) => {
     const headers = o?.headers as Record<string, string>;

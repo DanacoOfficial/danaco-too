@@ -6,7 +6,7 @@
 # Responsibility:   Implements admin.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Konsola administracyjna (lokalna, przez gniazdo bazy): python -m danaco_too.admin <polecenie>.
 
@@ -96,7 +96,7 @@ def init_access_key(path: str, owner: str = DEFAULTS.credentials_key_owner, grou
         shutil.chown(file, user=owner, group=group)
         os.chmod(file, 0o640)
     except (PermissionError, LookupError) as error:
-        os.unlink(file)  # plik bez właściwego właściciela nie może zostać
+        os.unlink(file)  # Plik bez właściwego właściciela nie może zostać.
         print(f"admin: nie można ustawić właściciela {owner}:{group} ({type(error).__name__}); uruchom jako root.", file=sys.stderr)
         return 1
     print(f"Utworzono klucz sejfu dostępów: {path} (0640 {owner}:{group}). Wartość nie jest wypisywana.")

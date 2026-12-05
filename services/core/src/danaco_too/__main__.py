@@ -6,7 +6,7 @@
 # Responsibility:   Implements __main__.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Uruchomienie rdzenia: python -m danaco_too (host i port z konfiguracji, domyślnie 127.0.0.1:18481)."""
 
@@ -35,8 +35,8 @@ def main() -> None:
         host=configuration.host,
         port=configuration.port,
         log_config=None,
-        access_log=False,  # dziennik dostępu uvicorn zapisywałby query string (np. treść zapytania do pamięci)
-        ws_ping_interval=configuration.ws_ping_interval_s,  # heartbeat protokołu WebSocket (decyzja „Kanał: WebSocket + SSE/HTTP”)
+        access_log=False,  # Dziennik dostępu uvicorn zapisywałby query string (na przykład treść zapytania do pamięci).
+        ws_ping_interval=configuration.ws_ping_interval_s,  # Heartbeat protokołu WebSocket wynika z decyzji „Kanał: WebSocket + SSE/HTTP”.
         ws_ping_timeout=configuration.ws_ping_timeout_s,
     )
 

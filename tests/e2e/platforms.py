@@ -6,9 +6,9 @@
 # Responsibility:   Implements platforms.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Platformy scenariuszy odbioru S01–S15: rdzeń w procesie (zawsze), emulator Androida, maszyna `windows`, rozszerzenie.
+"""Platformy scenariuszy odbioru: rdzeń w procesie (zawsze), emulator Androida, maszyna `windows`, rozszerzenie.
 
 Część „rdzeniowa” każdego scenariusza działa zawsze na aplikacji rdzenia z mock-model i mock-agentami (to, co rdzeń gwarantuje
 niezależnie od klienta). Część „urządzeniowa” to szkielet z atrapą: `DevicePlatform.require()` pomija test z powodem, dopóki

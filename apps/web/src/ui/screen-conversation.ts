@@ -6,7 +6,7 @@
 // Responsibility:   Implements screen-conversation.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Ekran rozmowy (makieta too-02 A): wątek, odpowiedź strumieniowana z kursorem laguny, pole wiadomości ze szkła, panel „Teraz”.
 import type { OrderInfo } from '@danaco-too/contract';
@@ -21,7 +21,7 @@ const HINTS = T.hints;
 
 const answerContent = (d: Bubble): string => d.text || (d.state === 'failed' ? '' : '…');
 
-/** Najmniejszy zestaw operacji na węźle dymka i kontenerze wątku (prawdziwy DOM albo atrapa w testach). */
+/** To jest najmniejszy zestaw operacji na węźle dymka i kontenerze wątku (prawdziwy DOM albo atrapa w testach). */
 export interface BubbleNode {
   replaceWith(next: BubbleNode): void;
   querySelector(selector: string): { textContent: string | null } | null;
@@ -31,7 +31,7 @@ export interface ThreadContainer {
   replaceChildren(...nodes: BubbleNode[]): void;
   setAttribute(name: string, value: string): void;
 }
-/** Stan synchronizacji wątku: węzły dymków po identyfikatorze, kolejność i znacznik stanu pustego. */
+/** To jest stan synchronizacji wątku: węzły dymków po identyfikatorze, kolejność i znacznik stanu pustego. */
 export interface ThreadState {
   entries: Map<string, { node: BubbleNode; html: string; skeleton: string }>;
   order: string[];
@@ -150,12 +150,12 @@ export function mountConversation(app: App, root: HTMLElement): () => void {
     rendered = bubbles.length;
     const fresh = syncBubbles(wat as unknown as ThreadContainer, bubbles, threadState, createNode, EMPTY);
     if (at || bubbles.length <= 1) wat.scrollTop = wat.scrollHeight;
-    // tylko nowe dymki dostają ruch (kolejne fragmenty strumienia odświeżają treść bez animacji)
+    // Tylko nowe dymki dostają ruch (kolejne fragmenty strumienia odświeżają treść bez animacji).
     if (earlier >= 0 && bubbles.length > earlier) fresh.slice(-(bubbles.length - earlier)).forEach((el, i) => appearance(el as unknown as Element, i));
     renderState();
   }
 
-  let rendered = -1; // pierwszy rysunek ekranu: bez animacji dymków (ruch daje wejście ekranu)
+  let rendered = -1; // Pierwszy rysunek ekranu: bez animacji dymków (ruch daje wejście ekranu).
   renderBubbles();
   const listEnvelopes = app.listen((k) => {
     if (k.type === 'chat.chunk' || k.type === 'chat.end' || k.type === 'ui.conversation') renderBubbles();
@@ -182,7 +182,7 @@ export function mountConversation(app: App, root: HTMLElement): () => void {
   return () => { listEnvelopes(); listChanges(); };
 }
 
-/** Panel „Teraz” po prawej (makieta too-02, kom-panel): agenci, rdzeń, karta decyzji. */
+/** Funkcja montuje panel „Teraz” po prawej (makieta too-02, kom-panel): agenci, rdzeń, karta decyzji. */
 export function mountNowPanel(app: App, panel: HTMLElement): () => void {
   const P = TEXT.now;
   let orders: OrderInfo[] = [];
@@ -208,7 +208,7 @@ export function mountNowPanel(app: App, panel: HTMLElement): () => void {
       ${decision}`;
     panel.querySelector('[data-action=decisions]')?.addEventListener('click', () => app.go('decisions'));
     const tab = panel.querySelector('.too-decision');
-    if (tab && !hadDecision) cardAppearance(tab); // karta decyzji: sprężyste pojawienie tylko przy pierwszym pokazaniu
+    if (tab && !hadDecision) cardAppearance(tab); // Karta decyzji pojawia się sprężyście tylko przy pierwszym pokazaniu.
     hadDecision = tab !== null;
   }
   async function load(): Promise<void> {

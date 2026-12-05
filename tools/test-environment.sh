@@ -7,7 +7,7 @@
 # Responsibility:   Prepares the Python environment of the tests in the project build directory from the declared dependencies.
 # Dependencies:     tools/config.sh, services/core/pyproject.toml, services/worker/pyproject.toml
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # Tworzy środowisko testów Pythona w katalogu DANACO_TOO_TEST_VENV (domyślnie build/test-venv w repozytorium, poza gitem) i instaluje
 # rdzeń z grupą dev oraz worker z deklaracji pyproject.toml. Środowisko produkcyjne (venv-too) nie jest ruszane. Wywołanie jest idempotentne:

@@ -6,7 +6,7 @@
 # Responsibility:   Implements runtime.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Zadanie tła w procesie API: przekazuje powiadomienia z outbox (zapisane przez workera) do centrum zdarzeń."""
 
@@ -31,7 +31,7 @@ async def _loop(app: Starlette, services: Services) -> None:
             if integrations is None:
                 integrations = build_integrations(services.pool, services.queue, services.audit, services.config, services.hub, broker=services.broker)
                 app.state.integrations = integrations
-            services.integrations = integrations  # narzędzia modelu (mail.list/calendar.list) czytają integracje z usług
+            services.integrations = integrations  # Narzędzia modelu (mail.list/calendar.list) czytają integracje z usług.
             if integrations.relay is not None:
                 await integrations.relay.empty()
         except asyncio.CancelledError:

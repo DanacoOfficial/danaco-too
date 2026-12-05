@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_queue.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Kolejka zadań w PostgreSQL: SKIP LOCKED, opóźnienie, próby z odstępem, lista odłożonych, worker, API zatwierdzania."""
 
@@ -48,7 +48,7 @@ class TestQueueSkipLocked(unittest.IsolatedAsyncioTestCase):
             taken = []
             while (task := await self.queue.claim(name)) is not None:
                 taken.append(task["id"])
-                await asyncio.sleep(0.005)  # praca: zadanie pozostaje „running” i blokuje wiersz
+                await asyncio.sleep(0.005)  # Praca: zadanie pozostaje „running” i blokuje wiersz.
                 await self.queue.complete(task["id"], name, task["attempts"])
             return taken
 
@@ -84,7 +84,7 @@ class TestQueueSkipLocked(unittest.IsolatedAsyncioTestCase):
             states.append(await self.queue.fail(task["id"], f"błąd {attempt}", worker_id="w", attempts=taken["attempts"]))
             if attempt < 2:
                 interval = await self.pool.fetchval("SELECT extract(epoch FROM run_at - now()) FROM jobs WHERE id = $1", task["id"])
-                self.assertAlmostEqual(interval, 30 * 2**attempt, delta=2)  # 30 s, 60 s — narastający odstęp
+                self.assertAlmostEqual(interval, 30 * 2**attempt, delta=2)  # Odstęp narasta: 30 s, 60 s.
                 self.assertIsNone(await self.queue.claim("w"))
                 await self.pool.execute("UPDATE jobs SET run_at = now() WHERE id = $1", task["id"])
         self.assertEqual(states, ["queued", "queued", "deferred"])
@@ -107,7 +107,7 @@ class TestQueueSkipLocked(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.queue.claim("zywy-worker"))["id"], task["id"])
         await self.pool.execute("UPDATE jobs SET locked_at = now() - interval '1 hour' WHERE id = $1", task["id"])
         await self.queue.reclaim_stale(timeout_s=600)
-        self.assertEqual((await self.queue.get(task["id"]))["state"], "deferred")  # druga próba też padła
+        self.assertEqual((await self.queue.get(task["id"]))["state"], "deferred")  # Druga próba też padła.
 
     async def test_late_complete_and_fail_do_not_overwrite_taken_over_task(self) -> None:
         task = await self.queue.enqueue("takeover", max_attempts=3)
@@ -116,10 +116,10 @@ class TestQueueSkipLocked(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.queue.reclaim_stale(timeout_s=600), 1)
         second = await self.queue.claim("w2")
         self.assertEqual((second["id"], second["attempts"]), (task["id"], first["attempts"] + 1))
-        # w1 kończy się z opóźnieniem: ani complete, ani fail nie ruszają zadania, które wykonuje teraz w2
+        # `w1` kończy się z opóźnieniem: ani complete, ani fail nie ruszają zadania, które wykonuje teraz w2.
         self.assertFalse(await self.queue.complete(task["id"], "w1", first["attempts"]))
         self.assertEqual(await self.queue.fail(task["id"], "spóźniony", worker_id="w1", attempts=first["attempts"]), "lost")
-        # ten sam worker, ale z numerem poprzedniej próby, też jest spóźniony
+        # Ten sam worker, ale z numerem poprzedniej próby, też jest spóźniony.
         self.assertFalse(await self.queue.complete(task["id"], "w2", first["attempts"]))
         line = await self.queue.get(task["id"])
         self.assertEqual((line["state"], line["locked_by"]), ("running", "w2"))
@@ -196,14 +196,14 @@ class TestQueueSkipLocked(unittest.IsolatedAsyncioTestCase):
     async def test_approval_and_rejection_state_machine(self) -> None:
         a = await self.queue.enqueue("to-approval", requires_approval=True, delay_s=3600, created_by="device:x")
         self.assertEqual(a["state"], "pending_approval")
-        self.assertIsNone(await self.queue.claim("w"))  # niezatwierdzone nie jest pobierane
+        self.assertIsNone(await self.queue.claim("w"))  # Niezatwierdzone nie jest pobierane.
         approved = await self.queue.approve(a["id"], "device:y")
         self.assertEqual(approved["state"], "queued")
-        self.assertIsNone(await self.queue.claim("w"))  # opóźnienie po zatwierdzeniu = okno „cofnij”
+        self.assertIsNone(await self.queue.claim("w"))  # Opóźnienie po zatwierdzeniu jest oknem „cofnij”.
         with self.assertRaises(ApiError) as context:
             await self.queue.approve(a["id"], "device:y")
         self.assertEqual(context.exception.code, "E_CONFLICT")
-        rejected = await self.queue.reject(a["id"], "device:y")  # cofnięcie w oknie opóźnienia
+        rejected = await self.queue.reject(a["id"], "device:y")  # Cofnięcie następuje w oknie opóźnienia.
         self.assertEqual((rejected["state"], rejected["decided_by"]), ("rejected", "device:y"))
         b = await self.queue.enqueue("already-works")
         await self.queue.claim("w")
@@ -246,7 +246,7 @@ class TestQueueSkipLocked(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sorted(executed), [1, 2])
         self.assertEqual(attempts["n"], 1)
         self.assertEqual((await self.queue.get(invalid["id"]))["state"], "deferred")
-        self.assertEqual((await self.queue.get(foreign_items["id"]))["state"], "queued")  # inny worker je obsłuży
+        self.assertEqual((await self.queue.get(foreign_items["id"]))["state"], "queued")  # Inny worker je obsłuży.
 
     async def test_task_insert_sends_listen_notify_notification(self) -> None:
         received = asyncio.Event()
@@ -288,7 +288,7 @@ class TestQueueApi(unittest.TestCase):
         self.assertEqual(self.u.post("/api/queue/999999/approve").status_code, 404)
         self.assertEqual(self.u.post("/api/queue/abc/reject").status_code, 404)
         delay = self.s.database.sql("SELECT extract(epoch FROM run_at - now()) AS s FROM jobs WHERE id = $1", a.json()["id"], value=True)
-        self.assertGreater(delay, 100)  # 120 s liczone od zatwierdzenia
+        self.assertGreater(delay, 100)  # Liczy się 120 s od zatwierdzenia.
         self.assertEqual(self.u.get("/api/queue?status=invalid").status_code, 400)
 
     def test_browser_approves_but_does_not_add_tasks(self) -> None:

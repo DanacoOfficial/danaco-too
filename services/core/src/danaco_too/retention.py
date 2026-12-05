@@ -6,7 +6,7 @@
 # Responsibility:   Implements retention.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Retencja danych: python -m danaco_too.retention [--dry-run]  (nazwa modułu to kontrakt jednostki danaco-too-retention).
 
@@ -60,17 +60,17 @@ def _rules(k: Config) -> list[tuple[str, str, tuple[Any, ...]]]:
         ("decisions_closed",
          "decisions WHERE state IN ('resolved', 'withdrawn') AND coalesce(resolved_at, last_seen_at) < now() - $1::interval",
          (days(k.retention_jobs_days),)),
-        # outbox: zakończone wpisy wysyłki z opóźnieniem (pending zostaje do wysłania albo wygaśnięcia)
+        # Outbox: zakończone wpisy wysyłki z opóźnieniem (pending zostaje do wysłania albo wygaśnięcia).
         ("outbox_finished",
          "outbox WHERE state IN ('sent', 'expired', 'cancelled') AND send_at < now() - interval '7 days'", ()),
-        # rozmowy bez wiadomości (pusta rozmowa po retencji wiadomości); z kosztem w model_usage zostają, bo
-        # ON DELETE CASCADE skasowałby historię kosztów
+        # Rozmowy bez wiadomości (pusta rozmowa po retencji wiadomości); z kosztem w model_usage zostają, bo
+        # ON DELETE CASCADE skasowałby historię kosztów.
         ("conversations_empty",
          ("conversations c WHERE c.updated_at < now() - $1::interval"
           " AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id)"
           " AND NOT EXISTS (SELECT 1 FROM model_usage u WHERE u.conversation_id = c.id)"),
          (days(k.retention_assistant_conversation_days),)),
-        # model_usage: bez retencji — to historia kosztów modelu (jeden wąski wiersz na turę, bez treści), potrzebna do
+        # `model_usage:` bez retencji — to historia kosztów modelu (jeden wąski wiersz na turę, bez treści), potrzebna do
         # raportów i budżetu; usuwa ją tylko kasowanie rozmowy (CASCADE), którego retencja nie wykonuje dla rozmów z kosztem.
         ("request_nonces", "request_nonces WHERE expires_at < now()", ()),
         ("pairing_codes_expired",

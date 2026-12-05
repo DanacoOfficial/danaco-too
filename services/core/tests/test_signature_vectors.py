@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_signature_vectors.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Wspólne wektory podpisów ADR-12 (contracts/fixtures/signatures.json) względem funkcji rdzenia `danaco_too.auth`.
 
@@ -22,7 +22,7 @@ try:
     from danaco_too import auth
 
     MISSING = None
-except ImportError as error:  # brak pakietu cryptography
+except ImportError as error:  # Pakiet cryptography jest niedostępny.
     MISSING = error
 
 VECTORS = json.loads((Path(__file__).resolve().parents[3] / "contracts" / "fixtures" / "signatures.json").read_text(encoding="utf-8"))

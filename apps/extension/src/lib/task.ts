@@ -6,7 +6,7 @@
 // Responsibility:   Implements task.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Zlecenie „zapytaj o tę stronę”: odczyt karty (activeTab z gestu) i przekazanie do panelu przez chrome.storage.session.
 // Do rdzenia nic nie wychodzi, dopóki użytkownik nie zgodzi się w panelu.

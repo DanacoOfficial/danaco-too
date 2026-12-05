@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_health.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Test punktu GET /api/health (klient testowy Starlette; pomijany, gdy Starlette/httpx brak)."""
 
@@ -17,7 +17,7 @@ try:
     from starlette.testclient import TestClient
 
     NO_STARLETTE = None
-except (ImportError, RuntimeError) as error:  # np. brak starlette, httpx, asyncpg albo cryptography
+except (ImportError, RuntimeError) as error:  # Na przykład brakuje starlette, httpx, asyncpg albo cryptography.
     NO_STARLETTE = error
 
 

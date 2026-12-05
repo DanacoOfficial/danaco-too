@@ -7,7 +7,7 @@
 # Responsibility:   Implements core_benchmark.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Pomiar wydajności rdzenia: prawdziwy proces uvicorn na tymczasowej bazie PostgreSQL.
 
@@ -53,11 +53,11 @@ except ImportError:  # pragma: no cover
     raise SystemExit("brak pakietu websockets (uv pip install -r tests/performance/requirements.txt)") from None
 
 
-SENDERS = 4  # procesy nadawców zdarzeń w obciążeniu
+SENDERS = 4  # To są procesy nadawców zdarzeń w obciążeniu.
 
 
 async def _sender_asynchronously(address: str, device_id: str, key_hex: str, events_s: float, time_s: float) -> dict[str, Any]:
-    """Pętla jednego procesu nadawcy: żądania POST /api/queue z równomiernym tempem, do 64 równoległych."""
+    """Pętla jednego procesu nadawcy wysyła żądania POST /api/queue z równomiernym tempem, do 64 równoległych."""
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
     key = auth.DeviceKey(Ed25519PrivateKey.from_private_bytes(bytes.fromhex(key_hex)))
@@ -97,7 +97,7 @@ async def _sender_asynchronously(address: str, device_id: str, key_hex: str, eve
                 task.add_done_callback(tasks.discard)
                 next_item += 1 / events_s
             if next_item < now - 1:
-                next_item = now  # nie nadrabiamy zaległości seriami
+                next_item = now  # Nie nadrabiamy zaległości seriami.
             await asyncio.sleep(0.001)
         await asyncio.gather(*tasks, return_exceptions=True)
     return {"sent": sent, "errors": errors, "delay_ms": delay[:: max(1, len(delay) // 2000)], "cpu_s": time.process_time()}
@@ -152,7 +152,7 @@ class WsClient:
     async def _loop(self) -> None:
         try:
             async for text in self.ws:
-                # tanie rozpoznanie najczęstszych zdarzeń (bez parsowania JSON przy tysiącach komunikatów na sekundę)
+                # To jest tanie rozpoznanie najczęstszych zdarzeń (bez parsowania JSON przy tysiącach komunikatów na sekundę).
                 if "queue.changed" in text[:200]:
                     kind = "queue.changed"
                 else:
@@ -176,7 +176,7 @@ async def ttfb_measurement(server: ProbeServer, attempts: int = 200) -> dict[str
     for _ in range(attempts):
         start = time.perf_counter()
         with client.http.stream("GET", "/api/status", headers=client.headers("GET", "/api/status", b"")) as answer:
-            times.append((time.perf_counter() - start) * 1000)  # czas do nagłówków odpowiedzi (jak %{time_starttransfer})
+            times.append((time.perf_counter() - start) * 1000)  # Mierzymy czas do nagłówków odpowiedzi (jak %{time_starttransfer}).
             assert answer.status_code == 200
             answer.read()
     return {"p50_ms": percentile(times, 50), "p95_ms": percentile(times, 95), "max_ms": max(times), "attempts": attempts}
@@ -193,7 +193,7 @@ async def ws_connection_measurement(server: ProbeServer, attempts: int = 30) -> 
 
 
 def mock_base_ms() -> float:
-    """Czas do pierwszego wiersza wyjścia samego procesu mock-model (poza rdzeniem) — odejmowany od pomiaru narzutu."""
+    """Mierzymy czas do pierwszego wiersza wyjścia samego procesu mock-model (poza rdzeniem), odejmowany od pomiaru narzutu."""
     times = []
     for _ in range(10):
         start = time.perf_counter()
@@ -222,7 +222,7 @@ async def stream_overhead_measurement(server: ProbeServer, attempts: int = 20) -
             await asyncio.sleep(0.005)
         assert ws.first_chunk_ts is not None, "nie doczekano pierwszego fragmentu"
         overheads.append((ws.first_chunk_ts - start) * 1000)
-        await asyncio.sleep(0.3)  # domknięcie tury przed następną
+        await asyncio.sleep(0.3)  # Tura jest domknięta przed następną.
         await ws.close()
     base = mock_base_ms()
     net = [max(0.0, n - base) for n in overheads]
@@ -231,7 +231,7 @@ async def stream_overhead_measurement(server: ProbeServer, attempts: int = 20) -
 
 
 async def load(server: ProbeServer, clients: int, event_target_s: int, time_s: float) -> dict[str, Any]:
-    """N klientów WS; źródło zdarzeń: POST /api/queue (każde = queue.changed rozsyłane do wszystkich klientów)."""
+    """Test uruchamia N klientów WS; źródłem zdarzeń jest POST /api/queue (każde wywołanie daje queue.changed rozsyłane do wszystkich klientów)."""
     senders = [await new_client(server, "windows", f"sender-{i}") for i in range(SENDERS)]
     receivers = []
     for i in range(clients):
@@ -241,7 +241,7 @@ async def load(server: ProbeServer, clients: int, event_target_s: int, time_s: f
         receivers.append(ws)
     rss_start = server.rss_mb()
     core_cpu_start, cpu_recipients_start = server.cpu_s(), time.process_time()
-    # nadawcy w osobnych procesach (podpis Ed25519 i HTTP w jednym procesie Pythona nasycają jeden rdzeń już przy ~700 żądań/s)
+    # Nadawcy w osobnych procesach (podpis Ed25519 i HTTP w jednym procesie Pythona nasycają jeden rdzeń już przy ~700 żądań/s).
     context = multiprocessing.get_context("spawn")
     sender_results = context.Queue()
     processes = [
@@ -296,7 +296,7 @@ export default function () {
 
 
 def k6_measurement_without_signature(server: ProbeServer) -> dict[str, Any]:
-    """k6 (jeśli dostępne): 50 użytkowników wirtualnych, 10 s — /api/health i odrzucanie żądań bez podpisu (401). Informacyjnie."""
+    """`k6` (jeśli dostępne) obciąża 50 użytkownikami wirtualnymi przez 10 s — /api/health i odrzucanie żądań bez podpisu (401). Informacyjnie."""
     import shutil
     import tempfile
 
@@ -304,7 +304,7 @@ def k6_measurement_without_signature(server: ProbeServer) -> dict[str, Any]:
         return {"skipped": "k6 niedostępne"}
     directory = Path(tempfile.mkdtemp(prefix="too-k6-"))
     (directory / "health.js").write_text(K6_SCRIPT, encoding="utf-8")
-    # nosemgrep: dangerous-subprocess-use-audit -- stała lista argumentów, bez powłoki
+    # Nosemgrep: dangerous-subprocess-use-audit -- stała lista argumentów, bez powłoki.
     result = subprocess.run(["k6", "run", "--quiet", "-e", f"ADDRESS={server.address}", "--summary-export", str(directory / "result.json"),
                             str(directory / "health.js")], capture_output=True, text=True, timeout=120, check=False)  # fmt: skip
     try:
@@ -317,14 +317,14 @@ def k6_measurement_without_signature(server: ProbeServer) -> dict[str, Any]:
 
 
 async def offline_queue(server: ProbeServer) -> dict[str, Any]:
-    """Kolejka offline (część rdzenia): 5 wiadomości z kluczami idempotencji, powtórzone po „zabiciu procesu” klienta; wynik w historii."""
+    """Kolejka offline (część rdzenia): 5 wiadomości z kluczami idempotencji jest powtórzonych po „zabiciu procesu” klienta; wynik jest w historii."""
     client = await new_client(server)
     conversation = client.post("/api/conversations", {"title": "offline"}).json()["conversationId"]
     keys = [f"offline-{i}-{uuid.uuid4().hex[:8]}" for i in range(5)]
     start = time.perf_counter()
     for i, key in enumerate(keys):
         client.post(f"/api/conversations/{conversation}/messages", {"text": f"wiadomość {i}", "clientId": key})
-    for i, key in enumerate(keys):  # klient po restarcie nie wie, co dotarło — wysyła ponownie całą kolejkę
+    for i, key in enumerate(keys):  # Klient po restarcie nie wie, co dotarło — wysyła ponownie całą kolejkę.
         repeated = client.post(f"/api/conversations/{conversation}/messages", {"text": f"wiadomość {i}", "clientId": key})
         assert repeated.json()["duplicate"] is True, repeated.text
     time_s = time.perf_counter() - start

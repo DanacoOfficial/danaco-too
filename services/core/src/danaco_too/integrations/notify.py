@@ -6,9 +6,9 @@
 # Responsibility:   Implements notify.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Powiadomienia z procesów poza API (worker) przez tabelę outbox → zdarzenie `notify.created` w rdzeniu.
+"""Powiadomienia z procesów poza API (worker) przez tabelę outbox, następnie zdarzenie `notify.created` w rdzeniu.
 
 Tytuły nie zawierają treści wiadomości osób trzecich (kontrakt `Notification`).
 """

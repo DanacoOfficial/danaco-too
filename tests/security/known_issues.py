@@ -6,7 +6,7 @@
 # Responsibility:   Implements known_issues.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Znane błędy rdzenia znalezione przez testy bezpieczeństwa: test opisuje oczekiwane, bezpieczne zachowanie i jest oznaczony
 `@znany_blad("ERROR-C6-NN")` (unittest.expectedFailure). Po poprawce kodu test zaczyna przechodzić i unittest zgłasza

@@ -6,7 +6,7 @@
 # Responsibility:   Implements ws.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Kanał zdarzeń: WebSocket /ws i zapas SSE GET /api/events (decyzje „Kanał: WebSocket + SSE/HTTP” i „Uwierzytelnienie urządzeń”).
 
@@ -66,11 +66,11 @@ def _event_data(envelope: dict[str, Any]) -> str:
     return json.dumps(envelope, ensure_ascii=False, separators=(",", ":"))
 
 
-# --- WebSocket --------------------------------------------------------------------------------------------------
+# Ta sekcja dotyczy tematu: WebSocket.
 
 
 class _Connection:
-    """Stan jednego gniazda: wspólna blokada wysyłania i bieżące wyzwanie."""
+    """Stan jednego gniazda obejmuje wspólną blokadę wysyłania i bieżące wyzwanie."""
 
     def __init__(self, socket: WebSocket, s: Services) -> None:
         self.socket = socket
@@ -117,7 +117,7 @@ class _Connection:
             raise ApiError("E_DEVICE_REVOKED")
         if not auth.verify_signature(line["public_key"], auth.challenge_text(self.pending_nonce, device_id), signature):
             raise ApiError("E_UNAUTHORIZED", "Podpis wyzwania jest nieprawidłowy.")
-        self.pending_nonce = None  # wyzwanie jest jednorazowe
+        self.pending_nonce = None  # Wyzwanie jest jednorazowe.
         return Device(
             id=str(line["id"]), type=line["type"], name=line["name"], level=line["level"],
             role=line["role"], public_key=line["public_key"], revoked_at=line["revoked_at"],
@@ -134,7 +134,7 @@ async def _receive_envelopes(socket: WebSocket, limit_s: float | None = None) ->
     except (WebSocketDisconnect, TimeoutError, RuntimeError):
         return None
     except KeyError:
-        # ramka binarna: receive_text nie znajduje pola "text" — to błędna koperta, nie rozłączenie
+        # Ramka binarna: receive_text nie znajduje pola "text" — to błędna koperta, nie rozłączenie.
         return {}
     try:
         envelope = json.loads(text)
@@ -156,7 +156,7 @@ async def ws_endpoint(socket: WebSocket) -> None:
         first = await _receive_envelopes(socket, s.config.reauth_timeout_s)
         try:
             if first == {}:
-                # ramka binarna albo payload nie będący obiektem JSON (przed uwierzytelnieniem): błąd żądania, nie traceback
+                # Ramka binarna albo payload nie będący obiektem JSON (przed uwierzytelnieniem) daje błąd żądania, nie traceback.
                 raise ApiError("E_BAD_REQUEST", "Pierwsza ramka musi być kopertą JSON (auth.response).")
             if not first or first.get("type") != "auth.response":
                 raise ApiError("E_UNAUTHORIZED", "Oczekiwano odpowiedzi na wyzwanie (auth.response).")
@@ -168,7 +168,7 @@ async def ws_endpoint(socket: WebSocket) -> None:
             await socket.close(code=CLOSE_CODE_UNAUTHENTICATED)
             return
         connection.device = device
-        subscriber = s.hub.subscribe(device.id)  # przed odtworzeniem zaległych: brak luki między ogonem a żywymi
+        subscriber = s.hub.subscribe(device.id)  # Przed odtworzeniem zaległych nie ma luki między ogonem a żywymi.
         await s.audit.record(f"device:{device.id}", "events.stream", "read", "ok", params={"transport": "ws"})
         latest = payload.get("lastEventId")
         overdue: list[dict[str, Any]] = []
@@ -201,7 +201,7 @@ async def ws_endpoint(socket: WebSocket) -> None:
         ]
         try:
             finished, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-        finally:  # także przy anulowaniu endpointu (zamknięcie serwera): żadna pętla nie zostaje osierocona
+        finally:  # Także przy anulowaniu endpointu (zamknięcie serwera): żadna pętla nie zostaje osierocona.
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
@@ -239,7 +239,7 @@ async def _write_loop(connection: _Connection, subscriber: Subscriber) -> str:
                     return "closed"
                 envelope = receipt.result()
             finally:
-                receipt.cancel()  # bez skutku dla zakończonego zadania; przy wyjściu albo anulowaniu nie zostaje queue.get()
+                receipt.cancel()  # Bez skutku dla zakończonego zadania; przy wyjściu albo anulowaniu nie zostaje queue.get().
             seq = envelope.get("seq")
             if seq is not None:
                 if seq <= connection.last_seq:
@@ -310,12 +310,12 @@ def _action_result(connection: _Connection, raw: dict[str, Any]) -> None:
     payload = raw.get("payload")
     if not isinstance(payload, dict) or not payload.get("actionId"):
         raise ApiError("E_BAD_REQUEST", "device.action.result wymaga payload z actionId.")
-    # wynik przyjmujemy tylko od urządzenia, do którego działanie wysłano (brak podrobienia cudzego actionId)
+    # Wynik przyjmujemy tylko od urządzenia, do którego działanie wysłano (brak podrobienia cudzego actionId).
     connection.s.bridge.resolve(payload, device_id=device.id)
 
 
 async def _time_loop(connection: _Connection) -> str:
-    """Heartbeat co heartbeat_s oraz ponawianie wyzwania co reauth_interval_s (brak odpowiedzi = zamknięcie)."""
+    """Heartbeat jest wysyłany co heartbeat_s, a wyzwanie ponawiane co reauth_interval_s (brak odpowiedzi oznacza zamknięcie)."""
     s = connection.s
     next_challenge = time.monotonic() + s.config.reauth_interval_s
     next_revocation_check = time.monotonic() + REVOCATION_CHECK_PERIOD_S
@@ -334,7 +334,7 @@ async def _time_loop(connection: _Connection) -> str:
         await connection.send(s.hub.private_envelope("system.heartbeat", "system", {"time": timestamp()}))
 
 
-# --- SSE --------------------------------------------------------------------------------------------------------
+# Ta sekcja dotyczy tematu: SSE.
 
 
 def _sse_frame(envelope: dict[str, Any]) -> bytes:
@@ -364,7 +364,7 @@ async def sse_events(request: Request) -> Response:
     only_overdue = request.query_params.get("mode") == "readout"
     await s.audit.record(f"device:{device.id}", "events.stream", "read", "ok",
                          params={"transport": "sse", "resume": latest is not None})  # fmt: skip
-    # tryb odczytu kończy się po zaległych zdarzeniach, więc nie potrzebuje subskrypcji
+    # Tryb odczytu kończy się po zaległych zdarzeniach, więc nie potrzebuje subskrypcji.
     subscriber = None if only_overdue else s.hub.subscribe(device.id)
     try:
         overdue: list[dict[str, Any]] = []
@@ -375,7 +375,7 @@ async def sse_events(request: Request) -> Response:
             except ResumeGap:
                 gap = True
         initial_snapshot = await snapshot(s) if gap else None
-    except BaseException:  # błąd (albo anulowanie) przed startem generatora nie może zostawić subskrybenta w centrum zdarzeń
+    except BaseException:  # Błąd (albo anulowanie) przed startem generatora nie może zostawić subskrybenta w centrum zdarzeń.
         if subscriber is not None:
             s.hub.unsubscribe(subscriber)
         raise
@@ -411,7 +411,7 @@ async def sse_events(request: Request) -> Response:
                         no_event = receipt not in ready_tasks
                         envelope = None if no_event else receipt.result()
                     finally:
-                        receipt.cancel()  # w tym także przy zamknięciu klienta (GeneratorExit/anulowanie)
+                        receipt.cancel()  # Dotyczy to także zamknięcia klienta (GeneratorExit/anulowanie).
                     # Sprawdzenie odwołania niezależnie od bezczynności: przy ciągłym strumieniu zdarzeń gałąź
                     # heartbeat nigdy by się nie wykonała, a odwołane urządzenie dostawałoby dane dalej.
                     if time.monotonic() >= next_revocation_check:
@@ -438,7 +438,7 @@ async def sse_events(request: Request) -> Response:
     return StreamingResponse(
         generator(), media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-        # zapas na generator, który nigdy się nie rozpoczął (klient rozłączony przed pierwszym kawałkiem); unsubscribe jest idempotentne
+        # Zapas na generator, który nigdy się nie rozpoczął (klient rozłączony przed pierwszym kawałkiem); unsubscribe jest idempotentne.
         background=BackgroundTask(s.hub.unsubscribe, subscriber) if subscriber is not None else None,
     )  # fmt: skip
 

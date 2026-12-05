@@ -6,9 +6,9 @@
 // Responsibility:   Implements app.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
-// Powłoka aplikacji: stan, kanał zdarzeń (WebSocket główny, SSE zapas), nawigacja i układ okna (wg makiet too-02, too-05, too-07).
+// Powłoka aplikacji: stan, kanał zdarzeń (WebSocket główny, SSE zapas), nawigacja i układ okna (według makiet too-02, too-05, too-07).
 import type { ChatChunk, ChatEnd, ConversationInfo, Envelope, SystemSnapshot } from '@danaco-too/contract';
 import { CoreError, CoreClient, SignatureRefusalCounter, channelAuthorizationError, errorReaction } from '../core/client.ts';
 import { clockOffset } from '../core/time.ts';
@@ -46,7 +46,7 @@ interface NavigationItem {
   panel?: boolean;
 }
 
-/** Moduły w pasku bocznym (kolejność wg makiety too-02). */
+/** Tablica zawiera moduły w pasku bocznym (kolejność według makiety too-02). */
 const MODULES: NavigationItem[] = [
   { appScreen: 'conversation', name: TEXT.navigation.conversation, icon: 'conversation', mount: mountConversation, panel: true },
   { appScreen: 'context', name: TEXT.navigation.context, icon: 'context', mount: mountContext },
@@ -125,7 +125,7 @@ export class TooApp implements App {
     this.wsFactory = wsFactory;
   }
 
-  // --- uruchomienie ---
+  // Ta sekcja dotyczy tematu: uruchomienie.
   async start(root: HTMLElement): Promise<void> {
     this.root = root;
     window.addEventListener('hashchange', () => this.showScreen());
@@ -160,7 +160,7 @@ export class TooApp implements App {
     void this.client.health().then((z) => { this.coreVersion = z.version; this.notifyChange(); }).catch(() => undefined);
   }
 
-  // --- parowanie ---
+  // Ta sekcja dotyczy tematu: parowanie.
   private showPairing(message?: string): void {
     this.stopConnection();
     this.unmountCurrent();
@@ -195,7 +195,7 @@ export class TooApp implements App {
   }
 
   /**
-   * Odłącza urządzenie (Ustawienia). Błąd usunięcia tożsamości — np. odmowa Windows Hello — nie jest połykany: urządzenie
+   * Odłącza urządzenie (Ustawienia). Błąd usunięcia tożsamości — na przykład odmowa Windows Hello — nie jest połykany: urządzenie
    * zostaje sparowane, a użytkownik widzi komunikat i zostaje w Ustawieniach.
    */
   async forgetDevice(): Promise<void> {
@@ -216,7 +216,7 @@ export class TooApp implements App {
     this.conversation = emptyConversation;
     this.outbox = [];
     this.recentConversations = [];
-    try { localStorage.removeItem(CONVERSATION_KEY); } catch { /* brak magazynu */ }
+    try { localStorage.removeItem(CONVERSATION_KEY); } catch { /* Magazyn jest niedostępny. */ }
   }
 
   /**
@@ -229,12 +229,12 @@ export class TooApp implements App {
     const store = this.store as Store & { invalidate?: () => Promise<void> };
     try {
       await (store.invalidate ? store.invalidate() : store.remove());
-    } catch { /* nie udało się usunąć — użytkownik odłączy urządzenie ręcznie */ }
+    } catch { /* Usunięcie nie powiodło się, więc użytkownik odłączy urządzenie ręcznie. */ }
     this.clearLocalState();
     this.showPairing(TEXT.pairing.revoked);
   }
 
-  // --- powłoka ---
+  // Ta sekcja dotyczy tematu: powłoka.
   private buildShell(): void {
     this.root.innerHTML = '';
     const appWindow = document.createElement('div');
@@ -359,7 +359,7 @@ export class TooApp implements App {
     setTimeout(() => notificationExit(el, () => el.remove()), 6000);
   }
 
-  // --- zdarzenia ---
+  // Ta sekcja dotyczy tematu: zdarzenia.
   listen(fn: (envelope: Envelope) => void): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
@@ -414,9 +414,9 @@ export class TooApp implements App {
       } catch (error) {
         if (!(error instanceof WsChannelError)) return;
         const authorization = channelAuthorizationError(error);
-        if (authorization) throw authorization; // 4403 → odwołane; 4401 przed gotowością → odmowa podpisu (po gotowości: zwykłe rozłączenie)
+        if (authorization) throw authorization; // Kod 4403 oznacza odwołanie, a kod 4401 przed gotowością oznacza odmowę podpisu (po gotowości jest to zwykłe rozłączenie).
         if (!error.beforeReady) return;
-        this.wsSince = Date.now() + WS_PAUSE_MS; // WebSocket niedostępny (np. proxy bez /ws) — zapas SSE
+        this.wsSince = Date.now() + WS_PAUSE_MS; // WebSocket jest niedostępny (na przykład proxy bez /ws), więc klient używa zapasowego SSE.
       }
     }
     if (control.signal.aborted) return;
@@ -530,20 +530,20 @@ export class TooApp implements App {
     try {
       this.recentConversations = (await this.client.conversations(6)).items;
       this.renderCountersAndConversations();
-    } catch { /* lista pomocnicza — błąd nie przeszkadza */ }
+    } catch { /* Lista jest pomocnicza, więc błąd nie przeszkadza. */ }
   }
 
-  // --- rozmowa ---
+  // Ta sekcja dotyczy tematu: rozmowa.
   private rememberConversation(id: string | null): void {
     try {
       if (id) localStorage.setItem(CONVERSATION_KEY, id);
       else localStorage.removeItem(CONVERSATION_KEY);
-    } catch { /* brak magazynu */ }
+    } catch { /* Magazyn jest niedostępny. */ }
   }
 
   private async loadLastConversation(): Promise<void> {
     let id: string | null = null;
-    try { id = localStorage.getItem(CONVERSATION_KEY); } catch { /* brak magazynu */ }
+    try { id = localStorage.getItem(CONVERSATION_KEY); } catch { /* Magazyn jest niedostępny. */ }
     if (!id) return;
     await this.openConversation(id).catch(() => undefined);
   }
@@ -633,7 +633,7 @@ export class TooApp implements App {
   }
 
   private async sendOne(id: string, text: string, conversationId: string): Promise<boolean> {
-    if (!conversationId) return false; // nigdy nie wołamy API z pustym identyfikatorem rozmowy
+    if (!conversationId) return false; // Nigdy nie wołamy API z pustym identyfikatorem rozmowy.
     try {
       await this.client.send(conversationId, text, id);
       this.conversation = markSent(this.conversation, id, true);
@@ -696,12 +696,12 @@ export class TooApp implements App {
     this.outboxSend = true;
     try {
       for (const w of [...this.outbox]) {
-        if (!this.outbox.includes(w)) continue; // porzucony w trakcie wysyłki
+        if (!this.outbox.includes(w)) continue; // Wiadomość została porzucona w trakcie wysyłki, więc pętla ją pomija.
         let conversationId = w.conversationId;
         if (!conversationId) {
           try { conversationId = await this.bindToConversation(w); } catch (error) { this.reportError(error); continue; }
         }
-        await this.sendOne(w.id, w.text, conversationId); // błąd jednej pozycji nie wstrzymuje kolejnych
+        await this.sendOne(w.id, w.text, conversationId); // Błąd jednej pozycji nie wstrzymuje kolejnych.
       }
     } finally {
       this.outboxSend = false;

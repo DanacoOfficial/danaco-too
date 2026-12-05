@@ -6,7 +6,7 @@
 // Responsibility:   Implements autostart.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 //! Autostart po zalogowaniu: wartość „Danaco Too” w `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` z poleceniem
 //! `"<ścieżka exe>" --hidden` (start w zasobniku). Tylko bieżący użytkownik — jak instalator NSIS (`currentUser`);

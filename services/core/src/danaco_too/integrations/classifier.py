@@ -6,7 +6,7 @@
 # Responsibility:   Implements classifier.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Klasyfikator wiadomości i powiadomień: pilne / ważne / informacyjne / szum + kategoria autonomii.
 
@@ -56,9 +56,9 @@ _WORK = re.compile(r"(danaco|projekt|wdrożeni|wdrozeni|serwer|repozytori|releas
 
 @dataclass
 class Incoming:
-    """Zdarzenie do oceny: wiadomość pocztowa, SMS albo nieodebrane połączenie."""
+    """To jest zdarzenie do oceny: wiadomość pocztowa, SMS albo nieodebrane połączenie."""
 
-    channel: str  # mail | sms | missed_call
+    channel: str  # Mail | sms | missed_call.
     sender: str
     text: str = ""
     subject: str = ""
@@ -160,7 +160,7 @@ async def classify(item: Incoming, settings: IntegrationsConfig, model: ContentM
         try:
             raw = await model.classify(item)
         except ModelPolicyError:
-            # sesja modelu naruszyła zasady (np. dostępne narzędzia): wynik z reguł, bez treści w dzienniku
+            # Sesja modelu naruszyła zasady (na przykład dostępne narzędzia): wynik z reguł, bez treści w dzienniku.
             raw = None
             result.reasons.append("model: naruszenie zasad")
             log.warning("model naruszył zasady przy klasyfikacji — wynik z reguł", extra={"channel": item.channel})
@@ -175,7 +175,7 @@ async def classify(item: Incoming, settings: IntegrationsConfig, model: ContentM
             if not strict_rule and verdict.confidence >= result.confidence:
                 result = Classification(verdict.label, verdict.category, verdict.confidence, [*result.reasons, "model"], by="model")
             elif strict_rule and verdict.label == "urgent":
-                result.label = "urgent"  # model może podnieść pilność, nie zluzować kategorii
+                result.label = "urgent"  # Model może podnieść pilność, nie zluzować kategorii.
                 result.reasons.append("model: pilność")
     if result.confidence < settings.min_confidence and result.category not in STRICT_CATEGORIES:
         result.reasons.append(f"pewność {result.confidence:.2f} poniżej progu")
@@ -204,7 +204,7 @@ class GateContentModel:
         result = ""
         async for event in self.gate.run(conversation_id="classifier", prompt=prompt, resume_session=None):
             if event.kind == "rejected":
-                return {"tool": "rejected"}  # próba użycia narzędzia = podejrzenie wstrzyknięcia
+                return {"tool": "rejected"}  # Próba użycia narzędzia oznacza podejrzenie wstrzyknięcia.
             if event.kind == "result":
                 result = event.text
         start, end = result.find("{"), result.rfind("}")

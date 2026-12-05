@@ -6,7 +6,7 @@
 # Responsibility:   Implements caldav.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Kalendarz CalDAV (Stalwart): odczyt wydarzeń w oknie czasu i propozycja wolnych terminów. Bez zapisu do kalendarza."""
 
@@ -24,7 +24,7 @@ NS = {"d": "DAV:", "c": "urn:ietf:params:xml:ns:caldav"}
 
 
 class CalDavError(Exception):
-    """Błąd transportu albo odpowiedzi CalDAV (bez poświadczeń)."""
+    """Klasa opisuje błąd transportu albo odpowiedzi CalDAV (bez poświadczeń)."""
 
 
 @dataclass(frozen=True)
@@ -73,7 +73,7 @@ def _duration(value: str) -> timedelta:
 
 
 def _decode_text(value: str) -> str:
-    """Odkodowanie TEXT iCalendar (RFC 5545 §3.3.11): \\\\ → \\, \\; → ;, \\, → , , \\n/\\N → nowy wiersz."""
+    """Funkcja odkodowuje TEXT iCalendar (RFC 5545 §3.3.11): sekwencje z ukośnikiem wstecznym zamieniają się na znak dosłowny, a sekwencje n i N na nowy wiersz."""
     result: list[str] = []
     i = 0
     while i < len(value):
@@ -91,13 +91,13 @@ def _decode_text(value: str) -> str:
 def parse_ical(text: str, zone: str = "Europe/Warsaw") -> list[CalendarEvent]:
     """Wydarzenia VEVENT z treści iCalendar (powtarzanie rozwija serwer przez `expand`).
 
-    Właściwości zbierane są wyłącznie z samego VEVENT — zagnieżdżone komponenty (np. VALARM) są pomijane
+    Właściwości zbierane są wyłącznie z samego VEVENT — zagnieżdżone komponenty (na przykład VALARM) są pomijane
     (śledzenie BEGIN/END). Wydarzenia STATUS:CANCELLED oraz TRANSP:TRANSPARENT (nie zajmują czasu) są odrzucane.
     """
     default = ZoneInfo(zone)
     events: list[CalendarEvent] = []
     current: dict[str, tuple[str, str]] | None = None
-    nesting = 0  # komponenty zagnieżdżone w VEVENT (VALARM itp.): ich właściwości nie należą do wydarzenia
+    nesting = 0  # Komponenty zagnieżdżone w VEVENT (VALARM i tym podobne): ich właściwości nie należą do wydarzenia.
     for line in _unfold_lines(text):
         if line == "BEGIN:VEVENT" and current is None:
             current, nesting = {}, 0
@@ -110,7 +110,7 @@ def parse_ical(text: str, zone: str = "Europe/Warsaw") -> list[CalendarEvent]:
                 status = current.get("STATUS", ("", ""))[1].strip().upper()
                 transp = current.get("TRANSP", ("", ""))[1].strip().upper()
                 if status == "CANCELLED" or transp == "TRANSPARENT":
-                    continue  # odwołane albo nie zajmujące czasu: pomijamy
+                    continue  # Odwołane albo nie zajmujące czasu: pomijamy.
                 start, whole_day = _time(current["DTSTART"][1], current["DTSTART"][0], default)
                 if "DTEND" in current:
                     end, _ = _time(current["DTEND"][1], current["DTEND"][0], default)
@@ -121,7 +121,7 @@ def parse_ical(text: str, zone: str = "Europe/Warsaw") -> list[CalendarEvent]:
                 summary = _decode_text(current.get("SUMMARY", ("", ""))[1])
                 events.append(CalendarEvent(current.get("UID", ("", ""))[1], start, end, summary, whole_day))
             except (KeyError, ValueError):
-                pass  # uszkodzone wydarzenie nie psuje reszty kalendarza
+                pass  # Uszkodzone wydarzenie nie psuje reszty kalendarza.
             finally:
                 current = None
         elif line.startswith("END:"):
@@ -172,7 +172,7 @@ def free_slots(
     busy: list[CalendarEvent], od: datetime, do: datetime, duration: timedelta, *, hours: tuple[int, int] = (9, 17),
     zone: str = "Europe/Warsaw", count: int = 3, step: timedelta = timedelta(minutes=30),
 ) -> list[tuple[datetime, datetime]]:  # fmt: skip
-    """Pierwsze `ile` wolnych okien w godzinach pracy (dni robocze) między `od` a `do`; krok siatki 30 minut."""
+    """Funkcja zwraca pierwsze `ile` wolnych okien w godzinach pracy (dni robocze) między `od` a `do`; krok siatki wynosi 30 minut."""
     tz = ZoneInfo(zone)
     step_minutes = step.seconds // 60
 

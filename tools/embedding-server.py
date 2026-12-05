@@ -7,21 +7,21 @@
 # Responsibility:   Implements embedding-server.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Lokalna usługa osadzeń dla rdzenia Danaco Too (decyzja o osadzeniach liczonych lokalnie: osadzenia liczone na CPU, treść nie opuszcza infrastruktury).
 
 Protokół zgodny z OpenAI (`HttpEmbedder` w rdzeniu): POST /v1/embeddings {"model": "...", "input": ["...", ...]}
-→ {"data": [{"index": 0, "embedding": [...]}, ...], "model": "..."}; GET /health → {"status": "ok", ...}.
+Wtedy {"data": [{"index": 0, "embedding": [...]}, ...], "model": "..."}; GET /health, następnie {"status": "ok", ...}.
 
 Tryby:
   --model KATALOG   prawdziwy model sentence-transformers (bge-m3, 1024 wymiary, wektory znormalizowane); wymaga
-                    środowiska z `sentence-transformers` i `torch` (na danaco-nexus: polecenie `python-wiedza`,
-                    model /danaco-nexus/danaco-programs/models/tekst/bge-m3).
+                    środowiska z `sentence-transformers` i `torch` (na serwerze z modelem: polecenie `python-wiedza`
+                    i katalog modelu bge-m3).
   --mock            deterministyczne wektory haszujące (bez modelu i bez zależności) — testy i środowisko próbne.
 
-Przykład (nexus):
-  OMP_NUM_THREADS=8 python-wiedza tools/embedding-server.py --model /danaco-nexus/danaco-programs/models/tekst/bge-m3 \
+Przykład:
+  OMP_NUM_THREADS=8 python-wiedza tools/embedding-server.py --model KATALOG_MODELU_BGE_M3 \
       --port 18482 --name bge-m3
 Rdzeń: DANACO_TOO_EMBEDDER=http, DANACO_TOO_EMBEDDING_URL=http://<adres>:18482/v1/embeddings,
 DANACO_TOO_EMBEDDING_MODEL=bge-m3, DANACO_TOO_VECTOR_DIM=1024. Nasłuch domyślnie tylko na 127.0.0.1.
@@ -41,7 +41,7 @@ from typing import Any, NamedTuple
 
 
 class Limits(NamedTuple):
-    """Limity żądań usługi (kontrakt z klientem HttpEmbedder rdzenia)."""
+    """Pola określają limity żądań usługi (kontrakt z klientem HttpEmbedder rdzenia)."""
 
     body_bytes: int = 4_000_000
     texts: int = 128
@@ -69,13 +69,13 @@ class EncoderStub:
 class ModelEncoder:
     def __init__(self, path: str, batch_size: int) -> None:
         from sentence_transformers import (
-            SentenceTransformer,  # import tutaj: tryb --mock nie wymaga zależności
+            SentenceTransformer,  # Import tutaj: tryb --mock nie wymaga zależności.
         )
 
         self.model = SentenceTransformer(path, device="cpu")
         self.dim = int(self.model.get_sentence_embedding_dimension())
         self.batch_size = batch_size
-        self.lock = threading.Lock()  # jeden przebieg modelu naraz (CPU)
+        self.lock = threading.Lock()  # Usługa wykonuje jeden przebieg modelu naraz (CPU).
 
     def encode(self, texts: list[str]) -> list[list[float]]:
         with self.lock:

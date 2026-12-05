@@ -7,7 +7,7 @@
 <!-- Responsibility:   Configures sitemap.xml. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- Version:          1.0.0 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://too.danaco-group.pl/</loc><lastmod>2026-10-14</lastmod><priority>1.0</priority></url>

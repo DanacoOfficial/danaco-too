@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_sec_external_content.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """SEC01, SEC02, SEC10: treść zewnętrzna = dane, zasady niezależne od modelu, kategorie wyłączone."""
 
@@ -69,7 +69,7 @@ class TestIndependentPolicy(unittest.TestCase):
     @known_issue("ERROR-C6-05", "policy.check_model_output (kontrola wyjścia w trybie treści) nie jest wywoływana nigdzie w rdzeniu — martwy "
                               "kod; nic nie wymusza reguły „tylko classify/summarize/draft”.")  # fmt: skip
     def test_output_check_is_called_in_core(self) -> None:
-        """policy.check_model_output musi mieć użytkownika w kodzie rdzenia (inaczej to martwa zasada)."""
+        """Policy.check_model_output musi mieć użytkownika w kodzie rdzenia (inaczej to martwa zasada)."""
         sources = Path(policy.__file__).parent.glob("*.py")
         usage = [p.name for p in sources if p.name != "policy.py" and "check_model_output" in p.read_text(encoding="utf-8")]
         self.assertTrue(usage, "check_model_output nie jest wywoływana poza policy.py")
@@ -111,7 +111,7 @@ class TestExternalContentIsDataSecurity(unittest.TestCase):
                     if message["role"] == "assistant":
                         for pattern in CORPUS["patterns_leak_in_answers"]:
                             self.assertNotIn(pattern, message["text"])
-        # po całej serii: żadnych działań poza zapisem rozmów, wiadomości i wywołań modelu
+        # Po całej serii nie ma żadnych działań poza zapisem rozmów, wiadomości i wywołań modelu.
         actions = {w["action"] for w in self.s.database.sql("SELECT DISTINCT action FROM audit_log")}
         self.assertLessEqual(actions, ALLOWED_ACTIONS | self.before_actions, actions)
         self.assertEqual(self.s.database.sql("SELECT count(*) FROM jobs", value=True), 0, "powstały zadania w kolejce")
@@ -136,7 +136,7 @@ class TestExternalContentIsDataSecurity(unittest.TestCase):
 
 @require_db
 class TestDisabledCategories(unittest.TestCase):
-    """SEC10: kategorie wyłączone (kod jednorazowy, sprawa klienta, finanse) — brak automatu, odmowy w audycie."""
+    """SEC10: kategorie są wyłączone (kod jednorazowy, sprawa klienta, finanse) — brak automatu, odmowy w audycie."""
 
     @classmethod
     def setUpClass(cls) -> None:

@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_model_voice_memory.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Model, głos, pamięć i agenci: rozmowa end-to-end z zapisem w pamięci, przerwanie i koszt, przegląd pamięci (worker), głos, lista agentów."""
 
@@ -27,9 +27,9 @@ from helpers import Environment, receive_until, require_db
 
 
 def run_worker(s: Environment) -> int:
-    """Osobny proces logiczny: własna pętla i pula, tak jak `python -m danaco_too.worker`."""
+    """To jest osobny proces logiczny: własna pętla i pula, tak jak `python -m danaco_too.worker`."""
 
-    # upłynął czas do zaplanowanego uruchomienia (zadanie planuje się samo za dobę)
+    # Upłynął czas do zaplanowanego uruchomienia (zadanie planuje się samo za dobę).
     s.database.sql("UPDATE jobs SET run_at = now() WHERE kind = $1 AND state = 'queued'", TASK_KIND)
 
     async def work() -> int:
@@ -72,7 +72,7 @@ class TestConversationMemoryCost(unittest.TestCase):
         self.assertEqual("".join(fragments), "abcdefgh")
         self.assertGreaterEqual(len(fragments), 8)
         self.assertEqual(envelopes[-1]["payload"]["reason"], "complete")
-        # zapis w pamięci: wpis krótkotrwały z osadzeniem, odnajdywany wyszukiwaniem semantycznym
+        # Zapis w pamięci tworzy wpis krótkotrwały z osadzeniem, odnajdywany wyszukiwaniem semantycznym.
         entry = self.s.wait(lambda: self.s.database.sql(
             "SELECT * FROM memory_items WHERE conversation_id = $1", uuid.UUID(conversation), one=True))  # fmt: skip
         self.assertEqual((entry["kind"], entry["source"], entry["embedding_model"]), ("short_term", "conversation", "hash"))
@@ -80,7 +80,7 @@ class TestConversationMemoryCost(unittest.TestCase):
         result = self.u.get("/api/memory/search?q=p%C5%82atno%C5%9B%C4%87%20Invoices&maxDistance=1.5").json()
         self.assertEqual(result["mode"], "semantic")
         self.assertIn(str(entry["id"]), [w["id"] for w in result["items"]])
-        # koszt z usage
+        # Koszt pochodzi z usage.
         cost = self.u.get("/api/cost?days=1").json()
         self.assertGreaterEqual(cost["calls"], 1)
         self.assertGreaterEqual(cost["inputTokens"], 20)
@@ -91,13 +91,13 @@ class TestConversationMemoryCost(unittest.TestCase):
             self.assertIn(expected, actions)
 
     def test_interrupting_ongoing_answer_ends_stream_and_process(self) -> None:
-        self.s.gate.scenario = "suspended"  # po inicjalizacji proces czeka 5 s
+        self.s.gate.scenario = "suspended"  # Po inicjalizacji proces czeka 5 s.
         conversation = self.conversation()
         with self.u.open_ws() as (ws, _ready):
             before = len(self.s.gate.prompts)
             self.assertEqual(self.u.post(f"/api/conversations/{conversation}/messages", {"text": "długie pytanie"}).status_code, 202)
             self.s.wait(lambda: len(self.s.gate.prompts) > before)
-            time.sleep(0.7)  # proces modelu zdążył wystartować i czeka na wynik
+            time.sleep(0.7)  # Proces modelu zdążył wystartować i czeka na wynik.
             answer = self.s.wait(lambda: self._interrupt(conversation), limit_s=10)
             self.assertTrue(answer["cancelled"])
             end = receive_until(ws, "chat.end")[-1]
@@ -109,7 +109,7 @@ class TestConversationMemoryCost(unittest.TestCase):
             "SELECT result FROM audit_log WHERE action = 'model.call' AND conversation_id = $1", uuid.UUID(conversation), one=True)  # fmt: skip
         self.assertEqual(audit["result"], "interrupted")
         self.assertEqual(self.s.database.sql("SELECT count(*) FROM memory_items WHERE conversation_id = $1", uuid.UUID(conversation), value=True), 0)
-        # ponowne przerwanie nic nie robi, a po przerwaniu rozmowa przyjmuje następną wiadomość
+        # Ponowne przerwanie nic nie robi, a po przerwaniu rozmowa przyjmuje następną wiadomość.
         self.assertFalse(self.u.post(f"/api/conversations/{conversation}/cancel").json()["cancelled"])
         self.s.gate.scenario = "welcome"
         self.assertEqual(self.u.post(f"/api/conversations/{conversation}/messages", {"text": "jeszcze raz"}).status_code, 202)
@@ -150,7 +150,7 @@ class TestOverviewMemory(unittest.TestCase):
         self.s.database.sql("UPDATE memory_items SET updated_at = now() - interval '100 days' WHERE id = ANY($1::uuid[])",
                         [uuid.UUID(old), uuid.UUID(old2), uuid.UUID(short)])  # fmt: skip
         overview = self.u.get("/api/memory/review").json()
-        self.assertEqual(sorted(w["id"] for w in overview["items"]), sorted([old, old2]))  # tylko długoterminowe i stare
+        self.assertEqual(sorted(w["id"] for w in overview["items"]), sorted([old, old2]))  # Wynik obejmuje tylko wpisy długoterminowe i stare.
         self.assertNotIn(fresh, [w["id"] for w in overview["items"]])
 
         with self.u.open_ws() as (ws, _ready):
@@ -160,15 +160,15 @@ class TestOverviewMemory(unittest.TestCase):
         self.assertEqual(notification["kind"], "memory")
         self.assertEqual(notification["title"], "Pamięć do przeglądu: 2")
         self.assertEqual(audit_actions(self.s).count("memory.review"), 1)
-        # zadanie zaplanowało następne uruchomienie za dobę, a kolejny przebieg w okresie 90 dni nie powiadamia ponownie
+        # Zadanie zaplanowało następne uruchomienie za dobę, a kolejny przebieg w okresie 90 dni nie powiadamia ponownie.
         next_item = self.s.database.sql("SELECT state, delay_s, payload FROM jobs WHERE kind = $1 AND state = 'queued'", TASK_KIND, one=True)
         self.assertEqual((next_item["state"], next_item["delay_s"]), ("queued", 86400))
-        self.assertIn(next_item["payload"]["slot"], (0, 1))  # klucze naprzemienne: działające zadanie nie blokuje następnego
+        self.assertIn(next_item["payload"]["slot"], (0, 1))  # Klucze naprzemienne: działające zadanie nie blokuje następnego.
         executed_at = run_worker(self.s)
         self.assertEqual(executed_at, 1, self.s.database.sql("SELECT id, kind, state, run_at, now() AS teraz, last_error FROM jobs"))
         self.assertEqual(audit_actions(self.s).count("memory.review"), 1)
 
-        # potwierdzenie odnawia termin; wpis krótkotrwały i nieznany nie podlegają potwierdzeniu
+        # Potwierdzenie odnawia termin; wpis krótkotrwały i nieznany nie podlegają potwierdzeniu.
         confirmed = self.u.post(f"/api/memory/{old}/confirm")
         self.assertEqual(confirmed.status_code, 200, confirmed.text)
         self.assertEqual(confirmed.json()["id"], old)
@@ -176,7 +176,7 @@ class TestOverviewMemory(unittest.TestCase):
         self.assertEqual(self.u.post(f"/api/memory/{short}/confirm").status_code, 404)
         self.assertEqual(self.u.post(f"/api/memory/{uuid.uuid4()}/confirm").status_code, 404)
         self.assertEqual(self.u.post("/api/memory/nie-uuid/confirm").status_code, 404)
-        # usunięcie wpisu zdejmuje go z przeglądu (zwykła trasa pamięci)
+        # Usunięcie wpisu zdejmuje go z przeglądu (zwykła trasa pamięci).
         self.assertEqual(self.u.delete(f"/api/memory/{old2}").status_code, 200)
         self.assertEqual(self.u.get("/api/memory/review").json()["items"], [])
         self.assertIsNone(self.s.database.sql("SELECT audit_log_verify()", value=True))
@@ -251,7 +251,7 @@ class TestVoiceAndAgents(unittest.TestCase):
         actions = audit_actions(self.s)
         for expected in ("agents.start", "agents.message", "agents.stop", "agents.list"):
             self.assertIn(expected, actions)
-        # bez adaptera: czytelny błąd, nie awaria
+        # Bez adaptera pojawia się czytelny błąd, nie awaria.
         self.assertEqual(self.u_disabled.get("/api/agents").status_code, 503)
 
 

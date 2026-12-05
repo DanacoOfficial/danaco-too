@@ -6,7 +6,7 @@
 // Responsibility:   Implements toolbox.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Przybornik krawędzi — typy stanu z Rust (polecenie `get_toolbox_state`, zdarzenie `toolbox:mode`) i czyste funkcje.
 import { TEXT } from '../../../web/src/text/pl.ts';

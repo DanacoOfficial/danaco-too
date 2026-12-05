@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_redact.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy redakcji parametrów audytu: żadnej treści wiadomości i żadnych sekretów w dzienniku."""
 
@@ -15,7 +15,7 @@ import unittest
 
 from danaco_too import redact
 
-TEST_KEY = "sk" + "-ant-abcdefghijklmnop"  # sztuczna wartość o kształcie klucza (zapis rozbity, by nie wyzwalać kontroli sekretów)
+TEST_KEY = "sk" + "-ant-abcdefghijklmnop"  # To jest sztuczna wartość o kształcie klucza (zapis jest rozbity, by nie wyzwalać kontroli sekretów).
 
 
 class TestRedaction(unittest.TestCase):
@@ -40,7 +40,7 @@ class TestRedaction(unittest.TestCase):
         self.assertIn(redact.MASK, serialization)
 
     def test_secrets_by_key_name_fragment(self) -> None:
-        # nazwa klucza niosąca fragment (token/secret/key/pass/auth) maskuje wartość, nawet gdy to nie dokładna nazwa
+        # Nazwa klucza niosąca fragment (token/secret/key/pass/auth) maskuje wartość, nawet gdy to nie dokładna nazwa.
         result = redact.redact({
             "api_token": "public", "access_token": "public", "aws_secret_key": "public", "db_password": "public",
             "x_auth_token": "public", "oauthKey": "public", "signature_tasks": "public",
@@ -48,7 +48,7 @@ class TestRedaction(unittest.TestCase):
         })  # fmt: skip
         for key in ("api_token", "access_token", "aws_secret_key", "db_password", "x_auth_token", "oauthKey", "signature_tasks"):
             self.assertEqual(result[key], redact.MASK, key)
-        self.assertEqual((result["conversationId"], result["accountId"]), ("c1", "a1"))  # zwykłe pola bez fragmentu zostają
+        self.assertEqual((result["conversationId"], result["accountId"]), ("c1", "a1"))  # Zwykłe pola bez fragmentu zostają.
 
     def test_private_key_and_bearer_are_masked(self) -> None:
         self.assertEqual(redact.mask_secrets("-----BEGIN OPENSSH" + " PRIVATE KEY-----"), redact.MASK)

@@ -6,7 +6,7 @@
 # Responsibility:   Implements audit.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Dziennik audytowy: kto, co, kiedy, skutek — bez treści wiadomości.
 
@@ -97,7 +97,7 @@ class AuditLog:
         ]  # fmt: skip
 
     async def verify(self) -> int | None:
-        """Pierwszy wpis o błędnym skrócie albo łączu (None = łańcuch poprawny)."""
+        """Funkcja zwraca pierwszy wpis o błędnym skrócie albo łączu (None oznacza, że łańcuch jest poprawny)."""
         return await self.pool.fetchval("SELECT audit_log_verify()")
 
     async def write_daily_digest(self, directory: str | Path, day: date | None = None) -> Path | None:

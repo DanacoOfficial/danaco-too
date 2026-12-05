@@ -6,7 +6,7 @@
 # Responsibility:   Implements errors.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Błędy API zgodne z kodami z contracts/schemas/contract.json (typ pakietu danaco_too_contract.ERRORS)."""
 
@@ -18,7 +18,7 @@ from danaco_too_contract import ERRORS
 
 
 class ApiError(Exception):
-    """Błąd zwracany klientowi: kod z kontraktu + opcjonalny opis (bez danych treści wiadomości)."""
+    """Klasa opisuje błąd zwracany klientowi: kod z kontraktu plus opcjonalny opis (bez danych treści wiadomości)."""
 
     def __init__(self, code: str, message: str | None = None, *, details: dict[str, Any] | None = None):
         if code not in ERRORS:

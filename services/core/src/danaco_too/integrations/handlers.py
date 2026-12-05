@@ -6,7 +6,7 @@
 # Responsibility:   Implements handlers.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Zadania kolejki integracji (worker): mail.sync, mail.send, calendar.sync, integrations.cleanup."""
 
@@ -48,9 +48,9 @@ def integration_handlers(integrations: Integrations, pool: asyncpg.Pool, configu
         await integrations.calendar.sync()
 
     async def cleanup(task: asyncpg.Record) -> None:
-        """Retencja treści osób trzecich: wiadomości i zdarzenia telefonu starsze niż okres z konfiguracji."""
+        """Retencja treści osób trzecich obejmuje wiadomości i zdarzenia telefonu starsze niż okres z konfiguracji."""
         days = configuration.retention_third_party_content_days
-        # wiadomość z otwartym szkicem (do zatwierdzenia albo w oknie „cofnij”) zostaje: szkic ma na nią klucz obcy (CASCADE)
+        # Wiadomość z otwartym szkicem (do zatwierdzenia albo w oknie „cofnij”) zostaje: szkic ma na nią klucz obcy (CASCADE).
         await pool.execute(
             "DELETE FROM mail_messages m WHERE m.received_at < now() - make_interval(days => $1)"
             " AND NOT EXISTS (SELECT 1 FROM mail_drafts d WHERE d.message_id = m.id"

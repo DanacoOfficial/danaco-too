@@ -6,7 +6,7 @@
 // Responsibility:   Implements emitter-typescript.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Emiter TypeScript → packages/typescript/contract/
@@ -25,7 +25,7 @@ function kindTs(saved) {
 }
 
 const HEADER = (contract, hash) =>
-  `// WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/schemas/contract.json i generate.mjs).\n// Źródło: contracts/schemas/contract.json, contractVersion ${contract.contractVersion}, hash ${hash}.\n`;
+  `// @generated: nie edytuj ręcznie, zmiany wprowadza się w contracts/schemas/contract.json i tools/contracts/generate.mjs.\n// Źródło: contracts/schemas/contract.json, contractVersion ${contract.contractVersion}, hash ${hash}.\n`;
 
 export function emitTypescript(contract, hash) {
   const w = [HEADER(contract, hash)];

@@ -6,7 +6,7 @@
 // Responsibility:   Implements manifest.test.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -65,7 +65,7 @@ for (const target of ['chromium', 'firefox']) {
       assert.ok(!code.includes('__tooE2E') && !code.includes('__tooPanelE2E'), `${file}: haczyk E2E w paczce`);
       assert.ok(!code.includes('127.0.0.1'), `${file}: adres atrapy w paczce`);
       assert.ok(!/\beval\(|new Function\(/.test(code), `${file}: eval`);
-      // dozwolone tylko czyszczenie (innerHTML = "" z walidacji pól klienta webowego) — bez wstawiania znaczników
+      // Test dopuszcza tylko czyszczenie (innerHTML = "" z walidacji pól klienta webowego), bez wstawiania znaczników.
       assert.ok(!code.replace(/innerHTML\s*=\s*""/g, '').includes('innerHTML'), `${file}: innerHTML`);
     }
   });

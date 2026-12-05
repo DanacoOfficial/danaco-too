@@ -6,7 +6,7 @@
 // Responsibility:   Implements firefox.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // E2E Firefox: rozszerzenie (dist-e2e/firefox) instalowane jako dodatek tymczasowy przez geckodriver (WebDriver W3C,

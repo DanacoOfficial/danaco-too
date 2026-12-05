@@ -6,12 +6,12 @@
 # Responsibility:   Reads the process environment once, validates the options of the core and the worker and exposes them as Config.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          2.0.0, 2026-12-05
+# Version:          2.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Konfiguracja rdzenia i workera: jedyny moduł czytający środowisko procesu.
 
-Kolejność (późniejsze nadpisuje wcześniejsze): wartości domyślne ← plik JSON (DANACO_TOO_CONFIG) ←
-plik środowiska (DANACO_TOO_ENV_FILE, DANACO_TOO_MAIL_ENV_FILE; wiersze KLUCZ=WARTOŚĆ) ← zmienne środowiska procesu.
+Kolejność (późniejsze nadpisuje wcześniejsze): wartości domyślne, potem plik JSON (DANACO_TOO_CONFIG), potem
+plik środowiska (DANACO_TOO_ENV_FILE, DANACO_TOO_MAIL_ENV_FILE; wiersze KLUCZ=WARTOŚĆ), potem zmienne środowiska procesu.
 Każda opcja ma jawny wpis w OPTIONS (pole, zmienna DANACO_TOO_<NAZWA>, opis); typ i wartość domyślna wynikają z pola Config.
 Zmienna spoza listy OPTIONS jest zgłaszana w Config.unknown_variables. Zła wartość kończy start błędem ConfigError z nazwą zmiennej
 (wartość nigdy nie trafia do komunikatu). Zmienne systemowe (PATH, HOME, USER, LANG, LC_ALL, TMPDIR) czyta wyłącznie system_environment().
@@ -52,19 +52,19 @@ def _default_migrations() -> str:
 
 @dataclass(frozen=True)
 class Config:
-    # źródła
+    # Źródła.
     config: str = ""
     env_file: str = ""
     mail_env_file: str = ""
     sha: str = ""
-    # serwer HTTP
+    # Sekcja obejmuje serwer HTTP.
     host: str = "127.0.0.1"
     port: int = 18481
     log_level: str = "INFO"
-    ws_ping_interval_s: float = 10.0  # heartbeat protokołu WebSocket (decyzja „Kanał: WebSocket + SSE/HTTP”: ping co 10 s, zamknięcie po dwóch nieodebranych)
+    ws_ping_interval_s: float = 10.0  # Heartbeat protokołu WebSocket wynika z decyzji „Kanał: WebSocket + SSE/HTTP”: ping co 10 s, zamknięcie po dwóch nieodebranych.
     ws_ping_timeout_s: float = 20.0
     fallback_path: str = "/usr/bin:/bin"
-    # PostgreSQL (gniazdo w katalogu projektu, bez TCP; rola mapowana pg_ident)
+    # Sekcja obejmuje PostgreSQL (gniazdo w katalogu projektu, bez TCP; rola jest mapowana przez pg_ident).
     pg_dsn: str = field(default="", repr=False)
     pg_host: str = ""
     pg_port: int = 5432
@@ -77,58 +77,58 @@ class Config:
     db_command_timeout_s: float = 30.0
     migrations_dir: str = field(default_factory=_default_migrations)
     data_dir: str = ""
-    # pamięć i osadzenia (decyzja o osadzeniach: osadzenia liczone lokalnie)
+    # Sekcja obejmuje pamięć i osadzenia (decyzja o osadzeniach: osadzenia są liczone lokalnie).
     vector_dim: int = 1024
-    embedder: str = "none"  # none | hash | http
+    embedder: str = "none"  # None | hash | http.
     embedding_url: str = ""
     embedding_model: str = "bge-m3"
     embedding_timeout_s: float = 30.0
     memory_max_distance: float = 0.6
-    # autonomia
+    # Autonomia.
     default_autonomy: int = 1
     decisions_dir: str = f"{CACHE_SYSTEM}/work-decisions"
     orders_dir: str = f"{CACHE_SYSTEM}/work-orders"
     audit_digest_dir: str = ""
     sync_interval_s: float = 5.0
-    # uwierzytelnienie urządzeń (decyzja „Uwierzytelnienie urządzeń”)
+    # Sekcja obejmuje uwierzytelnienie urządzeń (decyzja „Uwierzytelnienie urządzeń”).
     signature_window_s: int = 120
     nonce_ttl_s: int = 300
     pairing_ttl_s: int = 600
     pairing_failures_per_10min: int = 10
-    # kanał zdarzeń (decyzja „Kanał: WebSocket + SSE/HTTP”)
+    # Sekcja obejmuje kanał zdarzeń (decyzja „Kanał: WebSocket + SSE/HTTP”).
     heartbeat_s: float = 10.0
     reauth_interval_s: float = 900.0
     reauth_timeout_s: float = 30.0
     subscriber_queue_limit: int = 256
     event_buffer: int = 2000
     revocation_retry_interval_s: float = 5.0
-    # brama modelu, wariant B (decyzja „Ścieżka dostępu do modelu”)
-    model_mode: str = "off"  # off | cli
-    model_command: list[str] = field(default_factory=list)  # gdy puste: danaco-code-cli command <miejsce>
+    # Sekcja obejmuje bramę modelu, wariant B (decyzja „Ścieżka dostępu do modelu”).
+    model_mode: str = "off"  # Off | cli.
+    model_command: list[str] = field(default_factory=list)  # Gdy puste: danaco-code-cli command <miejsce>.
     model_place: str = "danaco-too/voice"
     model_label: str = "voice"
     model_timeout_s: float = 120.0
     model_resolve_timeout_s: float = 30.0
     code_cli_program: str = "danaco-code-cli"
     gate_file: str = "/danaco-nexus/danaco-services/danaco-api-gateway/config/brama.json"
-    # rotacja kont modelu (model_accounts.py): kolejka z pliku stanu programu danaco-model-accounts (bez sekretów)
+    # Rotacja kont modelu (model_accounts.py) korzysta z kolejki z pliku stanu programu danaco-model-accounts (bez sekretów).
     model_rotation: bool = True
     model_rotation_max_attempts: int = 3
     model_accounts_state_file: str = f"{CACHE_SYSTEM}/model-accounts/state.json"
     model_accounts_rules_file: str = "/etc/danaco/model-accounts/rules.json"
     model_accounts_threshold: float = 0.9
     model_accounts_max_state_age_s: int = 900
-    memory_capture_turns: bool = True  # po zakończonej turze rozmowy zapis krótkotrwałego wpisu pamięci (z osadzeniem)
-    # głos (decyzja „Głos: STT/TTS Google Cloud przez rdzeń”): usługa mowy Google przez REST z kluczem API; klucz tylko z pliku, nigdy w dzienniku
-    speech_mode: str = "off"  # off | google
+    memory_capture_turns: bool = True  # Po zakończonej turze rozmowy rdzeń zapisuje krótkotrwały wpis pamięci (z osadzeniem).
+    # Sekcja obejmuje głos (decyzja „Głos: STT/TTS Google Cloud przez rdzeń”): usługa mowy Google działa przez REST z kluczem API; klucz pochodzi tylko z pliku i nigdy nie trafia do dziennika.
+    speech_mode: str = "off"  # Off | google.
     google_speech_key_file: str = "/etc/danaco/secrets/danaco-too/google-speech.json"
     speech_stt_url: str = "https://speech.googleapis.com/v1/speech:recognize"
     speech_tts_url: str = "https://texttospeech.googleapis.com/v1/text:synthesize"
     stt_language: str = "pl-PL"
-    tts_voice: str = ""  # pusta = domyślny głos języka; np. pl-PL-Wavenet-E
+    tts_voice: str = ""  # Pusta wartość oznacza domyślny głos języka; na przykład pl-PL-Wavenet-E.
     speech_timeout_s: float = 30.0
     speech_max_audio_bytes: int = 10_000_000
-    # sejf dostępów („Dostępy”): klucz AES-GCM tylko z pliku (0640 root:danaco-too), nigdy w bazie ani w dzienniku
+    # Sejf dostępów („Dostępy”) trzyma klucz AES-GCM tylko w pliku (0640 root:danaco-too), nigdy w bazie ani w dzienniku.
     credentials_key_file: str = "/etc/danaco/secrets/danaco-too/credentials.key"
     credentials_key_owner: str = "root"
     credentials_key_group: str = "danaco-too"
@@ -136,19 +136,19 @@ class Config:
     credential_check_timeout_s: float = 20.0
     credential_confirmation_window_s: int = 120
     broker_timeout_s: float = 30.0
-    # wykonawca poleceń na serwerach i komputerze
+    # Sekcja obejmuje wykonawcę poleceń na serwerach i komputerze.
     executor_timeout_s: float = 120.0
     executor_unlock_timeout_s: float = 60.0
     executor_ssh_connect_timeout_s: int = 10
     executor_args_limit: int = 50
     executor_argument_limit: int = 2000
     tools_timeout_s: float = 60.0
-    # agenci w tle
-    agents_mode: str = "off"  # off | background
+    # Sekcja obejmuje agentów w tle.
+    agents_mode: str = "off"  # Off | background.
     agents_module_dir: str = "/danaco-nexus/danaco-config/danaco-mcp-programs-config"
     agents_session: str = "danaco-too"
     agent_limit_per_session: int = 8
-    # worker i kolejka zadań
+    # Sekcja obejmuje workera i kolejkę zadań.
     worker_poll_s: float = 5.0
     worker_stop_time_s: float = 30.0
     worker_pool_close_timeout_s: float = 15.0
@@ -156,7 +156,7 @@ class Config:
     queue_reclaim_timeout_s: int = 600
     queue_max_attempts: int = 5
     version_git_timeout_s: float = 3.0
-    # retencja (dni); decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Retencja konfigurowalna”: konfigurowalna dla każdej klasy danych, domyślnie 30 dni. Ręczne usuwanie zawsze
+    # Retencja (dni); decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Retencja konfigurowalna”: jest konfigurowalna dla każdej klasy danych, domyślnie 30 dni. Ręczne usuwanie jest zawsze
     # dostępne. Dziennik audytowy ma osobną, nienaruszalną ścieżkę.
     retention_assistant_conversation_days: int = 30
     retention_third_party_content_days: int = 30
@@ -165,9 +165,9 @@ class Config:
     retention_memory_deleted_days: int = 30
     retention_jobs_days: int = 30
     retention_long_term_review_days: int = 30
-    # integracje poczty i kalendarza
+    # Sekcja obejmuje integracje poczty i kalendarza.
     jmap_url: str = "http://127.0.0.1:2580"
-    mail_mailboxes: list[str] = field(default_factory=lambda: ["dnaharnowicz", "dnaharnowicz-com", "dnaharnowicz-nah"])  # decyzja 6
+    mail_mailboxes: list[str] = field(default_factory=lambda: ["dnaharnowicz", "dnaharnowicz-com", "dnaharnowicz-nah"])  # Decyzja 6.
     mail_password: str = field(default="", repr=False)
     mail_fetch_limit: int = 50
     caldav_url: str = ""
@@ -179,7 +179,7 @@ class Config:
     integrations_sync_interval_s: float = 300.0
     working_hours: list[int] = field(default_factory=lambda: [9, 17])
     relay_interval_s: float = 2.0
-    # wartości pochodne (nie są opcjami): konta skrzynek z rodziny zmiennych DANACO_TOO_MAIL_USER_<NAZWA> i _PASSWORD_<NAZWA>
+    # Wartości pochodne (nie są opcjami): konta skrzynek z rodziny zmiennych DANACO_TOO_MAIL_USER_<NAZWA> i _PASSWORD_<NAZWA>.
     mailbox_users: dict[str, str] = field(default_factory=dict)
     mailbox_passwords: dict[str, str] = field(default_factory=dict, repr=False)
     unknown_variables: tuple[str, ...] = ()
@@ -204,7 +204,7 @@ class Config:
 
 @dataclass(frozen=True)
 class Option:
-    """Jawny opis opcji: pole Config, zmienna środowiska i opis do .env.example."""
+    """Klasa opisuje opcję jawnie: pole Config, zmienną środowiska i opis do .env.example."""
 
     name: str
     variable: str
@@ -571,12 +571,12 @@ def load_config(env: Mapping[str, str] | None = None, *, component: str = "core"
 
 
 def mailbox_user(configuration: Config, mailbox: str) -> str:
-    """Konto skrzynki: DANACO_TOO_MAIL_USER_<NAZWA> albo sama nazwa skrzynki."""
+    """Funkcja zwraca konto skrzynki: DANACO_TOO_MAIL_USER_<NAZWA> albo samą nazwę skrzynki."""
     return configuration.mailbox_users.get(_mailbox_key(mailbox), mailbox)
 
 
 def mailbox_password(configuration: Config, mailbox: str) -> str:
-    """Hasło skrzynki: DANACO_TOO_MAIL_PASSWORD_<NAZWA>, a w razie braku wspólne DANACO_TOO_MAIL_PASSWORD."""
+    """Funkcja zwraca hasło skrzynki: DANACO_TOO_MAIL_PASSWORD_<NAZWA>, a w razie braku wspólne DANACO_TOO_MAIL_PASSWORD."""
     return configuration.mailbox_passwords.get(_mailbox_key(mailbox), configuration.mail_password)
 
 

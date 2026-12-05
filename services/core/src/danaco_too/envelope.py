@@ -6,7 +6,7 @@
 # Responsibility:   Implements envelope.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Budowa i walidacja koperty zgodnej z contracts/schemas/contract.json (typy z pakietu danaco_too_contract)."""
 
@@ -18,7 +18,7 @@ from typing import Any
 
 
 def timestamp() -> str:
-    """Bieżący czas RFC 3339 w UTC z milisekundami (pole timestamp koperty)."""
+    """Funkcja zwraca bieżący czas RFC 3339 w UTC z milisekundami (pole timestamp koperty)."""
     return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 

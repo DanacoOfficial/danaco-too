@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_config_logs.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy konfiguracji i dziennika JSON (stdlib)."""
 
@@ -62,7 +62,7 @@ class TestConfiguration(unittest.TestCase):
             self.assertEqual(configuration.pg_connection()["port"], 5440)
             self.assertEqual((configuration.vector_dim, configuration.default_autonomy), (768, 2))
             self.assertEqual(configuration.model_command, ["/usr/bin/prog", "--x"])
-            # zmienna środowiska wygrywa z plikiem
+            # Zmienna środowiska wygrywa z plikiem.
             overridden = load_config({"DANACO_TOO_ENV_FILE": str(file), "DANACO_TOO_VECTOR_DIM": "512"})
             self.assertEqual(overridden.vector_dim, 512)
 

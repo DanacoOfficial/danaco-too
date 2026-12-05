@@ -6,7 +6,7 @@
 // Responsibility:   Implements toolbox.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 //! Przybornik krawędzi: wąski uchwyt przy wybranej krawędzi wybranego monitora, wysuwany po najechaniu kursorem albo
 //! skrótem (Ctrl+Alt+P) do paska z szybkimi działaniami. Okno zawsze na wierzchu, bez paska zadań, z animacją wysuwania.
@@ -60,18 +60,18 @@ impl Mode {
     }
 }
 
-/// Ustawienia przybornika zapisywane w `settings.json`.
+/// Struktura zawiera ustawienia przybornika zapisywane w `settings.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ToolboxSettings {
     pub enabled: bool,
     pub edge: Edge,
-    /// Nazwa monitora systemu (np. `\\.\DISPLAY2`); brak = monitor główny.
+    /// To jest nazwa monitora systemu (na przykład `\\.\DISPLAY2`); brak = monitor główny.
     pub monitor: Option<String>,
     pub reserve: bool,
 }
 
-/// Prostokąt w pikselach fizycznych ekranu wirtualnego.
+/// To jest prostokąt w pikselach fizycznych ekranu wirtualnego.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Rect {
     pub x: i32,
@@ -80,7 +80,7 @@ pub struct Rect {
     pub h: i32,
 }
 
-/// Rozmiar paska w trybie (piksele logiczne): (grubość w poprzek krawędzi, długość wzdłuż krawędzi).
+/// Funkcja zwraca rozmiar paska w trybie (piksele logiczne): (grubość w poprzek krawędzi, długość wzdłuż krawędzi).
 pub fn dimensions(mode: Mode) -> (f64, f64) {
     match mode {
         Mode::Hidden => (6.0, 120.0),
@@ -89,7 +89,7 @@ pub fn dimensions(mode: Mode) -> (f64, f64) {
     }
 }
 
-/// Położenie paska przy krawędzi obszaru roboczego monitora, wyśrodkowane wzdłuż krawędzi i przycięte do obszaru.
+/// Funkcja zwraca położenie paska przy krawędzi obszaru roboczego monitora, wyśrodkowane wzdłuż krawędzi i przycięte do obszaru.
 pub fn rect(edge: Edge, area: Rect, mode: Mode, scale: f64) -> Rect {
     let (gr, len) = dimensions(mode);
     let (gr, len) = ((gr * scale).round() as i32, (len * scale).round() as i32);
@@ -104,7 +104,7 @@ pub fn rect(edge: Edge, area: Rect, mode: Mode, scale: f64) -> Rect {
     }
 }
 
-/// Klatki animacji wysuwania (wygładzenie „ease-out”), ostatnia = cel.
+/// Funkcja zwraca klatki animacji wysuwania (wygładzenie „ease-out”), ostatnia jest celem.
 pub fn frames(start: Rect, target: Rect, n: usize) -> Vec<Rect> {
     let n = n.max(1);
     (1..=n)
@@ -117,7 +117,7 @@ pub fn frames(start: Rect, target: Rect, n: usize) -> Vec<Rect> {
         .collect()
 }
 
-/// AppBar (Windows): rejestracja paska przy krawędzi i rezerwacja miejsca w obszarze roboczym.
+/// Moduł obsługuje AppBar (Windows): rejestrację paska przy krawędzi i rezerwację miejsca w obszarze roboczym.
 #[cfg(windows)]
 pub mod appbar {
     use super::{Edge, Rect};
@@ -140,7 +140,7 @@ pub mod appbar {
     /// system przydzielił paskowi o grubości `thickness`.
     pub fn register(hwnd: isize, edge: Edge, monitor: Rect, thickness: i32) -> Result<Rect, String> {
         let mut d = data(hwnd);
-        // SAFETY: APPBARDATA z poprawnym cbSize i uchwytem okna aplikacji.
+        // SAFETY: APPBARDATA ma poprawny cbSize i uchwyt okna aplikacji.
         unsafe {
             SHAppBarMessage(ABM_REMOVE, &mut d);
             if SHAppBarMessage(ABM_NEW, &mut d) == 0 {
@@ -163,7 +163,7 @@ pub mod appbar {
             Edge::Top => d.rc.bottom = d.rc.top + thickness,
             Edge::Bottom => d.rc.top = d.rc.bottom - thickness,
         }
-        // SAFETY: jak wyżej.
+        // SAFETY: warunki są takie same jak wyżej.
         unsafe { SHAppBarMessage(ABM_SETPOS, &mut d) };
         Ok(Rect { x: d.rc.left, y: d.rc.top, w: d.rc.right - d.rc.left, h: d.rc.bottom - d.rc.top })
     }

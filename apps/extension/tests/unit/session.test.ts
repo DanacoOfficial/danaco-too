@@ -6,7 +6,7 @@
 // Responsibility:   Implements session.test.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,7 +25,7 @@ test('wyloguj usuwa tożsamość, rozmowę i czyści storage.session (oczekując
     configurable: true, writable: true,
   });
   try {
-    const { logout } = await import('../../src/lib/session.ts'); // magazyn (IndexedDB) nieobecny — usun() jest łapane
+    const { logout } = await import('../../src/lib/session.ts'); // Magazyn (IndexedDB) nieobecny — usun() jest łapane.
     await logout();
     assert.deepEqual(removedLocal, ['too-conversation']);
     assert.equal(removedSession.length, 1);

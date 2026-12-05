@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_executor.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Adapter wykonawczy (ustalenia „POST /api/queue przyjmuje exec.* bez zatwierdzenia i potwierdzenia”, „Wstrzyknięcie opcji ssh przez pole `server`”, „Odwołanie urządzenia nie anuluje zadań `queued`”): walidacja celu SSH, sejf także bez sudo, audyt exec.run bez treści polecenia,
 odwołany zleceniodawca nie wykonuje (atrapy sejfu, audytu, puli i uruchamiacza — bez bazy i bez sieci)."""
@@ -38,7 +38,7 @@ COMMAND_CONTENT = "SECRET-CONTENT-COMMANDS-987"
 
 class FakeVault:
     def __init__(self, accesses: dict[tuple[str, str], dict[str, Any]]) -> None:
-        self.accesses = accesses  # (rodzaj, nazwa) -> {"scope": …, "payload": …}
+        self.accesses = accesses  # Klucz to (rodzaj, nazwa), a wartość to {"scope": …, "payload": …}.
 
     def _entry(self, kind: str, name: str) -> dict[str, Any]:
         entry = self.accesses.get((kind, name))
@@ -58,7 +58,7 @@ class FakeVault:
 
 
 class FakePool:
-    """Tylko zapytanie o odwołanie urządzenia: słownik id → revoked_at (brak klucza = nieznane urządzenie)."""
+    """Klasa obsługuje tylko zapytanie o odwołanie urządzenia: słownik id na revoked_at (brak klucza oznacza nieznane urządzenie)."""
 
     def __init__(self, devices: dict[str, datetime | None]) -> None:
         self.devices = devices
@@ -144,11 +144,11 @@ class TestTargetValidation(ExecutorTestBase):
         self.prepare(SERVER_WITH_TARGET)
         self.execute("exec.server", task({"server": "nexus", "command": ["uptime", "-p"], "sudo": False}))
         argv = self.launcher.calls[0]["argv"]
-        self.assertEqual(argv[-3:], ["--", "10.0.0.5", "uptime -p"])  # cel z zakresu sejfu, polecenie jako jeden argument
+        self.assertEqual(argv[-3:], ["--", "10.0.0.5", "uptime -p"])  # Cel pochodzi z zakresu sejfu, a polecenie jest jednym argumentem.
         self.assertIn("ProxyCommand=none", argv)
         self.assertIn("PermitLocalCommand=no", argv)
         self.assertEqual(argv.count("--"), 1)
-        # to samo przy sudo; hasło tylko na stdin
+        # To samo przy sudo; hasło tylko na stdin.
         self.prepare(SERVER_WITH_TARGET)
         self.execute("exec.server", task({"server": "nexus", "command": ["id"], "sudo": True}))
         call = self.launcher.calls[0]

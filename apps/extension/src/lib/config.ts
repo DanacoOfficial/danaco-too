@@ -6,7 +6,7 @@
 // Responsibility:   Holds the fixed address of the production core and the limits of the extension.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Stałe rozszerzenia. Adres rdzenia produkcji jest stały z założenia: kompilacja produkcyjna zna wyłącznie ten adres (inny dopuszcza
 // tylko kompilacja --e2e, scripts/build.mjs). Ta sama wartość leży w scripts/config.mjs; test tests/unit/config.test.ts pilnuje zgodności.

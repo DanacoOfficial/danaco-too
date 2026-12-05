@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_calendar_jmap.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Adapter JMAP, klient CalDAV, parser iCalendar i wolne terminy — na atrapach serwerów (bez sieci)."""
 
@@ -152,18 +152,18 @@ class TestICalendar(unittest.TestCase):
         self.assertEqual([x.uid for x in w], ["a", "b", "c"])
         self.assertEqual(w[0].summary, "Zebranie, zespół")
         self.assertEqual(w[1].end - w[1].start, timedelta(minutes=90))
-        self.assertEqual(w[1].start.astimezone(UTC).hour, 8)  # 10:00 CEST = 08:00 UTC
+        self.assertEqual(w[1].start.astimezone(UTC).hour, 8)  # 10:00 CEST = 08:00 UTC.
         self.assertEqual(w[1].summary, "Długitytuł")
         self.assertTrue(w[2].all_day)
 
     def test_skips_cancelled_and_transparent_and_nested_components(self) -> None:
         text = (
             "BEGIN:VCALENDAR\r\n"
-            # odwołane: pomijane
+            # Odwołane wydarzenia są pomijane.
             "BEGIN:VEVENT\r\nUID:odw\r\nDTSTART:20261014T080000Z\r\nDTEND:20261014T090000Z\r\nSTATUS:CANCELLED\r\nSUMMARY:X\r\nEND:VEVENT\r\n"
-            # przezroczyste (nie zajmuje czasu): pomijane
+            # Przezroczyste (nie zajmuje czasu): pomijane.
             "BEGIN:VEVENT\r\nUID:prz\r\nDTSTART:20261014T080000Z\r\nDTEND:20261014T090000Z\r\nTRANSP:TRANSPARENT\r\nSUMMARY:Y\r\nEND:VEVENT\r\n"
-            # z alarmem: właściwości VALARM (własny TRANSP/SUMMARY) nie mogą nadpisać wydarzenia
+            # Z alarmem: właściwości VALARM (własny TRANSP/SUMMARY) nie mogą nadpisać wydarzenia.
             "BEGIN:VEVENT\r\nUID:ok\r\nDTSTART:20261014T080000Z\r\nDTEND:20261014T090000Z\r\nSUMMARY:Spotkanie\r\n"
             "BEGIN:VALARM\r\nTRIGGER:-PT15M\r\nTRANSP:TRANSPARENT\r\nSUMMARY:alarm\r\nEND:VALARM\r\nEND:VEVENT\r\n"
             "END:VCALENDAR\r\n"
@@ -183,7 +183,7 @@ class TestICalendar(unittest.TestCase):
 
 class TestFreeSlots(unittest.TestCase):
     def test_skips_busy_weekend_and_outside_hours(self) -> None:
-        # środa 14.10.2026, 07:00 UTC = 09:00 w Warszawie
+        # Środa 14.10.2026, 07:00 UTC to 09:00 w Warszawie.
         od = datetime(2026, 10, 14, 7, 0, tzinfo=UTC)
         busy = [
             CalendarEvent("1", datetime(2026, 10, 14, 7, 0, tzinfo=UTC), datetime(2026, 10, 14, 8, 30, tzinfo=UTC), "Zajęte rano"),
@@ -198,9 +198,9 @@ class TestFreeSlots(unittest.TestCase):
             self.assertGreaterEqual(local.hour, 9)
             self.assertLessEqual(end.hour * 60 + end.minute, 17 * 60)
             self.assertFalse(any(z.start < b and z.end > a for z in busy), (a, b))
-        # 10:30–11:00 lokalnie jest za krótkie na godzinę, więc pierwszy termin to 12:00 (10:00 UTC), po drugim spotkaniu
+        # 10:30–11:00 lokalnie jest za krótkie na godzinę, więc pierwszy termin to 12:00 (10:00 UTC), po drugim spotkaniu.
         self.assertEqual(slots[0][0], datetime(2026, 10, 14, 10, 0, tzinfo=UTC))
-        # piątek po południu, okno kończy się w poniedziałek → termin dopiero w poniedziałek
+        # Piątek po południu, okno kończy się w poniedziałek, następnie termin dopiero w poniedziałek.
         friday = datetime(2026, 10, 16, 14, 30, tzinfo=UTC)
         next_item = free_slots([], friday, friday + timedelta(days=5), timedelta(minutes=60), zone=WAW, count=1)
         self.assertEqual(next_item[0][0].astimezone(tz).weekday(), 0)

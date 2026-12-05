@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents overview.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- Version:          1.0.0 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Danaco Too — przegląd architektury
 
@@ -57,7 +57,7 @@ Dane i usługi:
 | Strefa | Zawartość | Zasada |
 |---|---|---|
 | Urządzenia | klucz prywatny (sprzęt), pamięć podręczna zaszyfrowana kluczem urządzenia | brak kluczy API, brak haseł skrzynek; utrata = odwołanie klucza |
-| Internet → Caddy | tylko `/v1/*` (podpisane żądania), `/pair` (kod jednorazowy), `/releases/*` (pliki publiczne), `/api/health` | żadnego innego punktu bez podpisu urządzenia |
+| Internet > Caddy | tylko `/v1/*` (podpisane żądania), `/pair` (kod jednorazowy), `/releases/*` (pliki publiczne), `/api/health` | żadnego innego punktu bez podpisu urządzenia |
 | Rdzeń | wykonanie narzędzi modelu, polityka pochodzenia tury, dziennik | model wykonuje wyłącznie polecenia właściciela (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”); bez polecenia nie podejmuje działań — treść osób trzecich jest tylko klasyfikowana/streszczana |
 | Pętla zwrotna serwera | brama `127.0.0.1:18480`, JMAP i CalDAV pod adresami z konfiguracji integracji (`services/core/src/danaco_too/integrations/settings.py`), gniazdo panelu | klucze i hasła w `/etc/danaco/secrets/danaco-too/`, nigdy w odpowiedziach do klientów |
 

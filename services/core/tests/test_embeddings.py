@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_embeddings.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy osadzeń (wersja próbna haszowana): wymiar, normalizacja, determinizm, bliskość tekstów o wspólnych słowach."""
 
@@ -90,7 +90,7 @@ class TestHashEmbedder(unittest.IsolatedAsyncioTestCase):
 
 class TestHttpEmbedder(unittest.IsolatedAsyncioTestCase):
     async def test_sorts_vectors_by_index(self) -> None:
-        # usługa zwraca elementy nie po kolei — klient porządkuje po polu index
+        # Usługa zwraca elementy nie po kolei — klient porządkuje po polu index.
         data = {"data": [
             {"index": 1, "embedding": [0.0, 1.0]},
             {"index": 0, "embedding": [1.0, 0.0]},

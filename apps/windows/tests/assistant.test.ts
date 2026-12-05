@@ -6,7 +6,7 @@
 // Responsibility:   Implements assistant.test.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 import { describe, expect, it } from 'vitest';
 // @ts-ignore -- tsconfig klienta nie ma @types/node; test działa w Node (vitest), korpus jest tylko do odczytu
@@ -42,7 +42,7 @@ describe('polecenie pomocnika (ustalenie „Windows: zaznaczenie wstawiane surow
         expect(count(p, CLOSING)).toBe(1);
         expect(p.endsWith(CLOSING)).toBe(true);
         const before = p.slice(0, start);
-        expect(before).not.toContain(entry); // nic z treści zewnętrznej przed blokiem
+        expect(before).not.toContain(entry); // Przed blokiem nie ma nic z treści zewnętrznej.
         expect(before).not.toContain('przyklad.invalid');
       });
     }

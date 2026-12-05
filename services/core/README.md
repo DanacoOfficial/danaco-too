@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents README.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- Version:          1.0.0 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # services/core — rdzeń Danaco Too
 
@@ -34,7 +34,7 @@ urządzenie poziomu `full` (`POST /api/devices/pairing`).
 
 ## Konfiguracja
 
-Kolejność: wartości domyślne ← plik JSON (`DANACO_TOO_CONFIG`) ← plik `environment.env` (`DANACO_TOO_ENV_FILE`) ← zmienne
+Kolejność: wartości domyślne, potem plik JSON (`DANACO_TOO_CONFIG`), potem plik `environment.env` (`DANACO_TOO_ENV_FILE`), potem zmienne
 środowiska `DANACO_TOO_<NAZWA>` (jednostka systemd czyta `environment.env` przez `EnvironmentFile`). Środowisko czyta wyłącznie
 `src/danaco_too/config.py`: lista `OPTIONS` zawiera każdą opcję (pole `Config`, zmienna, opis), typ i wartość domyślną wyznacza pole, a wszystkie
 zmienne są opisane w `.env.example` (test `tests/test_config.py` sprawdza zgodność w obie strony). Zła wartość kończy start błędem `ConfigError`
@@ -62,7 +62,7 @@ Klucz Ed25519 (32 bajty, Base64). Każde żądanie niesie nagłówki `X-Too-Devi
 `X-Too-Nonce` (16–64 znaków `[A-Za-z0-9_-]`, jednorazowy), `X-Too-Signature` (Base64) — podpis nad tekstem (wiersze rozdzielone `\n`):
 `DANACO-TOO-V1`, METODA, cel żądania (ścieżka z zapytaniem dokładnie jak w linii żądania), SHA-256 ciała (hex), czas, nonce, deviceId.
 Rejestracja podpisuje w polu deviceId wartość `register` kluczem z ciała (dowód posiadania). Gniazdo WebSocket: wyzwanie
-`auth.challenge` → odpowiedź `auth.response` (podpis `DANACO-TOO-WS-V1\n<nonce>\n<deviceId>`), ponawiane co 15 minut.
+`auth.challenge`, następnie odpowiedź `auth.response` (podpis `DANACO-TOO-WS-V1\n<nonce>\n<deviceId>`), ponawiane co 15 minut.
 Odświeżenie klucza: `POST /api/devices/key` z dowodem posiadania nowego klucza (`DANACO-TOO-KEY-V1\n<deviceId>\n<new key>`).
 Klient referencyjny: `danaco_too.auth.DeviceKey`.
 
@@ -101,7 +101,7 @@ Błędy: `{"code": "E_…", "message": "…", "status": "error"}` z kodem HTTP z
 
 Na żywo i do wznowienia: `chat.chunk`, `chat.end`, `error`, `notify.created`, `decisions.pending`, `queue.changed`, `agents.state`,
 `device.registered`. Prywatne (bez `seq`): `auth.challenge`, `stream.ready`, `system.heartbeat`, `system.snapshot`. Wznowienie:
-`lastEventId` w `auth.response` (WS) albo `Last-Event-ID` (SSE); brak ciągłości → `E_RESUME_GAP` + `system.snapshot`. Nadmiar w kolejce
+`lastEventId` w `auth.response` (WS) albo `Last-Event-ID` (SSE); brak ciągłości, następnie `E_RESUME_GAP` + `system.snapshot`. Nadmiar w kolejce
 subskrybenta (256) zamyka gniazdo kodem 4408 — klient wznawia od `lastEventId`.
 
 ## Dziennik audytowy

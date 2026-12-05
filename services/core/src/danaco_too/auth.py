@@ -6,7 +6,7 @@
 # Responsibility:   Implements auth.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Uwierzytelnienie urządzeń (decyzja „Uwierzytelnienie urządzeń”): podpisy Ed25519 żądań, wyzwania WebSocket, kody rejestracji.
 
@@ -48,13 +48,13 @@ REQUEST_PREFIX = "DANACO-TOO-V1"
 WS_PREFIX = "DANACO-TOO-WS-V1"
 KEY_PREFIX = "DANACO-TOO-KEY-V1"
 NONCE_PATTERN = re.compile(r"^[A-Za-z0-9_\-]{16,64}$")
-CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # bez I, O, 0, 1
+CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # Bez I, O, 0, 1.
 CODE_LENGTH = 10
 REGISTRATION = "register"
 
 
 def decode_public_key(key_b64: str) -> Ed25519PublicKey:
-    """Klucz publiczny Ed25519: 32 bajty w Base64; inna długość lub format = E_BAD_REQUEST."""
+    """Klucz publiczny Ed25519 ma 32 bajty w Base64; inna długość lub format daje E_BAD_REQUEST."""
     try:
         raw = base64.b64decode(key_b64, validate=True)
         if len(raw) != 32:
@@ -97,21 +97,21 @@ CONFIRMATION_METHODS = ("biometric", "device_password")
 
 
 def confirmation_body_hash(body: dict[str, object]) -> str:
-    """SHA-256 (hex) kanonicznego JSON ciała bez pola `confirmation` (klucze posortowane, bez spacji, UTF-8)."""
+    """Funkcja zwraca SHA-256 (hex) kanonicznego JSON ciała bez pola `confirmation` (klucze posortowane, bez spacji, UTF-8)."""
     without = {k: v for k, v in body.items() if k != "confirmation"}
     canon = json.dumps(without, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(canon.encode("utf-8")).hexdigest()
 
 
 def confirmation_text(device_id: str, action: str, hash_body: str, time: int) -> bytes:
-    """Tekst podpisywany przez urządzenie po biometrii albo haśle (potwierdzenie działania krytycznego)."""
+    """Funkcja zwraca tekst podpisywany przez urządzenie po biometrii albo haśle (potwierdzenie działania krytycznego)."""
     return "\n".join([CONFIRMATION_PREFIX, device_id, action, hash_body, str(time)]).encode("utf-8")
 
 
 def verify_confirmation(key_b64: str, device_id: str, action: str, body: dict[str, object], window_s: int) -> str:
     """Weryfikuje pole `confirmation` ciała; zwraca użytą metodę (biometric | device_password).
 
-    Brak pola, zła metoda, czas poza oknem albo zły podpis = E_CONFIRMATION_REQUIRED. Podpis obejmuje działanie i skrót
+    Brak pola, zła metoda, czas poza oknem albo zły podpis daje E_CONFIRMATION_REQUIRED. Podpis obejmuje działanie i skrót
     ciała, więc potwierdzenia nie da się użyć do innego żądania ani innej treści.
     """
     confirmation = body.get("confirmation")
@@ -158,7 +158,7 @@ def unix_time() -> int:
 
 
 class RateLimiter:
-    """Okno przesuwne w pamięci procesu: najwyżej `limit` zdarzeń na `window_s` sekund."""
+    """Okno przesuwne w pamięci procesu dopuszcza najwyżej `limit` zdarzeń na `window_s` sekund."""
 
     def __init__(self, limit: int, window_s: float) -> None:
         self.limit = limit
@@ -179,7 +179,7 @@ class RateLimiter:
         self._times.append(now)
 
 
-# --- narzędzia dla klientów próbnych i testów (klient referencyjny podpisu) -----------------------------------------
+# Ta sekcja dotyczy tematu: narzędzia dla klientów próbnych i testów (klient referencyjny podpisu).
 
 
 class DeviceKey:
@@ -198,7 +198,7 @@ class DeviceKey:
 
     def confirmation(self, device_id: str, action: str, body: dict[str, object], method: str = "biometric",
                       time: int | None = None) -> dict[str, object]:  # fmt: skip
-        """Pole `confirmation` dla ciała żądania (klient referencyjny; w aplikacji składane po biometrii)."""
+        """Funkcja składa pole `confirmation` dla ciała żądania (klient referencyjny; w aplikacji składane po biometrii)."""
         time = unix_time() if time is None else time
         signature = self.sign(confirmation_text(device_id, action, confirmation_body_hash(body), time))
         return {"method": method, "signedAt": time, "signature": signature}

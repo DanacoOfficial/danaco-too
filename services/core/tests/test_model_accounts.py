@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_model_accounts.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy rotacji kont modelu (model_accounts.py): kolejka z pliku stanu, klasyfikacja błędów, przełączenie i zapis stanu."""
 
@@ -141,7 +141,7 @@ class TestRotation(Base):
         self.assertEqual(internal.calls, 2)
         self.assertEqual([z.kind for z in events], ["init", "delta", "result"])
         self.assertFalse(events[-1].data["is_error"])
-        self.assertEqual(internal.closed, 2)  # przerwana próba zamknięta (proces modelu zabity)
+        self.assertEqual(internal.closed, 2)  # Przerwana próba jest zamknięta (proces modelu został zabity).
         snapshot = k.snapshot()
         self.assertEqual(snapshot["switches24h"], 1)
         self.assertEqual(snapshot["recent"][0]["class"], "limit")
@@ -161,7 +161,7 @@ class TestRotation(Base):
         internal = TestGate([limit(), limit()])
         with self.assertRaises(ModelUnavailable):
             await self.collect(RotatingGate(internal, k, 5))
-        self.assertEqual(internal.calls, 2)  # tyle prób, ile dostępnych kont
+        self.assertEqual(internal.calls, 2)  # Liczba prób jest równa liczbie dostępnych kont.
         self.assertEqual(k.snapshot()["mode"], "degraded")
 
     async def test_no_available_accounts_without_call(self) -> None:
@@ -184,7 +184,7 @@ class TestRotation(Base):
                      ModelEvent("result", text="429", data={"is_error": True, "api_error_status": 429})]  # fmt: skip
         internal = TestGate([partial, succeeded()])
         events = await self.collect(RotatingGate(internal, k, 3))
-        self.assertEqual(internal.calls, 1)  # klient dostał już tekst: wynik z błędem idzie dalej
+        self.assertEqual(internal.calls, 1)  # Klient dostał już tekst: wynik z błędem idzie dalej.
         self.assertTrue(events[-1].data["is_error"])
 
     async def test_other_error_without_switching(self) -> None:

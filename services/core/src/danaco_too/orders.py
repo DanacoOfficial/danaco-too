@@ -6,7 +6,7 @@
 # Responsibility:   Implements orders.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Zlecenia agentów: odczyt eksportu work-orders/*.json i wykrywanie zmian stanu.
 
@@ -66,7 +66,7 @@ def load_orders(directory: str | Path) -> list[dict[str, Any]]:
                 raise ValueError("nieobsługiwana wersja eksportu")
         except (OSError, ValueError, ValidationError, RecursionError) as error:
             # RecursionError: zbyt głęboko zagnieżdżony JSON wywraca rekurencyjny dekoder — jeden zły plik nie może
-            # wysypać całego odczytu zleceń (reszta plików ma być nadal wczytana)
+            # wysypać całego odczytu zleceń (reszta plików ma być nadal wczytana).
             log.warning("odrzucono plik eksportu zleceń", extra={"file": file.name, "error": type(error).__name__})
             continue
         for order in export_data.orders:
@@ -104,7 +104,7 @@ class OrderWatcher:
         first = self._hash is None
         self._hash = hash_value
         if first and not orders:
-            return False  # pusty stan początkowy nie jest zmianą
+            return False  # Pusty stan początkowy nie jest zmianą.
         self.hub.publish("agents.state", "system", {"items": orders})
         return True
 

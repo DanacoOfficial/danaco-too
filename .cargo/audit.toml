@@ -6,7 +6,7 @@
 # Responsibility:   Configures audit.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # Konfiguracja programu cargo-audit dla Cargo.lock klienta Windows (apps/windows/src-tauri).
 # Wyjątek zostaje usunięty, gdy ed25519-dalek dopuści curve25519-dalek w wersji 5.1.0 albo nowszej.

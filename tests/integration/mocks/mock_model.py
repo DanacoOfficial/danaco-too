@@ -7,7 +7,7 @@
 # Responsibility:   Implements mock_model.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Atrapa modelu: proces wypisujący strumień JSON zdarzeń (jeden obiekt na wiersz) jak klient Code CLI
 w trybie strumienia — bez żadnego wywołania modelu. Scenariusze pochodzą z pliku JSON.
@@ -61,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if not sys.stdin.isatty():
-        sys.stdin.read()  # wejście (prompt) jest ignorowane — atrapa nie interpretuje treści
+        sys.stdin.read()  # Wejście (prompt) jest ignorowane — atrapa nie interpretuje treści.
 
     events = load_scenario(args.scenario, args.name)
     print_events(events, args.delay_ms)

@@ -6,7 +6,7 @@
 # Responsibility:   Implements helpers.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Wspólne narzędzia testów integracyjnych rdzenia: baza próbna, aplikacja z mockami, klient podpisujący żądania.
 
@@ -56,7 +56,7 @@ try:
     from danaco_too.modelgate import CodeCliModelGate, ModelEvent
     from danaco_too.services import build_services
     from starlette.testclient import TestClient
-except ImportError as error:  # środowisko bez zależności rdzenia
+except ImportError as error:  # Środowisko nie ma zależności rdzenia.
     raise unittest.SkipTest(f"brak zależności rdzenia: {error}") from error
 
 
@@ -74,7 +74,7 @@ async def _connect_as_admin() -> asyncpg.Connection:
 
 
 class TestDatabase:
-    """Osobna baza na klasę testów: tworzona z migracjami, usuwana po testach."""
+    """Osobna baza przypada na klasę testów: jest tworzona z migracjami i usuwana po testach."""
 
     def __init__(self, **changes: Any) -> None:
         self.name = "too_t_" + uuid.uuid4().hex[:10]
@@ -109,7 +109,7 @@ class TestDatabase:
         asyncio.run(work())
 
     def sql(self, query: str, *args: Any, one: bool = False, value: bool = False) -> Any:
-        """Zapytanie jednorazowe (nowe połączenie i pętla zdarzeń) — do sprawdzeń stanu bazy w testach."""
+        """Funkcja wykonuje zapytanie jednorazowe (nowe połączenie i pętla zdarzeń) — do sprawdzeń stanu bazy w testach."""
 
         async def work() -> Any:
             connection = await asyncpg.connect(**self.config.pg_connection())
@@ -178,7 +178,7 @@ class MockAgents:
 
 
 class Environment:
-    """Pełna aplikacja z bazą próbną, mockiem modelu i mockiem agentów, obsługiwana klientem testowym Starlette."""
+    """To jest pełna aplikacja z bazą próbną, mockiem modelu i mockiem agentów, obsługiwana klientem testowym Starlette."""
 
     def __init__(self, scenario: str = "welcome", embedder: str = "hash", agents: bool = True, speech: Any = None,
                  **changes: Any) -> None:  # fmt: skip
@@ -214,7 +214,7 @@ class Environment:
 
     @property
     def live_client(self) -> httpx.Client:
-        """Klient HTTP do prawdziwego serwera uvicorn w pętli aplikacji.
+        """Klient HTTP łączy się z prawdziwym serwerem uvicorn w pętli aplikacji.
 
         TestClient Starlette zwraca odpowiedź dopiero po zakończeniu aplikacji, więc nie czyta strumienia na żywo (SSE).
         Serwer działa w tej samej pętli co usługi aplikacji (pula bazy i centrum zdarzeń nie przechodzą między pętlami).
@@ -242,7 +242,7 @@ class Environment:
             self.client.__exit__(None, None, None)
         self.database.remove()
 
-    # --- kody i urządzenia -------------------------------------------------------------------------------------
+    # Poniższe testy dotyczą tematu: kody i urządzenia.
 
     def new_code(self, expires_in_s: int = 600, used: bool = False) -> str:
         code = auth.new_registration_code()
@@ -259,7 +259,7 @@ class Environment:
         return u
 
     def revoke_like_console(self, device_id: str, by: str = "admin:test") -> None:
-        """Odwołanie przez osobny DeviceService z własną pulą i własnym centrum zdarzeń (jak konsola admin albo drugi proces)."""
+        """Odwołanie następuje przez osobny DeviceService z własną pulą i własnym centrum zdarzeń (jak konsola admin albo drugi proces)."""
 
         async def work() -> None:
             pool = await create_pool(self.database.config)
@@ -323,7 +323,7 @@ class Device:
         return self.request("DELETE", path, **kw)
 
     def confirmation(self, action: str, body: dict[str, Any], **overrides: Any) -> dict[str, Any]:
-        """Pole `confirmation` działania krytycznego (podpis kluczem urządzenia nad akcją i skrótem ciała)."""
+        """Funkcja zwraca pole `confirmation` działania krytycznego (podpis kluczem urządzenia nad akcją i skrótem ciała)."""
         return self.key.confirmation(self.id or "", action, body, **overrides)
 
     def hard_delete(self, entry: str, *, confirm: bool = True, **overrides: Any):
@@ -354,7 +354,7 @@ class Device:
 
 
 class StreamSse:
-    """Żywy strumień SSE czytany w wątku tła: linie, sygnał gotowości (stream.ready) i sygnał zakończenia strumienia."""
+    """Klasa czyta żywy strumień SSE w wątku tła: linie, sygnał gotowości (stream.ready) i sygnał zakończenia strumienia."""
 
     def __init__(self, device: Device, path: str) -> None:
         self.lines: list[str] = []
@@ -402,7 +402,7 @@ class _WsSession:
         try:
             self._context.__exit__(*exception)
         except CancelledError:
-            pass  # wyścig zamknięcia gniazda po stronie rdzenia z wyjściem klienta testowego Starlette (rzadki, bez skutku)
+            pass  # To jest wyścig zamknięcia gniazda po stronie rdzenia z wyjściem klienta testowego Starlette (rzadki, bez skutku).
 
 
 def receive_until(ws, kind: str, limit: int = 60) -> list[dict[str, Any]]:

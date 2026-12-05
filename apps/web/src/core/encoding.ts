@@ -6,7 +6,7 @@
 // Responsibility:   Implements encoding.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Kodowanie i skróty pomocnicze (WebCrypto, bez zależności).
 
@@ -34,7 +34,7 @@ export async function sha256Hex(data: string | Uint8Array): Promise<string> {
   return toHex(await crypto.subtle.digest('SHA-256', bytes as BufferSource));
 }
 
-/** Jednorazowa wartość 32 znaków [A-Za-z0-9_-] (wzorzec nonce rdzenia: 16–64 znaków). */
+/** To jest jednorazowa wartość 32 znaków [A-Za-z0-9_-] (wzorzec nonce rdzenia: 16–64 znaków). */
 export function randomNonce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(24));
   return toBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

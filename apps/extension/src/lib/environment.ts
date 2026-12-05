@@ -6,7 +6,7 @@
 // Responsibility:   Implements environment.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Stałe kompilacji (esbuild define) i adresy rdzenia. Kompilacja produkcyjna zna wyłącznie https://too.danaco-group.pl.
 import { PRODUCTION_CORE } from './config.ts';
@@ -19,7 +19,7 @@ export const CORE: string = typeof __CORE__ === 'string' ? __CORE__ : PRODUCTION
 export const E2E: boolean = typeof __E2E__ === 'boolean' ? __E2E__ : false;
 export const TARGET: 'chromium' | 'firefox' = typeof __TARGET__ === 'string' ? __TARGET__ : 'chromium';
 
-/** Kanał zdarzeń WebSocket rdzenia — ten sam co klienta webowego (/ws z wyzwaniem Ed25519). */
+/** Funkcja zwraca adres kanału zdarzeń WebSocket rdzenia, tego samego co w kliencie webowym (/ws z wyzwaniem Ed25519). */
 export function wsChannelAddress(core: string = CORE): string {
   const url = new URL(core);
   return `${url.protocol === 'https:' ? 'wss' : 'ws'}://${url.host}/ws`;

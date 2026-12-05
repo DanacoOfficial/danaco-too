@@ -6,7 +6,7 @@
 // Responsibility:   Implements main.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Okno główne Danaco Too na Windows: klient webowy apps/web (te same ekrany i komponenty too-*) na warstwie natywnej.
 // Różnice wobec przeglądarki: tożsamość w Menedżerze poświadczeń (src/platform/storage.ts, signature.ts), HTTP przez

@@ -6,7 +6,7 @@
 # Responsibility:   Implements mock_caldav.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Atrapa serwera CalDAV: odpowiada na REPORT calendar-query zestawem wydarzeń iCalendar (Basic auth)."""
 
@@ -38,7 +38,7 @@ def ical(uid: str, start: datetime, end: datetime, title: str) -> str:
 class CalDavStub:
     def __init__(self, user: str, password: str) -> None:
         self.user, self.password = user, password
-        self.events: list[str] = []  # surowe VCALENDAR
+        self.events: list[str] = []  # Pole zawiera surowe VCALENDAR.
         self.queries = 0
         self.app = Starlette(routes=[Route("/dav/cal/dnaharnowicz/default/", self._report, methods=["REPORT"])])
 

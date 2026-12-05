@@ -6,7 +6,7 @@
 // Responsibility:   Implements executor.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 //! Wykonawca narzędzi urządzenia target=windows (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkty „Model ma narzędzia i sam je wywołuje” i „Wykonanie narzędzi”). Rdzeń przekazuje kopertą `device.action`
 //! nazwę narzędzia z rejestru kontraktu (sekcja `tools`, `ToolTarget::WINDOWS`) i argumenty; interfejs (ws.ts)
@@ -79,7 +79,7 @@ fn not_yet(tool: &str) -> Result<Value, String> {
     Err(format!("Narzędzie {tool} nie jest jeszcze zaimplementowane na tym urządzeniu"))
 }
 
-/// Dyspozytor narzędzi target=windows. `clipboard_*` są wstrzykiwane (zależą od Tauri), więc tę funkcję da się testować.
+/// Dyspozytor obsługuje narzędzia target=windows. `clipboard_*` są wstrzykiwane (zależą od Tauri), więc tę funkcję da się testować.
 pub fn dispatcher(
     tool: &str,
     args: &Value,

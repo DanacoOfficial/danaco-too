@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents README.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- Version:          1.0.0 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # services/worker
 
@@ -20,9 +20,9 @@ składa demona: obsługi domyślne (`retention.run`) + obsługi integracji (`dan
 |---|---|
 | `ExecStart` | `<venv>/bin/python -m danaco_too_worker` (to samo co `danaco-too-worker`) |
 | `EnvironmentFile` | `environment.env` (`DANACO_TOO_PG_*`, `DANACO_TOO_*`) oraz `mail.env` (hasła aplikacji skrzynek JMAP) — wartości sekretów tylko tam |
-| Zatrzymanie | `SIGTERM`/`SIGINT` → worker nie pobiera nowych zadań i czeka na bieżące najwyżej 30 s; niedokończone zadanie jest przerywane i zwalniane przez `fail` (ponowienie, `last_error='interrupted'`), planista jest anulowany od razu, pula zamykana, kod wyjścia `0` |
+| Zatrzymanie | `SIGTERM`/`SIGINT`, następnie worker nie pobiera nowych zadań i czeka na bieżące najwyżej 30 s; niedokończone zadanie jest przerywane i zwalniane przez `fail` (ponowienie, `last_error='interrupted'`), planista jest anulowany od razu, pula zamykana, kod wyjścia `0` |
 | `TimeoutStopSec` | ≥ 40 s (30 s czekania na zadanie + zamknięcie puli); jednostki są w `danaco-config`, poza tym repozytorium |
-| Kody wyjścia | `0` zatrzymanie łagodne · `1` brak konfiguracji bazy albo awaria zadania roboczego (worker/planista zakończył się sam, np. po utracie połączenia z bazą) · inne = awaria (`Restart=on-failure`) |
+| Kody wyjścia | `0` zatrzymanie łagodne · `1` brak konfiguracji bazy albo awaria zadania roboczego (worker/planista zakończył się sam, na przykład po utracie połączenia z bazą) · inne = awaria (`Restart=on-failure`) |
 | Dziennik | JSON na stdout (`danaco_too.log`), bez treści wiadomości i bez sekretów |
 | `Restart` | `on-failure`, `RestartSec=5` |
 
@@ -34,11 +34,11 @@ pobierają te same rodzaje zadań (rodzaje się nakładają), a obsługi integra
 
 ## Awarie i dzierżawa zadań
 
-- Jeśli worker albo planista zakończy się przed sygnałem zatrzymania (np. `PostgresConnectionError` w `claim`), demon zatrzymuje drugie zadanie,
+- Jeśli worker albo planista zakończy się przed sygnałem zatrzymania (na przykład `PostgresConnectionError` w `claim`), demon zatrzymuje drugie zadanie,
   loguje klasę błędu (bez treści) i kończy proces kodem `1`; systemd (`Restart=on-failure`) uruchamia go ponownie.
 - Zadanie `running` ma dzierżawę (`locked_by`, `locked_at`). Worker odświeża `locked_at` co 60 s; `reclaim_stale` odbiera zadania bez odświeżenia
   przez 600 s. `complete` i `fail` sprawdzają własność dzierżawy i numer próby, więc spóźniony worker nie nadpisze zadania przejętego przez inny.
-- `mail.send` jest odporne na ponowienie: szkic dostaje `sending_started_at` i własny `Message-ID`; po błędzie (np. timeout) ponowienie najpierw
+- `mail.send` jest odporne na ponowienie: szkic dostaje `sending_started_at` i własny `Message-ID`; po błędzie (na przykład timeout) ponowienie najpierw
   szuka w JMAP wiadomości o tym `Message-ID` i oznacza szkic `sent` bez ponownej wysyłki. Błąd w ostatniej próbie oznacza szkic `failed`.
 - `mail.sync` pomija wiadomości starsze niż `retention_third_party_content_days`, a `integrations.cleanup` nie kasuje wiadomości z otwartym szkicem
   (`pending_approval`, `scheduled`).

@@ -2,3 +2,4 @@
 # Reguła to identyfikator (na przykład naming.case), grupa z gwiazdką (naming.*) albo gwiazdka. Wzorzec to glob; `katalog/**` obejmuje drzewo.
 # Wiersz bez uzasadnienia jest błędem konfiguracji. Wyjątek wpisuje się tylko dla pliku, którego nie da się zmienić (wymóg narzędzia, kod zewnętrzny).
 naming.case	apps/windows/src-tauri/icons/*.png	Nazwy wygenerowane poleceniem `tauri icon`; konfiguracja Tauri (tauri.conf.json, bundle.icon) wskazuje plik `icons/128x128@2x.png`, a pozostałe pliki Square*Logo.png i StoreLogo.png są częścią zestawu ikon generatora.
+layout.root-entries	validator-config.json	Walidatory style_guard.py i naming_guard.py czytają konfigurację wyłącznie z pliku validator-config.json w korzeniu repozytorium, a hook po zapisie i kontrola CI uruchamiają je bez opcji --config.

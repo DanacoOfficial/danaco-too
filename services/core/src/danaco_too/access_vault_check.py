@@ -6,15 +6,15 @@
 # Responsibility:   Implements access_vault_check.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Sprawdzanie dostępów („Sprawdź” w Ustawienia → Dostępy): próba użycia przez PrivilegeBroker, wynik bez wartości.
+"""Sprawdzanie dostępów („Sprawdź” w Ustawienia > Dostępy): próba użycia przez PrivilegeBroker, wynik bez wartości.
 
-  mail_app_password  logowanie JMAP (sesja z Basic Auth)                       → mode jmap
-  computer_tunnel    `ssh … true` do komputera                                  → mode ssh
+  mail_app_password  logowanie JMAP (sesja z Basic Auth)                      , następnie mode jmap
+  computer_tunnel    `ssh … true` do komputera                                 , następnie mode ssh
   server_sudo        `ssh serwer sudo -n true`; gdy sudo wymaga hasła —
-                     `sudo -S -p '' true` z hasłem z sejfu na stdin             → mode sudo_nopasswd | sudo_password
-  session_password   odczyt i odszyfrowanie wartości (bez zdalnej próby)        → mode stored
+                     `sudo -S -p '' true` z hasłem z sejfu na stdin            , następnie mode sudo_nopasswd | sudo_password
+  session_password   odczyt i odszyfrowanie wartości (bez zdalnej próby)       , następnie mode stored
 Porażka: ok=false, mode=failed, reason ∈ auth_failed | unreachable | ssh_failed | sudo_failed | timeout.
 """
 

@@ -6,7 +6,7 @@
 # Responsibility:   Implements executor.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Adapter wykonawczy: zadania na serwerach i komputerze z poświadczeniami z sejfu (przez PrivilegeBroker).
 
@@ -54,7 +54,7 @@ SERVER_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 def computer_ssh_argv(
     program: str, scope: dict[str, Any], command: list[str], connect_timeout_s: int = DEFAULTS.executor_ssh_connect_timeout_s
 ) -> tuple[list[str], dict[str, str]]:
-    """Argumenty `ssh` do komputera wg zakresu dostępu; klucz/hasło tylko jako znaczniki plików brokera."""
+    """Funkcja buduje argumenty `ssh` do komputera według zakresu dostępu; klucz i hasło są tylko znacznikami plików brokera."""
     target = f"{scope['user']}@{scope['host']}"
     if scope.get("auth") == "key":
         argv = [program, "-i", "{key_file}", "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", *_ssh_options(connect_timeout_s)]
@@ -74,7 +74,7 @@ def server_ssh_argv(
 
 
 def validate_server(server: Any) -> str:
-    """Nazwa serwera z zadania: tylko znaki nazwy hosta, bez początkowego `-` (opcje ssh) i bez znaków specjalnych."""
+    """Nazwa serwera z zadania może zawierać tylko znaki nazwy hosta, bez początkowego `-` (opcje ssh) i bez znaków specjalnych."""
     if not isinstance(server, str) or not SERVER_PATTERN.match(server):
         raise ApiError("E_BAD_REQUEST", "Pole server ma nieprawidłową nazwę serwera.")
     return server
@@ -105,7 +105,7 @@ class Executor:
         connect = self.configuration.executor_ssh_connect_timeout_s
         timeout_s = self.configuration.executor_timeout_s if timeout_s is None else timeout_s
         if not sudo:
-            # także bez sudo cel musi być serwerem znanym sejfowi (aktywny wpis server_sudo); cel SSH bierzemy z jego zakresu
+            # Także bez sudo cel musi być serwerem znanym sejfowi (aktywny wpis server_sudo); cel SSH bierzemy z jego zakresu.
             scope = await self.broker.access_scope("server_sudo", server)
             code, output, errors, time = await self.broker.launcher(
                 server_ssh_argv(program, scope.get("sshTarget") or server, command, connect), None,
@@ -167,7 +167,7 @@ async def _execute_with_audit(
     executor: Executor, task: asyncpg.Record, target: dict[str, Any], raw_command: Any,
     run: Callable[[list[str]], Awaitable[ProcessResult]], validate_target: Callable[[], object] | None = None,
 ) -> None:  # fmt: skip
-    """Wspólna ścieżka exec.*: kontrola zleceniodawcy, audyt `exec.run` (start i koniec), uruchomienie, kod wyjścia."""
+    """Wspólna ścieżka exec.* obejmuje kontrolę zleceniodawcy, audyt `exec.run` (start i koniec), uruchomienie i kod wyjścia."""
     audit = executor.broker.audit
     requester = str(task["created_by"] or "system")
     level = action_level("exec.run")

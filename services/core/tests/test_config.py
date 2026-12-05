@@ -6,7 +6,7 @@
 # Responsibility:   Tests the configuration module of the core and the worker: options, validation, required options, .env.example.
 # Dependencies:     services/core/src/danaco_too/config.py
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy modułu konfiguracji: lista opcji, walidacja wartości, opcje wymagane, zgodność z `.env.example`."""
 

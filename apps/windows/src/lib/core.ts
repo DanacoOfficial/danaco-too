@@ -6,7 +6,7 @@
 // Responsibility:   Implements core.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Klient API rdzenia. Żądania podpisuje i wysyła Rust (polecenie `core_request`).
 import type {
@@ -76,7 +76,7 @@ export class CoreApi {
   historyItems(id: string, after = 0): Promise<MessageList> {
     return this.invoke('GET', `/api/conversations/${encodeURIComponent(id)}/messages?after=${after}&limit=${HISTORY_PAGE_SIZE}`);
   }
-  /** Cała rozmowa: kolejne strony, dopóki hasMore; w wyniku koniec rozmowy (do 2000 ostatnich wiadomości). */
+  /** Metoda pobiera całą rozmowę: kolejne strony, dopóki hasMore; w wyniku jest koniec rozmowy (do 2000 ostatnich wiadomości). */
   async fullHistory(id: string): Promise<MessageList> {
     const result = await collectHistory<MessageInfo>((after) => this.historyItems(id, after));
     return { conversationId: id, items: result.items, hasMore: result.hasMore };

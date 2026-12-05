@@ -6,7 +6,7 @@
 // Responsibility:   Implements text.test.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Zestaw tekstów: zgodność eksportu JSON, typografia, słownictwo i formy liczebników.
 import test from 'node:test';
@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { form, numeral, t, TEXT, typography } from '../src/text/pl.ts';
 import { PATH_JSON, textJson } from '../tools/export-texts.ts';
 
-/** Wszystkie teksty zestawu jako pary [ścieżka klucza, wartość]. */
+/** Funkcja zwraca wszystkie teksty zestawu jako pary [ścieżka klucza, wartość]. */
 function all(value: unknown, path = ''): [string, string][] {
   if (typeof value === 'string') return [[path, value]];
   if (Array.isArray(value)) return value.flatMap((w, i) => all(w, `${path}[${i}]`));

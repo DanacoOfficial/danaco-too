@@ -6,7 +6,7 @@
 // Responsibility:   Implements vectors.test.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Wspólne wektory podpisów z decyzji „Uwierzytelnienie urządzeń” (contracts/fixtures/signatures.json) względem funkcji klienta webowego (src/core/signature.ts).
 // Ten sam plik czyta rdzeń (services/core/tests/test_signature_vectors.py): tekst do podpisu, skrót ciała, kanoniczny JSON

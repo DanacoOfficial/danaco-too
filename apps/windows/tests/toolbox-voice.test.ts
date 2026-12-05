@@ -6,7 +6,7 @@
 // Responsibility:   Implements toolbox-voice.test.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 import { describe, expect, it } from 'vitest';
 import { edgeLabel, EDGES, hideDelay } from '../src/lib/toolbox';
@@ -72,7 +72,7 @@ describe('oczekiwanie na odpowiedź (limit i koperta error)', () => {
     g.awaitAnswer(20);
     g.cancel();
     await pause(60);
-    expect(states).toEqual(['idle']); // jedno przejście, z cancel()
+    expect(states).toEqual(['idle']); // Następuje jedno przejście, z cancel().
   });
 
   it('koperta error w trakcie oczekiwania kończy je komunikatem', () => {

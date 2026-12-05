@@ -6,7 +6,7 @@
 // Responsibility:   Implements native.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Most do warstwy natywnej (Rust): konfiguracja, HTTP do rdzenia przez plugin http (bez CORS, ze strumieniem SSE),
 // gniazdo WebSocket do rdzenia, powiadomienia i dziennik techniczny.
@@ -33,12 +33,12 @@ export function currentConfiguration(): Configuration | null {
   return configuration;
 }
 
-/** Adres gniazda zdarzeń rdzenia: https://host → wss://host/ws. */
+/** Funkcja zwraca adres gniazda zdarzeń rdzenia: z https://host robi wss://host/ws. */
 export function coreWsAddress(coreUrl: string): string {
   return `${coreUrl.replace(/^http/, 'ws')}/ws`;
 }
 
-/** Żądanie HTTP do rdzenia wykonywane przez Rust (plugin http, zakres wyłącznie too.danaco-group.pl). */
+/** Funkcja wykonuje żądanie HTTP do rdzenia przez Rust (plugin http, zakres wyłącznie too.danaco-group.pl). */
 export function coreFetch(address: string, options?: RequestInit): Promise<Response> {
   return fetchTauri(address, options).catch((error: unknown) => {
     if (!(options?.signal?.aborted)) log(`http: ${String(error).slice(0, 160)}`);
@@ -62,7 +62,7 @@ export function notify(title: string, content: string): void {
   void invoke('notify', { title, content }).catch(() => undefined);
 }
 
-/** Wiersz dziennika technicznego aplikacji (%LOCALAPPDATA%\pl.danaco.too.windows\logs\too.log) — bez treści rozmów. */
+/** Funkcja zapisuje wiersz dziennika technicznego aplikacji (%LOCALAPPDATA%\pl.danaco.too.windows\logs\too.log), bez treści rozmów. */
 export function log(line: string): void {
   void invoke('write_to_log', { line }).catch(() => undefined);
 }
@@ -77,7 +77,7 @@ export async function syncTime(coreUrl: string): Promise<void> {
     await invoke('set_clock_offset', { seconds: offset });
     if (offset !== 0) log(`zegar: przesunięcie wobec rdzenia ${offset} s`);
   } catch {
-    /* brak sieci — podpisy z zegarem komputera; ponowienie przy następnej synchronizacji */
+    /* Brak sieci powoduje, że podpisy używają zegara komputera; ponowienie następuje przy następnej synchronizacji. */
   }
 }
 

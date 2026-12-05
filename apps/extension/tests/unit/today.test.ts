@@ -6,14 +6,14 @@
 // Responsibility:   Implements today.test.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { dataWords, when, inflection, greeting, deadlinesOfDay, dayRange } from '../../src/lib/today.ts';
 
-const now = new Date(2026, 9, 14, 10, 0, 0); // środa, 14 października 2026, 10:00 czasu lokalnego
+const now = new Date(2026, 9, 14, 10, 0, 0); // Test przyjmuje środę, 14 października 2026, godzinę 10:00 czasu lokalnego.
 const o = (h: number, m = 0, day = 14) => new Date(2026, 9, day, h, m).toISOString();
 
 test('data słownie i powitanie po polsku', () => {

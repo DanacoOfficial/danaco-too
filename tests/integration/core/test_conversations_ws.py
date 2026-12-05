@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_conversations_ws.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Rozmowy, strumień odpowiedzi modelu (mock procesu Code CLI), kanał WebSocket ze wznowieniem i zapas SSE."""
 
@@ -98,7 +98,7 @@ class TestConversationRest(unittest.TestCase):
         self.assertEqual(answer.status_code, 202, answer.text)
         self.s.wait(lambda: self._history_with_answer(conversation))
         repeated = self.u.post("/api/commands", envelope)
-        self.assertTrue(repeated.json()["duplicate"])  # id koperty = klucz idempotencji
+        self.assertTrue(repeated.json()["duplicate"])  # Id koperty jest kluczem idempotencji.
         invalid_kind = self.u.post("/api/commands", {**envelope, "type": "memory.write", "id": str(uuid.uuid4())})
         self.assertEqual(invalid_kind.status_code, 400)
         self.assertEqual(self.u.post("/api/commands", {"type": "chat.message"}).status_code, 400)
@@ -120,7 +120,7 @@ class TestConversationRest(unittest.TestCase):
 
 @require_db
 class TestModelPolicies(unittest.TestCase):
-    """Treść zewnętrzna = dane: model bez narzędzi, tool_use odrzucane, błędy modelu zgłaszane klientowi."""
+    """Treść zewnętrzna to dane: model jest bez narzędzi, tool_use jest odrzucane, a błędy modelu są zgłaszane klientowi."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -166,7 +166,7 @@ class TestModelPolicies(unittest.TestCase):
     def test_model_call_audit_contains_empty_tool_list_and_no_content(self) -> None:
         self.send("welcome", "SECRET-CONTENT-QUESTIONS")
         line = self.s.database.sql("SELECT params_redacted, conversation_id FROM audit_log WHERE action = 'model.call' ORDER BY id DESC LIMIT 1", one=True)
-        self.assertEqual(line["params_redacted"]["tools"], [])  # dowód z decyzji „Ścieżka dostępu do modelu”: zdarzenie inicjalizacji miało tools == []
+        self.assertEqual(line["params_redacted"]["tools"], [])  # Dowód z decyzji „Ścieżka dostępu do modelu”: zdarzenie inicjalizacji miało tools == [].
         self.assertEqual(line["params_redacted"]["place"], "danaco-too/voice")
         self.assertEqual(str(line["conversation_id"]), self.conversation)
         for audit_table in self.s.database.sql("SELECT params_redacted::text AS p, result FROM audit_log"):
@@ -209,7 +209,7 @@ class TestChannelWebSocket(unittest.TestCase):
         confirmation = next(z for z in received if z["type"] == "chat.message")
         self.assertEqual((confirmation["status"], confirmation["correlationId"]), ("pending", key))
         fragments = [z for z in received if z["type"] == "chat.chunk"]
-        self.assertEqual("".join(z["payload"]["text"] for z in fragments), "abcdefgh")  # ≥ 3 fragmenty (dowód z planu)
+        self.assertEqual("".join(z["payload"]["text"] for z in fragments), "abcdefgh")  # Są co najmniej 3 fragmenty (dowód z planu).
         self.assertGreaterEqual(len(fragments), 3)
         self.assertEqual([z["payload"]["index"] for z in fragments], list(range(8)))
         sequences = [z["seq"] for z in received if "seq" in z]
@@ -242,7 +242,7 @@ class TestChannelWebSocket(unittest.TestCase):
         other = self.s.device()
         with self.s.client.websocket_connect("/ws") as ws:
             challenge = ws.receive_json()
-            ws.send_json(self.u.answer_challenge(challenge, device_id=other.id))  # podpis kluczem u dla id innego urządzenia
+            ws.send_json(self.u.answer_challenge(challenge, device_id=other.id))  # Podpis kluczem u dotyczy id innego urządzenia.
             self.assertEqual(ws.receive_json()["payload"]["code"], "E_UNAUTHORIZED")
 
     def test_heartbeat_and_repeated_challenge_with_answer(self) -> None:
@@ -253,9 +253,9 @@ class TestChannelWebSocket(unittest.TestCase):
                 types.append(envelope["type"])
                 if envelope["type"] == "auth.challenge":
                     challenge = envelope
-            self.assertIn("system.heartbeat", types)  # heartbeat co 0,2 s przed ponownym wyzwaniem po 0,5 s
+            self.assertIn("system.heartbeat", types)  # Heartbeat przychodzi co 0,2 s przed ponownym wyzwaniem po 0,5 s.
             ws.send_json(self.u.answer_challenge(challenge))
-            for _ in range(5):  # połączenie żyje dalej (heartbeat), brak błędu
+            for _ in range(5):  # Połączenie żyje dalej (heartbeat), brak błędu.
                 self.assertNotEqual(ws.receive_json()["type"], "error")
 
     def test_no_answer_to_repeated_challenge_closes_socket(self) -> None:
@@ -272,9 +272,9 @@ class TestChannelWebSocket(unittest.TestCase):
             conversation = u.post("/api/conversations", {}).json()["conversationId"]
             with u.open_ws() as (ws, _):
                 u.post(f"/api/conversations/{conversation}/messages", {"text": "a", "clientId": "w-1"})
-                first = receive_until(ws, "chat.chunk")  # odebrano tylko pierwszy fragment…
+                first = receive_until(ws, "chat.chunk")  # Odebrano tylko pierwszy fragment.
                 last = first[-1]["seq"]
-            s.wait(lambda: s.services.hub.last_seq >= last + 8)  # …a reszta powstaje po rozłączeniu
+            s.wait(lambda: s.services.hub.last_seq >= last + 8)  # Reszta powstaje po rozłączeniu.
             with u.open_ws(last_event_id=last) as (ws, ready):
                 self.assertTrue(ready["payload"]["resumed"])
                 rest = receive_until(ws, "chat.end")
@@ -282,7 +282,7 @@ class TestChannelWebSocket(unittest.TestCase):
             self.assertEqual(sequences, sorted(set(sequences)))
             self.assertTrue(all(q > last for q in sequences))
             texts = [z["payload"]["text"] for z in first + rest if z["type"] == "chat.chunk"]
-            self.assertEqual("".join(texts), "abcdefgh")  # pełna odpowiedź bez luk i duplikatów
+            self.assertEqual("".join(texts), "abcdefgh")  # Odpowiedź jest pełna, bez luk i duplikatów.
         finally:
             s.stop()
 
@@ -295,7 +295,7 @@ class TestChannelWebSocket(unittest.TestCase):
             self.assertEqual(snapshot["type"], "system.snapshot")
             required = {"lastSeq", "pendingDecisions", "pendingJobs", "activeAgents", "conversations"}
             self.assertLessEqual(required, set(snapshot["payload"]))
-            self.assertLessEqual(set(snapshot["payload"]), required | {"modelAccounts"})  # pole opcjonalne kontraktu 0.5.0
+            self.assertLessEqual(set(snapshot["payload"]), required | {"modelAccounts"})  # To jest pole opcjonalne kontraktu 0.5.0.
             if "modelAccounts" in snapshot["payload"]:
                 self.assertIn(snapshot["payload"]["modelAccounts"]["mode"], {"normal", "degraded", "unknown"})
 
@@ -352,7 +352,7 @@ class TestSseFallback(unittest.TestCase):
         events = sse_events(self.u.get("/api/events?mode=readout&last_event_id=" + str(self.s.services.hub.last_seq - 4)))
         self.assertEqual(len(events), 1 + 4)
         ending_only = self.u.request("GET", "/api/events?mode=readout")
-        self.assertEqual([z["type"] for z in sse_events(ending_only)], ["stream.ready"])  # bez wznowienia: tylko gotowość
+        self.assertEqual([z["type"] for z in sse_events(ending_only)], ["stream.ready"])  # Bez wznowienia przychodzi tylko gotowość.
 
     def test_gap_in_sse_is_error_and_snapshot(self) -> None:
         events = sse_events(self.u.get("/api/events?mode=readout&last_event_id=1"))
@@ -394,7 +394,7 @@ class TestStreamCleanup(unittest.TestCase):
 
         before = self.s.services.hub.subscribers_count()
         with mock.patch.object(ws, "snapshot", broken), self.assertRaises(RuntimeError):
-            self.u.get("/api/events?last_event_id=1")  # luka wznowienia wymaga migawki, a tryb nie jest odczytem
+            self.u.get("/api/events?last_event_id=1")  # Luka wznowienia wymaga migawki, a tryb nie jest odczytem.
         self.assertEqual(self.s.services.hub.subscribers_count(), before, "subskrybent SSE został po błędzie migawki")
 
     def test_read_mode_does_not_subscribe(self) -> None:
@@ -416,7 +416,7 @@ class TestStreamCleanup(unittest.TestCase):
         stream = phone.sse_in_background()
         self.assertTrue(stream.ready.wait(10))
         with phone.open_ws() as (socket, _):
-            socket.receive_json()  # heartbeat: pętle zapisu i czasu działają
+            socket.receive_json()  # Heartbeat: pętle zapisu i czasu działają.
         self.s.revoke_like_console(phone.id)
         self.assertTrue(stream.end.wait(10))
         self.s.wait(lambda: self.s.services.hub.subscribers_count() == 0)

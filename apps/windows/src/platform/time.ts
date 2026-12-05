@@ -6,7 +6,7 @@
 // Responsibility:   Implements time.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Czas do podpisów żądań: zegar komputera poprawiony o różnicę wobec rdzenia (nagłówek Date odpowiedzi).
 // Rdzeń odrzuca żądania ze znacznikiem czasu spoza wąskiego okna, a zegar Windows bywa przesunięty

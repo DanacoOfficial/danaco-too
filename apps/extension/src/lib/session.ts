@@ -6,7 +6,7 @@
 // Responsibility:   Implements session.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Tożsamość urządzenia i klient rdzenia — ten sam kod co klient webowy (apps/web/src/core): podpisy Ed25519, trasy /api, kanał /ws.
 import { CoreClient } from '../../../web/src/core/client.ts';
@@ -38,7 +38,7 @@ export function setIdentity(client: CoreClient, t: Identity): void {
   client.setIdentity({ deviceId: t.deviceId!, privateKey: t.keys.privateKey });
 }
 
-/** Logowanie = sparowanie tej przeglądarki kodem jednorazowym (klucz Ed25519 niewyeksportowywalny, w IndexedDB rozszerzenia). */
+/** Logowanie oznacza sparowanie tej przeglądarki kodem jednorazowym (klucz Ed25519 jest niewyeksportowywalny, w IndexedDB rozszerzenia). */
 export async function login(client: CoreClient, code: string, name: string): Promise<Identity> {
   if (!handlesEd25519()) throw new Error('Ta przeglądarka nie obsługuje podpisów Ed25519 (wymagany Chrome 137+ albo Firefox 140+).');
   let t = await store.load().catch(() => null);
@@ -57,7 +57,7 @@ export async function login(client: CoreClient, code: string, name: string): Pro
 export async function logout(): Promise<void> {
   await store.remove().catch(() => undefined);
   await chrome.storage.local.remove('too-conversation').catch(() => undefined);
-  // storage.session: osierocone zlecenie „zapytaj o stronę” i sygnały głosu nie mogą przejść do następnej sesji/logowania.
+  // Storage.session: osierocone zlecenie „zapytaj o stronę” i sygnały głosu nie mogą przejść do następnej sesji/logowania.
   await chrome.storage.session.remove([PENDING_KEY, VOICE_START_KEY, VOICE_CONSENT_KEY]).catch(() => undefined);
 }
 

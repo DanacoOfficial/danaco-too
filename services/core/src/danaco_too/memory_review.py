@@ -6,7 +6,7 @@
 # Responsibility:   Implements memory_review.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Przegląd pamięci długoterminowej co 90 dni (decyzja „Pamięć: PostgreSQL 18 + pgvector”) — zadanie workera, bez usuwania danych.
 
@@ -118,9 +118,9 @@ async def schedule_review(queue: JobQueue, slot: int = 0, delay_s: int = 0) -> b
             dedupe_key=f"{TASK_KIND}.{slot}",
         )  # fmt: skip
     except ApiError as error:
-        if error.code == "E_CONFLICT":  # konflikt klucza = zadanie już zaplanowane
+        if error.code == "E_CONFLICT":  # Konflikt klucza oznacza, że zadanie jest już zaplanowane.
             return False
-        raise  # inne błędy (np. baza) przechodzą dalej: zadanie przeglądu zostanie ponowione
+        raise  # Inne błędy (na przykład baza) przechodzą dalej: zadanie przeglądu zostanie ponowione.
     return True
 
 
@@ -136,7 +136,7 @@ def overview_handler(pool: asyncpg.Pool, configuration: Config):
 
 
 class ListenerNotifications:
-    """Rdzeń: LISTEN na `too_events`, powiadomienia z innych procesów (worker) → `notify.created` w centrum zdarzeń."""
+    """Rdzeń nasłuchuje (LISTEN) na `too_events`, a powiadomienia z innych procesów (worker) zamienia na `notify.created` w centrum zdarzeń."""
 
     def __init__(self, configuration: Config, hub: EventHub) -> None:
         self.configuration = configuration

@@ -6,7 +6,7 @@
 // Responsibility:   Implements conversation.test.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -70,7 +70,7 @@ test('opóźnienie ponowień rośnie wykładniczo do 30 s', () => {
   assert.deepEqual([0, 1, 2, 3, 10].map(retryDelayMs), [1000, 2000, 4000, 8000, 30000]);
 });
 
-// --- ustalenie „Wysłanie w trakcie strumienia rozbija odpowiedź”: wiadomość użytkownika w trakcie strumienia nie dzieli odpowiedzi ---
+// Poniższe testy sprawdzają ustalenie „Wysłanie w trakcie strumienia rozbija odpowiedź”: wiadomość użytkownika w trakcie strumienia nie dzieli odpowiedzi.
 
 test('wiadomość użytkownika w trakcie strumienia: kolejne fragmenty dopisują się do właściwego dymku asystenta', () => {
   let s = addUserMessage(base, 'u1', 'Pierwsze', '10:00');
@@ -115,7 +115,7 @@ test('duplikat fragmentu po wznowieniu jest pomijany także, gdy za odpowiedzią
   assert.equal(s.bubbles.length, 2);
 });
 
-// --- ustalenie „Historia ładuje tylko pierwszą stronę”: seq w modelu i stronicowanie historii ---
+// Poniższe testy sprawdzają ustalenie „Historia ładuje tylko pierwszą stronę”: seq w modelu i stronicowanie historii.
 
 test('historia z rdzenia zachowuje seq wiadomości w dymkach', () => {
   const s = fromHistory('r1', [

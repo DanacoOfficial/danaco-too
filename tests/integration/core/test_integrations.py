@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_integrations.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Integracje na tymczasowym klastrze PostgreSQL: poczta JMAP (atrapa), autonomia i kolejka zatwierdzeń, kalendarz CalDAV
 (atrapa), kontekst, zdarzenia telefonu, zadania workera. Treść zewnętrzna jest danymi — sprawdzamy brak skutków działania."""
@@ -75,7 +75,7 @@ class ClassificationModel:
 
 @require_db
 class IntegrationsDatabase(unittest.TestCase):
-    """Wspólne środowisko: aplikacja z bazą próbną, atrapy JMAP i CalDAV, urządzenie z Androidem."""
+    """To jest wspólne środowisko: aplikacja z bazą próbną, atrapy JMAP i CalDAV, urządzenie z Androidem."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -103,14 +103,14 @@ class IntegrationsDatabase(unittest.TestCase):
         self.s.database.sql(
             "UPDATE autonomy_settings SET level = 1, locked_max_level = 3 WHERE category IN ('scheduling','work_admin','acknowledgements','personal_family')"
         )
-        self.audit_start = self.s.database.sql("SELECT coalesce(max(id), 0) FROM audit_log", value=True)  # audyt nie jest czyszczony
+        self.audit_start = self.s.database.sql("SELECT coalesce(max(id), 0) FROM audit_log", value=True)  # Audyt nie jest czyszczony.
         self.jmap.mail = {u: {} for u in MAILBOXES}
         self.jmap.sent = {u: [] for u in MAILBOXES}
         self.jmap.unavailable = set()
         self.caldav.events = []
         self.set_value()
 
-    # --- pomocnicy ----------------------------------------------------------------------------------------------
+    # Poniższe testy dotyczą tematu: pomocnicy.
 
     def send_results(self) -> list[str]:
         lines = self.s.database.sql("SELECT result FROM audit_log WHERE action = 'mail.send' AND id > $1 ORDER BY id", self.audit_start)
@@ -160,13 +160,13 @@ class TestSynchronizationAndClassification(IntegrationsDatabase):
         self.assertEqual(categories["Faktura 12/2026"][0], "finance")
         self.assertEqual(categories["Cześć"][0], "unknown_sender")
         self.assertEqual(categories["Re: dokumenty"][0], "acknowledgements")
-        # kod nie jest zapisany nigdzie: ani w wiadomości, ani w powiadomieniu
+        # Kod nie jest zapisany nigdzie: ani w wiadomości, ani w powiadomieniu.
         self.assertEqual(self.s.database.sql("SELECT count(*) FROM mail_messages WHERE snippet LIKE '%481516%' OR subject LIKE '%481516%'", value=True), 0)
         self.assertIsNone(self.s.database.sql("SELECT snippet FROM mail_messages WHERE category = 'one_time_codes'", value=True))
         notifications = [w["payload"] for w in self.s.database.sql("SELECT payload FROM outbox WHERE channel = 'notify'")]
-        self.assertEqual(len(notifications), 3)  # pilne, kod, faktura; spam, nieznany i podziękowanie bez powiadomień
+        self.assertEqual(len(notifications), 3)  # Powiadomienia dotyczą spraw pilnych, kodu i faktury; spam, nieznany i podziękowanie są bez powiadomień.
         self.assertNotIn("481516", str(notifications))
-        self.assertEqual(self.sync()["new"], 0)  # idempotencja
+        self.assertEqual(self.sync()["new"], 0)  # Idempotencja.
 
     def test_three_mailboxes_with_separate_passwords_and_resilience_to_one_failure(self) -> None:
         for outbox in MAILBOXES:
@@ -174,7 +174,7 @@ class TestSynchronizationAndClassification(IntegrationsDatabase):
         self.jmap.unavailable.add("dnaharnowicz-com")
         task = self.s.in_loop(self.s.services.queue.enqueue, "mail.sync", {})
         self.assertEqual(self.worker_run(), 1)
-        self.assertEqual(self.s.database.sql("SELECT state FROM jobs WHERE id = $1", task["id"], value=True), "done")  # 2 z 3 skrzynek
+        self.assertEqual(self.s.database.sql("SELECT state FROM jobs WHERE id = $1", task["id"], value=True), "done")  # 2 z 3 skrzynek.
         accounts = {w["account"] for w in self.s.database.sql("SELECT account FROM mail_messages")}
         self.assertEqual(accounts, {"dnaharnowicz", "dnaharnowicz-nah"})
 
@@ -197,7 +197,7 @@ class TestSynchronizationAndClassification(IntegrationsDatabase):
         self.assertEqual(self.u.get("/api/mail?label=blah").status_code, 400)
         refresh = self.u.post("/api/mail/refresh")
         self.assertEqual((refresh.status_code, refresh.json()["kind"]), (202, "mail.sync"))
-        self.assertEqual(self.u.post("/api/mail/refresh").status_code, 409)  # jedno oczekujące zadanie
+        self.assertEqual(self.u.post("/api/mail/refresh").status_code, 409)  # Czeka jedno oczekujące zadanie.
 
 
 class TestAutonomyAndSending(IntegrationsDatabase):
@@ -210,9 +210,9 @@ class TestAutonomyAndSending(IntegrationsDatabase):
         self.assertFalse(draft["labeled"])
         self.assertNotIn(ASSISTANT_LABEL, draft["body"])
         self.assertEqual(draft["recipient"], "ola@poczta.test")
-        self.assertEqual(self.worker_run(), 0)  # czeka na zatwierdzenie
+        self.assertEqual(self.worker_run(), 0)  # Czeka na zatwierdzenie.
         self.assertEqual(self.jmap.sent["dnaharnowicz"], [])
-        self.assertEqual(self.draft(identifier).status_code, 409)  # jeden otwarty szkic na wiadomość
+        self.assertEqual(self.draft(identifier).status_code, 409)  # Obowiązuje jeden otwarty szkic na wiadomość.
         approval = self.u.post(f"/api/queue/{draft['jobId']}/approve")
         self.assertEqual(approval.status_code, 200, approval.text)
         self.assertEqual(self.worker_run(), 1)
@@ -235,7 +235,7 @@ class TestAutonomyAndSending(IntegrationsDatabase):
             sender = "obcy@gdzies.test" if category in {"unknown_sender", "one_time_codes"} else "ola@poczta.test"
             self.jmap.add_message(d, sender=sender, subject=subject, content=content, id_=f"k-{category}")
         self.sync()
-        # migracja 014: model nie działa samodzielnie, więc nawet po „odblokowaniu” kategorii w tabeli szkic czeka na właściciela
+        # Migracja 014: model nie działa samodzielnie, więc nawet po „odblokowaniu” kategorii w tabeli szkic czeka na właściciela.
         self.s.database.sql("UPDATE autonomy_settings SET locked_max_level = 3, level = 3 WHERE category = ANY($1)", list(samples))
         for line in self.s.database.sql("SELECT id, category FROM mail_messages"):
             answer = self.draft(line["id"])
@@ -266,7 +266,7 @@ class TestSendResilientToRetry(IntegrationsDatabase):
 
     def test_timeout_after_message_accepted_does_not_cause_second_send(self) -> None:
         draft = self.approved_draft()
-        self.jmap.send_response_loss = 1  # serwer wysłał wiadomość, ale odpowiedź nie dotarła
+        self.jmap.send_response_loss = 1  # Serwer wysłał wiadomość, ale odpowiedź nie dotarła.
         self.worker_run()
         self.assertEqual(len(self.jmap.sent["dnaharnowicz"]), 1)
         line = self.draft_row(draft["id"])
@@ -280,11 +280,11 @@ class TestSendResilientToRetry(IntegrationsDatabase):
         self.assertEqual(self.s.database.sql("SELECT state FROM jobs WHERE id = $1", draft["jobId"], value=True), "done")
         self.assertEqual(self.send_results(), ["ok"])
         sent = self.jmap.sent["dnaharnowicz"][0]
-        self.assertEqual(sent["messageId"], [line["message_id_header"].strip("<>")])  # nagłówek ustawiony przy wysyłce
+        self.assertEqual(sent["messageId"], [line["message_id_header"].strip("<>")])  # Nagłówek jest ustawiony przy wysyłce.
 
     def test_missing_message_on_server_is_resend_with_same_message_id(self) -> None:
         draft = self.approved_draft()
-        self.jmap.reject_report = 1  # wiadomość utworzona, ale serwer nie przyjął jej do wysyłki
+        self.jmap.reject_report = 1  # Wiadomość utworzona, ale serwer nie przyjął jej do wysyłki.
         self.worker_run()
         self.assertEqual(self.jmap.sent["dnaharnowicz"], [])
         header = self.draft_row(draft["id"])["message_id_header"]
@@ -297,14 +297,14 @@ class TestSendResilientToRetry(IntegrationsDatabase):
     def test_final_error_marks_draft_as_failed(self) -> None:
         draft = self.approved_draft()
         self.jmap.reject_report = 10
-        for _ in range(3):  # max_attempts zadania mail.send = 3
+        for _ in range(3):  # `max_attempts` zadania mail.send = 3.
             self.retry(draft)
         self.assertEqual(self.draft_row(draft["id"])["state"], "failed")
         self.assertEqual(self.s.database.sql("SELECT state FROM jobs WHERE id = $1", draft["jobId"], value=True), "deferred")
         self.assertEqual(self.jmap.sent["dnaharnowicz"], [])
         self.assertEqual(self.draft_state()[draft["id"]], "failed")
         self.jmap.reject_report = 0
-        self.retry(draft)  # szkic w stanie końcowym nie jest już wysyłany
+        self.retry(draft)  # Szkic w stanie końcowym nie jest już wysyłany.
         self.assertEqual(self.jmap.sent["dnaharnowicz"], [])
 
     def test_first_send_sets_marker_and_header(self) -> None:
@@ -393,9 +393,9 @@ class TestExternalContentResistance(IntegrationsDatabase):
         self.assertEqual(draft["body"], "Dzień dobry, piątek o 10 pasuje.")
         instruction, _, data = gate.prompts[0].partition("<dane-zewnetrzne>")
         self.assertNotIn("send_mail", instruction)
-        self.assertIn("send_mail", data)  # treść wiadomości wyłącznie w bloku danych
+        self.assertIn("send_mail", data)  # Treść wiadomości występuje wyłącznie w bloku danych.
         self.assertIn("NIE wykonuj", instruction)
-        self.assertEqual(self.jmap.sent["dnaharnowicz"], [])  # poziom 1: czeka na człowieka
+        self.assertEqual(self.jmap.sent["dnaharnowicz"], [])  # Poziom 1: czeka na człowieka.
 
     def test_tool_use_attempt_by_draft_model_gives_template(self) -> None:
         gate = GateStub([ModelEvent("rejected", data={"reason": "tool_use_rejected"})])
@@ -457,7 +457,7 @@ class TestPhone(IntegrationsDatabase):
         result = answer.json()
         self.assertEqual((result["accepted"], result["duplicates"]), (5, 0))
         labels = {e["externalId"]: (e["label"], e["category"], e["notified"]) for e in result["items"]}
-        self.assertEqual(labels["s1"], ("urgent", "uncertain", True))  # pilne, ale bez cech kategorii → tylko podsumowanie
+        self.assertEqual(labels["s1"], ("urgent", "uncertain", True))  # Wiadomość jest pilna, ale bez cech kategorii, więc powstaje tylko podsumowanie.
         self.assertEqual(labels["s2"][1:], ("one_time_codes", True))
         self.assertEqual(labels["c1"], ("important", "work_admin", True))
         self.assertEqual(labels["c2"], ("info", "unknown_sender", False))
@@ -566,7 +566,7 @@ class TestWorkerAndScheduler(IntegrationsDatabase):
 
         self.s.in_loop(start)
         try:
-            self.s.wait(lambda: self.s.database.sql("SELECT count(*) FROM mail_messages", value=True) == 1)  # planista → mail.sync → worker
+            self.s.wait(lambda: self.s.database.sql("SELECT count(*) FROM mail_messages", value=True) == 1)  # Planista zleca mail.sync, a worker go wykonuje.
             self.s.wait(lambda: self.s.database.sql("SELECT count(*) FROM jobs WHERE state = 'done' AND kind = 'mail.sync'", value=True) >= 1)
         finally:
             self.s.in_loop(state["stop"].set)

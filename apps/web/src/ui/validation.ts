@@ -6,7 +6,7 @@
 // Responsibility:   Implements validation.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Walidacja pól i stanów formularzy klienta web. Komunikaty: TEKST.walidacja (eksport do contracts/schemas/text-pl.json).
 // Stan błędu korzysta z istniejących klas zestawu (`too-field--error`, `too-field__message`) — bez nowych stylów.
@@ -21,7 +21,7 @@ const W = TEXT.validation;
 export type Rule = (value: string) => string | null;
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
-// --- reguły (czyste funkcje; zwracają komunikat albo null) ---
+// Ta sekcja dotyczy tematu: reguły (czyste funkcje; zwracają komunikat albo null).
 export const required: Rule = (w) => (w.length === 0 ? W.required : w.trim().length === 0 ? W.onlySpaces : null);
 export const requiredChoice: Rule = (w) => (w ? null : W.requiredChoice);
 
@@ -65,7 +65,7 @@ export function password(min: number): Rule {
   return (w) => (!w || w.length >= min ? null : t(W.password, { count: numeral(min, W.chars) }));
 }
 
-/** Kod parowania: 10 znaków A–Z i 0–9 po usunięciu spacji i myślników (wielkość liter bez znaczenia). */
+/** Funkcja czyści kod parowania: zostaje 10 znaków A–Z i 0–9 po usunięciu spacji i myślników (wielkość liter bez znaczenia). */
 export function cleanPairingCode(w: string): string {
   return w.replace(/[\s-]/g, '').toUpperCase();
 }
@@ -85,12 +85,12 @@ export function check(value: string, rules: readonly Rule[]): string | null {
   return null;
 }
 
-// --- stan pola w DOM ---
+// Ta sekcja dotyczy tematu: stan pola w DOM.
 /** Klasy pola: domyślnie zestaw klienta web; rozszerzenie przeglądarki ma własne (`field`, `field__description`, `field--error`). */
 export interface FieldClasses { field: string; message: string; error: string }
 export const WEB_CLASSES: FieldClasses = { field: 'too-field', message: 'too-field__message', error: 'too-field--error' };
 let classes: FieldClasses = WEB_CLASSES;
-/** Ustawia klasy pól dla całego klienta (wywołanie raz przy starcie, np. w rozszerzeniu). */
+/** Ustawia klasy pól dla całego klienta (wywołanie raz przy starcie, na przykład w rozszerzeniu). */
 export function setFieldClasses(k: FieldClasses): void { classes = k; }
 
 interface FieldState { originalDescription: string | null; touched: boolean }
@@ -156,16 +156,16 @@ export type RuleMap = Record<string, readonly Rule[]>;
 export interface Validator {
   /** Sprawdza wszystkie pola; przy błędach ustawia stany, ognisko na pierwszym i podsumowanie. Zwraca `true`, gdy poprawne. */
   validateAll(): boolean;
-  /** Sprawdza jedno pole (np. po zmianie zależnej). */
+  /** Sprawdza jedno pole (na przykład po zmianie zależnej). */
   checkField(id: string): boolean;
-  /** Czyści stany błędów (np. po anulowaniu formularza). */
+  /** Czyści stany błędów (na przykład po anulowaniu formularza). */
   clear(): void;
   detach(): void;
 }
 
 /**
- * Podłącza walidację do formularza: `map` — identyfikator pola → reguły. Pola nieobecne albo ukryte (`hidden` u przodka)
- * są pomijane. `summary` — element z role="alert" na komunikat zbiorczy (opcjonalnie).
+ * Funkcja podłącza walidację do formularza: `map` przypisuje reguły do identyfikatora pola. Pola nieobecne albo ukryte (`hidden` u przodka)
+ * są pomijane. `summary` jest elementem z role="alert" na komunikat zbiorczy (opcjonalnie).
  */
 export function attachValidation(form: HTMLElement, map: RuleMap | (() => RuleMap), summary?: HTMLElement | null): Validator {
   const rules = (): RuleMap => (typeof map === 'function' ? map() : map);
@@ -190,7 +190,7 @@ export function attachValidation(form: HTMLElement, map: RuleMap | (() => RuleMa
   const onInput = (z: Event): void => {
     const p = z.target as Field;
     if (!p.id || !(p.id in rules())) return;
-    // po pierwszym błędzie pole sprawdza się na bieżąco, żeby komunikat zniknął zaraz po poprawieniu
+    // Po pierwszym błędzie pole sprawdza się na bieżąco, żeby komunikat zniknął zaraz po poprawieniu.
     if (p.getAttribute('aria-invalid') === 'true' || states.get(p)?.touched) checkField(p.id);
   };
   form.addEventListener('focusout', onBlur);

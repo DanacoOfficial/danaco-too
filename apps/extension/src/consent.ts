@@ -6,7 +6,7 @@
 // Responsibility:   Implements consent.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Karta zgody na mikrofon. Panel boczny (i sidebar Firefoksa) nie pokazuje pytania przeglądarki o zgodę, więc panel otwiera
 // tę stronę rozszerzenia w zwykłej karcie: zgoda udzielona tutaj obowiązuje dla całego rozszerzenia (to samo pochodzenie).
@@ -44,8 +44,8 @@ async function ask(button: HTMLButtonElement): Promise<void> {
   } catch (e) {
     button.disabled = false;
     let state: PermissionState | 'unknown' = 'unknown';
-    try { state = (await navigator.permissions.query({ name: 'microphone' as PermissionName })).state; } catch { /* Firefox */ }
-    // tu przeglądarka pokazała pytanie — odmowa jest ostateczna, nie odsyłamy do kolejnej karty
+    try { state = (await navigator.permissions.query({ name: 'microphone' as PermissionName })).state; } catch { /* Firefox zgłasza tu wyjątek, więc stan pozostaje nieznany. */ }
+    // Tu przeglądarka pokazała pytanie — odmowa jest ostateczna, nie odsyłamy do kolejnej karty.
     const { message: k } = microphoneError(e instanceof DOMException ? e.name : 'Error', state === 'prompt' ? 'denied' : state === 'unknown' ? 'denied' : state);
     clear(result, message('error', k.title, k.description));
   }

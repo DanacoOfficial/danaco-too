@@ -6,7 +6,7 @@
 // Responsibility:   Implements capture.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 /**
  * Odczyt karty WYŁĄCZNIE na gest użytkownika przez activeTab (ikona okienka, menu kontekstowe, skrót klawiszowy,
@@ -15,7 +15,7 @@
  */
 import { LIMITS, sanitizeContext, sanitizeText, type PageContext } from './context.ts';
 
-/** Wykonywana w karcie: tytuł, adres, zaznaczenie i widoczny tekst. */
+/** Funkcja wykonuje się w karcie i zwraca: tytuł, adres, zaznaczenie i widoczny tekst. */
 function readPage(): Partial<PageContext> {
   const selection = String(getSelection() ?? '');
   const content = document.body ? document.body.innerText : '';

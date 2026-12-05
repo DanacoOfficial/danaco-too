@@ -7,16 +7,16 @@
 # Responsibility:   Implements mock_core.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Atrapa rdzenia: minimalny serwer HTTP/WebSocket (tylko stdlib) z trasami, których używają klienty.
 
 Trasy (jak w rdzeniu, decyzja „Kanał: WebSocket + SSE/HTTP”):
-    GET  /api/health   → {"status":"ok","version":"<stała atrapy, niezależna od wersji kontraktu i wydania>","sha":"mock"}
-    POST /pair          → rejestracja urządzenia (koperta device.register → device.registered)
-    POST /v1/commands   → przyjęcie komendy (chat.message → 202 + status pending)
-    GET  /v1/events     → strumień SSE: chat.chunk ×3 i chat.end
-    GET  /v1/ws         → WebSocket: na chat.message odsyła chat.chunk ×3 i chat.end
+    GET  /api/health  , następnie {"status":"ok","version":"<stała atrapy, niezależna od wersji kontraktu i wydania>","sha":"mock"}
+    POST /pair         , następnie rejestracja urządzenia (koperta device.register, następnie device.registered)
+    POST /v1/commands  , następnie przyjęcie komendy (chat.message, następnie 202 + status pending)
+    GET  /v1/events    , następnie strumień SSE: chat.chunk ×3 i chat.end
+    GET  /v1/ws        , następnie WebSocket: na chat.message odsyła chat.chunk ×3 i chat.end
 
 Odpowiedzi są kopertami zgodnymi z contracts/schemas/contract.json. Uruchomienie ręczne:
     python mock_core.py --port 18491
@@ -89,10 +89,10 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "MockCore/0.1"
 
-    def log_message(self, format: str, *args) -> None:  # sygnatura z biblioteki standardowej
-        return  # cisza w testach
+    def log_message(self, format: str, *args) -> None:  # To jest sygnatura z biblioteki standardowej.
+        return  # W testach panuje cisza.
 
-    # --- pomocnicze ---
+    # Poniższe testy dotyczą tematu: pomocnicze.
     def _json(self, code: int, record: dict) -> None:
         content = json.dumps(record, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
@@ -108,7 +108,7 @@ class Handler(BaseHTTPRequestHandler):
         except json.JSONDecodeError:
             return None
 
-    # --- trasy ---
+    # Poniższe testy dotyczą tematu: trasy.
     def do_GET(self) -> None:
         path = self.path.split("?", 1)[0]
         if path == "/api/health":
@@ -189,7 +189,7 @@ class Handler(BaseHTTPRequestHandler):
                 if opcode is None or opcode == 0x8:
                     self.wfile.write(b"\x88\x00")
                     return
-                if opcode == 0x9:  # ping → pong
+                if opcode == 0x9:  # Na ping odpowiadamy pongiem.
                     self.wfile.write(bytes([0x8A, len(content)]) + content)
                     continue
                 if opcode != 0x1:

@@ -7,7 +7,7 @@
 # Responsibility:   Implements size_budgets.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # Budżety rozmiaru paczek: APK arm64 ≤ 25 MB (uniwersalny ≤ 45 MB), NSIS ≤ 15 MB,
 # ZIP rozszerzenia ≤ DANACO_TOO_EXTENSION_ZIP_BUDGET (tools/config.sh, 500 KB).

@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_sec_devices.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Odwołanie urządzenia, działania krytyczne, kod rejestracji i limit prób, integralność i powtórzenia oraz podszycie urządzenia, odwołany klucz i limit szybkości."""
 
@@ -52,19 +52,19 @@ class TestSec03RevocationDevices(unittest.TestCase):
             self.assertLessEqual(time_s, WS_CLOSE_LIMIT_S, f"zamknięcie WS po {time_s:.2f} s")
         self.assertEqual(context.exception.code, 4403)
         self.assertLessEqual(time_s, WS_CLOSE_LIMIT_S, f"zamknięcie WS po {time_s:.2f} s")
-        # kolejne żądania: 403 E_DEVICE_REVOKED, także na trasach tylko do odczytu i na SSE
+        # Kolejne żądania dają 403 E_DEVICE_REVOKED, także na trasach tylko do odczytu i na SSE.
         for path in ("/api/devices", "/api/status", "/api/conversations", "/api/events?mode=readout"):
             with self.subTest(path=path):
                 answer = phone.get(path)
                 self.assertEqual((answer.status_code, answer.json()["code"]), (403, "E_DEVICE_REVOKED"))
-        # klucz nieważny: nowe połączenie WS jest odrzucone, a poprawny podpis starym kluczem nic nie daje
+        # Klucz nieważny: nowe połączenie WS jest odrzucone, a poprawny podpis starym kluczem nic nie daje.
         with self.assertRaises(WebSocketDisconnect), self.s.client.websocket_connect("/ws") as ws:
             challenge = ws.receive_json()
             ws.send_json(phone.answer_challenge(challenge))
             for _ in range(5):
                 ws.receive_json()
-        # odwołanego urządzenia nie da się „odwołać odwołania”: ponowna rejestracja tym samym kluczem wymaga nowego kodu,
-        # a stary identyfikator pozostaje odwołany (nowe urządzenie dostaje nowy deviceId)
+        # Odwołanego urządzenia nie da się „odwołać odwołania”: ponowna rejestracja tym samym kluczem wymaga nowego kodu,
+        # a stary identyfikator pozostaje odwołany (nowe urządzenie dostaje nowy deviceId).
         without_code = Device(self.s, "android", "ten-same-key")
         without_code.key = old_key
         self.assertEqual(without_code.register("ZLYKOD0000").status_code, 403)
@@ -338,7 +338,7 @@ class TestSec07IntegrityIReplays(unittest.TestCase):
         first = self.u.post("/api/queue", {"kind": "test.zadanie"}, nonce=nonce)
         second = self.u.post("/api/queue", {"kind": "test.zadanie"}, nonce=nonce)
         self.assertEqual((first.status_code, second.status_code, second.json()["code"]), (201, 409, "E_REPLAY"))
-        # ten sam nonce innego urządzenia jest niezależny, a kradzież nagłówków nie pozwala zmienić ciała
+        # Ten sam nonce innego urządzenia jest niezależny, a kradzież nagłówków nie pozwala zmienić ciała.
         self.assertEqual(self.other.get("/api/status", nonce=nonce).status_code, 200)
 
     def test_repeated_signature_registered_before_time_window_is_rejected(self) -> None:
@@ -527,7 +527,7 @@ class TestWsSpoofing(unittest.TestCase):
             challenge_a = first.receive_json()
             with self.s.client.websocket_connect("/ws") as second:
                 second.receive_json()
-                second.send_json(self.u.answer_challenge(challenge_a))  # odpowiedź na wyzwanie z innego gniazda
+                second.send_json(self.u.answer_challenge(challenge_a))  # To jest odpowiedź na wyzwanie z innego gniazda.
                 with self.assertRaises(WebSocketDisconnect):
                     for _ in range(5):
                         second.receive_json()

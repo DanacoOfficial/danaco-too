@@ -141,7 +141,7 @@ class AddHeadersTests(CheckerCase):
         text = self.read(repository, "a.py")
         self.assertTrue(text.startswith("#!/usr/bin/env python3\n# Copyright (c) 2026 Danaco Official"))
         self.assertIn("# Module:           a.py", text)
-        self.assertIn("# Version:          1.0.0, 2026-12-05", text)
+        self.assertIn("# Version:          1.0.0", text)
         self.assertTrue(text.rstrip().endswith("# Support: support@danaco-group.pl"))
         repository.add()
         self.assertEqual(self.tool(repository, "--write").returncode, 0)

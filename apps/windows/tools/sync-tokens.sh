@@ -7,7 +7,7 @@
 # Responsibility:   Implements sync-tokens.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # Podmienia tokeny wyglądu aplikacji Windows (src/appearance/tokens.css) na wytwór generatora tokenów
 # (packages/typescript/design-tokens/dist/too.css — te same zmienne --too-* co w kliencie webowym).

@@ -6,7 +6,7 @@
 // Responsibility:   Implements emitter-kotlin.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Emiter Kotlin (kotlinx.serialization) → packages/kotlin/contract/
@@ -28,7 +28,7 @@ const kdoc = (text, indent = '') => `${indent}/** ${text} */`;
 
 export function emitKotlin(contract, hash) {
   const w = [];
-  w.push('// WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/schemas/contract.json i generate.mjs).');
+  w.push('// @generated: nie edytuj ręcznie, zmiany wprowadza się w contracts/schemas/contract.json i tools/contracts/generate.mjs.');
   w.push(`// Źródło: contracts/schemas/contract.json, contractVersion ${contract.contractVersion}, hash ${hash}.`);
   w.push('package pl.danaco.too.contract\n');
   w.push('import kotlinx.serialization.KSerializer');

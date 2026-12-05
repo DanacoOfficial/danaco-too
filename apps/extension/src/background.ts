@@ -6,7 +6,7 @@
 // Responsibility:   Implements background.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 /**
  * Tło rozszerzenia (service worker w Chromium, skrypt tła w Firefoksie): menu kontekstowe i skróty klawiszowe.
@@ -30,7 +30,7 @@ function createMenu(): void {
 
 export function onMenu(info: Pick<chrome.contextMenus.OnClickData, 'menuItemId' | 'selectionText'>, tab?: chrome.tabs.Tab): Promise<void> {
   if (info.menuItemId !== MENU_PAGE && info.menuItemId !== MENU_SELECTION) return Promise.resolve();
-  void openPanel(tab?.windowId); // przed jakimkolwiek await — wymóg gestu użytkownika
+  void openPanel(tab?.windowId); // Wywołanie następuje przed jakimkolwiek await, bo tego wymaga gest użytkownika.
   return submitQuery(tab, 'menu', info.menuItemId === MENU_SELECTION ? info.selectionText : undefined);
 }
 
@@ -41,7 +41,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'session' && WINDOW_KEY in changes) detachedWindow = typeof changes[WINDOW_KEY]?.newValue === 'number' ? changes[WINDOW_KEY].newValue : undefined;
 });
 
-/** Skrót rozmowy głosowej: okno odłączone (gdy otwarte) albo panel boczny, potem sygnał startu nagrywania dla panelu. */
+/** Skrót rozmowy głosowej otwiera okno odłączone (gdy jest otwarte) albo panel boczny, a potem wysyła do panelu sygnał startu nagrywania. */
 function voiceConversation(windowId?: number): Promise<void> {
   const appWindow = detachedWindow;
   const panel = appWindow === undefined ? openPanel(windowId) : chrome.windows.update(appWindow, { focused: true }).then(() => undefined, () => undefined);

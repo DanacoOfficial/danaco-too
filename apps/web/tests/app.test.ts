@@ -6,7 +6,7 @@
 // Responsibility:   Implements app.test.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Testy powłoki AplikacjaToo: zakładanie rozmowy (brak podwójnych rozmów), wyścig i buforowanie otworzRozmowe, ponawianie stanu.
 // Fałszywy klient i magazyn (bez DOM): sprawdzamy czystą logikę stanu rozmowy i serializacji żądań.
@@ -63,13 +63,13 @@ test('otworzRozmowe: nowsze otwarcie wygrywa — starsze nie nadpisuje stanu (wy
   } as unknown as CoreClient;
   const app = new TooApp(client, storeStub());
 
-  const pA = app.openConversation('A'); // generacja 1 — czeka
-  const pB = app.openConversation('B'); // generacja 2 — kończy od razu
+  const pA = app.openConversation('A'); // Generacja 1 — czeka.
+  const pB = app.openConversation('B'); // Generacja 2 — kończy od razu.
   await pB;
   assert.equal(app.conversation.conversationId, 'B');
 
   dA.resolve({ items: [message('m0', 'user', 'A-pytanie', 1)], hasMore: false });
-  await pA; // starsze otwarcie: generacja nieaktualna → bez nadpisania
+  await pA; // Starsze otwarcie ma nieaktualną generację, więc nie nadpisuje stanu.
   assert.equal(app.conversation.conversationId, 'B', 'starsze otworzRozmowe nie nadpisało nowszego');
 });
 
@@ -98,7 +98,7 @@ test('odswiezStan: wywołanie w trakcie trwającego żądania nie przepada — j
   const client = {
     state: async () => {
       calls += 1;
-      if (calls === 1) await gate.p; // pierwsze żądanie trzymamy, drugie wywołanie w tym czasie ma być zapamiętane
+      if (calls === 1) await gate.p; // Pierwsze żądanie trzymamy, drugie wywołanie w tym czasie ma być zapamiętane.
       return { pendingDecisions: 0 };
     },
     decisions: async () => ({ items: [] }),
@@ -108,10 +108,10 @@ test('odswiezStan: wywołanie w trakcie trwającego żądania nie przepada — j
   app.identity = { deviceId: 'd', keys: {} } as never;
 
   const first = app.refreshState();
-  const second = app.refreshState(); // w trakcie pierwszego → ustawia „ponów”
+  const second = app.refreshState(); // W trakcie pierwszego, następnie ustawia „ponów”.
   gate.resolve();
   await Promise.all([first, second]);
-  // Mikrozadanie na powtórzenie z finally
+  // To jest mikrozadanie na powtórzenie z finally.
   await new Promise((r) => setTimeout(r, 0));
 
   assert.equal(calls, 2, 'zgubione odświeżenie zostało powtórzone');

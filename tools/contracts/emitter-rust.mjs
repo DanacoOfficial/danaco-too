@@ -6,7 +6,7 @@
 // Responsibility:   Implements emitter-rust.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Emiter Rust (serde) → apps/windows/src-tauri/src/contract.rs
 import { toSnake, parseType } from './load-contract.mjs';
@@ -33,7 +33,7 @@ const pascal = (name) =>
 
 export function emitRust(contract, hash) {
   const w = [];
-  w.push('// WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/schemas/contract.json i generate.mjs).');
+  w.push('// @generated: nie edytuj ręcznie, zmiany wprowadza się w contracts/schemas/contract.json i tools/contracts/generate.mjs.');
   w.push(`// Źródło: contracts/schemas/contract.json, contractVersion ${contract.contractVersion}, hash ${hash}.`);
   w.push('#![allow(dead_code)]\n');
   w.push('use serde::{Deserialize, Serialize};\n');

@@ -6,7 +6,7 @@
 // Responsibility:   Implements signature.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Podmiana modułu apps/web/src/core/signature.ts w aplikacji Windows (wtyczka `web-module-substitution` w vite.config.ts).
 // Klucz Ed25519 nie żyje w WebCrypto webview, tylko w Rust: jest zapisany w Menedżerze poświadczeń Windows i nigdy nie
@@ -71,7 +71,7 @@ export async function signatureHeaders(
 }
 
 /**
- * Potwierdzenie działania krytycznego przez Rust (Windows Hello). Sygnatura jak w kliencie webowym, ale deviceId, czas
+ * Funkcja potwierdza działanie krytyczne przez Rust (Windows Hello). Sygnatura jest jak w kliencie webowym, ale deviceId, czas
  * i metodę (`biometric` przy Windows Hello) wyznacza warstwa natywna — argumenty `deviceId`, `method` i `time` są pomijane,
  * żeby interfejs nie mógł wymusić innej metody ani podpisać cudzego identyfikatora.
  */

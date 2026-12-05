@@ -6,10 +6,10 @@
 // Responsibility:   Implements texts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 //! Teksty interfejsu warstwy natywnej z `contracts/schemas/text-pl.json` (wspólny zestaw z klientem webowym, Androidem
-//! i rozszerzeniem) — wkompilowane w program, odczyt po ścieżce kluczy, np. `text(&["deviceFeatures", "hello", "denial"])`.
+//! i rozszerzeniem) — wkompilowane w program, odczyt po ścieżce kluczy, na przykład `text(&["deviceFeatures", "hello", "denial"])`.
 
 use serde_json::Value;
 use std::sync::OnceLock;

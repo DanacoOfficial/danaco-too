@@ -7,7 +7,7 @@
 # Responsibility:   Sets and validates the DANACO_TOO_* variables of the release steps that run on the server.
 # Dependencies:     bash
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # Jedyny moduł konfiguracji kroków wydania (deploy/steps/): wczytywany przez `source`. Zmienne ustawia danaco-release albo
 # operator; wartości domyślne odpowiadają instalacji na danaco-nexus. Opis zmiennych: .env.example.

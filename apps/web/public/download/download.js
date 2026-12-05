@@ -6,7 +6,7 @@
 // Responsibility:   Implements download.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Strony pobierania Danaco Too: wersje, rozmiary i sumy SHA-256 z manifestu /releases/latest.json (podpisanego minisign).
 // Elementy: [data-file="<prefix>"] — odnośnik do pliku, [data-sha="<prefix>"], [data-size], [data-version], #table-sum.

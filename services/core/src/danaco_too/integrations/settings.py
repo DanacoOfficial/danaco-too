@@ -6,13 +6,13 @@
 # Responsibility:   Builds the settings of the mail, calendar and phone integrations from the validated core configuration.
 # Dependencies:     services/core/src/danaco_too/config.py
 # Author:           Danaco Official
-# Version:          2.0.0, 2026-12-05
+# Version:          2.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Konfiguracja integracji (poczta JMAP, CalDAV, autonomia odpowiedzi).
 
 Wartości pochodzą z Config (config.py jest jedynym modułem czytającym środowisko): opcje DANACO_TOO_JMAP_URL, DANACO_TOO_MAIL_*,
 DANACO_TOO_CALDAV_*, DANACO_TOO_OWN_DOMAINS i pozostałe z .env.example. Hasła aplikacji nie trafiają do repr.
-Hasło skrzynki: DANACO_TOO_MAIL_PASSWORD_<NAZWA> (nazwa wielkimi literami, myślnik → podkreślenie), a w razie
+Hasło skrzynki: DANACO_TOO_MAIL_PASSWORD_<NAZWA> (nazwa wielkimi literami, myślnik, następnie podkreślenie), a w razie
 braku wspólne DANACO_TOO_MAIL_PASSWORD. Konto: DANACO_TOO_MAIL_USER_<NAZWA> albo sama nazwa skrzynki.
 """
 
@@ -57,7 +57,7 @@ class IntegrationsConfig:
 
 
 def settings_from_config(configuration: Config) -> IntegrationsConfig:
-    """Ustawienia integracji z już zwalidowanej konfiguracji rdzenia."""
+    """Funkcja buduje ustawienia integracji z już zwalidowanej konfiguracji rdzenia."""
     return IntegrationsConfig(
         jmap_url=configuration.jmap_url.rstrip("/"),
         mailboxes=tuple(

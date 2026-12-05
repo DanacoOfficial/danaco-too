@@ -6,7 +6,7 @@
 // Responsibility:   Implements voice.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Rozmowa głosowa w panelu (i w oknie odłączonym): mikrofon w dokumencie panelu (getUserMedia + MediaRecorder),
 // koniec wypowiedzi wykrywany ciszą (VAD), rozpoznanie i synteza przez rdzeń — ten sam kanał co klient Android i kontrakt:
@@ -38,12 +38,12 @@ async function errorFromAnswer(reply: Response): Promise<CoreError> {
     const l = data.payload ?? data;
     if (l.code) code = l.code;
     if (l.message) message = l.message;
-  } catch { /* ciało nie jest JSON */ }
+  } catch { /* Ciało odpowiedzi nie jest JSON. */ }
   return new CoreError(code, message, reply.status);
 }
 
 /**
- * voice.stt: nagranie jako ciało binarne, podpis urządzenia nad skrótem SHA-256 bajtów (decyzja „Uwierzytelnienie urządzeń”). Znacznik czasu bierze
+ * Funkcja wysyła nagranie (voice.stt) jako ciało binarne, a podpis urządzenia liczy nad skrótem SHA-256 bajtów (decyzja „Uwierzytelnienie urządzeń”). Znacznik czasu bierze
  * ze skorygowanego zegara rdzenia (czasRdzenia) — nie Date.now() — bo zegar urządzenia bywa przesunięty poza okno ±120 s.
  * Gdy mimo to rdzeń odrzuci podpis (401), a z nagłówka Date wynika nowa korekta, ponawia raz z poprawionym znacznikiem.
  * `signal` (opcjonalny) pozwala przerwać wysyłkę nagrania (anulowanie przez użytkownika).
@@ -69,7 +69,7 @@ export async function recognizeSpeech(t: Identity, recording: Blob, mime: string
     const received = Date.now();
     // Korekta zegara z nagłówka Date (także przy 401): kolejny podpis dostaje poprawiony znacznik czasu.
     if (received - sent < MAX_RTT_CORRECTION_MS) {
-      try { setFromHeaderDate(reply.headers?.get('date') ?? null, sent, received); } catch { /* atrapy bez nagłówków */ }
+      try { setFromHeaderDate(reply.headers?.get('date') ?? null, sent, received); } catch { /* Atrapy w testach nie mają nagłówków. */ }
     }
     return reply;
   };
@@ -79,7 +79,7 @@ export async function recognizeSpeech(t: Identity, recording: Blob, mime: string
     reply = await execute();
     if (reply.status === 401 && clockOffset() !== before) reply = await execute();
   } catch (e) {
-    if (signal?.aborted) throw e; // anulowano przez użytkownika — nie mylić z brakiem sieci
+    if (signal?.aborted) throw e; // Anulowano przez użytkownika — nie mylić z brakiem sieci.
     throw new CoreError('E_OFFLINE', undefined, 0);
   }
   if (!reply.ok) throw await errorFromAnswer(reply);
@@ -99,7 +99,7 @@ async function microphoneConsentState(): Promise<PermissionState | 'unknown'> {
   try {
     return (await navigator.permissions.query({ name: 'microphone' as PermissionName })).state;
   } catch {
-    return 'unknown'; // Firefox nie zna „microphone” w Permissions API
+    return 'unknown'; // Firefox nie zna „microphone” w Permissions API.
   }
 }
 
@@ -133,7 +133,7 @@ export class VoiceController {
     this.events.state(s);
   }
 
-  /** Przycisk mikrofonu: start → koniec wypowiedzi → (w trakcie rozpoznania i oczekiwania) anulowanie → przerwanie odczytu. */
+  /** Przycisk mikrofonu przechodzi przez stany: start, koniec wypowiedzi, (w trakcie rozpoznania i oczekiwania) anulowanie i przerwanie odczytu. */
   toggle(): void {
     switch (this.state) {
       case 'idle': void this.start(); break;
@@ -153,7 +153,7 @@ export class VoiceController {
     try {
       await n.start((reason) => { void this.finishUtterance(reason); });
     } catch (e) {
-      n.cancel(); // zwolnienie mikrofonu także wtedy, gdy start zawiódł po otwarciu strumienia
+      n.cancel(); // Zwolnienie mikrofonu także wtedy, gdy start zawiódł po otwarciu strumienia.
       // Anulowano w trakcie prośby o zgodę (lub zaczęła się nowsza wypowiedź): nie nadpisuj stanu ani nie zgłaszaj błędu.
       if (this.recorder !== n) return;
       this.recorder = null;
@@ -186,7 +186,7 @@ export class VoiceController {
     try {
       text = await recognizeSpeech(this.identity, recording, n.mime, CORE, control.signal);
     } catch (e) {
-      if (this.current() !== 'recognition' || control.signal.aborted) return; // anulowano
+      if (this.current() !== 'recognition' || control.signal.aborted) return; // Anulowano.
       this.set('idle');
       this.events.error(e instanceof CoreError ? serverError(e.code, e.offline, false) : serverError('', false, false));
       return;
@@ -238,7 +238,7 @@ export class VoiceController {
     if (this.waitClock) clearTimeout(this.waitClock);
     this.recorder?.cancel();
     this.recorder = null;
-    this.recognitionControl?.abort(); // przerwij trwającą wysyłkę nagrania (voice.stt)
+    this.recognitionControl?.abort(); // Wywołanie przerywa trwającą wysyłkę nagrania (voice.stt).
     this.recognitionControl = null;
     this.interruptReadout();
     if (this.state !== 'idle') this.set('idle');

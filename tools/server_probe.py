@@ -6,7 +6,7 @@
 # Responsibility:   Implements server_probe.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Prawdziwy proces rdzenia (uvicorn) na bazie próbnej — wspólne narzędzie testów bezpieczeństwa i wydajności.
 
@@ -78,7 +78,7 @@ class HttpClient:
         return answer
 
     def private_key_hex(self) -> str:
-        """Klucz prywatny urządzenia (32 bajty, hex) — do przekazania procesom nadawców obciążenia."""
+        """Funkcja zwraca klucz prywatny urządzenia (32 bajty, hex) — do przekazania procesom nadawców obciążenia."""
         return self.key.privateKey.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption()).hex()
 
     def headers(self, method: str, target: str, body: bytes) -> dict[str, str]:
@@ -126,7 +126,7 @@ class ProbeServer:
             environment["DANACO_TOO_MODEL_COMMAND"] = json.dumps([sys.executable, str(MODEL_MOCK), "--name", self.model_scenario])
         file = self._log_file.open("wb")
         start = time.monotonic()
-        # nosemgrep: dangerous-subprocess-use-audit -- stała lista argumentów (interpreter testowy), bez powłoki i bez danych zewnętrznych
+        # Nosemgrep: dangerous-subprocess-use-audit -- stała lista argumentów (interpreter testowy), bez powłoki i bez danych zewnętrznych.
         self.process = subprocess.Popen([sys.executable, "-m", "danaco_too"], env=environment, stdout=file, stderr=subprocess.STDOUT)
         end = start + 40
         while time.monotonic() < end:
@@ -164,7 +164,7 @@ class ProbeServer:
         return self._log_file.read_text(encoding="utf-8", errors="replace") if self._log_file.exists() else ""
 
     def rss_mb(self) -> float:
-        """Rezydentna pamięć procesu rdzenia (VmRSS z /proc) w MB."""
+        """Funkcja zwraca rezydentną pamięć procesu rdzenia (VmRSS z /proc) w MB."""
         assert self.process is not None
         for line in Path(f"/proc/{self.process.pid}/status").read_text().splitlines():
             if line.startswith("VmRSS:"):
@@ -172,7 +172,7 @@ class ProbeServer:
         return 0.0
 
     def cpu_s(self) -> float:
-        """Skumulowany czas procesora procesu rdzenia (utime + stime z /proc) w sekundach."""
+        """Funkcja zwraca skumulowany czas procesora procesu rdzenia (utime + stime z /proc) w sekundach."""
         assert self.process is not None
         fields = Path(f"/proc/{self.process.pid}/stat").read_text().rsplit(")", 1)[1].split()
         return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")

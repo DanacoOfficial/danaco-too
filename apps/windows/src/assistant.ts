@@ -6,7 +6,7 @@
 // Responsibility:   Implements assistant.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Pomocnik przy kursorze: dymek przy zaznaczonym tekście. Zaznaczenie jest wyłącznie danymi — nie poleceniem.
 // Rozmowa głosowa (przycisk mikrofonu, skrót Ctrl+Alt+M, „Mów” w przyborniku): wypowiedź rozpoznaje rdzeń, odpowiedź jest
@@ -24,7 +24,7 @@ import { stateDescription } from '../../extension/src/lib/voice-logic.ts';
 import { TEXT } from '../../web/src/text/pl.ts';
 import { loadTheme } from '../../web/src/ui/theme.ts';
 
-// motyw okna głównego (wspólny localStorage — okna pomocnicze na tym samym schemacie https)
+// Funkcja stosuje motyw okna głównego (wspólny localStorage — okna pomocnicze na tym samym schemacie https).
 const applyTheme = (): void => document.documentElement.setAttribute('data-theme', loadTheme());
 applyTheme();
 window.addEventListener('storage', applyTheme);
@@ -112,7 +112,7 @@ async function ensureSession(coreUrl: string): Promise<void> {
   await waitFor(() => connectionState === 'connected', CONNECTION_LIMIT_MS, { interrupt: () => connectionState === 'revoked' });
 }
 
-/** Rozpoznana wypowiedź → nowa rozmowa pomocnika (zaznaczenie jako dane), odpowiedź strumieniem i odczyt. */
+/** Funkcja zamienia rozpoznaną wypowiedź na nową rozmowę pomocnika (zaznaczenie jako dane), odpowiedź strumieniem i odczyt. */
 async function sendUtterance(text: string): Promise<boolean> {
   const utterance = document.getElementById('too-helper-utterance');
   if (utterance) { utterance.textContent = `„${text}”`; utterance.hidden = false; }
@@ -135,13 +135,13 @@ async function sendUtterance(text: string): Promise<boolean> {
 
 const pause = (ms: number): Promise<void> => new Promise((r) => window.setTimeout(r, ms));
 
-// Zapas, gdy gniazdo WS nie dostarcza strumienia (np. proxy bez /ws): odpowiedź z historii rozmowy co 1,5 s, najwyżej 90 s.
+// Zapas, gdy gniazdo WS nie dostarcza strumienia (na przykład proxy bez /ws): odpowiedź z historii rozmowy co 1,5 s, najwyżej 90 s.
 // Po chat.end (albo po upływie limitu) zawsze pobiera pełny tekst z historii i podmienia nim wynik — strumień mógł zgubić fragment.
 async function pullFromHistory(id: string): Promise<void> {
   for (let attempt = 0; attempt < 60; attempt++) {
     await pause(1500);
     if (conversation.id !== id) return;
-    const streamEnd = ready; // chat.end już był: odczyt wywołał strumień, historia tylko uzupełnia tekst
+    const streamEnd = ready; // Chat.end już był: odczyt wywołał strumień, historia tylko uzupełnia tekst.
     try {
       const h = await api.historyItems(id);
       if (conversation.id !== id || !h.items.some((m) => m.role === 'assistant' && m.text)) continue;
@@ -151,7 +151,7 @@ async function pullFromHistory(id: string): Promise<void> {
       if (!streamEnd) void voice.onAnswer(resultText(), true);
       return;
     } catch {
-      /* chwilowy błąd sieci — kolejna próba */
+      /* Chwilowy błąd sieci powoduje kolejną próbę. */
     }
   }
 }

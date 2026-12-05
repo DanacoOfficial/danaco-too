@@ -6,7 +6,7 @@
 // Responsibility:   Implements types.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Wspólne typy interfejsu: kontekst aplikacji udostępniany ekranom.
 import type { ConversationInfo, Envelope, SystemSnapshot } from '@danaco-too/contract';
@@ -23,25 +23,25 @@ export interface App {
   readonly client: CoreClient;
   identity: Identity | null;
   connection: ConnectionState;
-  /** Kanał zdarzeń w użyciu: WebSocket (główny) albo SSE (zapas). */
+  /** Pole wskazuje kanał zdarzeń w użyciu: WebSocket (główny) albo SSE (zapas). */
   transport: Transport;
   snapshot: SystemSnapshot | null;
   conversation: ConversationState;
   coreVersion: string;
   firstDecision: { id: string; title: string } | null;
   recentConversations: ConversationInfo[];
-  /** Przejście do ekranu (zmienia hash adresu); `subpath` dla ustawień, np. „accesses”. */
+  /** Przejście do ekranu (zmienia hash adresu); `subpath` dla ustawień, na przykład „accesses”. */
   go(appScreen: ScreenName, subpath?: string): void;
   toast(text: string, kind?: 'info' | 'error'): void;
   /** Nasłuch kopert ze strumienia zdarzeń; zwraca funkcję wypisującą. */
   listen(fn: (envelope: Envelope) => void): () => void;
-  /** Nasłuch zmiany stanu połączenia lub migawki. */
+  /** Metoda nasłuchuje zmiany stanu połączenia lub migawki. */
   onChange(fn: () => void): () => void;
   /** Odświeża migawkę stanu rdzenia (GET /api/status). */
   refreshState(): Promise<void>;
   /** Rejestracja kodem jednorazowym; zgłasza BladRdzenia. */
   pair(code: string, name: string): Promise<void>;
-  /** Wylogowanie lokalne: usunięcie klucza i powrót do parowania. */
+  /** Metoda wylogowuje lokalnie: usuwa klucz i wraca do parowania. */
   forgetDevice(): Promise<void>;
   /** Otwiera istniejącą rozmowę z historii. */
   openConversation(id: string): Promise<void>;

@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_access_vault.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Moduł „Dostępy” na prawdziwej bazie: API (lista, dodanie z potwierdzeniem, odwołanie, sprawdzenie), szyfrowanie w bazie,
 audyt bez wartości, broker, adapter poczty z sejfu, adapter wykonawczy — z atrapami JMAP i SSH."""
@@ -30,7 +30,7 @@ PASSWORD_SSH = "ssh-Password-Test-4242"
 
 
 class ProcessStub:
-    """Zastępuje uruchamianie procesów: zapisuje wywołania i odpowiada wg reguł (bez prawdziwego ssh)."""
+    """Zastępuje uruchamianie procesów: zapisuje wywołania i odpowiada według reguł (bez prawdziwego ssh)."""
 
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
@@ -76,7 +76,7 @@ class TestAccessesApi(unittest.TestCase):
         self.stub.answers.clear()
         self.s.services.checker.jmap_transport = None
 
-    # --- narzędzia ---------------------------------------------------------------------------------------------
+    # Poniższe testy dotyczą tematu: narzędzia.
 
     def add(self, kind: str, name: str, secret: dict[str, Any], u=None, confirm: bool = True, **overrides: Any):
         u = u or self.u
@@ -96,7 +96,7 @@ class TestAccessesApi(unittest.TestCase):
             " WHERE action LIKE 'access.%' OR action = 'credential.use' ORDER BY id"
         )
 
-    # --- lista i dodanie ---------------------------------------------------------------------------------------
+    # Poniższe testy dotyczą tematu: lista i dodanie.
 
     def test_empty_list_is_200(self) -> None:
         answer = self.u.get("/api/credentials")
@@ -130,7 +130,7 @@ class TestAccessesApi(unittest.TestCase):
 
     def test_audit_has_critical_addition_without_values(self) -> None:
         description = self.add_sudo()
-        # dziennik audytu is_active tylko do dopisywania i wspólny dla testów klasy — wybieramy wpis tego dodania po id dostępu
+        # Dziennik audytu is_active tylko do dopisywania i wspólny dla testów klasy — wybieramy wpis tego dodania po id dostępu.
         addition = [w for w in self.audit_entries() if w["action"] == "access.add" and description["id"] in (w["p"] or "")]
         self.assertEqual([(w["level"], w["result"]) for w in addition], [("critical", "ok")])
         self.assertIn('"confirmMethod": "biometric"', addition[0]["p"])
@@ -154,7 +154,7 @@ class TestAccessesApi(unittest.TestCase):
         self.assertEqual(self.add("server_sudo", "x", {"password": SUDO_PASSPHRASE}, u=browser).status_code, 403)
         self.assertEqual(browser.delete(f"/api/credentials/{uuid.uuid4()}").status_code, 403)
 
-    # --- odwołanie ---------------------------------------------------------------------------------------------
+    # Poniższe testy dotyczą tematu: odwołanie.
 
     def test_revocation_is_immediate_and_irreversible(self) -> None:
         description = self.add_sudo()
@@ -166,7 +166,7 @@ class TestAccessesApi(unittest.TestCase):
         check = self.u.post(f"/api/credentials/{description['id']}/verify")
         self.assertEqual((check.status_code, check.json()["code"]), (409, "E_CREDENTIAL_REVOKED"))
         self.assertEqual(self._issue_code(), "E_CREDENTIAL_REVOKED")
-        repeated_items = self.u.delete(f"/api/credentials/{description['id']}")  # idempotentne
+        repeated_items = self.u.delete(f"/api/credentials/{description['id']}")  # Idempotentne.
         self.assertEqual((repeated_items.status_code, repeated_items.json()["state"]), (200, "revoked"))
         self.assertEqual(self.u.delete(f"/api/credentials/{uuid.uuid4()}").status_code, 404)
         self.assertEqual(self.u.delete("/api/credentials/nie-uuid").status_code, 404)
@@ -188,7 +188,7 @@ class TestAccessesApi(unittest.TestCase):
         states = sorted(x["state"] for x in self.u.get("/api/credentials").json()["items"])
         self.assertEqual(states, ["active", "revoked"])
 
-    # --- sprawdzanie -------------------------------------------------------------------------------------------
+    # Poniższe testy dotyczą tematu: sprawdzanie.
 
     def test_sudo_check_via_ssh_with_password_from_vault(self) -> None:
         description = self.add_sudo()
@@ -197,7 +197,7 @@ class TestAccessesApi(unittest.TestCase):
         self.assertEqual(answer.status_code, 200, answer.text)
         self.assertEqual((answer.json()["ok"], answer.json()["mode"]), (True, "sudo_password"))
         first, second = self.stub.calls
-        self.assertEqual(first["argv"][-3:], ["--", "danaco-nexus", "sudo -n true"])  # `--` przed celem
+        self.assertEqual(first["argv"][-3:], ["--", "danaco-nexus", "sudo -n true"])  # Przed celem stoi `--`.
         self.assertEqual(first["argv"][0], "ssh")
         self.assertIsNone(first["stdin"])
         self.assertEqual(second["stdin"], (SUDO_PASSPHRASE + "\n").encode())
@@ -218,7 +218,7 @@ class TestAccessesApi(unittest.TestCase):
         self.assertEqual(self.u.post(f"/api/credentials/{description['id']}/verify").json()["reason"], "timeout")
 
     def test_tunnel_check_with_key_via_temp_file(self) -> None:
-        header = "-----BEGIN " + "OPENSSH PRIVATE" + " KEY-----"  # złożone, by nie wyglądało jak prawdziwy klucz
+        header = "-----BEGIN " + "OPENSSH PRIVATE" + " KEY-----"  # Złożone, by nie wyglądało jak prawdziwy klucz.
         key = f"{header}\nAAAAtestowyklucz1234567890\n-----END OPENSSH PRIVATE KEY-----\n"
         answer = self.add("computer_tunnel", "computer", {"host": "computer.example.net", "user": "admin", "privateKey": key})
         self.assertEqual(answer.status_code, 201, answer.text)
@@ -253,7 +253,7 @@ class TestAccessesApi(unittest.TestCase):
     def test_check_of_unknown_access(self) -> None:
         self.assertEqual(self.u.post(f"/api/credentials/{uuid.uuid4()}/verify").status_code, 404)
 
-    # --- adapter poczty z sejfu --------------------------------------------------------------------------------
+    # Poniższe testy dotyczą tematu: adapter poczty z sejfu.
 
     def test_mail_adapter_takes_password_from_vault_fallback_is_mail_env(self) -> None:
         from dataclasses import replace
@@ -269,9 +269,9 @@ class TestAccessesApi(unittest.TestCase):
                 broker=self.s.services.broker, jmap_transport=jmap_stub(stub_password),
             )  # fmt: skip
 
-        # nic w sejfie: zapas z ustawień (mail.env) — logowanie działa tylko z hasłem z mail.env
+        # Nic w sejfie: zapas z ustawień (mail.env) — logowanie działa tylko z hasłem z mail.env.
         self.s.in_loop(login_check_with(build_integrations_with_password("mail-env-password")))
-        # hasło w sejfie ma pierwszeństwo: serwer akceptuje wyłącznie hasło z sejfu
+        # Hasło w sejfie ma pierwszeństwo: serwer akceptuje wyłącznie hasło z sejfu.
         self.add("mail_app_password", "dnaharnowicz", {"password": MAIL_PASSPHRASE})
         self.s.in_loop(login_check_with(build_integrations_with_password(MAIL_PASSPHRASE)))
 
@@ -292,7 +292,7 @@ class TestAccessesApi(unittest.TestCase):
 
         self.assertEqual(self.s.in_loop(attempt), "E_CREDENTIAL_REVOKED")
 
-    # --- adapter wykonawczy ------------------------------------------------------------------------------------
+    # Poniższe testy dotyczą tematu: adapter wykonawczy.
 
     def test_executor_sudo_on_server_via_broker(self) -> None:
         self.add_sudo()
@@ -320,7 +320,7 @@ class TestAccessesApi(unittest.TestCase):
 
             return self.s.in_loop(work)
 
-        self.assertEqual(error_code("danaco-nexus", False), "E_NOT_FOUND")  # brak wpisu server_sudo także bez sudo
+        self.assertEqual(error_code("danaco-nexus", False), "E_NOT_FOUND")  # Brak wpisu server_sudo występuje także bez sudo.
         self.assertEqual(error_code("-oProxyCommand=x", False), "E_BAD_REQUEST")
         self.assertEqual(error_code("-oProxyCommand=x", True), "E_BAD_REQUEST")
         self.assertEqual(self.stub.calls, [])
@@ -357,7 +357,7 @@ class TestAccessesApi(unittest.TestCase):
 def login_check_with(integrations):
     async def work() -> None:
         client = await integrations.mail.jmap_factory("dnaharnowicz")
-        await client.check_login()  # 401 → JmapError, gdyby użyto hasła z mail.env zamiast z sejfu
+        await client.check_login()  # 401, następnie JmapError, gdyby użyto hasła z mail.env zamiast z sejfu.
         await client.close()
 
     return work

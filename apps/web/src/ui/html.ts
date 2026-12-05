@@ -6,7 +6,7 @@
 // Responsibility:   Implements html.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Pomocniki szablonów: ucieczka znaków, ikony (zestaw too-icons.svg), plakietki i formatowanie czasu.
 import { TEXT } from '../text/pl.ts';
@@ -19,7 +19,7 @@ export function esc(text: unknown): string {
 
 export const ICON_SPRITE = '/too-icons.svg';
 
-/** Ikona z zestawu (`#i-<nazwa>` w too-icons.svg), obrys 1,75 px; `small` = 16 px. */
+/** Funkcja zwraca ikonę z zestawu (`#i-<nazwa>` w too-icons.svg), obrys 1,75 px; `small` = 16 px. */
 export function icon(name: string, small = false): string {
   return `<too-icon nazwa="${esc(name)}"${small ? ' mala' : ''}></too-icon>`;
 }
@@ -47,7 +47,7 @@ export function registerComponents(): void {
 
 export type BadgeKind = 'ok' | 'warning' | 'error' | 'accent' | 'too' | 'decision' | '';
 
-/** Plakietka stanu — zawsze z tekstem (nie samym kolorem). `withoutDot` dla liczników. */
+/** Funkcja zwraca plakietkę stanu, zawsze z tekstem (nie samym kolorem). Parametr `withoutDot` jest przeznaczony dla liczników. */
 export function badge(kind: BadgeKind, text: string, withoutDot = false): string {
   return `<span class="too-badge${kind ? ` too-plakietka--${kind}` : ''}${withoutDot ? ' too-badge--without-dots' : ''}">${esc(text)}</span>`;
 }
@@ -66,7 +66,7 @@ export function hour(iso: string | undefined): string {
   return d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
 }
 
-/** Czas względny dla list: „dziś 09:41”, „wczoraj”, „13.10”. */
+/** Funkcja zwraca czas względny dla list: „dziś 09:41”, „wczoraj”, „13.10”. */
 export function relativeTime(iso: string | undefined, now: Date = new Date()): string {
   if (!iso) return '';
   const d = new Date(iso);
@@ -78,7 +78,7 @@ export function relativeTime(iso: string | undefined, now: Date = new Date()): s
   return d.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' });
 }
 
-/** Kwota w złotych z przecinkiem; przeliczenie z USD wg stałego kursu nie jest robione — wartości pokazujemy w USD. */
+/** Kwota w złotych z przecinkiem; przeliczenie z USD według stałego kursu nie jest robione — wartości pokazujemy w USD. */
 export function usd(amount: number | undefined): string {
   return `${(amount ?? 0).toFixed(2).replace('.', ',')} USD`;
 }

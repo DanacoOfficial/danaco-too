@@ -6,7 +6,7 @@
 // Responsibility:   Implements client.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Klient rdzenia aplikacji Windows: ten sam CoreClient co w kliencie webowym, z rejestracją typu „windows”
 // (rdzeń nadaje wtedy poziom „full”: sejf dostępów, autonomia, potwierdzenia krytyczne).
@@ -43,8 +43,8 @@ export class WindowsClient extends CoreClient {
         const data = (await answer.json()) as { code?: string; message?: string };
         if (data.code) errorCode = data.code;
         if (data.message) message = data.message;
-      } catch { /* ciało nie jest JSON — zostaje komunikat ogólny */ }
-      // Teksty błędów z TEXT.errors (contracts/schemas/text-pl.json), jak w kliencie webowym.
+      } catch { /* Ciało odpowiedzi nie jest JSON, więc zostaje komunikat ogólny. */ }
+      // Teksty błędów pochodzą z TEXT.errors (contracts/schemas/text-pl.json), jak w kliencie webowym.
       throw new CoreError(errorCode, message, answer.status);
     }
     return (await answer.json()) as DeviceRegistered;

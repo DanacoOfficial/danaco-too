@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents core-model-voice-memory-agents.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- Version:          1.0.0 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Rdzeń — model, głos, pamięć, agenci
 
@@ -23,7 +23,7 @@ Wzorzec wywołania (jak e-kancelaria, Lynx, eadmin-core): `danaco-code-cli comma
 | strumień | `chat.chunk` (z `seq`) do WS/SSE klienta, `chat.end` (`complete` / `interrupted` / `failed`) |
 | limit czasu | `model_timeout_s` (120 s) — przekroczenie = `E_MODEL_UNAVAILABLE`, proces zabity |
 | przerwanie | `POST /api/conversations/{id}/cancel` — zadanie tury jest anulowane, proces modelu zabity, wiadomość asystenta ze statusem `interrupted`, `chat.end` z powodem `interrupted`, wpis audytu `model.call` = `interrupted` |
-| koszt | zdarzenie `result` procesu → `model_usage` (tokeny, cache, `total_cost_usd`); agregat `GET /api/cost?days=30` |
+| koszt | zdarzenie `result` procesu, następnie `model_usage` (tokeny, cache, `total_cost_usd`); agregat `GET /api/cost?days=30` |
 | polityka | pusta lista `tools` w zdarzeniu `init` (inaczej proces zabity, `ModelPolicyError`); `tool_use` w odpowiedzi odrzucane |
 | pamięć | po zakończonej turze wpis `short_term` (źródło `conversation`, z osadzeniem, wpis audytu `memory.capture`); wyłączenie: `DANACO_TOO_MEMORY_CAPTURE_TURNS=false` |
 
@@ -50,13 +50,13 @@ Wpisy mają `embedding_model`; wyszukiwanie porównuje tylko wektory tego samego
 
 ### Przegląd pamięci długoterminowej co 90 dni
 
-Zadanie `memory.review` (worker produkcyjny `danaco_too_worker`; `python -m danaco_too.worker` służy tylko do diagnostyki i nie powinien działać równolegle z demonem, bo rodzaje zadań się nakładają): sprawdza codziennie (samo planuje następne uruchomienie za 24 h; klucze naprzemienne `memory.review.0/1`), czy są wpisy `long_term` bez zmiany od `retention_long_term_review_days` (90). Gdy są, a w ostatnich 90 dniach nie było powiadomienia: `NOTIFY too_events` → rdzeń publikuje `notify.created` (`kind=memory`) i zapisuje audyt `memory.review`. Nic nie jest usuwane. Łańcuch jest samoleczący: planista demona co dobę (i przy starcie) wywołuje `schedule_review`, który dodaje zadanie, gdy żadne nie czeka; błąd planowania (inny niż konflikt klucza) kończy zadanie ponowieniem, a nie cichym zgubieniem łańcucha. Klient: `GET /api/memory/review`, `POST /api/memory/{id}/confirm` (odnawia termin), `PUT`/`DELETE /api/memory/{id}`.
+Zadanie `memory.review` (worker produkcyjny `danaco_too_worker`; `python -m danaco_too.worker` służy tylko do diagnostyki i nie powinien działać równolegle z demonem, bo rodzaje zadań się nakładają): sprawdza codziennie (samo planuje następne uruchomienie za 24 h; klucze naprzemienne `memory.review.0/1`), czy są wpisy `long_term` bez zmiany od `retention_long_term_review_days` (90). Gdy są, a w ostatnich 90 dniach nie było powiadomienia: `NOTIFY too_events`, następnie rdzeń publikuje `notify.created` (`kind=memory`) i zapisuje audyt `memory.review`. Nic nie jest usuwane. Łańcuch jest samoleczący: planista demona co dobę (i przy starcie) wywołuje `schedule_review`, który dodaje zadanie, gdy żadne nie czeka; błąd planowania (inny niż konflikt klucza) kończy zadanie ponowieniem, a nie cichym zgubieniem łańcucha. Klient: `GET /api/memory/review`, `POST /api/memory/{id}/confirm` (odnawia termin), `PUT`/`DELETE /api/memory/{id}`.
 
 ## 3. Głos (decyzja „Głos: STT/TTS Google Cloud przez rdzeń”)
 
-Rozpoznawanie (`POST /api/voice/recognize?codec=OGG_OPUS|WEBM_OPUS|LINEAR16&frequency=…`, ciało = strumień audio, pl-PL) i synteza (`POST /api/voice/synthesize` → `audio` Ogg/Opus w base64) przez REST Google z kluczem API. REST `speech:recognize` jest synchroniczny: PCM dzielone na okna 55 s, kodeki Opus muszą mieścić się w jednym żądaniu (do ok. 1 min, 10 MB). Synteza: do 4800 bajtów tekstu.
+Rozpoznawanie (`POST /api/voice/recognize?codec=OGG_OPUS|WEBM_OPUS|LINEAR16&frequency=…`, ciało = strumień audio, pl-PL) i synteza (`POST /api/voice/synthesize`, następnie `audio` Ogg/Opus w base64) przez REST Google z kluczem API. REST `speech:recognize` jest synchroniczny: PCM dzielone na okna 55 s, kodeki Opus muszą mieścić się w jednym żądaniu (do ok. 1 min, 10 MB). Synteza: do 4800 bajtów tekstu.
 
-Klucz (decyzja „istniejący klucz Google”): istniejący klucz Google (`api/google-api.key`) administrator zapisuje jako `/etc/danaco/secrets/danaco-too/google-speech.json` (`{"apiKey": "…"}`, 0600, właściciel konto rdzenia; wartość nie jest nigdzie wypisywana). Włączenie: `DANACO_TOO_SPEECH_MODE=google` (domyślnie `off` → `E_VOICE_UNAVAILABLE`). Klucz idzie w nagłówku `X-Goog-Api-Key`, komunikaty błędów zawierają wyłącznie kod odpowiedzi; audyt zapisuje kodek, rozmiar i liczbę znaków, nigdy treść. Wymaga włączonych w projekcie Google API Cloud Speech-to-Text i Cloud Text-to-Speech oraz braku ograniczenia klucza uniemożliwiającego ruch z serwera (testy: atrapa HTTP i `FakeSpeech`).
+Klucz (decyzja „istniejący klucz Google”): istniejący klucz Google (`api/google-api.key`) administrator zapisuje jako `/etc/danaco/secrets/danaco-too/google-speech.json` (`{"apiKey": "…"}`, 0600, właściciel konto rdzenia; wartość nie jest nigdzie wypisywana). Włączenie: `DANACO_TOO_SPEECH_MODE=google` (domyślnie `off`, następnie `E_VOICE_UNAVAILABLE`). Klucz idzie w nagłówku `X-Goog-Api-Key`, komunikaty błędów zawierają wyłącznie kod odpowiedzi; audyt zapisuje kodek, rozmiar i liczbę znaków, nigdy treść. Wymaga włączonych w projekcie Google API Cloud Speech-to-Text i Cloud Text-to-Speech oraz braku ograniczenia klucza uniemożliwiającego ruch z serwera (testy: atrapa HTTP i `FakeSpeech`).
 
 ## 4. Orkiestracja agentów i decyzje
 

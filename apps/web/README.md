@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents README.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- Version:          1.0.0 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # apps/web — klient webowy Danaco Too
 
@@ -14,8 +14,8 @@ SPA w TypeScript bez frameworka (komponenty `too-*`, bundler Vite) oraz witryna 
 
 | Adres | Zawartość | Źródło |
 |---|---|---|
-| `/` | witryna produktu (strona główna: start, funkcje, platformy, bezpieczeństwo, pytania, stopka) | `site/` (komponenty `site/components/<name>/`, punkty montowania `site/pages/`, arkusze `site/styles/`, zasoby `site/assets/` → `/site/`), budowa `tools/build-site.mjs` |
-| `/app/` | aplikacja web (base `/app/`, trasy po `#`) | `src/`, `index.html`, `vite build` → `dist/app/` |
+| `/` | witryna produktu (strona główna: start, funkcje, platformy, bezpieczeństwo, pytania, stopka) | `site/` (komponenty `site/components/<name>/`, punkty montowania `site/pages/`, arkusze `site/styles/`, zasoby `site/assets/` i `/site/`), budowa `tools/build-site.mjs` |
+| `/app/` | aplikacja web (base `/app/`, trasy po `#`) | `src/`, `index.html`, `vite build` i `dist/app/` |
 | `/pobierz/`, `/polityka-prywatnosci/` | strony pobierania, instalacji, weryfikacji; polityka prywatności | `public/download/`, `site/pages/privacy-policy/` (katalogi źródłowe mają nazwy angielskie; budowa zapisuje je pod polskimi adresami według tabeli `ADDRESSES` w `tools/build-site.mjs`) |
 | `/fonts/`, `/logo/`, `/too-icons.svg`, `/icon.svg` | pliki publiczne wspólne dla witryny i aplikacji | `public/` (kopiowane przez budowę witryny; `publicDir: false` w Vite) |
 
@@ -27,7 +27,7 @@ Ekran parowania ma dwa tryby: **Pierwsze urządzenie** (domyślny dla przegląda
 
 ## Wygląd
 
-System projektowy Too: tokeny `--too-*` z `packages/typescript/design-tokens/dist/too.css` (źródło: `contracts/schemas/design-tokens.json`), zestaw komponentów `too-kit.css`, logo i ikony z `design/brand/`. Ekrany odwzorowują makiety `design/mockups/too-*.html` (02 rozmowa, 04 pamięć, 05 kontekst, 06 wiadomości, 07 decyzje, 11 ustawienia, 12 dziennik). Ciemny motyw jest domyślny; jasny i systemowy w Ustawieniach → Wygląd.
+System projektowy Too: tokeny `--too-*` z `packages/typescript/design-tokens/dist/too.css` (źródło: `contracts/schemas/design-tokens.json`), zestaw komponentów `too-kit.css`, logo i ikony z `design/brand/`. Ekrany odwzorowują makiety `design/mockups/too-*.html` (02 rozmowa, 04 pamięć, 05 kontekst, 06 wiadomości, 07 decyzje, 11 ustawienia, 12 dziennik). Ciemny motyw jest domyślny; jasny i systemowy w Ustawieniach, następnie Wygląd.
 
 - `src/styles/too.css` — kopia tokenów (wytwór generatora, bez gradientów spoza tożsamości Too),
 - `src/styles/kit.css` — komponenty `too-*` z makiet (bez pasków makiet i krojów),
@@ -42,7 +42,7 @@ System projektowy Too: tokeny `--too-*` z `packages/typescript/design-tokens/dis
 - Kontekst (`/api/context`, `/api/cost`, `/api/work-orders`): zdanie podsumowania, kafle, najbliższe terminy, agenci.
 - Wiadomości (poczta, `/api/mail*`): poziom autonomii kategorii, wiadomość z poleceniem jako dane, szkic odpowiedzi, zatwierdzenie/cofnięcie w kolejce. SMS nie ma trasy listy w rdzeniu — nie jest pokazywany.
 - Decyzje i agenci, Dziennik (oś czasu / tabela, filtry, cofnięcie, eksport CSV), Ustawienia: Wygląd, Autonomia, **Dostępy**, Urządzenia.
-- Ustawienia → Dostępy (`docs/architecture/access-vault.md`, `/api/credentials*`): lista wg rodzaju, formularz wg rodzaju (poczta, komputer, serwer sudo, sesja), „Sprawdź”, „Odwołaj”, potwierdzenie krytyczne (`confirmation` podpisane kluczem urządzenia: `DANACO-TOO-CONFIRM-V1`, deviceId, `access.add`, SHA-256 kanonicznego ciała, czas). Sejf obsługują wyłącznie urządzenia poziomu `full`; urządzenie `browser` dostaje objaśnienie zamiast listy. Wartości sekretów nie są pokazywane, a pola formularza są zerowane po zapisie.
+- Ustawienia > Dostępy (`docs/architecture/access-vault.md`, `/api/credentials*`): lista według rodzaju, formularz według rodzaju (poczta, komputer, serwer sudo, sesja), „Sprawdź”, „Odwołaj”, potwierdzenie krytyczne (`confirmation` podpisane kluczem urządzenia: `DANACO-TOO-CONFIRM-V1`, deviceId, `access.add`, SHA-256 kanonicznego ciała, czas). Sejf obsługują wyłącznie urządzenia poziomu `full`; urządzenie `browser` dostaje objaśnienie zamiast listy. Wartości sekretów nie są pokazywane, a pola formularza są zerowane po zapisie.
 - Aplikacje: lista wersji testowych z `/releases/latest.json`.
 - Układ mobilny (nawigacja dolna, lista/szczegół), motyw, rozmiar tekstu do 200 %, ograniczenie ruchu, klawiatura i fokus.
 

@@ -6,7 +6,7 @@
 // Responsibility:   Implements time.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Czas do podpisów żądań: zegar urządzenia poprawiony o różnicę wobec rdzenia (nagłówek Date odpowiedzi).
 // Rdzeń odrzuca żądania ze znacznikiem czasu spoza okna ±120 s (E_UNAUTHORIZED), a zegary urządzeń bywają przesunięte
@@ -21,7 +21,7 @@ export const MAX_OFFSET_S = 86_400;
 /** Różnice do tylu sekund pomijamy — mieszczą się w oknie rdzenia, a korekta wprowadzałaby tylko szum. */
 export const CORRECTION_THRESHOLD_S = 5;
 
-/** Bieżący czas rdzenia (s od epoki Unix): zegar urządzenia plus ustalone przesunięcie. */
+/** Funkcja zwraca bieżący czas rdzenia (s od epoki Unix): zegar urządzenia plus ustalone przesunięcie. */
 export function coreTime(): number {
   return Math.floor(Date.now() / 1000) + offsetS;
 }

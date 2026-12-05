@@ -6,7 +6,7 @@
 // Responsibility:   Implements sync-tokens.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Podmiana tokenów wyglądu rozszerzenia na aktualne: tokeny --too-* z wytworu generatora
 // (packages/typescript/design-tokens/dist/too.css; gdy go nie ma w źródle — z apps/web/src/styles/too.css),

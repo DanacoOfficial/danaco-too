@@ -6,9 +6,9 @@
 # Responsibility:   Implements test_conversation_tools.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Pętla wywołań narzędzi w turze właściciela (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): model → rdzeń wykonuje → wynik → model (bez bazy)."""
+"""Pętla wywołań narzędzi w turze właściciela (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): model, następnie rdzeń wykonuje, następnie wynik, następnie model (bez bazy)."""
 
 import unittest
 import uuid
@@ -84,14 +84,14 @@ class TestLoopTools(unittest.IsolatedAsyncioTestCase):
         await services._execute_turn(CONVERSATION, "znajdź notatki", "c1", DEVICE)
 
         gate = services.gate
-        self.assertEqual(gate.passes, 2)  # model wywołał narzędzie, dostał wynik, odpowiedział
-        self.assertTrue(all(gate.owner_flags))  # tura właściciela
+        self.assertEqual(gate.passes, 2)  # Model wywołał narzędzie, dostał wynik, odpowiedział.
+        self.assertTrue(all(gate.owner_flags))  # To jest tura właściciela.
         self.assertEqual(len(executed), 1)
         self.assertEqual(executed[0][0], {"query": "notes"})
         self.assertEqual(executed[0][1], f"device:{DEVICE}")
-        # wynik narzędzia trafił do modelu w drugim promptcie
+        # Wynik narzędzia trafił do modelu w drugim promptcie.
         self.assertIn("notatka 1", gate.prompts[1])
-        # użytkownik dostał tekst odpowiedzi i zakończenie tury
+        # Użytkownik dostał tekst odpowiedzi i zakończenie tury.
         events = hub.replay_since(start)
         text = "".join(e["payload"]["text"] for e in events if e["type"] == "chat.chunk")
         self.assertEqual(text, "Znalazłem notatki.")
@@ -102,7 +102,7 @@ class TestLoopTools(unittest.IsolatedAsyncioTestCase):
         hub = EventHub()
         services = ConversationService(PoolStub(), load_config({}), hub, AuditStub(), ToolGate())
         await services._execute_turn(CONVERSATION, "x", "c1", DEVICE)
-        self.assertEqual(services.gate.passes, 1)  # tool_use zignorowane, bo brak wykonawcy
+        self.assertEqual(services.gate.passes, 1)  # `tool_use` jest zignorowane, bo brakuje wykonawcy.
 
 
 if __name__ == "__main__":

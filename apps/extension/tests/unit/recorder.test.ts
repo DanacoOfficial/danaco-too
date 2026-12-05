@@ -6,7 +6,7 @@
 // Responsibility:   Implements recorder.test.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Nagrywarka: zwalnianie mikrofonu przy anulowaniu w trakcie getUserMedia i przy błędzie MediaRecorder (atrapy API przeglądarki).
 import { afterEach, beforeEach, test } from 'node:test';
@@ -75,7 +75,7 @@ test('anulowanie w trakcie getUserMedia zatrzymuje ścieżki strumienia i nie st
   microphoneStub(() => new Promise<Stream>((ok) => { deliver = () => ok(stream); }));
   const n = new Recorder();
   const start = n.start(() => undefined);
-  n.cancel(); // użytkownik anuluje, zanim przeglądarka zakończy pytanie o zgodę
+  n.cancel(); // Użytkownik anuluje, zanim przeglądarka zakończy pytanie o zgodę.
   deliver();
   await assert.rejects(start, (e: unknown) => e instanceof DOMException && e.name === 'AbortError');
   assert.equal(stream.paths[0]!.stopped, true, 'mikrofon nie może zostać włączony');

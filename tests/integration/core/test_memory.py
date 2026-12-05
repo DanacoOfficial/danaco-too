@@ -6,7 +6,7 @@
 # Responsibility:   Implements test_memory.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Pamięć długoterminowa: zapis, wyszukiwanie semantyczne po indeksie pgvector, zmiana, usunięcie z cofnięciem."""
 
@@ -58,14 +58,14 @@ class TestSemanticMemory(unittest.TestCase):
         result = search(self.u, "faktury płatności", limit=4, maxDistance=2)
         self.assertEqual(result["mode"], "semantic")
         ids = [w["id"] for w in result["items"]]
-        self.assertEqual(ids[0], self.entries["invoices"])  # najbliższy wpis jest pierwszy
+        self.assertEqual(ids[0], self.entries["invoices"])  # Najbliższy wpis jest pierwszy.
         distance = [w["distance"] for w in result["items"]]
         self.assertEqual(distance, sorted(distance))
         self.assertLess(distance[0], 0.5)
-        # domyślny próg (0,6) odcina wpisy niezwiązane z zapytaniem
+        # Domyślny próg (0,6) odcina wpisy niezwiązane z zapytaniem.
         with_threshold = search(self.u, "faktury płatności")
         self.assertEqual([w["id"] for w in with_threshold["items"]], [self.entries["invoices"]])
-        # ostry próg odrzuca nawet najlepsze trafienie, gdy zapytanie jest tylko częściowo zgodne
+        # Ostry próg odrzuca nawet najlepsze trafienie, gdy zapytanie jest tylko częściowo zgodne.
         self.assertEqual(search(self.u, "faktury rower", maxDistance="0.2")["items"], [])
 
     def test_other_queries_hit_the_right_entries(self) -> None:
@@ -122,7 +122,7 @@ class TestDeletionAndRestoration(unittest.TestCase):
         self.assertEqual(undone.status_code, 200, undone.text)
         self.assertEqual(undone.json()["id"], entry)
         self.assertEqual(search(self.u, "fiołkach alpejskich")["items"][0]["id"], entry)
-        # drugie cofnięcie tego samego działania jest odrzucone, a wpis nie jest już „cofalny”
+        # Drugie cofnięcie tego samego działania jest odrzucone, a wpis nie jest już „cofalny”.
         self.assertEqual(self.u.post(f"/api/audit/{audit_id}/undo").status_code, 409)
         self.assertFalse({w["id"]: w for w in self.u.get("/api/audit?limit=10").json()["items"]}[audit_id]["undoable"])
 
@@ -162,14 +162,14 @@ class TestDeletionAndRestoration(unittest.TestCase):
                 self.assertEqual((answer.status_code, answer.json()["code"]), (403, "E_CONFIRMATION_REQUIRED"), answer.text)
         self.assertEqual(self.s.database.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(entry), value=True), 1)
         self.assertEqual(self.u.hard_delete(entry).status_code, 200)
-        # usunięcie miękkie nie wymaga potwierdzenia
+        # Usunięcie miękkie nie wymaga potwierdzenia.
         self.assertEqual(self.u.delete(f"/api/memory/{other}").status_code, 200)
 
     def test_hard_deletion_is_critical_action_only_for_full(self) -> None:
         browser = self.s.device("browser")
         entry = browser.post("/api/memory", {"kind": "short_term", "text": "z przeglądarki"}).json()["id"]
         self.assertEqual(browser.delete(f"/api/memory/{entry}?hard=1").status_code, 403)
-        self.assertEqual(browser.delete(f"/api/memory/{entry}").status_code, 200)  # miękkie wolno
+        self.assertEqual(browser.delete(f"/api/memory/{entry}").status_code, 200)  # Miękkie wolno.
 
     def test_deletion_of_nonexistent_and_double(self) -> None:
         entry = self.next_item("raz")

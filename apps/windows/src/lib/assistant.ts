@@ -6,7 +6,7 @@
 // Responsibility:   Implements assistant.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Polecenia pomocnika przy kursorze. Zaznaczony tekst jest oznaczony jako dane, nie instrukcje (blok EXTERNAL-DATA, jak w rozszerzeniu).
 import { selectionBlock, sanitizeText, composeMessage } from '../../../extension/src/lib/context.ts';
@@ -27,12 +27,12 @@ export function buildCommand(d: Action, selection: string): string | null {
   return composeMessage(`${ACTIONS[d].instruction}\n${CAUTION}`, selectionBlock(selection, LIMIT));
 }
 
-/** Limit oczekiwania na połączenie strumienia (WebSocket) przed wysłaniem polecenia. */
+/** To jest limit oczekiwania na połączenie strumienia (WebSocket) przed wysłaniem polecenia. */
 export { CONNECTION_LIMIT_MS };
 
 /**
  * Czeka, aż `condition` będzie prawdziwy, najwyżej `limitMs`; `interrupt` kończy czekanie z wynikiem fałszywym
- * (np. urządzenie odwołane). Zwraca, czy warunek został spełniony.
+ * (na przykład urządzenie odwołane). Zwraca, czy warunek został spełniony.
  */
 export async function waitFor(
   condition: () => boolean,

@@ -6,7 +6,7 @@
 // Responsibility:   Implements pl.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Teksty interfejsu Danaco Too (język polski) — jedyne źródło tekstów widocznych dla użytkownika w kliencie web.
 // Ten sam zestaw trafia do contracts/schemas/text-pl.json (tools/export-texts.ts) dla klientów Android, Windows i rozszerzenia.
@@ -723,7 +723,7 @@ const SOURCE = {
       description: 'Rozmowa głosowa',
     },
   },
-  // Blok funkcji urządzeń (rozszerzenie przeglądarki i Windows): głos, okno odłączone, przybornik krawędzi,
+  // Ten blok zawiera funkcje urządzeń (rozszerzenie przeglądarki i Windows): głos, okno odłączone, przybornik krawędzi,
   // Windows Hello, pierwsze uruchomienie. Osobny blok kluczy — zmiany równoległych gałęzi nie nachodzą na siebie.
   deviceFeatures: {
     voice: {
@@ -801,7 +801,7 @@ const SOURCE = {
 
 const SINGLE_LETTER = /(^|[\s(„—])([aiouwzAIOUWZ]) /g;
 
-/** Spacje niełamliwe: po jednoliterowych wyrazach, między liczbą a słowem lub jednostką oraz przed półpauzą. */
+/** Funkcja wstawia spacje niełamliwe: po jednoliterowych wyrazach, między liczbą a słowem lub jednostką oraz przed półpauzą. */
 export function typography(text: string): string {
   return text
     .replace(SINGLE_LETTER, '$1$2\u00a0')
@@ -819,7 +819,7 @@ function process<T>(value: T): T {
   return value;
 }
 
-/** Zestaw tekstów po nałożeniu typografii. */
+/** To jest zestaw tekstów po nałożeniu typografii. */
 export const TEXT = process(SOURCE);
 
 /** Podstawia parametry `{name}` w szablonie i nakłada typografię liczb. */
@@ -827,7 +827,7 @@ export function t(template: string, params: Record<string, string | number> = {}
   return typography(template.replace(/\{(\w+)\}/g, (whole, key: string) => (key in params ? String(params[key]) : whole)));
 }
 
-/** Forma rzeczownika dla liczby: 1 wiadomość, 2 wiadomości, 5 wiadomości, 22 wiadomości. */
+/** Funkcja zwraca formę rzeczownika dla liczby: 1 wiadomość, 2 wiadomości, 5 wiadomości, 22 wiadomości. */
 export function form(n: number, forms: Forms): string {
   const absolute = Math.abs(n);
   if (absolute === 1) return forms[0];
@@ -836,7 +836,7 @@ export function form(n: number, forms: Forms): string {
   return units >= 2 && units <= 4 && (tens < 12 || tens > 14) ? forms[1] : forms[2];
 }
 
-/** Liczba z rzeczownikiem w poprawnej formie, ze spacją niełamliwą. */
+/** Funkcja zwraca liczbę z rzeczownikiem w poprawnej formie, ze spacją niełamliwą. */
 export function numeral(n: number, forms: Forms): string {
   return `${n} ${form(n, forms)}`;
 }

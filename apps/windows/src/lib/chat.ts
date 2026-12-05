@@ -6,7 +6,7 @@
 // Responsibility:   Implements chat.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Stan rozmowy: czyste funkcje — scalanie strumienia chat.chunk / chat.end.
 import type { ChatChunk, ChatEnd, MessageInfo } from '@danaco-too/contract';
@@ -16,7 +16,7 @@ export interface MessageUi {
   role: 'user' | 'assistant' | 'system';
   text: string;
   status: 'ongoing' | 'complete' | 'interrupted' | 'failed';
-  /** Indeksy fragmentów już dołączonych (odporność na powtórzenia po wznowieniu). */
+  /** Pole zawiera indeksy fragmentów już dołączonych (odporność na powtórzenia po wznowieniu). */
   indexes: number[];
 }
 
