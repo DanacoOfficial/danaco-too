@@ -1,0 +1,20 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+# Konfiguracja Dependabota dla ekosystemu npm (pnpm). Dependabot aktualizuje obszar pnpm wyłącznie z jego korzenia:
+# katalog "/" zawiera pnpm-workspace.yaml i pnpm-lock.yaml obejmujące apps/windows, apps/web i packages/typescript/*,
+# więc podkatalogów tego obszaru nie wpisuje się osobno (błąd misconfigured_tooling przy wpisie /apps/windows).
+# apps/extension ma własny korzeń pnpm (własny pnpm-workspace.yaml i pnpm-lock.yaml), więc jest osobnym wpisem.
+# open-pull-requests-limit: 0 wyłącza PR-y planowanych aktualizacji wersji; aktualizacje bezpieczeństwa działają dalej.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+  - package-ecosystem: "npm"
+    directory: "/apps/extension"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
