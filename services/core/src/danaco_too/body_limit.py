@@ -8,7 +8,7 @@ w `cialo_json` działał za późno. Middleware stoi przed routingiem i uwierzyt
 - nagłówek `Content-Length` większy od limitu = odpowiedź błędu od razu, bez czytania ciała;
 - strumień bez nagłówka (chunked) jest liczony w locie i przerywany po przekroczeniu limitu.
 Odpowiedź ma format błędów API (`E_BAD_REQUEST`, status z kontraktu), bez nowego kodu błędu. Limit ogólny to 2 MB;
-dla wybranych ścieżek (nagrania mowy `/api/glos/rozpoznaj`) obowiązuje wyższy, z konfiguracji.
+dla wybranych ścieżek (nagrania mowy `/api/voice/recognize`) obowiązuje wyższy, z konfiguracji.
 Limity proxy (Caddy) i systemd (danaco-config) są poza repozytorium.
 """
 

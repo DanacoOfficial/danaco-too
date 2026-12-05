@@ -18,7 +18,7 @@ export class KlientWindows extends KlientRdzenia {
   }
 
   override async zarejestruj(kod: string, nazwa: string, kluczPubliczny: string, prywatny: CryptoKey): Promise<DeviceRegistered> {
-    const sciezka = '/api/urzadzenia/rejestracja';
+    const sciezka = '/api/devices/registration';
     const cialo = JSON.stringify({ pairingCode: kod, deviceName: nazwa, deviceType: 'windows', publicKey: kluczPubliczny });
     const podpis = await naglowkiPodpisu(prywatny, 'POST', sciezka, cialo, IDENTYFIKATOR_REJESTRACJI);
     let odpowiedz: Response;
@@ -37,7 +37,7 @@ export class KlientWindows extends KlientRdzenia {
         if (dane.code) kodBledu = dane.code;
         if (dane.message) komunikat = dane.message;
       } catch { /* ciało nie jest JSON — zostaje komunikat ogólny */ }
-      // Teksty błędów z TEKST.bledy (contracts/text-pl.json), jak w kliencie webowym.
+      // Teksty błędów z TEKST.bledy (contracts/schemas/text-pl.json), jak w kliencie webowym.
       throw new BladRdzenia(kodBledu, komunikat, odpowiedz.status);
     }
     return (await odpowiedz.json()) as DeviceRegistered;

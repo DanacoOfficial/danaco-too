@@ -25,12 +25,12 @@ CACHE_SYSTEM = "/danaco-nexus/danaco-cache/system"
 
 def _korzen_repozytorium() -> Path | None:
     kandydat = Path(__file__).resolve().parents[4]
-    return kandydat if (kandydat / "databases" / "too" / "migrations").is_dir() else None
+    return kandydat if (kandydat / "databases" / "migrations").is_dir() else None
 
 
 def _domyslne_migracje() -> str:
     korzen = _korzen_repozytorium()
-    return str(korzen / "databases" / "too" / "migrations") if korzen else ""
+    return str(korzen / "databases" / "migrations") if korzen else ""
 
 
 def _lista_json(wartosc: Any) -> list[str]:

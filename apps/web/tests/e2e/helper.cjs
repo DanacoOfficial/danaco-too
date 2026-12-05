@@ -7,7 +7,7 @@ function czekajNaPort(port, limitMs = 15000) {
   const start = Date.now();
   return new Promise((rozwiaz, odrzuc) => {
     const proba = () => {
-      http.get({ host: '127.0.0.1', port, path: '/api/zdrowie' }, (r) => { r.resume(); rozwiaz(); })
+      http.get({ host: '127.0.0.1', port, path: '/api/health' }, (r) => { r.resume(); rozwiaz(); })
         .on('error', () => {
           if (Date.now() - start > limitMs) odrzuc(new Error('Serwer atrapy nie wystartował'));
           else setTimeout(proba, 150);
@@ -17,7 +17,7 @@ function czekajNaPort(port, limitMs = 15000) {
   });
 }
 
-/** Zwraca { stop } po tym, jak serwer i mock-core odpowiadają na /api/zdrowie. */
+/** Zwraca { stop } po tym, jak serwer i mock-core odpowiadają na /api/health. */
 async function uruchomSerwer({ dist, port, mockSkrypt, portMock = 18491 }) {
   const argumenty = [path.join(__dirname, 'mock-server.mjs'), '--dist', dist, '--port', String(port), '--mock-core', String(portMock)];
   if (mockSkrypt) argumenty.push('--mock-skrypt', mockSkrypt);

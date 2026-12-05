@@ -72,12 +72,12 @@ class AsystentZasadyTest {
         assertEquals(Problem.BRAK_PAROWANIA, SerwerToo.problemZ("E_DEVICE_REVOKED"))
     }
 
-    /** Wszystkie klucze tekstów używane w kodzie Androida istnieją w contracts/text-pl.json (blok teksty.android). */
+    /** Wszystkie klucze tekstów używane w kodzie Androida istnieją w contracts/schemas/text-pl.json (blok teksty.android). */
     @Test
     fun kluczeTekstowIstniejaWTekstPlJson() {
-        val korzen = generateSequence(File("").absoluteFile) { it.parentFile }.firstOrNull { File(it, "contracts/text-pl.json").isFile }
+        val korzen = generateSequence(File("").absoluteFile) { it.parentFile }.firstOrNull { File(it, "contracts/schemas/text-pl.json").isFile }
             ?: return // budowa poza monorepo
-        Teksty.ustaw(File(korzen, "contracts/text-pl.json").readText())
+        Teksty.ustaw(File(korzen, "contracts/schemas/text-pl.json").readText())
         val zrodla = File(korzen, "apps/android/app/src/main/kotlin").walkTopDown().filter { it.extension == "kt" }.toList()
         val wzorzec = Regex("Teksty\\.t\\(\\s*\"([a-zA-Z.]+)\"")
         val klucze = zrodla.flatMap { f -> wzorzec.findAll(f.readText()).map { it.groupValues[1] }.toList() }.toSet() +
@@ -92,8 +92,8 @@ class AsystentZasadyTest {
 
     @Test
     fun tekstyBezNazwyProducentaModelu() {
-        val korzen = generateSequence(File("").absoluteFile) { it.parentFile }.firstOrNull { File(it, "contracts/text-pl.json").isFile } ?: return
-        val json = File(korzen, "contracts/text-pl.json").readText()
+        val korzen = generateSequence(File("").absoluteFile) { it.parentFile }.firstOrNull { File(it, "contracts/schemas/text-pl.json").isFile } ?: return
+        val json = File(korzen, "contracts/schemas/text-pl.json").readText()
         val android = json.substringAfter("\"android\": {")
         for (zakazane in listOf("Claude", "Anthropic", "OpenAI", "GPT", "Gemini", "Danaco Official")) {
             assertFalse(zakazane in android, "zakazana nazwa w tekstach Androida: $zakazane")

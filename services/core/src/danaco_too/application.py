@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
-"""Aplikacja ASGI rdzenia (Starlette): /api/zdrowie, trasy API, kanał zdarzeń WS i SSE."""
+"""Aplikacja ASGI rdzenia (Starlette): /api/health, trasy API, kanał zdarzeń WS i SSE."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from . import api, credentials_api, ws
+from . import access_vault_api, api, ws
 from .body_limit import LIMIT_CIALA_B, LimitCiala
 from .config import Config, wczytaj_konfiguracje
 from .errors import ApiError
@@ -56,7 +56,7 @@ async def obsluz_wyjatek(request: Request, blad: Exception) -> JSONResponse:
 
 
 def utworz_aplikacje(konfiguracja: Config | None = None, fabryka_uslug: FabrykaUslug | None = None) -> Starlette:
-    """Buduje aplikację. Bez bazy (brak pg_host/pg_dsn i fabryki) działa tylko /api/zdrowie."""
+    """Buduje aplikację. Bez bazy (brak pg_host/pg_dsn i fabryki) działa tylko /api/health."""
     konfiguracja = konfiguracja or wczytaj_konfiguracje()
 
     @asynccontextmanager
@@ -84,16 +84,16 @@ def utworz_aplikacje(konfiguracja: Config | None = None, fabryka_uslug: FabrykaU
 
     return Starlette(
         routes=[
-            Route("/api/zdrowie", zdrowie, methods=["GET"]),
+            Route("/api/health", zdrowie, methods=["GET"]),
             *api.trasy(),
             *integracje_api.trasy(),
-            *credentials_api.trasy(),  # „Dostępy”: sejf poświadczeń
+            *access_vault_api.trasy(),  # „Dostępy”: sejf poświadczeń
             *ws.trasy(),
         ],
         lifespan=cykl_zycia,
         middleware=[
             # limit ciała przed uwierzytelnieniem: ogólny 2 MB, dla nagrań mowy wyższy z konfiguracji
-            Middleware(LimitCiala, limit_b=LIMIT_CIALA_B, limity_sciezek={"/api/glos/rozpoznaj": konfiguracja.speech_max_audio_bytes}),
+            Middleware(LimitCiala, limit_b=LIMIT_CIALA_B, limity_sciezek={"/api/voice/recognize": konfiguracja.speech_max_audio_bytes}),
         ],
         exception_handlers={
             ApiError: obsluz_blad_api,

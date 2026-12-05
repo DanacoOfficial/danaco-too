@@ -1,15 +1,15 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
-"""Zgodność tras rdzenia z contracts/contract.json: każda trasa HTTP jest w kontrakcie i odwrotnie; kody błędów istnieją."""
+"""Zgodność tras rdzenia z contracts/schemas/contract.json: każda trasa HTTP jest w kontrakcie i odwrotnie; kody błędów istnieją."""
 
 import json
 import re
 import unittest
 from pathlib import Path
 
-KORZEN = Path(__file__).resolve().parents[2]
-KONTRAKT = json.loads((KORZEN / "contracts" / "contract.json").read_text(encoding="utf-8"))
+KORZEN = Path(__file__).resolve().parents[3]
+KONTRAKT = json.loads((KORZEN / "contracts" / "schemas" / "contract.json").read_text(encoding="utf-8"))
 ZRODLA = sorted((KORZEN / "services" / "core" / "src" / "danaco_too").rglob("*.py"))
 
 try:

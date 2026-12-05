@@ -8,7 +8,7 @@ Wymaga klastra PostgreSQL z `tools/test-cluster.sh` (zmienne DANACO_TOO_TEST_PG_
 
     with SerwerProba(model_scenariusz="powitanie") as serwer:
         klient = serwer.klient()           # zarejestrowane urządzenie typu full, podpisuje żądania Ed25519
-        odpowiedz = klient.get("/api/stan")
+        odpowiedz = klient.get("/api/status")
         print(serwer.rss_mb(), serwer.dziennik())
 """
 
@@ -56,8 +56,8 @@ class KlientHttp:
     def zarejestruj(self, kod: str) -> httpx.Response:
         dane = {"pairingCode": kod, "deviceName": self.nazwa, "deviceType": self.typ, "publicKey": self.klucz.publiczny_b64}
         cialo = json.dumps(dane, separators=(",", ":")).encode()
-        naglowki = self.klucz.naglowki("POST", "/api/urzadzenia/rejestracja", cialo, auth.REJESTRACJA)
-        odpowiedz = self.http.post("/api/urzadzenia/rejestracja", content=cialo,
+        naglowki = self.klucz.naglowki("POST", "/api/devices/registration", cialo, auth.REJESTRACJA)
+        odpowiedz = self.http.post("/api/devices/registration", content=cialo,
                                    headers={**naglowki, "content-type": "application/json"})  # fmt: skip
         if odpowiedz.status_code == 201:
             self.id = odpowiedz.json()["deviceId"]
@@ -116,7 +116,7 @@ class SerwerProba:
             if self.proces.poll() is not None:
                 raise RuntimeError(f"serwer próbny zakończył się kodem {self.proces.returncode}:\n{self.dziennik()[-2000:]}")
             try:
-                if httpx.get(f"{self.adres}/api/zdrowie", timeout=1).status_code == 200:
+                if httpx.get(f"{self.adres}/api/health", timeout=1).status_code == 200:
                     self.czas_startu_s = time.monotonic() - start
                     return self
             except httpx.HTTPError:

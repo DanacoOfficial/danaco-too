@@ -33,7 +33,7 @@ data class ConversationState(
 
 /**
  * Reduktor rozmowy — przeniesiony z klienta web (`apps/web/src/core/conversation.ts`): fragmenty odpowiedzi dopisywane do
- * dymka w toku, duplikaty pomijane po numerze fragmentu, historia z `GET /api/rozmowy/{id}/wiadomosci`.
+ * dymka w toku, duplikaty pomijane po numerze fragmentu, historia z `GET /api/conversations/{id}/messages`.
  */
 object ConversationReducer {
     private val timeFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())

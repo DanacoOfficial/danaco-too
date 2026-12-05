@@ -14,7 +14,7 @@ function typTs(zapis) {
 }
 
 const NAGLOWEK = (kontrakt, hash) =>
-  `// WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).\n// Źródło: contracts/contract.json, contractVersion ${kontrakt.contractVersion}, hash ${hash}.\n`;
+  `// WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/schemas/contract.json i generate.mjs).\n// Źródło: contracts/schemas/contract.json, contractVersion ${kontrakt.contractVersion}, hash ${hash}.\n`;
 
 export function emitujTypescript(kontrakt, hash) {
   const w = [NAGLOWEK(kontrakt, hash)];

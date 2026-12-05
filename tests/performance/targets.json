@@ -14,7 +14,7 @@
     {"id": "P11", "nazwa": "Rozmiar instalatora NSIS", "cel": "≤ 15 MB, po instalacji ≤ 50 MB", "jednostka": "MB", "max": 15, "tryb": "auto", "skrypt": "tests/performance/size_budgets.sh"},
     {"id": "P12", "nazwa": "Rozmiar rozszerzenia (ZIP)", "cel": "≤ 500 KB", "jednostka": "KB", "max": 500, "tryb": "auto", "skrypt": "tests/performance/size_budgets.sh"},
     {"id": "P13", "nazwa": "Pamięć rdzenia", "cel": "RSS w spoczynku ≤ 250 MB; pod obciążeniem 20 klientów WS i 1000 zdarzeń/s przez 2 min ≤ 512 MB", "jednostka": "MB", "max": 250, "max_obciazenie": 512, "tryb": "auto", "skrypt": "tests/performance/core_benchmark.py"},
-    {"id": "P14", "nazwa": "TTFB API / połączenie WS / narzut strumienia modelu", "cel": "GET /api/stan p95 ≤ 100 ms; WS ≤ 300 ms; narzut rdzenia na strumień modelu ≤ 150 ms", "jednostka": "ms", "p95_max": 100, "ws_max": 300, "narzut_max": 150, "tryb": "auto", "skrypt": "tests/performance/core_benchmark.py", "uwaga": "pomiar bezpośredni na 127.0.0.1 (bez Caddy) — dolne ograniczenie; za Caddy mierzy się osobno na serwerze"},
+    {"id": "P14", "nazwa": "TTFB API / połączenie WS / narzut strumienia modelu", "cel": "GET /api/status p95 ≤ 100 ms; WS ≤ 300 ms; narzut rdzenia na strumień modelu ≤ 150 ms", "jednostka": "ms", "p95_max": 100, "ws_max": 300, "narzut_max": 150, "tryb": "auto", "skrypt": "tests/performance/core_benchmark.py", "uwaga": "pomiar bezpośredni na 127.0.0.1 (bez Caddy) — dolne ograniczenie; za Caddy mierzy się osobno na serwerze"},
     {"id": "P15", "nazwa": "Jakość rozpoznawania słowa aktywującego", "cel": "fałszywe wyzwolenia ≤ 1/dobę, odrzucenia ≤ 5 % w 50 próbach", "jednostka": "%", "max": 5, "tryb": "urzadzenie", "skrypt": "tests/performance/devices/wake_word.md"}
   ]
 }

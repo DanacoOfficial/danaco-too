@@ -99,7 +99,7 @@ def _manifesty_rozszerzenia() -> dict[str, dict]:
     wynik: dict[str, dict] = {}
     node = shutil.which("node")
     if node and MANIFEST_MJS.exists():
-        wersja = json.loads((KORZEN / "contracts" / "version.json").read_text(encoding="utf-8"))["wersja"]
+        wersja = json.loads((KORZEN / "contracts" / "schemas" / "version.json").read_text(encoding="utf-8"))["wersja"]
         kod = (
             f"import {{ zbudujManifest }} from {json.dumps(MANIFEST_MJS.as_uri())};\n"
             f"const w = {json.dumps(wersja)};\n"

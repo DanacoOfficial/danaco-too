@@ -3,7 +3,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 """Próbna instancja rdzenia na wolnym porcie lokalnym (uvicorn jako osobny proces) + mock procesu Code CLI.
 
-Sprawdza to, co widzi Danaco Official: start z konfiguracji środowiska, /api/zdrowie, rejestrację kodem z konsoli admin,
+Sprawdza to, co widzi Danaco Official: start z konfiguracji środowiska, /api/health, rejestrację kodem z konsoli admin,
 podpisane żądania po prawdziwym HTTP, strumień SSE na żywo, dziennik techniczny bez treści i łagodne zakończenie (SIGTERM).
 """
 
@@ -59,12 +59,12 @@ class TestInstancjaProbna(unittest.TestCase):
             if cls.proces.poll() is not None:
                 raise AssertionError("rdzeń zakończył się przy starcie: " + cls.wyjscie_serwera())
             try:
-                with urllib.request.urlopen(f"{cls.adres}/api/zdrowie", timeout=1):
+                with urllib.request.urlopen(f"{cls.adres}/api/health", timeout=1):
                     break
             except OSError:
                 time.sleep(0.1)
         else:
-            raise AssertionError("rdzeń nie odpowiada na /api/zdrowie")
+            raise AssertionError("rdzeń nie odpowiada na /api/health")
 
     @classmethod
     def wyjscie_serwera(cls) -> str:
@@ -105,31 +105,31 @@ class TestInstancjaProbna(unittest.TestCase):
         kod = konsola.stdout.split("Kod rejestracji: ")[1].split()[0]
         klucz = auth.KluczUrzadzenia()
         dane = {"pairingCode": kod, "deviceName": "próbne", "deviceType": "windows", "publicKey": klucz.publiczny_b64}
-        status, odpowiedz = self.zadanie(klucz, auth.REJESTRACJA, "POST", "/api/urzadzenia/rejestracja", dane)
+        status, odpowiedz = self.zadanie(klucz, auth.REJESTRACJA, "POST", "/api/devices/registration", dane)
         self.assertEqual(status, 201, odpowiedz)
         return klucz, odpowiedz["deviceId"]
 
     # --- testy ------------------------------------------------------------------------------------------------
 
     def test_zdrowie_i_nieznane_sciezki(self) -> None:
-        with urllib.request.urlopen(f"{self.adres}/api/zdrowie", timeout=5) as odpowiedz:
+        with urllib.request.urlopen(f"{self.adres}/api/health", timeout=5) as odpowiedz:
             dane = json.loads(odpowiedz.read())
         self.assertEqual((dane["status"], dane["version"]), ("ok", "0.2.0"))
         with self.assertRaises(urllib.error.HTTPError) as kontekst:
             urllib.request.urlopen(f"{self.adres}/api/nie-ma", timeout=5)
         self.assertEqual(kontekst.exception.code, 404)
         with self.assertRaises(urllib.error.HTTPError) as kontekst:
-            urllib.request.urlopen(f"{self.adres}/api/rozmowy", timeout=5)  # bez podpisu
+            urllib.request.urlopen(f"{self.adres}/api/conversations", timeout=5)  # bez podpisu
         self.assertEqual(kontekst.exception.code, 401)
 
     def test_pelna_sciezka_klienta_rejestracja_wiadomosc_strumien_sse_na_zywo(self) -> None:
         klucz, id_urzadzenia = self.zarejestruj()
-        status, rozmowa = self.zadanie(klucz, id_urzadzenia, "POST", "/api/rozmowy", {"title": "próba"})
+        status, rozmowa = self.zadanie(klucz, id_urzadzenia, "POST", "/api/conversations", {"title": "próba"})
         self.assertEqual(status, 201)
         id_rozmowy = rozmowa["conversationId"]
 
         polaczenie = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
-        polaczenie.request("GET", "/api/zdarzenia", headers=klucz.naglowki("GET", "/api/zdarzenia", b"", id_urzadzenia))
+        polaczenie.request("GET", "/api/events", headers=klucz.naglowki("GET", "/api/events", b"", id_urzadzenia))
         odpowiedz = polaczenie.getresponse()
         self.assertEqual(odpowiedz.status, 200)
         self.assertTrue(odpowiedz.getheader("Content-Type").startswith("text/event-stream"))
@@ -147,7 +147,7 @@ class TestInstancjaProbna(unittest.TestCase):
 
         try:
             self.assertEqual(nastepne_zdarzenie()[0], "stream.ready")
-            status, przyjeta = self.zadanie(klucz, id_urzadzenia, "POST", f"/api/rozmowy/{id_rozmowy}/wiadomosci",
+            status, przyjeta = self.zadanie(klucz, id_urzadzenia, "POST", f"/api/conversations/{id_rozmowy}/messages",
                                             {"text": "TAJNA-TRESC-SERWER-PROBNY", "clientId": "p-1"})  # fmt: skip
             self.assertEqual(status, 202, przyjeta)
             fragmenty = []
@@ -161,7 +161,7 @@ class TestInstancjaProbna(unittest.TestCase):
             self.assertGreaterEqual(len(fragmenty), 3)
         finally:
             polaczenie.close()
-        status, historia = self.zadanie(klucz, id_urzadzenia, "GET", f"/api/rozmowy/{id_rozmowy}/wiadomosci")
+        status, historia = self.zadanie(klucz, id_urzadzenia, "GET", f"/api/conversations/{id_rozmowy}/messages")
         self.assertEqual([m["role"] for m in historia["items"]], ["user", "assistant"])
         liczba_audytu = self.baza.sql("SELECT count(*) FROM audit_log WHERE conversation_id = $1", uuid.UUID(id_rozmowy), wartosc=True)
         self.assertGreaterEqual(liczba_audytu, 2)  # dowód z planu: ≥ 2 wpisy audytu na rozmowę

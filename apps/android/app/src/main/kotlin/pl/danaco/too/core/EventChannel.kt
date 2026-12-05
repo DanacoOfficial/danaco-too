@@ -69,7 +69,7 @@ class DeviceRejectedException(val revoked: Boolean) : Exception(if (revoked) "Ur
 
 /**
  * Kanał zdarzeń jak w kliencie web: najpierw WebSocket `/ws` (wyzwanie `auth.challenge` podpisywane kluczem urządzenia,
- * wznowienie `lastEventId`), a gdy gniazdo nie dojdzie do gotowości — zapas SSE `GET /api/zdarzenia` na 60 s.
+ * wznowienie `lastEventId`), a gdy gniazdo nie dojdzie do gotowości — zapas SSE `GET /api/events` na 60 s.
  * Ponowienia: 1, 2, 4 … 30 s; brak aktywności przez 35 s zrywa połączenie.
  */
 class EventChannel(

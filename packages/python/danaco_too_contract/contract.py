@@ -1,8 +1,10 @@
-"""WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
+"""WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/schemas/contract.json i generate.mjs).
 
-Źródło: contracts/contract.json, contractVersion 0.5.0, hash ede4085e60457be5.
+Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash dc4fcc9cf640a829.
 Atrybuty mają nazwy pól JSON (camelCase), dzięki czemu to_dict/from_dict nie tłumaczą nazw.
 """
+
+# ruff: noqa
 
 from __future__ import annotations
 
@@ -11,7 +13,7 @@ from enum import Enum, IntEnum
 from typing import Any
 
 CONTRACT_VERSION = "0.5.0"
-CONTRACT_HASH = "ede4085e60457be5"
+CONTRACT_HASH = "dc4fcc9cf640a829"
 
 class ContractValidationError(ValueError):
     """Dane nie spełniają kontraktu (bez treści wiadomości w komunikacie)."""
@@ -500,7 +502,7 @@ class ChatUserMessage:
 
 @dataclass
 class SendMessage:
-    """Ciało POST /api/rozmowy/{id}/wiadomosci (identyfikator rozmowy jest w ścieżce)."""
+    """Ciało POST /api/conversations/{id}/messages (identyfikator rozmowy jest w ścieżce)."""
 
     text: str  # Treść wiadomości (nie trafia do dziennika technicznego ani audytowego).
     clientId: str | None = None  # Klucz idempotencji klienta; ponowienie z tym samym kluczem nie uruchamia drugiej odpowiedzi.
@@ -1535,7 +1537,7 @@ class MailList:
 
 @dataclass
 class MailDraftRequest:
-    """Ciało POST /api/poczta/{id}/szkic."""
+    """Ciało POST /api/mail/{id}/draft."""
 
     instruction: str | None = None  # Wskazówka dla szkicu (do 300 znaków).
 
@@ -1688,7 +1690,7 @@ class CalendarEventList:
 
 @dataclass
 class CalendarProposalRequest:
-    """Ciało POST /api/kalendarz/propozycja."""
+    """Ciało POST /api/calendar/proposal."""
 
     subject: str  # Temat spotkania.
     durationMinutes: int  # Czas trwania 5–480 minut.
@@ -1837,7 +1839,7 @@ class PhoneEventIn:
 
 @dataclass
 class PhoneEventsRequest:
-    """Ciało POST /api/telefon/zdarzenia (do 50 zdarzeń)."""
+    """Ciało POST /api/phone/events (do 50 zdarzeń)."""
 
     events: list[PhoneEventIn]  # Zdarzenia.
 
@@ -2200,9 +2202,9 @@ class CredentialConfirmation:
 
 @dataclass
 class MemoryDeleteRequest:
-    """Ciało żądania DELETE /api/pamiec/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr twarde=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {"id": <id wpisu>, "twarde": true} (działanie podpisu: memory.delete_hard)."""
+    """Ciało żądania DELETE /api/memory/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr twarde=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {"id": <id wpisu>, "twarde": true} (działanie podpisu: memory.delete_hard)."""
 
-    confirmation: CredentialConfirmation | None = None  # Wymagane przy twarde=1; podpis nad {id, twarde:true}.
+    confirmation: CredentialConfirmation | None = None  # Wymagane przy twarde=1; podpis nad {id, hard:true}.
 
     @classmethod
     def from_dict(cls, dane: Any) -> MemoryDeleteRequest:

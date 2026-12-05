@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Rozmowa głosowa w panelu (i w oknie odłączonym): mikrofon w dokumencie panelu (getUserMedia + MediaRecorder),
 // koniec wypowiedzi wykrywany ciszą (VAD), rozpoznanie i synteza przez rdzeń — ten sam kanał co klient Android i kontrakt:
-// POST /api/glos/rozpoznaj (voice.stt, ciało = nagranie Opus, podpis Ed25519 nad bajtami) i POST /api/glos/mow (voice.tts).
+// POST /api/voice/recognize (voice.stt, ciało = nagranie Opus, podpis Ed25519 nad bajtami) i POST /api/voice/synthesize (voice.tts).
 // Rozpoznany tekst idzie zwykłą drogą wiadomości (SterownikRozmowy.wyslij), a odpowiedź asystenta jest odczytywana na głos.
 import { losowyNonce, sha256Hex, zBase64 } from '../../../web/src/core/encoding.ts';
 import { czasRdzenia, przesuniecieZegara, ustawZNaglowkaDate } from '../../../web/src/core/time.ts';
@@ -200,7 +200,7 @@ export class SterownikGlosu {
     if (!zakonczona || !doOdczytu) { this.ustaw('bezczynny'); return; }
     this.ustaw('odczyt');
     try {
-      const w = await this.klient.zadanie<WynikSyntezy>('POST', '/api/glos/mow', { text: doOdczytu });
+      const w = await this.klient.zadanie<WynikSyntezy>('POST', '/api/voice/synthesize', { text: doOdczytu });
       if (this.obecny() !== 'odczyt') return;
       this.adresDzwieku = URL.createObjectURL(new Blob([zBase64(w.audio) as BlobPart], { type: w.mimeType || 'audio/ogg' }));
       const a = new Audio(this.adresDzwieku);

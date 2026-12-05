@@ -5,13 +5,13 @@
 """Atrapa rdzenia: minimalny serwer HTTP/WebSocket (tylko stdlib) z trasami, których używają klienty.
 
 Trasy (jak w rdzeniu, decyzja „Kanał: WebSocket + SSE/HTTP”):
-    GET  /api/zdrowie   → {"status":"ok","version":"<stała atrapy, niezależna od wersji kontraktu i wydania>","sha":"mock"}
+    GET  /api/health   → {"status":"ok","version":"<stała atrapy, niezależna od wersji kontraktu i wydania>","sha":"mock"}
     POST /pair          → rejestracja urządzenia (koperta device.register → device.registered)
     POST /v1/commands   → przyjęcie komendy (chat.message → 202 + status pending)
     GET  /v1/events     → strumień SSE: chat.chunk ×3 i chat.end
     GET  /v1/ws         → WebSocket: na chat.message odsyła chat.chunk ×3 i chat.end
 
-Odpowiedzi są kopertami zgodnymi z contracts/contract.json. Uruchomienie ręczne:
+Odpowiedzi są kopertami zgodnymi z contracts/schemas/contract.json. Uruchomienie ręczne:
     python mock_core.py --port 18491
 """
 
@@ -104,7 +104,7 @@ class Obsluga(BaseHTTPRequestHandler):
     # --- trasy ---
     def do_GET(self) -> None:
         sciezka = self.path.split("?", 1)[0]
-        if sciezka == "/api/zdrowie":
+        if sciezka == "/api/health":
             self._json(200, {"status": "ok", "version": "0.2.0", "sha": "mock"})
         elif sciezka == "/v1/events":
             self._sse()

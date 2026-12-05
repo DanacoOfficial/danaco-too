@@ -82,7 +82,7 @@ async def potwierdz_przeglad(request: Request, s: Services, device: Device) -> W
 async def lista_agentow(request: Request, s: Services, device: Device) -> Wynik:
     if s.agents is None:
         raise ApiError("E_AGENT_UNAVAILABLE", "Agenci w tle są wyłączeni na tym serwerze (agents_mode=off).")
-    sesja = request.query_params.get("sesja") or s.config.agents_session
+    sesja = request.query_params.get("session") or s.config.agents_session
     agenci: list[dict[str, Any]] = await s.agents.list(sesja)
     return Wynik({"items": agenci}, params={"session": sesja, "count": len(agenci)})
 
@@ -90,8 +90,8 @@ async def lista_agentow(request: Request, s: Services, device: Device) -> Wynik:
 @trasa("voice.stt")
 async def rozpoznaj_mowe(request: Request, s: Services, device: Device) -> Wynik:
     glos = _glos(s)
-    kodek = request.query_params.get("kodek", "OGG_OPUS").upper()
-    czestotliwosc = _int_z_zapytania(request, "czestotliwosc", 16000 if kodek == "LINEAR16" else 48000)
+    kodek = request.query_params.get("codec", "OGG_OPUS").upper()
+    czestotliwosc = _int_z_zapytania(request, "frequency", 16000 if kodek == "LINEAR16" else 48000)
     sesja = glos.stt(kodek, czestotliwosc)
     async for kawalek in request.stream():
         if kawalek:
@@ -119,11 +119,11 @@ async def syntezuj_mowe(request: Request, s: Services, device: Device) -> Wynik:
 
 def trasy_c5b() -> list[Route]:
     return [
-        Route("/api/rozmowy/{id}/przerwij", przerwij_odpowiedz, methods=["POST"]),
-        Route("/api/koszt", koszt_modelu, methods=["GET"]),
-        Route("/api/pamiec/przeglad", lista_przegladu, methods=["GET"]),
-        Route("/api/pamiec/{id}/potwierdz", potwierdz_przeglad, methods=["POST"]),
-        Route("/api/agenci", lista_agentow, methods=["GET"]),
-        Route("/api/glos/rozpoznaj", rozpoznaj_mowe, methods=["POST"]),
-        Route("/api/glos/mow", syntezuj_mowe, methods=["POST"]),
+        Route("/api/conversations/{id}/cancel", przerwij_odpowiedz, methods=["POST"]),
+        Route("/api/cost", koszt_modelu, methods=["GET"]),
+        Route("/api/memory/review", lista_przegladu, methods=["GET"]),
+        Route("/api/memory/{id}/confirm", potwierdz_przeglad, methods=["POST"]),
+        Route("/api/agents", lista_agentow, methods=["GET"]),
+        Route("/api/voice/recognize", rozpoznaj_mowe, methods=["POST"]),
+        Route("/api/voice/synthesize", syntezuj_mowe, methods=["POST"]),
     ]

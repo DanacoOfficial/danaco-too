@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Pamięć (makieta too-04): wyszukiwanie po znaczeniu, trzy rodzaje, poprawianie i usuwanie z potwierdzeniem oraz „Cofnij” przez 30 s.
-// API rdzenia: GET /api/pamiec/szukaj, GET /api/pamiec/przeglad, POST /api/pamiec, PUT/DELETE /api/pamiec/{id}, POST /api/audyt/{id}/cofnij.
+// API rdzenia: GET /api/memory/search, GET /api/memory/review, POST /api/memory, PUT/DELETE /api/memory/{id}, POST /api/audit/{id}/undo.
 import type { MemoryItem, MemoryKind } from '@danaco-too/contract';
 import { forma, t, TEKST } from '../text/pl.ts';
 import { czasWzgledny, esc, ikona, plakietka, stanPusty, stanSzkieletu, type RodzajPlakietki } from './html.ts';

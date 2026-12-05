@@ -105,7 +105,7 @@ class TestMockCore(unittest.TestCase):
         cls.serwer.stop()
 
     def test_zdrowie(self) -> None:
-        kod, dane = zadanie(f"{self.baza}/api/zdrowie")
+        kod, dane = zadanie(f"{self.baza}/api/health")
         self.assertEqual((kod, dane["status"]), (200, "ok"))
         self.assertEqual(set(dane), {"status", "version", "sha"})
 

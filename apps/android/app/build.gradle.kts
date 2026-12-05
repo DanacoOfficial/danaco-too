@@ -4,8 +4,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-// Jedno źródło wersji wydań: contracts/version.json ("wersja" → versionName, "kodWersji" → versionCode); zob. tools/release/version.sh.
-val wersjaWydania: String = providers.fileContents(rootProject.layout.projectDirectory.file("../../contracts/version.json"))
+// Jedno źródło wersji wydań: contracts/schemas/version.json ("wersja" → versionName, "kodWersji" → versionCode); zob. tools/release/version.sh.
+val wersjaWydania: String = providers.fileContents(rootProject.layout.projectDirectory.file("../../contracts/schemas/version.json"))
     .asText.get()
 val tooVersionName: String = Regex("\"wersja\"\\s*:\\s*\"([^\"]+)\"").find(wersjaWydania)!!.groupValues[1]
 val tooVersionCode: Int = Regex("\"kodWersji\"\\s*:\\s*(\\d+)").find(wersjaWydania)!!.groupValues[1].toInt()
@@ -90,7 +90,7 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
 }
 
-// Teksty interfejsu z jednego źródła: contracts/text-pl.json trafia do zasobów APK (assets/text-pl.json),
+// Teksty interfejsu z jednego źródła: contracts/schemas/text-pl.json trafia do zasobów APK (assets/text-pl.json),
 // a aplikacja czyta z niego blok `teksty.android` (pl.danaco.too.tekst.Teksty).
 abstract class KopiujTekstyPl : DefaultTask() {
     @get:InputFile
@@ -108,7 +108,7 @@ abstract class KopiujTekstyPl : DefaultTask() {
 }
 
 val kopiujTekstyPl = tasks.register<KopiujTekstyPl>("kopiujTekstyPl") {
-    zrodlo.set(rootProject.layout.projectDirectory.file("../../contracts/text-pl.json"))
+    zrodlo.set(rootProject.layout.projectDirectory.file("../../contracts/schemas/text-pl.json"))
     katalog.set(layout.buildDirectory.dir("generated/teksty"))
 }
 

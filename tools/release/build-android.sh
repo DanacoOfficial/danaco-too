@@ -4,7 +4,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 # Budowa wydania Androida: assembleRelease → zipalign → apksigner sign (keystore z sekretów) → apksigner verify.
 #   tools/release/build-android.sh
-# Wynik: <WYNIK>/<wersja>/danaco-too-<wersja>.apk + .manifest.json (+ .sha256). Wersja: contracts/version.json
+# Wynik: <WYNIK>/<wersja>/danaco-too-<wersja>.apk + .manifest.json (+ .sha256). Wersja: contracts/schemas/version.json
 # (apps/android/app/build.gradle.kts czyta ten sam plik). Tylko danaco-nexus; hasła keystore czyta z pliku .pass
 # (zmienne STOREPASS i KEYPASS) i przekazuje apksignerowi przez środowisko — nie trafiają do wiersza poleceń ani na ekran.
 set -euo pipefail

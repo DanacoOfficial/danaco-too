@@ -3,7 +3,7 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 # Test świeżości: wytwory generatorów w repozytorium muszą być identyczne z tym, co generatory
-# wyemitują ze źródeł (contracts/contract.json, contracts/design-tokens.json).
+# wyemitują ze źródeł (contracts/schemas/contract.json, contracts/schemas/design-tokens.json).
 # Nie modyfikuje drzewa roboczego — generuje do katalogu tymczasowego i porównuje.
 set -eu
 # Generatory i diff nie mogą zostawiać ani wymagać plików __pycache__/*.pyc (ustalenie „Świeżość zawodzi przy __pycache__”).
@@ -17,7 +17,7 @@ BAZA_TMP="${TMPDIR:-/tmp}"
 TMP="$(mktemp -d "$BAZA_TMP/danaco-too-swiezosc.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 
-node contracts/generate/generate.mjs --root "$TMP" > /dev/null
+node tools/contracts/generate.mjs --root "$TMP" > /dev/null
 node tools/generate-tokens.mjs --root "$TMP" > /dev/null
 
 STATUS=0

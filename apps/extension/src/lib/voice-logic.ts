@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Logika rozmowy głosowej bez zależności od przeglądarki (testy jednostkowe): wykrywanie końca wypowiedzi (VAD po energii),
 // wybór formatu nagrania i kodeka rdzenia, komunikaty błędów mikrofonu, przycięcie odpowiedzi do odczytu.
-// Kanał jak w kliencie Android i kontrakcie: voice.stt (POST /api/glos/rozpoznaj) i voice.tts (POST /api/glos/mow).
+// Kanał jak w kliencie Android i kontrakcie: voice.stt (POST /api/voice/recognize) i voice.tts (POST /api/voice/synthesize).
 import { TEKST } from '../../../web/src/text/pl.ts';
 
 export type StanGlosu = 'bezczynny' | 'sluchanie' | 'rozpoznawanie' | 'oczekiwanie' | 'odczyt';
@@ -69,14 +69,14 @@ export function wybierzFormat(obsluguje: (mime: string) => boolean): string | nu
   return FORMATY_NAGRANIA.find((f) => obsluguje(f)) ?? null;
 }
 
-/** Kodek i częstotliwość dla `POST /api/glos/rozpoznaj` (Opus koduje zawsze w 48 kHz). */
+/** Kodek i częstotliwość dla `POST /api/voice/recognize` (Opus koduje zawsze w 48 kHz). */
 export function kodekRdzenia(mime: string): { kodek: 'WEBM_OPUS' | 'OGG_OPUS'; czestotliwosc: number } {
   return { kodek: mime.startsWith('audio/ogg') ? 'OGG_OPUS' : 'WEBM_OPUS', czestotliwosc: 48_000 };
 }
 
 export function sciezkaRozpoznania(mime: string): string {
   const { kodek, czestotliwosc } = kodekRdzenia(mime);
-  return `/api/glos/rozpoznaj?kodek=${kodek}&czestotliwosc=${czestotliwosc}`;
+  return `/api/voice/recognize?codec=${kodek}&frequency=${czestotliwosc}`;
 }
 
 const G = TEKST.funkcjeUrzadzen.glos;

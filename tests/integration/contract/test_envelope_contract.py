@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
-"""Zgodność koperty rdzenia z contracts/contract.json (stdlib, bez Starlette)."""
+"""Zgodność koperty rdzenia z contracts/schemas/contract.json (stdlib, bez Starlette)."""
 
 import json
 import unittest
@@ -20,7 +20,7 @@ from danaco_too_contract import (
 )
 
 KONTRAKT = json.loads(
-    (Path(__file__).resolve().parents[2] / "contracts" / "contract.json").read_text(encoding="utf-8")
+    (Path(__file__).resolve().parents[3] / "contracts" / "schemas" / "contract.json").read_text(encoding="utf-8")
 )
 POLA_KOPERTY = [pole["name"] for pole in KONTRAKT["envelope"]["fields"]]
 POLA_WYMAGANE = [pole["name"] for pole in KONTRAKT["envelope"]["fields"] if pole["required"]]

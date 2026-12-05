@@ -15,6 +15,6 @@ PostgreSQL 18 + pgvector, osobny klaster, rola aplikacji tylko przez gniazdo (wz
 
 ## Skutki
 
-- Schemat bazy: migracje w `databases/too/migrations/`; wymiar wektora (1024) zależy od wybranego modelu.
+- Schemat bazy: migracje w `databases/migrations/`; wymiar wektora (1024) zależy od wybranego modelu.
 - Rozszerzenie zbudowane na nexusie trzeba przenieść i sprawdzić zgodność binarną z PG 18 serwera.
 - Kolumna `embedding_model` umożliwia ponowne osadzenie po zmianie modelu.

@@ -13,7 +13,7 @@ wykluczenie konta na 300 s po 401/403/429 i jedno ponowienie). Rdzeń dokłada w
   kolejne żądanie dostaje następne konto z kolejki; po wyczerpaniu prób albo bez dostępnych kont — tryb zdegradowany
   (`E_MODEL_UNAVAILABLE`, wiadomość nie ginie: tura kończy się błędem, klient może ponowić);
 - **zapis stanu** — `<data_dir>/konta-modelu/rotacja.json` (0640, zapis atomowy): ostatnie przełączenia, liczniki, tryb;
-  stan trafia do `GET /api/stan` (`modelAccounts`) i do panelu Danaco Diagnostic.
+  stan trafia do `GET /api/status` (`modelAccounts`) i do panelu Danaco Diagnostic.
 
 Treść promptu ani tekst błędu modelu nie trafiają do pliku stanu ani do dziennika (tylko klasa błędu).
 """
@@ -216,7 +216,7 @@ class KolejkaKont:
             self.zapisz_zdarzenie("powrot", "brak", 1)
 
     def migawka(self) -> dict[str, Any]:
-        """Stan dla `GET /api/stan` i panelu: kolejka (bez sekretów), tryb, przełączenia z ostatniej doby."""
+        """Stan dla `GET /api/status` i panelu: kolejka (bez sekretów), tryb, przełączenia z ostatniej doby."""
         konta, zmierzono = self.odczytaj()
         granica = self.teraz() - OKNO_LICZNIKA_S
         przelaczenia = [p for p in self._rotacja.get("przelaczenia", []) if p.get("czas", 0) >= granica]

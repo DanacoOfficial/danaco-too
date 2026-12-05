@@ -43,7 +43,7 @@ Na danaco-nexus, w katalogu `/danaco-nexus/danaco-projects/danaco-too`:
 
 ```sh
 sudo danaco-release build server             # wydanie z origin/main (albo --ref <commit|tag>)
-sudo danaco-release preview server           # najnowsze wydanie na staging, restart, kontrola /api/zdrowie
+sudo danaco-release preview server           # najnowsze wydanie na staging, restart, kontrola /api/health
 sudo danaco-release promote server           # to samo wydanie na produkcję; poprzednie zostaje jako previous
 sudo danaco-release rollback server          # produkcja wraca do previous (natychmiast)
 danaco-release status                        # wskaźniki etapów i commity wydań

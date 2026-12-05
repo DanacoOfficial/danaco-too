@@ -1,7 +1,7 @@
 // E2E Chromium: rozmowa głosowa w panelu (atrapa mikrofonu --use-fake-device-for-media-stream z plikiem WAV: ton, potem
 // cisza — koniec wypowiedzi wykrywa VAD), rozpoznanie i synteza przez trasy rdzenia (voice.stt, voice.tts), skrót
 // Alt+Shift+M, odmowa i karta zgody na mikrofon, odłączenie panelu do okna (chrome.windows.create, zapamiętane położenie).
-// Trasy /api/glos/* przechwytuje Playwright: żądanie rozpoznania jest najpierw przekazywane do atrapy rdzenia, która
+// Trasy /api/voice/* przechwytuje Playwright: żądanie rozpoznania jest najpierw przekazywane do atrapy rdzenia, która
 // sprawdza podpis Ed25519 nad bajtami nagrania (401 = podpis odrzucony; inaczej przyjęty), potem test zwraca transkrypcję.
 import { test, expect, chromium } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -40,13 +40,13 @@ async function pracownik() {
 
 /** Trasy głosu: rozpoznanie (po sprawdzeniu podpisu przez atrapę) i synteza (krótki dźwięk WAV). */
 async function podepnijGlos(strona) {
-  await strona.route('**/api/glos/rozpoznaj**', async (trasa) => {
+  await strona.route('**/api/voice/recognize**', async (trasa) => {
     const z = trasa.request();
     const odAtrapy = await trasa.fetch(); // atrapa weryfikuje podpis nad ciałem binarnym: 401 = zły podpis
     zadaniaRozpoznania.push({ adres: z.url(), naglowki: z.headers(), bajty: z.postDataBuffer()?.length ?? 0, statusAtrapy: odAtrapy.status() });
     await trasa.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: PYTANIE, language: 'pl-PL', segments: 1, confidence: 0.93 }) });
   });
-  await strona.route('**/api/glos/mow', async (trasa) => {
+  await strona.route('**/api/voice/synthesize', async (trasa) => {
     zadaniaSyntezy.push(trasa.request().postDataJSON());
     const dzwiek = wav([[1.6, 0.2, 330]], 24_000);
     await trasa.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ audio: dzwiek.toString('base64'), mimeType: 'audio/wav', bytes: dzwiek.length }) });
@@ -136,7 +136,7 @@ test('głos: mikrofon w panelu, VAD, rozpoznanie przez rdzeń, wiadomość, odcz
 
   expect(zadaniaRozpoznania).toHaveLength(1);
   const [stt] = zadaniaRozpoznania;
-  expect(stt.adres).toMatch(/\/api\/glos\/rozpoznaj\?kodek=WEBM_OPUS&czestotliwosc=48000$/);
+  expect(stt.adres).toMatch(/\/api\/voice\/recognize\?codec=WEBM_OPUS&frequency=48000$/);
   expect(stt.naglowki['content-type']).toBe('audio/webm');
   expect(stt.naglowki['x-too-signature']).toBeTruthy();
   expect(stt.bajty).toBeGreaterThan(2_000);

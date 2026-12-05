@@ -7,7 +7,7 @@
     tools/test-cluster.sh python tests/performance/core_benchmark.py [--obciazenie-s 120] [--klienci 20] [--cel-zdarzen 1000]
                                                                          [--wyniki katalog] [--tylko-raport]
 
-Mierzy: TTFB GET /api/stan (200 prób), czas połączenia WS (30 prób), narzut rdzenia na strumień modelu (mock-model),
+Mierzy: TTFB GET /api/status (200 prób), czas połączenia WS (30 prób), narzut rdzenia na strumień modelu (mock-model),
 RSS w spoczynku i pod obciążeniem (N klientów WS, wskazana liczba zdarzeń/s przez wskazany czas), kolejkę offline
 (5 wiadomości, powtórzenia po „zabiciu procesu”, brak duplikatów, kolejność, czas opróżnienia).
 Wynik: <wyniki>/wydajnosc-rdzenia.json i tabela „zmierzone vs cel” na wyjściu. Kod wyjścia 1, gdy którykolwiek cel nie jest spełniony
@@ -49,7 +49,7 @@ NADAWCY = 4  # procesy nadawców zdarzeń w obciążeniu
 
 
 async def _nadawca_asynchronicznie(adres: str, device_id: str, klucz_hex: str, zdarzen_s: float, czas_s: float) -> dict[str, Any]:
-    """Pętla jednego procesu nadawcy: żądania POST /api/kolejka z równomiernym tempem, do 64 równoległych."""
+    """Pętla jednego procesu nadawcy: żądania POST /api/queue z równomiernym tempem, do 64 równoległych."""
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
     klucz = auth.KluczUrzadzenia(Ed25519PrivateKey.from_private_bytes(bytes.fromhex(klucz_hex)))
@@ -62,10 +62,10 @@ async def _nadawca_asynchronicznie(adres: str, device_id: str, klucz_hex: str, z
         async def jedno(numer: int) -> None:
             nonlocal wyslane, bledy
             cialo = json.dumps({"kind": "test.obciazenie", "payload": {"n": numer}}, separators=(",", ":")).encode()
-            naglowki = {**klucz.naglowki("POST", "/api/kolejka", cialo, device_id), "content-type": "application/json"}
+            naglowki = {**klucz.naglowki("POST", "/api/queue", cialo, device_id), "content-type": "application/json"}
             start = time.perf_counter()
             try:
-                odpowiedz = await pula.post("/api/kolejka", content=cialo, headers=naglowki)
+                odpowiedz = await pula.post("/api/queue", content=cialo, headers=naglowki)
                 opoznienia.append((time.perf_counter() - start) * 1000)
                 if odpowiedz.status_code == 201:
                     wyslane += 1
@@ -167,7 +167,7 @@ async def pomiar_ttfb(serwer: SerwerProba, proby: int = 200) -> dict[str, float]
     czasy = []
     for _ in range(proby):
         start = time.perf_counter()
-        with klient.http.stream("GET", "/api/stan", headers=klient.naglowki("GET", "/api/stan", b"")) as odpowiedz:
+        with klient.http.stream("GET", "/api/status", headers=klient.naglowki("GET", "/api/status", b"")) as odpowiedz:
             czasy.append((time.perf_counter() - start) * 1000)  # czas do nagłówków odpowiedzi (jak %{time_starttransfer})
             assert odpowiedz.status_code == 200
             odpowiedz.read()
@@ -199,14 +199,14 @@ def baza_mocka_ms() -> float:
 
 async def pomiar_narzutu_strumienia(serwer: SerwerProba, proby: int = 20) -> dict[str, float]:
     klient = await nowy_klient(serwer)
-    rozmowa = klient.post("/api/rozmowy", {"title": "narzut"}).json()["conversationId"]
+    rozmowa = klient.post("/api/conversations", {"title": "narzut"}).json()["conversationId"]
     narzuty = []
     for i in range(proby):
         ws = KlientWs(serwer, klient)
         await ws.polacz()
         ws.nasluchuj()
         start = time.perf_counter()
-        odpowiedz = await asyncio.to_thread(klient.post, f"/api/rozmowy/{rozmowa}/wiadomosci", {"text": f"pytanie {i}", "clientId": f"n-{i}"})
+        odpowiedz = await asyncio.to_thread(klient.post, f"/api/conversations/{rozmowa}/messages", {"text": f"pytanie {i}", "clientId": f"n-{i}"})
         assert odpowiedz.status_code == 202, odpowiedz.text
         for _ in range(400):
             if ws.pierwsze_chunk_ts is not None:
@@ -223,7 +223,7 @@ async def pomiar_narzutu_strumienia(serwer: SerwerProba, proby: int = 20) -> dic
 
 
 async def obciazenie(serwer: SerwerProba, klienci: int, cel_zdarzen_s: int, czas_s: float) -> dict[str, Any]:
-    """N klientów WS; źródło zdarzeń: POST /api/kolejka (każde = queue.changed rozsyłane do wszystkich klientów)."""
+    """N klientów WS; źródło zdarzeń: POST /api/queue (każde = queue.changed rozsyłane do wszystkich klientów)."""
     nadawcy = [await nowy_klient(serwer, "windows", f"nadawca-{i}") for i in range(NADAWCY)]
     odbiorcy = []
     for i in range(klienci):
@@ -279,16 +279,16 @@ SKRYPT_K6 = """import http from 'k6/http';
 import { check } from 'k6';
 export const options = { vus: 50, duration: '10s' };
 export default function () {
-  const zdrowie = http.get(`${__ENV.ADRES}/api/zdrowie`);
+  const zdrowie = http.get(`${__ENV.ADRES}/api/health`);
   check(zdrowie, { 'zdrowie 200': (r) => r.status === 200 });
-  const bez_podpisu = http.get(`${__ENV.ADRES}/api/stan`);
+  const bez_podpisu = http.get(`${__ENV.ADRES}/api/status`);
   check(bez_podpisu, { 'stan bez podpisu 401': (r) => r.status === 401 });
 }
 """
 
 
 def pomiar_k6_bez_podpisu(serwer: SerwerProba) -> dict[str, Any]:
-    """k6 (jeśli dostępne): 50 użytkowników wirtualnych, 10 s — /api/zdrowie i odrzucanie żądań bez podpisu (401). Informacyjnie."""
+    """k6 (jeśli dostępne): 50 użytkowników wirtualnych, 10 s — /api/health i odrzucanie żądań bez podpisu (401). Informacyjnie."""
     import shutil
     import tempfile
 
@@ -311,17 +311,17 @@ def pomiar_k6_bez_podpisu(serwer: SerwerProba) -> dict[str, Any]:
 async def kolejka_offline(serwer: SerwerProba) -> dict[str, Any]:
     """Kolejka offline (część rdzenia): 5 wiadomości z kluczami idempotencji, powtórzone po „zabiciu procesu” klienta; wynik w historii."""
     klient = await nowy_klient(serwer)
-    rozmowa = klient.post("/api/rozmowy", {"title": "offline"}).json()["conversationId"]
+    rozmowa = klient.post("/api/conversations", {"title": "offline"}).json()["conversationId"]
     klucze = [f"offline-{i}-{uuid.uuid4().hex[:8]}" for i in range(5)]
     start = time.perf_counter()
     for i, klucz in enumerate(klucze):
-        klient.post(f"/api/rozmowy/{rozmowa}/wiadomosci", {"text": f"wiadomość {i}", "clientId": klucz})
+        klient.post(f"/api/conversations/{rozmowa}/messages", {"text": f"wiadomość {i}", "clientId": klucz})
     for i, klucz in enumerate(klucze):  # klient po restarcie nie wie, co dotarło — wysyła ponownie całą kolejkę
-        ponowna = klient.post(f"/api/rozmowy/{rozmowa}/wiadomosci", {"text": f"wiadomość {i}", "clientId": klucz})
+        ponowna = klient.post(f"/api/conversations/{rozmowa}/messages", {"text": f"wiadomość {i}", "clientId": klucz})
         assert ponowna.json()["duplicate"] is True, ponowna.text
     czas_s = time.perf_counter() - start
     await asyncio.sleep(1.5)
-    historia = klient.get(f"/api/rozmowy/{rozmowa}/wiadomosci?limit=100").json()["items"]
+    historia = klient.get(f"/api/conversations/{rozmowa}/messages?limit=100").json()["items"]
     uzytkownika = [m["text"] for m in historia if m["role"] == "user"]
     return {"dostarczone": len(uzytkownika), "duplikaty": len(uzytkownika) - len(set(uzytkownika)),
             "kolejnosc_zachowana": uzytkownika == [f"wiadomość {i}" for i in range(5)], "czas_s": round(czas_s, 2)}  # fmt: skip
@@ -330,7 +330,7 @@ async def kolejka_offline(serwer: SerwerProba) -> dict[str, Any]:
 def ocena(wyniki: dict[str, Any], cele: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
     obc = wyniki["obciazenie"]
     wiersze = [
-        ("P14", "TTFB GET /api/stan p95", wyniki["ttfb"]["p95_ms"], cele["P14"]["p95_max"], "ms"),
+        ("P14", "TTFB GET /api/status p95", wyniki["ttfb"]["p95_ms"], cele["P14"]["p95_max"], "ms"),
         ("P14", "połączenie WS p95", wyniki["ws"]["p95_ms"], cele["P14"]["ws_max"], "ms"),
         ("P14", "narzut rdzenia na strumień modelu p95 (netto)", wyniki["narzut"]["p95_ms"], cele["P14"]["narzut_max"], "ms"),
         ("P13", "RSS w spoczynku", wyniki["rss_spoczynek_mb"], cele["P13"]["max"], "MB"),

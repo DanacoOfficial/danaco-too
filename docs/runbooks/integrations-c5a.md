@@ -29,14 +29,14 @@ bez modelu działają reguły i szablony.
   (pola `tool`, `action` itp. = odrzucenie jako `injection_suspected`); proces modelu nie ma narzędzi.
 - Kategorie bez odpowiedzi (kod w `mail.KATEGORIE_BEZ_ODPOWIEDZI`, niezależnie od `autonomy_settings`): klienci i sprawy prawne, finanse, zobowiązania,
   kody i hasła (treści nie zapisujemy), spam, nadawca nieznany, pewność < 0,7. Model nie może poluzować kategorii ścisłej z reguł.
-- Poziomy: 0 — tylko podsumowanie; 1 — szkic czeka na zatwierdzenie (`jobs.state = pending_approval`, `/api/kolejka/{id}/zatwierdz`);
+- Poziomy: 0 — tylko podsumowanie; 1 — szkic czeka na zatwierdzenie (`jobs.state = pending_approval`, `/api/queue/{id}/approve`);
   2–3 — zadanie `mail.send` z opóźnieniem (2: 300 s, 3: 60 s), cofnięcie = odrzucenie zadania, treść z etykietą „Odpowiedź przygotował asystent Danaco Official”.
 - Przy wysyłce zasady są sprawdzane ponownie (zmiana poziomu lub blokada w międzyczasie → szkic `blocked`, wpis audytu `blocked:policy`).
 
-## Trasy (kontrakt `contracts/contract.json`)
+## Trasy (kontrakt `contracts/schemas/contract.json`)
 
-`GET /api/poczta` · `POST /api/poczta/odswiez` · `POST /api/poczta/{id}/szkic` · `GET /api/poczta/szkice` · `GET /api/kalendarz` · `POST /api/kalendarz/odswiez` ·
-`POST /api/kalendarz/propozycja` · `GET /api/kontekst` · `POST /api/telefon/zdarzenia` (tylko urządzenie z Androidem). Błąd usługi zewnętrznej: `E_INTEGRATION_UNAVAILABLE` (503).
+`GET /api/mail` · `POST /api/mail/refresh` · `POST /api/mail/{id}/draft` · `GET /api/mail/drafts` · `GET /api/calendar` · `POST /api/calendar/refresh` ·
+`POST /api/calendar/proposal` · `GET /api/context` · `POST /api/phone/events` (tylko urządzenie z Androidem). Błąd usługi zewnętrznej: `E_INTEGRATION_UNAVAILABLE` (503).
 Powiadomienia (`notify.created`, rodzaje `mail`, `phone`, `job`) z procesów poza API przechodzą przez tabelę `outbox` (kanał `notify`) i przekaźnik w rdzeniu.
 
 ## Migracje

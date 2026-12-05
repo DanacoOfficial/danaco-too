@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Generator tokenów wyglądu Danaco Too (Node ESM, bez zależności).
 //   node tools/generate-tokens.mjs [--root KATALOG]
-// Czyta contracts/design-tokens.json (format W3C DTCG, prefiks wyjścia --too-*) i emituje:
+// Czyta contracts/schemas/design-tokens.json (format W3C DTCG, prefiks wyjścia --too-*) i emituje:
 //   packages/typescript/design-tokens/dist/too.css   (zmienne CSS: jasny :root, ciemny [data-theme=dark])
 //   packages/kotlin/design-tokens/Theme.kt           (TooColors, TooLight/TooDark, stałe typografii, odstępy, ruch)
 //   apps/web/src/styles/too.css, apps/windows/src/appearance/tokens.css   (kopie dist/too.css; rozszerzenie bierze tokeny przez
@@ -18,7 +18,7 @@ const argumenty = process.argv.slice(2);
 const indeksRoot = argumenty.indexOf('--root');
 const wyjscie = indeksRoot >= 0 ? resolve(argumenty[indeksRoot + 1]) : korzen;
 
-const tekstZrodla = readFileSync(join(korzen, 'contracts', 'design-tokens.json'), 'utf8');
+const tekstZrodla = readFileSync(join(korzen, 'contracts', 'schemas', 'design-tokens.json'), 'utf8');
 const hash = createHash('sha256').update(tekstZrodla).digest('hex').slice(0, 16);
 const tokeny = JSON.parse(tekstZrodla);
 
@@ -93,7 +93,7 @@ function wygenerujCss() {
 
   return [
     '/* WYTWÓR GENERATORA — nie edytuj ręcznie (tools/generate-tokens.mjs). */',
-    `/* Źródło: contracts/design-tokens.json, hash ${hash}. Prefiks --too-*, jasny :root, ciemny [data-theme=dark]. */`,
+    `/* Źródło: contracts/schemas/design-tokens.json, hash ${hash}. Prefiks --too-*, jasny :root, ciemny [data-theme=dark]. */`,
     ':root {',
     ...jasneZmienne,
     ...stale,
@@ -128,7 +128,7 @@ const kolor = (hex) => {
 function wygenerujKotlin() {
   const w = [];
   w.push('// WYTWÓR GENERATORA — nie edytuj ręcznie (tools/generate-tokens.mjs).');
-  w.push(`// Źródło: contracts/design-tokens.json, hash ${hash}.`);
+  w.push(`// Źródło: contracts/schemas/design-tokens.json, hash ${hash}.`);
   w.push('package pl.danaco.too.designtokens\n');
   w.push('import androidx.compose.ui.graphics.Color');
   w.push('import androidx.compose.ui.unit.Dp');

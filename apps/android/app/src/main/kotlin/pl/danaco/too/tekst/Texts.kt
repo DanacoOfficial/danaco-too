@@ -11,7 +11,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
 /**
- * Teksty klienta Android z jednego źródła: `contracts/text-pl.json` (eksport `apps/web/src/text/pl.ts`), blok
+ * Teksty klienta Android z jednego źródła: `contracts/schemas/text-pl.json` (eksport `apps/web/src/text/pl.ts`), blok
  * `teksty.android`. Plik trafia do APK jako `assets/text-pl.json` (zadanie Gradle `kopiujTekstyPl`).
  * Klucz to ścieżka z kropkami względem `teksty.android`, np. `asystent.mow`. Typografię (spacje niełamliwe) nakłada
  * eksport; parametry `{nazwa}` podstawia [t].

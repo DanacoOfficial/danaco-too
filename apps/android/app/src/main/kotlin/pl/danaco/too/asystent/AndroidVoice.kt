@@ -91,7 +91,7 @@ class GlosnikAndroid(private val context: Context) : Glosnik {
     }
 }
 
-/** Serwer Too przez sesję urządzenia: `/api/glos/rozpoznaj`, rozmowa bieżąca, `/api/glos/mow`. */
+/** Serwer Too przez sesję urządzenia: `/api/voice/recognize`, rozmowa bieżąca, `/api/voice/synthesize`. */
 class SerwerToo(private val session: TooSession) : SerwerGlosu {
     override suspend fun rozpoznaj(pcm: ByteArray): String = mapuj { session.core.stt(pcm, RozmowaGlosowa.CZESTOTLIWOSC) }
 

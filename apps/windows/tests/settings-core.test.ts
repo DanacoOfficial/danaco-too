@@ -35,14 +35,14 @@ describe('klient rdzenia', () => {
   it('historiaPelna pobiera kolejne strony (po = seq ostatniej), dopóki hasMore, a historia zostaje jedną stroną', async () => {
     const wywolania: string[] = [];
     const strony: Record<string, unknown> = {
-      '/api/rozmowy/r1/wiadomosci?po=0&limit=100': { conversationId: 'r1', hasMore: true, items: [{ messageId: 'a', seq: 3, role: 'user', text: 'x', status: 'complete', createdAt: 't' }] },
-      '/api/rozmowy/r1/wiadomosci?po=3&limit=100': { conversationId: 'r1', hasMore: false, items: [{ messageId: 'b', seq: 8, role: 'assistant', text: 'y', status: 'complete', createdAt: 't' }] },
+      '/api/conversations/r1/messages?after=0&limit=100': { conversationId: 'r1', hasMore: true, items: [{ messageId: 'a', seq: 3, role: 'user', text: 'x', status: 'complete', createdAt: 't' }] },
+      '/api/conversations/r1/messages?after=3&limit=100': { conversationId: 'r1', hasMore: false, items: [{ messageId: 'b', seq: 8, role: 'assistant', text: 'y', status: 'complete', createdAt: 't' }] },
     };
     const api = new RdzenApi(async (_m, c) => { wywolania.push(c); return { status: 200, body: JSON.stringify(strony[c]) }; });
     const wynik = await api.historiaPelna('r1');
     expect(wynik.items.map((w) => w.messageId)).toEqual(['a', 'b']);
     expect(wynik.hasMore).toBe(false);
-    expect(wywolania).toEqual(['/api/rozmowy/r1/wiadomosci?po=0&limit=100', '/api/rozmowy/r1/wiadomosci?po=3&limit=100']);
+    expect(wywolania).toEqual(['/api/conversations/r1/messages?after=0&limit=100', '/api/conversations/r1/messages?after=3&limit=100']);
     wywolania.length = 0;
     expect((await api.historia('r1')).hasMore).toBe(true);
     expect(wywolania).toHaveLength(1);
@@ -53,9 +53,9 @@ describe('klient rdzenia', () => {
     await api.wyslij('r 1', 'cześć', 'k1');
     await api.zmienAutonomie('poczta', 2);
     await api.rozmowy();
-    expect(wywolania[0]).toEqual(['POST', '/api/rozmowy/r%201/wiadomosci', '{"text":"cześć","clientId":"k1"}']);
-    expect(wywolania[1]).toEqual(['PUT', '/api/autonomia/poczta', '{"level":2}']);
-    expect(wywolania[2]).toEqual(['GET', '/api/rozmowy', undefined]);
+    expect(wywolania[0]).toEqual(['POST', '/api/conversations/r%201/wiadomosci', '{"text":"cześć","clientId":"k1"}']);
+    expect(wywolania[1]).toEqual(['PUT', '/api/autonomy/mail', '{"level":2}']);
+    expect(wywolania[2]).toEqual(['GET', '/api/conversations', undefined]);
   });
 });
 

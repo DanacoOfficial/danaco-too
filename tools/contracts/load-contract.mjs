@@ -1,4 +1,4 @@
-// Wczytanie i walidacja contracts/contract.json oraz zbudowanie modelu pomocniczego dla emiterów.
+// Wczytanie i walidacja contracts/schemas/contract.json oraz zbudowanie modelu pomocniczego dla emiterów.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 

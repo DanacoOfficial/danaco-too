@@ -73,11 +73,13 @@ def _jako_lista(v: Any) -> list[Any]:
 
 export function emitujPython(kontrakt, hash) {
   const w = [];
-  w.push('"""WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).');
+  w.push('"""WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/schemas/contract.json i generate.mjs).');
   w.push('');
-  w.push(`Źródło: contracts/contract.json, contractVersion ${kontrakt.contractVersion}, hash ${hash}.`);
+  w.push(`Źródło: contracts/schemas/contract.json, contractVersion ${kontrakt.contractVersion}, hash ${hash}.`);
   w.push('Atrybuty mają nazwy pól JSON (camelCase), dzięki czemu to_dict/from_dict nie tłumaczą nazw.');
   w.push('"""');
+  w.push('');
+  w.push('# ruff: noqa');
   w.push('');
   w.push('from __future__ import annotations');
   w.push('');

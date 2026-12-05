@@ -4,7 +4,7 @@
 """Przegląd pamięci długoterminowej co 90 dni (decyzja „Pamięć: PostgreSQL 18 + pgvector”) — zadanie workera, bez usuwania danych.
 
 Wpis `long_term` bez zmiany od `retention_long_term_review_days` (domyślnie 90) trafia do przeglądu: użytkownik go
-potwierdza (`POST /api/pamiec/{id}/potwierdz`, odnawia termin), zmienia albo usuwa (zwykłe trasy pamięci). Zadanie
+potwierdza (`POST /api/memory/{id}/confirm`, odnawia termin), zmienia albo usuwa (zwykłe trasy pamięci). Zadanie
 `memory.review` działa w workerze codziennie (samo planuje następne uruchomienie), ale powiadomienie i wpis audytu
 `memory.review` powstają co najwyżej raz na okres przeglądu i tylko, gdy są wpisy do przeglądu.
 

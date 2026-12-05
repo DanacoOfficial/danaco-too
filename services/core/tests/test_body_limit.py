@@ -35,8 +35,8 @@ def zbuduj_aplikacje_probna(zdarzenia: list[str]) -> "Starlette":
         return JSONResponse({"ok": True})
 
     return Starlette(
-        routes=[Route("/api/kolejka", trasa, methods=["POST"]), Route("/api/glos/rozpoznaj", trasa, methods=["POST"])],
-        middleware=[Middleware(LimitCiala, limit_b=LIMIT_CIALA_B, limity_sciezek={"/api/glos/rozpoznaj": LIMIT_GLOSU_B})],
+        routes=[Route("/api/queue", trasa, methods=["POST"]), Route("/api/voice/recognize", trasa, methods=["POST"])],
+        middleware=[Middleware(LimitCiala, limit_b=LIMIT_CIALA_B, limity_sciezek={"/api/voice/recognize": LIMIT_GLOSU_B})],
     )
 
 
@@ -47,35 +47,35 @@ class TestNaglowekContentLength(unittest.TestCase):
         self.klient = TestClient(zbuduj_aplikacje_probna(self.zdarzenia))
 
     def test_cialo_ponad_limit_jest_odrzucone_przed_uwierzytelnieniem(self) -> None:
-        odpowiedz = self.klient.post("/api/kolejka", content=b"x" * (LIMIT_CIALA_B + 1))
+        odpowiedz = self.klient.post("/api/queue", content=b"x" * (LIMIT_CIALA_B + 1))
         self.assertEqual(odpowiedz.status_code, 400)
         self.assertEqual(odpowiedz.json(), {"code": "E_BAD_REQUEST", "message": "Ciało żądania jest zbyt duże (limit 2 MB).", "status": "error"})
         self.assertEqual(self.zdarzenia, [], "handler (uwierzytelnienie) nie powinien się wykonać")
         self.assertEqual(odpowiedz.headers["content-type"], "application/json")
 
     def test_cialo_w_limicie_przechodzi(self) -> None:
-        odpowiedz = self.klient.post("/api/kolejka", content=b"x" * LIMIT_CIALA_B)
+        odpowiedz = self.klient.post("/api/queue", content=b"x" * LIMIT_CIALA_B)
         self.assertEqual(odpowiedz.status_code, 200)
         self.assertEqual(self.zdarzenia, ["uwierzytelnienie"])
 
     def test_nagrania_mowy_maja_wyzszy_limit(self) -> None:
         trzy_mb = b"x" * 3_000_000
-        self.assertEqual(self.klient.post("/api/glos/rozpoznaj", content=trzy_mb).status_code, 200)
-        self.assertEqual(self.klient.post("/api/kolejka", content=trzy_mb).status_code, 400)
-        za_duze = self.klient.post("/api/glos/rozpoznaj", content=b"x" * (LIMIT_GLOSU_B + 1))
+        self.assertEqual(self.klient.post("/api/voice/recognize", content=trzy_mb).status_code, 200)
+        self.assertEqual(self.klient.post("/api/queue", content=trzy_mb).status_code, 400)
+        za_duze = self.klient.post("/api/voice/recognize", content=b"x" * (LIMIT_GLOSU_B + 1))
         self.assertEqual((za_duze.status_code, za_duze.json()["code"]), (400, "E_BAD_REQUEST"))
         self.assertIn("10 MB", za_duze.json()["message"])
         self.assertEqual(self.zdarzenia, ["uwierzytelnienie"])  # tylko nagranie 3 MB; reszta odrzucona przed handlerem
 
     def test_pelna_aplikacja_odrzuca_przed_uwierzytelnieniem_a_limit_glosu_pochodzi_z_konfiguracji(self) -> None:
         klient = TestClient(utworz_aplikacje(wczytaj_konfiguracje({"DANACO_TOO_SPEECH_MAX_AUDIO_BYTES": "3000000"})))
-        duze = klient.post("/api/kolejka", content=b"x" * (LIMIT_CIALA_B + 1))
+        duze = klient.post("/api/queue", content=b"x" * (LIMIT_CIALA_B + 1))
         self.assertEqual((duze.status_code, duze.json()["code"]), (400, "E_BAD_REQUEST"))  # a nie 503 braku bazy
-        male = klient.post("/api/kolejka", json={"kind": "x"})
+        male = klient.post("/api/queue", json={"kind": "x"})
         self.assertEqual((male.status_code, male.json()["code"]), (503, "E_DATABASE_UNAVAILABLE"))
-        glos = klient.post("/api/glos/rozpoznaj", content=b"x" * 3_000_001)
+        glos = klient.post("/api/voice/recognize", content=b"x" * 3_000_001)
         self.assertEqual((glos.status_code, glos.json()["code"]), (400, "E_BAD_REQUEST"))
-        glos_ok = klient.post("/api/glos/rozpoznaj", content=b"x" * 2_500_000)
+        glos_ok = klient.post("/api/voice/recognize", content=b"x" * 2_500_000)
         self.assertEqual((glos_ok.status_code, glos_ok.json()["code"]), (503, "E_DATABASE_UNAVAILABLE"))
 
 
@@ -111,7 +111,7 @@ class TestStrumienBezNaglowka(unittest.TestCase):
     def test_strumien_ponad_limit_jest_przerwany_przed_uwierzytelnieniem(self) -> None:
         zdarzenia: list[str] = []
         kawalki = [b"x" * 1_000_000] * 6
-        wyslane, odczytane = self.wywolaj("/api/kolejka", kawalki, zdarzenia)
+        wyslane, odczytane = self.wywolaj("/api/queue", kawalki, zdarzenia)
         self.assertEqual(wyslane[0]["status"], 400)
         tresc = json.loads(wyslane[1]["body"])
         self.assertEqual((tresc["code"], tresc["status"]), ("E_BAD_REQUEST", "error"))
@@ -120,15 +120,15 @@ class TestStrumienBezNaglowka(unittest.TestCase):
 
     def test_strumien_w_limicie_przechodzi(self) -> None:
         zdarzenia: list[str] = []
-        wyslane, _ = self.wywolaj("/api/kolejka", [b"x" * 1_000_000, b"y" * 1_000_000], zdarzenia)
+        wyslane, _ = self.wywolaj("/api/queue", [b"x" * 1_000_000, b"y" * 1_000_000], zdarzenia)
         self.assertEqual(wyslane[0]["status"], 200)
         self.assertEqual(zdarzenia, ["uwierzytelnienie"])
 
     def test_strumien_nagrania_ma_limit_glosu(self) -> None:
         zdarzenia: list[str] = []
-        wyslane, _ = self.wywolaj("/api/glos/rozpoznaj", [b"x" * 1_000_000] * 5, zdarzenia)
+        wyslane, _ = self.wywolaj("/api/voice/recognize", [b"x" * 1_000_000] * 5, zdarzenia)
         self.assertEqual(wyslane[0]["status"], 200)
-        wyslane, odczytane = self.wywolaj("/api/glos/rozpoznaj", [b"x" * 1_000_000] * 12, [])
+        wyslane, odczytane = self.wywolaj("/api/voice/recognize", [b"x" * 1_000_000] * 12, [])
         self.assertEqual(wyslane[0]["status"], 400)
         self.assertEqual(odczytane, 11)
 

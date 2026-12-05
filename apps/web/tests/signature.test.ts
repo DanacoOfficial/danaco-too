@@ -8,8 +8,8 @@ import { losowyNonce, sha256Hex } from '../src/core/encoding.ts';
 import { generujPare, kluczPublicznyBase64, naglowkiPodpisu, odcisk, tekstWyzwania, tekstZadania } from '../src/core/signature.ts';
 
 test('tekst żądania ma format z decyzji „Uwierzytelnienie urządzeń” (siedem wierszy)', () => {
-  const t = tekstZadania('post', '/api/rozmowy?x=1', 'abc', 1700000000, 'N'.repeat(16), 'dev-1');
-  assert.equal(t, ['DANACO-TOO-V1', 'POST', '/api/rozmowy?x=1', 'abc', '1700000000', 'N'.repeat(16), 'dev-1'].join('\n'));
+  const t = tekstZadania('post', '/api/conversations?x=1', 'abc', 1700000000, 'N'.repeat(16), 'dev-1');
+  assert.equal(t, ['DANACO-TOO-V1', 'POST', '/api/conversations?x=1', 'abc', '1700000000', 'N'.repeat(16), 'dev-1'].join('\n'));
   assert.equal(tekstWyzwania('n', 'd'), 'DANACO-TOO-WS-V1\nn\nd');
 });
 
@@ -28,9 +28,9 @@ test('podpis żądania weryfikuje się kluczem publicznym; klucz prywatny jest n
   assert.equal(para.prywatny.extractable, false);
   await assert.rejects(() => crypto.subtle.exportKey('pkcs8', para.prywatny));
   const cialo = '{"text":"cześć"}';
-  const h = await naglowkiPodpisu(para.prywatny, 'POST', '/api/rozmowy/1/wiadomosci', cialo, 'urzadzenie-1', 1700000000, 'abcdefghijklmnop');
+  const h = await naglowkiPodpisu(para.prywatny, 'POST', '/api/conversations/1/wiadomosci', cialo, 'urzadzenie-1', 1700000000, 'abcdefghijklmnop');
   assert.equal(h['X-Too-Device'], 'urzadzenie-1');
-  const tekst = tekstZadania('POST', '/api/rozmowy/1/wiadomosci', await sha256Hex(cialo), 1700000000, 'abcdefghijklmnop', 'urzadzenie-1');
+  const tekst = tekstZadania('POST', '/api/conversations/1/wiadomosci', await sha256Hex(cialo), 1700000000, 'abcdefghijklmnop', 'urzadzenie-1');
   const podpis = Uint8Array.from(atob(h['X-Too-Signature']), (c) => c.charCodeAt(0));
   assert.equal(podpis.length, 64);
   assert.equal(await crypto.subtle.verify({ name: 'Ed25519' }, para.publiczny, podpis, new TextEncoder().encode(tekst)), true);
@@ -39,9 +39,9 @@ test('podpis żądania weryfikuje się kluczem publicznym; klucz prywatny jest n
 
 test('rejestracja podpisuje wartość „register” i nie wysyła X-Too-Device', async () => {
   const para = await generujPare();
-  const h = await naglowkiPodpisu(para.prywatny, 'POST', '/api/urzadzenia/rejestracja', '{}', 'register', 1700000000, 'abcdefghijklmnop');
+  const h = await naglowkiPodpisu(para.prywatny, 'POST', '/api/devices/registration', '{}', 'register', 1700000000, 'abcdefghijklmnop');
   assert.equal(h['X-Too-Device'], undefined);
-  const tekst = tekstZadania('POST', '/api/urzadzenia/rejestracja', await sha256Hex('{}'), 1700000000, 'abcdefghijklmnop', 'register');
+  const tekst = tekstZadania('POST', '/api/devices/registration', await sha256Hex('{}'), 1700000000, 'abcdefghijklmnop', 'register');
   const podpis = Uint8Array.from(atob(h['X-Too-Signature']), (c) => c.charCodeAt(0));
   assert.equal(await crypto.subtle.verify({ name: 'Ed25519' }, para.publiczny, podpis, new TextEncoder().encode(tekst)), true);
 });

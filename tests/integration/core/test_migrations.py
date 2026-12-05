@@ -12,7 +12,7 @@ import asyncpg
 from danaco_too import migrate
 from helpers import BazaTestowa, wymagaj_bazy
 
-MIGRACJE = Path(__file__).resolve().parents[3] / "databases" / "too" / "migrations"
+MIGRACJE = Path(__file__).resolve().parents[3] / "databases" / "migrations"
 
 
 @wymagaj_bazy
@@ -55,24 +55,24 @@ class TestMigracje(unittest.TestCase):
                 self._wykonaj(lambda p, t=tresc: p.execute(t))
 
     def test_04_zmiana_zastosowanej_migracji_jest_wykryta(self) -> None:
-        self.baza.sql("UPDATE schema_migrations SET checksum = 'zmieniona' WHERE version LIKE '0003-%'")
+        self.baza.sql("UPDATE schema_migrations SET checksum = 'zmieniona' WHERE version LIKE '003\\_%'")
         with self.assertRaises(migrate.BladMigracji):
             self._wykonaj(lambda p: migrate.migruj_w_gore(p, self.config))
-        self.baza.sql("UPDATE schema_migrations SET checksum = NULL WHERE version LIKE '0003-%'")  # NULL = jeszcze nieznana suma
+        self.baza.sql("UPDATE schema_migrations SET checksum = NULL WHERE version LIKE '003\\_%'")  # NULL = jeszcze nieznana suma
         self._wykonaj(lambda p: migrate.migruj_w_gore(p, self.config))
 
     def test_04b_registry_is_reconciled_after_file_rename(self) -> None:
         """Wpis z dawną nazwą pliku (ten sam numer i ta sama suma) dostaje nową nazwę bez ponownego stosowania."""
-        self.baza.sql("UPDATE schema_migrations SET version = '0004-kolejka' WHERE version = '0004-queue'")
+        self.baza.sql("UPDATE schema_migrations SET version = '004_kolejka' WHERE version = '004_queue'")
         self.assertEqual(self._wykonaj(lambda p: migrate.migruj_w_gore(p, self.config)), [])
-        versions = [w["version"] for w in self.baza.sql("SELECT version FROM schema_migrations WHERE version LIKE '0004-%'")]
-        self.assertEqual(versions, ["0004-queue"])
+        versions = [w["version"] for w in self.baza.sql("SELECT version FROM schema_migrations WHERE version LIKE '004\\_%'")]
+        self.assertEqual(versions, ["004_queue"])
 
     def test_04c_rename_with_different_checksum_is_rejected(self) -> None:
-        self.baza.sql("UPDATE schema_migrations SET version = '0004-kolejka', checksum = 'inna' WHERE version = '0004-queue'")
+        self.baza.sql("UPDATE schema_migrations SET version = '004_kolejka', checksum = 'inna' WHERE version = '004_queue'")
         with self.assertRaises(migrate.BladMigracji):
             self._wykonaj(lambda p: migrate.migruj_w_gore(p, self.config))
-        self.baza.sql("UPDATE schema_migrations SET version = '0004-queue', checksum = NULL WHERE version = '0004-kolejka'")
+        self.baza.sql("UPDATE schema_migrations SET version = '004_queue', checksum = NULL WHERE version = '004_kolejka'")
         self.assertEqual(self._wykonaj(lambda p: migrate.migruj_w_gore(p, self.config)), [])
 
     def test_05_tabele_wektor_i_indeks_hnsw_istnieja(self) -> None:
@@ -129,15 +129,15 @@ class TestMigracje(unittest.TestCase):
         wiersze = self.baza.sql("SELECT column_name FROM information_schema.columns WHERE table_name = 'mail_drafts'")
         return {w["column_name"] for w in wiersze}
 
-    def test_10_migracja_0013_kolumny_wysylki_w_gore_i_w_dol(self) -> None:
+    def test_10_migracja_013_kolumny_wysylki_w_gore_i_w_dol(self) -> None:
         nowe = {"sending_started_at", "message_id_header"}
         self.assertLessEqual(nowe, self._kolumny_szkicow())
-        self.assertEqual(self._wykonaj(lambda p: migrate.cofnij_ostatnia(p, self.config))[:4], "0013")
-        self.assertFalse(nowe & self._kolumny_szkicow(), "powrót 0013 usuwa kolumny wysyłki")
-        self.assertEqual(self._wykonaj(lambda p: migrate.migruj_w_gore(p, self.config))[0][:4], "0013")
+        self.assertEqual(self._wykonaj(lambda p: migrate.cofnij_ostatnia(p, self.config))[:3], "013")
+        self.assertFalse(nowe & self._kolumny_szkicow(), "powrót 013 usuwa kolumny wysyłki")
+        self.assertEqual(self._wykonaj(lambda p: migrate.migruj_w_gore(p, self.config))[0][:3], "013")
         self.assertLessEqual(nowe, self._kolumny_szkicow())
 
-    def test_11_migracja_0013_uzupelnia_finished_at_zakonczonych_zadan(self) -> None:
+    def test_11_migracja_013_uzupelnia_finished_at_zakonczonych_zadan(self) -> None:
         self.baza.sql(
             "INSERT INTO jobs (kind, state, run_at, created_at, finished_at) VALUES"
             " ('stare-odlozone', 'deferred', now() - interval '40 days', now() - interval '41 days', NULL),"

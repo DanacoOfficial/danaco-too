@@ -301,7 +301,7 @@ async function krok(nazwa, praca) {
       await strona.waitForSelector('[data-dostepy-bez-potwierdzenia]');
       await strona.waitForSelector('text=Brak aktywnych dostępów');
       // Samo kliknięcie nie jest weryfikacją użytkownika: bez Windows Hello / biometrii przycisk zostaje wyłączony,
-      // formularz się nie pokazuje i żadne żądanie POST /api/dostepy nie powstaje.
+      // formularz się nie pokazuje i żadne żądanie POST /api/credentials nie powstaje.
       assert.equal(await strona.locator('#przycisk-dodaj').isDisabled(), true);
       assert.equal(await strona.locator('#formularz-dostepu').count(), 0);
       assert.match(await strona.locator('[data-dostepy-bez-potwierdzenia]').innerText(), /aplikacji Android lub Windows/);

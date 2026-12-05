@@ -33,7 +33,7 @@ async function odpowiedz(rozmowa, tekst) {
   const fragmenty = ['Dzień ', 'dobry, ', 'oto ', 'odpowiedź ', 'na: ', tekst.slice(0, 40)];
   for (const [i, f] of fragmenty.entries()) { await new Promise((r) => setTimeout(r, 250)); rozsylaj('chat.chunk', { conversationId: rozmowa, index: i, text: f }); }
   rozsylaj('chat.end', { conversationId: rozmowa, reason: 'complete', chunks: fragmenty.length });
-  // odpowiedź także w historii (pomocnik bez WS odczytuje ją z GET …/wiadomosci)
+  // odpowiedź także w historii (pomocnik bez WS odczytuje ją z GET …/messages)
   (wiadomosci[rozmowa] ??= []).push({ messageId: crypto.randomUUID(), seq: 10, role: 'assistant', text: fragmenty.join(''), status: 'complete', createdAt: now() });
 }
 
@@ -54,33 +54,33 @@ const zadaniaGlosu = [];
 const serwer = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
-  if (p === '/api/zdrowie') return json(res, 200, { status: 'ok', version: '0.2.0', sha: 'mock' });
+  if (p === '/api/health') return json(res, 200, { status: 'ok', version: '0.2.0', sha: 'mock' });
   if (p === '/__glos') return json(res, 200, { items: zadaniaGlosu });
-  if (p === '/api/glos/rozpoznaj' && req.method === 'POST') {
+  if (p === '/api/voice/recognize' && req.method === 'POST') {
     const audio = await surowe(req);
-    zadaniaGlosu.push({ trasa: 'voice.stt', kodek: url.searchParams.get('kodek'), czestotliwosc: url.searchParams.get('czestotliwosc'), typ: req.headers['content-type'], bajty: audio.length, podpis: Boolean(req.headers['x-too-signature']), poczatek: audio.subarray(0, 4).toString('hex') });
+    zadaniaGlosu.push({ trasa: 'voice.stt', kodek: url.searchParams.get('codec'), czestotliwosc: url.searchParams.get('frequency'), typ: req.headers['content-type'], bajty: audio.length, podpis: Boolean(req.headers['x-too-signature']), poczatek: audio.subarray(0, 4).toString('hex') });
     if (audio.length === 0) return json(res, 400, { code: 'E_BAD_REQUEST', message: 'Puste nagranie.', status: 'error' });
     return json(res, 200, { text: 'Jaka jest pogoda w Warszawie?', language: 'pl-PL', segments: 1, confidence: 0.92 });
   }
-  if (p === '/api/glos/mow' && req.method === 'POST') {
+  if (p === '/api/voice/synthesize' && req.method === 'POST') {
     const c = await czytaj(req);
     zadaniaGlosu.push({ trasa: 'voice.tts', znaki: String(c.text ?? '').length, tekst: String(c.text ?? '').slice(0, 80) });
     const d = wav();
     return json(res, 200, { audio: d.toString('base64'), mimeType: 'audio/wav', bytes: d.length });
   }
-  if (p === '/api/urzadzenia/rejestracja' && req.method === 'POST') {
+  if (p === '/api/devices/registration' && req.method === 'POST') {
     const c = await czytaj(req);
     if (c.pairingCode === 'ZLYKOD0000' || !c.pairingCode) return json(res, 403, { code: 'E_PAIRING_CODE_INVALID', message: 'Kod rejestracji jest nieprawidłowy lub został już użyty.', status: 'error' });
     return json(res, 201, { deviceId: crypto.randomUUID(), level: 'full', contractVersion: '0.2.0' });
   }
-  if (p === '/api/rozmowy' && req.method === 'GET') return json(res, 200, { items: rozmowy });
-  if (p === '/api/rozmowy' && req.method === 'POST') {
+  if (p === '/api/conversations' && req.method === 'GET') return json(res, 200, { items: rozmowy });
+  if (p === '/api/conversations' && req.method === 'POST') {
     const c = await czytaj(req);
     const r = { conversationId: `r-${rozmowy.length + 1}`, title: c.title ?? 'Rozmowa', createdAt: now(), updatedAt: now() };
     rozmowy.unshift(r); wiadomosci[r.conversationId] = [];
     return json(res, 201, r);
   }
-  let m = /^\/api\/rozmowy\/([^/]+)\/wiadomosci$/.exec(p);
+  let m = /^\/api\/conversations\/([^/]+)\/messages$/.exec(p);
   if (m && req.method === 'GET') return json(res, 200, { conversationId: m[1], items: wiadomosci[m[1]] ?? [], hasMore: false });
   if (m && req.method === 'POST') {
     const c = await czytaj(req);
@@ -88,9 +88,9 @@ const serwer = http.createServer(async (req, res) => {
     json(res, 202, { conversationId: m[1], messageId: crypto.randomUUID(), duplicate: false });
     return void odpowiedz(m[1], c.text);
   }
-  if (p === '/api/decyzje') return json(res, 200, { items: [{ id: 'k-1', kind: 'plan', title: 'Wybór bazy dla modułu pamięci', summary: 'PostgreSQL z pgvector albo osobny magazyn wektorów.', state: 'pending', irreversible: false, firstSeenAt: now() }] });
-  if (p === '/api/autonomia' && req.method === 'GET') return json(res, 200, { defaultLevel: 1, items: [{ category: 'poczta', level: 1, lockedMaxLevel: 2, description: 'Odpowiedzi na wiadomości' }] });
-  if (p.startsWith('/api/autonomia/')) return json(res, 200, { category: decodeURIComponent(p.split('/').pop()), level: (await czytaj(req)).level, lockedMaxLevel: 2, description: '' });
+  if (p === '/api/decisions') return json(res, 200, { items: [{ id: 'k-1', kind: 'plan', title: 'Wybór bazy dla modułu pamięci', summary: 'PostgreSQL z pgvector albo osobny magazyn wektorów.', state: 'pending', irreversible: false, firstSeenAt: now() }] });
+  if (p === '/api/autonomy' && req.method === 'GET') return json(res, 200, { defaultLevel: 1, items: [{ category: 'poczta', level: 1, lockedMaxLevel: 2, description: 'Odpowiedzi na wiadomości' }] });
+  if (p.startsWith('/api/autonomy/')) return json(res, 200, { category: decodeURIComponent(p.split('/').pop()), level: (await czytaj(req)).level, lockedMaxLevel: 2, description: '' });
   json(res, 404, { code: 'E_NOT_FOUND', message: 'Nie znaleziono żądanego zasobu.', status: 'error' });
 });
 

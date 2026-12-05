@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Wiadomości (makieta too-06): poczta z poziomem autonomii, podsumowanie, projekt odpowiedzi i zatwierdzenie.
-// API rdzenia: GET /api/poczta, POST /api/poczta/odswiez, GET /api/poczta/szkice, POST /api/poczta/{id}/szkic, POST /api/kolejka/{id}/zatwierdz|odrzuc, GET /api/autonomia.
+// API rdzenia: GET /api/mail, POST /api/mail/refresh, GET /api/mail/drafts, POST /api/mail/{id}/draft, POST /api/queue/{id}/approve|odrzuc, GET /api/autonomy.
 import type { AutonomyList, MailDraftInfo, MailMessageInfo } from '@danaco-too/contract';
 import { BladRdzenia } from '../core/client.ts';
 import { t, TEKST } from '../text/pl.ts';

@@ -10,7 +10,7 @@
 @font-face { font-family: "Cascadia Code"; src: url("fonts/cascadia.woff2") format("woff2"); font-weight: 200 700; font-display: swap; }
 
 /* WYTWÓR GENERATORA — nie edytuj ręcznie (tools/generate-tokens.mjs). */
-/* Źródło: contracts/design-tokens.json, hash a7653ad656b93804. Prefiks --too-*, jasny :root, ciemny [data-theme=dark]. */
+/* Źródło: contracts/schemas/design-tokens.json, hash a7653ad656b93804. Prefiks --too-*, jasny :root, ciemny [data-theme=dark]. */
 :root {
   --too-tlo: #F9FAFE;
   --too-powierzchnia: #FFFFFF;

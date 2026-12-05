@@ -173,12 +173,12 @@ mod testy {
 
     #[test]
     fn tekst_zadania_ma_siedem_wierszy_i_skrot_ciala() {
-        let t = String::from_utf8(tekst_zadania("post", "/api/rozmowy?limit=5", b"{}", 1700000000, "n0nce", "dev-1")).unwrap();
+        let t = String::from_utf8(tekst_zadania("post", "/api/conversations?limit=5", b"{}", 1700000000, "n0nce", "dev-1")).unwrap();
         let w: Vec<&str> = t.split('\n').collect();
         assert_eq!(w.len(), 7);
         assert_eq!(w[0], "DANACO-TOO-V1");
         assert_eq!(w[1], "POST");
-        assert_eq!(w[2], "/api/rozmowy?limit=5");
+        assert_eq!(w[2], "/api/conversations?limit=5");
         // SHA-256("{}")
         assert_eq!(w[3], "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a");
         assert_eq!(w[4], "1700000000");
@@ -187,7 +187,7 @@ mod testy {
 
     #[test]
     fn pusty_skrot_sha256() {
-        let t = String::from_utf8(tekst_zadania("GET", "/api/stan", b"", 1, "a", "b")).unwrap();
+        let t = String::from_utf8(tekst_zadania("GET", "/api/status", b"", 1, "a", "b")).unwrap();
         assert!(t.contains("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"));
     }
 
@@ -199,7 +199,7 @@ mod testy {
 
     #[test]
     fn podpisac_mozna_tylko_komunikaty_protokolu() {
-        let zadanie = String::from_utf8(tekst_zadania("GET", "/api/stan", b"", 1, "n", "d")).unwrap();
+        let zadanie = String::from_utf8(tekst_zadania("GET", "/api/status", b"", 1, "n", "d")).unwrap();
         assert!(dozwolony_tekst(&zadanie));
         assert!(dozwolony_tekst("DANACO-TOO-WS-V1\nnonce\ndev"));
         assert!(!dozwolony_tekst("DANACO-TOO-CONFIRM-V1\ndev\naccess.add\nabc\n1"), "potwierdzeń nie podpisuje podpisz_tekst");

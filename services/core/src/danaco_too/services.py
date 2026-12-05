@@ -16,12 +16,12 @@ from typing import Any
 import asyncpg
 import httpx
 
+from .access_vault import Sejf
+from .access_vault_check import Sprawdzacz
 from .agents import AgentAdapter, utworz_adapter_agentow
 from .audit import AuditLog
 from .config import Config
 from .conversation import ConversationService
-from .credentials import Sejf
-from .credentials_check import Sprawdzacz
 from .db import utworz_pule
 from .decisions import WynikSynchronizacji, synchronizuj
 from .devices import DeviceService
@@ -59,7 +59,7 @@ class Services:
     sejf: Sejf | None = None  # „Dostępy”: sejf poświadczeń, broker uprawnień, sprawdzanie
     broker: PrivilegeBroker | None = None
     sprawdzacz: Sprawdzacz | None = None
-    konta_modelu: KolejkaKont | None = None  # kolejka kont modelu i historia rotacji (stan dla /api/stan i panelu)
+    konta_modelu: KolejkaKont | None = None  # kolejka kont modelu i historia rotacji (stan dla /api/status i panelu)
     most: MostZdarzenUrzadzenia | None = None  # most device.action/device.action.result (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Wykonanie narzędzi”)
     integrations: Any = None  # integracje (poczta, kalendarz) — ustawiane po starcie; narzędzia modelu czytają je leniwie
     ostatni_blad_uwierzytelnienia: float = 0.0  # ogranicza wpisy auth.failed do jednego na sekundę

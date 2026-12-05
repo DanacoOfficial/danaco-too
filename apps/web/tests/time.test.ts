@@ -45,7 +45,7 @@ test('nagłówki podpisu dostają skorygowany znacznik czasu', async () => {
   const para = await generujPare();
   const teraz = Date.now();
   ustawZNaglowkaDate(new Date(teraz + 3_600_000).toUTCString(), teraz, teraz);
-  const n = await naglowkiPodpisu(para.prywatny, 'GET', '/api/stan', '', 'dev-1');
+  const n = await naglowkiPodpisu(para.prywatny, 'GET', '/api/status', '', 'dev-1');
   assert.ok(Math.abs(Number(n['X-Too-Timestamp']) - (Math.floor(teraz / 1000) + 3_600)) < 3);
 });
 

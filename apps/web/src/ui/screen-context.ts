@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-// Kontekst (makieta too-05): zdanie podsumowania w ramce Zorzy, kafle ze stanem tekstem, „Najbliżej”, agenci. API: GET /api/kontekst, /api/koszt, /api/zlecenia, /api/stan.
+// Kontekst (makieta too-05): zdanie podsumowania w ramce Zorzy, kafle ze stanem tekstem, „Najbliżej”, agenci. API: GET /api/context, /api/cost, /api/work-orders, /api/status.
 import type { ContextSnapshot, OrderInfo, UsageSummary } from '@danaco-too/contract';
 import { opisBledu } from '../text/errors.ts';
 import { t, TEKST } from '../text/pl.ts';

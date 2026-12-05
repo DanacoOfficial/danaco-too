@@ -17,8 +17,8 @@ const kdoc = (tekst, wciecie = '') => `${wciecie}/** ${tekst} */`;
 
 export function emitujKotlin(kontrakt, hash) {
   const w = [];
-  w.push('// WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).');
-  w.push(`// Źródło: contracts/contract.json, contractVersion ${kontrakt.contractVersion}, hash ${hash}.`);
+  w.push('// WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/schemas/contract.json i generate.mjs).');
+  w.push(`// Źródło: contracts/schemas/contract.json, contractVersion ${kontrakt.contractVersion}, hash ${hash}.`);
   w.push('package pl.danaco.too.contract\n');
   w.push('import kotlinx.serialization.KSerializer');
   w.push('import kotlinx.serialization.SerialName');

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-// Round-trip narzędzi urządzeń (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): wynik device.action rozszerzenie odsyła trasą HTTP POST /api/urzadzenia/wynik-dzialania
+// Round-trip narzędzi urządzeń (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”): wynik device.action rozszerzenie odsyła trasą HTTP POST /api/devices/action-result
 // (kanał SSE, bez WebSocketu klient→rdzeń). Sprawdzamy, że wynik trafia na właściwą trasę z poprawnym actionId i podpisem,
 // oraz że błąd wykonania narzędzia jedzie jako {ok:false,error} — przez prawdziwy sterownik → wykonawca → klient HTTP.
 import test from 'node:test';
@@ -79,13 +79,13 @@ function koperta(typ: string, ladunek: Record<string, unknown>): Envelope {
   return { type: typ, id: 'k', sessionId: 'system', payload: ladunek, status: 'ok', timestamp: new Date().toISOString() } as Envelope;
 }
 
-test('wyslijWynikDzialania POST-uje DeviceActionResult na /api/urzadzenia/wynik-dzialania z actionId i podpisem', async () => {
+test('wyslijWynikDzialania POST-uje DeviceActionResult na /api/devices/action-result z actionId i podpisem', async () => {
   const { klient, zadania } = await klientHttp();
   await klient.wyslijWynikDzialania({ actionId: 'akt-7', ok: true, result: { ok: true } });
   assert.equal(zadania.length, 1);
   const z = zadania[0]!;
   assert.equal(z.metoda, 'POST');
-  assert.equal(z.adres, 'https://rdzen.test/api/urzadzenia/wynik-dzialania');
+  assert.equal(z.adres, 'https://rdzen.test/api/devices/action-result');
   assert.deepEqual(z.cialo, { actionId: 'akt-7', ok: true, result: { ok: true } });
   assert.equal(z.naglowki['X-Too-Device'], 'dev-1');
   assert.ok(z.naglowki['X-Too-Signature'], 'żądanie podpisane kluczem urządzenia');
@@ -98,7 +98,7 @@ test('device.action → wynik trafia trasą HTTP z actionId z koperty (round-tri
   obsluz(sterownik, koperta('device.action', { actionId: 'akt-8', tool: 'browser.navigate', args: { url: 'https://docs.example/' } }));
   await poczekajNa(() => zadania.length === 1, 'odesłany wynik na trasę HTTP');
   const z = zadania[0]!;
-  assert.equal(z.adres, 'https://rdzen.test/api/urzadzenia/wynik-dzialania');
+  assert.equal(z.adres, 'https://rdzen.test/api/devices/action-result');
   assert.deepEqual(z.cialo, { actionId: 'akt-8', ok: true, result: { ok: true } });
 });
 

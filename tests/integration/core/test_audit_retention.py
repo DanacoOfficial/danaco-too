@@ -43,10 +43,10 @@ class TestDziennikAudytowy(unittest.TestCase):
 
     def test_kazde_dzialanie_ma_wpis_kto_co_kiedy_skutek(self) -> None:
         przed = self.s.baza.sql("SELECT coalesce(max(id), 0) FROM audit_log", wartosc=True)
-        self.u.post("/api/rozmowy", {"title": "Tytuł rozmowy"})
-        self.u.get("/api/rozmowy")
-        self.u.post("/api/pamiec", {"kind": "long_term", "text": "TAJNA-TRESC-PAMIECI"})
-        self.u.put("/api/autonomia/finance", {"level": 2})  # odmowa
+        self.u.post("/api/conversations", {"title": "Tytuł rozmowy"})
+        self.u.get("/api/conversations")
+        self.u.post("/api/memory", {"kind": "long_term", "text": "TAJNA-TRESC-PAMIECI"})
+        self.u.put("/api/autonomy/finance", {"level": 2})  # odmowa
         nowe = self.s.baza.sql("SELECT * FROM audit_log WHERE id > $1 ORDER BY id", przed)
         self.assertEqual([(w["action"], w["result"]) for w in nowe],
                          [("conversation.create", "ok"), ("conversation.list", "ok"), ("memory.write", "ok"),
@@ -58,11 +58,11 @@ class TestDziennikAudytowy(unittest.TestCase):
         self.assertEqual([w["level"] for w in nowe], ["change", "read", "change", "change"])
 
     def test_dziennik_nie_zawiera_tresci_ani_sekretow(self) -> None:
-        self.u.post("/api/pamiec", {"kind": "long_term", "text": "TAJNA-TRESC-PAMIECI-2"})
-        rozmowa = self.u.post("/api/rozmowy", {"title": "TAJNY-TYTUL"}).json()["conversationId"]
-        self.u.post(f"/api/rozmowy/{rozmowa}/wiadomosci", {"text": "TAJNA-WIADOMOSC", "clientId": "a-1"})
-        self.s.czekaj(lambda: len(self.u.get(f"/api/rozmowy/{rozmowa}/wiadomosci").json()["items"]) >= 2)
-        self.u.post("/api/agenci", {"agentType": "ogolny", "task": "TAJNE-ZADANIE", "sessionId": "a"})
+        self.u.post("/api/memory", {"kind": "long_term", "text": "TAJNA-TRESC-PAMIECI-2"})
+        rozmowa = self.u.post("/api/conversations", {"title": "TAJNY-TYTUL"}).json()["conversationId"]
+        self.u.post(f"/api/conversations/{rozmowa}/messages", {"text": "TAJNA-WIADOMOSC", "clientId": "a-1"})
+        self.s.czekaj(lambda: len(self.u.get(f"/api/conversations/{rozmowa}/messages").json()["items"]) >= 2)
+        self.u.post("/api/agents", {"agentType": "ogolny", "task": "TAJNE-ZADANIE", "sessionId": "a"})
         zrzut = json.dumps(self.s.baza.sql("SELECT actor, plane, action, level, params_redacted::text AS p, approval_id, result, undo_token FROM audit_log"))
         for tajne in ("TAJNA-TRESC", "TAJNY-TYTUL", "TAJNA-WIADOMOSC", "TAJNE-ZADANIE", "BEGIN PRIVATE", "X-Too-Signature"):
             self.assertNotIn(tajne, zrzut)
@@ -74,7 +74,7 @@ class TestDziennikAudytowy(unittest.TestCase):
         import concurrent.futures
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pula:
-            list(pula.map(lambda i: self.u.get("/api/rozmowy"), range(30)))
+            list(pula.map(lambda i: self.u.get("/api/conversations"), range(30)))
         self.assertIsNone(self.s.baza.sql("SELECT audit_log_verify()", wartosc=True))
         wiersze = self.s.baza.sql("SELECT chain_seq, prev_hash, entry_hash FROM audit_log ORDER BY chain_seq")
         self.assertEqual([w["chain_seq"] for w in wiersze], list(range(1, len(wiersze) + 1)))
@@ -82,22 +82,22 @@ class TestDziennikAudytowy(unittest.TestCase):
             self.assertEqual(biezacy["prev_hash"], poprzedni["entry_hash"])
 
     def test_lista_audytu_stronicowanie_i_filtr_akcji(self) -> None:
-        self.u.post("/api/pamiec", {"kind": "process", "text": "x"})
-        strona = self.u.get("/api/audyt?limit=2").json()["items"]
+        self.u.post("/api/memory", {"kind": "process", "text": "x"})
+        strona = self.u.get("/api/audit?limit=2").json()["items"]
         self.assertEqual(len(strona), 2)
         self.assertGreater(strona[0]["id"], strona[1]["id"])
-        starsza = self.u.get(f"/api/audyt?limit=2&przed={strona[-1]['id']}").json()["items"]
+        starsza = self.u.get(f"/api/audit?limit=2&before={strona[-1]['id']}").json()["items"]
         self.assertTrue(all(w["id"] < strona[-1]["id"] for w in starsza))
-        pamiec = self.u.get("/api/audyt?limit=50&akcja=memory.").json()["items"]
+        pamiec = self.u.get("/api/audit?limit=50&action=memory.").json()["items"]
         self.assertTrue(pamiec and all(w["action"].startswith("memory.") for w in pamiec))
-        self.assertEqual(self.u.get("/api/audyt?akcja=a%25b").status_code, 400)
-        self.assertEqual(self.u.get("/api/audyt?limit=abc").status_code, 400)
+        self.assertEqual(self.u.get("/api/audit?action=a%25b").status_code, 400)
+        self.assertEqual(self.u.get("/api/audit?limit=abc").status_code, 400)
         for wpis in strona:
             self.assertEqual(set(wpis), {"id", "ts", "actor", "plane", "action", "level", "result", "conversationId", "undoable"})
 
     def test_odmowa_uprawnien_tez_jest_audytowana(self) -> None:
         przegladarka = self.s.urzadzenie("browser")
-        przegladarka.post("/api/urzadzenia/parowanie")
+        przegladarka.post("/api/devices/pairing")
         wpis = self.s.baza.sql("SELECT result, actor FROM audit_log WHERE action = 'device.pair_start' AND result LIKE 'denied:%' ORDER BY id DESC LIMIT 1", jeden=True)
         self.assertEqual(wpis["result"], "denied:E_FORBIDDEN")
         self.assertEqual(wpis["actor"], f"device:{przegladarka.id}")
@@ -236,7 +236,7 @@ class TestKonsolaAdmin(unittest.TestCase):
 
         u = Urzadzenie(self.s, "windows", "danaco-official")
         self.assertEqual(u.zarejestruj(kod).status_code, 201)
-        self.assertEqual(u.get("/api/urzadzenia").status_code, 200)
+        self.assertEqual(u.get("/api/devices").status_code, 200)
         wpis = self.s.baza.sql("SELECT actor, plane FROM audit_log WHERE action = 'device.pair_start' ORDER BY id DESC LIMIT 1", jeden=True)
         self.assertEqual((wpis["actor"], wpis["plane"]), ("admin:danaco-official", "system"))
         lista = uruchom_modul(self.s, "danaco_too.admin", "devices")
@@ -247,7 +247,7 @@ class TestKonsolaAdmin(unittest.TestCase):
         u = self.s.urzadzenie()
         odwolanie = uruchom_modul(self.s, "danaco_too.admin", "revoke", u.id)
         self.assertEqual(odwolanie.returncode, 0, odwolanie.stderr)
-        self.assertEqual(u.get("/api/urzadzenia").status_code, 403)
+        self.assertEqual(u.get("/api/devices").status_code, 403)
         kontrola = uruchom_modul(self.s, "danaco_too.admin", "audit-verify")
         self.assertEqual((kontrola.returncode, "poprawny" in kontrola.stdout), (0, True))
         self.assertEqual(uruchom_modul(self.s, "danaco_too.admin", "nieznane").returncode, 2)

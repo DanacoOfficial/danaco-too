@@ -5,7 +5,7 @@
 # Budżety rozmiaru paczek: APK arm64 ≤ 25 MB (uniwersalny ≤ 45 MB), NSIS ≤ 15 MB,
 # ZIP rozszerzenia ≤ BUDZET_ZIP_ROZSZERZENIA (tools/release/lib.sh, 500 KB).
 #   tests/performance/size_budgets.sh [--wymagaj] [katalog_wytworow]
-# Bez katalogu szuka wytworów BIEŻĄCEJ wersji (contracts/version.json): w apps/ (wyniki budowy, np. apps/extension/out)
+# Bez katalogu szuka wytworów BIEŻĄCEJ wersji (contracts/schemas/version.json): w apps/ (wyniki budowy, np. apps/extension/out)
 # i w artifacts/release/<wersja>/ (wydanie z tools/release/build-*.sh). Z katalogiem — w całym katalogu.
 # Szuka: *.apk, bundle/nsis/*.exe oraz danaco-too-*-<wersja>.zip (rozszerzenie: ZIP Chromium i Firefox).
 # Brak wytworu = POMINIĘTO (kod 0), chyba że podano --wymagaj (ladder release): wtedy brak jakichkolwiek wytworów to błąd.
@@ -22,8 +22,8 @@ for argument in "$@"; do
     *) SZUKAJ+=("$argument") ;;
   esac
 done
-WER="$(sed -n 's/.*"wersja"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$KORZEN/contracts/version.json" | head -n1)"
-[ -n "$WER" ] || { echo "[BŁĄD] brak wersji w contracts/version.json" >&2; exit 2; }
+WER="$(sed -n 's/.*"wersja"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$KORZEN/contracts/schemas/version.json" | head -n1)"
+[ -n "$WER" ] || { echo "[BŁĄD] brak wersji w contracts/schemas/version.json" >&2; exit 2; }
 [ "${#SZUKAJ[@]}" -gt 0 ] || SZUKAJ=("$KORZEN/apps" "$KORZEN/artifacts/release/$WER")
 KORZENIE=()
 for katalog in "${SZUKAJ[@]}"; do

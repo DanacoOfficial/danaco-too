@@ -193,7 +193,7 @@ class CoreApi(
 
     // --- trasy bez podpisu i rejestracja ---
 
-    suspend fun health(): HealthStatus = decode(HealthStatus.serializer(), execute("GET", "/api/zdrowie", null, null))
+    suspend fun health(): HealthStatus = decode(HealthStatus.serializer(), execute("GET", "/api/health", null, null))
 
     /** Rejestracja kodem jednorazowym; żądanie podpisane rejestrowanym kluczem (deviceId = „register”). */
     suspend fun register(code: String, name: String, key: Ed25519Key): DeviceRegistered {
@@ -203,29 +203,29 @@ class CoreApi(
             put("deviceType", "android")
             put("publicKey", key.publicKeyBase64)
         }
-        val text = execute("POST", "/api/urzadzenia/rejestracja", json.encodeToString(JsonElement.serializer(), body), Signer(Signing.REGISTER_ID, key))
+        val text = execute("POST", "/api/devices/registration", json.encodeToString(JsonElement.serializer(), body), Signer(Signing.REGISTER_ID, key))
         return decode(DeviceRegistered.serializer(), text)
     }
 
     /**
-     * Zdarzenia telefonu (odebrany SMS, nieodebrane połączenie) do rdzenia — `POST /api/telefon/zdarzenia`
+     * Zdarzenia telefonu (odebrany SMS, nieodebrane połączenie) do rdzenia — `POST /api/phone/events`
      * (phone.event w kontrakcie). decyzje „SMS: telefon jako jedyna bramka” i „Model wykonuje działania”: urządzenie zgłasza zdarzenie, model reaguje tylko na polecenie
      * właściciela. Zastępuje nieistniejące koperty sms.received/call.missed.
      */
     suspend fun phoneEvents(events: List<PhoneEventIn>): PhoneEventsResult =
-        call("POST", "/api/telefon/zdarzenia", PhoneEventsResult.serializer(), json.encodeToJsonElement(PhoneEventsRequest.serializer(), PhoneEventsRequest(events)))
+        call("POST", "/api/phone/events", PhoneEventsResult.serializer(), json.encodeToJsonElement(PhoneEventsRequest.serializer(), PhoneEventsRequest(events)))
 
     // --- stan, rozmowy ---
 
-    suspend fun snapshot(): SystemSnapshot = call("GET", "/api/stan", SystemSnapshot.serializer())
+    suspend fun snapshot(): SystemSnapshot = call("GET", "/api/status", SystemSnapshot.serializer())
 
-    suspend fun conversations(limit: Int = 50): ConversationList = call("GET", "/api/rozmowy?limit=$limit", ConversationList.serializer())
+    suspend fun conversations(limit: Int = 50): ConversationList = call("GET", "/api/conversations?limit=$limit", ConversationList.serializer())
 
     suspend fun createConversation(title: String?): ConversationInfo =
-        call("POST", "/api/rozmowy", ConversationInfo.serializer(), buildJsonObject { if (title != null) put("title", title) })
+        call("POST", "/api/conversations", ConversationInfo.serializer(), buildJsonObject { if (title != null) put("title", title) })
 
     suspend fun history(id: String, after: Long = 0, limit: Int = 200): MessageList =
-        call("GET", "/api/rozmowy/${enc(id)}/wiadomosci?po=$after&limit=$limit", MessageList.serializer())
+        call("GET", "/api/conversations/${enc(id)}/messages?after=$after&limit=$limit", MessageList.serializer())
 
     /**
      * Pełna historia rozmowy: pętla po [MessageList.hasMore] od kursora [MessageInfo.seq] (ustalenie „Historia ładuje tylko pierwszą stronę”).
@@ -247,63 +247,63 @@ class CoreApi(
     }
 
     suspend fun send(id: String, text: String, clientId: String): MessageAccepted =
-        call("POST", "/api/rozmowy/${enc(id)}/wiadomosci", MessageAccepted.serializer(), buildJsonObject {
+        call("POST", "/api/conversations/${enc(id)}/messages", MessageAccepted.serializer(), buildJsonObject {
             put("text", text)
             put("clientId", clientId)
         })
 
     // --- dzień: kontekst, koszt, zlecenia, decyzje ---
 
-    suspend fun context(): ContextSnapshot = call("GET", "/api/kontekst", ContextSnapshot.serializer())
+    suspend fun context(): ContextSnapshot = call("GET", "/api/context", ContextSnapshot.serializer())
 
-    suspend fun usage(days: Int = 1): UsageSummary = call("GET", "/api/koszt?dni=$days", UsageSummary.serializer())
+    suspend fun usage(days: Int = 1): UsageSummary = call("GET", "/api/cost?days=$days", UsageSummary.serializer())
 
-    suspend fun orders(): OrderList = call("GET", "/api/zlecenia", OrderList.serializer())
+    suspend fun orders(): OrderList = call("GET", "/api/work-orders", OrderList.serializer())
 
     suspend fun decisions(state: String? = null): DecisionList =
-        call("GET", "/api/decyzje" + (state?.let { "?stan=$it" } ?: ""), DecisionList.serializer())
+        call("GET", "/api/decisions" + (state?.let { "?status=$it" } ?: ""), DecisionList.serializer())
 
     // --- pamięć ---
 
-    suspend fun memoryReview(limit: Int = 50): MemoryList = call("GET", "/api/pamiec/przeglad?limit=$limit", MemoryList.serializer())
+    suspend fun memoryReview(limit: Int = 50): MemoryList = call("GET", "/api/memory/review?limit=$limit", MemoryList.serializer())
 
     suspend fun memorySearch(q: String, limit: Int = 30): MemoryList =
-        call("GET", "/api/pamiec/szukaj?q=${enc(q)}&limit=$limit", MemoryList.serializer())
+        call("GET", "/api/memory/search?q=${enc(q)}&limit=$limit", MemoryList.serializer())
 
     suspend fun memoryWrite(kind: MemoryKind, text: String): MemoryItem =
-        call("POST", "/api/pamiec", MemoryItem.serializer(), buildJsonObject {
+        call("POST", "/api/memory", MemoryItem.serializer(), buildJsonObject {
             put("kind", kind.value)
             put("text", text)
             put("source", "user")
         })
 
     suspend fun memoryUpdate(id: String, text: String, kind: MemoryKind): MemoryItem =
-        call("PUT", "/api/pamiec/${enc(id)}", MemoryItem.serializer(), buildJsonObject {
+        call("PUT", "/api/memory/${enc(id)}", MemoryItem.serializer(), buildJsonObject {
             put("text", text)
             put("kind", kind.value)
         })
 
-    suspend fun memoryDelete(id: String): MemoryDeleted = call("DELETE", "/api/pamiec/${enc(id)}", MemoryDeleted.serializer())
+    suspend fun memoryDelete(id: String): MemoryDeleted = call("DELETE", "/api/memory/${enc(id)}", MemoryDeleted.serializer())
 
-    suspend fun undo(auditId: Long): JsonElement = call("POST", "/api/audyt/$auditId/cofnij", JsonElement.serializer(), JsonObject(emptyMap()))
+    suspend fun undo(auditId: Long): JsonElement = call("POST", "/api/audit/$auditId/undo", JsonElement.serializer(), JsonObject(emptyMap()))
 
     // --- dostępy (sejf poświadczeń) ---
 
-    suspend fun credentials(): CredentialList = call("GET", "/api/dostepy", CredentialList.serializer())
+    suspend fun credentials(): CredentialList = call("GET", "/api/credentials", CredentialList.serializer())
 
-    suspend fun addCredential(body: JsonObject): CredentialInfo = call("POST", "/api/dostepy", CredentialInfo.serializer(), body)
+    suspend fun addCredential(body: JsonObject): CredentialInfo = call("POST", "/api/credentials", CredentialInfo.serializer(), body)
 
-    suspend fun revokeCredential(id: String): CredentialInfo = call("DELETE", "/api/dostepy/${enc(id)}", CredentialInfo.serializer())
+    suspend fun revokeCredential(id: String): CredentialInfo = call("DELETE", "/api/credentials/${enc(id)}", CredentialInfo.serializer())
 
     suspend fun checkCredential(id: String): CredentialCheckResult =
-        call("POST", "/api/dostepy/${enc(id)}/sprawdz", CredentialCheckResult.serializer(), JsonObject(emptyMap()))
+        call("POST", "/api/credentials/${enc(id)}/verify", CredentialCheckResult.serializer(), JsonObject(emptyMap()))
 
     // --- głos (voice.stt, voice.tts) ---
 
     /** Rozpoznanie mowy: surowe PCM 16-bit mono (`LINEAR16`) → tekst. Ciało podpisane jak każde inne. */
     suspend fun stt(pcm: ByteArray, sampleRate: Int): String = withContext(Dispatchers.IO) {
         val s = requireSigner()
-        val target = url("/api/glos/rozpoznaj?kodek=LINEAR16&czestotliwosc=$sampleRate")
+        val target = url("/api/voice/recognize?codec=LINEAR16&frequency=$sampleRate")
         val builder = Request.Builder().url(target)
         signedHeaders("POST", target, pcm, s).forEach { (k, v) -> builder.header(k, v) }
         builder.post(pcm.toRequestBody(AUDIO_TYPE))
@@ -323,14 +323,14 @@ class CoreApi(
     /** Synteza mowy: tekst → dźwięk Ogg/Opus. */
     suspend fun tts(text: String): ByteArray {
         val body = buildJsonObject { put("text", text.take(4800)) }
-        val result = call("POST", "/api/glos/mow", JsonElement.serializer(), body).jsonObject
+        val result = call("POST", "/api/voice/synthesize", JsonElement.serializer(), body).jsonObject
         val audio = result["audio"]?.jsonPrimitive?.contentOrNull.orEmpty()
         return java.util.Base64.getDecoder().decode(audio)
     }
 
     /** Adres strumienia SSE (zapas kanału zdarzeń) i nagłówki podpisu. */
     fun sseRequest(lastSeq: Long?): Request {
-        val target = url("/api/zdarzenia")
+        val target = url("/api/events")
         val s = requireSigner()
         val builder = Request.Builder().url(target).header("Accept", "text/event-stream")
         signedHeaders("GET", target, ByteArray(0), s).forEach { (k, v) -> builder.header(k, v) }

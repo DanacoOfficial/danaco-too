@@ -157,7 +157,7 @@ async function main() {
     await wd('POST', s('/window/rect'), { width: 360, height: 680 });
     await idz(`${BAZA}/popup.html`);
     await czekaj('kafle', () => js('return document.querySelectorAll(".kafel").length === 4'));
-    sprawdz((await tekst('.termin__tytul')) === 'Rozprawa K-2026/114', 'okienko: termin dnia z /api/kontekst');
+    sprawdz((await tekst('.termin__tytul')) === 'Rozprawa K-2026/114', 'okienko: termin dnia z /api/context');
     await zrzut('firefox-okienko-dzis');
     const stan = await sterujAtrapa('stan');
     sprawdz(stan.polaczenWs > 0, `atrapa: połączeń WebSocket ${stan.polaczenWs}`);

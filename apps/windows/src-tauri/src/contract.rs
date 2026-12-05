@@ -1,11 +1,11 @@
-// WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).
-// Źródło: contracts/contract.json, contractVersion 0.5.0, hash ede4085e60457be5.
+// WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/schemas/contract.json i generate.mjs).
+// Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash dc4fcc9cf640a829.
 #![allow(dead_code)]
 
 use serde::{Deserialize, Serialize};
 
 pub const CONTRACT_VERSION: &str = "0.5.0";
-pub const CONTRACT_HASH: &str = "ede4085e60457be5";
+pub const CONTRACT_HASH: &str = "dc4fcc9cf640a829";
 
 /// Stan koperty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -386,7 +386,7 @@ pub struct ChatUserMessage {
     pub text: String,
 }
 
-/// Ciało POST /api/rozmowy/{id}/wiadomosci (identyfikator rozmowy jest w ścieżce).
+/// Ciało POST /api/conversations/{id}/messages (identyfikator rozmowy jest w ścieżce).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SendMessage {
     /// Treść wiadomości (nie trafia do dziennika technicznego ani audytowego).
@@ -1047,7 +1047,7 @@ pub struct MailList {
     pub items: Vec<MailMessageInfo>,
 }
 
-/// Ciało POST /api/poczta/{id}/szkic.
+/// Ciało POST /api/mail/{id}/draft.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MailDraftRequest {
     /// Wskazówka dla szkicu (do 300 znaków).
@@ -1145,7 +1145,7 @@ pub struct CalendarEventList {
     pub items: Vec<CalendarEventInfo>,
 }
 
-/// Ciało POST /api/kalendarz/propozycja.
+/// Ciało POST /api/calendar/proposal.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CalendarProposalRequest {
     /// Temat spotkania.
@@ -1239,7 +1239,7 @@ pub struct PhoneEventIn {
     pub occurred_at: Option<String>,
 }
 
-/// Ciało POST /api/telefon/zdarzenia (do 50 zdarzeń).
+/// Ciało POST /api/phone/events (do 50 zdarzeń).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PhoneEventsRequest {
     /// Zdarzenia.
@@ -1448,10 +1448,10 @@ pub struct CredentialConfirmation {
     pub signature: String,
 }
 
-/// Ciało żądania DELETE /api/pamiec/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr twarde=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {"id": <id wpisu>, "twarde": true} (działanie podpisu: memory.delete_hard).
+/// Ciało żądania DELETE /api/memory/{id}. Przy usunięciu miękkim ciało jest puste. Usunięcie twarde (parametr twarde=1) jest nieodwracalne i wymaga pola confirmation podpisanego nad kanonicznym ciałem {"id": <id wpisu>, "twarde": true} (działanie podpisu: memory.delete_hard).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MemoryDeleteRequest {
-    /// Wymagane przy twarde=1; podpis nad {id, twarde:true}.
+    /// Wymagane przy twarde=1; podpis nad {id, hard:true}.
     #[serde(rename = "confirmation")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub confirmation: Option<CredentialConfirmation>,

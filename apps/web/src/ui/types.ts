@@ -30,7 +30,7 @@ export interface Aplikacja {
   nasluchuj(funkcja: (koperta: Envelope) => void): () => void;
   /** Nasłuch zmiany stanu połączenia lub migawki. */
   naZmianie(funkcja: () => void): () => void;
-  /** Odświeża migawkę stanu rdzenia (GET /api/stan). */
+  /** Odświeża migawkę stanu rdzenia (GET /api/status). */
   odswiezStan(): Promise<void>;
   /** Rejestracja kodem jednorazowym; zgłasza BladRdzenia. */
   sparuj(kod: string, nazwa: string): Promise<void>;

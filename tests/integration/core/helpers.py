@@ -252,9 +252,9 @@ class Urzadzenie:
         dane = {"pairingCode": kod, "deviceName": self.nazwa, "deviceType": self.typ, "publicKey": self.klucz.publiczny_b64}
         dane.update(nadpisania)
         cialo = json.dumps(dane, separators=(",", ":")).encode()
-        naglowki = self.klucz.naglowki("POST", "/api/urzadzenia/rejestracja", cialo, auth.REJESTRACJA)
+        naglowki = self.klucz.naglowki("POST", "/api/devices/registration", cialo, auth.REJESTRACJA)
         odpowiedz = self.s.klient.post(
-            "/api/urzadzenia/rejestracja", content=cialo, headers={**naglowki, "content-type": "application/json"}
+            "/api/devices/registration", content=cialo, headers={**naglowki, "content-type": "application/json"}
         )
         if odpowiedz.status_code == 201:
             self.id = odpowiedz.json()["deviceId"]
@@ -285,9 +285,9 @@ class Urzadzenie:
         return self.klucz.potwierdzenie(self.id or "", akcja, cialo, **nadpisania)
 
     def usun_twardo(self, wpis: str, *, potwierdz: bool = True, **nadpisania: Any):
-        """DELETE /api/pamiec/{id}?twarde=1; kanoniczne ciało podpisu to {"id": <id>, "twarde": true}."""
-        cialo = {"confirmation": self.potwierdzenie("memory.delete_hard", {"id": wpis, "twarde": True}, **nadpisania)} if potwierdz else None
-        return self.delete(f"/api/pamiec/{wpis}?twarde=1", dane=cialo)
+        """DELETE /api/memory/{id}?hard=1; kanoniczne ciało podpisu to {"id": <id>, "hard": true}."""
+        cialo = {"confirmation": self.potwierdzenie("memory.delete_hard", {"id": wpis, "hard": True}, **nadpisania)} if potwierdz else None
+        return self.delete(f"/api/memory/{wpis}?hard=1", dane=cialo)
 
     def odpowiedz_na_wyzwanie(self, wyzwanie: dict[str, Any], last_event_id: int | None = None, device_id: str | None = None,
                               klucz: auth.KluczUrzadzenia | None = None) -> dict[str, Any]:  # fmt: skip
@@ -302,7 +302,7 @@ class Urzadzenie:
         return {"type": "auth.response", "id": str(uuid.uuid4()), "sessionId": "system", "payload": ladunek,
                 "status": "ok", "timestamp": "2026-10-14T00:00:00.000Z"}  # fmt: skip
 
-    def sse_w_tle(self, sciezka: str = "/api/zdarzenia") -> StrumienSse:
+    def sse_w_tle(self, sciezka: str = "/api/events") -> StrumienSse:
         """Otwiera strumień SSE w wątku tła (żywy strumień nie kończy żądania); `koniec` ustawia się, gdy rdzeń go zamknie."""
         return StrumienSse(self, sciezka)
 

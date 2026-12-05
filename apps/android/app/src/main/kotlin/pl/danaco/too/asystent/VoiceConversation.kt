@@ -62,7 +62,7 @@ interface Glosnik {
 }
 
 /**
- * Rozmowa głosowa asystenta systemowego z serwerem Too (trasy `/api/glos/rozpoznaj`, `/api/rozmowy`, `/api/glos/mow`):
+ * Rozmowa głosowa asystenta systemowego z serwerem Too (trasy `/api/voice/recognize`, `/api/conversations`, `/api/voice/synthesize`):
  * nasłuch → rozpoznanie → odpowiedź asystenta → odczytanie na głos. W trybie ciągłym po odczytaniu od razu kolejny
  * nasłuch (cisza kończy rozmowę bez komunikatu); przy przerywaniu mową wypowiedź w trakcie odczytu zatrzymuje głośnik
  * i rozpoczyna nasłuch.

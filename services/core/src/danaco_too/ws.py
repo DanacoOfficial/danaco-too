@@ -1,15 +1,15 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
-"""Kanał zdarzeń: WebSocket /ws i zapas SSE GET /api/zdarzenia (decyzje „Kanał: WebSocket + SSE/HTTP” i „Uwierzytelnienie urządzeń”).
+"""Kanał zdarzeń: WebSocket /ws i zapas SSE GET /api/events (decyzje „Kanał: WebSocket + SSE/HTTP” i „Uwierzytelnienie urządzeń”).
 
 WebSocket: po otwarciu rdzeń wysyła `auth.challenge`; klient odpowiada `auth.response` (podpis Ed25519 nad nonce
 i deviceId, opcjonalnie lastEventId). Wyzwanie ponawiane jest co `reauth_interval_s` (15 minut); brak odpowiedzi
 w `reauth_timeout_s` zamyka gniazdo. Po uwierzytelnieniu: `stream.ready`, ewentualne zaległe zdarzenia od
 lastEventId albo E_RESUME_GAP + `system.snapshot`, potem zdarzenia na żywo, `system.heartbeat` co `heartbeat_s`.
-Polecenia klienta: koperta `chat.message` (ta sama ścieżka co POST /api/polecenia).
+Polecenia klienta: koperta `chat.message` (ta sama ścieżka co POST /api/commands).
 
-SSE: nagłówki podpisu jak w REST; `Last-Event-ID` albo `?last_event_id=`; `?tryb=odczyt` kończy strumień po
+SSE: nagłówki podpisu jak w REST; `Last-Event-ID` albo `?last_event_id=`; `?mode=read` kończy strumień po
 zaległych zdarzeniach (odpytywanie zamiast połączenia stałego — usługa tła MV3 bywa wstrzymywana).
 
 Odwołanie urządzenia zamyka jego strumienie natychmiast (powiadomienie `too_revoke`, revocations.py), a dodatkowo pętle
@@ -354,7 +354,7 @@ async def zdarzenia_sse(request: Request) -> Response:
             ostatnie = int(surowy)
         except ValueError as blad:
             raise ApiError("E_BAD_REQUEST", "Last-Event-ID musi być liczbą całkowitą.") from blad
-    tylko_zalegle = request.query_params.get("tryb") == "odczyt"
+    tylko_zalegle = request.query_params.get("mode") == "read"
     await s.audit.record(f"device:{device.id}", "events.stream", "read", "ok",
                          params={"transport": "sse", "resume": ostatnie is not None})  # fmt: skip
     # tryb odczytu kończy się po zaległych zdarzeniach, więc nie potrzebuje subskrypcji
@@ -438,6 +438,6 @@ async def zdarzenia_sse(request: Request) -> Response:
 
 def trasy() -> list[Route | WebSocketRoute]:
     return [
-        Route("/api/zdarzenia", zdarzenia_sse, methods=["GET"]),
+        Route("/api/events", zdarzenia_sse, methods=["GET"]),
         WebSocketRoute("/ws", ws_endpoint),
     ]

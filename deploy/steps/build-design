@@ -4,19 +4,19 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Budowa elementu design (makiety systemu projektowego pod adresem /makiety/) dla danaco-release.
-# Użycie: deploy/steps/build-design ŹRÓDŁO WYJŚCIE
-#   ŹRÓDŁO  drzewo commita (git archive)
-#   WYJŚCIE katalog wydania; dostaje zawartość design/mockups z rozwiązanymi dowiązaniami
-#           (too.css z packages/typescript/design-tokens/dist, logo z design/brand/logo)
+# Użycie: deploy/steps/build-design SOURCE OUTPUT
+#   SOURCE  drzewo commita (git archive)
+#   OUTPUT  katalog wydania; dostaje zawartość design/mockups bez zrzutów ekranu, logo z design/brand/logo
+#           i arkusz too.css z packages/typescript/design-tokens/dist
 set -euo pipefail
 
-zrodlo="${1:?brak katalogu źródła}"
-wyjscie="${2:?brak katalogu wyjścia}"
+source="${1:?brak katalogu źródła}"
+output="${2:?brak katalogu wyjścia}"
 
-cd "$zrodlo"
+cd "$source"
 [ -f design/mockups/too-00-system.html ] || { echo "build-design: brak design/mockups/too-00-system.html" >&2; exit 1; }
-cp -rL design/mockups/. "$wyjscie/"
-if find "$wyjscie" -xtype l | grep -q .; then
-  echo "build-design: nierozwiązane dowiązania w wydaniu" >&2
-  exit 1
-fi
+[ -f packages/typescript/design-tokens/dist/too.css ] || { echo "build-design: brak packages/typescript/design-tokens/dist/too.css" >&2; exit 1; }
+tar -C design/mockups --exclude=./screenshots -cf - . | tar -C "$output" -xf -
+mkdir -p "$output/logo"
+cp -r design/brand/logo/. "$output/logo/"
+cp packages/typescript/design-tokens/dist/too.css "$output/too.css"

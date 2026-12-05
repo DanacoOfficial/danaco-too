@@ -22,8 +22,8 @@ python -m danaco_too.admin pair | devices | revoke <id> | audit-verify   # konso
 ```
 
 Pierwsze urządzenie: `python -m danaco_too.admin pair` wypisuje kod (10 znaków, ważny 10 minut, jednorazowy); Danaco Official
-przepisuje go na urządzenie, które rejestruje się na `POST /api/urzadzenia/rejestracja`. Kolejne kody wystawia zarejestrowane
-urządzenie poziomu `full` (`POST /api/urzadzenia/parowanie`).
+przepisuje go na urządzenie, które rejestruje się na `POST /api/devices/registration`. Kolejne kody wystawia zarejestrowane
+urządzenie poziomu `full` (`POST /api/devices/pairing`).
 
 ## Konfiguracja
 
@@ -52,25 +52,25 @@ Klucz Ed25519 (32 bajty, Base64). Każde żądanie niesie nagłówki `X-Too-Devi
 `DANACO-TOO-V1`, METODA, cel żądania (ścieżka z zapytaniem dokładnie jak w linii żądania), SHA-256 ciała (hex), czas, nonce, deviceId.
 Rejestracja podpisuje w polu deviceId wartość `register` kluczem z ciała (dowód posiadania). Gniazdo WebSocket: wyzwanie
 `auth.challenge` → odpowiedź `auth.response` (podpis `DANACO-TOO-WS-V1\n<nonce>\n<deviceId>`), ponawiane co 15 minut.
-Odświeżenie klucza: `POST /api/urzadzenia/klucz` z dowodem posiadania nowego klucza (`DANACO-TOO-KEY-V1\n<deviceId>\n<nowy klucz>`).
+Odświeżenie klucza: `POST /api/devices/key` z dowodem posiadania nowego klucza (`DANACO-TOO-KEY-V1\n<deviceId>\n<nowy klucz>`).
 Klient referencyjny: `danaco_too.auth.KluczUrzadzenia`.
 
 ## Trasy HTTP
 
-Źródłem prawdy jest `contracts/contract.json` (zdarzenia z polem `route`); test `tests/contract/test_routes_contract.py` kontroluje zgodność.
+Źródłem prawdy jest `contracts/schemas/contract.json` (zdarzenia z polem `route`); test `tests/integration/contract/test_routes_contract.py` kontroluje zgodność.
 
 | Obszar | Trasy |
 |---|---|
-| zdrowie | `GET /api/zdrowie` (bez podpisu) |
-| urządzenia | `POST /api/urzadzenia/rejestracja` (kod + dowód klucza), `POST …/parowanie`, `GET /api/urzadzenia`, `POST …/klucz`, `POST …/{id}/odwolaj` |
-| rozmowy | `POST /api/rozmowy`, `GET /api/rozmowy`, `POST`/`GET /api/rozmowy/{id}/wiadomosci` (`po`, `limit`), `POST /api/polecenia` (koperta `chat.message`, id = klucz idempotencji) |
-| pamięć | `POST /api/pamiec`, `PUT`/`DELETE /api/pamiec/{id}` (`twarde=1` = usunięcie twarde), `GET /api/pamiec/szukaj` (`q`, `limit`, `maxDistance`) |
-| kolejka | `GET`/`POST /api/kolejka`, `POST /api/kolejka/{id}/zatwierdz`, `…/odrzuc` |
-| decyzje, zlecenia | `GET /api/decyzje` (`stan`), `POST /api/decyzje/odswiez`, `POST /api/decyzje/{id}/pokaz-w-sesji`, `GET /api/zlecenia` |
-| agenci | `POST /api/agenci`, `GET /api/agenci/{sesja}/{nr}`, `POST …/wiadomosc`, `POST …/zatrzymaj` |
-| autonomia | `GET /api/autonomia`, `PUT /api/autonomia/{kategoria}` (poziom 3 odrzucany do czasu potwierdzenia biometrycznego) |
-| audyt, stan | `GET /api/audyt` (`limit`, `przed`, `akcja`), `POST /api/audyt/{id}/cofnij`, `GET /api/stan` |
-| zdarzenia | `GET /api/zdarzenia` (SSE; `Last-Event-ID`/`last_event_id`; `tryb=odczyt` kończy po zaległych), `WS /ws` |
+| zdrowie | `GET /api/health` (bez podpisu) |
+| urządzenia | `POST /api/devices/registration` (kod + dowód klucza), `POST …/pairing`, `GET /api/devices`, `POST …/key`, `POST …/{id}/revoke` |
+| rozmowy | `POST /api/conversations`, `GET /api/conversations`, `POST`/`GET /api/conversations/{id}/messages` (`po`, `limit`), `POST /api/commands` (koperta `chat.message`, id = klucz idempotencji) |
+| pamięć | `POST /api/memory`, `PUT`/`DELETE /api/memory/{id}` (`twarde=1` = usunięcie twarde), `GET /api/memory/search` (`q`, `limit`, `maxDistance`) |
+| kolejka | `GET`/`POST /api/queue`, `POST /api/queue/{id}/approve`, `…/reject` |
+| decyzje, zlecenia | `GET /api/decisions` (`stan`), `POST /api/decisions/refresh`, `POST /api/decisions/{id}/show-in-session`, `GET /api/work-orders` |
+| agenci | `POST /api/agents`, `GET /api/agents/{session}/{number}`, `POST …/message`, `POST …/stop` |
+| autonomia | `GET /api/autonomy`, `PUT /api/autonomy/{category}` (poziom 3 odrzucany do czasu potwierdzenia biometrycznego) |
+| audyt, stan | `GET /api/audit` (`limit`, `przed`, `akcja`), `POST /api/audit/{id}/undo`, `GET /api/status` |
+| zdarzenia | `GET /api/events` (SSE; `Last-Event-ID`/`last_event_id`; `tryb=odczyt` kończy po zaległych), `WS /ws` |
 
 ### Kolejka: dzierżawa zadań i retencja
 

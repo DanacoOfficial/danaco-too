@@ -38,14 +38,14 @@ class TestRozmowaREST(unittest.TestCase):
         cls.s.stop()
 
     def nowa_rozmowa(self) -> str:
-        odpowiedz = self.u.post("/api/rozmowy", {"title": "Rozmowa próbna"})
+        odpowiedz = self.u.post("/api/conversations", {"title": "Rozmowa próbna"})
         self.assertEqual(odpowiedz.status_code, 201, odpowiedz.text)
         return odpowiedz.json()["conversationId"]
 
     def test_odpowiedz_modelu_trafia_do_historii_z_kosztem(self) -> None:
         self.s.brama.scenariusz = "powitanie"
         rozmowa = self.nowa_rozmowa()
-        przyjeta = self.u.post(f"/api/rozmowy/{rozmowa}/wiadomosci", {"text": "Dzień dobry", "clientId": "k-1"})
+        przyjeta = self.u.post(f"/api/conversations/{rozmowa}/messages", {"text": "Dzień dobry", "clientId": "k-1"})
         self.assertEqual(przyjeta.status_code, 202, przyjeta.text)
         self.assertFalse(przyjeta.json()["duplicate"])
         historia = self.s.czekaj(lambda: self._historia_z_odpowiedzia(rozmowa))
@@ -58,28 +58,28 @@ class TestRozmowaREST(unittest.TestCase):
         self.assertEqual(sesja, "mock-sesja-1")
 
     def _historia_z_odpowiedzia(self, rozmowa: str):
-        elementy = self.u.get(f"/api/rozmowy/{rozmowa}/wiadomosci").json()["items"]
+        elementy = self.u.get(f"/api/conversations/{rozmowa}/messages").json()["items"]
         return elementy if any(m["role"] == "assistant" for m in elementy) else None
 
     def test_ponowienie_z_tym_samym_kluczem_nie_uruchamia_drugiej_odpowiedzi(self) -> None:
         rozmowa = self.nowa_rozmowa()
-        pierwsza = self.u.post(f"/api/rozmowy/{rozmowa}/wiadomosci", {"text": "raz", "clientId": "idem-1"}).json()
+        pierwsza = self.u.post(f"/api/conversations/{rozmowa}/messages", {"text": "raz", "clientId": "idem-1"}).json()
         self.s.czekaj(lambda: self._historia_z_odpowiedzia(rozmowa))
-        druga = self.u.post(f"/api/rozmowy/{rozmowa}/wiadomosci", {"text": "raz", "clientId": "idem-1"})
+        druga = self.u.post(f"/api/conversations/{rozmowa}/messages", {"text": "raz", "clientId": "idem-1"})
         self.assertEqual(druga.status_code, 202)
         self.assertTrue(druga.json()["duplicate"])
         self.assertEqual(druga.json()["messageId"], pierwsza["messageId"])
-        historia = self.u.get(f"/api/rozmowy/{rozmowa}/wiadomosci").json()["items"]
+        historia = self.u.get(f"/api/conversations/{rozmowa}/messages").json()["items"]
         self.assertEqual(len(historia), 2)
 
     def test_paginacja_historii(self) -> None:
         rozmowa = self.nowa_rozmowa()
         for i in range(3):
-            self.u.post(f"/api/rozmowy/{rozmowa}/wiadomosci", {"text": f"w{i}", "clientId": f"p-{i}"})
-            self.s.czekaj(lambda i=i: len(self.u.get(f"/api/rozmowy/{rozmowa}/wiadomosci").json()["items"]) >= 2 * (i + 1))
-        strona = self.u.get(f"/api/rozmowy/{rozmowa}/wiadomosci?limit=4").json()
+            self.u.post(f"/api/conversations/{rozmowa}/messages", {"text": f"w{i}", "clientId": f"p-{i}"})
+            self.s.czekaj(lambda i=i: len(self.u.get(f"/api/conversations/{rozmowa}/messages").json()["items"]) >= 2 * (i + 1))
+        strona = self.u.get(f"/api/conversations/{rozmowa}/messages?limit=4").json()
         self.assertEqual((len(strona["items"]), strona["hasMore"]), (4, True))
-        reszta = self.u.get(f"/api/rozmowy/{rozmowa}/wiadomosci?po={strona['items'][-1]['seq']}&limit=4").json()
+        reszta = self.u.get(f"/api/conversations/{rozmowa}/messages?after={strona['items'][-1]['seq']}&limit=4").json()
         self.assertEqual((len(reszta["items"]), reszta["hasMore"]), (2, False))
         self.assertEqual([m["seq"] for m in strona["items"] + reszta["items"]], sorted(m["seq"] for m in strona["items"] + reszta["items"]))
 
@@ -87,27 +87,27 @@ class TestRozmowaREST(unittest.TestCase):
         rozmowa = self.nowa_rozmowa()
         koperta = {"type": "chat.message", "id": str(uuid.uuid4()), "sessionId": rozmowa, "status": "ok",
                    "timestamp": "2026-10-14T10:00:00.000Z", "payload": {"conversationId": rozmowa, "text": "przez kopertę"}}  # fmt: skip
-        odpowiedz = self.u.post("/api/polecenia", koperta)
+        odpowiedz = self.u.post("/api/commands", koperta)
         self.assertEqual(odpowiedz.status_code, 202, odpowiedz.text)
         self.s.czekaj(lambda: self._historia_z_odpowiedzia(rozmowa))
-        ponowna = self.u.post("/api/polecenia", koperta)
+        ponowna = self.u.post("/api/commands", koperta)
         self.assertTrue(ponowna.json()["duplicate"])  # id koperty = klucz idempotencji
-        zly_typ = self.u.post("/api/polecenia", {**koperta, "type": "memory.write", "id": str(uuid.uuid4())})
+        zly_typ = self.u.post("/api/commands", {**koperta, "type": "memory.write", "id": str(uuid.uuid4())})
         self.assertEqual(zly_typ.status_code, 400)
-        self.assertEqual(self.u.post("/api/polecenia", {"type": "chat.message"}).status_code, 400)
+        self.assertEqual(self.u.post("/api/commands", {"type": "chat.message"}).status_code, 400)
 
     def test_walidacja_wiadomosci_i_nieznana_rozmowa(self) -> None:
         rozmowa = self.nowa_rozmowa()
-        self.assertEqual(self.u.post(f"/api/rozmowy/{rozmowa}/wiadomosci", {"text": "   "}).status_code, 400)
-        self.assertEqual(self.u.post(f"/api/rozmowy/{rozmowa}/wiadomosci", {}).status_code, 400)
-        self.assertEqual(self.u.post(f"/api/rozmowy/{uuid.uuid4()}/wiadomosci", {"text": "x"}).status_code, 404)
-        self.assertEqual(self.u.post("/api/rozmowy/nie-uuid/wiadomosci", {"text": "x"}).status_code, 404)
-        self.assertEqual(self.u.get(f"/api/rozmowy/{uuid.uuid4()}/wiadomosci").status_code, 404)
-        self.assertEqual(self.u.post(f"/api/rozmowy/{rozmowa}/wiadomosci", cialo=b"{nie json").status_code, 400)
+        self.assertEqual(self.u.post(f"/api/conversations/{rozmowa}/messages", {"text": "   "}).status_code, 400)
+        self.assertEqual(self.u.post(f"/api/conversations/{rozmowa}/messages", {}).status_code, 400)
+        self.assertEqual(self.u.post(f"/api/conversations/{uuid.uuid4()}/messages", {"text": "x"}).status_code, 404)
+        self.assertEqual(self.u.post("/api/conversations/nie-uuid/messages", {"text": "x"}).status_code, 404)
+        self.assertEqual(self.u.get(f"/api/conversations/{uuid.uuid4()}/messages").status_code, 404)
+        self.assertEqual(self.u.post(f"/api/conversations/{rozmowa}/messages", cialo=b"{nie json").status_code, 400)
 
     def test_lista_rozmow_od_najnowszej(self) -> None:
         a, b = self.nowa_rozmowa(), self.nowa_rozmowa()
-        ids = [r["conversationId"] for r in self.u.get("/api/rozmowy").json()["items"]]
+        ids = [r["conversationId"] for r in self.u.get("/api/conversations").json()["items"]]
         self.assertLess(ids.index(b), ids.index(a))
 
 
@@ -119,7 +119,7 @@ class TestZasadyModelu(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.s = Srodowisko().start()
         cls.u = cls.s.urzadzenie()
-        cls.rozmowa = cls.u.post("/api/rozmowy", {}).json()["conversationId"]
+        cls.rozmowa = cls.u.post("/api/conversations", {}).json()["conversationId"]
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -128,7 +128,7 @@ class TestZasadyModelu(unittest.TestCase):
     def wyslij(self, scenariusz: str, tekst: str = "pytanie") -> list[dict]:
         self.s.brama.scenariusz = scenariusz
         with self.u.otworz_ws() as (ws, _):
-            self.u.post(f"/api/rozmowy/{self.rozmowa}/wiadomosci", {"text": tekst, "clientId": str(uuid.uuid4())})
+            self.u.post(f"/api/conversations/{self.rozmowa}/messages", {"text": tekst, "clientId": str(uuid.uuid4())})
             return odbierz_do(ws, "chat.end")
 
     def test_tool_use_w_odpowiedzi_jest_odrzucone_i_oznaczone(self) -> None:
@@ -171,10 +171,10 @@ class TestZasadyModelu(unittest.TestCase):
         bez = Srodowisko().start(model_mode="off")
         try:
             u = bez.urzadzenie()
-            rozmowa = u.post("/api/rozmowy", {}).json()["conversationId"]
-            odpowiedz = u.post(f"/api/rozmowy/{rozmowa}/wiadomosci", {"text": "x"})
+            rozmowa = u.post("/api/conversations", {}).json()["conversationId"]
+            odpowiedz = u.post(f"/api/conversations/{rozmowa}/messages", {"text": "x"})
             self.assertEqual((odpowiedz.status_code, odpowiedz.json()["code"]), (503, "E_MODEL_UNAVAILABLE"))
-            self.assertEqual(u.get(f"/api/rozmowy/{rozmowa}/wiadomosci").json()["items"], [])
+            self.assertEqual(u.get(f"/api/conversations/{rozmowa}/messages").json()["items"], [])
         finally:
             bez.stop()
 
@@ -185,7 +185,7 @@ class TestKanalWebSocket(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.s = Srodowisko(scenariusz="strumien_dlugi", heartbeat_s=0.2, reauth_interval_s=0.5, reauth_timeout_s=1.0).start()
         cls.u = cls.s.urzadzenie()
-        cls.rozmowa = cls.u.post("/api/rozmowy", {}).json()["conversationId"]
+        cls.rozmowa = cls.u.post("/api/conversations", {}).json()["conversationId"]
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -262,9 +262,9 @@ class TestKanalWebSocket(unittest.TestCase):
         s = Srodowisko(scenariusz="strumien_dlugi", heartbeat_s=30.0).start()
         try:
             u = s.urzadzenie()
-            rozmowa = u.post("/api/rozmowy", {}).json()["conversationId"]
+            rozmowa = u.post("/api/conversations", {}).json()["conversationId"]
             with u.otworz_ws() as (ws, _):
-                u.post(f"/api/rozmowy/{rozmowa}/wiadomosci", {"text": "a", "clientId": "w-1"})
+                u.post(f"/api/conversations/{rozmowa}/messages", {"text": "a", "clientId": "w-1"})
                 pierwsze = odbierz_do(ws, "chat.chunk")  # odebrano tylko pierwszy fragment…
                 ostatni = pierwsze[-1]["seq"]
             s.czekaj(lambda: s.uslugi.hub.last_seq >= ostatni + 8)  # …a reszta powstaje po rozłączeniu
@@ -294,7 +294,7 @@ class TestKanalWebSocket(unittest.TestCase):
 
     def test_stan_agentow_decyzje_i_powiadomienia_na_kanale(self) -> None:
         with self.u.otworz_ws() as (ws, _):
-            self.u.post("/api/kolejka", {"kind": "powiadom", "title": "zatwierdź mnie", "requiresApproval": True})
+            self.u.post("/api/queue", {"kind": "powiadom", "title": "zatwierdź mnie", "requiresApproval": True})
             odebrane = [z for z in odbierz_do(ws, "notify.created") if z["type"] != "system.heartbeat"]
         self.assertEqual(odebrane[0]["type"], "queue.changed")
         self.assertEqual(odebrane[0]["payload"]["state"], "pending_approval")
@@ -318,7 +318,7 @@ class TestZapasSSE(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.s = Srodowisko(scenariusz="strumien_dlugi").start()
         cls.u = cls.s.urzadzenie()
-        cls.rozmowa = cls.u.post("/api/rozmowy", {}).json()["conversationId"]
+        cls.rozmowa = cls.u.post("/api/conversations", {}).json()["conversationId"]
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -326,9 +326,9 @@ class TestZapasSSE(unittest.TestCase):
 
     def test_odczyt_zaleglych_zdarzen_z_last_event_id(self) -> None:
         start = self.s.uslugi.hub.last_seq
-        self.u.post(f"/api/rozmowy/{self.rozmowa}/wiadomosci", {"text": "sse", "clientId": "sse-1"})
+        self.u.post(f"/api/conversations/{self.rozmowa}/messages", {"text": "sse", "clientId": "sse-1"})
         self.s.czekaj(lambda: self.s.uslugi.hub.last_seq >= start + 9)
-        odpowiedz = self.u.get(f"/api/zdarzenia?tryb=odczyt&last_event_id={start}")
+        odpowiedz = self.u.get(f"/api/events?mode=read&last_event_id={start}")
         self.assertEqual(odpowiedz.status_code, 200)
         self.assertTrue(odpowiedz.headers["content-type"].startswith("text/event-stream"))
         zdarzenia = zdarzenia_sse(odpowiedz)
@@ -340,24 +340,24 @@ class TestZapasSSE(unittest.TestCase):
 
     def test_naglowek_last_event_id_i_kontynuacja_od_polowy(self) -> None:
         start = self.s.uslugi.hub.last_seq
-        self.u.post(f"/api/rozmowy/{self.rozmowa}/wiadomosci", {"text": "sse-2", "clientId": "sse-2"})
+        self.u.post(f"/api/conversations/{self.rozmowa}/messages", {"text": "sse-2", "clientId": "sse-2"})
         self.s.czekaj(lambda: self.s.uslugi.hub.last_seq >= start + 9)
-        zdarzenia = zdarzenia_sse(self.u.get("/api/zdarzenia?tryb=odczyt&last_event_id=" + str(self.s.uslugi.hub.last_seq - 4)))
+        zdarzenia = zdarzenia_sse(self.u.get("/api/events?mode=read&last_event_id=" + str(self.s.uslugi.hub.last_seq - 4)))
         self.assertEqual(len(zdarzenia), 1 + 4)
-        sama_koncowka = self.u.zadanie("GET", "/api/zdarzenia?tryb=odczyt")
+        sama_koncowka = self.u.zadanie("GET", "/api/events?mode=read")
         self.assertEqual([z["type"] for z in zdarzenia_sse(sama_koncowka)], ["stream.ready"])  # bez wznowienia: tylko gotowość
 
     def test_luka_w_sse_to_blad_i_migawka(self) -> None:
-        zdarzenia = zdarzenia_sse(self.u.get("/api/zdarzenia?tryb=odczyt&last_event_id=1"))
+        zdarzenia = zdarzenia_sse(self.u.get("/api/events?mode=read&last_event_id=1"))
         self.assertEqual([z["type"] for z in zdarzenia], ["stream.ready", "error", "system.snapshot"])
         self.assertEqual(zdarzenia[1]["payload"]["code"], "E_RESUME_GAP")
 
     def test_sse_wymaga_podpisu_i_poprawnego_identyfikatora(self) -> None:
-        self.assertEqual(self.s.klient.get("/api/zdarzenia?tryb=odczyt").status_code, 401)
-        self.assertEqual(self.u.get("/api/zdarzenia?tryb=odczyt&last_event_id=abc").status_code, 400)
+        self.assertEqual(self.s.klient.get("/api/events?mode=read").status_code, 401)
+        self.assertEqual(self.u.get("/api/events?mode=read&last_event_id=abc").status_code, 400)
 
     def test_stan_rdzenia(self) -> None:
-        stan = self.u.get("/api/stan").json()
+        stan = self.u.get("/api/status").json()
         self.assertEqual(stan["lastSeq"], self.s.uslugi.hub.last_seq)
         self.assertGreaterEqual(stan["conversations"], 1)
 
@@ -387,7 +387,7 @@ class TestSprzatanieStrumieni(unittest.TestCase):
 
         self.assertEqual(self.s.uslugi.hub.subscribers_count(), 0)
         with mock.patch.object(ws, "migawka", zepsuta), self.assertRaises(RuntimeError):
-            self.u.get("/api/zdarzenia?last_event_id=1")  # luka wznowienia wymaga migawki, a tryb nie jest odczytem
+            self.u.get("/api/events?last_event_id=1")  # luka wznowienia wymaga migawki, a tryb nie jest odczytem
         self.assertEqual(self.s.uslugi.hub.subscribers_count(), 0, "subskrybent SSE został po błędzie migawki")
 
     def test_tryb_odczytu_nie_subskrybuje(self) -> None:
@@ -400,7 +400,7 @@ class TestSprzatanieStrumieni(unittest.TestCase):
             return oryginal(device_id)
 
         with mock.patch.object(self.s.uslugi.hub, "subscribe", podgladaj):
-            self.assertEqual(self.u.get("/api/zdarzenia?tryb=odczyt").status_code, 200)
+            self.assertEqual(self.u.get("/api/events?mode=read").status_code, 200)
         self.assertEqual((liczby, self.s.uslugi.hub.subscribers_count()), ([], przed))
 
     def test_zamkniete_strumienie_nie_zostawiaja_osieroconych_odbiorow_z_kolejki(self) -> None:

@@ -52,13 +52,13 @@ class TestRozmowaPamiecKoszt(unittest.TestCase):
         cls.s.stop()
 
     def rozmowa(self) -> str:
-        return self.u.post("/api/rozmowy", {"title": "Rozmowa próbna"}).json()["conversationId"]
+        return self.u.post("/api/conversations", {"title": "Rozmowa próbna"}).json()["conversationId"]
 
     def test_wiadomosc_model_strumien_zapis_w_pamieci_i_koszt(self) -> None:
         self.s.brama.scenariusz = "strumien_dlugi"
         rozmowa = self.rozmowa()
         with self.u.otworz_ws() as (ws, _gotowe):
-            przyjeta = self.u.post(f"/api/rozmowy/{rozmowa}/wiadomosci", {"text": "Kiedy płatność za faktury?", "clientId": "model-1"})
+            przyjeta = self.u.post(f"/api/conversations/{rozmowa}/messages", {"text": "Kiedy płatność za faktury?", "clientId": "model-1"})
             self.assertEqual(przyjeta.status_code, 202, przyjeta.text)
             koperty = odbierz_do(ws, "chat.end")
         fragmenty = [k["payload"]["text"] for k in koperty if k["type"] == "chat.chunk"]
@@ -70,11 +70,11 @@ class TestRozmowaPamiecKoszt(unittest.TestCase):
             "SELECT * FROM memory_items WHERE conversation_id = $1", uuid.UUID(rozmowa), jeden=True))  # fmt: skip
         self.assertEqual((wpis["kind"], wpis["source"], wpis["embedding_model"]), ("short_term", "conversation", "hash"))
         self.assertIn("Kiedy płatność za faktury?", wpis["content"])
-        wynik = self.u.get("/api/pamiec/szukaj?q=p%C5%82atno%C5%9B%C4%87%20faktury&maxDistance=1.5").json()
+        wynik = self.u.get("/api/memory/search?q=p%C5%82atno%C5%9B%C4%87%20faktury&maxDistance=1.5").json()
         self.assertEqual(wynik["mode"], "semantic")
         self.assertIn(str(wpis["id"]), [w["id"] for w in wynik["items"]])
         # koszt z usage
-        koszt = self.u.get("/api/koszt?dni=1").json()
+        koszt = self.u.get("/api/cost?days=1").json()
         self.assertGreaterEqual(koszt["calls"], 1)
         self.assertGreaterEqual(koszt["inputTokens"], 20)
         self.assertGreaterEqual(koszt["cacheReadTokens"], 5)
@@ -88,7 +88,7 @@ class TestRozmowaPamiecKoszt(unittest.TestCase):
         rozmowa = self.rozmowa()
         with self.u.otworz_ws() as (ws, _gotowe):
             przed = len(self.s.brama.prompty)
-            self.assertEqual(self.u.post(f"/api/rozmowy/{rozmowa}/wiadomosci", {"text": "długie pytanie"}).status_code, 202)
+            self.assertEqual(self.u.post(f"/api/conversations/{rozmowa}/messages", {"text": "długie pytanie"}).status_code, 202)
             self.s.czekaj(lambda: len(self.s.brama.prompty) > przed)
             time.sleep(0.7)  # proces modelu zdążył wystartować i czeka na wynik
             odpowiedz = self.s.czekaj(lambda: self._przerwij(rozmowa), limit_s=10)
@@ -103,20 +103,20 @@ class TestRozmowaPamiecKoszt(unittest.TestCase):
         self.assertEqual(audyt["result"], "interrupted")
         self.assertEqual(self.s.baza.sql("SELECT count(*) FROM memory_items WHERE conversation_id = $1", uuid.UUID(rozmowa), wartosc=True), 0)
         # ponowne przerwanie nic nie robi, a po przerwaniu rozmowa przyjmuje następną wiadomość
-        self.assertFalse(self.u.post(f"/api/rozmowy/{rozmowa}/przerwij").json()["cancelled"])
+        self.assertFalse(self.u.post(f"/api/conversations/{rozmowa}/cancel").json()["cancelled"])
         self.s.brama.scenariusz = "powitanie"
-        self.assertEqual(self.u.post(f"/api/rozmowy/{rozmowa}/wiadomosci", {"text": "jeszcze raz"}).status_code, 202)
+        self.assertEqual(self.u.post(f"/api/conversations/{rozmowa}/messages", {"text": "jeszcze raz"}).status_code, 202)
         self.s.czekaj(lambda: self.s.baza.sql(
             "SELECT 1 FROM messages WHERE conversation_id = $1 AND status = 'complete' AND role = 'assistant'", uuid.UUID(rozmowa), wartosc=True))  # fmt: skip
 
     def _przerwij(self, rozmowa: str):
-        odpowiedz = self.u.post(f"/api/rozmowy/{rozmowa}/przerwij")
+        odpowiedz = self.u.post(f"/api/conversations/{rozmowa}/cancel")
         self.assertEqual(odpowiedz.status_code, 200, odpowiedz.text)
         return odpowiedz.json() if odpowiedz.json()["cancelled"] else None
 
     def test_przerwanie_nieznanej_rozmowy_i_czas_odpowiedzi(self) -> None:
-        self.assertEqual(self.u.post(f"/api/rozmowy/{uuid.uuid4()}/przerwij").status_code, 404)
-        self.assertEqual(self.u.get("/api/koszt?dni=x").status_code, 400)
+        self.assertEqual(self.u.post(f"/api/conversations/{uuid.uuid4()}/cancel").status_code, 404)
+        self.assertEqual(self.u.get("/api/cost?days=x").status_code, 400)
 
 
 @wymagaj_bazy
@@ -131,7 +131,7 @@ class TestPrzegladPamieci(unittest.TestCase):
         cls.s.stop()
 
     def zapisz(self, tekst: str, kind: str = "long_term") -> str:
-        odpowiedz = self.u.post("/api/pamiec", {"kind": kind, "text": tekst, "source": "test"})
+        odpowiedz = self.u.post("/api/memory", {"kind": kind, "text": tekst, "source": "test"})
         self.assertEqual(odpowiedz.status_code, 201, odpowiedz.text)
         return odpowiedz.json()["id"]
 
@@ -142,7 +142,7 @@ class TestPrzegladPamieci(unittest.TestCase):
         krotki = self.zapisz("Notatka krótkotrwała", kind="short_term")
         self.s.baza.sql("UPDATE memory_items SET updated_at = now() - interval '100 days' WHERE id = ANY($1::uuid[])",
                         [uuid.UUID(stary), uuid.UUID(stary2), uuid.UUID(krotki)])  # fmt: skip
-        przeglad = self.u.get("/api/pamiec/przeglad").json()
+        przeglad = self.u.get("/api/memory/review").json()
         self.assertEqual(sorted(w["id"] for w in przeglad["items"]), sorted([stary, stary2]))  # tylko długoterminowe i stare
         self.assertNotIn(swiezy, [w["id"] for w in przeglad["items"]])
 
@@ -162,16 +162,16 @@ class TestPrzegladPamieci(unittest.TestCase):
         self.assertEqual(akcje_audytu(self.s).count("memory.review"), 1)
 
         # potwierdzenie odnawia termin; wpis krótkotrwały i nieznany nie podlegają potwierdzeniu
-        potwierdzony = self.u.post(f"/api/pamiec/{stary}/potwierdz")
+        potwierdzony = self.u.post(f"/api/memory/{stary}/confirm")
         self.assertEqual(potwierdzony.status_code, 200, potwierdzony.text)
         self.assertEqual(potwierdzony.json()["id"], stary)
-        self.assertEqual([w["id"] for w in self.u.get("/api/pamiec/przeglad").json()["items"]], [stary2])
-        self.assertEqual(self.u.post(f"/api/pamiec/{krotki}/potwierdz").status_code, 404)
-        self.assertEqual(self.u.post(f"/api/pamiec/{uuid.uuid4()}/potwierdz").status_code, 404)
-        self.assertEqual(self.u.post("/api/pamiec/nie-uuid/potwierdz").status_code, 404)
+        self.assertEqual([w["id"] for w in self.u.get("/api/memory/review").json()["items"]], [stary2])
+        self.assertEqual(self.u.post(f"/api/memory/{krotki}/confirm").status_code, 404)
+        self.assertEqual(self.u.post(f"/api/memory/{uuid.uuid4()}/confirm").status_code, 404)
+        self.assertEqual(self.u.post("/api/memory/nie-uuid/confirm").status_code, 404)
         # usunięcie wpisu zdejmuje go z przeglądu (zwykła trasa pamięci)
-        self.assertEqual(self.u.delete(f"/api/pamiec/{stary2}").status_code, 200)
-        self.assertEqual(self.u.get("/api/pamiec/przeglad").json()["items"], [])
+        self.assertEqual(self.u.delete(f"/api/memory/{stary2}").status_code, 200)
+        self.assertEqual(self.u.get("/api/memory/review").json()["items"], [])
         self.assertIsNone(self.s.baza.sql("SELECT audit_log_verify()", wartosc=True))
 
     def test_bez_wpisow_do_przegladu_nie_ma_powiadomienia(self) -> None:
@@ -198,7 +198,7 @@ class TestGlosIAgenci(unittest.TestCase):
 
     def test_stt_strumien_audio_na_tekst_bez_tresci_w_audycie(self) -> None:
         audio = b"OggS" + bytes(range(200)) * 5
-        odpowiedz = self.u.post("/api/glos/rozpoznaj?kodek=OGG_OPUS&czestotliwosc=48000", cialo=audio)
+        odpowiedz = self.u.post("/api/voice/recognize?codec=OGG_OPUS&frequency=48000", cialo=audio)
         self.assertEqual(odpowiedz.status_code, 200, odpowiedz.text)
         dane = odpowiedz.json()
         self.assertEqual((dane["text"], dane["language"], dane["segments"]), ("Poproszę fakturę dla klienta", "pl-PL", 1))
@@ -208,12 +208,12 @@ class TestGlosIAgenci(unittest.TestCase):
         self.assertNotIn("faktur", wpis["p"])
 
     def test_stt_walidacja(self) -> None:
-        self.assertEqual(self.u.post("/api/glos/rozpoznaj?kodek=MP3", cialo=b"x").status_code, 400)
-        self.assertEqual(self.u.post("/api/glos/rozpoznaj?kodek=OGG_OPUS&czestotliwosc=44100", cialo=b"x").status_code, 400)
-        self.assertEqual(self.u.post("/api/glos/rozpoznaj", cialo=b"").status_code, 400)
+        self.assertEqual(self.u.post("/api/voice/recognize?codec=MP3", cialo=b"x").status_code, 400)
+        self.assertEqual(self.u.post("/api/voice/recognize?codec=OGG_OPUS&frequency=44100", cialo=b"x").status_code, 400)
+        self.assertEqual(self.u.post("/api/voice/recognize", cialo=b"").status_code, 400)
 
     def test_tts_zwraca_opus_w_base64_i_audyt_bez_tekstu(self) -> None:
-        odpowiedz = self.u.post("/api/glos/mow", {"text": "Dzień dobry, Danaco Official.", "speakingRate": 1.2})
+        odpowiedz = self.u.post("/api/voice/synthesize", {"text": "Dzień dobry, Danaco Official.", "speakingRate": 1.2})
         self.assertEqual(odpowiedz.status_code, 200, odpowiedz.text)
         dane = odpowiedz.json()
         audio = base64.b64decode(dane["audio"])
@@ -221,11 +221,11 @@ class TestGlosIAgenci(unittest.TestCase):
         self.assertEqual((dane["mimeType"], dane["bytes"]), ("audio/ogg", len(audio)))
         wpis = self.s.baza.sql("SELECT params_redacted::text AS p FROM audit_log WHERE action = 'voice.tts'", jeden=True)
         self.assertNotIn("Danaco", wpis["p"])
-        self.assertEqual(self.u.post("/api/glos/mow", {"text": ""}).status_code, 400)
-        self.assertEqual(self.u.post("/api/glos/mow", {"text": "x", "speakingRate": 9}).status_code, 400)
+        self.assertEqual(self.u.post("/api/voice/synthesize", {"text": ""}).status_code, 400)
+        self.assertEqual(self.u.post("/api/voice/synthesize", {"text": "x", "speakingRate": 9}).status_code, 400)
 
     def test_glos_wylaczony_to_503(self) -> None:
-        for sciezka, dane in (("/api/glos/mow", {"text": "x"}), ("/api/glos/rozpoznaj", None)):
+        for sciezka, dane in (("/api/voice/synthesize", {"text": "x"}), ("/api/voice/recognize", None)):
             odpowiedz = self.u_wylaczony.post(sciezka, dane) if dane else self.u_wylaczony.post(sciezka, cialo=b"abc")
             self.assertEqual(odpowiedz.status_code, 503, odpowiedz.text)
             self.assertEqual(odpowiedz.json()["code"], "E_VOICE_UNAVAILABLE")
@@ -233,19 +233,19 @@ class TestGlosIAgenci(unittest.TestCase):
 
     def test_lista_agentow_start_wiadomosc_stop_przez_atrape(self) -> None:
         for numer in (1, 2):
-            odpowiedz = self.u.post("/api/agenci", {"agentType": "ogolny", "task": f"zadanie {numer}", "sessionId": "sesja-model"})
+            odpowiedz = self.u.post("/api/agents", {"agentType": "ogolny", "task": f"zadanie {numer}", "sessionId": "sesja-model"})
             self.assertEqual(odpowiedz.status_code, 201, odpowiedz.text)
-        lista = self.u.get("/api/agenci?sesja=sesja-model").json()["items"]
+        lista = self.u.get("/api/agents?session=sesja-model").json()["items"]
         self.assertEqual([(a["number"], a["state"]) for a in lista], [(1, "pracuje"), (2, "pracuje")])
-        self.assertEqual(self.u.post("/api/agenci/sesja-model/1/wiadomosc", {"text": "kontynuuj"}).status_code, 200)
-        self.assertEqual(self.u.post("/api/agenci/sesja-model/2/zatrzymaj").json()["state"], "zatrzymany")
-        self.assertEqual([a["state"] for a in self.u.get("/api/agenci?sesja=sesja-model").json()["items"]], ["pracuje", "zatrzymany"])
-        self.assertEqual(self.u.get("/api/agenci?sesja=inna").json()["items"], [])
+        self.assertEqual(self.u.post("/api/agents/sesja-model/1/wiadomosc", {"text": "kontynuuj"}).status_code, 200)
+        self.assertEqual(self.u.post("/api/agents/sesja-model/2/zatrzymaj").json()["state"], "zatrzymany")
+        self.assertEqual([a["state"] for a in self.u.get("/api/agents?session=sesja-model").json()["items"]], ["pracuje", "zatrzymany"])
+        self.assertEqual(self.u.get("/api/agents?session=inna").json()["items"], [])
         akcje = akcje_audytu(self.s)
         for oczekiwana in ("agents.start", "agents.message", "agents.stop", "agents.list"):
             self.assertIn(oczekiwana, akcje)
         # bez adaptera: czytelny błąd, nie awaria
-        self.assertEqual(self.u_wylaczony.get("/api/agenci").status_code, 503)
+        self.assertEqual(self.u_wylaczony.get("/api/agents").status_code, 503)
 
 
 if __name__ == "__main__":

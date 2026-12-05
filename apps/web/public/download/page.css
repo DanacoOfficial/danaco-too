@@ -2,7 +2,7 @@
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
 /* Strony pobierania i instalacji Danaco Too (statyczne, poza klientem SPA). Wartości = tokeny Too, motyw ciemny
-   (contracts/design-tokens.json); arkusz nie zmienia wyglądu aplikacji (src/styles). */
+   (contracts/schemas/design-tokens.json); arkusz nie zmienia wyglądu aplikacji (src/styles). */
 @font-face { font-family: Inter; src: url('/fonts/inter.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: Figtree; src: url('/fonts/figtree.woff2') format('woff2'); font-weight: 300 900; font-display: swap; }
 @font-face { font-family: 'Cascadia Code'; src: url('/fonts/cascadia.woff2') format('woff2'); font-display: swap; }

@@ -40,9 +40,9 @@ potrzebne() { # polecenie...
   for p in "$@"; do command -v "$p" > /dev/null 2>&1 || blad "brak polecenia: $p (wydania buduje się na danaco-nexus)"; done
 }
 
-# Jedno źródło wersji: contracts/version.json ("wersja" — nazwa, "kodWersji" — versionCode Androida).
-wersja() { jq -er '.wersja' "$KORZEN/contracts/version.json"; }
-kod_wersji() { jq -er '.kodWersji' "$KORZEN/contracts/version.json"; }
+# Jedno źródło wersji: contracts/schemas/version.json ("wersja" — nazwa, "kodWersji" — versionCode Androida).
+wersja() { jq -er '.wersja' "$KORZEN/contracts/schemas/version.json"; }
+kod_wersji() { jq -er '.kodWersji' "$KORZEN/contracts/schemas/version.json"; }
 
 katalog_wersji() { local w; w="$(wersja)"; mkdir -p "$WYNIK/$w"; printf '%s\n' "$WYNIK/$w"; }
 

@@ -59,14 +59,14 @@ export class RdzenApi {
   }
 
   rozmowy(): Promise<ConversationList> {
-    return this.wolaj('GET', '/api/rozmowy');
+    return this.wolaj('GET', '/api/conversations');
   }
   zalozRozmowe(title?: string): Promise<ConversationInfo> {
-    return this.wolaj('POST', '/api/rozmowy', title ? { title } : {});
+    return this.wolaj('POST', '/api/conversations', title ? { title } : {});
   }
   /** Jedna strona historii (po = seq ostatniej wiadomości poprzedniej strony); zgodne wstecz z dotychczasowym użyciem. */
   historia(id: string, po = 0): Promise<MessageList> {
-    return this.wolaj('GET', `/api/rozmowy/${encodeURIComponent(id)}/wiadomosci?po=${po}&limit=100`);
+    return this.wolaj('GET', `/api/conversations/${encodeURIComponent(id)}/messages?after=${po}&limit=100`);
   }
   /** Cała rozmowa: kolejne strony, dopóki hasMore; w wyniku koniec rozmowy (do 2000 ostatnich wiadomości). */
   async historiaPelna(id: string): Promise<MessageList> {
@@ -74,19 +74,19 @@ export class RdzenApi {
     return { conversationId: id, items: wynik.items, hasMore: wynik.hasMore };
   }
   wyslij(id: string, text: string, clientId: string): Promise<MessageAccepted> {
-    return this.wolaj('POST', `/api/rozmowy/${encodeURIComponent(id)}/wiadomosci`, { text, clientId });
+    return this.wolaj('POST', `/api/conversations/${encodeURIComponent(id)}/messages`, { text, clientId });
   }
   decyzje(): Promise<DecisionList> {
-    return this.wolaj('GET', '/api/decyzje?stan=pending');
+    return this.wolaj('GET', '/api/decisions?status=pending');
   }
   pokazDecyzjeWSesji(id: string): Promise<unknown> {
-    return this.wolaj('POST', `/api/decyzje/${encodeURIComponent(id)}/pokaz-w-sesji`, {});
+    return this.wolaj('POST', `/api/decisions/${encodeURIComponent(id)}/show-in-session`, {});
   }
   autonomia(): Promise<AutonomyList> {
-    return this.wolaj('GET', '/api/autonomia');
+    return this.wolaj('GET', '/api/autonomy');
   }
   zmienAutonomie(kategoria: string, level: number): Promise<unknown> {
-    return this.wolaj('PUT', `/api/autonomia/${encodeURIComponent(kategoria)}`, { level });
+    return this.wolaj('PUT', `/api/autonomy/${encodeURIComponent(kategoria)}`, { level });
   }
 }
 

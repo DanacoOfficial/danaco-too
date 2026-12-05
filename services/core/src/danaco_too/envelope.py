@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
-"""Budowa i walidacja koperty zgodnej z contracts/contract.json (typy z pakietu danaco_too_contract)."""
+"""Budowa i walidacja koperty zgodnej z contracts/schemas/contract.json (typy z pakietu danaco_too_contract)."""
 
 from __future__ import annotations
 

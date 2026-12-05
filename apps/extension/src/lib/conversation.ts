@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 // Sterownik rozmowy panelu: ten sam kanał i te same trasy co klient webowy — WebSocket /ws jako główny (wyzwanie
-// auth.challenge podpisane kluczem urządzenia, wznowienie lastEventId), SSE GET /api/zdarzenia jako zapas,
-// POST /api/rozmowy i /api/rozmowy/{id}/wiadomosci do wysyłki. Reduktory dymków z apps/web/src/core/conversation.ts.
+// auth.challenge podpisane kluczem urządzenia, wznowienie lastEventId), SSE GET /api/events jako zapas,
+// POST /api/conversations i /api/conversations/{id}/messages do wysyłki. Reduktory dymków z apps/web/src/core/conversation.ts.
 import type { ChatChunk, ChatEnd, DeviceAction, DeviceActionResult, Envelope } from '@danaco-too/contract';
 import { wykonajDzialanie, type AdapterPrzegladarki } from './executor.ts';
 import { LicznikOdmowPodpisu, bladAutoryzacjiKanalu, reakcjaNaBlad } from '../../../web/src/core/client.ts';

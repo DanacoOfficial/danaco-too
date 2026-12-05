@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-// Dziennik działań (makieta too-12): oś czasu (telefon) i tabela (komputer) z wpisami audytu rdzenia (GET /api/audyt), cofnięcie, eksport CSV.
+// Dziennik działań (makieta too-12): oś czasu (telefon) i tabela (komputer) z wpisami audytu rdzenia (GET /api/audit), cofnięcie, eksport CSV.
 import type { AuditEntry } from '@danaco-too/contract';
 import { TEKST } from '../text/pl.ts';
 import { czasWzgledny, dataKrotka, esc, ikona, plakietka, stanPusty, stanSzkieletu } from './html.ts';

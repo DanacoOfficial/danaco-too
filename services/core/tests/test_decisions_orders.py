@@ -18,7 +18,7 @@ try:
 except ImportError as blad:  # brak pydantic/asyncpg
     BRAK = blad
 
-SCHEMAT = Path(__file__).resolve().parents[3] / "contracts" / "decisions-v1.schema.json"
+SCHEMAT = Path(__file__).resolve().parents[3] / "contracts" / "schemas" / "decisions-v1.schema.json"
 
 
 def eksport(**zmiany) -> dict:

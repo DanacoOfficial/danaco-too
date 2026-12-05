@@ -24,7 +24,7 @@ class TestPodpisy(unittest.TestCase):
 
     def _naglowki(self, **zmiany):
         cialo = b'{"a":1}'
-        naglowki = self.klucz.naglowki("POST", "/api/pamiec?x=1", cialo, self.id, **zmiany)
+        naglowki = self.klucz.naglowki("POST", "/api/memory?x=1", cialo, self.id, **zmiany)
         return cialo, naglowki
 
     def _sprawdz(self, metoda, cel, cialo, naglowki, klucz=None) -> bool:
@@ -35,24 +35,24 @@ class TestPodpisy(unittest.TestCase):
 
     def test_poprawny_podpis(self) -> None:
         cialo, naglowki = self._naglowki()
-        self.assertTrue(self._sprawdz("POST", "/api/pamiec?x=1", cialo, naglowki))
+        self.assertTrue(self._sprawdz("POST", "/api/memory?x=1", cialo, naglowki))
 
     def test_zmiana_czegokolwiek_niszczy_podpis(self) -> None:
         cialo, naglowki = self._naglowki()
-        self.assertFalse(self._sprawdz("PUT", "/api/pamiec?x=1", cialo, naglowki), "metoda")
-        self.assertFalse(self._sprawdz("POST", "/api/pamiec?x=2", cialo, naglowki), "zapytanie")
-        self.assertFalse(self._sprawdz("POST", "/api/pamiec?x=1", b'{"a":2}', naglowki), "ciało")
+        self.assertFalse(self._sprawdz("PUT", "/api/memory?x=1", cialo, naglowki), "metoda")
+        self.assertFalse(self._sprawdz("POST", "/api/memory?x=2", cialo, naglowki), "zapytanie")
+        self.assertFalse(self._sprawdz("POST", "/api/memory?x=1", b'{"a":2}', naglowki), "ciało")
         inny = dict(naglowki, **{"X-Too-Nonce": "b" * 20})
-        self.assertFalse(self._sprawdz("POST", "/api/pamiec?x=1", cialo, inny), "nonce")
+        self.assertFalse(self._sprawdz("POST", "/api/memory?x=1", cialo, inny), "nonce")
         inny = dict(naglowki, **{"X-Too-Device": "7d9a1a9e-0000-4000-8000-000000000002"})
-        self.assertFalse(self._sprawdz("POST", "/api/pamiec?x=1", cialo, inny), "urządzenie")
+        self.assertFalse(self._sprawdz("POST", "/api/memory?x=1", cialo, inny), "urządzenie")
         inny = dict(naglowki, **{"X-Too-Timestamp": str(int(naglowki["X-Too-Timestamp"]) + 1)})
-        self.assertFalse(self._sprawdz("POST", "/api/pamiec?x=1", cialo, inny), "czas")
+        self.assertFalse(self._sprawdz("POST", "/api/memory?x=1", cialo, inny), "czas")
 
     def test_podpis_innym_kluczem_jest_odrzucony(self) -> None:
         cialo, naglowki = self._naglowki()
         obcy = auth.KluczUrzadzenia()
-        self.assertFalse(self._sprawdz("POST", "/api/pamiec?x=1", cialo, naglowki, klucz=obcy.publiczny_b64))
+        self.assertFalse(self._sprawdz("POST", "/api/memory?x=1", cialo, naglowki, klucz=obcy.publiczny_b64))
 
     def test_smieci_zamiast_podpisu_lub_klucza(self) -> None:
         self.assertFalse(auth.sprawdz_podpis(self.klucz.publiczny_b64, b"x", "to-nie-base64!"))

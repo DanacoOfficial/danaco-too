@@ -57,8 +57,8 @@ async function wczytajDzien(cialo: HTMLElement): Promise<void> {
   const zakres = zakresDoby(teraz);
   try {
     const [kontekst, kalendarz, stan] = await Promise.all([
-      klient.zadanie<ContextSnapshot>('GET', '/api/kontekst'),
-      klient.zadanie<{ items: Termin[] }>('GET', `/api/kalendarz?od=${encodeURIComponent(zakres.od)}&do=${encodeURIComponent(zakres.do)}&limit=20`).catch(() => ({ items: [] as Termin[] })),
+      klient.zadanie<ContextSnapshot>('GET', '/api/context'),
+      klient.zadanie<{ items: Termin[] }>('GET', `/api/calendar?from=${encodeURIComponent(zakres.od)}&to=${encodeURIComponent(zakres.do)}&limit=20`).catch(() => ({ items: [] as Termin[] })),
       klient.stan().catch(() => null as SystemSnapshot | null),
     ]);
     const kal = (kontekst.calendar ?? {}) as { now?: Termin[]; next24h?: Termin[] };

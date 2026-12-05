@@ -24,8 +24,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .access_vault import OdczytDostepu, Sejf
 from .audit import AuditLog
-from .credentials import OdczytDostepu, Sejf
 from .errors import ApiError
 from .redact import MASKA
 

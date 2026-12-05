@@ -6,7 +6,7 @@
 import type { Dymek } from '../../web/src/core/conversation.ts';
 import { czystyKodParowania, dlugosc, kodParowania, podlaczWalidacje, ustawKlasyPola, wymagane } from '../../web/src/ui/validation.ts';
 
-// Walidacja pól z komunikatami z contracts/text-pl.json (TEKST.walidacja) na klasach pól rozszerzenia.
+// Walidacja pól z komunikatami z contracts/schemas/text-pl.json (TEKST.walidacja) na klasach pól rozszerzenia.
 ustawKlasyPola({ pole: 'pole', komunikat: 'pole__opis', blad: 'pole--blad' });
 import { TEKST, t as szablon } from '../../web/src/text/pl.ts';
 import { h, ikona, komunikat, plakietka, wyczysc } from './lib/dom.ts';
@@ -362,7 +362,7 @@ function ekranRozmowy(t: Tozsamosc): void {
 
   // Wykonawca narzędzi modelu target=browser (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”, punkt „Poziom urządzeń”): działania w aktywnej karcie okna przeglądarki (to samo okno
   // co odczyt „zapytaj o stronę”). Rozszerzenie działa na kanale SSE (bez WebSocketu klient→rdzeń), więc wynik odsyłamy
-  // trasą HTTP POST /api/urzadzenia/wynik-dzialania — tym samym podpisanym klientem co POST /api/rozmowy.
+  // trasą HTTP POST /api/devices/action-result — tym samym podpisanym klientem co POST /api/conversations.
   const wykonawca: WykonawcaDzialan = {
     adapter: adapterAktywnejKarty(oknoPrzegladarki),
     wyslij: async (wynik) => {

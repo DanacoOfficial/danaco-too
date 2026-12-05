@@ -35,7 +35,7 @@ Pole ochronne = 2 × średnica kropki. Minimalny rozmiar sygnetu 16 px. Napis w 
 
 ## 3. Tokeny
 
-Źródło: `contracts/design-tokens.json` (DTCG; `$value` = jasny, `$extensions.too.mode.dark` = ciemny). Generator `tools/generate-tokens.mjs` emituje `packages/typescript/design-tokens/dist/too.css` (prefiks `--too-*`) i `packages/kotlin/design-tokens/Theme.kt`. Nowe w generatorze: gradienty (`--too-g-*`, `TooGradient`), szkło i rozmycia (`--too-szklo`, `--too-blur-*`), krój nagłówków (`--too-font-naglowek`, `--too-ff-*`), kolory z alfą w Kotlinie (`#RRGGBBAA` → `Color(0xAARRGGBB)`). Nazwy ról sprzed zmiany zostały zachowane, więc klienci (`apps/windows`, `apps/extension`) nie wymagają zmian w kodzie.
+Źródło: `contracts/schemas/design-tokens.json` (DTCG; `$value` = jasny, `$extensions.too.mode.dark` = ciemny). Generator `tools/generate-tokens.mjs` emituje `packages/typescript/design-tokens/dist/too.css` (prefiks `--too-*`) i `packages/kotlin/design-tokens/Theme.kt`. Nowe w generatorze: gradienty (`--too-g-*`, `TooGradient`), szkło i rozmycia (`--too-szklo`, `--too-blur-*`), krój nagłówków (`--too-font-naglowek`, `--too-ff-*`), kolory z alfą w Kotlinie (`#RRGGBBAA` → `Color(0xAARRGGBB)`). Nazwy ról sprzed zmiany zostały zachowane, więc klienci (`apps/windows`, `apps/extension`) nie wymagają zmian w kodzie.
 
 ### Role kolorów (jasny / ciemny)
 
@@ -88,9 +88,9 @@ Zmierzono 23 pary (tabela w makiecie 00): tekst ≥ 4,5 : 1 (najniższe: plakiet
 
 ## 7. Makiety i zrzuty
 
-`design/mockups/too-00…13-*.html` (00 system, 01 rozmowa telefon, 02 rozmowa komputer, 03 głos i samochód, 04 pamięć, 05 kontekst, 06 wiadomości, 07 decyzje i agenci, 08 przybornik krawędzi, 09 pomocnik kursora, 10 nakładka przeglądarki, 11 ustawienia, 12 dziennik działań, 13 powiadomienia). `too.css` i `logo` w katalogu makiet to dowiązania do wytworu generatora (`packages/typescript/design-tokens/dist/too.css`) i do `design/brand/logo`. Zrzuty 1440 px (shot-scraper) w `design/screenshots/`, w tym warianty jasne 00, 01, 02.
+`design/mockups/too-00…13-*.html` (00 system, 01 rozmowa telefon, 02 rozmowa komputer, 03 głos i samochód, 04 pamięć, 05 kontekst, 06 wiadomości, 07 decyzje i agenci, 08 przybornik krawędzi, 09 pomocnik kursora, 10 nakładka przeglądarki, 11 ustawienia, 12 dziennik działań, 13 powiadomienia). `too.css` i `logo` w katalogu makiet to dowiązania do wytworu generatora (`packages/typescript/design-tokens/dist/too.css`) i do `design/brand/logo`. Zrzuty 1440 px (shot-scraper) w `design/mockups/screenshots/`, w tym warianty jasne 00, 01, 02.
 
-Makiety niezastosowanej identyfikacji (`design/mockups/identity/`) usunięto w całości. Aktualny wygląd aplikacji pokazują zrzuty `design/screenshots/current/` (motyw ciemny `dark-*` i jasny `light-*`); zastosowany znak to `design/brand/logo/too-symbol.svg`. Niezastosowane koncepcje k1–k3 (`design/mockups/concepts/`) usunięto razem ze szkicami znaku i krojami.
+Makiety niezastosowanej identyfikacji (`design/mockups/identity/`) usunięto w całości. Aktualny wygląd aplikacji pokazują zrzuty `design/mockups/screenshots/current/` (motyw ciemny `dark-*` i jasny `light-*`); zastosowany znak to `design/brand/logo/too-symbol.svg`. Niezastosowane koncepcje k1–k3 (`design/mockups/concepts/`) usunięto razem ze szkicami znaku i krojami.
 
 Publikacja: element `design` programu `danaco-release` (budowa `deploy/steps/build-design` kopiuje `design/mockups` z rozwiązanymi dowiązaniami). Adres https://too.danaco-group.pl/makiety/ serwuje bieżące wydanie produkcji, https://test-too.danaco-group.pl/makiety/ wydanie etapu staging.
 
@@ -102,5 +102,5 @@ Publikacja: element `design` programu `danaco-release` (budowa `deploy/steps/bui
 | `design/brand/icons/` | ikony aplikacji (PNG) |
 | `design/brand/animations/` | animacje Lottie znaku i ich źródło SVG |
 | `design/mockups/` | makiety HTML ekranów |
-| `design/screenshots/` | zrzuty makiet 1440 px |
-| `design/screenshots/current/` | zrzuty działającego klienta w aktualnym wyglądzie (motyw ciemny i jasny) |
+| `design/mockups/screenshots/` | zrzuty makiet 1440 px |
+| `design/mockups/screenshots/current/` | zrzuty działającego klienta w aktualnym wyglądzie (motyw ciemny i jasny) |

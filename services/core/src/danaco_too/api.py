@@ -1,9 +1,9 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
-"""Trasy HTTP rdzenia `/api/...` (nazwy po polsku, ładunki wg contracts/contract.json).
+"""Trasy HTTP rdzenia `/api/...` (nazwy po polsku, ładunki wg contracts/schemas/contract.json).
 
-Każda trasa (poza /api/zdrowie i rejestracją) wymaga podpisu urządzenia (decyzja „Uwierzytelnienie urządzeń”), przechodzi kontrolę zasad
+Każda trasa (poza /api/health i rejestracją) wymaga podpisu urządzenia (decyzja „Uwierzytelnienie urządzeń”), przechodzi kontrolę zasad
 (policy) i zostawia wpis w dzienniku audytowym (kto, co, kiedy, skutek — bez treści).
 """
 
@@ -188,7 +188,7 @@ async def _audyt_bledu_rejestracji(s: Services, blad: ApiError, typ_urzadzenia: 
 
 
 async def rejestracja_urzadzenia(request: Request) -> Response:
-    """POST /api/urzadzenia/rejestracja — kod jednorazowy + dowód posiadania klucza (podpis żądania)."""
+    """POST /api/devices/registration — kod jednorazowy + dowód posiadania klucza (podpis żądania)."""
     s = uslugi(request)
     dane = parsuj(DeviceRegistrationIn, await cialo_json(request))
     auth.dekoduj_klucz_publiczny(dane.publicKey)  # zły format klucza = E_BAD_REQUEST, zanim sprawdzimy podpis
@@ -272,7 +272,7 @@ async def lista_rozmow(request: Request, s: Services, device: Device) -> Wynik:
 async def historia_rozmowy(request: Request, s: Services, device: Device) -> Wynik:
     id_rozmowy = request.path_params["id"]
     wiersze, wiecej = await s.conversations.history(
-        id_rozmowy, _int_z_zapytania(request, "po", 0), _int_z_zapytania(request, "limit", 50)
+        id_rozmowy, _int_z_zapytania(request, "after", 0), _int_z_zapytania(request, "limit", 50)
     )
     return Wynik(
         {"conversationId": id_rozmowy, "items": [opis_wiadomosci(w) for w in wiersze], "hasMore": wiecej},
@@ -297,7 +297,7 @@ async def wyslij_wiadomosc(request: Request, s: Services, device: Device) -> Wyn
 
 @trasa("chat.message")
 async def polecenie_koperta(request: Request, s: Services, device: Device) -> Wynik:
-    """POST /api/polecenia — zapas HTTP dla kanału WebSocket: koperta z kontraktu (klucz idempotencji = id)."""
+    """POST /api/commands — zapas HTTP dla kanału WebSocket: koperta z kontraktu (klucz idempotencji = id)."""
     surowa = await cialo_json(request)
     try:
         koperta = Envelope.from_dict(surowa)
@@ -340,15 +340,15 @@ async def szukaj_pamieci(request: Request, s: Services, device: Device) -> Wynik
 
 @trasa("memory.delete")
 async def usun_pamiec(request: Request, s: Services, device: Device) -> Wynik:
-    twarde = request.query_params.get("twarde") in {"1", "true"}
+    twarde = request.query_params.get("hard") in {"1", "true"}
     akcja = "memory.delete_hard" if twarde else "memory.delete"
     if twarde:
         policy.autoryzuj(device, akcja)
-        # nieodwracalne usunięcie: confirmation w ciele DELETE, podpisane nad kanonicznym ciałem {"id": <id>, "twarde": true}
+        # nieodwracalne usunięcie: confirmation w ciele DELETE, podpisane nad kanonicznym ciałem {"id": <id>, "hard": true}
         cialo = await cialo_json(request)
         if not isinstance(cialo, dict):
             raise ApiError("E_BAD_REQUEST", "Ciało żądania musi być obiektem JSON.")
-        kanoniczne = {"id": request.path_params["id"], "twarde": True, "confirmation": cialo.get("confirmation")}
+        kanoniczne = {"id": request.path_params["id"], "hard": True, "confirmation": cialo.get("confirmation")}
         policy.wymagaj_potwierdzenia(device, akcja, kanoniczne, s.config.credential_confirmation_window_s)
     wiersz = await s.memory.delete(request.path_params["id"], hard=twarde)
     identyfikator = str(wiersz["id"])
@@ -367,12 +367,12 @@ async def usun_pamiec(request: Request, s: Services, device: Device) -> Wynik:
 
 @trasa("queue.list")
 async def lista_kolejki(request: Request, s: Services, device: Device) -> Wynik:
-    wiersze = await s.queue.list(request.query_params.get("stan"), _int_z_zapytania(request, "limit", 50))
+    wiersze = await s.queue.list(request.query_params.get("status"), _int_z_zapytania(request, "limit", 50))
     return Wynik({"items": [opis_zadania(w) for w in wiersze]})
 
 
 # Rodzaje zadań obsługiwane przez workera (obslugi_domyslne, obslugi_integracji, obslugi_wykonawcze, planista) i ich rodziny:
-# klient nie zleca ich przez POST /api/kolejka. Wyjątek: odświeżenia poczty i kalendarza (bez ładunku, bez skutków ubocznych).
+# klient nie zleca ich przez POST /api/queue. Wyjątek: odświeżenia poczty i kalendarza (bez ładunku, bez skutków ubocznych).
 PREFIKSY_ZADAN_SYSTEMOWYCH = ("exec.", "mail.", "calendar.", "sms.", "phone.", "integrations.", "memory.", "retention.",
                               "agents.", "credential.")  # fmt: skip
 RODZAJE_ZADAN_DOZWOLONE_Z_API = frozenset({"mail.sync", "calendar.sync"})
@@ -428,7 +428,7 @@ def _numer(request: Request) -> int:
 
 @trasa("decisions.list")
 async def lista_decyzji(request: Request, s: Services, device: Device) -> Wynik:
-    stan = request.query_params.get("stan")
+    stan = request.query_params.get("status")
     if stan is not None and stan not in {"pending", "resolved", "withdrawn"}:
         raise ApiError("E_BAD_REQUEST", "Nieznany stan decyzji.")
     wiersze = await modul_decyzji.lista(s.pool, stan)
@@ -475,7 +475,7 @@ def _adapter(s: Services) -> AgentAdapter:
 
 
 def _numer_agenta(request: Request) -> int:
-    return int(request.path_params["nr"])
+    return int(request.path_params["number"])
 
 
 @trasa("agents.start")
@@ -501,20 +501,20 @@ async def uruchom_agenta(request: Request, s: Services, device: Device) -> Wynik
 
 @trasa("agents.status")
 async def stan_agenta(request: Request, s: Services, device: Device) -> Wynik:
-    info = await _adapter(s).result(request.path_params["sesja"], _numer_agenta(request))
+    info = await _adapter(s).result(request.path_params["session"], _numer_agenta(request))
     return Wynik(info, params={"session": info["sessionId"], "number": info["number"]})
 
 
 @trasa("agents.message")
 async def wiadomosc_do_agenta(request: Request, s: Services, device: Device) -> Wynik:
     dane = parsuj(AgentMessageIn, await cialo_json(request))
-    info = await _adapter(s).message(request.path_params["sesja"], _numer_agenta(request), dane.text)
+    info = await _adapter(s).message(request.path_params["session"], _numer_agenta(request), dane.text)
     return Wynik(info, params={"session": info["sessionId"], "number": info["number"], "length": len(dane.text)})
 
 
 @trasa("agents.stop")
 async def zatrzymaj_agenta(request: Request, s: Services, device: Device) -> Wynik:
-    info = await _adapter(s).stop(request.path_params["sesja"], _numer_agenta(request))
+    info = await _adapter(s).stop(request.path_params["session"], _numer_agenta(request))
     return Wynik(info, params={"session": info["sessionId"], "number": info["number"]})
 
 
@@ -535,7 +535,7 @@ async def lista_autonomii(request: Request, s: Services, device: Device) -> Wyni
 
 @trasa("autonomy.update")
 async def zmien_autonomie(request: Request, s: Services, device: Device) -> Wynik:
-    kategoria = request.path_params["kategoria"]
+    kategoria = request.path_params["category"]
     dane = parsuj(AutonomyUpdateIn, await cialo_json(request))
     ustawienie = await s.pool.fetchrow("SELECT * FROM autonomy_settings WHERE category = $1", kategoria)
     policy.sprawdz_zmiane_autonomii(kategoria, dane.level, ustawienie, device)
@@ -550,8 +550,8 @@ async def zmien_autonomie(request: Request, s: Services, device: Device) -> Wyni
 
 @trasa("audit.list")
 async def lista_audytu(request: Request, s: Services, device: Device) -> Wynik:
-    przed = _int_z_zapytania(request, "przed", 0) or None
-    prefiks = request.query_params.get("akcja")
+    przed = _int_z_zapytania(request, "before", 0) or None
+    prefiks = request.query_params.get("action")
     if prefiks is not None and not all(c.isalnum() or c in "._" for c in prefiks):
         raise ApiError("E_BAD_REQUEST", "Parametr akcja zawiera niedozwolone znaki.")
     wpisy = await s.audit.list(_int_z_zapytania(request, "limit", 50), przed, prefiks)
@@ -608,36 +608,36 @@ def trasy() -> list[Route]:
 
     return [
         *trasy_c5b(),
-        Route("/api/urzadzenia/rejestracja", rejestracja_urzadzenia, methods=["POST"]),
-        Route("/api/urzadzenia/parowanie", parowanie, methods=["POST"]),
-        Route("/api/urzadzenia/klucz", odswiez_klucz, methods=["POST"]),
-        Route("/api/urzadzenia/{id}/odwolaj", odwolaj_urzadzenie, methods=["POST"]),
-        Route("/api/urzadzenia/wynik-dzialania", wynik_dzialania, methods=["POST"]),
-        Route("/api/urzadzenia", lista_urzadzen, methods=["GET"]),
-        Route("/api/rozmowy", zaloz_rozmowe, methods=["POST"]),
-        Route("/api/rozmowy", lista_rozmow, methods=["GET"]),
-        Route("/api/rozmowy/{id}/wiadomosci", wyslij_wiadomosc, methods=["POST"]),
-        Route("/api/rozmowy/{id}/wiadomosci", historia_rozmowy, methods=["GET"]),
-        Route("/api/polecenia", polecenie_koperta, methods=["POST"]),
-        Route("/api/pamiec", zapisz_pamiec, methods=["POST"]),
-        Route("/api/pamiec/szukaj", szukaj_pamieci, methods=["GET"]),
-        Route("/api/pamiec/{id}", zmien_pamiec, methods=["PUT"]),
-        Route("/api/pamiec/{id}", usun_pamiec, methods=["DELETE"]),
-        Route("/api/kolejka", lista_kolejki, methods=["GET"]),
-        Route("/api/kolejka", dodaj_zadanie, methods=["POST"]),
-        Route("/api/kolejka/{id}/zatwierdz", zatwierdz_zadanie, methods=["POST"]),
-        Route("/api/kolejka/{id}/odrzuc", odrzuc_zadanie, methods=["POST"]),
-        Route("/api/decyzje", lista_decyzji, methods=["GET"]),
-        Route("/api/decyzje/odswiez", odswiez_decyzje, methods=["POST"]),
-        Route("/api/decyzje/{id}/pokaz-w-sesji", pokaz_w_sesji, methods=["POST"]),
-        Route("/api/zlecenia", lista_zlecen, methods=["GET"]),
-        Route("/api/agenci", uruchom_agenta, methods=["POST"]),
-        Route("/api/agenci/{sesja}/{nr:int}", stan_agenta, methods=["GET"]),
-        Route("/api/agenci/{sesja}/{nr:int}/wiadomosc", wiadomosc_do_agenta, methods=["POST"]),
-        Route("/api/agenci/{sesja}/{nr:int}/zatrzymaj", zatrzymaj_agenta, methods=["POST"]),
-        Route("/api/autonomia", lista_autonomii, methods=["GET"]),
-        Route("/api/autonomia/{kategoria}", zmien_autonomie, methods=["PUT"]),
-        Route("/api/audyt", lista_audytu, methods=["GET"]),
-        Route("/api/audyt/{id:int}/cofnij", cofnij, methods=["POST"]),
-        Route("/api/stan", stan_rdzenia, methods=["GET"]),
+        Route("/api/devices/registration", rejestracja_urzadzenia, methods=["POST"]),
+        Route("/api/devices/pairing", parowanie, methods=["POST"]),
+        Route("/api/devices/key", odswiez_klucz, methods=["POST"]),
+        Route("/api/devices/{id}/revoke", odwolaj_urzadzenie, methods=["POST"]),
+        Route("/api/devices/action-result", wynik_dzialania, methods=["POST"]),
+        Route("/api/devices", lista_urzadzen, methods=["GET"]),
+        Route("/api/conversations", zaloz_rozmowe, methods=["POST"]),
+        Route("/api/conversations", lista_rozmow, methods=["GET"]),
+        Route("/api/conversations/{id}/messages", wyslij_wiadomosc, methods=["POST"]),
+        Route("/api/conversations/{id}/messages", historia_rozmowy, methods=["GET"]),
+        Route("/api/commands", polecenie_koperta, methods=["POST"]),
+        Route("/api/memory", zapisz_pamiec, methods=["POST"]),
+        Route("/api/memory/search", szukaj_pamieci, methods=["GET"]),
+        Route("/api/memory/{id}", zmien_pamiec, methods=["PUT"]),
+        Route("/api/memory/{id}", usun_pamiec, methods=["DELETE"]),
+        Route("/api/queue", lista_kolejki, methods=["GET"]),
+        Route("/api/queue", dodaj_zadanie, methods=["POST"]),
+        Route("/api/queue/{id}/approve", zatwierdz_zadanie, methods=["POST"]),
+        Route("/api/queue/{id}/reject", odrzuc_zadanie, methods=["POST"]),
+        Route("/api/decisions", lista_decyzji, methods=["GET"]),
+        Route("/api/decisions/refresh", odswiez_decyzje, methods=["POST"]),
+        Route("/api/decisions/{id}/show-in-session", pokaz_w_sesji, methods=["POST"]),
+        Route("/api/work-orders", lista_zlecen, methods=["GET"]),
+        Route("/api/agents", uruchom_agenta, methods=["POST"]),
+        Route("/api/agents/{session}/{number:int}", stan_agenta, methods=["GET"]),
+        Route("/api/agents/{session}/{number:int}/message", wiadomosc_do_agenta, methods=["POST"]),
+        Route("/api/agents/{session}/{number:int}/stop", zatrzymaj_agenta, methods=["POST"]),
+        Route("/api/autonomy", lista_autonomii, methods=["GET"]),
+        Route("/api/autonomy/{category}", zmien_autonomie, methods=["PUT"]),
+        Route("/api/audit", lista_audytu, methods=["GET"]),
+        Route("/api/audit/{id:int}/undo", cofnij, methods=["POST"]),
+        Route("/api/status", stan_rdzenia, methods=["GET"]),
     ]

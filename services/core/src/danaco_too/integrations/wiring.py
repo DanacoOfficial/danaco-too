@@ -10,9 +10,9 @@ from dataclasses import dataclass, replace
 import asyncpg
 import httpx
 
+from ..access_vault import Sejf
 from ..audit import AuditLog
 from ..config import Config
-from ..credentials import Sejf
 from ..errors import ApiError
 from ..modelgate import utworz_brame
 from ..privilege_broker import PrivilegeBroker

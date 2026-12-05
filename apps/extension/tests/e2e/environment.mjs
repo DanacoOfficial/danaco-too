@@ -46,7 +46,7 @@ export async function uruchomAtrapy() {
   ], { stdio: 'inherit' });
   const strony = http.createServer((zad, odp) => { odp.setHeader('Content-Type', 'text/html; charset=utf-8'); odp.end(STRONA); });
   await new Promise((r) => strony.listen(PORT_STRON, '127.0.0.1', r));
-  await czekajNaPort(`${RDZEN}/api/zdrowie`);
+  await czekajNaPort(`${RDZEN}/api/health`);
   return async () => {
     atrapa.kill('SIGTERM');
     await new Promise((r) => strony.close(r));

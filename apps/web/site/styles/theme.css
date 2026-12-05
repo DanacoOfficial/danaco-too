@@ -2,7 +2,7 @@
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
 /* Witryna Danaco Too — motyw: jedyne miejsce wartości kolorów, krojów, odstępów i promieni.
-   Wartości = tokeny Too (contracts/design-tokens.json, motyw ciemny): granat, fiolet, turkus, zorza. */
+   Wartości = tokeny Too (contracts/schemas/design-tokens.json, motyw ciemny): granat, fiolet, turkus, zorza. */
 @font-face { font-family: Inter; src: url("/fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: Figtree; src: url("/fonts/figtree.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
 

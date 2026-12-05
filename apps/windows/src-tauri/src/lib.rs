@@ -628,7 +628,7 @@ async fn tozsamosc_uniewaznij(app: AppHandle, stan: Wspolny<'_>) -> Result<(), S
         let adres = stan.ustawienia.lock().unwrap().core_url.clone();
         let id = stan.sklad.device_id().ok_or("Urządzenie nie jest sparowane z rdzeniem")?;
         let czas = signature::czas_unix().saturating_add_signed(stan.przesuniecie_zegara.load(Ordering::Relaxed));
-        let o = core_client::zadanie(&adres, "GET", "/api/stan", None, &stan.sklad, &id, czas)?;
+        let o = core_client::zadanie(&adres, "GET", "/api/status", None, &stan.sklad, &id, czas)?;
         if !signature::odpowiedz_oznacza_odwolanie(o.status, &o.body) {
             return Err("Rdzeń nie potwierdza odwołania tego urządzenia".into());
         }
@@ -649,7 +649,7 @@ fn podpisz_tekst(stan: Wspolny<'_>, tekst: String) -> Result<String, String> {
     stan.sklad.podpisz(tekst.as_bytes())
 }
 
-/// Potwierdzenie działania krytycznego (docs/architecture/credential-vault.md, rozdział „Potwierdzenie krytyczne (dodanie)”): Rust sam liczy skrót kanonicznego ciała bez pola
+/// Potwierdzenie działania krytycznego (docs/architecture/access-vault.md, rozdział „Potwierdzenie krytyczne (dodanie)”): Rust sam liczy skrót kanonicznego ciała bez pola
 /// `confirmation`, żąda zgody użytkownika (Windows Hello), wyznacza metodę (`biometric` przy Hello), buduje tekst
 /// `DANACO-TOO-CONFIRM-V1` i dopiero wtedy podpisuje kluczem urządzenia. Interfejs dostaje gotowe pole `confirmation`,
 /// ale nie może podpisać potwierdzenia bez weryfikacji ani wskazać innej metody czy innego deviceId.
@@ -706,7 +706,7 @@ async fn rdzen_zadanie(stan: Wspolny<'_>, metoda: String, cel: String, cialo: Op
     .map_err(|e| e.to_string())?
 }
 
-/// Rozpoznanie mowy przez rdzeń (voice.stt, `POST /api/glos/rozpoznaj`): nagranie Opus w Base64 z pomocnika, podpis
+/// Rozpoznanie mowy przez rdzeń (voice.stt, `POST /api/voice/recognize`): nagranie Opus w Base64 z pomocnika, podpis
 /// urządzenia nad bajtami nagrania (decyzja „Uwierzytelnienie urządzeń”). Kodek wynika z formatu nagrania (WebM/Opus z WebView2), 48 kHz.
 #[tauri::command]
 async fn rdzen_glos_rozpoznaj(stan: Wspolny<'_>, mime: String, audio: String) -> Result<WynikHttp, String> {
@@ -722,7 +722,7 @@ async fn rdzen_glos_rozpoznaj(stan: Wspolny<'_>, mime: String, audio: String) ->
         let adres = stan.ustawienia.lock().unwrap().core_url.clone();
         let id = stan.sklad.device_id().ok_or("Urządzenie nie jest sparowane z rdzeniem")?;
         let czas = signature::czas_unix().saturating_add_signed(stan.przesuniecie_zegara.load(Ordering::Relaxed));
-        let cel = format!("/api/glos/rozpoznaj?kodek={kodek}&czestotliwosc=48000");
+        let cel = format!("/api/voice/recognize?codec={kodek}&frequency=48000");
         let o = core_client::zadanie_bajtowe(&adres, "POST", &cel, Some(&bajty), typ, &stan.sklad, &id, czas)?;
         Ok(WynikHttp { status: o.status, body: o.body })
     })

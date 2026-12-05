@@ -267,33 +267,33 @@ class TestKolejkaAPI(unittest.TestCase):
         cls.s.stop()
 
     def test_lista_zatwierdzenie_i_odrzucenie_przez_api(self) -> None:
-        a = self.u.post("/api/kolejka", {"kind": "wysylka", "title": "Odpowiedź do Ani", "requiresApproval": True, "delaySeconds": 120})
-        b = self.u.post("/api/kolejka", {"kind": "wysylka", "title": "Odpowiedź do Basi", "requiresApproval": True})
+        a = self.u.post("/api/queue", {"kind": "wysylka", "title": "Odpowiedź do Ani", "requiresApproval": True, "delaySeconds": 120})
+        b = self.u.post("/api/queue", {"kind": "wysylka", "title": "Odpowiedź do Basi", "requiresApproval": True})
         self.assertEqual((a.status_code, a.json()["state"]), (201, "pending_approval"))
-        oczekujace = self.u.get("/api/kolejka?stan=pending_approval").json()["items"]
+        oczekujace = self.u.get("/api/queue?status=pending_approval").json()["items"]
         self.assertEqual({z["id"] for z in oczekujace} & {a.json()["id"], b.json()["id"]}, {a.json()["id"], b.json()["id"]})
-        zatwierdzone = self.u.post(f"/api/kolejka/{a.json()['id']}/zatwierdz")
+        zatwierdzone = self.u.post(f"/api/queue/{a.json()['id']}/approve")
         self.assertEqual((zatwierdzone.status_code, zatwierdzone.json()["state"]), (200, "queued"))
-        odrzucone = self.u.post(f"/api/kolejka/{b.json()['id']}/odrzuc")
+        odrzucone = self.u.post(f"/api/queue/{b.json()['id']}/reject")
         self.assertEqual(odrzucone.json()["state"], "rejected")
-        ponowne = self.u.post(f"/api/kolejka/{b.json()['id']}/zatwierdz")
+        ponowne = self.u.post(f"/api/queue/{b.json()['id']}/approve")
         self.assertEqual((ponowne.status_code, ponowne.json()["code"]), (409, "E_CONFLICT"))
-        self.assertEqual(self.u.post("/api/kolejka/999999/zatwierdz").status_code, 404)
-        self.assertEqual(self.u.post("/api/kolejka/abc/odrzuc").status_code, 404)
+        self.assertEqual(self.u.post("/api/queue/999999/zatwierdz").status_code, 404)
+        self.assertEqual(self.u.post("/api/queue/abc/reject").status_code, 404)
         opoznienie = self.s.baza.sql("SELECT extract(epoch FROM run_at - now()) AS s FROM jobs WHERE id = $1", a.json()["id"], wartosc=True)
         self.assertGreater(opoznienie, 100)  # 120 s liczone od zatwierdzenia
-        self.assertEqual(self.u.get("/api/kolejka?stan=zly").status_code, 400)
+        self.assertEqual(self.u.get("/api/queue?status=zly").status_code, 400)
 
     def test_przegladarka_zatwierdza_ale_nie_dodaje_zadan(self) -> None:
         przegladarka = self.s.urzadzenie("browser")
-        self.assertEqual(przegladarka.post("/api/kolejka", {"kind": "x"}).status_code, 403)
-        zadanie = self.u.post("/api/kolejka", {"kind": "x", "requiresApproval": True}).json()
-        self.assertEqual(przegladarka.post(f"/api/kolejka/{zadanie['id']}/zatwierdz").status_code, 200)
+        self.assertEqual(przegladarka.post("/api/queue", {"kind": "x"}).status_code, 403)
+        zadanie = self.u.post("/api/queue", {"kind": "x", "requiresApproval": True}).json()
+        self.assertEqual(przegladarka.post(f"/api/queue/{zadanie['id']}/approve").status_code, 200)
 
     def test_walidacja_tworzenia_zadania(self) -> None:
         for dane in ({}, {"kind": ""}, {"kind": "x", "delaySeconds": -5}, {"kind": "x", "maxAttempts": 99}, {"kind": "x", "payload": "nie obiekt"}):
             with self.subTest(dane=dane):
-                self.assertEqual(self.u.post("/api/kolejka", dane).status_code, 400)
+                self.assertEqual(self.u.post("/api/queue", dane).status_code, 400)
 
 
 if __name__ == "__main__":

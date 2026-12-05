@@ -1,5 +1,5 @@
 // Serwer testowy klienta webowego: statyczny dist/ + atrapa tras rdzenia (/api/…) z prawdziwą weryfikacją podpisów Ed25519
-// (decyzja „Uwierzytelnienie urządzeń”). Punkt zdrowia /api/zdrowie jest przekazywany do atrapy rdzenia tests/integration/mocks/mock_core.py.
+// (decyzja „Uwierzytelnienie urządzeń”). Punkt zdrowia /api/health jest przekazywany do atrapy rdzenia tests/integration/mocks/mock_core.py.
 // Użycie: node mock-server.mjs --dist ../../dist --port 4599 [--mock-core 18491]
 import { createPublicKey, verify, createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
@@ -200,8 +200,8 @@ async function obsluzApi(zad, odp) {
   const url = new URL(zad.url, 'http://x');
   const sciezka = url.pathname;
   const cialo = await czytajCialo(zad);
-  if (sciezka === '/api/zdrowie') return przekaz(zad, odp);
-  if (sciezka === '/api/urzadzenia/rejestracja' && zad.method === 'POST') {
+  if (sciezka === '/api/health') return przekaz(zad, odp);
+  if (sciezka === '/api/devices/registration' && zad.method === 'POST') {
     let dane;
     try { dane = JSON.parse(cialo.toString() || '{}'); } catch { return blad(odp, 'E_BAD_REQUEST', 400, 'Ciało żądania nie jest poprawnym JSON.'); }
     const klucz = Buffer.from(String(dane.publicKey ?? ''), 'base64');
@@ -219,7 +219,7 @@ async function obsluzApi(zad, odp) {
   if (!w.ok) return blad(odp, w.kod, w.status, w.kod === 'E_REPLAY' ? 'Powtórzony identyfikator lub nonce; żądanie odrzucone.' : 'Brak ważnego podpisu urządzenia albo urządzenie nie jest zarejestrowane.');
   const dane = cialo.length ? JSON.parse(cialo.toString()) : {};
 
-  if (sciezka === '/api/zdarzenia') {
+  if (sciezka === '/api/events') {
     stan.liczbaPolaczenSse = (stan.liczbaPolaczenSse ?? 0) + 1;
     odp.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' });
     const ostatnie = zad.headers['last-event-id'] === undefined ? null : Number(zad.headers['last-event-id']);
@@ -230,15 +230,15 @@ async function obsluzApi(zad, odp) {
     zad.on('close', () => { clearInterval(serce); stan.subskrybenci.delete(odp); });
     return;
   }
-  if (sciezka === '/api/stan') return wyslijJson(odp, 200, { lastSeq: stan.seq, pendingDecisions: stan.decyzje.filter((d) => d.state === 'pending').length, pendingJobs: 1, activeAgents: 1, conversations: stan.rozmowy.length });
-  if (sciezka === '/api/rozmowy' && zad.method === 'POST') {
+  if (sciezka === '/api/status') return wyslijJson(odp, 200, { lastSeq: stan.seq, pendingDecisions: stan.decyzje.filter((d) => d.state === 'pending').length, pendingJobs: 1, activeAgents: 1, conversations: stan.rozmowy.length });
+  if (sciezka === '/api/conversations' && zad.method === 'POST') {
     const r = { conversationId: crypto.randomUUID(), title: dane.title, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
     stan.rozmowy.unshift(r);
     stan.wiadomosci.set(r.conversationId, []);
     return wyslijJson(odp, 201, r);
   }
-  if (sciezka === '/api/rozmowy' && zad.method === 'GET') return wyslijJson(odp, 200, { items: stan.rozmowy });
-  const m = /^\/api\/rozmowy\/([^/]+)\/wiadomosci$/.exec(sciezka);
+  if (sciezka === '/api/conversations' && zad.method === 'GET') return wyslijJson(odp, 200, { items: stan.rozmowy });
+  const m = /^\/api\/conversations\/([^/]+)\/messages$/.exec(sciezka);
   if (m) {
     const id = decodeURIComponent(m[1]);
     if (!stan.wiadomosci.has(id)) return blad(odp, 'E_NOT_FOUND', 404, 'Nie znaleziono żądanego zasobu.');
@@ -251,19 +251,19 @@ async function obsluzApi(zad, odp) {
     }
     return wyslijJson(odp, 202, { conversationId: id, messageId: 'm', duplicate: duplikat });
   }
-  if (sciezka === '/api/decyzje' && zad.method === 'GET') {
-    const f = url.searchParams.get('stan');
+  if (sciezka === '/api/decisions' && zad.method === 'GET') {
+    const f = url.searchParams.get('status');
     return wyslijJson(odp, 200, { items: stan.decyzje.filter((d) => !f || d.state === f) });
   }
-  if (sciezka === '/api/decyzje/odswiez') return wyslijJson(odp, 200, { items: stan.decyzje });
-  const p = /^\/api\/decyzje\/([^/]+)\/pokaz-w-sesji$/.exec(sciezka);
+  if (sciezka === '/api/decisions/refresh') return wyslijJson(odp, 200, { items: stan.decyzje });
+  const p = /^\/api\/decisions\/([^/]+)\/show-in-session$/.exec(sciezka);
   if (p) return wyslijJson(odp, 200, { id: decodeURIComponent(p[1]), account: 'admin', sessionId: '09ee9d16', place: 'danaco-too', pointNr: 4, instruction: 'nadzor-akceptuj 4' });
-  if (sciezka === '/api/zlecenia') return wyslijJson(odp, 200, { items: stan.zlecenia });
-  if (sciezka === '/api/autonomia' && zad.method === 'GET') {
+  if (sciezka === '/api/work-orders') return wyslijJson(odp, 200, { items: stan.zlecenia });
+  if (sciezka === '/api/autonomy' && zad.method === 'GET') {
     const d = stan.autonomia.find((a) => a.category === '*');
     return wyslijJson(odp, 200, { defaultLevel: d.level, items: stan.autonomia.filter((a) => a.category !== '*') });
   }
-  const a = /^\/api\/autonomia\/([^/]+)$/.exec(sciezka);
+  const a = /^\/api\/autonomy\/([^/]+)$/.exec(sciezka);
   if (a && zad.method === 'PUT') {
     if (stan.poziomy.get(w.deviceId) !== 'full') return blad(odp, 'E_FORBIDDEN', 403, 'To działanie wymaga urządzenia z pełnym dostępem: telefonu lub komputera.');
     const u = stan.autonomia.find((x) => x.category === decodeURIComponent(a[1]));
@@ -273,7 +273,7 @@ async function obsluzApi(zad, odp) {
     u.level = dane.level;
     return wyslijJson(odp, 200, u);
   }
-  if (sciezka === '/api/audyt') return wyslijJson(odp, 200, { items: [...stan.wpisyAudytu, { id: 2, ts: new Date().toISOString(), actor: `device:${w.deviceId}`, plane: 'command', action: 'chat.message', level: 'change', result: 'ok', undoable: false }, { id: 1, ts: new Date(Date.now() - 60000).toISOString(), actor: `device:${w.deviceId}`, plane: 'system', action: 'device.register', level: 'change', result: 'ok', undoable: false }] });
+  if (sciezka === '/api/audit') return wyslijJson(odp, 200, { items: [...stan.wpisyAudytu, { id: 2, ts: new Date().toISOString(), actor: `device:${w.deviceId}`, plane: 'command', action: 'chat.message', level: 'change', result: 'ok', undoable: false }, { id: 1, ts: new Date(Date.now() - 60000).toISOString(), actor: `device:${w.deviceId}`, plane: 'system', action: 'device.register', level: 'change', result: 'ok', undoable: false }] });
   return obsluzModuly(zad, odp, url, dane, w);
 }
 
@@ -305,19 +305,19 @@ function obsluzModuly(zad, odp, url, dane, w) {
   const s = url.pathname;
   const m = zad.method;
   // pamięć
-  if (s === '/api/pamiec/szukaj') {
+  if (s === '/api/memory/search') {
     const q = (url.searchParams.get('q') ?? '').trim();
     if (!q) return blad(odp, 'E_BAD_REQUEST', 400, 'Zapytanie nie może być puste.');
     return wyslijJson(odp, 200, { items: stan.pamiec.filter((x) => !x.usuniety && pasujeWpis(x, q)), mode: 'text' });
   }
-  if (s === '/api/pamiec/przeglad') return wyslijJson(odp, 200, { items: stan.pamiec.filter((x) => !x.usuniety && x.kind === 'long_term'), mode: 'review' });
-  if (s === '/api/pamiec' && m === 'POST') {
+  if (s === '/api/memory/review') return wyslijJson(odp, 200, { items: stan.pamiec.filter((x) => !x.usuniety && x.kind === 'long_term'), mode: 'review' });
+  if (s === '/api/memory' && m === 'POST') {
     const wpis = { id: crypto.randomUUID(), kind: dane.kind, text: dane.text, source: dane.source ?? 'user', confidence: dane.confidence ?? 1, createdAt: new Date().toISOString() };
     stan.pamiec.unshift(wpis);
     audyt(w.deviceId, 'memory.write');
     return wyslijJson(odp, 201, wpis);
   }
-  const pm = /^\/api\/pamiec\/([^/]+)$/.exec(s);
+  const pm = /^\/api\/memory\/([^/]+)$/.exec(s);
   if (pm && (m === 'PUT' || m === 'DELETE')) {
     const wpis = stan.pamiec.find((x) => x.id === pm[1]);
     if (!wpis) return blad(odp, 'E_NOT_FOUND', 404, 'Nie znaleziono żądanego zasobu.');
@@ -327,7 +327,7 @@ function obsluzModuly(zad, odp, url, dane, w) {
     stan.cofniecia = { ...(stan.cofniecia ?? {}), [id]: wpis.id };
     return wyslijJson(odp, 200, { id: wpis.id, hard: false, undoAuditId: id });
   }
-  const cof = /^\/api\/audyt\/(\d+)\/cofnij$/.exec(s);
+  const cof = /^\/api\/audit\/(\d+)\/undo$/.exec(s);
   if (cof) {
     const wpisId = stan.cofniecia?.[Number(cof[1])];
     const wpis = stan.pamiec.find((x) => x.id === wpisId);
@@ -337,7 +337,7 @@ function obsluzModuly(zad, odp, url, dane, w) {
     return wyslijJson(odp, 200, { undone: true });
   }
   // kontekst, kalendarz, koszt
-  if (s === '/api/kontekst') {
+  if (s === '/api/context') {
     const teraz = Date.now();
     return wyslijJson(odp, 200, {
       generatedAt: new Date().toISOString(),
@@ -347,17 +347,17 @@ function obsluzModuly(zad, odp, url, dane, w) {
       pendingApprovals: stan.zadaniaKolejki.size,
     });
   }
-  if (s === '/api/koszt') return wyslijJson(odp, 200, { days: 1, calls: 4, inputTokens: 1200, outputTokens: 800, cacheReadTokens: 0, cacheWriteTokens: 0, costUsd: 1.24 });
-  if (s === '/api/kalendarz') return wyslijJson(odp, 200, { items: [] });
+  if (s === '/api/cost') return wyslijJson(odp, 200, { days: 1, calls: 4, inputTokens: 1200, outputTokens: 800, cacheReadTokens: 0, cacheWriteTokens: 0, costUsd: 1.24 });
+  if (s === '/api/calendar') return wyslijJson(odp, 200, { items: [] });
   // poczta
-  if (s === '/api/poczta' && m === 'GET') {
-    const et = url.searchParams.get('etykieta');
-    const nowe = url.searchParams.get('nieprzeczytane') === '1';
+  if (s === '/api/mail' && m === 'GET') {
+    const et = url.searchParams.get('label');
+    const nowe = url.searchParams.get('unread') === '1';
     return wyslijJson(odp, 200, { items: stan.poczta.filter((x) => (!et || x.label === et) && (!nowe || x.unread)) });
   }
-  if (s === '/api/poczta/odswiez') return wyslijJson(odp, 202, { id: 900, kind: 'mail.sync', state: 'queued', runAt: new Date().toISOString(), attempts: 0, maxAttempts: 5, createdAt: new Date().toISOString() });
-  if (s === '/api/poczta/szkice') return wyslijJson(odp, 200, { items: stan.szkice });
-  const sz = /^\/api\/poczta\/(\d+)\/szkic$/.exec(s);
+  if (s === '/api/mail/refresh') return wyslijJson(odp, 202, { id: 900, kind: 'mail.sync', state: 'queued', runAt: new Date().toISOString(), attempts: 0, maxAttempts: 5, createdAt: new Date().toISOString() });
+  if (s === '/api/mail/drafts') return wyslijJson(odp, 200, { items: stan.szkice });
+  const sz = /^\/api\/mail\/(\d+)\/draft$/.exec(s);
   if (sz) {
     const id = Number(sz[1]);
     const wiad = stan.poczta.find((x) => x.id === id);
@@ -367,7 +367,7 @@ function obsluzModuly(zad, odp, url, dane, w) {
     stan.zadaniaKolejki.set(szkic.jobId, szkic);
     return wyslijJson(odp, 201, szkic);
   }
-  const kol = /^\/api\/kolejka\/(\d+)\/(zatwierdz|odrzuc)$/.exec(s);
+  const kol = /^\/api\/queue\/(\d+)\/(approve|reject)$/.exec(s);
   if (kol) {
     const id = Number(kol[1]);
     const szkic = stan.zadaniaKolejki.get(id);
@@ -377,14 +377,14 @@ function obsluzModuly(zad, odp, url, dane, w) {
     rozglos(koperta('queue.changed', { jobId: id, state: szkic.state === 'scheduled' ? 'queued' : 'rejected' }));
     return wyslijJson(odp, 200, { id, kind: 'mail.send', state: szkic.state === 'scheduled' ? 'queued' : 'rejected', runAt: new Date().toISOString(), attempts: 0, maxAttempts: 5, createdAt: new Date().toISOString() });
   }
-  if (s === '/api/urzadzenia') {
+  if (s === '/api/devices') {
     return wyslijJson(odp, 200, { items: [...stan.urzadzenia.keys()].map((id) => ({ deviceId: id, name: stan.poziomy.get(id) === 'full' ? 'Atrapa telefonu' : 'Chrome · Linux', deviceType: stan.poziomy.get(id) === 'full' ? 'android' : 'browser', level: stan.poziomy.get(id), createdAt: new Date().toISOString(), lastSeen: new Date().toISOString() })) });
   }
   // dostępy (sejf): tylko urządzenia full; dodanie wymaga potwierdzenia podpisanego kluczem urządzenia
-  if (s.startsWith('/api/dostepy')) {
+  if (s.startsWith('/api/credentials')) {
     if (!pelne(w)) return blad(odp, 'E_FORBIDDEN', 403, 'To działanie wymaga urządzenia z pełnym dostępem: telefonu lub komputera.');
-    if (s === '/api/dostepy' && m === 'GET') return wyslijJson(odp, 200, { items: stan.dostepy.map(opisDostepu) });
-    if (s === '/api/dostepy' && m === 'POST') {
+    if (s === '/api/credentials' && m === 'GET') return wyslijJson(odp, 200, { items: stan.dostepy.map(opisDostepu) });
+    if (s === '/api/credentials' && m === 'POST') {
       if (!sprawdzPotwierdzenie(w.deviceId, 'access.add', dane)) return blad(odp, 'E_CONFIRMATION_REQUIRED', 403, 'Potwierdź biometrią lub hasłem urządzenia, aby zapisać dostęp.');
       const kindy = ['mail_app_password', 'computer_tunnel', 'server_sudo', 'session_password'];
       if (!kindy.includes(dane.kind) || !dane.name || typeof dane.secret !== 'object') return blad(odp, 'E_BAD_REQUEST', 400, 'Nieprawidłowe pola: kind, name, secret.');
@@ -399,7 +399,7 @@ function obsluzModuly(zad, odp, url, dane, w) {
       rozglos(koperta('access.changed', opisDostepu(wpis)));
       return wyslijJson(odp, 201, opisDostepu(wpis));
     }
-    const dm = /^\/api\/dostepy\/([^/]+)(\/sprawdz)?$/.exec(s);
+    const dm = /^\/api\/credentials\/([^/]+)(\/verify)?$/.exec(s);
     const wpis = dm ? stan.dostepy.find((d) => d.id === decodeURIComponent(dm[1])) : null;
     if (!wpis) return blad(odp, 'E_NOT_FOUND', 404, 'Nie znaleziono żądanego zasobu.');
     if (dm[2] && m === 'POST') {
@@ -420,7 +420,7 @@ function obsluzModuly(zad, odp, url, dane, w) {
 }
 
 function przekaz(zad, odp) {
-  const p = http.request({ host: '127.0.0.1', port: PORT_MOCK, path: '/api/zdrowie', method: 'GET' }, (r) => {
+  const p = http.request({ host: '127.0.0.1', port: PORT_MOCK, path: '/api/health', method: 'GET' }, (r) => {
     odp.writeHead(r.statusCode ?? 502, r.headers);
     r.pipe(odp);
   });

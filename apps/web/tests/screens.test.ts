@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { AuditEntry, AutonomyList, ContextSnapshot, MailMessageInfo, MemoryItem } from '@danaco-too/contract';
-import { komunikatSprawdzenia, opisZakresu, zbudujCialo } from '../src/ui/screen-credentials.ts';
+import { komunikatSprawdzenia, opisZakresu, zbudujCialo } from '../src/ui/screen-access-vault.ts';
 import { csvDziennika, czyBlad, filtruj, opisCzynnosci } from '../src/ui/screen-logs.ts';
 import { filtrujWpisy, nazwaRodzaju, tytulWpisu } from '../src/ui/screen-memory.ts';
 import { nieprzeczytane, terminy, zdanieKontekstu } from '../src/ui/screen-context.ts';
@@ -37,7 +37,7 @@ test('formularz dostępu: serwer sudo ma server = nazwa i opcjonalny alias SSH; 
   assert.deepEqual(zbudujCialo('session_password', { nazwa: 'sesja-1', haslo: 'p' }).cialo, { kind: 'session_password', name: 'sesja-1', secret: { password: 'p' } });
 });
 
-test('komunikaty sprawdzenia dostępu zgodne z tabelą docs/architecture/credential-vault.md', () => {
+test('komunikaty sprawdzenia dostępu zgodne z tabelą docs/architecture/access-vault.md', () => {
   const k = (mode: string, ok = true, reason?: string) => komunikatSprawdzenia({ id: 'i', ok, mode, reason, checkedAt: 't' });
   assert.equal(k('jmap').tekst, 'Działa: logowanie do poczty.');
   assert.equal(k('ssh').tekst, 'Działa: połączenie SSH.');

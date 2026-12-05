@@ -4,7 +4,7 @@
 // Rozmowa głosowa w pomocniku (skrót Ctrl+Alt+M, przycisk „Mów” pomocnika i przybornika): nagranie w WebView2
 // (Nagrywarka wspólna z rozszerzeniem — getUserMedia, MediaRecorder Opus, VAD), rozpoznanie i synteza przez rdzeń tym samym
 // kanałem co Android i rozszerzenie: voice.stt (polecenie Rust `rdzen_glos_rozpoznaj` — podpis nad bajtami nagrania)
-// i voice.tts (`POST /api/glos/mow` przez `rdzen_zadanie`). Rozpoznany tekst idzie zwykłą wiadomością rozmowy.
+// i voice.tts (`POST /api/voice/synthesize` przez `rdzen_zadanie`). Rozpoznany tekst idzie zwykłą wiadomością rozmowy.
 import { bladMikrofonu, bladSerwera, tekstDoOdczytu, type Komunikat, type StanGlosu } from '../../../extension/src/lib/voice-logic.ts';
 import { blokZaznaczenia, oczyscTekst, zlozWiadomosc } from '../../../extension/src/lib/context.ts';
 import { Nagrywarka } from '../../../extension/src/lib/recorder.ts';
@@ -159,7 +159,7 @@ export class GlosPomocnika {
     if (!zakonczona || !doOdczytu) { this.ustaw('bezczynny'); return; }
     this.ustaw('odczyt');
     try {
-      const w = await wywolaj<WynikHttp>('rdzen_zadanie', { metoda: 'POST', cel: '/api/glos/mow', cialo: JSON.stringify({ text: doOdczytu }) });
+      const w = await wywolaj<WynikHttp>('rdzen_zadanie', { metoda: 'POST', cel: '/api/voice/synthesize', cialo: JSON.stringify({ text: doOdczytu }) });
       const d = rozpakuj<{ audio: string; mimeType: string }>(w);
       if (this.obecny() !== 'odczyt') return;
       this.adres = URL.createObjectURL(new Blob([zBase64(d.audio) as BlobPart], { type: d.mimeType || 'audio/ogg' }));

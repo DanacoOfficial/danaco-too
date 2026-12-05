@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
-"""Błędy API zgodne z kodami z contracts/contract.json (typ pakietu danaco_too_contract.ERRORS)."""
+"""Błędy API zgodne z kodami z contracts/schemas/contract.json (typ pakietu danaco_too_contract.ERRORS)."""
 
 from __future__ import annotations
 

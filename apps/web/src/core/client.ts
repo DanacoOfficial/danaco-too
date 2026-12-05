@@ -166,14 +166,14 @@ export class KlientRdzenia {
   }
 
   async zdrowie(): Promise<HealthStatus> {
-    const odp = await this.wykonaj('GET', '/api/zdrowie', undefined, {});
+    const odp = await this.wykonaj('GET', '/api/health', undefined, {});
     if (!odp.ok) throw await this.zbudujBlad(odp);
     return (await odp.json()) as HealthStatus;
   }
 
   /** Rejestracja kodem jednorazowym; żądanie podpisane rejestrowanym kluczem (dowód posiadania). */
   async zarejestruj(kod: string, nazwa: string, kluczPubliczny: string, prywatny: CryptoKey): Promise<DeviceRegistered> {
-    const sciezka = '/api/urzadzenia/rejestracja';
+    const sciezka = '/api/devices/registration';
     const cialo = JSON.stringify({ pairingCode: kod, deviceName: nazwa, deviceType: 'browser', publicKey: kluczPubliczny });
     const odp = await this.wykonajPodpisane('POST', sciezka, cialo, async () =>
       ({ 'Content-Type': 'application/json', ...(await naglowkiPodpisu(prywatny, 'POST', sciezka, cialo, IDENTYFIKATOR_REJESTRACJI)) }));
@@ -197,58 +197,58 @@ export class KlientRdzenia {
   }
 
   // --- trasy ---
-  stan = () => this.zadanie<SystemSnapshot>('GET', '/api/stan');
-  rozmowy = (limit = 50) => this.zadanie<ConversationList>('GET', `/api/rozmowy?limit=${limit}`);
-  zalozRozmowe = (tytul?: string) => this.zadanie<ConversationInfo>('POST', '/api/rozmowy', tytul ? { title: tytul } : {});
+  stan = () => this.zadanie<SystemSnapshot>('GET', '/api/status');
+  rozmowy = (limit = 50) => this.zadanie<ConversationList>('GET', `/api/conversations?limit=${limit}`);
+  zalozRozmowe = (tytul?: string) => this.zadanie<ConversationInfo>('POST', '/api/conversations', tytul ? { title: tytul } : {});
   historia = (id: string, po = 0, limit = 200) =>
-    this.zadanie<MessageList>('GET', `/api/rozmowy/${encodeURIComponent(id)}/wiadomosci?po=${po}&limit=${limit}`);
+    this.zadanie<MessageList>('GET', `/api/conversations/${encodeURIComponent(id)}/messages?after=${po}&limit=${limit}`);
   /** Cała rozmowa: kolejne strony (po = seq ostatniej wiadomości), dopóki hasMore; w wyniku koniec rozmowy (do 2000 wiadomości). */
   historiaPelna = (id: string, maks?: number): Promise<StronaHistorii<MessageInfo>> =>
     zbierzHistorie<MessageInfo>((po) => this.historia(id, po), maks);
   wyslij = (id: string, tekst: string, clientId: string) =>
-    this.zadanie<MessageAccepted>('POST', `/api/rozmowy/${encodeURIComponent(id)}/wiadomosci`, { text: tekst, clientId });
-  decyzje = (stan?: string) => this.zadanie<DecisionList>('GET', `/api/decyzje${stan ? `?stan=${stan}` : ''}`);
-  odswiezDecyzje = () => this.zadanie<DecisionList>('POST', '/api/decyzje/odswiez', {});
-  pokazWSesji = (id: string) => this.zadanie<DecisionShown>('POST', `/api/decyzje/${encodeURIComponent(id)}/pokaz-w-sesji`, {});
-  zlecenia = () => this.zadanie<OrderList>('GET', '/api/zlecenia');
-  autonomia = () => this.zadanie<AutonomyList>('GET', '/api/autonomia');
+    this.zadanie<MessageAccepted>('POST', `/api/conversations/${encodeURIComponent(id)}/messages`, { text: tekst, clientId });
+  decyzje = (stan?: string) => this.zadanie<DecisionList>('GET', `/api/decisions${stan ? `?status=${stan}` : ''}`);
+  odswiezDecyzje = () => this.zadanie<DecisionList>('POST', '/api/decisions/refresh', {});
+  pokazWSesji = (id: string) => this.zadanie<DecisionShown>('POST', `/api/decisions/${encodeURIComponent(id)}/show-in-session`, {});
+  zlecenia = () => this.zadanie<OrderList>('GET', '/api/work-orders');
+  autonomia = () => this.zadanie<AutonomyList>('GET', '/api/autonomy');
   ustawAutonomie = (kategoria: string, poziom: number) =>
-    this.zadanie<AutonomySetting>('PUT', `/api/autonomia/${encodeURIComponent(kategoria)}`, { level: poziom });
-  audyt = (limit = 50) => this.zadanie<AuditList>('GET', `/api/audyt?limit=${limit}`);
-  cofnij = (idAudytu: number) => this.zadanie<Record<string, unknown>>('POST', `/api/audyt/${idAudytu}/cofnij`, {});
-  urzadzenia = () => this.zadanie<DeviceList>('GET', '/api/urzadzenia');
+    this.zadanie<AutonomySetting>('PUT', `/api/autonomy/${encodeURIComponent(kategoria)}`, { level: poziom });
+  audyt = (limit = 50) => this.zadanie<AuditList>('GET', `/api/audit?limit=${limit}`);
+  cofnij = (idAudytu: number) => this.zadanie<Record<string, unknown>>('POST', `/api/audit/${idAudytu}/undo`, {});
+  urzadzenia = () => this.zadanie<DeviceList>('GET', '/api/devices');
   /** Odesłanie wyniku narzędzia urządzenia (decyzja „Model wykonuje działania (pełna autonomia na polecenie właściciela)”) trasą HTTP — dla klientów na kanale SSE (rozszerzenie). Podpisane jak każde żądanie. */
   wyslijWynikDzialania = (wynik: DeviceActionResult) =>
-    this.zadanie<Record<string, never>>('POST', '/api/urzadzenia/wynik-dzialania', wynik);
+    this.zadanie<Record<string, never>>('POST', '/api/devices/action-result', wynik);
 
   // pamięć
-  pamiecSzukaj = (q: string, limit = 30) => this.zadanie<MemoryList>('GET', `/api/pamiec/szukaj?q=${encodeURIComponent(q)}&limit=${limit}`);
-  pamiecPrzeglad = (limit = 50) => this.zadanie<MemoryList>('GET', `/api/pamiec/przeglad?limit=${limit}`);
-  pamiecZapisz = (wpis: MemoryWrite) => this.zadanie<MemoryItem>('POST', '/api/pamiec', wpis);
-  pamiecZmien = (id: string, zmiana: MemoryUpdate) => this.zadanie<MemoryItem>('PUT', `/api/pamiec/${encodeURIComponent(id)}`, zmiana);
-  pamiecUsun = (id: string) => this.zadanie<MemoryDeleted>('DELETE', `/api/pamiec/${encodeURIComponent(id)}`);
-  pamiecPotwierdz = (id: string) => this.zadanie<MemoryItem>('POST', `/api/pamiec/${encodeURIComponent(id)}/potwierdz`, {});
+  pamiecSzukaj = (q: string, limit = 30) => this.zadanie<MemoryList>('GET', `/api/memory/search?q=${encodeURIComponent(q)}&limit=${limit}`);
+  pamiecPrzeglad = (limit = 50) => this.zadanie<MemoryList>('GET', `/api/memory/review?limit=${limit}`);
+  pamiecZapisz = (wpis: MemoryWrite) => this.zadanie<MemoryItem>('POST', '/api/memory', wpis);
+  pamiecZmien = (id: string, zmiana: MemoryUpdate) => this.zadanie<MemoryItem>('PUT', `/api/memory/${encodeURIComponent(id)}`, zmiana);
+  pamiecUsun = (id: string) => this.zadanie<MemoryDeleted>('DELETE', `/api/memory/${encodeURIComponent(id)}`);
+  pamiecPotwierdz = (id: string) => this.zadanie<MemoryItem>('POST', `/api/memory/${encodeURIComponent(id)}/confirm`, {});
 
   // kontekst, kalendarz, koszt
-  kontekst = () => this.zadanie<ContextSnapshot>('GET', '/api/kontekst');
-  kalendarz = (limit = 20) => this.zadanie<CalendarEventList>('GET', `/api/kalendarz?limit=${limit}`);
-  koszt = (dni = 1) => this.zadanie<UsageSummary>('GET', `/api/koszt?dni=${dni}`);
+  kontekst = () => this.zadanie<ContextSnapshot>('GET', '/api/context');
+  kalendarz = (limit = 20) => this.zadanie<CalendarEventList>('GET', `/api/calendar?limit=${limit}`);
+  koszt = (dni = 1) => this.zadanie<UsageSummary>('GET', `/api/cost?days=${dni}`);
 
   // wiadomości (poczta)
   poczta = (etykieta?: string, nieprzeczytane = false, limit = 50) =>
-    this.zadanie<MailList>('GET', `/api/poczta?limit=${limit}${etykieta ? `&etykieta=${encodeURIComponent(etykieta)}` : ''}${nieprzeczytane ? '&nieprzeczytane=1' : ''}`);
-  odswiezPoczte = () => this.zadanie<JobInfo>('POST', '/api/poczta/odswiez', {});
-  szkicePoczty = (limit = 50) => this.zadanie<MailDraftList>('GET', `/api/poczta/szkice?limit=${limit}`);
+    this.zadanie<MailList>('GET', `/api/mail?limit=${limit}${etykieta ? `&label=${encodeURIComponent(etykieta)}` : ''}${nieprzeczytane ? '&unread=1' : ''}`);
+  odswiezPoczte = () => this.zadanie<JobInfo>('POST', '/api/mail/refresh', {});
+  szkicePoczty = (limit = 50) => this.zadanie<MailDraftList>('GET', `/api/mail/drafts?limit=${limit}`);
   szkicOdpowiedzi = (id: number, instrukcja?: string) =>
-    this.zadanie<MailDraftInfo>('POST', `/api/poczta/${id}/szkic`, instrukcja ? { instruction: instrukcja } : {});
-  zatwierdzZadanie = (id: number) => this.zadanie<JobInfo>('POST', `/api/kolejka/${id}/zatwierdz`, {});
-  odrzucZadanie = (id: number) => this.zadanie<JobInfo>('POST', `/api/kolejka/${id}/odrzuc`, {});
+    this.zadanie<MailDraftInfo>('POST', `/api/mail/${id}/draft`, instrukcja ? { instruction: instrukcja } : {});
+  zatwierdzZadanie = (id: number) => this.zadanie<JobInfo>('POST', `/api/queue/${id}/approve`, {});
+  odrzucZadanie = (id: number) => this.zadanie<JobInfo>('POST', `/api/queue/${id}/reject`, {});
 
   // dostępy (sejf poświadczeń)
-  dostepy = () => this.zadanie<CredentialList>('GET', '/api/dostepy');
-  dodajDostep = (zadanie: CredentialCreate) => this.zadanie<CredentialInfo>('POST', '/api/dostepy', zadanie);
-  odwolajDostep = (id: string) => this.zadanie<CredentialInfo>('DELETE', `/api/dostepy/${encodeURIComponent(id)}`);
-  sprawdzDostep = (id: string) => this.zadanie<CredentialCheckResult>('POST', `/api/dostepy/${encodeURIComponent(id)}/sprawdz`, {});
+  dostepy = () => this.zadanie<CredentialList>('GET', '/api/credentials');
+  dodajDostep = (zadanie: CredentialCreate) => this.zadanie<CredentialInfo>('POST', '/api/credentials', zadanie);
+  odwolajDostep = (id: string) => this.zadanie<CredentialInfo>('DELETE', `/api/credentials/${encodeURIComponent(id)}`);
+  sprawdzDostep = (id: string) => this.zadanie<CredentialCheckResult>('POST', `/api/credentials/${encodeURIComponent(id)}/verify`, {});
 
   /** Tożsamość do składania potwierdzeń działań krytycznych (null przed zalogowaniem). */
   tozsamoscDoPotwierdzen(): Tozsamosc2 | null {
@@ -256,14 +256,14 @@ export class KlientRdzenia {
   }
 
   /**
-   * Otwiera strumień zdarzeń SSE (GET /api/zdarzenia, podpisane nagłówki) i wywołuje `naZdarzenie` dla każdej koperty.
+   * Otwiera strumień zdarzeń SSE (GET /api/events, podpisane nagłówki) i wywołuje `naZdarzenie` dla każdej koperty.
    * Zwraca, gdy strumień się zakończy; błędy HTTP i sieci jako BladRdzenia. Nagłówki muszą dojść w ciągu 15 s, a w otwartym
    * strumieniu każda cisza dłuższa niż 35 s (rdzeń wysyła heartbeat) kończy się E_OFFLINE — wywołujący łączy się ponownie.
    */
   async strumien(ostatnieId: number | null, naZdarzenie: (koperta: Envelope) => void, sygnal: AbortSignal,
     naOtwarcie?: () => void, naBajty?: () => void): Promise<void> {
     if (sygnal.aborted) return;
-    const sciezka = '/api/zdarzenia';
+    const sciezka = '/api/events';
     const przed = przesuniecieZegara();
     let naglowki = await this.podpisane('GET', sciezka, undefined);
     naglowki['Accept'] = 'text/event-stream';

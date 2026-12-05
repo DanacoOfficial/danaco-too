@@ -2,14 +2,14 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
-# Wersja wydań Danaco Too — jedno źródło: contracts/version.json ("wersja", "kodWersji").
+# Wersja wydań Danaco Too — jedno źródło: contracts/schemas/version.json ("wersja", "kodWersji").
 #   tools/release/version.sh                 wypisuje wersję
 #   tools/release/version.sh sprawdz         sprawdza zgodność z plikami składników (Tauri, Cargo, package.json); kod ≠ 0 przy rozbieżności
 #   tools/release/version.sh ustaw X.Y.Z [kodWersji]   zapisuje wersję w version.json i we wszystkich składnikach
-# Android czyta contracts/version.json bezpośrednio (apps/android/app/build.gradle.kts), więc nie wymaga zmian pliku.
+# Android czyta contracts/schemas/version.json bezpośrednio (apps/android/app/build.gradle.kts), więc nie wymaga zmian pliku.
 set -euo pipefail
 KORZEN="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-V="$KORZEN/contracts/version.json"
+V="$KORZEN/contracts/schemas/version.json"
 PLIKI_JSON=(apps/windows/package.json apps/extension/package.json apps/windows/src-tauri/tauri.conf.json)
 CARGO="$KORZEN/Cargo.toml"
 

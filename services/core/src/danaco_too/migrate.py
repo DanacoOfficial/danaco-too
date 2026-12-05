@@ -3,7 +3,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 """Migracje SQL: python -m danaco_too.migrate up|status|down.
 
-Pliki databases/too/migrations/NNNN-opis.sql są idempotentne; ewidencja w schema_migrations (wersja + suma
+Pliki databases/migrations/NNN_opis.sql są idempotentne; ewidencja w schema_migrations (wersja + suma
 kontrolna). Znaczniki {{VECTOR_DIM}} i {{DEFAULT_AUTONOMY}} podstawiane są z konfiguracji.
 """
 
@@ -21,7 +21,7 @@ from .config import Config, wczytaj_konfiguracje
 from .errors import ApiError
 
 BLOKADA_MIGRACJI = 7_300_001
-WZORZEC_PLIKU = re.compile(r"^(\d{4})-[a-z0-9\-]+\.sql$")
+WZORZEC_PLIKU = re.compile(r"^(\d{3})_[a-z0-9_]+\.sql$")
 
 
 class BladMigracji(RuntimeError):
@@ -33,7 +33,7 @@ def lista_migracji(katalog: str | Path) -> list[Path]:
     if not sciezka.is_dir():
         raise BladMigracji(f"Brak katalogu migracji: {katalog}")
     pliki = sorted(p for p in sciezka.iterdir() if WZORZEC_PLIKU.match(p.name))
-    numery = [p.name[:4] for p in pliki]
+    numery = [p.name[:3] for p in pliki]
     if len(numery) != len(set(numery)):
         raise BladMigracji("Powtórzony numer migracji")
     return pliki
@@ -67,9 +67,15 @@ async def zastosowane(polaczenie: asyncpg.Connection) -> dict[str, str | None]:
     return {w["version"]: w["checksum"] for w in wiersze}
 
 
+def version_number(version: str) -> int | None:
+    """Numer migracji z początku nazwy wersji (cyfry przed pierwszym separatorem) albo None."""
+    match = re.match(r"\d+", version)
+    return int(match.group()) if match else None
+
+
 def _legacy_versions(registry: dict[str, str | None], files: dict[str, Path], version: str) -> list[str]:
     """Wersje z ewidencji o tym samym numerze co `version`, którym nie odpowiada żaden plik migracji."""
-    return sorted(v for v in registry if v[:4] == version[:4] and v not in files)
+    return sorted(v for v in registry if version_number(v) == version_number(version) and v not in files)
 
 
 async def reconcile_versions(connection: asyncpg.Connection, config: Config) -> list[tuple[str, str]]:
@@ -88,7 +94,7 @@ async def reconcile_versions(connection: asyncpg.Connection, config: Config) -> 
         if not legacy:
             continue
         if len(legacy) > 1:
-            raise BladMigracji(f"Ewidencja zawiera kilka wersji o numerze {version[:4]}: {', '.join(legacy)}")
+            raise BladMigracji(f"Ewidencja zawiera kilka wersji o numerze {version_number(version)}: {', '.join(legacy)}")
         checksum = suma_kontrolna(path.read_text(encoding="utf-8"))
         if registry[legacy[0]] not in (None, checksum):
             raise BladMigracji(f"Migracja {legacy[0]} ma inną treść niż plik {version} (inna suma kontrolna)")

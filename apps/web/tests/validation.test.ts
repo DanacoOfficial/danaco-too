@@ -9,7 +9,7 @@ import {
   aliasSsh, czystyKodParowania, dlugosc, haslo, host, kluczPrywatny, kodParowania, liczbaZZakresu, nazwaKonta, port, sprawdz, wymagane,
 } from '../src/ui/validation.ts';
 import { CZAS, KRZYWA, pojawienie, ruchOgraniczony, sygnalBledu, wejscieEkranu } from '../src/ui/motion.ts';
-import { regulyDostepu } from '../src/ui/screen-credentials.ts';
+import { regulyDostepu } from '../src/ui/screen-access-vault.ts';
 
 const W = TEKST.walidacja;
 

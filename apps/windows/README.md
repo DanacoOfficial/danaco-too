@@ -36,7 +36,7 @@ interfejs dostaje uchwyt, a podpis wykonuje polecenie `podpisz_tekst`, które pr
 ## Kanał zdarzeń
 
 Najpierw WebSocket `wss://too.danaco-group.pl/ws` (podpisane wyzwanie), a gdy gniazdo nie dochodzi do gotowości — SSE
-`GET /api/zdarzenia` przez plugin `http` (strumień czytany fragmentami). Ta sama logika co w kliencie webowym.
+`GET /api/events` przez plugin `http` (strumień czytany fragmentami). Ta sama logika co w kliencie webowym.
 Stan 14.10.2026: Caddy produkcji nie przekazuje jeszcze `/ws` do rdzenia (odpowiada stroną SPA, kod 200), więc aplikacja
 pracuje na SSE; po dodaniu bloku `handle /ws*` (README klienta webowego) przejdzie na WebSocket bez zmian w kodzie.
 Pomocnik przy kursorze ma własny klient WS; gdy strumień nie dochodzi, odczytuje gotową odpowiedź z historii rozmowy
@@ -51,8 +51,8 @@ Pomocnik przy kursorze ma własny klient WS; gdy strumień nie dochodzi, odczytu
   **Ctrl+Alt+M** — rozmowa głosowa (pomocnik od razu słucha); **Ctrl+Alt+P** — przybornik krawędzi (włącz / wysuń / schowaj).
 - Rozmowa głosowa (`src/lib/voice.ts`, nagrywarka wspólna z rozszerzeniem): nagranie WebM/Opus w WebView2 (zgoda WebView2 na
   mikrofon udzielana w Rust wyłącznie stronom aplikacji `tauri.localhost`; ustawienia prywatności Windows obowiązują), koniec
-  wypowiedzi po ciszy, rozpoznanie `POST /api/glos/rozpoznaj` (polecenie `rdzen_glos_rozpoznaj`, podpis nad bajtami nagrania),
-  odpowiedź w pomocniku i odczyt `POST /api/glos/mow`; zaznaczony tekst trafia do polecenia jako dane.
+  wypowiedzi po ciszy, rozpoznanie `POST /api/voice/recognize` (polecenie `rdzen_glos_rozpoznaj`, podpis nad bajtami nagrania),
+  odpowiedź w pomocniku i odczyt `POST /api/voice/synthesize`; zaznaczony tekst trafia do polecenia jako dane.
 - Przybornik krawędzi (`src-tauri/src/toolbox.rs`, `src/toolbox.ts`): uchwyt 6 px przy krawędzi, wysuwany z animacją
   po najechaniu kursorem albo skrótem, chowany po odejściu kursora; ustawienia: krawędź (lewa, prawa, górna, dolna),
   monitor, „Rezerwuj miejsce przy krawędzi” — AppBar przez `SHAppBarMessage` (obszar roboczy zmniejszony, pasek zawsze
@@ -80,3 +80,20 @@ cargo tauri build --target x86_64-pc-windows-msvc   # → target\x86_64-pc-windo
 ```
 
 Instalator NSIS instaluje dla bieżącego użytkownika (bez UAC), MSI — dla komputera. Kompilacje są niepodpisane (Authenticode nie jest wykonywany).
+
+## Instalator (`src-tauri/installer`)
+
+Jeden instalator NSIS niesie aplikację (okno główne to klient webowy), pomocnika przy kursorze i przybornik krawędzi. Rozszerzenie przeglądarki instaluje się osobno z paczki na stronie pobierania.
+
+| Plik | Rola |
+|---|---|
+| `tauri.conf.json` | `bundle.resources` dołącza `installer/hooks.nsh` i `installer/native-host.json` do zasobów instalatora (`$INSTDIR\resources\installer\…`); `bundle.windows.nsis.installerHooks` wskazuje `installer/hooks.nsh` |
+| `installer/hooks.nsh` | po instalacji rejestruje natywny host wiadomości (`NativeMessagingHosts`) dla Chrome i Edge, przy deinstalacji go usuwa; w obu przypadkach kasuje wpis `ExtensionInstallForcelist` z niewypełnionym identyfikatorem rozszerzenia, który zapisywały wersje 0.1.x |
+| `installer/native-host.json` | szablon manifestu natywnego hosta (`type: stdio`) |
+
+Uzupełnienia wymagane przy budowie, poza repozytorium:
+
+1. Ustalić identyfikator rozszerzenia (stały klucz pakujący `apps/extension`) i podstawić wartości w `native-host.json` (`path` wskazuje zainstalowany `Danaco Too.exe`, `allowed_origins` ma postać `chrome-extension://<ID>/`).
+2. Natywny host: aplikacja uruchamiana z flagą rozmowy stdio ma pośredniczyć między rozszerzeniem a rdzeniem i podpisywać żądania kluczem urządzenia z Menedżera poświadczeń; obsługa trybu hosta po stronie Rust nie jest jeszcze zaimplementowana.
+
+Dystrybucja rozszerzenia poza sklepem odbywa się przez zasady przeglądarki (`ExtensionInstallForcelist`). Instalacja działa w trybie bieżącego użytkownika, więc klucze trafiają pod `HKCU\Software\Policies\…` i nie wymagają uprawnień administratora.

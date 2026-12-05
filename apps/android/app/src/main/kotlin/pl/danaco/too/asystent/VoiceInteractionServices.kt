@@ -59,7 +59,7 @@ class TooSesja(context: Context) : VoiceInteractionSession(context) {
 
 /**
  * Rozpoznawanie mowy wymagane przez definicję asystenta (`recognitionService`): ten sam serwer Too co panel
- * (`/api/glos/rozpoznaj`), jedna wypowiedź do ciszy.
+ * (`/api/voice/recognize`), jedna wypowiedź do ciszy.
  */
 class TooRozpoznawanieService : RecognitionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

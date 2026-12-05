@@ -11,12 +11,12 @@ Aplikacja łączy się z działającym rdzeniem `https://too.danaco-group.pl` ty
 
 | Obszar | Pakiet / plik | Działanie |
 |---|---|---|
-| Logowanie (parowanie) | `core/DeviceIdentity.kt`, `ui/too/PairingScreen.kt` | klucz Ed25519 (BouncyCastle; ziarno szyfrowane AES-GCM z Android Keystore), kod jednorazowy z `python -m danaco_too.admin pair`, `POST /api/urzadzenia/rejestracja` (`deviceType: android`, poziom `full`) |
+| Logowanie (parowanie) | `core/DeviceIdentity.kt`, `ui/too/PairingScreen.kt` | klucz Ed25519 (BouncyCastle; ziarno szyfrowane AES-GCM z Android Keystore), kod jednorazowy z `python -m danaco_too.admin pair`, `POST /api/devices/registration` (`deviceType: android`, poziom `full`) |
 | Podpisy | `core/Signing.kt`, `core/CoreApi.kt` | nagłówki `X-Too-*` (DANACO-TOO-V1), wyzwanie WS (DANACO-TOO-WS-V1), potwierdzenie krytyczne (DANACO-TOO-CONFIRM-V1, kanoniczny JSON jak w rdzeniu) |
-| Kanał zdarzeń | `core/EventChannel.kt` | WebSocket `/ws` (auth.challenge → auth.response, `lastEventId`), a gdy gniazdo nie dojdzie do gotowości — SSE `GET /api/zdarzenia` na 60 s; ponowienia 1–30 s, brak aktywności 35 s zrywa połączenie |
-| Rozmowa | `core/Conversation.kt`, `core/TooSession.kt`, `ui/too/ConversationScreen.kt` | `POST /api/rozmowy`, `…/wiadomosci`, strumień `chat.chunk`/`chat.end`, kolejka wysyłki i „Ponów”, historia z rdzenia, ostatnia rozmowa po restarcie |
-| Dzień | `ui/too/DayScreen.kt` | `/api/kontekst`, `/api/koszt`, `/api/zlecenia`, `/api/stan`: zdanie podsumowania, kafle, najbliższe wydarzenia, agenci, pilne wiadomości |
-| Pamięć | `ui/too/MemoryScreen.kt` | przegląd, szukanie po znaczeniu, rodzaje, dodanie, poprawka, usunięcie z „Cofnij” (30 s, `/api/audyt/{id}/cofnij`) |
+| Kanał zdarzeń | `core/EventChannel.kt` | WebSocket `/ws` (auth.challenge → auth.response, `lastEventId`), a gdy gniazdo nie dojdzie do gotowości — SSE `GET /api/events` na 60 s; ponowienia 1–30 s, brak aktywności 35 s zrywa połączenie |
+| Rozmowa | `core/Conversation.kt`, `core/TooSession.kt`, `ui/too/ConversationScreen.kt` | `POST /api/conversations`, `…/messages`, strumień `chat.chunk`/`chat.end`, kolejka wysyłki i „Ponów”, historia z rdzenia, ostatnia rozmowa po restarcie |
+| Dzień | `ui/too/DayScreen.kt` | `/api/context`, `/api/cost`, `/api/work-orders`, `/api/status`: zdanie podsumowania, kafle, najbliższe wydarzenia, agenci, pilne wiadomości |
+| Pamięć | `ui/too/MemoryScreen.kt` | przegląd, szukanie po znaczeniu, rodzaje, dodanie, poprawka, usunięcie z „Cofnij” (30 s, `/api/audit/{id}/undo`) |
 | Dostępy | `ui/too/AccessScreen.kt` | sejf: lista wg rodzaju, formularz wg rodzaju, potwierdzenie (BiometricPrompt → `biometric`; bez blokady ekranu — zgoda w oknie → `device_password`), „Sprawdź”, „Odwołaj” |
 | Powiadomienia | `notify/CoreNotifier.kt` | kanał „Odpowiedzi Too” (odpowiedź, gdy aplikacja nie jest na ekranie), „Z rdzenia” (`notify.created`) |
 | Widżet | `widget/TooWidget.kt`, `res/layout/widget_too.xml` | stan połączenia, decyzje/agenci/zadania, ostatnia odpowiedź, „Napisz do Too” |
@@ -30,14 +30,14 @@ Caddy Nexusa przekazuje `/ws*` do rdzenia (blok `handle /ws*` w `danaco-config`)
 
 | Funkcja | Pakiet / plik | Działanie |
 |---|---|---|
-| Rola asystenta | `asystent/VoiceInteractionServices.kt`, `res/xml/voice_assistant.xml` | `VoiceInteractionService` + `VoiceInteractionSessionService` + `RecognitionService` (rozpoznawanie przez `/api/glos/rozpoznaj`); rola `android.app.role.ASSISTANT`, przytrzymanie przycisku bocznego / zasilania, `KEYCODE_ASSIST`, także z ekranu blokady |
+| Rola asystenta | `asystent/VoiceInteractionServices.kt`, `res/xml/voice_assistant.xml` | `VoiceInteractionService` + `VoiceInteractionSessionService` + `RecognitionService` (rozpoznawanie przez `/api/voice/recognize`); rola `android.app.role.ASSISTANT`, przytrzymanie przycisku bocznego / zasilania, `KEYCODE_ASSIST`, także z ekranu blokady |
 | Panel asystenta | `asystent/AssistantActivity.kt` | `ACTION_ASSIST`, `VOICE_COMMAND`; `showWhenLocked`, `turnScreenOn`; mikrofon w usłudze pierwszoplanowej na czas rozmowy; otwarcie aplikacji i działania krytyczne po `requestDismissKeyguard` (`asystent/Unlock.kt`) |
-| Rozmowa głosowa | `asystent/VoiceConversation.kt`, `asystent/AndroidVoice.kt` | nasłuch (detektor ciszy) → `/api/glos/rozpoznaj` → rozmowa bieżąca → `/api/glos/mow` (Ogg/Opus); rozmowa ciągła (nasłuch po odpowiedzi, cisza kończy), przerwanie mową (tłumienie echa) |
+| Rozmowa głosowa | `asystent/VoiceConversation.kt`, `asystent/AndroidVoice.kt` | nasłuch (detektor ciszy) → `/api/voice/recognize` → rozmowa bieżąca → `/api/voice/synthesize` (Ogg/Opus); rozmowa ciągła (nasłuch po odpowiedzi, cisza kończy), przerwanie mową (tłumienie echa) |
 | Nakładka krawędzi | `asystent/EdgeOverlay.kt` | `TYPE_APPLICATION_OVERLAY`, uchwyt przy lewej/prawej krawędzi (położenie, widoczność), przeciągnięcie do środka wysuwa panel: rozmowa głosowa, ostatnie wiadomości, „Otwórz Too”; gospodarz: `CoreConnectionService` |
 | Praca w tle | `service/CoreConnectionService.kt`, `asystent/AssistantSystem.kt` | sesja startuje w usłudze (także po restarcie telefonu), ponowne połączenie po powrocie sieci, przycisk „Mów” w stałym powiadomieniu, prośba o wyłączenie optymalizacji baterii |
 | Kafelek, odpowiedź z powiadomienia | `asystent/AssistantSystem.kt`, `notify/CoreNotifier.kt` | `TileService` „Too”; `RemoteInput` „Odpowiedz” i „Mów” w powiadomieniu odpowiedzi |
 | Ustawienia i kreator | `ui/too/AssistantScreen.kt` | Więcej → Asystent telefonu; kreator raz po sparowaniu (rola, mikrofon, powiadomienia, nakładka, bateria) |
-| Teksty | `tekst/Texts.kt` | blok `teksty.android` z `contracts/text-pl.json` (źródło `apps/web/src/text/pl.ts`), kopiowany do `assets/` zadaniem `kopiujTekstyPl` |
+| Teksty | `tekst/Texts.kt` | blok `teksty.android` z `contracts/schemas/text-pl.json` (źródło `apps/web/src/text/pl.ts`), kopiowany do `assets/` zadaniem `kopiujTekstyPl` |
 
 Skrót przyciskiem głośności nie jest oferowany: Android nie przekazuje aplikacjom przycisków głośności w tle bez usługi ułatwień dostępu.
 Słowo wybudzające nie jest zaimplementowane.
@@ -72,3 +72,15 @@ gradle --no-daemon assembleDebug testDebugUnitTest
 
 `testDebugUnitTest` uruchamia też testy `packages/kotlin/client-core`. Wynik: `app/build/outputs/apk/debug/app-debug.apk`.
 Elementy ekranu rozmowy mają `testTag` (widoczne jako `resource-id`): `pole_wiadomosci`, `przycisk_wysylania`, `przycisk_mikrofonu`, `lista_wiadomosci`, `pasek_stanu_polaczenia`.
+
+## Moduły Gradle (`packages/kotlin`)
+
+Kompozyt Gradle dołączany przez `includeBuild` z `apps/android`. Wersje: AGP 9.1.0, Kotlin 2.4.0, Gradle 9.8.0.
+
+| Moduł | Zawartość | Uwagi |
+|---|---|---|
+| `contract` | `Contract.kt` (wytwór generatora, nie edytować ręcznie) | JVM |
+| `client-core` | koperta, WebSocket (OkHttp), ponowienie, wznowienie, kolejka offline | JVM, testy JUnit, bez zależności od Androida |
+| `design-tokens` | `Theme.kt` (wytwór `tools/generate-tokens.mjs`) | biblioteka Androida; skrypt budowy leży w `modules/design-tokens`, bo kompilator wziąłby `build.gradle.kts` obok `Theme.kt` za źródło |
+
+Testy modułu: `gradle --no-daemon -p packages/kotlin :client-core:test`.

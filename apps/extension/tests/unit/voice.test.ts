@@ -58,7 +58,7 @@ test('format nagrania i kodek rdzenia: WebM/Opus w Chromium, Ogg/Opus w Firefoks
   assert.equal(wybierzFormat(() => false), null);
   assert.deepEqual(kodekRdzenia('audio/webm;codecs=opus'), { kodek: 'WEBM_OPUS', czestotliwosc: 48_000 });
   assert.deepEqual(kodekRdzenia('audio/ogg;codecs=opus'), { kodek: 'OGG_OPUS', czestotliwosc: 48_000 });
-  assert.equal(sciezkaRozpoznania('audio/webm;codecs=opus'), '/api/glos/rozpoznaj?kodek=WEBM_OPUS&czestotliwosc=48000');
+  assert.equal(sciezkaRozpoznania('audio/webm;codecs=opus'), '/api/voice/recognize?codec=WEBM_OPUS&frequency=48000');
 });
 
 test('błędy mikrofonu: odmowa, brak pytania w panelu, brak urządzenia, zajęty', () => {

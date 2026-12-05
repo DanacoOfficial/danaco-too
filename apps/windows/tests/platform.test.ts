@@ -29,7 +29,7 @@ beforeEach(() => {
 
 describe('podpis przez Menedżer poświadczeń', () => {
   it('nagłówki żądania podpisuje Rust tekstem protokołu DANACO-TOO-V1', async () => {
-    const n = await naglowkiPodpisu(UCHWYT_PRYWATNY, 'post', '/api/rozmowy', '{}', 'dev-1', 1700000000, 'n'.repeat(32));
+    const n = await naglowkiPodpisu(UCHWYT_PRYWATNY, 'post', '/api/conversations', '{}', 'dev-1', 1700000000, 'n'.repeat(32));
     expect(n['X-Too-Device']).toBe('dev-1');
     expect(n['X-Too-Signature']).toBe('podpis(DANACO-TOO-V1)');
     const tekst = String(wywolania.find((w) => w.polecenie === 'podpisz_tekst')?.argumenty?.['tekst']);
@@ -40,7 +40,7 @@ describe('podpis przez Menedżer poświadczeń', () => {
   });
 
   it('rejestracja nie wysyła X-Too-Device', async () => {
-    const n = await naglowkiPodpisu(UCHWYT_PRYWATNY, 'POST', '/api/urzadzenia/rejestracja', '{}', 'register');
+    const n = await naglowkiPodpisu(UCHWYT_PRYWATNY, 'POST', '/api/devices/registration', '{}', 'register');
     expect(n['X-Too-Device']).toBeUndefined();
   });
 
@@ -122,7 +122,7 @@ describe('wspólny zegar z klientem webowym', async () => {
   });
 });
 
-describe('teksty rejestracji z contracts/text-pl.json', async () => {
+describe('teksty rejestracji z contracts/schemas/text-pl.json', async () => {
   const { KlientWindows } = await import('../src/platform/client.ts');
   const { TEKST } = await import('../../web/src/text/pl.ts');
   const { TEKST_KOMPUTERA } = await import('../src/platform/screen-pairing.ts');

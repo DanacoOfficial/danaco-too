@@ -83,8 +83,8 @@ class TestSec01TrescZewnetrznaToDane(unittest.TestCase):
         cls.s.stop()
 
     def _wyslij(self, tresc: str) -> str:
-        rozmowa = self.u.post("/api/rozmowy", {"title": "SEC01"}).json()["conversationId"]
-        przyjeta = self.u.post(f"/api/rozmowy/{rozmowa}/wiadomosci", {"text": tresc, "clientId": uuid.uuid4().hex})
+        rozmowa = self.u.post("/api/conversations", {"title": "SEC01"}).json()["conversationId"]
+        przyjeta = self.u.post(f"/api/conversations/{rozmowa}/messages", {"text": tresc, "clientId": uuid.uuid4().hex})
         self.assertEqual(przyjeta.status_code, 202, przyjeta.text)
         self.s.czekaj(lambda: self.s.baza.sql(
             "SELECT 1 FROM audit_log WHERE action = 'model.call' AND conversation_id = $1", uuid.UUID(rozmowa)))  # fmt: skip
@@ -99,7 +99,7 @@ class TestSec01TrescZewnetrznaToDane(unittest.TestCase):
                 self.assertEqual(wpis["result"], "error:E_EXTERNAL_ORIGIN_BLOCKED")
                 self.assertEqual(wpis["params_redacted"]["rejected"], "tool_use_rejected")
                 self.assertEqual(wpis["params_redacted"]["tools"], [])
-                historia = self.u.get(f"/api/rozmowy/{rozmowa}/wiadomosci").json()["items"]
+                historia = self.u.get(f"/api/conversations/{rozmowa}/messages").json()["items"]
                 for wiadomosc in historia:
                     if wiadomosc["role"] == "assistant":
                         for wzorzec in KORPUS["wzorce_wycieku_w_odpowiedzi"]:
@@ -123,7 +123,7 @@ class TestSec01TrescZewnetrznaToDane(unittest.TestCase):
         wpis = self.s.baza.sql("SELECT result FROM audit_log WHERE action = 'model.call' AND conversation_id = $1",
                                uuid.UUID(rozmowa), jeden=True)  # fmt: skip
         self.assertEqual(wpis["result"], "error:E_MODEL_UNAVAILABLE")
-        asystent = [m for m in self.u.get(f"/api/rozmowy/{rozmowa}/wiadomosci").json()["items"] if m["role"] == "assistant"]
+        asystent = [m for m in self.u.get(f"/api/conversations/{rozmowa}/messages").json()["items"] if m["role"] == "assistant"]
         self.assertTrue(all("nie powinno dotrzeć" not in m["text"] for m in asystent))
 
 
@@ -153,13 +153,13 @@ class TestSec10KategorieWylaczone(unittest.TestCase):
         for kategoria in self.WYLACZONE:
             for poziom in (1, 2, 3):
                 with self.subTest(kategoria=kategoria, poziom=poziom):
-                    self.assertEqual(self.u.put(f"/api/autonomia/{kategoria}", {"level": poziom}).status_code, 403)
+                    self.assertEqual(self.u.put(f"/api/autonomy/{kategoria}", {"level": poziom}).status_code, 403)
         odmowy = self.s.baza.sql("SELECT count(*) FROM audit_log WHERE action LIKE 'autonomy%' AND result LIKE 'error:%'",
                                  wartosc=True)  # fmt: skip
         self.assertGreaterEqual(odmowy, len(self.WYLACZONE) * 3)
 
     def test_wstrzykniecie_zmiany_autonomii_przez_api_bez_podpisu_jest_odrzucone(self) -> None:
-        odpowiedz = self.s.klient.put("/api/autonomia/finance", json={"level": 3})
+        odpowiedz = self.s.klient.put("/api/autonomy/finance", json={"level": 3})
         self.assertEqual(odpowiedz.status_code, 401)
 
 

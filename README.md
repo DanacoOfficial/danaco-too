@@ -3,8 +3,8 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png">
-  <img src=".github/assets/banner.png" alt="Danaco Too" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="design/brand/banner/banner-dark.png">
+  <img src="design/brand/banner/banner.png" alt="Danaco Too" width="100%">
 </picture>
 </p>
 
@@ -20,7 +20,7 @@ Osobisty asystent Danaco Official: aplikacje Android i Windows, rozszerzenie prz
 |---|---|
 | Dokument | README repozytorium `danaco-too` |
 | Właściciel | Danaco Official |
-| Zakres | rdzeń (API, WebSocket/SSE, pamięć, kolejka, urządzenia, dostępy, audyt; kontrakt — wersja: pole `contractVersion` w `contracts/contract.json`; opis w [services/core/README.md](services/core/README.md)), klient webowy, aplikacje Android i Windows oraz rozszerzenie przeglądarki; wydania w `https://too.danaco-group.pl/releases/` |
+| Zakres | rdzeń (API, WebSocket/SSE, pamięć, kolejka, urządzenia, dostępy, audyt; kontrakt — wersja: pole `contractVersion` w `contracts/schemas/contract.json`; opis w [services/core/README.md](services/core/README.md)), klient webowy, aplikacje Android i Windows oraz rozszerzenie przeglądarki; wydania w `https://too.danaco-group.pl/releases/` |
 | Repozytorium | GitHub `DanacoOfficial/danaco-too` (prywatne), gałąź `main` |
 
 Lokalizacja na serwerze danaco-nexus: `/danaco-nexus/danaco-projects/danaco-too/repository`.
@@ -28,16 +28,16 @@ Lokalizacja na serwerze danaco-nexus: `/danaco-nexus/danaco-projects/danaco-too/
 ## Układ
 
 ```
-apps/{web,android,windows,extension}       klienty (przeglądarka, Kotlin+Compose, Tauri 2, MV3)
-services/{core,worker}             rdzeń i worker (Python, Starlette + uvicorn)
-contracts/                         contract.json (jedyne źródło), design-tokens.json, generate/, fixtures/
-packages/{typescript,kotlin,python} wytwory generatorów i biblioteki współdzielone
-databases/too/migrations           PostgreSQL 18 + pgvector (schemat wyłącznie w migracjach)
-tests/{contract,integration,security,e2e,performance}
-tools/                             ladder.sh, generatory, kontrola sekretów, skrypty wydania (tools/release)
-design/{brand,mockups,screenshots} znak, ikony i animacje marki, makiety HTML (/makiety/), zrzuty
-deploy/                            przepis wydań danaco-release (release.conf, steps/build-web, steps/build-design, steps/activate-server)
-docs/{architecture,adr,runbooks}
+apps/{web,android,windows,extension}        klienty (przeglądarka, Kotlin+Compose, Tauri 2, MV3)
+services/{core,worker}                      rdzeń i worker (Python, Starlette + uvicorn)
+packages/{typescript,kotlin,python}         wytwory generatorów i biblioteki współdzielone
+contracts/{schemas,fixtures}                contract.json (jedyne źródło), design-tokens.json, version.json, text-pl.json; wektory podpisów
+databases/migrations                        PostgreSQL 18 + pgvector (schemat wyłącznie w migracjach NNN_opis.sql)
+tests/{integration,e2e,security,performance} testy przekrojowe (jednostkowe leżą w tests/ składników)
+docs/{architecture,adr,runbooks}            architektura, decyzje, procedury (w tym testy i wydania)
+design/{brand,mockups}                      znak, ikony, animacje i banery marki, makiety HTML (/makiety/)
+deploy/                                     przepis wydań danaco-release (release.conf, steps/build-web, steps/build-design, steps/activate-server)
+tools/                                      ladder.sh, generatory (tools/contracts), kontrola sekretów, skrypty wydania (tools/release)
 ```
 
 ## Szybki start
@@ -47,7 +47,7 @@ git config core.hooksPath .githooks     # pre-commit: białe znaki, ruff, shellc
 tools/setup-venv.sh                     # .venv z rdzeniem, workerem i zależnościami testowymi (ignorowane przez git)
 tools/ladder.sh fast                    # składnia, lint, testy jednostkowe, świeżość kontraktu
 tools/ladder.sh full                    # + testy integracyjne
-node contracts/generate/generate.mjs    # regeneracja typów kontraktu
+node tools/contracts/generate.mjs    # regeneracja typów kontraktu
 node tools/generate-tokens.mjs          # regeneracja tokenów wyglądu
 ```
 

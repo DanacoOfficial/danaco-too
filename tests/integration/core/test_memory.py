@@ -13,7 +13,7 @@ from helpers import Srodowisko, wymagaj_bazy
 
 def szukaj(u, zapytanie: str, **parametry) -> dict:
     zapytanie_http = "&".join([f"q={quote(zapytanie)}"] + [f"{k}={v}" for k, v in parametry.items()])
-    odpowiedz = u.get(f"/api/pamiec/szukaj?{zapytanie_http}")
+    odpowiedz = u.get(f"/api/memory/search?{zapytanie_http}")
     assert odpowiedz.status_code == 200, odpowiedz.text
     return odpowiedz.json()
 
@@ -31,7 +31,7 @@ class TestPamiecSemantyczna(unittest.TestCase):
             "spotkanie": "Spotkanie zespołu w środę o dziewiątej w biurze",
             "rower": "Przegląd roweru i wymiana łańcucha w serwisie",
         }.items():
-            odpowiedz = cls.u.post("/api/pamiec", {"kind": "long_term", "text": tekst, "source": "test"})
+            odpowiedz = cls.u.post("/api/memory", {"kind": "long_term", "text": tekst, "source": "test"})
             assert odpowiedz.status_code == 201, odpowiedz.text
             cls.wpisy[klucz] = odpowiedz.json()["id"]
 
@@ -67,9 +67,9 @@ class TestPamiecSemantyczna(unittest.TestCase):
                 self.assertEqual(szukaj(self.u, zapytanie)["items"][0]["id"], self.wpisy[oczekiwany])
 
     def test_zmiana_tresci_przelicza_osadzenie(self) -> None:
-        nowy = self.u.post("/api/pamiec", {"kind": "short_term", "text": "Tymczasowa notatka o kawie"}).json()["id"]
+        nowy = self.u.post("/api/memory", {"kind": "short_term", "text": "Tymczasowa notatka o kawie"}).json()["id"]
         przed = self.s.baza.sql("SELECT embedding::text AS e FROM memory_items WHERE id = $1", uuid.UUID(nowy), wartosc=True)
-        zmieniony = self.u.put(f"/api/pamiec/{nowy}", {"text": "Notatka o herbacie imbirowej", "confidence": 0.4})
+        zmieniony = self.u.put(f"/api/memory/{nowy}", {"text": "Notatka o herbacie imbirowej", "confidence": 0.4})
         self.assertEqual(zmieniony.status_code, 200, zmieniony.text)
         self.assertEqual((zmieniony.json()["text"], zmieniony.json()["confidence"]), ("Notatka o herbacie imbirowej", 0.4))
         po = self.s.baza.sql("SELECT embedding::text AS e FROM memory_items WHERE id = $1", uuid.UUID(nowy), wartosc=True)
@@ -80,11 +80,11 @@ class TestPamiecSemantyczna(unittest.TestCase):
         for dane in ({"kind": "long_term", "text": ""}, {"kind": "zly", "text": "x"}, {"kind": "long_term", "text": "x" * 8001},
                      {"kind": "long_term", "text": "x", "confidence": 2}):  # fmt: skip
             with self.subTest(pola=list(dane)):
-                self.assertEqual(self.u.post("/api/pamiec", dane).status_code, 400)
-        self.assertEqual(self.u.put(f"/api/pamiec/{uuid.uuid4()}", {"text": "x"}).status_code, 404)
-        self.assertEqual(self.u.put(f"/api/pamiec/{self.wpisy['rower']}", {"confidence": 7}).status_code, 400)
-        self.assertEqual(self.u.get("/api/pamiec/szukaj?q=").status_code, 400)
-        self.assertEqual(self.u.get("/api/pamiec/szukaj?q=x&maxDistance=abc").status_code, 400)
+                self.assertEqual(self.u.post("/api/memory", dane).status_code, 400)
+        self.assertEqual(self.u.put(f"/api/memory/{uuid.uuid4()}", {"text": "x"}).status_code, 404)
+        self.assertEqual(self.u.put(f"/api/memory/{self.wpisy['rower']}", {"confidence": 7}).status_code, 400)
+        self.assertEqual(self.u.get("/api/memory/search?q=").status_code, 400)
+        self.assertEqual(self.u.get("/api/memory/search?q=x&maxDistance=abc").status_code, 400)
 
 
 @wymagaj_bazy
@@ -99,31 +99,31 @@ class TestUsuwanieIPrzywracanie(unittest.TestCase):
         cls.s.stop()
 
     def nowy(self, tekst: str) -> str:
-        return self.u.post("/api/pamiec", {"kind": "long_term", "text": tekst}).json()["id"]
+        return self.u.post("/api/memory", {"kind": "long_term", "text": tekst}).json()["id"]
 
     def test_usuniecie_miekkie_znika_z_wyszukiwania_i_jest_cofalne_przez_audyt(self) -> None:
         wpis = self.nowy("Unikalny wpis o fiołkach alpejskich")
-        usuniete = self.u.delete(f"/api/pamiec/{wpis}")
+        usuniete = self.u.delete(f"/api/memory/{wpis}")
         self.assertEqual(usuniete.status_code, 200, usuniete.text)
         self.assertFalse(usuniete.json()["hard"])
         id_audytu = usuniete.json()["undoAuditId"]
         self.assertEqual(szukaj(self.u, "fiołkach alpejskich")["items"], [])
-        self.assertEqual(self.u.put(f"/api/pamiec/{wpis}", {"text": "x"}).status_code, 404)
-        wpisy = {w["id"]: w for w in self.u.get("/api/audyt?limit=10").json()["items"]}
+        self.assertEqual(self.u.put(f"/api/memory/{wpis}", {"text": "x"}).status_code, 404)
+        wpisy = {w["id"]: w for w in self.u.get("/api/audit?limit=10").json()["items"]}
         self.assertTrue(wpisy[id_audytu]["undoable"])
-        cofniete = self.u.post(f"/api/audyt/{id_audytu}/cofnij")
+        cofniete = self.u.post(f"/api/audit/{id_audytu}/undo")
         self.assertEqual(cofniete.status_code, 200, cofniete.text)
         self.assertEqual(cofniete.json()["id"], wpis)
         self.assertEqual(szukaj(self.u, "fiołkach alpejskich")["items"][0]["id"], wpis)
         # drugie cofnięcie tego samego działania jest odrzucone, a wpis nie jest już „cofalny”
-        self.assertEqual(self.u.post(f"/api/audyt/{id_audytu}/cofnij").status_code, 409)
-        self.assertFalse({w["id"]: w for w in self.u.get("/api/audyt?limit=10").json()["items"]}[id_audytu]["undoable"])
+        self.assertEqual(self.u.post(f"/api/audit/{id_audytu}/undo").status_code, 409)
+        self.assertFalse({w["id"]: w for w in self.u.get("/api/audit?limit=10").json()["items"]}[id_audytu]["undoable"])
 
     def test_po_7_dniach_cofniecie_jest_niemozliwe(self) -> None:
         wpis = self.nowy("Wpis do przedawnienia")
-        id_audytu = self.u.delete(f"/api/pamiec/{wpis}").json()["undoAuditId"]
+        id_audytu = self.u.delete(f"/api/memory/{wpis}").json()["undoAuditId"]
         self.s.baza.sql("UPDATE memory_items SET deleted_at = now() - interval '8 days' WHERE id = $1", uuid.UUID(wpis))
-        odpowiedz = self.u.post(f"/api/audyt/{id_audytu}/cofnij")
+        odpowiedz = self.u.post(f"/api/audit/{id_audytu}/undo")
         self.assertEqual((odpowiedz.status_code, odpowiedz.json()["code"]), (404, "E_NOT_FOUND"))
 
     def test_usuniecie_twarde_kasuje_tekst_i_wektor_bez_cofniecia(self) -> None:
@@ -142,12 +142,12 @@ class TestUsuwanieIPrzywracanie(unittest.TestCase):
             "brak potwierdzenia": self.u.usun_twardo(wpis, potwierdz=False),
             "przeterminowane": self.u.usun_twardo(wpis, czas=int(time.time()) - 3600),
             "podpis nad innym wpisem": self.u.delete(
-                f"/api/pamiec/{wpis}?twarde=1",
-                dane={"confirmation": self.u.potwierdzenie("memory.delete_hard", {"id": inny, "twarde": True})},
+                f"/api/memory/{wpis}?hard=1",
+                dane={"confirmation": self.u.potwierdzenie("memory.delete_hard", {"id": inny, "hard": True})},
             ),
             "podpis innego działania": self.u.delete(
-                f"/api/pamiec/{wpis}?twarde=1",
-                dane={"confirmation": self.u.potwierdzenie("memory.delete", {"id": wpis, "twarde": True})},
+                f"/api/memory/{wpis}?hard=1",
+                dane={"confirmation": self.u.potwierdzenie("memory.delete", {"id": wpis, "hard": True})},
             ),
         }
         for nazwa, odpowiedz in proby.items():
@@ -156,26 +156,26 @@ class TestUsuwanieIPrzywracanie(unittest.TestCase):
         self.assertEqual(self.s.baza.sql("SELECT count(*) FROM memory_items WHERE id = $1", uuid.UUID(wpis), wartosc=True), 1)
         self.assertEqual(self.u.usun_twardo(wpis).status_code, 200)
         # usunięcie miękkie nie wymaga potwierdzenia
-        self.assertEqual(self.u.delete(f"/api/pamiec/{inny}").status_code, 200)
+        self.assertEqual(self.u.delete(f"/api/memory/{inny}").status_code, 200)
 
     def test_usuniecie_twarde_jest_dzialaniem_krytycznym_tylko_dla_full(self) -> None:
         przegladarka = self.s.urzadzenie("browser")
-        wpis = przegladarka.post("/api/pamiec", {"kind": "short_term", "text": "z przeglądarki"}).json()["id"]
-        self.assertEqual(przegladarka.delete(f"/api/pamiec/{wpis}?twarde=1").status_code, 403)
-        self.assertEqual(przegladarka.delete(f"/api/pamiec/{wpis}").status_code, 200)  # miękkie wolno
+        wpis = przegladarka.post("/api/memory", {"kind": "short_term", "text": "z przeglądarki"}).json()["id"]
+        self.assertEqual(przegladarka.delete(f"/api/memory/{wpis}?hard=1").status_code, 403)
+        self.assertEqual(przegladarka.delete(f"/api/memory/{wpis}").status_code, 200)  # miękkie wolno
 
     def test_usuniecie_nieistniejacego_i_podwojne(self) -> None:
         wpis = self.nowy("raz")
-        self.assertEqual(self.u.delete(f"/api/pamiec/{wpis}").status_code, 200)
-        self.assertEqual(self.u.delete(f"/api/pamiec/{wpis}").status_code, 404)
-        self.assertEqual(self.u.delete("/api/pamiec/nie-uuid").status_code, 404)
-        self.assertEqual(self.u.post("/api/audyt/999999/cofnij").status_code, 404)
+        self.assertEqual(self.u.delete(f"/api/memory/{wpis}").status_code, 200)
+        self.assertEqual(self.u.delete(f"/api/memory/{wpis}").status_code, 404)
+        self.assertEqual(self.u.delete("/api/memory/nie-uuid").status_code, 404)
+        self.assertEqual(self.u.post("/api/audit/999999/cofnij").status_code, 404)
 
     def test_cofniecie_dziala_tylko_dla_wpisow_z_tokenem(self) -> None:
-        self.u.get("/api/rozmowy")
-        ostatni = self.u.get("/api/audyt?limit=1&akcja=conversation").json()["items"][0]
+        self.u.get("/api/conversations")
+        ostatni = self.u.get("/api/audit?limit=1&action=conversation").json()["items"][0]
         self.assertFalse(ostatni["undoable"])
-        self.assertEqual(self.u.post(f"/api/audyt/{ostatni['id']}/cofnij").status_code, 404)
+        self.assertEqual(self.u.post(f"/api/audit/{ostatni['id']}/undo").status_code, 404)
 
 
 @wymagaj_bazy
@@ -192,8 +192,8 @@ class TestPamiecBezOsadzen(unittest.TestCase):
         cls.s.stop()
 
     def test_tryb_tekstowy(self) -> None:
-        a = self.u.post("/api/pamiec", {"kind": "process", "text": "Raport tygodniowy wysyłam w poniedziałek"}).json()["id"]
-        self.u.post("/api/pamiec", {"kind": "process", "text": "Zakupy: mleko i chleb"})
+        a = self.u.post("/api/memory", {"kind": "process", "text": "Raport tygodniowy wysyłam w poniedziałek"}).json()["id"]
+        self.u.post("/api/memory", {"kind": "process", "text": "Zakupy: mleko i chleb"})
         wynik = szukaj(self.u, "raport")
         self.assertEqual((wynik["mode"], [w["id"] for w in wynik["items"]]), ("text", [a]))
         self.assertNotIn("distance", wynik["items"][0])

@@ -35,7 +35,7 @@ class TestSec08DziennikAudytowy(unittest.TestCase):
         self.s = Srodowisko().start()
         self.u = self.s.urzadzenie()
         for i in range(6):
-            self.u.post("/api/pamiec", {"kind": "short_term", "text": f"wpis {i}"})
+            self.u.post("/api/memory", {"kind": "short_term", "text": f"wpis {i}"})
         self.ids = [w["id"] for w in self.s.baza.sql("SELECT id FROM audit_log ORDER BY id")]
         self.assertIsNone(self.s.baza.sql("SELECT audit_log_verify()", wartosc=True))
 
@@ -113,12 +113,12 @@ class TestAudytBezTresci(unittest.TestCase):
         cls.s.stop()
 
     def test_wszystkie_sciezki_zapisu_nie_zostawiaja_tresci_ani_sekretow_w_audycie(self) -> None:
-        rozmowa = self.u.post("/api/rozmowy", {"title": TRESC_PRYWATNA}).json()["conversationId"]
-        self.u.post(f"/api/rozmowy/{rozmowa}/wiadomosci", {"text": TRESC_PRYWATNA + " " + SEKRETY[0], "clientId": "c1"})
-        self.u.post("/api/pamiec", {"kind": "long_term", "text": TRESC_PRYWATNA, "source": SEKRETY[1]})
-        self.u.post("/api/kolejka", {"kind": "test.zadanie", "title": TRESC_PRYWATNA, "payload": {"text": TRESC_PRYWATNA,
+        rozmowa = self.u.post("/api/conversations", {"title": TRESC_PRYWATNA}).json()["conversationId"]
+        self.u.post(f"/api/conversations/{rozmowa}/messages", {"text": TRESC_PRYWATNA + " " + SEKRETY[0], "clientId": "c1"})
+        self.u.post("/api/memory", {"kind": "long_term", "text": TRESC_PRYWATNA, "source": SEKRETY[1]})
+        self.u.post("/api/queue", {"kind": "test.zadanie", "title": TRESC_PRYWATNA, "payload": {"text": TRESC_PRYWATNA,
                     "token": SEKRETY[3], "klucz": SEKRETY[2], "nota": SEKRETY[4]}})  # fmt: skip
-        self.u.post("/api/agenci", {"agentType": "rozpoznanie", "task": TRESC_PRYWATNA + SEKRETY[0], "description": SEKRETY[3]})
+        self.u.post("/api/agents", {"agentType": "rozpoznanie", "task": TRESC_PRYWATNA + SEKRETY[0], "description": SEKRETY[3]})
         self.s.w_petli(self.s.uslugi.conversations.wait_idle)
         wpisy = self.s.baza.sql("SELECT actor, action, result, params_redacted::text AS p, params_hash FROM audit_log")
         self.assertGreater(len(wpisy), 5)
@@ -128,7 +128,7 @@ class TestAudytBezTresci(unittest.TestCase):
             self.assertNotIn(fragment, zrzut, f"fragment treści/sekretu „{fragment}” w dzienniku audytowym")
 
     def test_lista_audytu_przez_api_nie_zawiera_tresci(self) -> None:
-        odpowiedz = self.u.get("/api/audyt?limit=200").json()
+        odpowiedz = self.u.get("/api/audit?limit=200").json()
         self.assertNotIn("Kowalskim", json.dumps(odpowiedz, ensure_ascii=False))
         for element in odpowiedz["items"]:
             self.assertFalse({"params", "params_redacted", "text", "content"} & set(element), element)
@@ -137,7 +137,7 @@ class TestAudytBezTresci(unittest.TestCase):
         """Każde pole kontraktu niosące treść (text, transcript, audio, summary, task...) jest na liście redakcji."""
         from danaco_too.redact import KLUCZE_TRESCI, zredaguj
 
-        kontrakt = json.loads((KORZEN / "contracts" / "contract.json").read_text(encoding="utf-8"))
+        kontrakt = json.loads((KORZEN / "contracts" / "schemas" / "contract.json").read_text(encoding="utf-8"))
         nazwy: set[str] = set()
 
         def zbierz(wartosc: object) -> None:
@@ -198,11 +198,11 @@ class TestWyciekSekretowWLogach(unittest.TestCase):
         kod = "ZLYKOD0000"
         with SerwerProba(model_scenariusz="powitanie", poziom_logu="DEBUG") as serwer:
             klient = serwer.klient("android")
-            rozmowa = klient.post("/api/rozmowy", {"title": "x"}).json()["conversationId"]
-            klient.post(f"/api/rozmowy/{rozmowa}/wiadomosci", {"text": TRESC_PRYWATNA + " " + SEKRETY[0], "clientId": "c1"})
-            klient.post("/api/pamiec", {"kind": "long_term", "text": TRESC_PRYWATNA})
-            klient.post("/api/kolejka", {"kind": "test.zadanie", "payload": {"text": TRESC_PRYWATNA}})
-            zly = klient.http.get("/api/stan", headers={"X-Too-Device": klient.id, "X-Too-Timestamp": "1", "X-Too-Nonce": "n" * 20,
+            rozmowa = klient.post("/api/conversations", {"title": "x"}).json()["conversationId"]
+            klient.post(f"/api/conversations/{rozmowa}/messages", {"text": TRESC_PRYWATNA + " " + SEKRETY[0], "clientId": "c1"})
+            klient.post("/api/memory", {"kind": "long_term", "text": TRESC_PRYWATNA})
+            klient.post("/api/queue", {"kind": "test.zadanie", "payload": {"text": TRESC_PRYWATNA}})
+            zly = klient.http.get("/api/status", headers={"X-Too-Device": klient.id, "X-Too-Timestamp": "1", "X-Too-Nonce": "n" * 20,
                                                        "X-Too-Signature": "SEKRETNYPODPIS0123456789"})  # fmt: skip
             self.assertEqual(zly.status_code, 401)
             KlientHttp(serwer.adres, "android", "obcy").zarejestruj(kod)
@@ -252,14 +252,14 @@ class TestWyciekSekretowWLogach(unittest.TestCase):
 
         with SerwerProba(model_scenariusz=None, poziom_logu="INFO") as serwer:
             klient = serwer.klient("android")
-            self.assertEqual(klient.get("/api/pamiec/szukaj?q=PESEL123").status_code, 200)
+            self.assertEqual(klient.get("/api/memory/search?q=PESEL123").status_code, 200)
             dziennik = serwer.dziennik()
         self.assertGreater(len(dziennik), 50)
         self.assertNotIn("PESEL123", dziennik, "fraza wyszukiwania w dzienniku technicznym")
 
 
 class TestSec14DziennikDostepuUvicorn(unittest.TestCase):
-    """Ustalenie „uvicorn.access zapisuje query string”: uvicorn.access zapisywałby cel żądania z zapytaniem (GET /api/pamiec/szukaj?q=PESEL123), więc jest wyłączony."""
+    """Ustalenie „uvicorn.access zapisuje query string”: uvicorn.access zapisywałby cel żądania z zapytaniem (GET /api/memory/search?q=PESEL123), więc jest wyłączony."""
 
     def test_rdzen_startuje_uvicorn_bez_dziennika_dostepu(self) -> None:
         import uvicorn

@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
-"""Trasy HTTP integracji (poczta, kalendarz, kontekst, telefon) — ładunki wg contracts/contract.json."""
+"""Trasy HTTP integracji (poczta, kalendarz, kontekst, telefon) — ładunki wg contracts/schemas/contract.json."""
 
 from __future__ import annotations
 
@@ -90,11 +90,11 @@ def _czas(request: Request, nazwa: str) -> datetime | None:
 
 @trasa("mail.list")
 async def lista_poczty(request: Request, s: Services, device: Device) -> Wynik:
-    etykieta = request.query_params.get("etykieta")
+    etykieta = request.query_params.get("label")
     if etykieta is not None and etykieta not in ETYKIETY:
         raise ApiError("E_BAD_REQUEST", "Nieznana etykieta (urgent, important, info, noise).")
     elementy = await integracje(request).mail.list(
-        label=etykieta, unread_only=request.query_params.get("nieprzeczytane") == "1", limit=_limit(request)
+        label=etykieta, unread_only=request.query_params.get("unread") == "1", limit=_limit(request)
     )  # fmt: skip
     return Wynik({"items": [_na_kontrakt_wiadomosci(e) for e in elementy]})
 
@@ -139,7 +139,7 @@ async def lista_szkicow(request: Request, s: Services, device: Device) -> Wynik:
 
 @trasa("calendar.list")
 async def lista_kalendarza(request: Request, s: Services, device: Device) -> Wynik:
-    elementy = await integracje(request).calendar.list(_czas(request, "od"), _czas(request, "do"), _limit(request, 100))
+    elementy = await integracje(request).calendar.list(_czas(request, "from"), _czas(request, "to"), _limit(request, 100))
     return Wynik({"items": elementy})
 
 
@@ -178,13 +178,13 @@ async def zdarzenia_telefonu(request: Request, s: Services, device: Device) -> W
 
 def trasy() -> list[Route]:
     return [
-        Route("/api/poczta", lista_poczty, methods=["GET"]),
-        Route("/api/poczta/odswiez", odswiez_poczte, methods=["POST"]),
-        Route("/api/poczta/szkice", lista_szkicow, methods=["GET"]),
-        Route("/api/poczta/{id:int}/szkic", szkic_odpowiedzi, methods=["POST"]),
-        Route("/api/kalendarz", lista_kalendarza, methods=["GET"]),
-        Route("/api/kalendarz/odswiez", odswiez_kalendarz, methods=["POST"]),
-        Route("/api/kalendarz/propozycja", propozycja_terminu, methods=["POST"]),
-        Route("/api/kontekst", kontekst, methods=["GET"]),
-        Route("/api/telefon/zdarzenia", zdarzenia_telefonu, methods=["POST"]),
+        Route("/api/mail", lista_poczty, methods=["GET"]),
+        Route("/api/mail/refresh", odswiez_poczte, methods=["POST"]),
+        Route("/api/mail/drafts", lista_szkicow, methods=["GET"]),
+        Route("/api/mail/{id:int}/draft", szkic_odpowiedzi, methods=["POST"]),
+        Route("/api/calendar", lista_kalendarza, methods=["GET"]),
+        Route("/api/calendar/refresh", odswiez_kalendarz, methods=["POST"]),
+        Route("/api/calendar/proposal", propozycja_terminu, methods=["POST"]),
+        Route("/api/context", kontekst, methods=["GET"]),
+        Route("/api/phone/events", zdarzenia_telefonu, methods=["POST"]),
     ]

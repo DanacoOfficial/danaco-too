@@ -129,10 +129,10 @@ class BazaIntegracji(unittest.TestCase):
         return self.s.baza.sql("SELECT id FROM mail_messages ORDER BY id DESC LIMIT 1", wartosc=True)
 
     def szkic(self, id_wiadomosci: int, **dane):
-        return self.u.post(f"/api/poczta/{id_wiadomosci}/szkic", dane)
+        return self.u.post(f"/api/mail/{id_wiadomosci}/draft", dane)
 
     def stan_szkicow(self) -> dict[int, str]:
-        return {d["id"]: d["state"] for d in self.u.get("/api/poczta/szkice").json()["items"]}
+        return {d["id"]: d["state"] for d in self.u.get("/api/mail/drafts").json()["items"]}
 
 
 class TestSynchronizacjaIKlasyfikacja(BazaIntegracji):
@@ -183,14 +183,14 @@ class TestSynchronizacjaIKlasyfikacja(BazaIntegracji):
         self.jmap.dodaj_wiadomosc("dnaharnowicz", nadawca="ola@poczta.test", temat="Pilne", tresc="PILNE: awaria serwera")
         self.jmap.dodaj_wiadomosc("dnaharnowicz", nadawca="ola@poczta.test", temat="Zwykła", tresc="Dziękuję!")
         self.sync()
-        wszystkie = self.u.get("/api/poczta").json()["items"]
+        wszystkie = self.u.get("/api/mail").json()["items"]
         self.assertEqual(len(wszystkie), 2)
         self.assertIn("sender", wszystkie[0])
-        self.assertEqual([m["subject"] for m in self.u.get("/api/poczta?etykieta=urgent").json()["items"]], ["Pilne"])
-        self.assertEqual(self.u.get("/api/poczta?etykieta=blah").status_code, 400)
-        odswiez = self.u.post("/api/poczta/odswiez")
+        self.assertEqual([m["subject"] for m in self.u.get("/api/mail?label=urgent").json()["items"]], ["Pilne"])
+        self.assertEqual(self.u.get("/api/mail?label=blah").status_code, 400)
+        odswiez = self.u.post("/api/mail/refresh")
         self.assertEqual((odswiez.status_code, odswiez.json()["kind"]), (202, "mail.sync"))
-        self.assertEqual(self.u.post("/api/poczta/odswiez").status_code, 409)  # jedno oczekujące zadanie
+        self.assertEqual(self.u.post("/api/mail/refresh").status_code, 409)  # jedno oczekujące zadanie
 
 
 class TestAutonomiaIWysylka(BazaIntegracji):
@@ -206,7 +206,7 @@ class TestAutonomiaIWysylka(BazaIntegracji):
         self.assertEqual(self.przebieg_workera(), 0)  # czeka na zatwierdzenie
         self.assertEqual(self.jmap.wyslane["dnaharnowicz"], [])
         self.assertEqual(self.szkic(identyfikator).status_code, 409)  # jeden otwarty szkic na wiadomość
-        zatwierdzenie = self.u.post(f"/api/kolejka/{szkic['jobId']}/zatwierdz")
+        zatwierdzenie = self.u.post(f"/api/queue/{szkic['jobId']}/approve")
         self.assertEqual(zatwierdzenie.status_code, 200, zatwierdzenie.text)
         self.assertEqual(self.przebieg_workera(), 1)
         wyslana = self.jmap.wyslane["dnaharnowicz"]
@@ -225,7 +225,7 @@ class TestAutonomiaIWysylka(BazaIntegracji):
         opoznienie = self.s.baza.sql("SELECT extract(epoch FROM run_at - now()) FROM jobs WHERE id = $1", pierwsza["jobId"], wartosc=True)
         self.assertTrue(240 < opoznienie <= 300, opoznienie)
         self.assertEqual(self.przebieg_workera(), 0)  # okno „cofnij” jeszcze trwa
-        self.assertEqual(self.u.post(f"/api/kolejka/{pierwsza['jobId']}/odrzuc").status_code, 200)
+        self.assertEqual(self.u.post(f"/api/queue/{pierwsza['jobId']}/reject").status_code, 200)
         self.assertEqual(self.stan_szkicow()[pierwsza["id"]], "cancelled")
         self.s.baza.sql("UPDATE jobs SET run_at = now()")
         self.przebieg_workera()
@@ -266,8 +266,8 @@ class TestAutonomiaIWysylka(BazaIntegracji):
         self.assertEqual(self.s.baza.sql("SELECT count(*) FROM jobs WHERE kind = 'mail.send'", wartosc=True), 0)
 
     def test_api_nie_pozwala_podniesc_kategorii_zablokowanej(self) -> None:
-        self.assertEqual(self.u.put("/api/autonomia/finance", {"level": 2}).status_code, 403)
-        self.assertEqual(self.u.put("/api/autonomia/one_time_codes", {"level": 1}).status_code, 403)
+        self.assertEqual(self.u.put("/api/autonomy/finance", {"level": 2}).status_code, 403)
+        self.assertEqual(self.u.put("/api/autonomy/one_time_codes", {"level": 1}).status_code, 403)
 
     def test_ponowna_kontrola_zasad_w_chwili_wysylki(self) -> None:
         self.s.baza.sql("UPDATE autonomy_settings SET level = 2 WHERE category = 'scheduling'")
@@ -294,7 +294,7 @@ class TestWysylkaOdpornaNaPonowienie(BazaIntegracji):
 
     def zatwierdzony_szkic(self) -> dict:
         szkic = self.szkic(self.wiadomosc_terminu()).json()
-        self.assertEqual(self.u.post(f"/api/kolejka/{szkic['jobId']}/zatwierdz").status_code, 200)
+        self.assertEqual(self.u.post(f"/api/queue/{szkic['jobId']}/approve").status_code, 200)
         return szkic
 
     def wiersz_szkicu(self, identyfikator: int):
@@ -489,7 +489,7 @@ class TestTelefon(BazaIntegracji):
 
     def test_klasyfikacja_powiadomienia_i_idempotencja(self) -> None:
         with self.u.otworz_ws() as (ws, _):
-            odpowiedz = self.u.post("/api/telefon/zdarzenia", {"events": self.zdarzenia()})
+            odpowiedz = self.u.post("/api/phone/events", {"events": self.zdarzenia()})
             self.assertEqual(odpowiedz.status_code, 201, odpowiedz.text)
             tytuly = []
             for _ in range(3):
@@ -506,7 +506,7 @@ class TestTelefon(BazaIntegracji):
         self.assertIn("Pilne: SMS od +48600100200", {t["title"] for t in tytuly})
         self.assertNotIn("123456", str(tytuly))
         self.assertEqual(self.s.baza.sql("SELECT count(*) FROM phone_events WHERE snippet LIKE '%123456%'", wartosc=True), 0)
-        powtorka = self.u.post("/api/telefon/zdarzenia", {"events": self.zdarzenia()})
+        powtorka = self.u.post("/api/phone/events", {"events": self.zdarzenia()})
         self.assertEqual((powtorka.status_code, powtorka.json()["accepted"], powtorka.json()["duplicates"]), (200, 0, 5))
 
     def test_zdarzenie_i_powiadomienie_w_jednej_transakcji(self) -> None:
@@ -521,15 +521,15 @@ class TestTelefon(BazaIntegracji):
         finally:
             phone_modul.zapisz_powiadomienie = oryginal
         self.assertEqual(self.s.baza.sql("SELECT count(*) FROM phone_events", wartosc=True), 0, "zdarzenie bez powiadomienia nie zostaje")
-        ponowienie = self.u.post("/api/telefon/zdarzenia", {"events": [self.zdarzenia()[0]]}).json()
+        ponowienie = self.u.post("/api/phone/events", {"events": [self.zdarzenia()[0]]}).json()
         self.assertEqual((ponowienie["accepted"], ponowienie["duplicates"]), (1, 0))
         self.assertTrue(ponowienie["items"][0]["notified"])
 
     def test_tylko_urzadzenie_android_i_poprawny_ladunek(self) -> None:
         przegladarka = self.s.urzadzenie("browser")
-        self.assertEqual(przegladarka.post("/api/telefon/zdarzenia", {"events": self.zdarzenia()[:1]}).status_code, 403)
-        self.assertEqual(self.u.post("/api/telefon/zdarzenia", {"events": []}).status_code, 400)
-        self.assertEqual(self.u.post("/api/telefon/zdarzenia", {"events": [{"externalId": "x", "kind": "mms", "peer": "1"}]}).status_code, 400)
+        self.assertEqual(przegladarka.post("/api/phone/events", {"events": self.zdarzenia()[:1]}).status_code, 403)
+        self.assertEqual(self.u.post("/api/phone/events", {"events": []}).status_code, 400)
+        self.assertEqual(self.u.post("/api/phone/events", {"events": [{"externalId": "x", "kind": "mms", "peer": "1"}]}).status_code, 400)
 
 
 class TestKalendarzIKontekst(BazaIntegracji):
@@ -539,17 +539,17 @@ class TestKalendarzIKontekst(BazaIntegracji):
             mock_caldav.ical("trwa", teraz - timedelta(minutes=20), teraz + timedelta(minutes=40), "Trwające spotkanie"),
             mock_caldav.ical("pozniej", teraz + timedelta(hours=3), teraz + timedelta(hours=4), "Później dziś"),
         ]
-        zadanie = self.u.post("/api/kalendarz/odswiez")
+        zadanie = self.u.post("/api/calendar/refresh")
         self.assertEqual(zadanie.status_code, 202, zadanie.text)
         self.assertEqual(self.przebieg_workera(), 1)
-        lista = self.u.get("/api/kalendarz").json()["items"]
+        lista = self.u.get("/api/calendar").json()["items"]
         self.assertEqual([w["uid"] for w in lista], ["trwa", "pozniej"])
         self.jmap.dodaj_wiadomosc("dnaharnowicz", nadawca="ola@poczta.test", temat="Pilne", tresc="PILNE: awaria serwera")
         self.jmap.dodaj_wiadomosc("dnaharnowicz", nadawca="ola@poczta.test", temat="Wcześniej", tresc="Dziękuję!", przeczytana=True)
         self.sync()
         self.s.baza.sql("INSERT INTO decisions (id, export_key, decision_id, kind, title) VALUES ('a-1:p1','a-1','p1','point-acceptance','Punkt')")
         self.s.w_petli(partial(self.s.uslugi.queue.enqueue, "mail.send", {"draftId": 0}, requires_approval=True))
-        kontekst = self.u.get("/api/kontekst")
+        kontekst = self.u.get("/api/context")
         self.assertEqual(kontekst.status_code, 200, kontekst.text)
         k = kontekst.json()
         self.assertEqual([w["uid"] for w in k["calendar"]["now"]], ["trwa"])
@@ -564,7 +564,7 @@ class TestKalendarzIKontekst(BazaIntegracji):
         zajete_od, zajete_do = poniedzialek.replace(hour=7), poniedzialek.replace(hour=11)
         self.caldav.wydarzenia = [mock_caldav.ical("z", zajete_od, zajete_do, "Zajęte")]
         okno_od = poniedzialek.replace(hour=5)
-        odpowiedz = self.u.post("/api/kalendarz/propozycja", {
+        odpowiedz = self.u.post("/api/calendar/proposal", {
             "subject": "Plan wdrożenia", "durationMinutes": 60, "windowStart": okno_od.isoformat(),
             "windowEnd": (okno_od + timedelta(days=3)).isoformat(), "count": 3,
         })  # fmt: skip
@@ -579,11 +579,11 @@ class TestKalendarzIKontekst(BazaIntegracji):
             lokalny_koniec = b.astimezone(WAW)
             self.assertLessEqual(lokalny_koniec.hour * 60 + lokalny_koniec.minute, 17 * 60)
         self.assertIn("Plan wdrożenia", wynik["text"])
-        self.assertEqual(self.u.post("/api/kalendarz/propozycja", {"subject": "x", "durationMinutes": 1}).status_code, 400)
+        self.assertEqual(self.u.post("/api/calendar/proposal", {"subject": "x", "durationMinutes": 1}).status_code, 400)
 
     def test_niedostepny_kalendarz_to_blad_integracji(self) -> None:
         self.ustaw(ust=ustawienia(caldav_password="zle"))
-        odpowiedz = self.u.post("/api/kalendarz/propozycja", {"subject": "x", "durationMinutes": 30})
+        odpowiedz = self.u.post("/api/calendar/proposal", {"subject": "x", "durationMinutes": 30})
         self.assertEqual((odpowiedz.status_code, odpowiedz.json()["code"]), (503, "E_INTEGRATION_UNAVAILABLE"))
 
 

@@ -7,8 +7,8 @@ import re
 import unittest
 from pathlib import Path
 
-MIGRACJE = Path(__file__).resolve().parents[3] / "databases" / "too" / "migrations"
-PLIKI = sorted(p for p in MIGRACJE.glob("[0-9][0-9][0-9][0-9]-*.sql") if not p.name.endswith(".down.sql"))
+MIGRACJE = Path(__file__).resolve().parents[3] / "databases" / "migrations"
+PLIKI = sorted(p for p in MIGRACJE.glob("[0-9][0-9][0-9]_*.sql") if not p.name.endswith(".down.sql"))
 TRESC = "\n".join(p.read_text(encoding="utf-8") for p in PLIKI)
 WYMAGANE_TABELE = [
     "audit_log", "devices", "pairing_codes", "request_nonces", "conversations", "messages", "model_usage",
@@ -20,7 +20,7 @@ WYMAGANE_TABELE = [
 class TestMigracjeSql(unittest.TestCase):
     def test_numeracja_rosnaca_bez_powtorzen(self) -> None:
         # luki są dozwolone: numery 0007–0009 nie są używane
-        numery = [int(p.name[:4]) for p in PLIKI]
+        numery = [int(p.name[:3]) for p in PLIKI]
         self.assertEqual(numery, sorted(set(numery)))
         self.assertEqual(numery[:6], [1, 2, 3, 4, 5, 6])
 
@@ -68,8 +68,8 @@ class TestMigracjeSql(unittest.TestCase):
         self.assertIn("CREATE EXTENSION IF NOT EXISTS vector", TRESC)
         self.assertIn("vector({{VECTOR_DIM}})", TRESC)
 
-    def test_migracja_0013_kolumny_wysylki_i_uzupelnienie_zadan(self) -> None:
-        plik = MIGRACJE / "0013-queue-mail-reliability.sql"
+    def test_migracja_013_kolumny_wysylki_i_uzupelnienie_zadan(self) -> None:
+        plik = MIGRACJE / "013_queue_mail_reliability.sql"
         tresc = plik.read_text(encoding="utf-8")
         self.assertIn(plik, PLIKI)
         self.assertRegex(tresc, r"ALTER TABLE mail_drafts ADD COLUMN IF NOT EXISTS sending_started_at timestamptz;")
@@ -77,7 +77,7 @@ class TestMigracjeSql(unittest.TestCase):
         self.assertRegex(tresc, r"UPDATE jobs SET finished_at = coalesce\(decided_at, run_at, created_at\)")
         kod = "\n".join(w for w in tresc.splitlines() if not w.lstrip().startswith("--"))
         self.assertNotIn("CHECK", kod, "stany szkicu (CHECK) opisuje kontrakt — migracja ich nie zmienia")
-        powrot = plik.with_name("0013-queue-mail-reliability.down.sql").read_text(encoding="utf-8")
+        powrot = plik.with_name("013_queue_mail_reliability.down.sql").read_text(encoding="utf-8")
         for kolumna in ("sending_started_at", "message_id_header"):
             self.assertRegex(powrot, rf"DROP COLUMN IF EXISTS {kolumna}\b")
 

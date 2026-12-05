@@ -35,7 +35,7 @@ class TestRejestracja(unittest.TestCase):
         self.assertEqual((wiersz["type"], wiersz["level"], wiersz["public_key"]), ("android", "full", u.klucz.publiczny_b64))
 
     def test_przegladarka_dostaje_poziom_browser(self) -> None:
-        self.assertEqual(self.s.urzadzenie("browser").get("/api/urzadzenia").status_code, 200)
+        self.assertEqual(self.s.urzadzenie("browser").get("/api/devices").status_code, 200)
         wiersz = self.s.baza.sql("SELECT level FROM devices WHERE type = 'browser' LIMIT 1", jeden=True)
         self.assertEqual(wiersz["level"], "browser")
 
@@ -64,10 +64,10 @@ class TestRejestracja(unittest.TestCase):
         dane = {"pairingCode": kod, "deviceName": "x", "deviceType": "android", "publicKey": u.klucz.publiczny_b64}
         cialo = json.dumps(dane, separators=(",", ":")).encode()
         obcy = auth.KluczUrzadzenia()  # ktoś podpisuje cudzym kluczem
-        naglowki = obcy.naglowki("POST", "/api/urzadzenia/rejestracja", cialo, auth.REJESTRACJA)
-        odpowiedz = self.s.klient.post("/api/urzadzenia/rejestracja", content=cialo, headers={**naglowki, "content-type": "application/json"})
+        naglowki = obcy.naglowki("POST", "/api/devices/registration", cialo, auth.REJESTRACJA)
+        odpowiedz = self.s.klient.post("/api/devices/registration", content=cialo, headers={**naglowki, "content-type": "application/json"})
         self.assertEqual((odpowiedz.status_code, odpowiedz.json()["code"]), (401, "E_UNAUTHORIZED"))
-        bez_podpisu = self.s.klient.post("/api/urzadzenia/rejestracja", content=cialo, headers={"content-type": "application/json"})
+        bez_podpisu = self.s.klient.post("/api/devices/registration", content=cialo, headers={"content-type": "application/json"})
         self.assertEqual(bez_podpisu.status_code, 401)
         # kod nie został zużyty przez nieudane próby
         self.assertEqual(u.zarejestruj(kod).status_code, 201)
@@ -76,7 +76,7 @@ class TestRejestracja(unittest.TestCase):
         u = auth_urzadzenie(self.s)
         odpowiedz = u.zarejestruj(self.s.nowy_kod(), publicKey="A" * 44)  # nie jest kluczem Ed25519 o 32 bajtach? 44×'A' = 33 bajty
         self.assertEqual(odpowiedz.status_code, 400)
-        brak_pola = self.s.klient.post("/api/urzadzenia/rejestracja", content=b"{}", headers={"content-type": "application/json"})
+        brak_pola = self.s.klient.post("/api/devices/registration", content=b"{}", headers={"content-type": "application/json"})
         self.assertEqual(brak_pola.status_code, 400)
         self.assertIn("pairingCode", brak_pola.json()["message"])
 
@@ -100,14 +100,14 @@ class TestRejestracja(unittest.TestCase):
 
     def test_parowanie_kolejnego_urzadzenia_przez_zarejestrowane(self) -> None:
         telefon = self.s.urzadzenie("android")
-        odpowiedz = telefon.post("/api/urzadzenia/parowanie")
+        odpowiedz = telefon.post("/api/devices/pairing")
         self.assertEqual(odpowiedz.status_code, 201, odpowiedz.text)
         kod = odpowiedz.json()["code"]
         self.assertEqual(len(kod), 10)
         komputer = auth_urzadzenie(self.s, "windows")
         self.assertEqual(komputer.zarejestruj(kod).status_code, 201)
         przegladarka = self.s.urzadzenie("browser")
-        self.assertEqual(przegladarka.post("/api/urzadzenia/parowanie").status_code, 403)  # tylko full
+        self.assertEqual(przegladarka.post("/api/devices/pairing").status_code, 403)  # tylko full
 
 
 @wymagaj_bazy
@@ -122,20 +122,20 @@ class TestPodpisaneZadania(unittest.TestCase):
         cls.s.stop()
 
     def test_poprawne_zadanie_przechodzi_i_odswieza_last_seen(self) -> None:
-        self.assertEqual(self.u.get("/api/urzadzenia").status_code, 200)
+        self.assertEqual(self.u.get("/api/devices").status_code, 200)
         self.assertIsNotNone(self.s.baza.sql("SELECT last_seen FROM devices WHERE id = $1", uuid.UUID(self.u.id), wartosc=True))
 
     def test_bez_naglowkow_podpisu(self) -> None:
-        odpowiedz = self.s.klient.get("/api/urzadzenia")
+        odpowiedz = self.s.klient.get("/api/devices")
         self.assertEqual((odpowiedz.status_code, odpowiedz.json()["code"]), (401, "E_UNAUTHORIZED"))
 
     def test_zmieniony_cel_cialo_lub_metoda_niszcza_podpis(self) -> None:
         cialo = b'{"title":"a"}'
-        naglowki = self.u.klucz.naglowki("POST", "/api/rozmowy", cialo, self.u.id)
+        naglowki = self.u.klucz.naglowki("POST", "/api/conversations", cialo, self.u.id)
         for nazwa, wywolanie in {
-            "ciało": lambda: self.s.klient.post("/api/rozmowy", content=b'{"title":"b"}', headers=naglowki),
-            "ścieżka": lambda: self.s.klient.post("/api/rozmowy?x=1", content=cialo, headers=naglowki),
-            "metoda": lambda: self.s.klient.put("/api/rozmowy", content=cialo, headers=naglowki),
+            "ciało": lambda: self.s.klient.post("/api/conversations", content=b'{"title":"b"}', headers=naglowki),
+            "ścieżka": lambda: self.s.klient.post("/api/conversations?x=1", content=cialo, headers=naglowki),
+            "metoda": lambda: self.s.klient.put("/api/conversations", content=cialo, headers=naglowki),
         }.items():
             with self.subTest(zmiana=nazwa):
                 odpowiedz = wywolanie()
@@ -143,32 +143,32 @@ class TestPodpisaneZadania(unittest.TestCase):
 
     def test_powtorzony_nonce_to_replay(self) -> None:
         nonce = auth.nowy_nonce()
-        self.assertEqual(self.u.get("/api/urzadzenia", nonce=nonce).status_code, 200)
-        powtorka = self.u.get("/api/urzadzenia", nonce=nonce)
+        self.assertEqual(self.u.get("/api/devices", nonce=nonce).status_code, 200)
+        powtorka = self.u.get("/api/devices", nonce=nonce)
         self.assertEqual((powtorka.status_code, powtorka.json()["code"]), (409, "E_REPLAY"))
 
     def test_znacznik_czasu_poza_oknem(self) -> None:
         for przesuniecie in (-300, 300):
-            odpowiedz = self.u.get("/api/urzadzenia", czas=int(time.time()) + przesuniecie)
+            odpowiedz = self.u.get("/api/devices", czas=int(time.time()) + przesuniecie)
             self.assertEqual((odpowiedz.status_code, odpowiedz.json()["code"]), (401, "E_UNAUTHORIZED"), przesuniecie)
 
     def test_nieznane_urzadzenie_i_cudzy_klucz(self) -> None:
-        nieznane = self.u.get("/api/urzadzenia", device_id=str(uuid.uuid4()))
+        nieznane = self.u.get("/api/devices", device_id=str(uuid.uuid4()))
         self.assertEqual(nieznane.status_code, 401)
-        cudzy = self.u.get("/api/urzadzenia", podpisz_kluczem=auth.KluczUrzadzenia())
+        cudzy = self.u.get("/api/devices", podpisz_kluczem=auth.KluczUrzadzenia())
         self.assertEqual(cudzy.status_code, 401)
-        zly_id = self.u.get("/api/urzadzenia", device_id="nie-uuid")
+        zly_id = self.u.get("/api/devices", device_id="nie-uuid")
         self.assertEqual(zly_id.status_code, 401)
 
     def test_zly_format_nonce_i_nonce_per_urzadzenie(self) -> None:
-        self.assertEqual(self.u.get("/api/urzadzenia", nonce="krotki").status_code, 401)
+        self.assertEqual(self.u.get("/api/devices", nonce="krotki").status_code, 401)
         drugie = self.s.urzadzenie()
         wspolny = auth.nowy_nonce()
-        self.assertEqual(self.u.get("/api/urzadzenia", nonce=wspolny).status_code, 200)
-        self.assertEqual(drugie.get("/api/urzadzenia", nonce=wspolny).status_code, 200)  # nonce jest per urządzenie
+        self.assertEqual(self.u.get("/api/devices", nonce=wspolny).status_code, 200)
+        self.assertEqual(drugie.get("/api/devices", nonce=wspolny).status_code, 200)  # nonce jest per urządzenie
 
     def test_nieudane_uwierzytelnienie_zostawia_wpis_audytu_bez_naglowkow(self) -> None:
-        self.s.klient.get("/api/urzadzenia", headers={"X-Too-Device": "x", "X-Too-Signature": "TAJNY-PODPIS"})
+        self.s.klient.get("/api/devices", headers={"X-Too-Device": "x", "X-Too-Signature": "TAJNY-PODPIS"})
         wpisy = self.s.baza.sql("SELECT * FROM audit_log WHERE action = 'auth.failed'")
         self.assertGreaterEqual(len(wpisy), 1)
         self.assertNotIn("TAJNY-PODPIS", json.dumps([str(w) for w in wpisy]))
@@ -189,31 +189,31 @@ class TestKluczeIOdwolanie(unittest.TestCase):
         stary = u.klucz
         nowy = auth.KluczUrzadzenia()
         dowod = nowy.podpisz(auth.tekst_rotacji(u.id, nowy.publiczny_b64))
-        odpowiedz = u.post("/api/urzadzenia/klucz", {"newPublicKey": nowy.publiczny_b64, "proof": dowod})
+        odpowiedz = u.post("/api/devices/key", {"newPublicKey": nowy.publiczny_b64, "proof": dowod})
         self.assertEqual(odpowiedz.status_code, 200, odpowiedz.text)
         self.assertEqual(odpowiedz.json()["deviceId"], u.id)
-        self.assertEqual(u.get("/api/urzadzenia", podpisz_kluczem=stary).status_code, 401)
+        self.assertEqual(u.get("/api/devices", podpisz_kluczem=stary).status_code, 401)
         u.klucz = nowy
-        self.assertEqual(u.get("/api/urzadzenia").status_code, 200)
+        self.assertEqual(u.get("/api/devices").status_code, 200)
         self.assertIsNotNone(self.s.baza.sql("SELECT key_rotated_at FROM devices WHERE id = $1", uuid.UUID(u.id), wartosc=True))
 
     def test_odswiezenie_wymaga_dowodu_posiadania_nowego_klucza(self) -> None:
         u = self.s.urzadzenie()
         nowy = auth.KluczUrzadzenia()
         zly_dowod = auth.KluczUrzadzenia().podpisz(auth.tekst_rotacji(u.id, nowy.publiczny_b64))
-        odpowiedz = u.post("/api/urzadzenia/klucz", {"newPublicKey": nowy.publiczny_b64, "proof": zly_dowod})
+        odpowiedz = u.post("/api/devices/key", {"newPublicKey": nowy.publiczny_b64, "proof": zly_dowod})
         self.assertEqual(odpowiedz.status_code, 401)
-        ten_sam = u.post("/api/urzadzenia/klucz", {"newPublicKey": u.klucz.publiczny_b64, "proof": u.klucz.podpisz(auth.tekst_rotacji(u.id, u.klucz.publiczny_b64))})
+        ten_sam = u.post("/api/devices/key", {"newPublicKey": u.klucz.publiczny_b64, "proof": u.klucz.podpisz(auth.tekst_rotacji(u.id, u.klucz.publiczny_b64))})
         self.assertEqual(ten_sam.status_code, 400)
 
     def test_odwolanie_przez_inne_urzadzenie_blokuje_zadania_i_strumienie(self) -> None:
         telefon, komputer = self.s.urzadzenie("android"), self.s.urzadzenie("windows")
         # oczekujące zatwierdzenie utworzone przez odwoływane urządzenie zostaje anulowane
-        zadanie = telefon.post("/api/kolejka", {"kind": "test.zadanie", "title": "do zatwierdzenia", "requiresApproval": True})
+        zadanie = telefon.post("/api/queue", {"kind": "test.zadanie", "title": "do zatwierdzenia", "requiresApproval": True})
         self.assertEqual(zadanie.status_code, 201, zadanie.text)
-        kod = telefon.post("/api/urzadzenia/parowanie").json()["code"]
+        kod = telefon.post("/api/devices/pairing").json()["code"]
         with telefon.otworz_ws() as (ws, _):
-            odpowiedz = komputer.post(f"/api/urzadzenia/{telefon.id}/odwolaj")
+            odpowiedz = komputer.post(f"/api/devices/{telefon.id}/revoke")
             self.assertEqual(odpowiedz.status_code, 200, odpowiedz.text)
             self.assertIsNotNone(odpowiedz.json()["revokedAt"])
             # gniazdo odwołanego urządzenia zostaje zamknięte kodem 4403
@@ -225,7 +225,7 @@ class TestKluczeIOdwolanie(unittest.TestCase):
             self.assertEqual(kontekst.exception.code, 4403)
         odrzucone = self.s.baza.sql("SELECT state FROM jobs WHERE id = $1", zadanie.json()["id"], jeden=True)
         self.assertEqual(odrzucone["state"], "rejected")
-        zablokowane = telefon.get("/api/urzadzenia")
+        zablokowane = telefon.get("/api/devices")
         self.assertEqual((zablokowane.status_code, zablokowane.json()["code"]), (403, "E_DEVICE_REVOKED"))
         # kod rejestracji utworzony przez odwołane urządzenie przestaje działać
         nowe = auth_urzadzenie(self.s).zarejestruj(kod)
@@ -234,13 +234,13 @@ class TestKluczeIOdwolanie(unittest.TestCase):
 
     def test_przegladarka_nie_odwoluje_urzadzen(self) -> None:
         przegladarka, telefon = self.s.urzadzenie("browser"), self.s.urzadzenie("android")
-        self.assertEqual(przegladarka.post(f"/api/urzadzenia/{telefon.id}/odwolaj").status_code, 403)
+        self.assertEqual(przegladarka.post(f"/api/devices/{telefon.id}/revoke").status_code, 403)
 
     def test_odwolanie_nieistniejacego_i_lista_urzadzen(self) -> None:
         u = self.s.urzadzenie()
-        self.assertEqual(u.post(f"/api/urzadzenia/{uuid.uuid4()}/odwolaj").status_code, 404)
-        self.assertEqual(u.post("/api/urzadzenia/nie-uuid/odwolaj").status_code, 404)
-        elementy = u.get("/api/urzadzenia").json()["items"]
+        self.assertEqual(u.post(f"/api/devices/{uuid.uuid4()}/revoke").status_code, 404)
+        self.assertEqual(u.post("/api/devices/nie-uuid/revoke").status_code, 404)
+        elementy = u.get("/api/devices").json()["items"]
         self.assertTrue(any(e["deviceId"] == u.id for e in elementy))
         for element in elementy:
             self.assertNotIn("publicKey", element)

@@ -1,5 +1,5 @@
 /* WYTWÓR GENERATORA — nie edytuj ręcznie (tools/generate-tokens.mjs). */
-/* Źródło: contracts/design-tokens.json, hash a7653ad656b93804. Prefiks --too-*, jasny :root, ciemny [data-theme=dark]. */
+/* Źródło: contracts/schemas/design-tokens.json, hash a7653ad656b93804. Prefiks --too-*, jasny :root, ciemny [data-theme=dark]. */
 :root {
   --too-tlo: #F9FAFE;
   --too-powierzchnia: #FFFFFF;

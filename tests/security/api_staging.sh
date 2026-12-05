@@ -49,12 +49,12 @@ else
 fi
 
 printf '== nagłówki i zachowanie API\n'
-NAGLOWKI="$(curl -sS -m 15 -D - -o /dev/null "$ADRES/api/zdrowie" 2> "$WYNIKI/curl.err")" || blad "brak odpowiedzi z $ADRES/api/zdrowie"
+NAGLOWKI="$(curl -sS -m 15 -D - -o /dev/null "$ADRES/api/health" 2> "$WYNIKI/curl.err")" || blad "brak odpowiedzi z $ADRES/api/health"
 printf '%s' "$NAGLOWKI" | grep -qi '^strict-transport-security:' || blad "brak Strict-Transport-Security"
 printf '%s' "$NAGLOWKI" | grep -qi '^x-content-type-options: *nosniff' || blad "brak X-Content-Type-Options: nosniff"
 printf '%s' "$NAGLOWKI" | grep -qiE '^server:.*[0-9]\.[0-9]' && blad "nagłówek Server ujawnia wersję"
-[ "$(curl -sS -m 15 -o /dev/null -w '%{http_code}' "$ADRES/api/stan")" = 401 ] || blad "GET /api/stan bez podpisu nie zwraca 401"
-[ "$(curl -sS -m 15 -o /dev/null -w '%{http_code}' "http://$HOST/api/zdrowie" --max-redirs 0)" != 200 ] || blad "HTTP bez TLS zwraca 200 (brak przekierowania)"
+[ "$(curl -sS -m 15 -o /dev/null -w '%{http_code}' "$ADRES/api/status")" = 401 ] || blad "GET /api/status bez podpisu nie zwraca 401"
+[ "$(curl -sS -m 15 -o /dev/null -w '%{http_code}' "http://$HOST/api/health" --max-redirs 0)" != 200 ] || blad "HTTP bez TLS zwraca 200 (brak przekierowania)"
 
 printf '== ZAP (skan bazowy)\n'
 if command -v zap-baseline.py > /dev/null 2>&1; then

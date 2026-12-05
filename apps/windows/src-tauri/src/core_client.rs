@@ -44,7 +44,7 @@ pub fn zadanie(
     zadanie_bajtowe(adres, metoda, cel, cialo.map(str::as_bytes), "application/json", sklad, device_id, czas)
 }
 
-/// Typy ciała binarnego dozwolone dla rdzenia: nagrania mowy (voice.stt, `POST /api/glos/rozpoznaj`).
+/// Typy ciała binarnego dozwolone dla rdzenia: nagrania mowy (voice.stt, `POST /api/voice/recognize`).
 pub fn typ_nagrania(mime: &str) -> Result<&'static str, String> {
     match mime.split(';').next().unwrap_or("").trim() {
         "audio/webm" => Ok("audio/webm"),
@@ -102,7 +102,7 @@ pub fn rejestracja(adres: &str, kod: &str, nazwa: &str, sklad: &SkladKlucza) -> 
 }
 
 fn zadanie_rejestracji(adres: &str, cialo: &str, sklad: &SkladKlucza) -> Result<Odpowiedz, String> {
-    zadanie(adres, "POST", "/api/urzadzenia/rejestracja", Some(cialo), sklad, signature::REJESTRACJA, signature::czas_unix())
+    zadanie(adres, "POST", "/api/devices/registration", Some(cialo), sklad, signature::REJESTRACJA, signature::czas_unix())
 }
 
 #[cfg(test)]
@@ -111,7 +111,7 @@ mod testy {
 
     #[test]
     fn cel_tylko_api() {
-        assert!(cel_zadania("/api/stan").is_ok());
+        assert!(cel_zadania("/api/status").is_ok());
         assert!(cel_zadania("/ws").is_err());
         assert!(cel_zadania("/api/../x").is_err());
         assert!(cel_zadania("http://obcy/api/x").is_err());

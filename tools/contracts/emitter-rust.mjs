@@ -23,8 +23,8 @@ const pascal = (nazwa) =>
 
 export function emitujRust(kontrakt, hash) {
   const w = [];
-  w.push('// WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/contract.json i generate.mjs).');
-  w.push(`// Źródło: contracts/contract.json, contractVersion ${kontrakt.contractVersion}, hash ${hash}.`);
+  w.push('// WYTWÓR GENERATORA — nie edytuj ręcznie (zmiana tylko przez contracts/schemas/contract.json i generate.mjs).');
+  w.push(`// Źródło: contracts/schemas/contract.json, contractVersion ${kontrakt.contractVersion}, hash ${hash}.`);
   w.push('#![allow(dead_code)]\n');
   w.push('use serde::{Deserialize, Serialize};\n');
   w.push(`pub const CONTRACT_VERSION: &str = "${kontrakt.contractVersion}";`);

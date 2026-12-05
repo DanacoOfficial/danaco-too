@@ -103,7 +103,7 @@ else
 fi
 
 if command -v node > /dev/null 2>&1; then
-  for plik in contracts/generate/*.mjs tools/*.mjs; do
+  for plik in tools/contracts/*.mjs tools/*.mjs; do
     [ -f "$plik" ] || continue
     node --check "$plik" || blad "składnia JavaScript: $plik"
   done
@@ -166,15 +166,15 @@ if command -v node > /dev/null 2>&1 && node -e 'process.exit(process.features.ty
   (cd apps/extension && node --test 'tests/unit/*.test.ts') > "$TMP/danaco-too-node-ext.log" 2>&1 \
     || { tail -n 40 "$TMP/danaco-too-node-ext.log"; blad "testy jednostkowe rozszerzenia (apps/extension: node --test tests/unit)"; }
   ok "testy: apps/extension/tests/unit ($(grep -E '^# pass ' "$TMP/danaco-too-node-ext.log" | tr -dc '0-9') przeszło)"
-  node apps/web/tools/export-texts.ts --sprawdz || blad "teksty interfejsu niezgodne z contracts/text-pl.json (node apps/web/tools/export-texts.ts)"
-  ok "teksty interfejsu zgodne z contracts/text-pl.json"
+  node apps/web/tools/export-texts.ts --sprawdz || blad "teksty interfejsu niezgodne z contracts/schemas/text-pl.json (node apps/web/tools/export-texts.ts)"
+  ok "teksty interfejsu zgodne z contracts/schemas/text-pl.json"
 else
   brak_narzedzia "node (z obsługą TypeScript, >= 22.18) niedostępny — testy apps/web, apps/extension i eksport tekstów"
 fi
 
 # --- 4. Świeżość wytworów generatorów ----------------------------------------
 pokaz "4. świeżość kontraktu i tokenów"
-bash tools/check-freshness.sh || blad "świeżość wytworów generatorów (uruchom: node contracts/generate/generate.mjs oraz node tools/generate-tokens.mjs)"
+bash tools/check-freshness.sh || blad "świeżość wytworów generatorów (uruchom: node tools/contracts/generate.mjs oraz node tools/generate-tokens.mjs)"
 ok "kontrakt i tokeny świeże"
 
 # --- 5. Testy integracyjne (full i release) --------------------------------------

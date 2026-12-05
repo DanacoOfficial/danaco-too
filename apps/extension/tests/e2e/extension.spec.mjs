@@ -62,7 +62,7 @@ async function rejestrujFetch(strona) {
   });
 }
 const wyslaneWiadomosci = async (strona) => (await strona.evaluate(() => window.__zadania))
-  .filter((z) => z.metoda === 'POST' && /\/api\/rozmowy\/[^/]+\/wiadomosci$/.test(z.adres)).map((z) => JSON.parse(z.cialo));
+  .filter((z) => z.metoda === 'POST' && /\/api\/conversations\/[^/]+\/messages$/.test(z.adres)).map((z) => JSON.parse(z.cialo));
 
 test.beforeAll(async () => {
   zbudujE2E();
@@ -251,7 +251,7 @@ test('logowanie, rozmowa przez WebSocket, zapytaj o tę stronę za zgodą, okien
   await panel.getByRole('button', { name: 'Przełącz motyw jasny lub ciemny' }).click();
   await okienko.close();
 
-  // --- zapas SSE: rdzeń bez /ws → panel przechodzi na GET /api/zdarzenia i dalej odbiera odpowiedzi ---
+  // --- zapas SSE: rdzeń bez /ws → panel przechodzi na GET /api/events i dalej odbiera odpowiedzi ---
   await sterujAtrapa('ws-wylacz');
   await expect(panel.locator('#stan')).toHaveAttribute('data-transport', 'sse', { timeout: 30_000 });
   await expect(panel.locator('#stan')).toHaveText('Połączono');

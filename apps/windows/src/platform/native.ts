@@ -60,11 +60,11 @@ export function dziennik(wiersz: string): void {
   void invoke('zapisz_w_dzienniku', { wiersz }).catch(() => undefined);
 }
 
-/** Porównuje zegar z rdzeniem (nagłówek Date z /api/zdrowie) i ustawia poprawkę czasu podpisów — w interfejsie i w Rust. */
+/** Porównuje zegar z rdzeniem (nagłówek Date z /api/health) i ustawia poprawkę czasu podpisów — w interfejsie i w Rust. */
 export async function zsynchronizujCzas(coreUrl: string): Promise<void> {
   try {
     const wyslano = Date.now();
-    const odpowiedz = await fetchTauri(`${coreUrl}/api/zdrowie`, { signal: AbortSignal.timeout(5_000) });
+    const odpowiedz = await fetchTauri(`${coreUrl}/api/health`, { signal: AbortSignal.timeout(5_000) });
     const odebrano = Date.now();
     const przesuniecie = ustawZNaglowkaDate(odpowiedz.headers.get('date'), wyslano, odebrano);
     await invoke('ustaw_przesuniecie_zegara', { sekundy: przesuniecie });

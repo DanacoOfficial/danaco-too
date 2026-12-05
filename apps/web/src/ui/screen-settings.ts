@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
-// Ustawienia (makieta too-11): grupy w pasku bocznym — Wygląd, Autonomia, Dostępy, Urządzenia. Dostępy: screen-credentials.ts. Teksty: TEKST.ustawienia.
+// Ustawienia (makieta too-11): grupy w pasku bocznym — Wygląd, Autonomia, Dostępy, Urządzenia. Dostępy: screen-access-vault.ts. Teksty: TEKST.ustawienia.
 import type { AutonomyList, DeviceInfo } from '@danaco-too/contract';
 import { odcisk } from '../core/signature.ts';
 import { t, TEKST } from '../text/pl.ts';
 import { blokSzczegolow, komunikatZBledu, tytulZBledu } from './text-html.ts';
-import { montujDostepy } from './screen-credentials.ts';
+import { montujDostepy } from './screen-access-vault.ts';
 import { czasWzgledny, esc, ikona, plakietka, stanSzkieletu } from './html.ts';
 import { ustawOgraniczRuch, ustawRozmiarTekstu, ustawWybor, wczytajOgraniczRuch, wczytajRozmiarTekstu, wczytajWybor, type WyborMotywu } from './theme.ts';
 import type { Aplikacja } from './types.ts';

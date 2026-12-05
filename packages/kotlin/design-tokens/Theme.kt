@@ -1,5 +1,5 @@
 // WYTWÓR GENERATORA — nie edytuj ręcznie (tools/generate-tokens.mjs).
-// Źródło: contracts/design-tokens.json, hash a7653ad656b93804.
+// Źródło: contracts/schemas/design-tokens.json, hash a7653ad656b93804.
 package pl.danaco.too.designtokens
 
 import androidx.compose.ui.graphics.Color

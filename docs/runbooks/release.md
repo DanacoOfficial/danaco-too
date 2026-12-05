@@ -35,7 +35,7 @@ odtworzenie: `cargo install rsign2 --version 0.6.7 --locked --root /danaco-nexus
 
 ## Wersja
 
-Jedno źródło: `contracts/version.json` (`wersja` = X.Y.Z, `kodWersji` = versionCode Androida). Android czyta plik wprost; pozostałe składniki
+Jedno źródło: `contracts/schemas/version.json` (`wersja` = X.Y.Z, `kodWersji` = versionCode Androida). Android czyta plik wprost; pozostałe składniki
 (Tauri, Cargo, `package.json`) muszą mieć tę samą wersję — `tools/release/version.sh sprawdz` (wywołują je skrypty budowy), `tools/release/version.sh ustaw X.Y.Z`
 podnosi wersję wszędzie (potem `cargo build`, żeby odświeżyć `Cargo.lock`).
 

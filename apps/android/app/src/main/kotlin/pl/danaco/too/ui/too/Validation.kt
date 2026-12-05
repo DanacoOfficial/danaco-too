@@ -4,7 +4,7 @@
 package pl.danaco.too.ui.too
 
 /**
- * Walidacja pól (jak `apps/web/src/ui/validation.ts`). Komunikaty = `contracts/text-pl.json` → `teksty.walidacja`
+ * Walidacja pól (jak `apps/web/src/ui/validation.ts`). Komunikaty = `contracts/schemas/text-pl.json` → `teksty.walidacja`
  * (spacje niełamliwe z eksportu zastąpione zwykłymi; zgodność pilnuje test `WalidacjaTest`).
  * Reguła zwraca komunikat błędu albo `null`, gdy wartość jest poprawna.
  */

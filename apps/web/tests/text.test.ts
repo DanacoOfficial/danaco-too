@@ -19,7 +19,7 @@ function wszystkie(wartosc: unknown, sciezka = ''): [string, string][] {
 const TEKSTY = wszystkie(TEKST);
 const GLOWNE = TEKSTY.filter(([klucz]) => !/szczegoly|Szczegoly/.test(klucz));
 
-test('contracts/text-pl.json jest aktualnym eksportem src/text/pl.ts', () => {
+test('contracts/schemas/text-pl.json jest aktualnym eksportem src/text/pl.ts', () => {
   assert.equal(readFileSync(SCIEZKA_JSON, 'utf8'), tekstJson());
 });
 

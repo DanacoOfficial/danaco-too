@@ -24,10 +24,10 @@ export DANACO_TOO_PG_HOST=<katalog gniazda> DANACO_TOO_PG_PORT=<port> DANACO_TOO
 .venv/bin/python -m danaco_too.migrate up               # schemat bazy
 .venv/bin/python -m danaco_too.admin pair               # kod rejestracji pierwszego urządzenia
 .venv/bin/python -m danaco_too                          # API na 127.0.0.1:18481
-curl -s http://127.0.0.1:18481/api/zdrowie              # {"status":"ok","version":"0.2.0","sha":"…"}
+curl -s http://127.0.0.1:18481/api/health              # {"status":"ok","version":"0.2.0","sha":"…"}
 ```
 
-Bez `PG_HOST`/`PG_DSN` rdzeń odpowiada tylko na `/api/zdrowie`, a pozostałe trasy zwracają `E_DATABASE_UNAVAILABLE` (503).
+Bez `PG_HOST`/`PG_DSN` rdzeń odpowiada tylko na `/api/health`, a pozostałe trasy zwracają `E_DATABASE_UNAVAILABLE` (503).
 Model: `DANACO_TOO_MODEL_MODE=cli` (proces miejsca `danaco-too/voice`) albo, do prób, `DANACO_TOO_MODEL_COMMAND='["python","tests/integration/mocks/mock_model.py","--name","powitanie"]'`.
 
 ## Testy
