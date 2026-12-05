@@ -16,6 +16,12 @@ nazwą wydania (`<RRRRMMDD-GGMMSS>-<commit>`, `danaco-release status`), klienci 
 ## Niewydane
 
 ### Naprawione
+- Sześć testów strumieni (`TestStreamCleanup`, `TestRevocationClosesStreams`) przechodzi: strumień SSE czytany jest z prawdziwego serwera uvicorn (`Environment.live_client`),
+  bo `TestClient` Starlette nie zwraca odpowiedzi przed jej zakończeniem. Kod produktu bez zmian.
+- `tools/ladder.sh` sam przygotowuje środowisko testów (`tools/test-environment.sh`, `build/test-venv`); poziom `full` wykonuje testy z bazą bez ręcznego `PYTHONPATH`,
+  a brak `initdb` jest błędem. Limit czasu każdego testu: 60 s (pytest-timeout). Licznik testów Node w drabinie podaje liczbę zaliczonych.
+
+### Naprawione
 - Migracje `databases/migrations/*.sql` przywrócone bajt w bajt do treści z 80c82a4 (nagłówki producenta z 4d1c93f zmieniły sumy kontrolne zastosowanych migracji i zatrzymały wdrożenie).
   Katalog `databases/migrations/**` i `pnpm-lock.yaml` są w `header_exempt`; wykaz sum `databases/migrations/checksums.tsv` i test `test_migration_checksums.py`
   (drabina `fast`) pilnują niezmienności (`docs/runbooks/migrations.md`).

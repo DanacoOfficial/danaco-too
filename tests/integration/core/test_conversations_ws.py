@@ -392,10 +392,10 @@ class TestStreamCleanup(unittest.TestCase):
         async def broken(_services):
             raise RuntimeError("awaria migawki")
 
-        self.assertEqual(self.s.services.hub.subscribers_count(), 0)
+        before = self.s.services.hub.subscribers_count()
         with mock.patch.object(ws, "snapshot", broken), self.assertRaises(RuntimeError):
             self.u.get("/api/events?last_event_id=1")  # luka wznowienia wymaga migawki, a tryb nie jest odczytem
-        self.assertEqual(self.s.services.hub.subscribers_count(), 0, "subskrybent SSE został po błędzie migawki")
+        self.assertEqual(self.s.services.hub.subscribers_count(), before, "subskrybent SSE został po błędzie migawki")
 
     def test_read_mode_does_not_subscribe(self) -> None:
         before = self.s.services.hub.subscribers_count()
