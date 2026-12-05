@@ -167,6 +167,17 @@ if command -v node > /dev/null 2>&1 && node -e 'process.exit(process.features.ty
   node --test 'apps/web/tests/*.test.ts' > "$WORK/node-web.log" 2>&1 \
     || { tail -n 40 "$WORK/node-web.log"; error "testy klienta webowego (node --test apps/web/tests)"; }
   ok "testy: apps/web/tests ($(grep -E '^ℹ pass ' "$WORK/node-web.log" | tr -dc '0-9') przeszło)"
+  if [ "$MODE" != fast ]; then
+    # Dwa testy paczki produkcyjnej rozszerzenia (dist/chromium, dist/firefox) są pomijane bez dist/: drabina full buduje go sama (dist/ jest ignorowany przez git)
+    command -v pnpm > /dev/null 2>&1 || error "brak pnpm: budowa apps/extension/dist wymaga pnpm (zależności z apps/extension/pnpm-lock.yaml)"
+    if [ ! -x apps/extension/node_modules/.bin/esbuild ]; then
+      (cd apps/extension && pnpm install --frozen-lockfile --prefer-offline) > "$WORK/pnpm-extension.log" 2>&1 \
+        || { tail -n 20 "$WORK/pnpm-extension.log"; error "pnpm install (apps/extension)"; }
+    fi
+    (cd apps/extension && node scripts/build.mjs) > "$WORK/extension-build.log" 2>&1 \
+      || { tail -n 20 "$WORK/extension-build.log"; error "budowa apps/extension/dist (node scripts/build.mjs)"; }
+    ok "rozszerzenie: zbudowano dist/chromium i dist/firefox"
+  fi
   (cd apps/extension && node --test 'tests/unit/*.test.ts') > "$WORK/node-ext.log" 2>&1 \
     || { tail -n 40 "$WORK/node-ext.log"; error "testy jednostkowe rozszerzenia (apps/extension: node --test tests/unit)"; }
   ok "testy: apps/extension/tests/unit ($(grep -E '^ℹ pass ' "$WORK/node-ext.log" | tr -dc '0-9') przeszło)"
@@ -224,12 +235,13 @@ if [ "$MODE" = full ] || [ "$MODE" = release ]; then
     missing_tool "cargo albo biblioteki systemowe Tauri (webkit2gtk-4.1) niedostępne — cargo test (apps/windows/src-tauri)"
   fi
   # Moduły Kotlin zależą od wtyczki Android Library, więc gradle wymaga Android SDK
-  if command -v gradle > /dev/null 2>&1 && [ -n "$DANACO_TOO_ANDROID_SDK" ]; then
-    (cd packages/kotlin && gradle --no-daemon -q test) || error "gradle test (packages/kotlin)"
-    ok "testy: packages/kotlin (gradle test)"
-  else
-    missing_tool "gradle albo Android SDK (DANACO_TOO_ANDROID_SDK) niedostępne — gradle test (packages/kotlin)"
+  # Na full i release brak gradle albo Android SDK to błąd z instrukcją (nie pominięcie): testy Kotlin nie mogą znikać po cichu.
+  command -v gradle > /dev/null 2>&1 || error "brak gradle w PATH: gradle test (packages/kotlin) wymaga gradle z JDK 21 (na danaco-nexus: /danaco-nexus/danaco-programs/bin/gradle)"
+  if [ -z "$DANACO_TOO_ANDROID_SDK" ] || [ ! -d "$DANACO_TOO_ANDROID_SDK/platforms" ]; then
+    error "brak Android SDK: ustaw DANACO_TOO_ANDROID_SDK na katalog SDK z podkatalogiem platforms/ (domyślnie na danaco-nexus: /danaco-nexus/danaco-programs/code/android/sdk; stan SDK: program adb, polecenie sdkmanager --list_installed) i uruchom ponownie tools/ladder.sh $MODE"
   fi
+  (cd packages/kotlin && gradle --no-daemon -q test) || error "gradle test (packages/kotlin)"
+  ok "testy: packages/kotlin (gradle test, Android SDK: $DANACO_TOO_ANDROID_SDK)"
 fi
 
 # --- 7–12. Bramka wydania (tylko release) ------------------------------

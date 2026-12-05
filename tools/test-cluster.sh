@@ -32,11 +32,17 @@ DIRECTORY="$(mktemp -d "$BASE/too-pg.XXXXXX")"
 PORT="$("$PY" -c 'import socket, sys; s = socket.socket(); s.bind((sys.argv[1], 0)); print(s.getsockname()[1])' "$DANACO_TOO_LOOPBACK_ADDRESS")"
 stop() {
   "$PG_BIN/pg_ctl" -D "$DIRECTORY/data" -m immediate stop > /dev/null 2>&1
-  rm -rf "$DIRECTORY"
+  rm -rf "$DIRECTORY" "$SOCKET_DIRECTORY"
 }
+SOCKET_DIRECTORY="$DIRECTORY/sock"
 trap stop EXIT
 
-mkdir "$DIRECTORY/sock"
+# Gniazdo Unix ma limit 107 bajtów ścieżki: w głębokim katalogu tymczasowym (konto serwera) katalog gniazda leży pod krótką ścieżką w /tmp.
+if [ "${#SOCKET_DIRECTORY}" -gt 70 ]; then
+  SOCKET_DIRECTORY="$(mktemp -d /tmp/too-sock.XXXXXX)"
+else
+  mkdir "$SOCKET_DIRECTORY"
+fi
 "$PG_BIN/initdb" -D "$DIRECTORY/data" -U admin --auth=trust --encoding=UTF8 --locale=C.UTF-8 \
   --locale-provider=icu --icu-locale=pl-PL > "$DIRECTORY/log.txt" 2>&1 || {
   echo "test-cluster: initdb nie powiódł się (zob. $DIRECTORY/log.txt)" >&2
@@ -46,7 +52,7 @@ mkdir "$DIRECTORY/sock"
 cat >> "$DIRECTORY/data/postgresql.conf" << END
 listen_addresses = ''
 port = $PORT
-unix_socket_directories = '$DIRECTORY/sock'
+unix_socket_directories = '$SOCKET_DIRECTORY'
 fsync = off
 extension_control_path = '$PGVECTOR/share:\$system'
 dynamic_library_path = '$PGVECTOR/lib:\$libdir'
@@ -57,7 +63,7 @@ END
   exit 4
 }
 
-export DANACO_TOO_TEST_PG_HOST="$DIRECTORY/sock"
+export DANACO_TOO_TEST_PG_HOST="$SOCKET_DIRECTORY"
 export DANACO_TOO_TEST_PG_PORT="$PORT"
 export DANACO_TOO_TEST_PG_USER=admin
 "$@"

@@ -80,6 +80,10 @@ class TestShellConfig(unittest.TestCase):
         result = source_shell("tools/config.sh", 'printf "%s|%s|%s|%s" "$DANACO_TOO_HOOK_FULL" "$DANACO_TOO_ADB" "$DANACO_TOO_PYTHON_VERSION" "$DANACO_TOO_EXTENSION_ZIP_BUDGET"')
         self.assertEqual((result.returncode, result.stdout), (0, "0|adb|3.13|512000"))
 
+    def test_android_sdk_defaults_to_the_installation_on_the_server(self) -> None:
+        result = source_shell("tools/config.sh", 'printf "%s|%s" "$DANACO_TOO_ANDROID_SDK" "$ANDROID_HOME"')
+        self.assertEqual(result.stdout, "/danaco-nexus/danaco-programs/code/android/sdk|/danaco-nexus/danaco-programs/code/android/sdk")
+
     def test_derived_paths_follow_the_secrets_directory(self) -> None:
         result = source_shell("tools/config.sh", 'printf "%s" "$DANACO_TOO_UPDATE_KEY"', DANACO_TOO_SECRETS="/sekrety")
         self.assertEqual(result.stdout, "/sekrety/updater-signing.key")

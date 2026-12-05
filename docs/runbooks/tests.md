@@ -45,6 +45,9 @@ Uruchomienie na serwerze: `tools/test-cluster.sh python -m pytest -q tests/e2e`.
 
 Pominięcie testu nie jest zaliczeniem bramki wydania:
 
+- `tools/ladder.sh full` buduje `apps/extension/dist` przed testami rozszerzenia (`pnpm install --frozen-lockfile` w `apps/extension`, gdy brak `node_modules`, potem `node scripts/build.mjs`); brak `pnpm` albo błąd budowy kończy drabinę;
+- `tools/ladder.sh full` wykonuje `gradle test` (`packages/kotlin`) z Android SDK z `DANACO_TOO_ANDROID_SDK` (domyślnie `/danaco-nexus/danaco-programs/code/android/sdk`); brak `gradle` albo katalogu SDK z `platforms/` kończy drabinę błędem z instrukcją;
+
 - gdy `DANACO_TOO_E2E_<PLATFORM>=1`, a adapter platformy nie jest zarejestrowany, `require()` zgłasza `AssertionError`; pominięcie zostaje tylko wtedy, gdy platforma nie jest włączona zmienną;
 - `tools/ladder.sh release` z `DANACO_TOO_LADDER_EXTENSION=1` uruchamia zestaw rozszerzenia (`pnpm --dir apps/extension run build:e2e` i `run e2e --reporter=list,junit`) i liczy elementy `skipped` w raporcie junit; wartość większa od 0 oraz brak pliku junit są błędem kroku;
 - `DANACO_TOO_LADDER_ANDROID=1` i `DANACO_TOO_LADDER_WINDOWS=1` uruchamiają `tests/e2e` z odpowiednią zmienną `DANACO_TOO_E2E_<P>=1`; do czasu rejestracji adaptera kończy się to porażką, bo bramka nie może zostać zaliczona bez klienta.
