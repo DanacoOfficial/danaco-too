@@ -60,6 +60,8 @@ nazwą wydania (`<RRRRMMDD-GGMMSS>-<commit>`, `danaco-release status`), klienci 
   Dependabot jest wyłączony).
 
 ### Zmienione
+- `CONTRIBUTING.md` opisuje bieżące ustawienia GitHub organizacji: Dependabot (alerty i aktualizacje zabezpieczeń), skanowanie sekretów
+  z push protection i prywatne zgłaszanie podatności z konfiguracji bezpieczeństwa „Danaco — repozytoria publiczne”; GitHub Actions i CodeQL wyłączone.
 - Zmienne środowiska narzędzi i testów mają schemat `DANACO_TOO_<NAZWA>` bez aliasów (`LADDER_*`, `SCANS_REQUIRED`, `SEMGREP_RULES`, `PG_BIN`, `PYTHON_BASE`,
   `PYTHON_VERSION`, `ADB`, `ANDROID_HOME`, `DANACO_HOOK_FULL`, `TOO_*_PORT`, `FIREFOX_BIN`); zmienne systemowe i `DANACO_PROJECT_DIR` są wyjątkami.
 - Wartości domyślne ścieżek, adresów, kont, limitów i czasów rdzenia leżą w `config.py` (opcje) albo `constants.py` (stałe kontraktu); `integrations/settings.py`
