@@ -31,7 +31,10 @@ gitleaks git --redact --no-banner .
 
 Kontrole uruchamiają hooki lokalne (`.githooks`, aktywacja: `git config core.hooksPath .githooks`): `pre-commit` sprawdza zindeksowane zmiany
 (białe znaki, ruff, shellcheck, gitleaks, `python3 -I tools/standard/check-project-standard.py --staged`), `pre-push` uruchamia gitleaks na nowych
-commitach, `python3 -I tools/standard/check-project-standard.py --full` i `bash tools/ladder.sh fast`. Workflow GitHub Actions i Dependabot są wyłączone.
+commitach, `python3 -I tools/standard/check-project-standard.py --full` i `bash tools/ladder.sh fast`. Workflow GitHub Actions i skanowanie kodu CodeQL są wyłączone.
+Na GitHub działa wyłącznie konfiguracja bezpieczeństwa organizacji „Danaco — repozytoria publiczne”: graf zależności,
+alerty i aktualizacje zabezpieczeń Dependabot, skanowanie sekretów z blokadą wypychania (push protection) i prywatne
+zgłaszanie podatności.
 
 ## Wydania
 Kod trafia na serwer wyłącznie wydaniem z commita wypchniętego na GitHub (`deploy/README.md`):
