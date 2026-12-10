@@ -36,9 +36,11 @@
       const m = normalize(raw);
       document.querySelectorAll('[data-version]').forEach((el) => { el.textContent = m.version; });
       const table = document.getElementById('table-sum');
+      const published = new Set();
       for (const p of m.files || []) {
         const key = Object.keys(PREFIXES).find((k) => PREFIXES[k].test(p.file));
         if (key) {
+          published.add(key);
           document.querySelectorAll(`[data-file="${key}"]`).forEach((a) => { a.href = `/releases/${p.file}`; a.dataset.downloaded = p.file; });
           document.querySelectorAll(`[data-sha="${key}"]`).forEach((el) => { el.textContent = p.sha256; });
           document.querySelectorAll(`[data-size="${key}"]`).forEach((el) => { el.textContent = kb(p.size); });
@@ -60,6 +62,10 @@
           w.insertCell().append(pod);
         }
       }
+      // Odnośnik do pliku, którego nie ma w bieżącym wydaniu (na przykład MSI), jest ukrywany, a nie zostaje przy starej wersji.
+      document.querySelectorAll('[data-file]').forEach((a) => {
+        if (!published.has(a.dataset.file)) a.hidden = true;
+      });
     })
     .catch(() => {
       document.querySelectorAll('[data-error-manifest]').forEach((el) => { el.hidden = false; });
