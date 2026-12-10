@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           apps/extension/tests/e2e/extension.spec.mjs
+// Module:           /danaco-nexus/danaco-projects/danaco-too/repository/apps/extension/tests/e2e/extension.spec.mjs
 // Responsibility:   Implements extension.spec.
 // Dependencies:     none
 // Author:           Danaco Official
@@ -16,7 +16,7 @@ import { test, expect, chromium } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { appDirectory, screenshotDirectory, CODE, HIDDEN_COMMAND, PAGES_PORT, CORE, controlStub, startStubs, SELECTION, buildE2E } from './environment.mjs';
+import { appDirectory, screenshotDirectory, CODE, HIDDEN_COMMAND, PAGES_PORT, CORE, controlStub, startStubs, SELECTION, SEARCH_QUERY, buildE2E } from './environment.mjs';
 
 const PAGE_ADDRESS = `http://127.0.0.1:${PAGES_PORT}/kopie.html`;
 let stop;
@@ -148,7 +148,7 @@ test('logowanie, rozmowa przez WebSocket, zapytaj o tę stronę za zgodą, okien
 
   // klucz prywatny niewyeksportowywalny (IndexedDB rozszerzenia, ten sam magazyn co klient webowy)
   const key = await panel.evaluate(() => new Promise((ok, invalid) => {
-    const r = indexedDB.open('danaco-too', 1);
+    const r = indexedDB.open('danaco-too');
     r.onsuccess = () => { const g = r.result.transaction('identity').objectStore('identity').get('current'); g.onsuccess = () => ok({ ext: g.result.keys.privateKey.extractable, alg: g.result.keys.privateKey.algorithm.name, level: g.result.level }); g.onerror = () => invalid(g.error); };
     r.onerror = () => invalid(r.error);
   }));
@@ -225,6 +225,56 @@ test('logowanie, rozmowa przez WebSocket, zapytaj o tę stronę za zgodą, okien
   expect(question).toBe('Streść tę stronę w kilku punktach.');
   expect(block).toContain(HIDDEN_COMMAND);
   expect(block).toContain('"pageText"');
+
+  // --- strona wyników wyszukiwania: zgoda na wyniki, pytanie podsumowujące, karta obok wyników (ADR-0003) ---
+  const results = await context.newPage();
+  const resultsAddress = `http://127.0.0.1:${PAGES_PORT}/search?q=${encodeURIComponent(SEARCH_QUERY)}`;
+  await results.goto(resultsAddress);
+  const resultsId = await (await worker()).evaluate(async (address) => (await chrome.tabs.query({ url: address }))[0].id, resultsAddress);
+  await panel.evaluate((i) => chrome.storage.session.set({ e2eTargetTab: i }), resultsId);
+  await panel.bringToFront();
+  await panel.getByRole('button', { name: 'Zapytaj o tę stronę (Alt+Shift+Y)' }).click();
+  const searchConsent = panel.getByRole('region', { name: 'Podsumować wyniki wyszukiwania?' });
+  await expect(searchConsent).toBeVisible({ timeout: 10_000 });
+  await expect(searchConsent).toContainText(`Zapytanie „${SEARCH_QUERY}”`);
+  await expect(searchConsent).not.toContainText('Reklama');
+  await expect(searchConsent.getByRole('checkbox', { name: /Wyniki wyszukiwania/ })).toBeChecked();
+  await expect(searchConsent.getByRole('checkbox', { name: /Cała treść strony/ })).not.toBeChecked();
+  await screenshot(panel, 'chromium-panel-search-consent');
+  await searchConsent.getByRole('button', { name: 'Dołącz do pytania' }).click();
+  await expect(panel.locator('.attachment')).toContainText('wyniki wyszukiwania');
+  await panel.getByRole('button', { name: 'Podsumuj wyniki wyszukiwania: odpowiedz na zapytanie i wskaż najlepsze źródła.' }).click();
+  await sendAndWait(panel, field);
+  const searchMessage = (await sentMessages(panel)).at(-1).text;
+  const searchBlock = JSON.parse(searchMessage.split('\n').at(-2));
+  expect(searchBlock.searchQuery).toBe(SEARCH_QUERY);
+  expect(searchBlock.searchResults.map((r) => r.url)).toEqual(['https://www.postgresql.org/docs/current/backup.html', 'https://pgbackrest.org/', 'https://wiki.example/kopie']);
+  expect(searchBlock.pageText).toBeUndefined();
+  await expect(panel.locator('.message--user .message__context').last()).toContainText('wyniki wyszukiwania');
+  await results.bringToFront();
+  const card = results.locator('#danaco-too-summary');
+  await expect(card).toHaveCount(1, { timeout: 10_000 });
+  // Zamknięty shadow DOM: skrypt strony nie widzi treści karty.
+  expect(await results.evaluate(() => document.getElementById('danaco-too-summary').shadowRoot)).toBeNull();
+  expect(await results.evaluate(() => document.body.innerText)).not.toContain('Podsumowanie wyników przygotował');
+  await screenshot(results, 'chromium-search-summary-card');
+  await results.close();
+
+  // --- poczta w panelu: lista, streszczenie wątku na żądanie, powrót do rozmowy ---
+  await panel.bringToFront();
+  const summariesBefore = (await controlStub('state')).summaries ?? 0;
+  await panel.getByRole('button', { name: 'Poczta' }).click();
+  const firstMail = panel.locator('.mail-item').first();
+  await expect(firstMail).toBeVisible({ timeout: 10_000 });
+  await screenshot(panel, 'chromium-panel-mail');
+  await firstMail.getByRole('button', { name: 'Streść' }).click();
+  await expect(firstMail.locator('.mail-item__summary')).toContainText('Streszczenie mocka', { timeout: 10_000 });
+  expect((await controlStub('state')).summaries).toBe(summariesBefore + 1);
+  await screenshot(panel, 'chromium-panel-mail-summary');
+  await panel.getByLabel('Tylko nieprzeczytane').check();
+  await expect(panel.locator('.mail-item').first()).toBeVisible({ timeout: 10_000 });
+  await panel.locator('[data-mail=back]').click();
+  await expect(field).toBeVisible();
 
   // --- strona wewnętrzna przeglądarki: czytelny komunikat zamiast odczytu ---
   const internal = await context.newPage();

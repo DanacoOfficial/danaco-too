@@ -283,6 +283,29 @@ html:not([data-theme=dark]) .switch-theme .ik:first-child { display: none; }
 /* paski przewijania w barwach motywu (Firefox rysuje je inaczej niż Chromium) */
 .thread, .login, .hints { scrollbar-width: thin; scrollbar-color: var(--too-line-strong) transparent; }
 
+/* Widok „Poczta”: lista wiadomości z rdzenia i streszczenia wątków (lib/mail-view.ts). */
+.mail { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; scrollbar-color: var(--too-line-strong) transparent; }
+.mail__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* Przycisk powrotu odwraca strzałkę zestawu ikon, który nie ma osobnej ikony „wstecz”. */
+.mail__back .ik { transform: scaleX(-1); }
+.mail__title { flex: 1; font-size: var(--too-fs-title); line-height: var(--too-lh-title); }
+.mail__note { color: var(--too-text-3); font-size: var(--too-fs-label); line-height: var(--too-lh-label); }
+.mail__empty { color: var(--too-text-2); text-align: center; padding: 24px 8px; }
+.mail-list { display: grid; gap: 8px; }
+.mail-item { padding: 10px 12px; border-radius: var(--too-r-lg); background: var(--too-surface); border: 1px solid var(--too-line); display: grid; gap: 6px; }
+.mail-item__head { display: flex; align-items: baseline; gap: 8px; }
+.mail-item__sender { flex: 1; font-weight: 600; }
+.mail-item__time { flex: none; color: var(--too-text-3); font-size: var(--too-fs-label); font-variant-numeric: tabular-nums; }
+.mail-item__subject { color: var(--too-text-2); font-size: var(--too-fs-small); line-height: var(--too-lh-small); overflow-wrap: anywhere; }
+.mail-item__meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mail-item__meta .btn { margin-left: auto; }
+.mail-item__summary {
+  padding: 8px 10px; border-left: 3px solid var(--too-too); border-radius: 0 var(--too-r-sm) var(--too-r-sm) 0;
+  background: var(--too-surface-inset); font-size: var(--too-fs-small); line-height: var(--too-lh-small); white-space: pre-line; overflow-wrap: anywhere;
+}
+.mail-item__summary-title { font-weight: 600; color: var(--too-too); margin-bottom: 2px; }
+.mail-item__summary-note { margin-top: 6px; color: var(--too-text-3); font-size: var(--too-fs-label); }
+
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* Support: support@danaco-group.pl */

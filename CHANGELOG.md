@@ -14,6 +14,14 @@ Format według Keep a Changelog; wersje według Semantic Versioning. Wydania ser
 nazwą wydania (`<RRRRMMDD-GGMMSS>-<commit>`, `danaco-release status`), klienci numerem wersji.
 
 ## Niewydane
+### Dodane
+- Kontrakt 0.6.0: wiadomość `mail.summary` i typ `MailSummary` (zmiana addytywna). Rdzeń streszcza wątek poczty na żądanie (`POST /api/mail/{id}/summary`, akcja audytowana `mail.summary`, poziom `read`): treść wątku pobiera z JMAP i przekazuje modelowi wyłącznie jako dane zewnętrzne (`<dane-zewnetrzne>`, limit 3000 znaków); bez modelu albo po odmowie zwraca początek wiadomości (`source: snippet`). Streszczenie niczego nie zmienia w skrzynce.
+- Klient web: przycisk „Streść wątek” w widoku wiadomości z kartą streszczenia.
+- Rozszerzenie (ADR-0003): na stronie wyników wyszukiwarki (Google, Bing, DuckDuckGo, Brave, Startpage, Ecosia) karta zgody proponuje dołączenie samych wyników (do 8, bez reklam, z limitami długości) i pytanie podsumowujące; po odpowiedzi skrypt treści rysuje kartę podsumowania obok wyników w zamkniętym shadow DOM. Panel ma widok „Poczta” z listą wiadomości, filtrem nieprzeczytanych i streszczeniem wątku na żądanie.
+### Naprawione
+- Rozszerzenie rozpoznaje Google tylko pod domenami Google (`google.com`, `google.<kraj>`, `google.co.<kraj>`, `google.com.<kraj>`); host w rodzaju `google.pl.obcy.example` nie jest stroną wyników.
+- Plakietki stanu znów mają kolor i kształt: rozszerzenie generowało klasę `plakietka` zamiast `badge`, a klient web modyfikator `too-plakietka--*` zamiast `too-badge--*` (pozostałość zmiany nazw klas).
+- Rozszerzenie: test E2E otwiera bazę IndexedDB w bieżącej wersji (po migracji z Etapu 1 jest to wersja 2); wcześniej scenariusz logowania kończył się błędem `VersionError`.
 
 ## Klienci 0.1.5 — kandydat wydania, 2026-12-10
 - Wersja 0.1.5 (kod wersji 6) we wszystkich składnikach. Klienci 0.1.5 łączą się z rdzeniem po zmianie tras API na angielskie (klienci 0.1.4 wywołują dawne trasy, np. `/api/zdrowie`, które rdzeń od wydania z 5.12 zwraca jako 404) i przenoszą dane zapisane przez 0.1.4.

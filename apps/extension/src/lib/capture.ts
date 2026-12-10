@@ -14,12 +14,27 @@
  * tylko czyta tekst, nic nie wysyła. Wysyłka do rdzenia następuje dopiero po zgodzie w panelu.
  */
 import { LIMITS, sanitizeContext, sanitizeText, type PageContext } from './context.ts';
+import { E2E } from './environment.ts';
+import { readSearchResults, sanitizeResults, searchPage } from './search.ts';
 
 /** Funkcja wykonuje się w karcie i zwraca: tytuł, adres, zaznaczenie i widoczny tekst. */
 function readPage(): Partial<PageContext> {
   const selection = String(getSelection() ?? '');
   const content = document.body ? document.body.innerText : '';
   return { title: document.title, address: location.href, selection, content };
+}
+
+/** Funkcja dokłada wyniki wyszukiwania, gdy adres karty jest stroną wyników; błąd odczytu wyników zostawia samą treść strony. */
+async function addSearchResults(tabId: number, context: PageContext): Promise<void> {
+  const page = searchPage(context.address, E2E);
+  if (!page) return;
+  try {
+    const [result] = await chrome.scripting.executeScript({ target: { tabId }, func: readSearchResults });
+    const results = sanitizeResults(result?.result);
+    if (results.length) context.search = { engine: page.engine, query: page.query, results };
+  } catch {
+    // Strona wyników bez dostępu do wyników zostaje zwykłą stroną: treść i zaznaczenie są już odczytane.
+  }
 }
 
 export class ReadError extends Error {
@@ -44,6 +59,7 @@ export async function readTab(tab: chrome.tabs.Tab | undefined, margin?: Partial
     // odczyt wraca bez zaznaczenia. Menu kontekstowe zna jednak zaznaczony tekst (zapas.zaznaczenie) — użyj go wtedy.
     if (!context.selection && margin?.selection) context.selection = sanitizeText(margin.selection, LIMITS.selection);
     if (!context.address && !context.content && !context.selection) throw new ReadError('Strona nie zwróciła treści.');
+    await addSearchResults(tab.id, context);
     return context;
   } catch (error) {
     if (margin && (margin.selection || margin.address)) return sanitizeContext(margin);

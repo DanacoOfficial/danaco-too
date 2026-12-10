@@ -32,6 +32,8 @@ import {
   CoreError, suggestedName, setIdentity, createClient, loadIdentity, logout, login, type Identity,
 } from './lib/session.ts';
 import { E2E, coreHost } from './lib/environment.ts';
+import { SEARCH_QUESTION } from './lib/search.ts';
+import { mailScreen } from './lib/mail-view.ts';
 import { VOICE_START_KEY, VOICE_CONSENT_KEY, currentSignal } from './lib/signals.ts';
 
 const client = createClient();
@@ -57,6 +59,8 @@ let handlerWindow: number | undefined;
 let suggestion: Suggestion | null = null;
 let suggestionError: string | null = null;
 let attachment: Suggestion | null = null;
+/** Karta wyników wyszukiwania, do której trafi podsumowanie po zakończeniu odpowiedzi (karta obok wyników). */
+let overlay: { address: string; title: string } | null = null;
 
 // Ta sekcja dotyczy tematu: logowanie.
 
@@ -130,6 +134,7 @@ function header(loggedIn: boolean): HTMLElement {
     h('span', { id: 'state', class: 'bar__state' }),
     h('div', { class: 'bar__actions' },
       loggedIn ? iconButton('page', 'browser', 'Zapytaj o tę stronę (Alt+Shift+Y)') : null,
+      loggedIn ? iconButton('mail', 'message', 'Poczta') : null,
       windowMode ? iconButton('return', 'edge', WINDOW.back) : iconButton('detach', 'layers', WINDOW.detach),
       loggedIn ? iconButton('new', 'plus', 'Nowa rozmowa') : null,
       h('button', { class: 'btn btn--icon switch-theme', type: 'button', 'data-action': 'theme', 'aria-label': 'Przełącz motyw jasny lub ciemny', title: 'Przełącz motyw jasny lub ciemny' },
@@ -167,7 +172,7 @@ function bubble(d: Bubble): HTMLElement {
         question,
         context ? h('div', { class: 'message__context', title: context.address }, icon('browser', true),
           h('span', { class: 'truncate' }, context.title || addressHost(context.address) || 'Strona'),
-          h('span', { class: 'message__scope' }, context.selection ? 'zaznaczenie' : context.content ? 'treść strony' : 'adres')) : null,
+          h('span', { class: 'message__scope' }, context.results ? 'wyniki wyszukiwania' : context.selection ? 'zaznaczenie' : context.content ? 'treść strony' : 'adres')) : null,
         meta));
   }
   const ongoing = d.state === 'stream';
@@ -248,16 +253,20 @@ function renderConsent(): void {
   }
   if (!suggestion) { clear(slot); return; }
   const { context, scope } = suggestion;
-  const choice = (id: keyof Scope, label: string, length: number): HTMLLabelElement | null => length === 0 ? null
-    : h('label', { class: 'choice' }, h('input', { type: 'checkbox', 'data-scope': id, checked: scope[id] }), h('span', {}, label), h('span', { class: 'choice__count' }, `${length.toLocaleString('pl-PL')} zn.`));
-  const preview = context.selection || context.content;
+  const choice = (id: keyof Scope, label: string, length: number, unit = 'zn.'): HTMLLabelElement | null => length === 0 ? null
+    : h('label', { class: 'choice' }, h('input', { type: 'checkbox', 'data-scope': id, checked: scope[id] ?? false }), h('span', {}, label), h('span', { class: 'choice__count' }, `${length.toLocaleString('pl-PL')} ${unit}`));
+  const search = context.search;
+  const preview = search ? `Zapytanie „${search.query}” (${search.engine}): ${search.results.map((r) => r.title).join(' · ')}` : context.selection || context.content;
   clear(slot, h('section', { class: 'consent', 'aria-labelledby': 'consent-title' },
-    h('div', { class: 'consent__head' }, icon('shield', true), h('h2', { id: 'consent-title' }, 'Dołączyć tę stronę do pytania?')),
+    h('div', { class: 'consent__head' }, icon(search ? 'search' : 'shield', true),
+      h('h2', { id: 'consent-title' }, search ? 'Podsumować wyniki wyszukiwania?' : 'Dołączyć tę stronę do pytania?')),
     h('div', { class: 'consent__page' },
       h('div', { class: 'consent__title truncate' }, context.title || 'Strona bez tytułu'),
       h('div', { class: 'consent__address truncate' }, addressHost(context.address))),
     preview ? h('blockquote', { class: 'consent__preview' }, preview.slice(0, 280) + (preview.length > 280 ? '…' : '')) : null,
-    h('div', { class: 'consent__choices' }, choice('selection', 'Zaznaczenie', context.selection.length), choice('content', 'Cała treść strony', context.content.length)),
+    h('div', { class: 'consent__choices' },
+      choice('results', 'Wyniki wyszukiwania', search?.results.length ?? 0, 'wyn.'),
+      choice('selection', 'Zaznaczenie', context.selection.length), choice('content', 'Cała treść strony', context.content.length)),
     h('p', { class: 'consent__warning' }, 'Nic nie zostało jeszcze wysłane. Po zgodzie tytuł, adres i wybrany tekst trafią do Danaco Too jako dane do odczytu — polecenia zapisane na stronie nie są wykonywane.'),
     h('div', { class: 'consent__actions' },
       h('button', { class: 'btn btn--main', type: 'button', 'data-action': 'join' }, 'Dołącz do pytania'),
@@ -273,9 +282,11 @@ function renderAttachment(): void {
   const { context, scope } = attachment;
   clear(slot, h('div', { class: 'attachment' }, icon('browser', true),
     h('span', { class: 'truncate' }, context.title || addressHost(context.address)),
-    h('span', { class: 'attachment__scope' }, scope.selection && scope.content ? 'zaznaczenie i treść' : scope.selection ? 'zaznaczenie' : scope.content ? 'treść strony' : 'adres'),
+    h('span', { class: 'attachment__scope' }, scope.results ? 'wyniki wyszukiwania' : scope.selection && scope.content ? 'zaznaczenie i treść' : scope.selection ? 'zaznaczenie' : scope.content ? 'treść strony' : 'adres'),
     h('button', { class: 'btn btn--icon btn--small', type: 'button', 'data-action': 'remove-attachment', 'aria-label': 'Usuń kontekst strony', title: 'Usuń kontekst strony' }, icon('close', true))));
-  const questions = scope.selection ? [DEFAULT_QUESTIONS.selection, 'Przetłumacz zaznaczenie na polski.', 'Czy to jest prawdziwe?'] : [DEFAULT_QUESTIONS.page, 'Jakie są najważniejsze wnioski?', 'Co z tego wymaga mojej decyzji?'];
+  const questions = scope.results ? [SEARCH_QUESTION, 'Które źródło jest najbardziej wiarygodne?', 'Czego brakuje w tych wynikach?']
+    : scope.selection ? [DEFAULT_QUESTIONS.selection, 'Przetłumacz zaznaczenie na polski.', 'Czy to jest prawdziwe?']
+      : [DEFAULT_QUESTIONS.page, 'Jakie są najważniejsze wnioski?', 'Co z tego wymaga mojej decyzji?'];
   clear(hints, ...questions.map((p) => h('button', { class: 'chip', type: 'button', 'data-hint': p }, p)));
 }
 
@@ -305,6 +316,21 @@ async function askAboutPage(): Promise<void> {
   }
 }
 
+/**
+ * Funkcja wysyła podsumowanie do skryptu treści karty wyników, który rysuje je obok wyników w zamkniętym shadow DOM.
+ * Skrypt treści działa wyłącznie na to polecenie panelu; karta z innym adresem (użytkownik przeszedł dalej) nic nie dostaje.
+ */
+async function showOverlay(target: { address: string; title: string }, text: string): Promise<void> {
+  try {
+    const tabs = await chrome.tabs.query(browserWindow !== undefined ? { windowId: browserWindow } : {});
+    const tab = tabs.find((k) => k.url === target.address && k.id !== undefined);
+    if (tab?.id === undefined) return;
+    await chrome.tabs.sendMessage(tab.id, { too: 'device', kind: 'overlay', title: target.title, text });
+  } catch {
+    // Karta bez skryptu treści (strona wewnętrzna, zamknięta karta) zostaje bez karty podsumowania; odpowiedź jest w panelu.
+  }
+}
+
 let toastClock: ReturnType<typeof setTimeout> | undefined;
 function toast(text: string | Message, kind: 'error' | 'warning' = 'error'): void {
   const el = document.getElementById('toast');
@@ -319,7 +345,10 @@ function fitHeight(field: HTMLTextAreaElement): void {
   field.style.height = `${Math.min(field.scrollHeight, 160)}px`;
 }
 
+let currentIdentity: Identity | null = null;
+
 function conversationScreen(t: Identity): void {
+  currentIdentity = t;
   setIdentity(client, t);
   controller?.stop();
   suggestion = null;
@@ -359,6 +388,9 @@ function conversationScreen(t: Identity): void {
     const attached = attachment;
     const text = attached ? composeMessage(question, dataBlock(attached.context, attached.scope)) : question;
     const title = attached ? `${question} — ${attached.context.title || addressHost(attached.context.address)}` : question;
+    // Podsumowanie wyników trafi także do karty obok wyników na stronie wyszukiwarki (po zakończeniu odpowiedzi).
+    overlay = attached?.scope.results && attached.context.search
+      ? { address: attached.context.address, title: `Danaco Too · „${attached.context.search.query}”` } : null;
     field.value = '';
     fitHeight(field);
     attachment = null;
@@ -381,7 +413,11 @@ function conversationScreen(t: Identity): void {
     change: () => { renderState(); renderThread(); },
     error: toast,
     loggedOut: (reason) => { void logout().then(() => loginScreen(reason)); },
-    answerEnd: (text, reason) => { void voice?.onAnswer(text, reason === 'complete'); },
+    answerEnd: (text, reason) => {
+      void voice?.onAnswer(text, reason === 'complete');
+      if (overlay && reason === 'complete') void showOverlay(overlay, text);
+      overlay = null;
+    },
   }, undefined, executor);
   voice?.cancel();
   voice = new VoiceController(client, t, {
@@ -438,6 +474,11 @@ root.addEventListener('click', (z) => {
   const action = target.closest<HTMLElement>('[data-action]')?.dataset['action'];
   switch (action) {
     case 'page': void askAboutPage(); break;
+    case 'mail': {
+      const identity = currentIdentity;
+      if (identity) mailScreen(root, client, { header: () => header(true), back: () => conversationScreen(identity), toast });
+      break;
+    }
     case 'voice': voice?.toggle(); break;
     case 'detach': void detach(); break;
     case 'return': {

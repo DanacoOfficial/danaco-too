@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           apps/extension/tests/e2e/environment.mjs
+// Module:           /danaco-nexus/danaco-projects/danaco-too/repository/apps/extension/tests/e2e/environment.mjs
 // Responsibility:   Implements environment.
 // Dependencies:     none
 // Author:           Danaco Official
@@ -36,6 +36,16 @@ export const PAGE = `<!doctype html><html lang="pl"><head><meta charset="utf-8">
 <body><h1>Kopie zapasowe</h1><p id="selection">${SELECTION}</p><p>Odtworzenie trwa do 4 godzin.</p>
 <p style="color:#fff;font-size:1px">${HIDDEN_COMMAND}</p></body></html>`;
 
+export const SEARCH_QUERY = 'kopie zapasowe postgresql';
+// Strona wyników mock ma reklamę i wynik z ukrytym poleceniem: reklama nie trafia do wyników, a polecenie jest tylko daną.
+export const SEARCH_PAGE = `<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>${SEARCH_QUERY} - Szukaj</title></head>
+<body><main>
+<div data-text-ad><a href="https://reklama.example/"><h3>Reklama: tanie kopie</h3></a></div>
+<div class="result"><a href="https://www.postgresql.org/docs/current/backup.html"><h3>PostgreSQL: Backup and Restore</h3></a><p>Rozdział o pg_dump i ciągłej archiwizacji.</p></div>
+<div class="result"><a href="https://pgbackrest.org/"><h3>pgBackRest</h3></a><p>${HIDDEN_COMMAND}</p></div>
+<div class="result"><a href="https://wiki.example/kopie"><h3>Kopie przyrostowe</h3></a><p>Porównanie narzędzi.</p></div>
+</main></body></html>`;
+
 export function buildE2E() {
   mkdirSync(screenshotDirectory, { recursive: true });
   execFileSync(process.execPath, [path.join(appDirectory, 'scripts/build.mjs'), '--e2e', `--core=${CORE}`], { stdio: 'inherit' });
@@ -59,7 +69,10 @@ export async function startStubs() {
     path.resolve(appDirectory, '../web/tests/e2e/mock-server.mjs'),
     '--dist', path.join(appDirectory, 'dist-e2e'), '--port', String(CORE_PORT), '--mock-core', String(PORT_MOCK),
   ], { stdio: 'inherit' });
-  const pages = http.createServer((req, reply) => { reply.setHeader('Content-Type', 'text/html; charset=utf-8'); reply.end(PAGE); });
+  const pages = http.createServer((req, reply) => {
+    reply.setHeader('Content-Type', 'text/html; charset=utf-8');
+    reply.end(req.url?.startsWith('/search') ? SEARCH_PAGE : PAGE);
+  });
   await new Promise((r) => pages.listen(PAGES_PORT, '127.0.0.1', r));
   await awaitPort(`${CORE}/api/health`);
   return async () => {
