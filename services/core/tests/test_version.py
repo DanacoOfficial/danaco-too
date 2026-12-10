@@ -38,6 +38,12 @@ class TestVersion(unittest.TestCase):
             self.assertEqual(version_module.hash_git(), "abc123def456")
         version_module.hash_git.cache_clear()
 
+    def test_hash_from_release_directory_name(self) -> None:
+        module = Path("/srv/releases/20261205-162352-a095ff7/services/core/src/danaco_too/version.py")
+        self.assertEqual(version_module.hash_from_release_directory(module), "a095ff7")
+        self.assertIsNone(version_module.hash_from_release_directory(Path("/srv/repository/services/core/src/danaco_too/version.py")))
+        self.assertIsNone(version_module.hash_from_release_directory(Path("/srv/releases/20261205-162352-zzz/version.py")))
+
     def test_git_hash_has_valid_format(self) -> None:
         version_module.hash_git.cache_clear()
         with mock.patch.dict(os.environ, {}, clear=False):

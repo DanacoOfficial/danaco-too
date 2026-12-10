@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 from functools import lru_cache
 from pathlib import Path
@@ -21,13 +22,28 @@ from .config import load_config
 
 VERSION = __version__
 
+# Katalog wydania danaco-release ma nazwę <RRRRMMDD-GGMMSS>-<commit>, na przykład 20261205-162352-a095ff7.
+RELEASE_DIRECTORY = re.compile(r"^\d{8}-\d{6}-([0-9a-f]{7,40})$")
+
+
+def hash_from_release_directory(path: Path) -> str | None:
+    """Funkcja zwraca skrót commita z nazwy najbliższego katalogu wydania nad `path` albo None, gdy kod nie leży w katalogu wydania."""
+    for directory in path.parents:
+        match = RELEASE_DIRECTORY.match(directory.name)
+        if match:
+            return match.group(1)
+    return None
+
 
 @lru_cache(maxsize=1)
 def hash_git() -> str:
-    """Skrót commita pochodzi najpierw z DANACO_TOO_SHA (ustawiane przy wydaniu), potem z `git rev-parse`, a w ostateczności jest równy "unknown"."""
+    """Skrót commita pochodzi z DANACO_TOO_SHA, potem z nazwy katalogu wydania danaco-release, potem z `git rev-parse`, a w ostateczności jest równy "unknown"."""
     configuration = load_config()
     if configuration.sha:
         return configuration.sha
+    from_release = hash_from_release_directory(Path(__file__).resolve())
+    if from_release:
+        return from_release
     try:
         result = subprocess.run(
             ["git", "rev-parse", "--short=12", "HEAD"],
