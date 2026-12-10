@@ -342,7 +342,9 @@ class TestSec07IntegrityIReplays(unittest.TestCase):
         self.assertEqual(self.other.get("/api/status", nonce=nonce).status_code, 200)
 
     def test_repeated_signature_registered_before_time_window_is_rejected(self) -> None:
-        for offset in (-121, 121, -3600, 86400):
+        # Czas podpisu ma pełne sekundy: przy +121 s przełom sekundy między testem a rdzeniem daje różnicę 120 s, czyli jeszcze
+        # w oknie, więc przesunięcie w przód ma sekundę zapasu.
+        for offset in (-121, 122, -3600, 86400):
             with self.subTest(offset=offset):
                 self.assertEqual(self.u.get("/api/status", time=auth.unix_time() + offset).status_code, 401)
 

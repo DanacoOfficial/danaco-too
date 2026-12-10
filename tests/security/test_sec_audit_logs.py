@@ -227,8 +227,6 @@ class TestSecretLeakInLogs(unittest.TestCase):
                 self.assertIsInstance(json.loads(line), dict, f"wiersz dziennika nie jest JSON: {line[:80]}")
         self.assertEqual(uuid.UUID(client.id).version, 4)
 
-    @known_issue("ERROR-C6-11", "ws.py:191-192: zwykłe zamknięcie gniazda przez klienta (WebSocketDisconnect) trafia do dziennika jako ERROR "
-                              "(„błąd gniazda WebSocket”) — szum alarmowy: 70 wpisów ERROR na ~70 normalnych rozłączeń w pomiarze.")  # fmt: skip
     def test_normal_socket_disconnect_is_not_an_error_in_log(self) -> None:
         import sys
 
