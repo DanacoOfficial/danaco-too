@@ -23,6 +23,7 @@ nazwą wydania (`<RRRRMMDD-GGMMSS>-<commit>`, `danaco-release status`), klienci 
 - Rozszerzenie rozpoznaje Google tylko pod domenami Google (`google.com`, `google.<kraj>`, `google.co.<kraj>`, `google.com.<kraj>`); host w rodzaju `google.pl.obcy.example` nie jest stroną wyników.
 - Plakietki stanu znów mają kolor i kształt: rozszerzenie generowało klasę `plakietka` zamiast `badge`, a klient web modyfikator `too-plakietka--*` zamiast `too-badge--*` (pozostałość zmiany nazw klas).
 - Budżety rozmiaru (`tests/performance/size_budgets.sh`) liczą do limitu ZIP rozszerzenia tylko paczki rozszerzenia; wcześniej paczka klienta webowego `danaco-too-web-<wersja>.zip` przekraczała ten limit i przerywała `ladder release`. Instalator wydania `Danaco-Too_<wersja>_x64-setup.exe` podlega teraz budżetowi NSIS.
+- Skaner SEC12 (`tests/security/test_sec_artifacts.py`) przyjmuje w `sec_allowed.txt` wyjątki ograniczone do jednego wzorca (`glob :: nazwa wzorca`). Zbudowane paczki web, Windows i rozszerzenia są zwolnione tylko z wzorca „sudo”, bo zawierają etykiety interfejsu w rodzaju „Działa: sudo bez hasła.”; klucze, adresy wewnętrzne i klucze SSH są w nich nadal wykrywane. Wcześniej `ladder release` przerywał się na tych etykietach.
 - Rozszerzenie: test E2E otwiera bazę IndexedDB w bieżącej wersji (po migracji z Etapu 1 jest to wersja 2); wcześniej scenariusz logowania kończył się błędem `VersionError`.
 
 ## Klienci 0.1.5 — kandydat wydania, 2026-12-10

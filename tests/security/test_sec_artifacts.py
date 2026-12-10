@@ -57,11 +57,18 @@ PATTERNS_PRIVILEGE = {
 }
 
 
-def _allowed() -> list[str]:
+def _allowed() -> list[tuple[str, str | None]]:
+    """Funkcja zwraca wyjątki (glob, nazwa wzorca); wpis bez „ :: nazwa” obejmuje wszystkie wzorce."""
     file = TEST_DIRECTORY / "sec_allowed.txt"
     if not file.exists():
         return []
-    return [w.strip() for w in file.read_text(encoding="utf-8").splitlines() if w.strip() and not w.startswith("#")]
+    entries = []
+    for line in file.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        glob, _, name = line.partition(" :: ")
+        entries.append((glob.strip(), name.strip() or None))
+    return entries
 
 
 def files_to_scan(roots: list[Path]) -> list[Path]:
@@ -85,13 +92,14 @@ def scan(patterns: dict[str, re.Pattern[bytes]], roots: list[Path]) -> list[str]
     hits = []
     for file in files_to_scan(roots):
         relative = str(file.relative_to(ROOT)) if file.is_relative_to(ROOT) else str(file)
-        if any(fnmatch.fnmatch(relative, pattern) for pattern in allowed):
+        exempt = {name for glob, name in allowed if fnmatch.fnmatch(relative, glob)}
+        if None in exempt:
             continue
         try:
             content = file.read_bytes()
         except OSError:
             continue
-        hits.extend(f"{relative}: {name}" for name, pattern in patterns.items() if pattern.search(content))
+        hits.extend(f"{relative}: {name}" for name, pattern in patterns.items() if name not in exempt and pattern.search(content))
     return hits
 
 
