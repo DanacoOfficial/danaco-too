@@ -329,9 +329,15 @@ if [ "$MODE" = release ]; then
   if [ "$DANACO_TOO_LADDER_ANDROID" = 1 ]; then
     logged_step android env DANACO_TOO_E2E_ANDROID=1 bash tools/test-cluster.sh "$PY" -m pytest -q -p no:cacheprovider tests/e2e \
       || error "zestaw emulatora Androida (tests/e2e z DANACO_TOO_E2E_ANDROID=1)"
-    logged_step android-start bash tests/performance/devices/start_android.sh cold || error "start Androida: zimny (P02)"
-    logged_step android-start-warm bash tests/performance/devices/start_android.sh warm || error "start Androida: ciepły (P03)"
-    ok "emulator Androida: przepływy E2E i start aplikacji"
+    ok "emulator Androida: przepływy E2E i trend startu aplikacji (test_device_start_time_trend)"
+    # Pomiar odbiorczy startu wymaga telefonu referencyjnego widocznego dla adb; emulator strefy jest dostępny tylko przez danaco-vm.
+    if "$DANACO_TOO_ADB" get-state > /dev/null 2>&1; then
+      logged_step android-start bash tests/performance/devices/start_android.sh cold || error "start Androida: zimny (P02)"
+      logged_step android-start-warm bash tests/performance/devices/start_android.sh warm || error "start Androida: ciepły (P03)"
+      ok "telefon referencyjny: start aplikacji zimny i ciepły"
+    else
+      skipped "pomiar odbiorczy startu Androida (P02, P03) — brak telefonu referencyjnego w adb ($DANACO_TOO_ADB get-state)"
+    fi
   else
     skipped "emulator Androida — DANACO_TOO_LADDER_ANDROID=1 (instrumentacja, maestro, start, bateria-trend)"
   fi

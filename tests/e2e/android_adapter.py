@@ -158,6 +158,21 @@ class AndroidAdapter:
     def kill(self) -> None:
         self.emulator.shell(f"am force-stop {PACKAGE}")
 
+    def start_times(self, mode: str, runs: int = 5) -> list[int]:
+        """Metoda mierzy czas startu aktywności (TotalTime z `am start -W`) w milisekundach: zimny po zatrzymaniu procesu, ciepły po powrocie do ekranu głównego."""
+        times = []
+        for _ in range(runs):
+            if mode == "cold":
+                self.kill()
+            else:
+                self.emulator.shell("input keyevent KEYCODE_HOME")
+            time.sleep(1)
+            output = self.emulator.shell(f"am start -W -n {PACKAGE}/.MainActivity")
+            total = next((line.split(":", 1)[1].strip() for line in output.splitlines() if line.strip().startswith("TotalTime")), "")
+            if total.isdigit():
+                times.append(int(total))
+        return times
+
     # Metody poniżej sterują interfejsem aplikacji.
 
     def wait_for(self, condition: Callable[[list[dict[str, Any]]], Any], limit_s: float = UI_LIMIT_S, step_s: float = 1.0) -> Any:

@@ -177,6 +177,20 @@ class TestAndroidScenarios(unittest.TestCase):
         self.assertEqual(self.phone.register(self.s.new_code()), {"paired": True})
         return self.s.wait(lambda: self.s.database.sql("SELECT id, name, type FROM devices WHERE revoked_at IS NULL", one=True))
 
+    def test_device_start_time_trend(self) -> None:
+        """Test mierzy start aplikacji na emulatorze jako trend i podaje medianę z 5 startów zimnych i 5 ciepłych.
+
+        Emulator strefy działa na procesorze bez akceleracji, więc wynik jest trendem, a nie odbiorem. Limity odbiorcze
+        (zimny start do 1,5 s, ciepły do 0,5 s) sprawdza skrypt pomiaru startu Androida na telefonie referencyjnym.
+        """
+        cold = self.phone.start_times("cold")
+        warm = self.phone.start_times("warm")
+        self.assertGreaterEqual(len(cold), 3, cold)
+        self.assertGreaterEqual(len(warm), 3, warm)
+        median = {name: sorted(times)[len(times) // 2] for name, times in (("cold", cold), ("warm", warm))}
+        print(f"start Androida na emulatorze (trend): zimny {median['cold']} ms {cold}, ciepły {median['warm']} ms {warm}")
+        self.assertLessEqual(median["warm"], median["cold"], median)
+
     def test_device_registration_code_key_in_keystore_fingerprint(self) -> None:
         """Scenariusz rejestracji na Androidzie: kod jednorazowy paruje telefon (klucz w Keystore), urządzenie jest aktywne w rdzeniu; ponowne użycie kodu po wyczyszczeniu danych aplikacji kończy się odmową i zrzutem komunikatu."""
         code = self.s.new_code()
