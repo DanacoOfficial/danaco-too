@@ -14,7 +14,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "danaco-too-worker"
-version = "0.2.0"
+version = "0.1.4"
 description = "Danaco Too — worker kolejki (SKIP LOCKED), planista integracji, retencja"
 requires-python = ">=3.13"
 dependencies = ["danaco-too-core"]

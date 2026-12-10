@@ -27,7 +27,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-from danaco_too import auth
+from danaco_too import __version__, auth
 from helpers import MODEL_MOCK, ROOT, TestDatabase, require_db, system_environment
 
 
@@ -120,7 +120,7 @@ class TestProbeInstance(unittest.TestCase):
     def test_health_and_unknown_paths(self) -> None:
         with urllib.request.urlopen(f"{self.address}/api/health", timeout=5) as answer:
             data = json.loads(answer.read())
-        self.assertEqual((data["status"], data["version"]), ("ok", "0.2.0"))
+        self.assertEqual((data["status"], data["version"]), ("ok", __version__))
         with self.assertRaises(urllib.error.HTTPError) as context:
             urllib.request.urlopen(f"{self.address}/api/nie-ma", timeout=5)
         self.assertEqual(context.exception.code, 404)

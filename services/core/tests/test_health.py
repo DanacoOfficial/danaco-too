@@ -12,6 +12,8 @@
 
 import unittest
 
+from danaco_too import __version__
+
 try:
     from danaco_too.application import create_app
     from starlette.testclient import TestClient
@@ -37,7 +39,7 @@ class TestHealth(unittest.TestCase):
 
     def test_health_returns_version(self) -> None:
         data = self.client.get("/api/health").json()
-        self.assertEqual(data["version"], "0.2.0")
+        self.assertEqual(data["version"], __version__)
 
     def test_unknown_path_returns_404_in_error_format(self) -> None:
         answer = self.client.get("/api/nie-ma")

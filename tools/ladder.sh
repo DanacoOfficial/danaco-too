@@ -14,6 +14,7 @@
 #                          zgodność tekstów interfejsu, świeżość kontraktu i tokenów
 #   tools/ladder.sh full   fast + testy integracyjne (mocki) + testy rdzenia na tymczasowym klastrze PostgreSQL 18
 #                          + testy klientów, gdy narzędzia działają: tsc/vitest Windows, cargo test, gradle test (brak = jawne pominięcie)
+#                          + aplikacja Android: gradle assembleDebug testDebugUnitTest lintDebug (wymaga Android SDK)
 #   tools/ladder.sh release  full + budżety rozmiaru, bezpieczeństwo (SEC01–SEC13), E2E rdzenia, wydajność rdzenia, zestawy platform
 #                            (emulator Androida, maszyna windows, rozszerzenie — gdy DANACO_TOO_LADDER_ANDROID/DANACO_TOO_LADDER_WINDOWS/DANACO_TOO_LADDER_EXTENSION=1)
 #                            Na release brak narzędzia (node, ruff, cargo, gradle, skanery zależności i kodu, pnpm) to błąd, nie pominięcie
@@ -178,6 +179,14 @@ if command -v node > /dev/null 2>&1 && node -e 'process.exit(process.features.ty
       || { tail -n 20 "$WORK/extension-build.log"; error "budowa apps/extension/dist (node scripts/build.mjs)"; }
     ok "rozszerzenie: zbudowano dist/chromium i dist/firefox"
   fi
+  # Kontrola typów rozszerzenia wykrywa błędy, których node --test nie widzi (użycie zmiennej przed deklaracją, złe typy wywołań).
+  if [ -x apps/extension/node_modules/.bin/tsc ]; then
+    (cd apps/extension && node_modules/.bin/tsc --noEmit -p .) > "$WORK/tsc-extension.log" 2>&1 \
+      || { tail -n 40 "$WORK/tsc-extension.log"; error "kontrola typów rozszerzenia (apps/extension: tsc --noEmit)"; }
+    ok "typy: apps/extension (tsc --noEmit)"
+  else
+    missing_tool "tsc rozszerzenia — brak apps/extension/node_modules (pnpm install w apps/extension)"
+  fi
   (cd apps/extension && node --test 'tests/unit/*.test.ts') > "$WORK/node-ext.log" 2>&1 \
     || { tail -n 40 "$WORK/node-ext.log"; error "testy jednostkowe rozszerzenia (apps/extension: node --test tests/unit)"; }
   ok "testy: apps/extension/tests/unit ($(grep -E '^ℹ pass ' "$WORK/node-ext.log" | tr -dc '0-9') przeszło)"
@@ -242,6 +251,10 @@ if [ "$MODE" = full ] || [ "$MODE" = release ]; then
   fi
   (cd packages/kotlin && gradle --no-daemon -q test) || error "gradle test (packages/kotlin)"
   ok "testy: packages/kotlin (gradle test, Android SDK: $DANACO_TOO_ANDROID_SDK)"
+  # Aplikacja Android: kompilacja, testy jednostkowe i lint (błąd kompilacji aplikacji nie może przejść niezauważony).
+  (cd apps/android && ANDROID_HOME="$DANACO_TOO_ANDROID_SDK" gradle --no-daemon -q assembleDebug testDebugUnitTest lintDebug) > "$WORK/gradle-android.log" 2>&1 \
+    || { grep -E '^e:|FAILED|Lint found|tests completed' "$WORK/gradle-android.log" | head -40; error "gradle assembleDebug testDebugUnitTest lintDebug (apps/android)"; }
+  ok "testy: apps/android (assembleDebug, testDebugUnitTest, lintDebug)"
 fi
 
 # --- 7–12. Bramka wydania (tylko release) ------------------------------

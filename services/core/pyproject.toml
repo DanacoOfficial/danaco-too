@@ -14,7 +14,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "danaco-too-core"
-version = "0.2.0"
+version = "0.1.4"
 description = "Danaco Too — rdzeń (API, WebSocket, pamięć, kolejka, brama modelu, agenci, dziennik audytowy)"
 requires-python = ">=3.13"
 dependencies = [

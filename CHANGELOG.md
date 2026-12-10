@@ -16,6 +16,11 @@ nazwą wydania (`<RRRRMMDD-GGMMSS>-<commit>`, `danaco-release status`), klienci 
 ## Niewydane
 
 ### Naprawione
+- Aplikacja Android kompiluje się: gałęzie `OutState.SENDING` (stan „Wysyłanie…”, bez raportu do rdzenia, bo na łączu to nadal `scheduled`) i `CoreEvent.ActionRequest` w `DeviceCoordinator.kt`, `ChatState.kt` i `SmsQueueScreen.kt`. Testy jednostkowe aplikacji (114) i lint przechodzą: poprawione wywołanie `ActionLog`, oczekiwane kanały powiadomień (`important`, `info`), uruchamianie wykonawcy w `backgroundScope` (`runCurrent`), jawne sprawdzenie zgody na powiadomienia w `AssistantSystem.kt`.
+- Klient web: ikony znów się wyświetlają (`icon()` generuje atrybuty `name`/`small`, które czyta element `too-icon`). Kolizja nazw po tłumaczeniu rozdzielona: dymek rozmowy `.too-message`, ramka komunikatu `.too-notice` (web, ekran parowania Windows, makiety); wiersz listy `.app-list-row` oddzielony od układu `.app-row`; tabela dziennika w karcie `too-card`; `too-icon-background--*` w powiadomieniu. Na telefonie podpowiedzi rozmowy są jednym przewijanym wierszem i nie zasłaniają wiadomości.
+- Rozszerzenie: działania modelu w stronie (klik, wypełnienie, odczyt) nie kończą się `ReferenceError` (funkcja `activeTabId` w `browser-adapter.ts` nie jest przesłaniana przez zmienną `tabId`). Komunikaty mają klasę `.notice`, dymki rozmowy `.message`. Testy E2E opisują uprawnienia poziomu full z ADR-15 (`tabs`, `notifications`, stały skrypt treści) i tekst „zaznaczenie”.
+- Strony `/pobierz/` i ekran „Aplikacje” czytają także manifest `latest.json` sprzed zmiany nazw pól (`wersja`, `pliki`, `nazwa`, `plik`, `rozmiar`), więc wersja, rozmiary i sumy SHA-256 są widoczne przed pierwszą pełną publikacją.
+
 - Komentarze, docstringi i dokumenty spełniają `style_guard.py` bez naruszeń blokujących: pełne zdania z orzeczeniem, brak skrótów myślowych i strzałek, brak oznaczeń literowo-numerycznych scenariuszy i brak daty prac w polu `Version` nagłówków. Generator kontraktu oznacza pliki wygenerowane znacznikiem `@generated`. Zachowanie programu bez zmian.
 - Sześć testów strumieni (`TestStreamCleanup`, `TestRevocationClosesStreams`) przechodzi: strumień SSE czytany jest z prawdziwego serwera uvicorn (`Environment.live_client`),
   bo `TestClient` Starlette nie zwraca odpowiedzi przed jej zakończeniem. Kod produktu bez zmian.
@@ -60,6 +65,8 @@ nazwą wydania (`<RRRRMMDD-GGMMSS>-<commit>`, `danaco-release status`), klienci 
   Dependabot jest wyłączony).
 
 ### Zmienione
+- `tools/ladder.sh`: krok 3b wykonuje `tsc --noEmit` rozszerzenia, a krok 6b (`full`, `release`) buduje i testuje aplikację Android (`gradle assembleDebug testDebugUnitTest lintDebug`).
+- `tools/release/version.sh` obejmuje także `apps/web/package.json`, rdzeń i workera (`pyproject.toml`, `__version__`); cały produkt ma jeden numer wydania (schemat 0.1.1–0.1.10, potem 0.2.1). Rdzeń i worker wracają z `0.2.0` do bieżącego numeru produktu `0.1.4`. Pliki z właściwym numerem nie są przepisywane.
 - `CONTRIBUTING.md` opisuje bieżące ustawienia GitHub organizacji: Dependabot (alerty i aktualizacje zabezpieczeń), skanowanie sekretów
   z push protection i prywatne zgłaszanie podatności z konfiguracji bezpieczeństwa „Danaco — repozytoria publiczne”; GitHub Actions i CodeQL wyłączone.
 - Zmienne środowiska narzędzi i testów mają schemat `DANACO_TOO_<NAZWA>` bez aliasów (`LADDER_*`, `SCANS_REQUIRED`, `SEMGREP_RULES`, `PG_BIN`, `PYTHON_BASE`,

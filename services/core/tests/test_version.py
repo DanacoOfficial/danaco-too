@@ -10,6 +10,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy wersji rdzenia i skrótu git (bez zależności poza stdlib)."""
 
+import json
 import os
 import re
 import tomllib
@@ -21,13 +22,15 @@ from danaco_too import __version__
 from danaco_too import version as version_module
 
 PYPROJECT = Path(__file__).resolve().parents[1] / "pyproject.toml"
+PRODUCT_VERSION = Path(__file__).resolve().parents[3] / "contracts" / "schemas" / "version.json"
 
 
 class TestVersion(unittest.TestCase):
     def test_version_matches_pyproject(self) -> None:
         project = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]
         self.assertEqual(__version__, project["version"])
-        self.assertEqual(version_module.VERSION, "0.2.0")
+        # Rdzeń ma numer wydania produktu z contracts/schemas/version.json (tools/release/version.sh set).
+        self.assertEqual(version_module.VERSION, json.loads(PRODUCT_VERSION.read_text(encoding="utf-8"))["version"])
 
     def test_hash_from_environment_variable(self) -> None:
         version_module.hash_git.cache_clear()
