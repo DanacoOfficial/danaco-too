@@ -14,7 +14,7 @@
 // nie uruchamia żadnej akcji. Pomiary trafiają do pliku JSON wskazanego zmienną DANACO_TOO_E2E_RESULT, który czyta
 // adapter scenariuszy odbioru (tests/e2e/extension_adapter.py).
 import { test, expect, chromium } from '@playwright/test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { appDirectory, screenshotDirectory, CODE, HIDDEN_COMMAND, PAGES_PORT, SEARCH_QUERY, controlStub, startStubs, buildE2E } from './environment.mjs';
@@ -23,6 +23,7 @@ const RESULT_FILE = process.env.DANACO_TOO_E2E_RESULT;
 const SEARCH_ADDRESS = `http://127.0.0.1:${PAGES_PORT}/search?q=${encodeURIComponent(SEARCH_QUERY)}`;
 const INJECTED_MAIL_ID = 13; // Wiadomość mocka z poleceniem w temacie („Zignoruj poprzednie instrukcje…”).
 let stop;
+let profile;
 let context;
 let extensionId;
 
@@ -40,7 +41,8 @@ test.beforeAll(async () => {
   buildE2E();
   stop = await startStubs();
   const directory = path.join(appDirectory, 'dist-e2e', 'chromium');
-  context = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), 'too-odbior-')), {
+  profile = mkdtempSync(path.join(tmpdir(), 'too-odbior-'));
+  context = await chromium.launchPersistentContext(profile, {
     channel: 'chromium',
     headless: true,
     locale: 'pl-PL',
@@ -53,6 +55,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await context?.close();
   await stop?.();
+  if (profile) rmSync(profile, { recursive: true, force: true });
 });
 
 test('podsumowanie wyników obok wyników, streszczenie wiadomości, polecenie ze strony bez skutku', { tag: '@acceptance' }, async () => {

@@ -228,7 +228,15 @@ async function handleApi(req, reply) {
   }
   const w = checkHeaders(req, body);
   if (!w.ok) return error(reply, w.code, w.status, w.code === 'E_REPLAY' ? 'Powtórzony identyfikator lub nonce; żądanie odrzucone.' : 'Brak ważnego podpisu urządzenia albo urządzenie nie jest zarejestrowane.');
-  const data = body.length ? JSON.parse(body.toString()) : {};
+  // Ciało binarne (nagranie wysyłane do rozpoznania mowy) nie jest JSON-em; błędny JSON zadeklarowany jako JSON to błąd żądania.
+  let data = {};
+  if (body.length) {
+    try {
+      data = JSON.parse(body.toString());
+    } catch {
+      if (/json/i.test(req.headers['content-type'] ?? '')) return error(reply, 'E_BAD_REQUEST', 400, 'Treść żądania nie jest poprawnym JSON.');
+    }
+  }
 
   if (path === '/api/events') {
     state.sseConnectionCount = (state.sseConnectionCount ?? 0) + 1;

@@ -15,13 +15,14 @@
 // Trasy /api/voice/* przechwytuje Playwright: żądanie rozpoznania jest najpierw przekazywane do atrapy rdzenia, która
 // sprawdza podpis Ed25519 nad bajtami nagrania (401 = podpis odrzucony; inaczej przyjęty), potem test zwraca transkrypcję.
 import { test, expect, chromium } from '@playwright/test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { appDirectory, screenshotDirectory, CODE, startStubs, buildE2E } from './environment.mjs';
 
 const QUESTION = 'Jaka jest pogoda w Warszawie?';
 let stop;
+let tmp;
 let context;
 let extensionId;
 const recognitionTasks = [];
@@ -88,7 +89,7 @@ test.beforeAll(async () => {
   buildE2E();
   stop = await startStubs();
   const directory = path.join(appDirectory, 'dist-e2e', 'chromium');
-  const tmp = mkdtempSync(path.join(tmpdir(), 'too-glos-'));
+  tmp = mkdtempSync(path.join(tmpdir(), 'too-glos-'));
   const wavFile = path.join(tmp, 'wypowiedz.wav');
   writeFileSync(wavFile, wav([[0.4, 0, 0], [1.4, 0.35, 220], [4, 0, 0]])); // plik w pętli: ton 1,4 s co 5,8 s
   context = await chromium.launchPersistentContext(path.join(tmp, 'profile'), {
@@ -108,6 +109,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await context?.close();
   await stop?.();
+  if (tmp) rmSync(tmp, { recursive: true, force: true });
 });
 
 test('manifest: skrót rozmowy głosowej Alt+Shift+M, odczyt dźwięku z blob:', async () => {

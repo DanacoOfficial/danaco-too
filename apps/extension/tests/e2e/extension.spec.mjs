@@ -13,13 +13,14 @@
 // Panel boczny i okienko nie są sterowalne z Playwrighta, więc ich strony (panel.html, popup.html) otwierane są jako karty
 // rozszerzenia w rozmiarze panelu; menu kontekstowe i skróty wywoływane są przez haczyk testowy w service workerze.
 import { test, expect, chromium } from '@playwright/test';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { appDirectory, screenshotDirectory, CODE, HIDDEN_COMMAND, PAGES_PORT, CORE, controlStub, startStubs, SELECTION, buildE2E } from './environment.mjs';
 
 const PAGE_ADDRESS = `http://127.0.0.1:${PAGES_PORT}/kopie.html`;
 let stop;
+let profile;
 let context;
 let extensionId;
 
@@ -79,7 +80,8 @@ test.beforeAll(async () => {
   buildE2E();
   stop = await startStubs();
   const directory = path.join(appDirectory, 'dist-e2e', 'chromium');
-  context = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), 'too-rozszerzenie-')), {
+  profile = mkdtempSync(path.join(tmpdir(), 'too-rozszerzenie-'));
+  context = await chromium.launchPersistentContext(profile, {
     channel: 'chromium',
     headless: true,
     locale: 'pl-PL',
@@ -92,6 +94,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await context?.close();
   await stop?.();
+  if (profile) rmSync(profile, { recursive: true, force: true });
 });
 
 test('manifest załadowany: uprawnienia poziomu full (ADR-15), skróty, panel boczny', async () => {

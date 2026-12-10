@@ -354,7 +354,9 @@ if [ "$MODE" = release ]; then
     command -v pnpm > /dev/null 2>&1 || error "release z DANACO_TOO_LADDER_EXTENSION=1 wymaga pnpm"
     JUNIT_EXTENSION="$RELEASE_RESULT/$SHA-extension.xml"
     rm -f "$JUNIT_EXTENSION"
-    logged_step extension bash -c 'pnpm --dir apps/extension install --frozen-lockfile \
+    # Chromium tworzy gniazdo SingletonSocket w TMPDIR, a ścieżka gniazda Unix ma najwyżej 107 znaków; katalog roboczy drabiny
+    # jest o jeden poziom za głęboko, więc zestawy przeglądarkowe dostają katalog tymczasowy konta (profile usuwają same).
+    logged_step extension env TMPDIR="$TMP" bash -c 'pnpm --dir apps/extension install --frozen-lockfile \
       && pnpm --dir apps/extension run build:e2e \
       && PLAYWRIGHT_JUNIT_OUTPUT_FILE="$1" pnpm --dir apps/extension run e2e --grep-invert @acceptance --reporter=list,junit' _ "$JUNIT_EXTENSION" \
       || error "zestaw rozszerzenia (pnpm --dir apps/extension run build:e2e && run e2e)"
@@ -369,7 +371,7 @@ END
 )" || error "nie udało się odczytać wyniku junit: $JUNIT_EXTENSION"
     [ "$SKIPPED" = 0 ] || error "zestaw rozszerzenia: pominięte testy ($SKIPPED) w $JUNIT_EXTENSION"
     # Scenariusz odbioru podsumowań (znacznik @acceptance) uruchamia adapter rozszerzenia z tests/e2e, który sprawdza jego pomiary.
-    logged_step extension-acceptance env DANACO_TOO_E2E_EXTENSION=1 bash tools/test-cluster.sh "$PY" -m pytest -q -p no:cacheprovider \
+    logged_step extension-acceptance env TMPDIR="$TMP" DANACO_TOO_E2E_EXTENSION=1 bash tools/test-cluster.sh "$PY" -m pytest -q -p no:cacheprovider \
       tests/e2e -k test_device_search_overlay_and_mail || error "scenariusz odbioru rozszerzenia (tests/e2e z DANACO_TOO_E2E_EXTENSION=1)"
     ok "rozszerzenie: przepływy E2E (Playwright, 0 pominiętych) i scenariusz odbioru podsumowań"
   else
