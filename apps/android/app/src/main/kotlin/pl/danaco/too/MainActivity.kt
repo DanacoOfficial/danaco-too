@@ -17,9 +17,15 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import pl.danaco.too.service.CoreConnectionService
@@ -27,6 +33,7 @@ import pl.danaco.too.ui.TooApp
 import pl.danaco.too.ui.theme.TooTheme
 
 /** FragmentActivity (nie ComponentActivity), bo BiometricPrompt wymaga fragmentów. */
+@OptIn(ExperimentalComposeUiApi::class)
 class MainActivity : FragmentActivity() {
     /** Ekran do otwarcia z powiadomienia albo widżetu — odczytywany przez TooApp. */
     private var requestedScreen by mutableStateOf<String?>(null)
@@ -51,7 +58,10 @@ class MainActivity : FragmentActivity() {
         }
         setContent {
             TooTheme {
-                TooApp(container, requestedScreen, focusInput) { requestedScreen = null }
+                // Znaczniki testTag są widoczne jako resource-id w drzewie UIAutomator, z którego korzysta adapter scenariuszy odbioru (tests/e2e).
+                Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
+                    TooApp(container, requestedScreen, focusInput) { requestedScreen = null }
+                }
             }
         }
     }

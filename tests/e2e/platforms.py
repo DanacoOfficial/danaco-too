@@ -62,6 +62,11 @@ class DevicePlatform:
             raise AssertionError(f"{scenario}: {self.variable}=1, ale adapter platformy {self.name} nie jest zarejestrowany ({self.phase})")
         return self.adapter
 
+    def not_automated(self, scenario: str, step: str, reason: str) -> None:
+        """Metoda pomija scenariusz bez automatyzacji z powodem; zarejestrowany adapter nie może sprawić, że szkielet przejdzie pozornie."""
+        self.require(scenario, step)
+        raise unittest.SkipTest(f"{scenario} ({step}): brak automatyzacji na platformie {self.name} — {reason}")
+
 
 ANDROID = DevicePlatform("Android (emulator `android` API 35 / telefon)", "DANACO_TOO_E2E_ANDROID", "klienta Android", "android-emulator, maestro")
 WINDOWS = DevicePlatform("Windows (maszyna `windows`)", "DANACO_TOO_E2E_WINDOWS", "klienta Windows", "maszyna-windows, tauri-driver")

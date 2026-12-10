@@ -1,0 +1,9 @@
+{
+  "name": "danaco-too-e2e-windows-driver",
+  "private": true,
+  "type": "module",
+  "description": "Sterownik interfejsu klienta Windows w maszynie strefy windows (WebView2 przez CDP).",
+  "dependencies": {
+    "playwright-core": "1.63.0"
+  }
+}

@@ -87,6 +87,42 @@ def platform_enabled(variable: str) -> bool:
     """Czy scenariusze platformy urządzeniowej są włączone (DANACO_TOO_E2E_ANDROID, _WINDOWS, _EXTENSION = 1)."""
     return _flag(variable)
 
+
+# Port 13200 należy do portów serwera, które strefa maszyn `android` przekazuje do emulatora jako 10.0.2.2:<port> (vm-pools.json, host_ports).
+DEFAULT_DEVICE_CORE_PORT = 13200
+DEVICE_HOST_ADDRESS = "10.0.2.2"  # To jest adres serwera widziany z emulatora strefy `android`.
+
+
+def device_core_port() -> int:
+    """Funkcja zwraca port rdzenia testowego dla scenariuszy urządzeń (DANACO_TOO_E2E_DEVICE_PORT, domyślnie 13200)."""
+    return _port("DANACO_TOO_E2E_DEVICE_PORT", DEFAULT_DEVICE_CORE_PORT)
+
+
+def vm_program() -> str:
+    """Funkcja zwraca program strefy maszyn wirtualnych (DANACO_TOO_VM, domyślnie `danaco-vm` z PATH)."""
+    return os.environ.get("DANACO_TOO_VM", "") or "danaco-vm"
+
+
+def android_job() -> str:
+    """Funkcja zwraca identyfikator działającej sesji strefy `android` do ponownego użycia (DANACO_TOO_E2E_ANDROID_JOB, domyślnie pusty)."""
+    return os.environ.get("DANACO_TOO_E2E_ANDROID_JOB", "")
+
+
+def android_debug_apk(root: Path) -> Path:
+    """Funkcja zwraca APK debug klienta Android (DANACO_TOO_E2E_ANDROID_APK, domyślnie wynik `gradle assembleDebug`)."""
+    value = os.environ.get("DANACO_TOO_E2E_ANDROID_APK", "")
+    return Path(value) if value else root / "apps" / "android" / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
+
+
+def windows_job() -> str:
+    """Funkcja zwraca identyfikator działającej sesji strefy `windows` do ponownego użycia (DANACO_TOO_E2E_WINDOWS_JOB, domyślnie pusty)."""
+    return os.environ.get("DANACO_TOO_E2E_WINDOWS_JOB", "")
+
+
+def windows_e2e_installer() -> str:
+    """Funkcja zwraca gotowy instalator testowy klienta Windows (DANACO_TOO_E2E_WINDOWS_INSTALLER, domyślnie pusty: adapter go buduje)."""
+    return os.environ.get("DANACO_TOO_E2E_WINDOWS_INSTALLER", "")
+
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

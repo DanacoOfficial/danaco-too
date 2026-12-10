@@ -37,11 +37,20 @@ Rdzeń z emulatorem Androida, rdzeń z maszyną `windows` oraz rozszerzenie w Pl
 
 | Plik | Zawartość |
 |---|---|
-| `scenarios/test_acceptance_scenarios.py` | scenariusze odbioru: część rdzeniowa działa zawsze (rejestracja, strumień odpowiedzi, agent w tle, wstrzyknięcia w treści, drugie urządzenie, odwołanie urządzenia, odporność na SMS i kolejka offline), części urządzeniowe są szkieletami z mockiem platformy |
-| `platforms.py` | mocki platform Android, Windows i rozszerzenie; `require()` pomija test z opisem tego, co go włączy; przy jawnie włączonej platformie (`DANACO_TOO_E2E_<P>=1`) bez zarejestrowanego adaptera test kończy się porażką |
-| `conftest.py` | ścieżki do programu integracyjnego rdzenia (klaster próbny, klient podpisujący) |
+| `scenarios/test_acceptance_scenarios.py` | scenariusze odbioru: część rdzeniowa działa zawsze (rejestracja, strumień odpowiedzi, agent w tle, wstrzyknięcia w treści, drugie urządzenie, odwołanie urządzenia, odporność na SMS i kolejka offline); klasa `TestAndroidScenarios` wykonuje na emulatorze rejestrację, rozmowę tekstową, odwołanie urządzenia i kolejkę offline w trybie samolotowym; klasa `TestWindowsScenarios` wykonuje na maszynie `windows` program przy kursorze (S09) oraz autostart, zasobnik i przybornik (S10); pozostałe części urządzeniowe są pomijane z powodem |
+| `platforms.py` | platformy Android, Windows i rozszerzenie; `require()` pomija test z opisem tego, co go włączy; przy jawnie włączonej platformie (`DANACO_TOO_E2E_<P>=1`) bez zarejestrowanego adaptera test kończy się porażką; `not_automated()` pomija scenariusz bez automatyzacji z powodem także przy zarejestrowanym adapterze |
+| `android_adapter.py` | adapter Androida: sesja strefy `android` przez `danaco-vm`, instalacja APK debug, sterowanie aplikacją przez drzewo UIAutomator (znaczniki `testTag` jako `resource-id`) |
+| `windows_adapter.py` | adapter Windows: sesja strefy `windows` przez `danaco-vm`, wariant testowy instalatora, rdzeń zastępczy w maszynie, sterowanie interfejsem przez port debugowania WebView2 i pulpitem przez UI Automation oraz wejście VNC |
+| `windows/build-installer.sh` | wariant testowy instalatora NSIS: CSP i zakres pluginu HTTP dopuszczają rdzeń zastępczy na `127.0.0.1` maszyny |
+| `windows/driver.mjs`, `windows/package.json` | sterownik interfejsu w maszynie (`playwright-core`, `connectOverCDP`): parowanie z opcjami pierwszego uruchomienia, rozmowa, strony WebView2, program przy kursorze z pomiarem czasu |
+| `windows/desktop.ps1` | działania na pulpicie maszyny: zatwierdzanie okna potwierdzenia klucza, okno z tekstem do zaznaczenia, wykaz okien procesu (widoczne przez UI Automation, ukryte przez EnumWindows) |
+| `conftest.py` | ścieżki do programu integracyjnego rdzenia (klaster próbny, klient podpisujący), rejestracja adapterów Androida i Windows przy `DANACO_TOO_E2E_ANDROID=1` i `DANACO_TOO_E2E_WINDOWS=1` oraz zamknięcie sesji maszyn po przebiegu |
 
 Uruchomienie na serwerze: `tools/test-cluster.sh python -m pytest -q tests/e2e`. Część urządzeniową włączają zmienne `DANACO_TOO_E2E_ANDROID=1`, `DANACO_TOO_E2E_WINDOWS=1`, `DANACO_TOO_E2E_EXTENSION=1` oraz rejestracja adaptera przez klienta. Kryteria zaliczenia scenariuszy są w docstringach testów.
+
+Scenariusze Androida wymagają APK debug (`gradle assembleDebug` w `apps/android`; inny plik wskazuje `DANACO_TOO_E2E_ANDROID_APK`). Rdzeń testowy nasłuchuje na `127.0.0.1:13200` (`DANACO_TOO_E2E_DEVICE_PORT`), a strefa `android` przekazuje ten port do emulatora jako `http://10.0.2.2:13200` (`host_ports` w `/danaco-nexus/danaco-services/vm-broker/config/vm-pools.json`); aplikacja debug dopuszcza HTTP do tego adresu. Adapter uruchamia własną sesję emulatora i zamyka ją po przebiegu; przy poprawianiu testów `DANACO_TOO_E2E_ANDROID_JOB=<zadanie>` wskazuje sesję uruchomioną wcześniej poleceniem `danaco-vm --zadanie <zadanie> android start`, której adapter nie zamyka. SMS przychodzący, połączenie i odcisk palca (S05, S06, S07, S14) wymagają konsoli emulatora, której strefa nie udostępnia, a S03, S04 i S08 wymagają telefonu fizycznego; te scenariusze są pomijane z powodem.
+
+Scenariusze Windows wymagają wariantu testowego instalatora: adapter buduje go poleceniem `tests/e2e/windows/build-installer.sh <katalog>` albo bierze gotowy plik z `DANACO_TOO_E2E_WINDOWS_INSTALLER`. Maszyna `windows` nie widzi serwera, więc adapter uruchamia w niej rdzeń zastępczy (`apps/web/tests/e2e/mock-server.mjs` na `127.0.0.1:4599` z `tests/integration/mocks/mock_core.py` na `127.0.0.1:18491`) i zapisuje `coreUrl` w `%APPDATA%\pl.danaco.too.windows\settings.json`. Port debugowania WebView2 (`9222`) włącza polityka `HKLM\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments` dla `danaco-too-windows.exe`, bo Tauri pomija zmienną `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`. Maszyna nie ma Windows Hello, więc okno „Danaco Too — potwierdzenie” zatwierdza `desktop.ps1 confirm`. Zaznaczenie tekstu i skrót Ctrl+Spacja idą wejściem VNC maszyny, bo Windows nie oddaje fokusu procesowi uruchomionemu w tle. S10 zamiast wylogowania wykonuje polecenie z wpisu `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` w sesji pulpitu. Część komputera w S12 jest pomijana z powodem: maszyna nie widzi rdzenia testowego serwera, a emulator nie widzi maszyny. `DANACO_TOO_E2E_WINDOWS_JOB=<zadanie>` wskazuje sesję uruchomioną wcześniej, której adapter nie zamyka.
 
 Pominięcie testu nie jest zaliczeniem bramki wydania:
 
@@ -50,7 +59,7 @@ Pominięcie testu nie jest zaliczeniem bramki wydania:
 
 - gdy `DANACO_TOO_E2E_<PLATFORM>=1`, a adapter platformy nie jest zarejestrowany, `require()` zgłasza `AssertionError`; pominięcie zostaje tylko wtedy, gdy platforma nie jest włączona zmienną;
 - `tools/ladder.sh release` z `DANACO_TOO_LADDER_EXTENSION=1` uruchamia zestaw rozszerzenia (`pnpm --dir apps/extension run build:e2e` i `run e2e --reporter=list,junit`) i liczy elementy `skipped` w raporcie junit; wartość większa od 0 oraz brak pliku junit są błędem kroku;
-- `DANACO_TOO_LADDER_ANDROID=1` i `DANACO_TOO_LADDER_WINDOWS=1` uruchamiają `tests/e2e` z odpowiednią zmienną `DANACO_TOO_E2E_<P>=1`; do czasu rejestracji adaptera kończy się to porażką, bo bramka nie może zostać zaliczona bez klienta.
+- `DANACO_TOO_LADDER_ANDROID=1` i `DANACO_TOO_LADDER_WINDOWS=1` uruchamiają `tests/e2e` z odpowiednią zmienną `DANACO_TOO_E2E_<P>=1`; obie platformy mają zarejestrowane adaptery, a scenariusze bez automatyzacji są pomijane z powodem.
 
 ## Testy bezpieczeństwa (`tests/security`)
 

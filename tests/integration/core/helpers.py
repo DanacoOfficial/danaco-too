@@ -220,17 +220,27 @@ class Environment:
         Serwer działa w tej samej pętli co usługi aplikacji (pula bazy i centrum zdarzeń nie przechodzą między pętlami).
         """
         if self._live_client is None:
+            self.serve()
+        return self._live_client
+
+    def serve(self, port: int = 0) -> str:
+        """Metoda uruchamia prawdziwy serwer uvicorn na podanym porcie (0 oznacza wolny port) i zwraca jego adres.
+
+        Stały port służy scenariuszom urządzeń: emulator widzi port serwera przekazany przez strefę maszyn jako 10.0.2.2:<port>.
+        """
+        if self._live_client is None:
             import uvicorn
 
-            with socket.socket() as sock:
-                sock.bind((LOOPBACK_ADDRESS, 0))
-                port = sock.getsockname()[1]
+            if port == 0:
+                with socket.socket() as sock:
+                    sock.bind((LOOPBACK_ADDRESS, 0))
+                    port = sock.getsockname()[1]
             configuration = uvicorn.Config(self.app, host=LOOPBACK_ADDRESS, port=port, lifespan="off", log_config=None, access_log=False)
             self._live = uvicorn.Server(configuration)
             self._live_task = self.client.portal.start_task_soon(self._live.serve)
             self.wait(lambda: self._live.started, LIVE_START_LIMIT_S)
             self._live_client = httpx.Client(base_url=f"http://{LOOPBACK_ADDRESS}:{port}", timeout=None)
-        return self._live_client
+        return str(self._live_client.base_url).rstrip("/")
 
     def stop(self) -> None:
         if self._live_client is not None:
