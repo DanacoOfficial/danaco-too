@@ -201,7 +201,7 @@ class TestChannelWebSocket(unittest.TestCase):
     def test_challenge_signature_readiness_and_answer_stream(self) -> None:
         with self.u.open_ws() as (ws, ready):
             self.assertEqual(ready["payload"]["deviceId"], self.u.id)
-            self.assertEqual(ready["payload"]["contractVersion"], "0.5.0")
+            self.assertEqual(ready["payload"]["contractVersion"], "0.6.0")
             self.assertFalse(ready["payload"]["resumed"])
             ws.send_json({"type": "chat.message", "id": (key := str(uuid.uuid4())), "sessionId": self.conversation, "status": "ok",
                           "timestamp": "2026-10-14T10:00:00.000Z", "payload": {"conversationId": self.conversation, "text": "strumień"}})  # fmt: skip

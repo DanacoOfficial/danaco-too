@@ -99,7 +99,7 @@ class TestContractRoutes(unittest.TestCase):
         self.assertEqual(policy.action_level("device.revoke"), "change")
 
     def test_contract_version_and_envelope_with_event_number(self) -> None:
-        self.assertEqual(CONTRACT["contractVersion"], "0.5.0")
+        self.assertEqual(CONTRACT["contractVersion"], "0.6.0")
         fields = {p["name"]: p for p in CONTRACT["envelope"]["fields"]}
         self.assertFalse(fields["seq"]["required"])
         self.assertFalse(fields["correlationId"]["required"])

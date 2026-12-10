@@ -1,6 +1,6 @@
 """@generated: nie edytuj ręcznie, zmiany wprowadza się w contracts/schemas/contract.json i tools/contracts/generate.mjs.
 
-Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash ee3a4bac030f049c.
+Źródło: contracts/schemas/contract.json, contractVersion 0.6.0, hash 295a38c210beb6be.
 Atrybuty mają nazwy pól JSON (camelCase), dzięki czemu to_dict/from_dict nie tłumaczą nazw.
 """
 
@@ -12,8 +12,8 @@ from dataclasses import dataclass
 from enum import Enum, IntEnum
 from typing import Any
 
-CONTRACT_VERSION = "0.5.0"
-CONTRACT_HASH = "ee3a4bac030f049c"
+CONTRACT_VERSION = "0.6.0"
+CONTRACT_HASH = "295a38c210beb6be"
 
 class ContractValidationError(ValueError):
     """Dane nie spełniają kontraktu (bez treści wiadomości w komunikacie)."""
@@ -1639,6 +1639,37 @@ class MailDraftList:
 
 
 @dataclass
+class MailSummary:
+    """Streszczenie wątku wiadomości; treść pobiera rdzeń przez JMAP, klient podaje tylko numer wiadomości."""
+
+    messageId: int  # Numer wiadomości.
+    subject: str  # Temat wiadomości.
+    sender: str  # Adres nadawcy.
+    summary: str  # Streszczenie (najwyżej 3000 znaków) albo fragment wiadomości.
+    source: str  # model (streszczenie modelu) albo snippet (fragment wiadomości, gdy model jest niedostępny).
+
+    @classmethod
+    def from_dict(cls, data: Any) -> MailSummary:
+        _require_fields(data, ("messageId", "subject", "sender", "summary", "source"), "MailSummary")
+        return cls(
+            messageId=_as_int(data["messageId"]),
+            subject=_as_str(data["subject"]),
+            sender=_as_str(data["sender"]),
+            summary=_as_str(data["summary"]),
+            source=_as_str(data["source"]),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        result["messageId"] = self.messageId
+        result["subject"] = self.subject
+        result["sender"] = self.sender
+        result["summary"] = self.summary
+        result["source"] = self.source
+        return result
+
+
+@dataclass
 class CalendarEventInfo:
     """Wydarzenie kalendarza."""
 
@@ -2441,6 +2472,7 @@ EVENT_PAYLOADS: dict[str, type] = {
     "mail.sync": Empty,
     "mail.draft": MailDraftRequest,
     "mail.draft_list": Empty,
+    "mail.summary": Empty,
     "calendar.list": Empty,
     "calendar.sync": Empty,
     "calendar.propose": CalendarProposalRequest,
@@ -2513,6 +2545,7 @@ EVENT_DIRECTIONS: dict[str, str] = {
     "mail.sync": "client_to_core",
     "mail.draft": "client_to_core",
     "mail.draft_list": "client_to_core",
+    "mail.summary": "client_to_core",
     "calendar.list": "client_to_core",
     "calendar.sync": "client_to_core",
     "calendar.propose": "client_to_core",

@@ -9,8 +9,9 @@
 // Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Wiadomości (makieta too-06): poczta z poziomem autonomii, podsumowanie, projekt odpowiedzi i zatwierdzenie.
-// API rdzenia: GET /api/mail, POST /api/mail/refresh, GET /api/mail/drafts, POST /api/mail/{id}/draft, POST /api/queue/{id}/approve|odrzuc, GET /api/autonomy.
-import type { AutonomyList, MailDraftInfo, MailMessageInfo } from '@danaco-too/contract';
+// API rdzenia: GET /api/mail, POST /api/mail/refresh, GET /api/mail/drafts, POST /api/mail/{id}/draft, POST /api/mail/{id}/summary,
+// POST /api/queue/{id}/approve|odrzuc, GET /api/autonomy.
+import type { AutonomyList, MailDraftInfo, MailMessageInfo, MailSummary } from '@danaco-too/contract';
 import { CoreError } from '../core/client.ts';
 import { t, TEXT } from '../text/pl.ts';
 import { relativeTime, escapeHtml, icon, initials, badge, emptyState, skeletonState, type BadgeKind } from './html.ts';
@@ -131,6 +132,8 @@ export function mountMessages(app: App, root: HTMLElement): () => void {
   let unread = false;
   let selectedId: number | null = null;
   let working = false;
+  // Streszczenia wątków są trzymane do opuszczenia ekranu; wartość null oznacza trwające żądanie.
+  const summaries = new Map<number, MailSummary | null>();
   const inProgress = new Set<number>(); // Zbiór zawiera zadania kolejki z trwającym zatwierdzeniem lub odrzuceniem.
   const generation = generationCounter();
 
@@ -177,10 +180,23 @@ export function mountMessages(app: App, root: HTMLElement): () => void {
       <div class="too-card app-card-small"><div class="too-eyebrow" style="margin-bottom:6px">${escapeHtml(t(T.summary, { account: m.account, time: relativeTime(m.receivedAt) }))}</div>
         <p style="font-size:14px"><b>${escapeHtml(m.subject || T.withoutSubject)}</b></p>${m.snippet ? `<p class="app-meta" style="margin-top:6px">${escapeHtml(m.snippet)}</p>` : ''}
         <div class="app-row" style="margin-top:8px">${badge(m.label === 'urgent' ? 'warning' : '', LABEL_NAMES[m.label] ?? m.label)}<span class="app-meta">${escapeHtml(t(T.confidence, { n: Math.round(m.confidence * 100) }))}</span></div>${m.reasons.length ? detailsBlock(t(T.reasonsDetails, { reasons: m.reasons.join('; ') })) : ''}</div>
+      ${summaryBlock(m.id)}
       ${draftHtml}
       <div class="too-card app-card-small"><div class="app-category__head"><span>${escapeHtml(m.category)}</span><span class="app-meta">${escapeHtml(t(T.categoryLevel, { n: level }))}</span></div>
         <div class="too-levels" role="group" aria-label="${escapeHtml(t(T.levelAria, { category: m.category }))}">${LEVELS.map((p) => `<button type="button" aria-pressed="${p.level === level}" disabled><b>${p.level}</b>${escapeHtml(p.name)}</button>`).join('')}</div>
         ${full() ? '' : `<p class="app-meta" style="margin-top:8px">${escapeHtml(T.levelReadOnly)}</p>`}</div>`;
+  }
+
+  function summaryBlock(id: number): string {
+    const summary = summaries.get(id);
+    if (summary === undefined) {
+      return `<div><button class="too-btn too-btn--secondary too-btn--small" type="button" data-action="summarize" data-id="${id}">${icon('message', true)}${escapeHtml(T.summarizeThread)}</button></div>`;
+    }
+    if (summary === null) {
+      return `<div><button class="too-btn too-btn--secondary too-btn--small" type="button" disabled aria-busy="true">${escapeHtml(T.summarizing)}</button></div>`;
+    }
+    return `<div class="too-card app-card-small" id="thread-summary"><div class="too-eyebrow" style="margin-bottom:6px">${escapeHtml(T.threadSummary)}</div>
+      <p style="font-size:14px;white-space:pre-line">${escapeHtml(summary.summary)}</p>${summary.source === 'snippet' ? `<p class="app-meta" style="margin-top:6px">${escapeHtml(T.summarySnippet)}</p>` : ''}</div>`;
   }
 
   async function load(): Promise<void> {
@@ -242,6 +258,15 @@ export function mountMessages(app: App, root: HTMLElement): () => void {
         void app.client.replyDraft(Number(button.dataset['id'])).then((s) => {
           drafts = [s, ...drafts.filter((x) => x.messageId !== s.messageId)];
         }).catch((e) => error(e, T.draftError)).finally(() => { working = false; if (active) renderDetail(); });
+        break;
+      }
+      case 'summarize': {
+        const id = Number(button.dataset['id']);
+        summaries.set(id, null); renderDetail();
+        void app.client.mailSummary(id).then((s) => { summaries.set(id, s); }).catch((e) => {
+          summaries.delete(id);
+          error(e, T.summaryError);
+        }).finally(() => { if (active) renderDetail(); });
         break;
       }
       case 'send':

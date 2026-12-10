@@ -12,7 +12,7 @@
 import type {
   AutonomyList, AutonomySetting, AuditList, CalendarEventList, ContextSnapshot, ConversationInfo, ConversationList,
   CredentialCheckResult, CredentialCreate, CredentialInfo, CredentialList, DecisionList, DecisionShown, DeviceActionResult, DeviceList,
-  DeviceRegistered, Envelope, HealthStatus, JobInfo, MailDraftInfo, MailDraftList, MailList, MemoryDeleted, MemoryItem,
+  DeviceRegistered, Envelope, HealthStatus, JobInfo, MailDraftInfo, MailDraftList, MailList, MailSummary, MemoryDeleted, MemoryItem,
   MemoryList, MemoryUpdate, MemoryWrite, MessageAccepted, MessageInfo, MessageList, OrderList, SystemSnapshot, UsageSummary,
 } from '@danaco-too/contract';
 import { clockOffset, setFromHeaderDate } from './time.ts';
@@ -249,6 +249,8 @@ export class CoreClient {
   mailDrafts = (limit = PAGE_SIZE) => this.task<MailDraftList>('GET', `/api/mail/drafts?limit=${limit}`);
   replyDraft = (id: number, instruction?: string) =>
     this.task<MailDraftInfo>('POST', `/api/mail/${id}/draft`, instruction ? { instruction: instruction } : {});
+  /** Streszczenie wątku: klient podaje tylko numer wiadomości, treść pobiera rdzeń przez JMAP (ADR-0003). */
+  mailSummary = (id: number) => this.task<MailSummary>('POST', `/api/mail/${id}/summary`, {});
   approveTask = (id: number) => this.task<JobInfo>('POST', `/api/queue/${id}/approve`, {});
   rejectTask = (id: number) => this.task<JobInfo>('POST', `/api/queue/${id}/reject`, {});
 

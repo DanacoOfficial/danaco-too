@@ -378,6 +378,14 @@ function handleModules(req, reply, url, data, w) {
     state.queueTasks.set(draft.jobId, draft);
     return sendJson(reply, 201, draft);
   }
+  const summary = /^\/api\/mail\/(\d+)\/summary$/.exec(s);
+  if (summary && m === 'POST') {
+    const id = Number(summary[1]);
+    const message = state.mail.find((x) => x.id === id);
+    if (!message) return error(reply, 'E_NOT_FOUND', 404, 'Nie znaleziono żądanego zasobu.');
+    state.summaries = (state.summaries ?? 0) + 1;
+    return sendJson(reply, 200, { messageId: id, subject: message.subject, sender: message.sender, summary: `Streszczenie mocka: ${message.subject}. Nadawca prosi o odpowiedź.`, source: 'model' });
+  }
   const col = /^\/api\/queue\/(\d+)\/(approve|reject)$/.exec(s);
   if (col) {
     const id = Number(col[1]);
@@ -484,7 +492,7 @@ const server = http.createServer((req, reply) => {
         broadcast(envelope('access.changed', accessDescription(entry)));
       }
     }
-    return sendJson(reply, 200, { ok: true, ws: state.wsEnabled, wsConnections: state.wsConnectionCount ?? 0, connectionsSse: state.sseConnectionCount ?? 0, accesses: state.accesses.length });
+    return sendJson(reply, 200, { ok: true, ws: state.wsEnabled, wsConnections: state.wsConnectionCount ?? 0, connectionsSse: state.sseConnectionCount ?? 0, accesses: state.accesses.length, summaries: state.summaries ?? 0 });
   }
   if (req.url.startsWith('/api/')) handleApi(req, reply).catch((e) => { console.error(e); if (!reply.headersSent) error(reply, 'E_INTERNAL', 500, 'Wewnętrzny błąd atrapy.'); });
   else staticFile(req, reply);

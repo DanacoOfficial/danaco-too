@@ -148,7 +148,7 @@ class Handler(BaseHTTPRequestHandler):
             envelope(
                 "device.registered",
                 data.get("sessionId", "mock"),
-                {"deviceId": str(uuid.uuid4()), "level": level, "contractVersion": "0.5.0"},
+                {"deviceId": str(uuid.uuid4()), "level": level, "contractVersion": "0.6.0"},
             ),
         )
 

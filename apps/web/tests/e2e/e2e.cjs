@@ -170,6 +170,10 @@ async function step(name, work) {
       await page.click('[data-label=""]');
       await page.waitForFunction(() => document.querySelectorAll('.app-message').length === 3);
       await page.click('.app-message[data-message="11"]');
+      // Streszczenie wątku: klient wysyła tylko numer wiadomości (POST /api/mail/11/summary), treść pobiera rdzeń.
+      await page.click('[data-action=summarize]');
+      await page.waitForSelector('#thread-summary:has-text("Streszczenie mocka")');
+      assert.equal((await stub('state')).summaries, 1);
       await page.click('[data-action=draft]');
       await page.waitForSelector('#project:has-text("potwierdzam czwartek")');
       await screenshot('04-messages-draft');

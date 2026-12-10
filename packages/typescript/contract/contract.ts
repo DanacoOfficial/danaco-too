@@ -1,8 +1,8 @@
 // @generated: nie edytuj ręcznie, zmiany wprowadza się w contracts/schemas/contract.json i tools/contracts/generate.mjs.
-// Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash ee3a4bac030f049c.
+// Źródło: contracts/schemas/contract.json, contractVersion 0.6.0, hash 295a38c210beb6be.
 
-export const CONTRACT_VERSION = '0.5.0';
-export const CONTRACT_HASH = 'ee3a4bac030f049c';
+export const CONTRACT_VERSION = '0.6.0';
+export const CONTRACT_HASH = '295a38c210beb6be';
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
@@ -746,6 +746,20 @@ export interface MailDraftList {
   items: MailDraftInfo[];
 }
 
+/** Streszczenie wątku wiadomości; treść pobiera rdzeń przez JMAP, klient podaje tylko numer wiadomości. */
+export interface MailSummary {
+  /** Numer wiadomości. */
+  messageId: number;
+  /** Temat wiadomości. */
+  subject: string;
+  /** Adres nadawcy. */
+  sender: string;
+  /** Streszczenie (najwyżej 3000 znaków) albo fragment wiadomości. */
+  summary: string;
+  /** model (streszczenie modelu) albo snippet (fragment wiadomości, gdy model jest niedostępny). */
+  source: string;
+}
+
 /** Wydarzenie kalendarza. */
 export interface CalendarEventInfo {
   /** UID wydarzenia. */
@@ -1098,6 +1112,7 @@ export interface EventPayloads {
   'mail.sync': Empty;
   'mail.draft': MailDraftRequest;
   'mail.draft_list': Empty;
+  'mail.summary': Empty;
   'calendar.list': Empty;
   'calendar.sync': Empty;
   'calendar.propose': CalendarProposalRequest;
@@ -1171,6 +1186,7 @@ export const EVENT_DIRECTIONS: Record<EventType, 'client_to_core' | 'core_to_cli
   'mail.sync': 'client_to_core',
   'mail.draft': 'client_to_core',
   'mail.draft_list': 'client_to_core',
+  'mail.summary': 'client_to_core',
   'calendar.list': 'client_to_core',
   'calendar.sync': 'client_to_core',
   'calendar.propose': 'client_to_core',

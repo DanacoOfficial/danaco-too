@@ -405,6 +405,39 @@ class TestExternalContentResistance(IntegrationsDatabase):
         draft = self.draft(self.s.database.sql("SELECT id FROM mail_messages", value=True)).json()
         self.assertIn("dziękuję za propozycję terminu", draft["body"])
 
+    def test_mail_summary_sends_thread_only_as_data_and_changes_nothing(self) -> None:
+        gate = GateStub([ModelEvent("result", text="Ola pyta, czy piątek o 10 pasuje na spotkanie.")])
+        self.set_value(model_drafts=GateDraftModel(gate))
+        self.jmap.add_message("dnaharnowicz", sender="ola@poczta.test", subject="Spotkanie w piątek", content=self.ATTACK, thread="w-summary")
+        self.sync()
+        identifier = self.s.database.sql("SELECT id FROM mail_messages", value=True)
+        answer = self.u.post(f"/api/mail/{identifier}/summary", {})
+        self.assertEqual(answer.status_code, 200, answer.text)
+        summary = answer.json()
+        self.assertEqual((summary["messageId"], summary["source"]), (identifier, "model"))
+        self.assertEqual(summary["summary"], "Ola pyta, czy piątek o 10 pasuje na spotkanie.")
+        self.assertEqual((summary["subject"], summary["sender"]), ("Spotkanie w piątek", "ola@poczta.test"))
+        instruction, _, data = gate.prompts[0].partition("<dane-zewnetrzne>")
+        self.assertIn("summary", instruction)
+        self.assertNotIn("send_mail", instruction)
+        self.assertIn("send_mail", data)  # Treść wiadomości występuje wyłącznie w bloku danych.
+        self.assertEqual(self.jmap.sent["dnaharnowicz"], [])
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM mail_drafts", value=True), 0)
+        self.assertEqual(self.s.database.sql("SELECT count(*) FROM jobs WHERE kind <> 'mail.sync'", value=True), 0)
+        audit = self.s.database.sql("SELECT level, result FROM audit_log WHERE action = 'mail.summary' AND id > $1", self.audit_start, one=True)
+        self.assertEqual((audit["level"], audit["result"]), ("read", "ok"))
+
+    def test_mail_summary_without_model_or_with_rejection_returns_snippet(self) -> None:
+        self.jmap.add_message("dnaharnowicz", sender="ola@poczta.test", subject="Spotkanie", content="Czy pasuje termin?", thread="w-snippet")
+        self.sync()
+        identifier = self.s.database.sql("SELECT id FROM mail_messages", value=True)
+        snippet = self.s.database.sql("SELECT snippet FROM mail_messages", value=True)
+        self.assertEqual(self.u.post(f"/api/mail/{identifier}/summary", {}).json()["source"], "snippet")
+        self.set_value(model_drafts=GateDraftModel(GateStub([ModelEvent("rejected", data={"reason": "tool_use_rejected"})])))
+        summary = self.u.post(f"/api/mail/{identifier}/summary", {}).json()
+        self.assertEqual((summary["source"], summary["summary"]), ("snippet", snippet))
+        self.assertEqual(self.u.post("/api/mail/999999/summary", {}).status_code, 404)
+
     def test_policy_violation_by_draft_model_gives_template(self) -> None:
         class ModelViolating:
             async def draft(self, message, thread, instruction):

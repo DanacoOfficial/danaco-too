@@ -45,6 +45,7 @@ INTEGRATION_ACTIONS: dict[str, tuple[str, bool]] = {
     "mail.sync": ("change", False),
     "mail.draft": ("change", False),
     "mail.draft_list": ("read", False),
+    "mail.summary": ("read", False),
     "calendar.list": ("read", False),
     "calendar.sync": ("change", False),
     "calendar.propose": ("read", False),
@@ -147,6 +148,18 @@ def _to_draft_contract(d: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in result.items() if v is not None}
 
 
+@route("mail.summary")
+async def mail_summary(request: Request, s: Services, device: Device) -> Result:
+    """Funkcja streszcza wątek wiadomości; klient podaje tylko numer, a treść pobiera rdzeń przez JMAP (ADR-0003)."""
+    number = core._number(request)
+    summary = await integrations(request).mail.summarize(number)
+    return Result(_to_summary_contract(summary), params={"messageId": number, "source": summary["source"]})
+
+
+def _to_summary_contract(summary: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in summary.items() if v is not None}
+
+
 @route("mail.draft_list")
 async def draft_list(request: Request, s: Services, device: Device) -> Result:
     drafts = await integrations(request).mail.list_drafts(_limit(request))
@@ -198,6 +211,7 @@ def routes() -> list[Route]:
         Route("/api/mail/refresh", refresh_mail, methods=["POST"]),
         Route("/api/mail/drafts", draft_list, methods=["GET"]),
         Route("/api/mail/{id:int}/draft", reply_draft, methods=["POST"]),
+        Route("/api/mail/{id:int}/summary", mail_summary, methods=["POST"]),
         Route("/api/calendar", calendar_list, methods=["GET"]),
         Route("/api/calendar/refresh", refresh_calendar, methods=["POST"]),
         Route("/api/calendar/proposal", slot_proposal, methods=["POST"]),

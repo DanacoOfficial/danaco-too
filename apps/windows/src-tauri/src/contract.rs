@@ -1,11 +1,11 @@
 // @generated: nie edytuj ręcznie, zmiany wprowadza się w contracts/schemas/contract.json i tools/contracts/generate.mjs.
-// Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash ee3a4bac030f049c.
+// Źródło: contracts/schemas/contract.json, contractVersion 0.6.0, hash 295a38c210beb6be.
 #![allow(dead_code)]
 
 use serde::{Deserialize, Serialize};
 
-pub const CONTRACT_VERSION: &str = "0.5.0";
-pub const CONTRACT_HASH: &str = "ee3a4bac030f049c";
+pub const CONTRACT_VERSION: &str = "0.6.0";
+pub const CONTRACT_HASH: &str = "295a38c210beb6be";
 
 /// Stan koperty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1117,6 +1117,26 @@ pub struct MailDraftList {
     pub items: Vec<MailDraftInfo>,
 }
 
+/// Streszczenie wątku wiadomości; treść pobiera rdzeń przez JMAP, klient podaje tylko numer wiadomości.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MailSummary {
+    /// Numer wiadomości.
+    #[serde(rename = "messageId")]
+    pub message_id: i64,
+    /// Temat wiadomości.
+    #[serde(rename = "subject")]
+    pub subject: String,
+    /// Adres nadawcy.
+    #[serde(rename = "sender")]
+    pub sender: String,
+    /// Streszczenie (najwyżej 3000 znaków) albo fragment wiadomości.
+    #[serde(rename = "summary")]
+    pub summary: String,
+    /// model (streszczenie modelu) albo snippet (fragment wiadomości, gdy model jest niedostępny).
+    #[serde(rename = "source")]
+    pub source: String,
+}
+
 /// Wydarzenie kalendarza.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CalendarEventInfo {
@@ -1613,6 +1633,7 @@ pub mod events {
     pub const MAIL_SYNC: &str = "mail.sync";
     pub const MAIL_DRAFT: &str = "mail.draft";
     pub const MAIL_DRAFT_LIST: &str = "mail.draft_list";
+    pub const MAIL_SUMMARY: &str = "mail.summary";
     pub const CALENDAR_LIST: &str = "calendar.list";
     pub const CALENDAR_SYNC: &str = "calendar.sync";
     pub const CALENDAR_PROPOSE: &str = "calendar.propose";

@@ -1,5 +1,5 @@
 // @generated: nie edytuj ręcznie, zmiany wprowadza się w contracts/schemas/contract.json i tools/contracts/generate.mjs.
-// Źródło: contracts/schemas/contract.json, contractVersion 0.5.0, hash ee3a4bac030f049c.
+// Źródło: contracts/schemas/contract.json, contractVersion 0.6.0, hash 295a38c210beb6be.
 package pl.danaco.too.contract
 
 import kotlinx.serialization.KSerializer
@@ -12,8 +12,8 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonElement
 
-const val CONTRACT_VERSION: String = "0.5.0"
-const val CONTRACT_HASH: String = "ee3a4bac030f049c"
+const val CONTRACT_VERSION: String = "0.6.0"
+const val CONTRACT_HASH: String = "295a38c210beb6be"
 
 /** Stan koperty. */
 @Serializable
@@ -813,6 +813,21 @@ data class MailDraftList(
     val items: List<MailDraftInfo>
 )
 
+/** Streszczenie wątku wiadomości; treść pobiera rdzeń przez JMAP, klient podaje tylko numer wiadomości. */
+@Serializable
+data class MailSummary(
+    /** Numer wiadomości. */
+    val messageId: Long,
+    /** Temat wiadomości. */
+    val subject: String,
+    /** Adres nadawcy. */
+    val sender: String,
+    /** Streszczenie (najwyżej 3000 znaków) albo fragment wiadomości. */
+    val summary: String,
+    /** model (streszczenie modelu) albo snippet (fragment wiadomości, gdy model jest niedostępny). */
+    val source: String
+)
+
 /** Wydarzenie kalendarza. */
 @Serializable
 data class CalendarEventInfo(
@@ -1193,6 +1208,7 @@ object ContractEvents {
     const val MAIL_SYNC: String = "mail.sync"
     const val MAIL_DRAFT: String = "mail.draft"
     const val MAIL_DRAFT_LIST: String = "mail.draft_list"
+    const val MAIL_SUMMARY: String = "mail.summary"
     const val CALENDAR_LIST: String = "calendar.list"
     const val CALENDAR_SYNC: String = "calendar.sync"
     const val CALENDAR_PROPOSE: String = "calendar.propose"

@@ -1,5 +1,5 @@
 {
-  "contractVersion": "0.5.0",
+  "contractVersion": "0.6.0",
   "title": "Danaco Too — kontrakt komunikacji klientów z rdzeniem (wersja 0.2)",
   "description": "Jedyne źródło prawdy dla koperty, zdarzeń, tras HTTP, błędów i wyliczeń (ADR-5). Pliki w packages/{typescript,kotlin,python} oraz apps/windows/src-tauri/src/contract.rs są wytworami generatora tools/contracts/generate.mjs — nie edytuje się ich ręcznie. Zdarzenia z polem route opisują także trasę HTTP rdzenia (metoda i ścieżka; payload = ciało żądania, response = ciało odpowiedzi). Podpisano: Danaco Official.",
   "envelope": {
@@ -625,6 +625,17 @@
       ]
     },
     {
+      "name": "MailSummary",
+      "description": "Streszczenie wątku wiadomości; treść pobiera rdzeń przez JMAP, klient podaje tylko numer wiadomości.",
+      "fields": [
+        { "name": "messageId", "type": "int", "required": true, "description": "Numer wiadomości." },
+        { "name": "subject", "type": "string", "required": true, "description": "Temat wiadomości." },
+        { "name": "sender", "type": "string", "required": true, "description": "Adres nadawcy." },
+        { "name": "summary", "type": "string", "required": true, "description": "Streszczenie (najwyżej 3000 znaków) albo fragment wiadomości." },
+        { "name": "source", "type": "string", "required": true, "description": "model (streszczenie modelu) albo snippet (fragment wiadomości, gdy model jest niedostępny)." }
+      ]
+    },
+    {
       "name": "CalendarEventInfo",
       "description": "Wydarzenie kalendarza.",
       "fields": [
@@ -933,6 +944,7 @@
     { "type": "mail.sync", "direction": "client_to_core", "payload": "Empty", "response": "JobInfo", "route": "POST /api/mail/refresh", "description": "Zlecenie odświeżenia skrzynek (zadanie mail.sync w kolejce)." },
     { "type": "mail.draft", "direction": "client_to_core", "payload": "MailDraftRequest", "response": "MailDraftInfo", "route": "POST /api/mail/{id}/draft", "description": "Szkic odpowiedzi wg autonomii kategorii: poziom 1 czeka na zatwierdzenie, 2–3 wysyłka z opóźnieniem." },
     { "type": "mail.draft_list", "direction": "client_to_core", "payload": "Empty", "response": "MailDraftList", "route": "GET /api/mail/drafts", "description": "Szkice odpowiedzi i ich stan." },
+    { "type": "mail.summary", "direction": "client_to_core", "payload": "Empty", "response": "MailSummary", "route": "POST /api/mail/{id}/summary", "description": "Streszczenie wątku wiadomości (odczyt, także urządzenia poziomu browser); bez skutków w skrzynce." },
     { "type": "calendar.list", "direction": "client_to_core", "payload": "Empty", "response": "CalendarEventList", "route": "GET /api/calendar", "description": "Wydarzenia kalendarza (parametry od, do, limit)." },
     { "type": "calendar.sync", "direction": "client_to_core", "payload": "Empty", "response": "JobInfo", "route": "POST /api/calendar/refresh", "description": "Zlecenie odświeżenia kalendarza CalDAV (zadanie calendar.sync)." },
     { "type": "calendar.propose", "direction": "client_to_core", "payload": "CalendarProposalRequest", "response": "CalendarProposal", "route": "POST /api/calendar/proposal", "description": "Propozycja wolnych terminów w godzinach pracy." },
