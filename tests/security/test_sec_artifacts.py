@@ -49,10 +49,27 @@ PATTERNS_KEYS = {
     "token GitHub": re.compile(rb"gh[pousr]_[A-Za-z0-9]{20,}"),
     "klucz AWS": re.compile(rb"AKIA[0-9A-Z]{16}"),
 }
+UI_TEXTS = ROOT / "contracts" / "schemas" / "text-pl.json"
+
+
+def _ui_words_after_su() -> list[bytes]:
+    """Funkcja zwraca słowa, które w etykietach interfejsu stoją po słowie „sudo” (na przykład „Hasło sudo jest…” i „sudo bez hasła”).
+
+    Etykiety trafiają do każdej paczki klienta (web, Windows, rozszerzenie, APK), więc wzorzec polecenia pomija tylko te
+    połączenia; polecenie w rodzaju „sudo systemctl” jest nadal wykrywane w źródłach i artefaktach.
+    """
+    if not UI_TEXTS.exists():
+        return []
+    words = set(re.findall(SU + r"\s+([^\W\d_]+)", UI_TEXTS.read_text(encoding="utf-8")))
+    return sorted(w.encode() for w in words if w.isascii())
+
+
+UI_WORDS_AFTER_SU = _ui_words_after_su()
+_UI_EXCLUSION = rb"(?!(?:" + b"|".join(UI_WORDS_AFTER_SU) + rb")\b)" if UI_WORDS_AFTER_SU else b""
 PATTERNS_PRIVILEGE = {
     "klucz SSH (nazwa pliku)": re.compile(rb"id_(ed25519|rsa|ecdsa)"),
     "klucz publiczny SSH": re.compile(rb"ssh-(rsa|ed25519|dss) AAAA"),
-    "polecenie z podwyższeniem uprawnień": re.compile(rb"\b" + SU.encode() + rb"\s+-?[a-z]"),
+    "polecenie z podwyższeniem uprawnień": re.compile(rb"\b" + SU.encode() + rb"\s+" + _UI_EXCLUSION + rb"-?[a-z]"),
     "polecenie zdalne": re.compile(rb"\b(ssh|scp)\s+-[a-zA-Z]\s+\S+"),
 }
 
@@ -140,6 +157,10 @@ class TestClientWithoutPrivilegeEscalationAndSshKeys(unittest.TestCase):
     def test_patterns_detect_samples(self) -> None:
         self.assertTrue(PATTERNS_PRIVILEGE["klucz SSH (nazwa pliku)"].search(b"~/.ssh/id_ed25519"))
         self.assertTrue(PATTERNS_PRIVILEGE["polecenie z podwyższeniem uprawnień"].search((SU + " systemctl restart x").encode()))
+        # Etykiety interfejsu nie są poleceniami, a polecenie zaczynające się tak samo jak etykieta nadal jest trafieniem.
+        self.assertIn(b"jest", UI_WORDS_AFTER_SU)
+        self.assertFalse(PATTERNS_PRIVILEGE["polecenie z podwyższeniem uprawnień"].search(("Hasło " + SU + " jest nieprawidłowe.").encode()))
+        self.assertTrue(PATTERNS_PRIVILEGE["polecenie z podwyższeniem uprawnień"].search((SU + " bezpieczny-skrypt").encode()))
         self.assertTrue(PATTERNS_PRIVILEGE["polecenie zdalne"].search(b"ssh -o BatchMode=yes host"))
 
 

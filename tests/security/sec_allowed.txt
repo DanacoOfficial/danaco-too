@@ -12,10 +12,5 @@ apps/web/tests/screens.test.ts
 apps/web/src/text/pl.ts
 apps/android/app/src/main/kotlin/pl/danaco/too/ui/too/AccessScreen.kt
 
-# Zbudowane paczki klientów (web, Windows, rozszerzenie) zawierają teksty interfejsu z apps/web/src/text/pl.ts,
-# np. „Działa: sudo bez hasła.” i „Hasło sudo jest nieprawidłowe.”. Wyjątek obejmuje tylko wzorzec polecenia
-# z podwyższeniem uprawnień; klucze, adresy wewnętrzne, klucze SSH i polecenia zdalne są w tych paczkach nadal wykrywane.
-apps/web/dist/* :: polecenie z podwyższeniem uprawnień
-apps/windows/dist/* :: polecenie z podwyższeniem uprawnień
-apps/extension/dist/* :: polecenie z podwyższeniem uprawnień
-apps/extension/dist-e2e/* :: polecenie z podwyższeniem uprawnień
+# Wpis może dotyczyć jednego wzorca: „glob :: nazwa wzorca”. Etykiety interfejsu ze słowem „sudo” w zbudowanych paczkach
+# i artefaktach nie wymagają wpisu, bo wzorzec polecenia pomija połączenia słów z contracts/schemas/text-pl.json.
