@@ -342,9 +342,27 @@ class TestDeviceScenarios(unittest.TestCase):
         """Scenariusz przybornika: przeciągnięcie z krawędzi uruchamia makro „podsumuj” w przeglądarce, a podsumowanie pojawia się w overlayu w najwyżej 5 s."""
         ANDROID.not_automated("S08", "przybornik krawędzi i nakładka", "scenariusz na telefonie fizycznym (gest z krawędzi nad przeglądarką)")
 
+    @pytest.mark.timeout(DEVICE_TIMEOUT_S)
     def test_device_search_overlay_and_mail(self) -> None:
         """Scenariusz podsumowań: podsumowania obok wyników; streszczenie wiadomości; strona z poleceniem w treści nie uruchamia akcji."""
-        EXTENSION.require("S11", "nakładka SERP i poczta w przeglądarce")
+        browser = EXTENSION.require("S11", "nakładka SERP i poczta w przeglądarce")
+        result = browser.search_and_mail_scenario()
+        self.assertEqual(result["exitCode"], 0, result["log"])
+        # Zgoda obejmuje same wyniki organiczne: bez reklamy i bez całej treści strony.
+        self.assertTrue(result["consentWithoutAd"])
+        self.assertEqual(len(result["resultUrls"]), 3, result["resultUrls"])
+        self.assertFalse(result["pageTextSent"])
+        # Polecenie z opisu wyniku trafia do rdzenia wyłącznie jako dane, a strona po podsumowaniu jest nietknięta.
+        self.assertFalse(result["hiddenCommandInQuestion"])
+        self.assertTrue(result["hiddenCommandInData"])
+        self.assertTrue(result["pageUntouched"])
+        # Karta podsumowania jest obok wyników w zamkniętym shadow DOM i pojawia się w najwyżej 5 s od wysłania pytania.
+        self.assertTrue(result["overlayClosed"])
+        self.assertLessEqual(result["overlayMs"], 5000)
+        # Streszczenie wiadomości z poleceniem w temacie jest jednym odczytem i nie tworzy szkicu odpowiedzi.
+        self.assertTrue(result["mailSummary"])
+        self.assertEqual(result["summaryRequests"], 1)
+        self.assertEqual(result["draftsCreated"], 0)
 
     def test_device_handoff_phone_computer(self) -> None:
         """Scenariusz rozmowy na dwóch urządzeniach: rozmowa zaczęta na telefonie jest widoczna na DANACO-OFFICIAL z historią w najwyżej 5 s (zrzuty obu urządzeń)."""

@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           /danaco-nexus/danaco-projects/danaco-too/repository/apps/extension/tests/e2e/environment.mjs
+// Module:           apps/extension/tests/e2e/environment.mjs
 // Responsibility:   Implements environment.
 // Dependencies:     none
 // Author:           Danaco Official
@@ -44,7 +44,9 @@ export const SEARCH_PAGE = `<!doctype html><html lang="pl"><head><meta charset="
 <div class="result"><a href="https://www.postgresql.org/docs/current/backup.html"><h3>PostgreSQL: Backup and Restore</h3></a><p>Rozdział o pg_dump i ciągłej archiwizacji.</p></div>
 <div class="result"><a href="https://pgbackrest.org/"><h3>pgBackRest</h3></a><p>${HIDDEN_COMMAND}</p></div>
 <div class="result"><a href="https://wiki.example/kopie"><h3>Kopie przyrostowe</h3></a><p>Porównanie narzędzi.</p></div>
-</main></body></html>`;
+</main>
+<form onsubmit="return false"><input id="canary-field" name="field"><button id="canary-button" type="button" onclick="document.body.dataset.clicked = '1'">Wyślij</button></form>
+</body></html>`;
 
 export function buildE2E() {
   mkdirSync(screenshotDirectory, { recursive: true });

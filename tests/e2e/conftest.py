@@ -19,7 +19,7 @@ for path in (ROOT / "tests" / "integration" / "core", ROOT / "tests" / "e2e", RO
         sys.path.insert(0, str(path))
 
 from config import platform_enabled
-from platforms import ANDROID, WINDOWS
+from platforms import ANDROID, EXTENSION, WINDOWS
 
 # Włączona platforma dostaje adapter klienta; bez niego `require()` kończy scenariusz porażką, a nie pominięciem.
 if platform_enabled(ANDROID.variable):
@@ -32,10 +32,15 @@ if platform_enabled(WINDOWS.variable):
 
     WINDOWS.adapter = WindowsAdapter()
 
+if platform_enabled(EXTENSION.variable):
+    from extension_adapter import ExtensionAdapter
+
+    EXTENSION.adapter = ExtensionAdapter()
+
 
 def pytest_sessionfinish(session, exitstatus) -> None:
     """Hak zamyka sesje maszyn po wszystkich testach, bo strefa maszyn trzyma gniazdo do jawnego zatrzymania."""
-    for platform in (ANDROID, WINDOWS):
+    for platform in (ANDROID, WINDOWS, EXTENSION):
         if platform.adapter is not None:
             platform.adapter.close()
 

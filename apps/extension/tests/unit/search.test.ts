@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           /danaco-nexus/danaco-projects/danaco-too/repository/apps/extension/tests/unit/search.test.ts
+// Module:           apps/extension/tests/unit/search.test.ts
 // Responsibility:   Tests the recognition of search result pages and the search results data block.
 // Dependencies:     none
 // Author:           Danaco Official

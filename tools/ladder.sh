@@ -350,7 +350,7 @@ if [ "$MODE" = release ]; then
     rm -f "$JUNIT_EXTENSION"
     logged_step extension bash -c 'pnpm --dir apps/extension install --frozen-lockfile \
       && pnpm --dir apps/extension run build:e2e \
-      && PLAYWRIGHT_JUNIT_OUTPUT_FILE="$1" pnpm --dir apps/extension run e2e --reporter=list,junit' _ "$JUNIT_EXTENSION" \
+      && PLAYWRIGHT_JUNIT_OUTPUT_FILE="$1" pnpm --dir apps/extension run e2e --grep-invert @acceptance --reporter=list,junit' _ "$JUNIT_EXTENSION" \
       || error "zestaw rozszerzenia (pnpm --dir apps/extension run build:e2e && run e2e)"
     [ -s "$JUNIT_EXTENSION" ] || error "brak wyniku junit zestawu rozszerzenia: $JUNIT_EXTENSION"
     SKIPPED="$("$PY" - "$JUNIT_EXTENSION" << 'END'
@@ -362,7 +362,10 @@ print(sum(1 for _ in root.iter("skipped")))
 END
 )" || error "nie udało się odczytać wyniku junit: $JUNIT_EXTENSION"
     [ "$SKIPPED" = 0 ] || error "zestaw rozszerzenia: pominięte testy ($SKIPPED) w $JUNIT_EXTENSION"
-    ok "rozszerzenie: przepływy E2E (Playwright, 0 pominiętych)"
+    # Scenariusz odbioru podsumowań (znacznik @acceptance) uruchamia adapter rozszerzenia z tests/e2e, który sprawdza jego pomiary.
+    logged_step extension-acceptance env DANACO_TOO_E2E_EXTENSION=1 bash tools/test-cluster.sh "$PY" -m pytest -q -p no:cacheprovider \
+      tests/e2e -k test_device_search_overlay_and_mail || error "scenariusz odbioru rozszerzenia (tests/e2e z DANACO_TOO_E2E_EXTENSION=1)"
+    ok "rozszerzenie: przepływy E2E (Playwright, 0 pominiętych) i scenariusz odbioru podsumowań"
   else
     skipped "rozszerzenie — DANACO_TOO_LADDER_EXTENSION=1 (Playwright, overlay, CSP)"
   fi

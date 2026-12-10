@@ -492,7 +492,7 @@ const server = http.createServer((req, reply) => {
         broadcast(envelope('access.changed', accessDescription(entry)));
       }
     }
-    return sendJson(reply, 200, { ok: true, ws: state.wsEnabled, wsConnections: state.wsConnectionCount ?? 0, connectionsSse: state.sseConnectionCount ?? 0, accesses: state.accesses.length, summaries: state.summaries ?? 0 });
+    return sendJson(reply, 200, { ok: true, ws: state.wsEnabled, wsConnections: state.wsConnectionCount ?? 0, connectionsSse: state.sseConnectionCount ?? 0, accesses: state.accesses.length, summaries: state.summaries ?? 0, drafts: state.drafts.length });
   }
   if (req.url.startsWith('/api/')) handleApi(req, reply).catch((e) => { console.error(e); if (!reply.headersSent) error(reply, 'E_INTERNAL', 500, 'Wewnętrzny błąd atrapy.'); });
   else staticFile(req, reply);

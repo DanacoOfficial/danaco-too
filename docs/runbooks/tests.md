@@ -41,6 +41,7 @@ Rdzeń z emulatorem Androida, rdzeń z maszyną `windows` oraz rozszerzenie w Pl
 | `platforms.py` | platformy Android, Windows i rozszerzenie; `require()` pomija test z opisem tego, co go włączy; przy jawnie włączonej platformie (`DANACO_TOO_E2E_<P>=1`) bez zarejestrowanego adaptera test kończy się porażką; `not_automated()` pomija scenariusz bez automatyzacji z powodem także przy zarejestrowanym adapterze |
 | `android_adapter.py` | adapter Androida: sesja strefy `android` przez `danaco-vm`, instalacja APK debug, sterowanie aplikacją przez drzewo UIAutomator (znaczniki `testTag` jako `resource-id`) |
 | `windows_adapter.py` | adapter Windows: sesja strefy `windows` przez `danaco-vm`, wariant testowy instalatora, rdzeń zastępczy w maszynie, sterowanie interfejsem przez port debugowania WebView2 i pulpitem przez UI Automation oraz wejście VNC |
+| `extension_adapter.py` | adapter rozszerzenia: uruchamia scenariusz Playwright `apps/extension/tests/e2e/acceptance.spec.mjs` (znacznik `@acceptance`, Chromium z kompilacją testową i mockiem rdzenia) i zwraca pomiary zapisane w pliku JSON wskazanym zmienną `DANACO_TOO_E2E_RESULT` |
 | `windows/build-installer.sh` | wariant testowy instalatora NSIS: CSP i zakres pluginu HTTP dopuszczają rdzeń zastępczy na `127.0.0.1` maszyny |
 | `windows/driver.mjs`, `windows/package.json` | sterownik interfejsu w maszynie (`playwright-core`, `connectOverCDP`): parowanie z opcjami pierwszego uruchomienia, rozmowa, strony WebView2, program przy kursorze z pomiarem czasu |
 | `windows/desktop.ps1` | działania na pulpicie maszyny: zatwierdzanie okna potwierdzenia klucza, okno z tekstem do zaznaczenia, wykaz okien procesu (widoczne przez UI Automation, ukryte przez EnumWindows) |
@@ -58,7 +59,7 @@ Pominięcie testu nie jest zaliczeniem bramki wydania:
 - `tools/ladder.sh full` wykonuje `gradle test` (`packages/kotlin`) z Android SDK z `DANACO_TOO_ANDROID_SDK` (domyślnie `/danaco-nexus/danaco-programs/code/android/sdk`); brak `gradle` albo katalogu SDK z `platforms/` kończy drabinę błędem z instrukcją;
 
 - gdy `DANACO_TOO_E2E_<PLATFORM>=1`, a adapter platformy nie jest zarejestrowany, `require()` zgłasza `AssertionError`; pominięcie zostaje tylko wtedy, gdy platforma nie jest włączona zmienną;
-- `tools/ladder.sh release` z `DANACO_TOO_LADDER_EXTENSION=1` uruchamia zestaw rozszerzenia (`pnpm --dir apps/extension run build:e2e` i `run e2e --reporter=list,junit`) i liczy elementy `skipped` w raporcie junit; wartość większa od 0 oraz brak pliku junit są błędem kroku;
+- `tools/ladder.sh release` z `DANACO_TOO_LADDER_EXTENSION=1` uruchamia zestaw rozszerzenia (`pnpm --dir apps/extension run build:e2e` i `run e2e --grep-invert @acceptance --reporter=list,junit`) i liczy elementy `skipped` w raporcie junit; wartość większa od 0 oraz brak pliku junit są błędem kroku; następnie uruchamia scenariusz odbioru podsumowań przez adapter rozszerzenia (`DANACO_TOO_E2E_EXTENSION=1`, `pytest tests/e2e -k test_device_search_overlay_and_mail`);
 - `DANACO_TOO_LADDER_ANDROID=1` i `DANACO_TOO_LADDER_WINDOWS=1` uruchamiają `tests/e2e` z odpowiednią zmienną `DANACO_TOO_E2E_<P>=1`; obie platformy mają zarejestrowane adaptery, a scenariusze bez automatyzacji są pomijane z powodem.
 
 ## Testy bezpieczeństwa (`tests/security`)
