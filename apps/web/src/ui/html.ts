@@ -49,7 +49,7 @@ export type BadgeKind = 'ok' | 'warning' | 'error' | 'accent' | 'too' | 'decisio
 
 /** Funkcja zwraca plakietkę stanu, zawsze z tekstem (nie samym kolorem). Parametr `withoutDot` jest przeznaczony dla liczników. */
 export function badge(kind: BadgeKind, text: string, withoutDot = false): string {
-  return `<span class="too-badge${kind ? ` too-plakietka--${kind}` : ''}${withoutDot ? ' too-badge--without-dots' : ''}">${escapeHtml(text)}</span>`;
+  return `<span class="too-badge${kind ? ` too-badge--${kind}` : ''}${withoutDot ? ' too-badge--without-dots' : ''}">${escapeHtml(text)}</span>`;
 }
 
 export function shortDate(iso: string | undefined): string {

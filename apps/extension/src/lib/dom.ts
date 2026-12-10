@@ -54,7 +54,7 @@ export type BadgeKind = 'ok' | 'warning' | 'error' | 'accent' | 'too' | 'decisio
 
 /** Funkcja zwraca plakietkę stanu, zawsze z tekstem, a nie samym kolorem. */
 export function badge(kind: BadgeKind, text: string): HTMLSpanElement {
-  return h('span', { class: `plakietka${kind ? ` plakietka--${kind}` : ''}` }, text);
+  return h('span', { class: `badge${kind ? ` badge--${kind}` : ''}` }, text);
 }
 
 export function message(kind: 'error' | 'warning' | 'info', title: string, description?: string | Node, ...actions: Node[]): HTMLDivElement {
