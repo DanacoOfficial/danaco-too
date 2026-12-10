@@ -46,8 +46,23 @@ class PrefsMigrationStore(private val prefs: SharedPreferences) : MigrationStore
     }
 }
 
+/** Magazyn bez wpisów; zastępuje magazyn, którego migracja nie obejmuje. */
+object EmptyMigrationStore : MigrationStore {
+    override fun all(): Map<String, Any?> = emptyMap()
+
+    override fun putAll(values: Map<String, Any?>) = Unit
+
+    override fun clear() = Unit
+}
+
 /** Wynik migracji: co przeniesiono z zapisu wersji 0.1.4. */
-data class MigrationOutcome(val identity: Boolean, val identityLost: Boolean, val settings: Boolean, val session: Boolean)
+data class MigrationOutcome(
+    val identity: Boolean,
+    val identityLost: Boolean,
+    val settings: Boolean,
+    val session: Boolean,
+    val assistant: Boolean = false,
+)
 
 /**
  * Wersja 0.1.4 zapisywała tożsamość, ustawienia i sesję pod polskimi nazwami plików i kluczy, a ziarno klucza
@@ -66,6 +81,8 @@ class LegacyStorageMigration(
     private val legacyWrapper: SeedWrapper,
     private val wrapper: SeedWrapper,
     private val dropLegacyKey: () -> Unit,
+    private val legacyAssistant: MigrationStore = EmptyMigrationStore,
+    private val assistant: MigrationStore = EmptyMigrationStore,
 ) {
     fun run(): MigrationOutcome {
         var identityMoved = false
@@ -109,7 +126,18 @@ class LegacyStorageMigration(
             }
             legacySession.clear()
         }
-        return MigrationOutcome(identityMoved, identityLost, settingsMoved, sessionMoved)
+        var assistantMoved = false
+        val oldAssistant = legacyAssistant.all()
+        if (oldAssistant.isNotEmpty()) {
+            if (assistant.all().isEmpty()) {
+                val moved = ASSISTANT_KEYS.mapNotNull { (old, new) -> oldAssistant[old]?.let { new to it } }.toMap()
+                val page = (moved["page"] as? String)?.let { LEGACY_PAGES[it] ?: it }
+                assistant.putAll(if (page != null) moved + ("page" to page) else moved)
+                assistantMoved = true
+            }
+            legacyAssistant.clear()
+        }
+        return MigrationOutcome(identityMoved, identityLost, settingsMoved, sessionMoved, assistantMoved)
     }
 
     companion object {
@@ -121,6 +149,7 @@ class LegacyStorageMigration(
         const val LEGACY_SETTINGS_FILE = "ustawienia"
         const val LEGACY_SESSION_FILE = "sesja"
         const val LEGACY_WIDGET_FILE = "widzet"
+        const val LEGACY_ASSISTANT_FILE = "asystent"
 
         private const val LEGACY_SEED = "ziarno"
         private const val LEGACY_DEVICE_ID = "deviceId"
@@ -130,6 +159,16 @@ class LegacyStorageMigration(
         private const val CORE_ADDRESS = "coreAddress"
         private const val CONVERSATION = "lastConversation"
         private val IDENTITY_KEYS = mapOf("deviceId" to "deviceId", "nazwa" to "name", "poziom" to "level", LEGACY_CORE_ADDRESS to CORE_ADDRESS)
+        private val ASSISTANT_KEYS = mapOf(
+            "nakladka" to "overlay",
+            "strona" to "page",
+            "polozenie" to "location",
+            "widocznosc" to "visibility",
+            "rozmowa_ciagla" to "continuous_conversation",
+            "przerywanie_mowa" to "speech_interruption",
+            "kreator_pokazany" to "wizard_shown",
+        )
+        private val LEGACY_PAGES = mapOf("LEWA" to "LEFT", "PRAWA" to "RIGHT")
 
         /** Usuwa stary klucz Keystore; brak wpisu nie jest błędem. */
         fun deleteLegacyKeystoreEntry() {

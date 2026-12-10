@@ -46,14 +46,39 @@ class LegacyStorageMigrationTest {
         val settings: MapStore = MapStore(),
         val legacySession: MapStore = MapStore(),
         val session: MapStore = MapStore(),
+        val legacyAssistant: MapStore = MapStore(),
+        val assistant: MapStore = MapStore(),
     ) {
         var keyDropped = false
     }
 
     private fun migrate(s: Stores, legacyWrapper: SeedWrapper = legacy): MigrationOutcome = LegacyStorageMigration(
         s.legacyIdentity, s.identity, s.legacySettings, s.settings, s.legacySession, s.session,
-        legacyWrapper, current, { s.keyDropped = true },
+        legacyWrapper, current, { s.keyDropped = true }, s.legacyAssistant, s.assistant,
     ).run()
+
+    @Test
+    fun `assistant settings move with English keys and page names`() {
+        val s = Stores(
+            legacyAssistant = MapStore(mapOf(
+                "nakladka" to true, "strona" to "PRAWA", "polozenie" to 70, "widocznosc" to 2,
+                "rozmowa_ciagla" to false, "przerywanie_mowa" to true, "kreator_pokazany" to true,
+            )),
+        )
+        assertTrue(migrate(s).assistant)
+        assertEquals(
+            mapOf<String, Any?>(
+                "overlay" to true, "page" to "RIGHT", "location" to 70, "visibility" to 2,
+                "continuous_conversation" to false, "speech_interruption" to true, "wizard_shown" to true,
+            ),
+            s.assistant.values,
+        )
+        assertTrue(s.legacyAssistant.values.isEmpty())
+        // Bieżące ustawienia asystenta wygrywają z zapisem wersji 0.1.4.
+        val again = Stores(legacyAssistant = MapStore(mapOf("strona" to "LEWA")), assistant = MapStore(mapOf("page" to "RIGHT")))
+        assertFalse(migrate(again).assistant)
+        assertEquals("RIGHT", again.assistant.values["page"])
+    }
 
     @Test
     fun `paired device keeps its identity after the update`() {

@@ -76,12 +76,15 @@ private fun migrateLegacyStorage(context: Context): MigrationOutcome {
         legacyWrapper = KeystoreSeedWrapper(LegacyStorageMigration.LEGACY_SEED_ALIAS),
         wrapper = KeystoreSeedWrapper(),
         dropLegacyKey = LegacyStorageMigration::deleteLegacyKeystoreEntry,
+        legacyAssistant = prefs(LegacyStorageMigration.LEGACY_ASSISTANT_FILE),
+        assistant = prefs("assistant"),
     ).run()
     listOf(
         LegacyStorageMigration.LEGACY_IDENTITY_FILE,
         LegacyStorageMigration.LEGACY_SETTINGS_FILE,
         LegacyStorageMigration.LEGACY_SESSION_FILE,
         LegacyStorageMigration.LEGACY_WIDGET_FILE,
+        LegacyStorageMigration.LEGACY_ASSISTANT_FILE,
     ).forEach { runCatching { context.deleteSharedPreferences(it) } }
     return outcome
 }
