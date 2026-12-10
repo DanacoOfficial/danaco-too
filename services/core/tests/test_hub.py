@@ -111,6 +111,23 @@ class TestHub(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("seq", envelope)
         self.assertEqual(hub.last_seq, before)
 
+    async def test_broadcast_envelope_is_serialized_once_and_private_one_each_time(self) -> None:
+        """Test sprawdza, że koperta z seq ma jeden tekst JSON dla wszystkich gniazd, a koperta prywatna jest serializowana po zmianie."""
+        import json
+
+        from danaco_too.ws import _event_data
+
+        hub = EventHub()
+        broadcast = hub.publish("queue.changed", "system", {"count": 1})
+        first = _event_data(broadcast)
+        self.assertIs(_event_data(broadcast), first)
+        self.assertEqual(json.loads(first), broadcast)
+        private = hub.private_envelope("error", "system", {"code": "E_X"})
+        before = _event_data(private)
+        private["correlationId"] = "k1"
+        self.assertNotEqual(_event_data(private), before)
+        self.assertEqual(json.loads(_event_data(private))["correlationId"], "k1")
+
 
 if __name__ == "__main__":
     unittest.main()

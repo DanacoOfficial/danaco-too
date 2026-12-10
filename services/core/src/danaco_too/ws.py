@@ -62,8 +62,24 @@ async def _device_revoked(s: Services, device_id: str) -> bool:
     return line is None or line["revoked_at"] is not None
 
 
+# Koperty rozsyłane przez hub są wspólne dla wszystkich gniazd i nie zmieniają się po publikacji, więc tekst JSON
+# powstaje raz na zdarzenie. Pamięć podręczna trzyma ostatnie koperty z numerem seq razem z obiektem, co wyklucza
+# pomyłkę przy ponownym użyciu identyfikatora obiektu.
+_SERIALIZED_LIMIT = 512
+_serialized: dict[int, tuple[dict[str, Any], str]] = {}
+
+
 def _event_data(envelope: dict[str, Any]) -> str:
-    return json.dumps(envelope, ensure_ascii=False, separators=(",", ":"))
+    if "seq" not in envelope:
+        return json.dumps(envelope, ensure_ascii=False, separators=(",", ":"))
+    cached = _serialized.get(id(envelope))
+    if cached is not None and cached[0] is envelope:
+        return cached[1]
+    text = json.dumps(envelope, ensure_ascii=False, separators=(",", ":"))
+    if len(_serialized) >= _SERIALIZED_LIMIT:
+        _serialized.pop(next(iter(_serialized)))
+    _serialized[id(envelope)] = (envelope, text)
+    return text
 
 
 # Ta sekcja dotyczy tematu: WebSocket.
@@ -232,14 +248,20 @@ async def _write_loop(connection: _Connection, subscriber: Subscriber) -> str:
     closing = asyncio.create_task(subscriber.closed.wait())
     try:
         while True:
-            receipt = asyncio.create_task(subscriber.queue.get())
+            if subscriber.closed.is_set():
+                return "closed"
             try:
-                ready, _ = await asyncio.wait({receipt, closing}, return_when=asyncio.FIRST_COMPLETED)
-                if receipt not in ready:
-                    return "closed"
-                envelope = receipt.result()
-            finally:
-                receipt.cancel()  # Bez skutku dla zakończonego zadania; przy wyjściu albo anulowaniu nie zostaje queue.get().
+                # Szybka ścieżka: przy zaległych zdarzeniach pętla nie tworzy zadań na każdą kopertę (tysiące zdarzeń na sekundę).
+                envelope = subscriber.queue.get_nowait()
+            except asyncio.QueueEmpty:
+                receipt = asyncio.create_task(subscriber.queue.get())
+                try:
+                    ready, _ = await asyncio.wait({receipt, closing}, return_when=asyncio.FIRST_COMPLETED)
+                    if receipt not in ready:
+                        return "closed"
+                    envelope = receipt.result()
+                finally:
+                    receipt.cancel()  # Bez skutku dla zakończonego zadania; przy wyjściu albo anulowaniu nie zostaje queue.get().
             seq = envelope.get("seq")
             if seq is not None:
                 if seq <= connection.last_seq:
