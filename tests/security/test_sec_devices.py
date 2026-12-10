@@ -480,6 +480,8 @@ class TestSpoofingAndFuzzing(unittest.TestCase):
         codes = {self.u.get("/api/status", sign_with_key=foreign).status_code for _ in range(300)}
         self.assertIn(429, codes)
         self.assertEqual(self.u.get("/api/status").status_code, 200, "blokada odcięła poprawnie podpisane urządzenie")
+        unsigned = {self.s.client.get("/api/status").status_code for _ in range(60)}
+        self.assertEqual(unsigned, {401}, "żądanie bez nagłówków podpisu powinno zawsze dostać 401")
 
     def test_flood_of_bad_signatures_does_not_flood_audit_log(self) -> None:
         before = self.s.database.sql("SELECT count(*) FROM audit_log", value=True)

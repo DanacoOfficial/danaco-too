@@ -137,7 +137,8 @@ class DeviceService:
         try:
             return await self._authenticate(request)
         except ApiError as error:
-            if error.code != "E_UNAUTHORIZED":
+            # Żądanie bez nagłówka urządzenia jest odrzucane przed zapytaniem do bazy, więc nie podlega limitowi i dostaje 401.
+            if error.code != "E_UNAUTHORIZED" or not key:
                 raise
             locked = self.signature_limiter.locked(key)
             self.signature_limiter.record(key)

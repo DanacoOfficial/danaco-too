@@ -351,6 +351,10 @@ def rating(results: dict[str, Any], targets: dict[str, dict[str, Any]]) -> list[
         # Zwykłe rozłączenia klientów i obciążenie nie mogą dawać wpisów ERROR (wcześniej każde rozłączenie WS dawało jeden).
         ("P14", "wpisy ERROR w dzienniku rdzenia", results["log_errors_server"], 0, "szt."),
     ]
+    k6_result = results.get("k6_without_signature") or {}
+    if "checks_failed" in k6_result:
+        # Pod obciążeniem /api/health odpowiada 200, a żądanie bez podpisu dostaje 401, nie 429 ani 5xx.
+        lines.append(("P14", "k6: niespełnione sprawdzenia (health 200, bez podpisu 401)", k6_result["checks_failed"], 0, "szt."))
     result = []
     for id_, name, measured_items, target, unit in lines:
         if target is None:
