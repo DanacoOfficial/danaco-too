@@ -79,7 +79,7 @@ class HttpClient:
 
     def private_key_hex(self) -> str:
         """Funkcja zwraca klucz prywatny urządzenia (32 bajty, hex) — do przekazania procesom nadawców obciążenia."""
-        return self.key.privateKey.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption()).hex()
+        return self.key.signer.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption()).hex()
 
     def headers(self, method: str, target: str, body: bytes) -> dict[str, str]:
         return {**self.key.headers(method, target, body, self.id or ""), "content-type": "application/json"}

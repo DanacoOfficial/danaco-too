@@ -375,7 +375,7 @@ async def run_benchmark(args: argparse.Namespace) -> int:
         results["ws"] = await ws_connection_measurement(server)
         results["overhead"] = await stream_overhead_measurement(server)
         results["offline"] = await offline_queue(server)
-        results["load"] = await load(server, args.clients, args.event_target, args.load_s)
+        results["load"] = await load(server, args.clients, args.target_events, args.load_s)
         results["k6_without_signature"] = await asyncio.to_thread(k6_measurement_without_signature, server)
         results["log_errors_server"] = sum(1 for w in server.log().splitlines() if '"level": "ERROR"' in w)
     finally:
@@ -394,7 +394,7 @@ async def run_benchmark(args: argparse.Namespace) -> int:
           f"CPU rdzenia {load_result['cpu_core_cores']} rdzenia, generator {load_result['cpu_generator_cores']} rdzenia")  # fmt: skip
     print(f"k6 (bez podpisu): {results['k6_without_signature']}")
     failed_items = [w for w in table if w["result"] != "PASS"]
-    return 0 if args.report_only or not failed_items else 1
+    return 0 if args.only_report or not failed_items else 1
 
 
 def main() -> int:
