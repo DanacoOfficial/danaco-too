@@ -28,7 +28,8 @@ bash "$ROOT/tools/release/version.sh" check
 VERSION="$(version)"
 DIRECTORY="$(version_directory)"
 TARGET="$DIRECTORY/Danaco-Too_${VERSION}_x64_pl-PL.msi"
-JOB="${DANACO_TOO_MSI_JOB:-too-msi-$$}"
+# Stała nazwa zadania pozwala następnemu uruchomieniu zamknąć sesję osieroconą po przerwaniu skryptu sygnałem KILL.
+JOB="${DANACO_TOO_MSI_JOB:-too-msi-release}"
 STAGE="$(mktemp -d "${TMPDIR:-/tmp}/too-msi-XXXXXX")"
 DOWNLOAD="$STAGE/result"
 STARTED=0
@@ -56,6 +57,7 @@ cp "$ROOT/contracts/schemas/text-pl.json" "$SOURCES/contracts/schemas/"
 printf '{"version":"%s"}\n' "$VERSION" > "$SOURCES/tauri-msi.json"
 
 info "Windows MSI $VERSION: sesja strefy windows ($JOB)"
+vm stop > /dev/null 2>&1 || true
 vm start --czekaj 3600
 STARTED=1
 vm przeslij "$SOURCES"
