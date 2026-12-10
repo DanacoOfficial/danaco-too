@@ -11,6 +11,7 @@
 package pl.danaco.too.device
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -44,6 +45,9 @@ class AndroidDeviceToolkit(
         }
     }
 
+    // Uprawnienie ANSWER_PHONE_CALLS sprawdza has() przed acceptRingingCall() i endCall(), a SecurityException przechwytuje runCatching;
+    // lint nie śledzi sprawdzenia w funkcji pomocniczej, dlatego ostrzeżenie MissingPermission jest tu wyłączone.
+    @SuppressLint("MissingPermission")
     override suspend fun phoneCall(action: String, number: String?): ToolResult = withContext(Dispatchers.Main) {
         when (action) {
             "dial" -> {

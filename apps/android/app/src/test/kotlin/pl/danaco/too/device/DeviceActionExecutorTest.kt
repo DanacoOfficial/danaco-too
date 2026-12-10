@@ -14,7 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -51,7 +51,7 @@ class DeviceActionExecutorTest {
     private fun harness(scope: kotlinx.coroutines.CoroutineScope, paired: Boolean = true): Triple<FakeCoreRepository, FakeToolkit, DeviceActionExecutor> {
         val repo = FakeCoreRepository(scope, chunkDelayMs = 0)
         val toolkit = FakeToolkit()
-        val exec = DeviceActionExecutor(repo, "s", scope, toolkit, ActionLog(InMemoryActionLogStore()) { 0 }, paired = { paired })
+        val exec = DeviceActionExecutor(repo, "s", scope, toolkit, ActionLog(InMemoryActionLogStore(), { 0L }), paired = { paired })
             .also { it.start() }
         return Triple(repo, toolkit, exec)
     }
@@ -59,8 +59,9 @@ class DeviceActionExecutorTest {
     @Test
     fun `sms send tool executes and replies with result`() = runTest {
         val (repo, toolkit, _) = harness(backgroundScope)
+        runCurrent() // Kolektor zdarzeń wykonawcy subskrybuje strumień przed wstrzyknięciem polecenia.
         repo.inject(request("a1", "sms.send", """{"to":"+48500100200","text":"cześć"}"""))
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(listOf("+48500100200" to "cześć"), toolkit.sms)
         val result = repo.sentEnvelopes.single { it.type == ContractEvents.DEVICE_ACTION_RESULT }
         assertEquals("a1", result.payload.jsonObject["actionId"]!!.jsonPrimitive.content)
@@ -70,16 +71,18 @@ class DeviceActionExecutorTest {
     @Test
     fun `phone call dial dispatches to toolkit`() = runTest {
         val (repo, toolkit, _) = harness(backgroundScope)
+        runCurrent() // Kolektor zdarzeń wykonawcy subskrybuje strumień przed wstrzyknięciem polecenia.
         repo.inject(request("a2", "phone.call", """{"action":"dial","number":"123"}"""))
-        advanceUntilIdle()
-        assertEquals(listOf("dial" to "123"), toolkit.calls)
+        runCurrent()
+        assertEquals(listOf<Pair<String, String?>>("dial" to "123"), toolkit.calls)
     }
 
     @Test
     fun `unknown tool returns error result`() = runTest {
         val (repo, _, _) = harness(backgroundScope)
+        runCurrent() // Kolektor zdarzeń wykonawcy subskrybuje strumień przed wstrzyknięciem polecenia.
         repo.inject(request("a3", "nieznane.cos", "{}"))
-        advanceUntilIdle()
+        runCurrent()
         val result = repo.sentEnvelopes.single { it.type == ContractEvents.DEVICE_ACTION_RESULT }
         assertEquals("false", result.payload.jsonObject["ok"]!!.jsonPrimitive.content)
         assertTrue(result.payload.jsonObject["error"]!!.jsonPrimitive.content.contains("Nieznane narzędzie"))
@@ -88,8 +91,9 @@ class DeviceActionExecutorTest {
     @Test
     fun `unpaired device refuses action`() = runTest {
         val (repo, toolkit, _) = harness(backgroundScope, paired = false)
+        runCurrent()
         repo.inject(request("a4", "sms.send", """{"to":"+48500100200","text":"x"}"""))
-        advanceUntilIdle()
+        runCurrent()
         assertTrue(toolkit.sms.isEmpty())
         val result = repo.sentEnvelopes.single { it.type == ContractEvents.DEVICE_ACTION_RESULT }
         assertEquals("false", result.payload.jsonObject["ok"]!!.jsonPrimitive.content)

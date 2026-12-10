@@ -142,7 +142,8 @@ class DeviceCoordinator(
 
     private fun onQueueChanged(item: OutgoingSms, previous: OutState?) {
         if (previous == item.state) return
-        send(
+        // Rdzeń zna tylko stany kontraktu; SENDING ma na łączu stan „scheduled”, więc przejście SCHEDULED → SENDING nie jest raportowane.
+        if (item.state.wire != previous?.wire) send(
             DeviceCodec.smsSendResult(
                 sessionId,
                 CoreSmsResult(
@@ -164,6 +165,11 @@ class DeviceCoordinator(
                 val seconds = (((item.sendAt ?: clock()) - clock()) / 1000).toInt().coerceAtLeast(0)
                 log.record(ActionKind.SMS_OUT, "SMS do $who zaplanowany za $seconds s", item.body, ActionResult.PENDING)
                 notifier.smsScheduled(item, seconds, delivery)
+            }
+            OutState.SENDING -> {
+                // Wysyłka już trwa, więc cofnięcie nie jest możliwe: powiadomienie z przyciskiem „Cofnij” znika.
+                log.record(ActionKind.SMS_OUT, "Wysyłanie SMS do $who", item.body, ActionResult.PENDING)
+                notifier.cancelSms(item.commandId)
             }
             OutState.SENT -> {
                 log.record(ActionKind.SMS_OUT, "Wysłano SMS do $who", item.body)

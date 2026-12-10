@@ -149,6 +149,7 @@
     <string name="sms_category_level">Kategoria: %1$s · poziom %2$d</string>
     <string name="sms_state_pending">Czeka na zatwierdzenie</string>
     <string name="sms_state_scheduled">Wysyłka za %1$d s</string>
+    <string name="sms_state_sending">Wysyłanie…</string>
     <string name="sms_state_sent">Wysłano</string>
     <string name="sms_state_cancelled">Anulowano</string>
     <string name="sms_state_failed">Nie wysłano: %1$s</string>

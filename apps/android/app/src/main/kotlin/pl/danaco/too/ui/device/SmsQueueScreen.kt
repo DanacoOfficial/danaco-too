@@ -148,6 +148,7 @@ private fun SmsCard(item: OutgoingSms, now: Long, onApprove: () -> Unit, onRejec
             when (item.state) {
                 OutState.PENDING_APPROVAL -> stringResource(R.string.sms_state_pending)
                 OutState.SCHEDULED -> stringResource(R.string.sms_state_scheduled, seconds)
+                OutState.SENDING -> stringResource(R.string.sms_state_sending)
                 OutState.SENT -> stringResource(R.string.sms_state_sent)
                 OutState.CANCELLED, OutState.EXPIRED -> stringResource(R.string.sms_state_cancelled)
                 OutState.FAILED -> stringResource(R.string.sms_state_failed, item.reason.orEmpty())

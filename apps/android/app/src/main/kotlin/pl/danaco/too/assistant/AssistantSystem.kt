@@ -10,6 +10,7 @@
 // License:          see the LICENSE file or https://www.danaco-group.pl
 package pl.danaco.too.assistant
 
+import android.Manifest
 import android.app.PendingIntent
 import android.app.StatusBarManager
 import android.app.role.RoleManager
@@ -17,6 +18,7 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.PowerManager
@@ -26,6 +28,7 @@ import android.service.quicksettings.TileService
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -142,6 +145,8 @@ class NotificationAnswerReceiver : BroadcastReceiver() {
     }
 
     private fun confirm(context: Context, text: String, ok: Boolean) {
+        // Bez zgody na powiadomienia potwierdzenie nie jest pokazywane; odpowiedź i tak trafia do rozmowy.
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val n = NotificationCompat.Builder(context, CoreNotifier.CHANNEL_ANSWERS)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(Texts.t("assistant.title"))
