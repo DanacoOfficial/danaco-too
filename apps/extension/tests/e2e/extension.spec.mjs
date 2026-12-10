@@ -94,11 +94,12 @@ test.afterAll(async () => {
   await stop?.();
 });
 
-test('manifest załadowany: uprawnienia minimalne, skróty, panel boczny', async () => {
+test('manifest załadowany: uprawnienia poziomu full (ADR-15), skróty, panel boczny', async () => {
   const sw = await worker();
   const m = await sw.evaluate(() => chrome.runtime.getManifest());
-  expect(m.permissions.sort()).toEqual(['activeTab', 'contextMenus', 'scripting', 'sidePanel', 'storage']);
-  expect(m.content_scripts).toBeUndefined();
+  expect(m.permissions.sort()).toEqual(['contextMenus', 'notifications', 'scripting', 'sidePanel', 'storage', 'tabs']);
+  // Stały skrypt treści wykonuje narzędzia przeglądarki wyłącznie na kopercie device.action z rdzenia.
+  expect(m.content_scripts).toEqual([expect.objectContaining({ js: ['content.js'], run_at: 'document_idle', all_frames: false })]);
   expect(m.side_panel.default_path).toBe('panel.html');
   const shortcuts = await sw.evaluate(() => chrome.commands.getAll());
   expect(Object.fromEntries(shortcuts.map((k) => [k.name, k.shortcut]))).toMatchObject({ _execute_action: 'Alt+Shift+D', 'open-panel': 'Alt+Shift+O', 'ask-about-page': 'Alt+Shift+Y' });
@@ -184,7 +185,7 @@ test('logowanie, rozmowa przez WebSocket, zapytaj o tę stronę za zgodą, okien
 
   await consent.getByRole('button', { name: 'Dołącz do pytania' }).click();
   await expect(panel.locator('.attachment')).toContainText('Dokumentacja kopii zapasowych');
-  await expect(panel.locator('.attachment')).toContainText('selection');
+  await expect(panel.locator('.attachment')).toContainText('zaznaczenie');
   await expect(panel.getByRole('button', { name: 'Wyjaśnij zaznaczony fragment.' })).toBeVisible();
   await screenshot(panel, 'chromium-panel-attachment');
   expect((await sentMessages(panel)).length).toBe(beforeConsent);
@@ -233,7 +234,7 @@ test('logowanie, rozmowa przez WebSocket, zapytaj o tę stronę za zgodą, okien
   await panel.bringToFront();
   await panel.getByRole('button', { name: 'Zapytaj o tę stronę (Alt+Shift+Y)' }).click();
   await expect(panel.getByText('Nie udało się odczytać strony')).toBeVisible();
-  await expect(panel.locator('#consent .message__description')).toHaveText(/Stron wewnętrznych przeglądarki nie można odczytać|nie ma teraz dostępu do tej karty/);
+  await expect(panel.locator('#consent .notice__description')).toHaveText(/Stron wewnętrznych przeglądarki nie można odczytać|nie ma teraz dostępu do tej karty/);
   await screenshot(panel, 'chromium-panel-page-unavailable');
   await panel.getByRole('button', { name: 'Zamknij' }).click();
   await internal.close();

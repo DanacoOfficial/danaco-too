@@ -108,8 +108,8 @@ async function main() {
 
     // okienko przed zalogowaniem
     await go(`${BASE}/popup.html`);
-    await wait('popup', () => text('.message__title'));
-    check((await text('.message__title')) === 'Nie jesteś zalogowany', 'okienko: nie jesteś zalogowany');
+    await wait('popup', () => text('.notice__title'));
+    check((await text('.notice__title')) === 'Nie jesteś zalogowany', 'okienko: nie jesteś zalogowany');
     await screenshot('firefox-popup-anonymous');
 
     // panel: logowanie

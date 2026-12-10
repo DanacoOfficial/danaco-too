@@ -59,8 +59,8 @@ export function badge(kind: BadgeKind, text: string): HTMLSpanElement {
 
 export function message(kind: 'error' | 'warning' | 'info', title: string, description?: string | Node, ...actions: Node[]): HTMLDivElement {
   const ik = kind === 'error' ? 'warning' : kind === 'warning' ? 'warning' : 'info';
-  return h('div', { class: `komunikat komunikat--${kind}`, role: kind === 'info' ? 'status' : 'alert' },
-    icon(ik), h('div', { class: 'message__content' }, h('div', { class: 'message__title' }, title), description ? h('div', { class: 'message__description' }, description) : null, ...actions));
+  return h('div', { class: `notice notice--${kind}`, role: kind === 'info' ? 'status' : 'alert' },
+    icon(ik), h('div', { class: 'notice__content' }, h('div', { class: 'notice__title' }, title), description ? h('div', { class: 'notice__description' }, description) : null, ...actions));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

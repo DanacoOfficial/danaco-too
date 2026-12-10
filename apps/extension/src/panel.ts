@@ -162,7 +162,7 @@ function bubble(d: Bubble): HTMLElement {
     const meta = h('div', { class: 'message__meta' }, d.time);
     if (d.state === 'sending') meta.append(h('span', {}, 'wysyłanie…'));
     if (d.state === 'error') meta.append(h('span', { class: 'text-error' }, 'Nie wysłano.'), h('button', { class: 'btn btn--quiet btn--small', type: 'button', 'data-retry': d.id }, 'Wyślij ponownie'));
-    return h('div', { class: `wiad message--user${next(d.id)}`, 'data-bubble': d.id },
+    return h('div', { class: `message message--user${next(d.id)}`, 'data-bubble': d.id },
       h('div', { class: 'message__bubble' },
         question,
         context ? h('div', { class: 'message__context', title: context.address }, icon('browser', true),
@@ -174,7 +174,7 @@ function bubble(d: Bubble): HTMLElement {
   const meta = h('div', { class: 'message__meta' }, ongoing ? 'pisze…' : d.time);
   if (d.state === 'interrupted') meta.append(h('span', {}, 'Odpowiedź została przerwana.'));
   if (d.state === 'failed') meta.append(h('span', { class: 'text-error' }, 'Odpowiedź przerwał błąd. Wyślij wiadomość ponownie.'));
-  return h('div', { class: `wiad message--assistant${next(d.id)}`, 'data-bubble': d.id },
+  return h('div', { class: `message message--assistant${next(d.id)}`, 'data-bubble': d.id },
     h('span', { class: 'avatar' }, h('img', { src: 'appearance/symbol.svg', alt: '' })),
     h('div', { class: 'message__bubble' }, h('span', { class: `message__text${ongoing ? ' kursor' : ''}` }, d.text || (d.state === 'failed' ? '' : '…')), meta));
 }

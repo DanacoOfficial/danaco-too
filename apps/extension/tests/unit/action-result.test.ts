@@ -100,7 +100,7 @@ test('wyslijWynikDzialania POST-uje DeviceActionResult na /api/devices/action-re
 
 test('device.action → wynik trafia trasą HTTP z actionId z koperty (round-trip przez sterownik)', async () => {
   const { client, tasks } = await httpClient();
-  const executor: ActionExecutor = { adapter: adapterStub(), send: (w) => client.sendActionResult(w) };
+  const executor: ActionExecutor = { adapter: adapterStub(), send: async (w) => { await client.sendActionResult(w); } };
   const controller = await buildController(executor);
   handle(controller, envelope('device.action', { actionId: 'akt-8', tool: 'browser.navigate', args: { url: 'https://docs.example/' } }));
   await waitFor(() => tasks.length === 1, 'odesłany wynik na trasę HTTP');
@@ -112,7 +112,7 @@ test('device.action → wynik trafia trasą HTTP z actionId z koperty (round-tri
 test('device.action: błąd wykonania narzędzia jedzie na trasę jako {ok:false,error}', async () => {
   const { client, tasks } = await httpClient();
   const adapter = adapterStub({ navigate: async () => { throw new Error('karta zamknięta'); } });
-  const executor: ActionExecutor = { adapter, send: (w) => client.sendActionResult(w) };
+  const executor: ActionExecutor = { adapter, send: async (w) => { await client.sendActionResult(w); } };
   const controller = await buildController(executor);
   handle(controller, envelope('device.action', { actionId: 'akt-9', tool: 'browser.navigate', args: { url: 'https://x.pl/' } }));
   await waitFor(() => tasks.length === 1, 'odesłany wynik błędu na trasę HTTP');

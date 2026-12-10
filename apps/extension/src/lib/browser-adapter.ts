@@ -17,14 +17,14 @@ import { activeTab } from './browser.ts';
 import type { PageContext } from './context.ts';
 import type { AdapterBrowser, FormField } from './executor.ts';
 
-async function tabId(windowId?: number): Promise<number> {
+async function activeTabId(windowId?: number): Promise<number> {
   const tab = await activeTab(windowId);
   if (!tab || tab.id === undefined) throw new Error('Brak aktywnej karty do wykonania działania.');
   return tab.id;
 }
 
 async function sendToContent<T>(windowId: number | undefined, message: Record<string, unknown>): Promise<T> {
-  const tabId = await tabId(windowId);
+  const tabId = await activeTabId(windowId);
   const reply = (await chrome.tabs.sendMessage(tabId, { too: 'device', ...message })) as { ok: boolean; result?: T; error?: string } | undefined;
   if (!reply) throw new Error('Strona nie odpowiedziała (brak skryptu treści na tej karcie).');
   if (!reply.ok) throw new Error(reply.error ?? 'Działanie w stronie nie powiodło się.');
@@ -33,7 +33,7 @@ async function sendToContent<T>(windowId: number | undefined, message: Record<st
 
 export function activeTabAdapter(windowId?: number): AdapterBrowser {
   return {
-    navigate: async (url) => { await chrome.tabs.update(await tabId(windowId), { url }); },
+    navigate: async (url) => { await chrome.tabs.update(await activeTabId(windowId), { url }); },
     newTab: async (url) => { const k = await chrome.tabs.create({ url }); return { tabId: k.id }; },
     click: (selector) => sendToContent<boolean>(windowId, { kind: 'click', selector }),
     fill: (fields: FormField[]) => sendToContent<number>(windowId, { kind: 'fill', fields }),
