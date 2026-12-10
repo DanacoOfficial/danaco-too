@@ -404,7 +404,14 @@ END
   else
     missing_tool "moduł playwright (NODE_PATH) albo apps/web/dist — regresja wizualna (apps/web/tests/e2e/visual.cjs)"
   fi
-  skipped "test aktualizacji APK/Tauri — brak zestawu w drabinie"
+  # Test aktualizacji Androida wymaga wydania bieżącego w artefaktach (tools/release/build-android.sh) i emulatora strefy android.
+  if [ "$DANACO_TOO_LADDER_ANDROID" = 1 ]; then
+    logged_step android-update bash tools/release/test-update-android.sh || error "test aktualizacji Androida (tools/release/test-update-android.sh)"
+    ok "aktualizacja Androida w miejscu z wersji poprzedniej"
+  else
+    skipped "test aktualizacji Androida — DANACO_TOO_LADDER_ANDROID=1 (tools/release/test-update-android.sh)"
+  fi
+  skipped "test aktualizacji Windows (Tauri) — brak zestawu w drabinie"
 fi
 
 printf '\nladder %s: OK (%s kroków zielonych)\n' "$MODE" "$STEPS_OK"
