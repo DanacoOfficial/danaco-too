@@ -230,10 +230,14 @@ async def ws_endpoint(socket: WebSocket) -> None:
             code = CLOSE_CODE_REVOKED
         elif any(z.result() == "reauth" for z in finished if not z.cancelled() and z.exception() is None):
             code = CLOSE_CODE_UNAUTHENTICATED
-        with contextlib.suppress(RuntimeError):
+        # Gniazdo zamknięte już przez klienta: Starlette zgłasza wtedy WebSocketDisconnect, a nie RuntimeError.
+        with contextlib.suppress(RuntimeError, WebSocketDisconnect):
             await socket.close(code=code)
     except asyncio.CancelledError:
         raise
+    except WebSocketDisconnect:
+        # Klient rozłączył się w trakcie wysyłania (wyzwanie, odpowiedź błędu, stream.ready); to zwykły koniec sesji, nie błąd.
+        log.debug("klient zamknął gniazdo WebSocket")
     except Exception:
         log.exception("błąd gniazda WebSocket")
         with contextlib.suppress(Exception):

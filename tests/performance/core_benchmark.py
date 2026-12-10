@@ -348,6 +348,8 @@ def rating(results: dict[str, Any], targets: dict[str, dict[str, Any]]) -> list[
         ("P09", "kolejka offline: czas opróżnienia", results["offline"]["time_s"], targets["P09"]["max"], "s"),
         ("P13", f"przepustowość: osiągnięte zdarzenia/s (cel {load_result['event_target_s']})", load_result["reached_events_s"], None, "zdarz./s"),
         ("P13", "klienci WS z utratą zdarzeń / zamknięte gniazda", len(load_result["closed_sockets"]) + load_result["clients_from_loss"], 0, "szt."),
+        # Zwykłe rozłączenia klientów i obciążenie nie mogą dawać wpisów ERROR (wcześniej każde rozłączenie WS dawało jeden).
+        ("P14", "wpisy ERROR w dzienniku rdzenia", results["log_errors_server"], 0, "szt."),
     ]
     result = []
     for id_, name, measured_items, target, unit in lines:
