@@ -132,7 +132,7 @@ export function mountConversation(app: App, root: HTMLElement): () => void {
 
   function renderState(): void {
     warning.innerHTML = app.connection === 'offline'
-      ? `<div class="app-warning"><div class="too-message too-message--error" role="alert">${icon('cloud-off')}<div><div class="too-message__title">${escapeHtml(T.offline.title)}</div><div class="too-message__description">${escapeHtml(T.offline.description)}</div></div></div></div>`
+      ? `<div class="app-warning"><div class="too-notice too-notice--error" role="alert">${icon('cloud-off')}<div><div class="too-notice__title">${escapeHtml(T.offline.title)}</div><div class="too-notice__description">${escapeHtml(T.offline.description)}</div></div></div></div>`
       : '';
     const current = app.recentConversations.find((r) => r.conversationId === app.conversation.conversationId);
     title.textContent = current?.title || (app.conversation.conversationId ? T.titleDefault : T.newConversation);

@@ -49,7 +49,7 @@ export const COMPUTER_TEXT = {
 } as const;
 
 function error(b: Partial<ErrorDescription> & { title: string }): string {
-  return `<div class="too-message too-message--error" role="alert">${icon('warning')}<div><div class="too-message__title">${escapeHtml(b.title)}</div>${b.description ? `<div class="too-message__description">${escapeHtml(b.description)}</div>` : ''}${detailsBlock(b.details)}</div></div>`;
+  return `<div class="too-notice too-notice--error" role="alert">${icon('warning')}<div><div class="too-notice__title">${escapeHtml(b.title)}</div>${b.description ? `<div class="too-notice__description">${escapeHtml(b.description)}</div>` : ''}${detailsBlock(b.details)}</div></div>`;
 }
 
 export function mountPairing(app: App, root: HTMLElement, message?: string): void {

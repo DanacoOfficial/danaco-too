@@ -185,7 +185,7 @@ export function mountAccesses(app: App, container: HTMLElement): () => void {
   container.innerHTML = `
     <div class="app-row app-row--spread"><h3 class="app-settings__title">${escapeHtml(T.title)}</h3><button class="too-btn too-btn--main too-btn--small" type="button" data-action="add" id="button-add" disabled>${icon('plus', true)}${escapeHtml(T.add)}</button></div>
     <p class="app-meta">${escapeHtml(T.description)}</p>
-    ${NATIVE_CONFIRMATION ? '' : `<div class="too-message" role="note" data-accesses-without-confirmations>${icon('padlock')}<div><div class="too-message__description">${escapeHtml(T.requiresApp)}</div></div></div>`}
+    ${NATIVE_CONFIRMATION ? '' : `<div class="too-notice" role="note" data-accesses-without-confirmations>${icon('padlock')}<div><div class="too-notice__description">${escapeHtml(T.requiresApp)}</div></div></div>`}
     <div id="form-place"></div><div id="after-write"></div>
     <div id="list-accesses" aria-live="polite" aria-busy="true">${skeletonState()}</div>`;
   const list = container.querySelector<HTMLElement>('#list-accesses')!;
@@ -227,7 +227,7 @@ export function mountAccesses(app: App, container: HTMLElement): () => void {
       if (!active) return;
       addButton.disabled = true;
       if (error instanceof CoreError && error.code === 'E_FORBIDDEN') {
-        list.innerHTML = `<div class="too-message" role="note" data-accesses-blocked>${icon('padlock')}<div><div class="too-message__title">${escapeHtml(T.unavailable.title)}</div><div class="too-message__description">${escapeHtml(T.unavailable.description)}</div></div></div>`;
+        list.innerHTML = `<div class="too-notice" role="note" data-accesses-blocked>${icon('padlock')}<div><div class="too-notice__title">${escapeHtml(T.unavailable.title)}</div><div class="too-notice__description">${escapeHtml(T.unavailable.description)}</div></div></div>`;
       } else {
         list.innerHTML = errorMessageFrom(error, T.loadError, 'retry');
       }
@@ -281,7 +281,7 @@ export function mountAccesses(app: App, container: HTMLElement): () => void {
 
   function showFormError(text: string, description = '', details = ''): void {
     const el = formSlot.querySelector<HTMLElement>('#error-form');
-    if (el) el.innerHTML = `<div class="too-message too-message--error">${icon('warning')}<div><div class="too-message__description" style="color:var(--too-text)">${escapeHtml(text)}</div>${description ? `<div class="too-message__description">${escapeHtml(description)}</div>` : ''}${detailsBlock(details)}</div></div>`;
+    if (el) el.innerHTML = `<div class="too-notice too-notice--error">${icon('warning')}<div><div class="too-notice__description" style="color:var(--too-text)">${escapeHtml(text)}</div>${description ? `<div class="too-notice__description">${escapeHtml(description)}</div>` : ''}${detailsBlock(details)}</div></div>`;
   }
 
   async function save(): Promise<void> {
@@ -304,7 +304,7 @@ export function mountAccesses(app: App, container: HTMLElement): () => void {
       resetForm();
       app.toast(T.wasSaved);
       await load();
-      afterSave.innerHTML = `<div class="too-message" role="status" data-after-save>${icon('ok')}<div style="flex:1"><div class="too-message__title">${escapeHtml(T.afterSaveTitle)}</div><div class="too-message__description">${escapeHtml(t(T.afterSaveDescription, { name: next.name }))}</div>
+      afterSave.innerHTML = `<div class="too-notice" role="status" data-after-save>${icon('ok')}<div style="flex:1"><div class="too-notice__title">${escapeHtml(T.afterSaveTitle)}</div><div class="too-notice__description">${escapeHtml(t(T.afterSaveDescription, { name: next.name }))}</div>
         <div class="app-buttons" style="margin-top:10px"><button class="too-btn too-btn--main too-btn--small" type="button" data-check="${escapeHtml(next.id)}" data-from-proposal>${escapeHtml(T.checkNow)}</button><button class="too-btn too-btn--quiet too-btn--small" type="button" data-action="later">${escapeHtml(TEXT.general.later)}</button></div></div></div>`;
     } catch (error) {
       button?.classList.remove('too-btn--loading');

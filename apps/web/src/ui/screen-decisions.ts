@@ -40,8 +40,8 @@ function decisionCard(d: DecisionInfo, wasShown?: DecisionShown): string {
     <div class="app-meta">${escapeHtml(meta)}${meta ? ' · ' : ''}${escapeHtml(shortDate(d.firstSeenAt))}</div>
     ${d.irreversible ? `<div class="app-fingerprint">${icon('padlock')}${escapeHtml(T.irreversibleDescription)}</div>` : ''}
     ${pending ? `<div class="too-decision__actions"><button class="too-btn too-btn--decision too-btn--small" type="button" data-show="${escapeHtml(d.id)}">${icon('decision', true)}${escapeHtml(T.howToResolve)}</button></div>` : ''}
-    ${wasShown ? `<div class="too-message" role="status" style="margin-top:12px">${icon('info')}<div style="flex:1;min-width:0"><div class="too-message__title">${escapeHtml(T.inSessionTitle)}</div>
-      <div class="too-message__description">${escapeHtml(wasShown.place ? t(T.inSessionDescription, { slot: wasShown.place }) : T.inSessionDescriptionNoPlace)}</div>
+    ${wasShown ? `<div class="too-notice" role="status" style="margin-top:12px">${icon('info')}<div style="flex:1;min-width:0"><div class="too-notice__title">${escapeHtml(T.inSessionTitle)}</div>
+      <div class="too-notice__description">${escapeHtml(wasShown.place ? t(T.inSessionDescription, { slot: wasShown.place }) : T.inSessionDescriptionNoPlace)}</div>
       <code class="too-mono app-command" id="command-${escapeHtml(d.id)}">${escapeHtml(wasShown.instruction)}</code>
       <button class="too-btn too-btn--secondary too-btn--small" type="button" data-copy="command-${escapeHtml(d.id)}" style="margin-top:8px">${icon('copy', true)}${escapeHtml(T.copy)}</button></div></div>` : ''}
   </article>`;

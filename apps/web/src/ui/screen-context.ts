@@ -73,7 +73,7 @@ export function mountContext(app: App, root: HTMLElement): () => void {
     if (!active) return;
     renderLive();
     const warning = error
-      ? `<div class="too-message too-message--error" role="alert">${icon('cloud-off')}<div><div class="too-message__title">${escapeHtml(error)}</div><div class="too-message__description">${escapeHtml(context ? T.lastState : T.error.description)}</div><button class="too-btn too-btn--secondary too-btn--small" type="button" data-action="refresh" style="margin-top:10px">${escapeHtml(TEXT.general.tryAgain)}</button></div></div>`
+      ? `<div class="too-notice too-notice--error" role="alert">${icon('cloud-off')}<div><div class="too-notice__title">${escapeHtml(error)}</div><div class="too-notice__description">${escapeHtml(context ? T.lastState : T.error.description)}</div><button class="too-btn too-btn--secondary too-btn--small" type="button" data-action="refresh" style="margin-top:10px">${escapeHtml(TEXT.general.tryAgain)}</button></div></div>`
       : '';
     if (!context) { content.innerHTML = warning || skeletonState(); content.setAttribute('aria-busy', String(!error)); return; }
     const m = app.snapshot;

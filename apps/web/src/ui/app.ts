@@ -352,7 +352,7 @@ export class TooApp implements App {
     const el = document.createElement('div');
     el.className = `too-toast too-glass app-toast${kind === 'error' ? ' app-toast--error' : ''}`;
     el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
-    el.innerHTML = `<span class="too-icon-background too-ikona-tlo--${kind === 'error' ? 'error' : 'ok'}" style="width:30px;height:30px">${icon(kind === 'error' ? 'warning' : 'ok', true)}</span><div class="too-list__title"></div>`;
+    el.innerHTML = `<span class="too-icon-background too-icon-background--${kind === 'error' ? 'error' : 'ok'}" style="width:30px;height:30px">${icon(kind === 'error' ? 'warning' : 'ok', true)}</span><div class="too-list__title"></div>`;
     el.querySelector('.too-list__title')!.textContent = text;
     container.append(el);
     notificationEntry(el);

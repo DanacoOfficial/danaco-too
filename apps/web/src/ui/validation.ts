@@ -205,12 +205,12 @@ export function attachValidation(form: HTMLElement, map: RuleMap | (() => RuleMa
         if (invalid.length) {
           const o = invalid.length === 1 ? W.summarySingle : W.summary;
           const div = document.createElement('div');
-          div.className = 'too-message too-message--error';
+          div.className = 'too-notice too-notice--error';
           const title = document.createElement('div');
-          title.className = 'too-message__title';
+          title.className = 'too-notice__title';
           title.textContent = o.title;
           const description = document.createElement('div');
-          description.className = 'too-message__description';
+          description.className = 'too-notice__description';
           description.textContent = o.description;
           const content = document.createElement('div');
           content.append(title, description);

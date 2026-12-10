@@ -106,7 +106,7 @@ async function step(name, work) {
     await step('zły kod pokazuje błąd i nie loguje', async () => {
       await page.fill('#code', 'ZLYKOD0000');
       await page.click('#button-pairing');
-      await page.waitForSelector('#error-pairing .too-message--error');
+      await page.waitForSelector('#error-pairing .too-notice--error');
       assert.match(await page.locator('#error-pairing').innerText(), /Kod jest błędny lub wygasł\.[\s\S]*Poproś o\s?nowy kod/);
       assert.equal(await page.locator('.app-side').count(), 0);
     });
@@ -253,7 +253,7 @@ async function step(name, work) {
     });
     await step('Historia i Aplikacje wczytują dane; lista wydań z linkami do pobrania', async () => {
       await go('#/history');
-      await page.waitForSelector('.app-row');
+      await page.waitForSelector('.app-list-row');
       await page.click('.app-side a[data-screen=apps]');
       await page.waitForSelector('article:has-text("Android (APK)")');
       const links = await page.locator('a[download]').evaluateAll((e) => e.map((a) => a.getAttribute('href')));
@@ -345,9 +345,9 @@ async function step(name, work) {
       assert.equal(await page.locator('.app-bottom').isVisible(), true);
       await screenshot('12-phone-conversation');
       await page.click('.app-bottom a[data-screen=more]');
-      await page.waitForSelector('.app-row[data-i]');
-      assert.ok((await page.locator('.app-row[data-i]').count()) >= 6);
-      await page.click('.app-row[data-i="1"]');
+      await page.waitForSelector('.app-list-row[data-i]');
+      assert.ok((await page.locator('.app-list-row[data-i]').count()) >= 6);
+      await page.click('.app-list-row[data-i="1"]');
       await page.waitForSelector('#search');
       await page.fill('#search', 'Rozprawy');
       await page.click('.app-entry:has-text("Rozprawy")');

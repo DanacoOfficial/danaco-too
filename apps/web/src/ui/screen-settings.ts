@@ -97,7 +97,7 @@ export function mountSettings(app: App, root: HTMLElement, subpath = ''): () => 
   async function renderAutonomy(): Promise<void> {
     container.innerHTML = `<h3 class="app-settings__title">${escapeHtml(U.autonomy.title)}</h3>
       <p class="app-meta">${escapeHtml(U.autonomy.description)}</p>
-      ${full() ? '' : `<div class="too-message" role="note">${icon('info')}<div><div class="too-message__title">${escapeHtml(U.autonomy.previewOnly.title)}</div><div class="too-message__description">${escapeHtml(U.autonomy.previewOnly.description)}</div></div></div>`}
+      ${full() ? '' : `<div class="too-notice" role="note">${icon('info')}<div><div class="too-notice__title">${escapeHtml(U.autonomy.previewOnly.title)}</div><div class="too-notice__description">${escapeHtml(U.autonomy.previewOnly.description)}</div></div></div>`}
       <div id="autonomy" aria-live="polite" aria-busy="true">${skeletonState()}</div>`;
     const block = container.querySelector<HTMLElement>('#autonomy')!;
     try {

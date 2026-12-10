@@ -114,7 +114,7 @@ export function mountMessages(app: App, root: HTMLElement): () => void {
       <div class="app-list-column">
         <div class="too-tabs" role="group" aria-label="${escapeHtml(T.filterAria)}">${LABELS.map((e) => `<button type="button" data-label="${e.key}" aria-pressed="${e.key === ''}">${escapeHtml(e.name)}</button>`).join('')}</div>
         <div id="list" class="app-stack" aria-live="polite" aria-busy="true"></div>
-        <div class="too-message">${icon('ok')}<div><div class="too-message__title">${escapeHtml(T.protectionTitle)}</div><div class="too-message__description">${escapeHtml(T.protectionDescription)}</div></div></div>
+        <div class="too-notice">${icon('ok')}<div><div class="too-notice__title">${escapeHtml(T.protectionTitle)}</div><div class="too-notice__description">${escapeHtml(T.protectionDescription)}</div></div></div>
       </div>
       <section class="app-detail" id="detail" aria-label="${escapeHtml(T.title)}"></section>
     </div>`;
@@ -157,9 +157,9 @@ export function mountMessages(app: App, root: HTMLElement): () => void {
     const draft = draftFor(m.id);
     let draftHtml = '';
     if (data) {
-      draftHtml = `<div class="too-message too-message--warning">${icon('shield')}<div><div class="too-message__title">${escapeHtml(T.ignored.title)}</div><div class="too-message__description">${escapeHtml(T.ignored.description)}</div></div></div>`;
+      draftHtml = `<div class="too-notice too-notice--warning">${icon('shield')}<div><div class="too-notice__title">${escapeHtml(T.ignored.title)}</div><div class="too-notice__description">${escapeHtml(T.ignored.description)}</div></div></div>`;
     } else if (draft && draft.state === 'summary_only') {
-      draftHtml = `<div class="too-message">${icon('info')}<div><div class="too-message__title">${escapeHtml(T.summaryOnly.title)}</div><div class="too-message__description">${escapeHtml(T.summaryOnly.description)}</div></div></div>`;
+      draftHtml = `<div class="too-notice">${icon('info')}<div><div class="too-notice__title">${escapeHtml(T.summaryOnly.title)}</div><div class="too-notice__description">${escapeHtml(T.summaryOnly.description)}</div></div></div>`;
     } else if (draft && draft.id !== undefined) {
       const s = draftStateDescription(draft.state);
       draftHtml = `<div class="app-row app-row--spread"><span class="too-eyebrow">${escapeHtml(T.draftHeader)}</span>${badge(s.kind, s.text)}</div>

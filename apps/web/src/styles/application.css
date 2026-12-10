@@ -30,9 +30,9 @@ button { font: inherit; color: inherit; }
 .too-aurora-text { background: var(--too-g-aurora); -webkit-background-clip: text; background-clip: text; color: transparent; background-size: 200% 100%; animation: too-flow 9s var(--too-ease-standard) infinite alternate; }
 .too-eyebrow { display: block; }
 .app-content > .too-tabs { align-self: flex-start; min-width: min(100%, 360px); }
-.too-message .too-i { color: var(--too-text-2); flex: none; }
-.too-message--error .too-i { color: var(--too-error); }
-.too-message--warning .too-i { color: var(--too-warning); }
+.too-notice .too-i { color: var(--too-text-2); flex: none; }
+.too-notice--error .too-i { color: var(--too-error); }
+.too-notice--warning .too-i { color: var(--too-warning); }
 .app-table td:first-child { white-space: nowrap; }
 .app-body { flex: 1; display: flex; min-height: 0; }
 .app-side { overflow-y: auto; }
@@ -72,8 +72,8 @@ button { font: inherit; color: inherit; }
 .app-skeleton { padding: 16px; display: grid; gap: 10px; }
 .app-card-list { padding: 4px 8px; }
 .app-card-small { padding: 16px; }
-.app-row { width: 100%; background: none; border: 0; cursor: pointer; text-align: left; }
-.app-row[aria-current=true] { background: var(--too-accent-background); }
+.app-list-row { width: 100%; background: none; border: 0; cursor: pointer; text-align: left; }
+.app-list-row[aria-current=true] { background: var(--too-accent-background); }
 .app-card-releases { display: grid; gap: 10px; padding: 16px; }
 .app-card-releases h3 { font-size: 16px; }
 .app-error-text { color: var(--too-error); display: inline-flex; align-items: center; gap: 4px; }
@@ -232,6 +232,8 @@ html[data-motion-reduced] *, html[data-motion-reduced] *::before, html[data-moti
   .app-conversation__head { padding: 4px 16px 12px; }
   .app-thread { padding: 16px 16px 150px; }
   .app-composer { bottom: 12px; width: calc(100% - 24px); }
+  .app-hints { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .app-hints .too-chip { flex: none; }
   .app-content { padding: 4px 14px 16px; }
   .app-warning { padding: 12px 16px 0; }
   .app-toasty, .app-toast-undo { bottom: 84px; }

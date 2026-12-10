@@ -29,7 +29,7 @@ export function mountMore(app: App, root: HTMLElement): () => void {
   root.innerHTML = `
     <div class="too-screen-head"><h2>${escapeHtml(W.title)}</h2></div>
     <div class="app-content"><div class="too-card app-card-list"><div class="too-list">${ITEMS.map((p, i) => `
-      <button type="button" class="too-list__item app-row" data-i="${i}"><span class="too-icon-background">${icon(p.icon)}</span>
+      <button type="button" class="too-list__item app-list-row" data-i="${i}"><span class="too-icon-background">${icon(p.icon)}</span>
         <span style="flex:1;text-align:left"><span class="too-list__title" style="display:block">${escapeHtml(p.name)}</span><span class="too-list__description">${escapeHtml(p.description)}</span></span>${icon('arrow', true)}</button>`).join('')}</div></div></div>`;
   root.addEventListener('click', (z) => {
     const el = (z.target as HTMLElement).closest<HTMLElement>('[data-i]');

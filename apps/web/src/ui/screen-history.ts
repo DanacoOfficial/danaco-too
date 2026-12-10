@@ -33,7 +33,7 @@ export function mountHistory(app: App, root: HTMLElement): () => void {
       content.innerHTML = result.items.length === 0
         ? emptyState('conversation', T.empty.title, T.empty.description)
         : `<div class="too-card app-card-list"><div class="too-list" role="list">${result.items.map((r) => `
-          <button type="button" class="too-list__item app-row" role="listitem" data-id="${escapeHtml(r.conversationId)}"${app.conversation.conversationId === r.conversationId ? ' aria-current="true"' : ''}>
+          <button type="button" class="too-list__item app-list-row" role="listitem" data-id="${escapeHtml(r.conversationId)}"${app.conversation.conversationId === r.conversationId ? ' aria-current="true"' : ''}>
             <span class="too-icon-background">${icon('conversation')}</span>
             <span style="flex:1;min-width:0;text-align:left"><span class="too-list__title app-truncate" style="display:block">${escapeHtml(r.title || TEXT.navigation.untitledConversation)}</span><span class="too-list__description">${escapeHtml(t(T.lastChange, { time: relativeTime(r.updatedAt) }))}</span></span>
             ${icon('arrow', true)}</button>`).join('')}</div></div>`;

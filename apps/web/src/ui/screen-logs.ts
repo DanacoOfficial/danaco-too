@@ -111,7 +111,7 @@ export function mountLog(app: App, root: HTMLElement): () => void {
     content.innerHTML = list.length === 0
       ? emptyState('log', empty.title, empty.description)
       : `<div class="app-log-timeline too-timeline too-sequence">${list.map((w) => axisPosition(w, app.identity?.deviceId)).join('')}</div>
-         <div class="too-tab app-log-table" style="padding:4px 8px"><table class="app-table"><thead><tr><th>${escapeHtml(T.columns.time)}</th><th>${escapeHtml(T.columns.action)}</th><th>${escapeHtml(T.columns.source)}</th><th>${escapeHtml(T.columns.level)}</th><th>${escapeHtml(T.columns.state)}</th><th></th></tr></thead><tbody>${list.map((w) => tableRow(w, app.identity?.deviceId)).join('')}</tbody></table></div>`;
+         <div class="too-card app-log-table" style="padding:4px 8px"><table class="app-table"><thead><tr><th>${escapeHtml(T.columns.time)}</th><th>${escapeHtml(T.columns.action)}</th><th>${escapeHtml(T.columns.source)}</th><th>${escapeHtml(T.columns.level)}</th><th>${escapeHtml(T.columns.state)}</th><th></th></tr></thead><tbody>${list.map((w) => tableRow(w, app.identity?.deviceId)).join('')}</tbody></table></div>`;
   }
 
   async function load(): Promise<void> {

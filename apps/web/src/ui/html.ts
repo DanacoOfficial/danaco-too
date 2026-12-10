@@ -21,10 +21,10 @@ export const ICON_SPRITE = '/too-icons.svg';
 
 /** Funkcja zwraca ikonę z zestawu (`#i-<nazwa>` w too-icons.svg), obrys 1,75 px; `small` = 16 px. */
 export function icon(name: string, small = false): string {
-  return `<too-icon nazwa="${escapeHtml(name)}"${small ? ' mala' : ''}></too-icon>`;
+  return `<too-icon name="${escapeHtml(name)}"${small ? ' small' : ''}></too-icon>`;
 }
 
-/** Rejestruje komponenty `too-*` (element <too-icon nazwa="…" [mala]>); wywoływane w przeglądarce. */
+/** Rejestruje komponenty `too-*` (element <too-icon name="…" [small]>); wywoływane w przeglądarce. */
 export function registerComponents(): void {
   if (customElements.get('too-icon')) return;
   class TooIcon extends HTMLElement {
@@ -95,7 +95,7 @@ export function skeletonState(): string {
 
 /** Komunikat błędu: co się stało, co zrobić, opcjonalny przycisk ponowienia i gotowy HTML bloku „Szczegóły”. */
 export function errorMessage(title: string, description: string, action?: string, detailsHtml = ''): string {
-  return `<div class="too-message too-message--error" role="alert">${icon('warning')}<div><div class="too-message__title">${escapeHtml(title)}</div><div class="too-message__description">${escapeHtml(description)}</div>${detailsHtml}${
+  return `<div class="too-notice too-notice--error" role="alert">${icon('warning')}<div><div class="too-notice__title">${escapeHtml(title)}</div><div class="too-notice__description">${escapeHtml(description)}</div>${detailsHtml}${
     action ? `<button class="too-btn too-btn--secondary too-btn--small" type="button" data-action="${escapeHtml(action)}" style="margin-top:10px">${escapeHtml(TEXT.general.tryAgain)}</button>` : ''}</div></div>`;
 }
 

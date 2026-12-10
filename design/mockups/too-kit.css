@@ -270,13 +270,13 @@ html[data-theme=dark] .too-theme__sun { display: none; }
 .too-icon-background--error { background: var(--too-error-background); color: var(--too-error); }
 
 /* Komunikaty, szkielety, toast */
-.too-message { display: flex; gap: 12px; padding: 14px 16px; border-radius: var(--too-r-lg); border: 1px solid var(--too-line); background: var(--too-surface); }
-.too-message--error { background: var(--too-error-background); border-color: transparent; }
-.too-message--error .too-i { color: var(--too-error); }
-.too-message--warning { background: var(--too-warning-background); border-color: transparent; }
-.too-message--warning .too-i { color: var(--too-warning); }
-.too-message__title { font-weight: 600; font-size: 14px; }
-.too-message__description { font-size: 13px; color: var(--too-text-2); }
+.too-notice { display: flex; gap: 12px; padding: 14px 16px; border-radius: var(--too-r-lg); border: 1px solid var(--too-line); background: var(--too-surface); }
+.too-notice--error { background: var(--too-error-background); border-color: transparent; }
+.too-notice--error .too-i { color: var(--too-error); }
+.too-notice--warning { background: var(--too-warning-background); border-color: transparent; }
+.too-notice--warning .too-i { color: var(--too-warning); }
+.too-notice__title { font-weight: 600; font-size: 14px; }
+.too-notice__description { font-size: 13px; color: var(--too-text-2); }
 .too-skeleton { border-radius: var(--too-r-sm); height: 12px; background: linear-gradient(90deg, var(--too-surface-2) 0%, var(--too-line) 50%, var(--too-surface-2) 100%); background-size: 200% 100%; animation: too-shine 1.4s linear infinite; }
 .too-toast { display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 16px; border-radius: var(--too-r-lg); box-shadow: var(--too-sh-3); animation: too-slide-in var(--too-t-moderate) var(--too-ease-spring) both; }
 
