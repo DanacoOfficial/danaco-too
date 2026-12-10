@@ -411,7 +411,13 @@ END
   else
     skipped "test aktualizacji Androida — DANACO_TOO_LADDER_ANDROID=1 (tools/release/test-update-android.sh)"
   fi
-  skipped "test aktualizacji Windows (Tauri) — brak zestawu w drabinie"
+  # Test aktualizacji Windows wymaga instalatorów NSIS i MSI wydania bieżącego w artefaktach oraz maszyny strefy windows.
+  if [ "$DANACO_TOO_LADDER_WINDOWS" = 1 ]; then
+    logged_step windows-update bash tools/release/test-update-windows.sh || error "test aktualizacji Windows (tools/release/test-update-windows.sh)"
+    ok "aktualizacja Windows w miejscu z wersji poprzedniej (NSIS i MSI)"
+  else
+    skipped "test aktualizacji Windows — DANACO_TOO_LADDER_WINDOWS=1 (tools/release/test-update-windows.sh)"
+  fi
 fi
 
 printf '\nladder %s: OK (%s kroków zielonych)\n' "$MODE" "$STEPS_OK"

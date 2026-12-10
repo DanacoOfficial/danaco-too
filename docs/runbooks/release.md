@@ -55,6 +55,7 @@ tools/release/build-android.sh     # assembleRelease → zipalign → apksigner 
 tools/release/build-windows.sh     # Tauri NSIS krzyżowo (cargo-xwin); BEZ podpisu Windows: signed:false w manifeście
 tools/release/build-windows-msi.sh # Tauri MSI (WiX) w maszynie strefy windows (danaco-vm); BEZ podpisu Windows: signed:false
 tools/release/test-update-android.sh # aktualizacja Androida w miejscu z wersji poprzedniej (emulator strefy android)
+tools/release/test-update-windows.sh # aktualizacja NSIS i MSI w miejscu z wersji poprzedniej (maszyna strefy windows)
 tools/release/build-extension.sh   # ZIP rozszerzenia + SHA-256
 tools/release/build-web.sh         # ZIP klienta webowego + SHA-256 (witrynę wydaje element web programu danaco-release)
 tools/release/publish.sh --dry-run   # próba: weryfikacja, podpis minisign, latest.json (bez kopiowania do katalogu publikacji)
@@ -86,7 +87,7 @@ Próbę bez produkcji wykonuje się z własnym kluczem próbnym (`DANACO_TOO_SEC
 | 3 | `gitleaks` i kontrola kluczy oraz adresów wewnętrznych w wytworach klienta bez trafień | wyniki (`tools/secret-scan.sh`) |
 | 4 | Budżety rozmiaru spełnione lub odstępstwo (APK ≤ 25 MB, NSIS i MSI ≤ 15 MB, ZIP ≤ 500 KB) | `tests/performance/size_budgets.sh` |
 | 5 | Klucze podpisu istnieją, odciski zapisane | `apksigner verify --print-certs`, odcisk SHA-256 certyfikatu, klucz publiczny minisign |
-| 6 | Test aktualizacji z poprzedniej wersji na nową zaliczony | wynik `tools/release/test-update-android.sh` (Android) i test aktualizacji Windows |
+| 6 | Test aktualizacji z poprzedniej wersji na nową zaliczony | wynik `tools/release/test-update-android.sh` (Android) i `tools/release/test-update-windows.sh` (Windows) |
 | 7 | Zgoda Danaco Official na publikację | wpis w rejestrze decyzji |
 
 ## Cofnięcie
