@@ -14,7 +14,7 @@
 #   tests/performance/size_budgets.sh [--require] [artifacts_directory]
 # Bez katalogu szuka wytworów BIEŻĄCEJ wersji (contracts/schemas/version.json): w apps/ (wyniki budowy, np. apps/extension/out)
 # i w artifacts/release/<version>/ (wydanie z tools/release/build-*.sh). Z katalogiem — w całym katalogu.
-# Szuka: *.apk, bundle/nsis/*.exe oraz danaco-too-*-<version>.zip (rozszerzenie: ZIP Chromium i Firefox).
+# Szuka: *.apk, bundle/nsis/*.exe, Danaco-Too_<version>_x64-setup.exe oraz ZIP rozszerzenia Chromium i Firefox (danaco-too-extension*-<version>.zip, danaco-too-chromium-<version>.zip, danaco-too-firefox-<version>.zip).
 # Brak wytworu = POMINIĘTO (kod 0), chyba że podano --require (ladder release): wtedy brak jakichkolwiek wytworów to błąd.
 # Wytwór ponad budżet = kod 1.
 set -u
@@ -73,14 +73,16 @@ while IFS= read -r file; do
   [ -n "$file" ] || continue
   found=1
   check "NSIS" "$file" $((15 * 1024 * 1024))
-done < <(search -path '*bundle/nsis/*.exe')
+# Instalator jest wynikiem budowy Tauri (bundle/nsis) albo plikiem wydania w artifacts/release (Danaco-Too_<wersja>_x64-setup.exe).
+done < <(search \( -path '*bundle/nsis/*.exe' -o -name "Danaco-Too_${VERSION}_x64-setup.exe" \))
 
 printf '== ZIP rozszerzenia (wersja %s)\n' "$VERSION"
 while IFS= read -r file; do
   [ -n "$file" ] || continue
   found=1
   check "ZIP rozszerzenia" "$file" "$DANACO_TOO_EXTENSION_ZIP_BUDGET"
-done < <(search -name "danaco-too-*-$VERSION.zip")
+# Paczka klienta webowego (danaco-too-web-<wersja>.zip) nie jest rozszerzeniem i nie podlega temu budżetowi.
+done < <(search \( -name "danaco-too-extension*-$VERSION.zip" -o -name "danaco-too-chromium-$VERSION.zip" -o -name "danaco-too-firefox-$VERSION.zip" \))
 
 if [ "$found" -ne 1 ]; then
   if [ "$REQUIRE" -eq 1 ]; then
