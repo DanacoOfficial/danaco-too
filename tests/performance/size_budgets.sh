@@ -9,12 +9,12 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-# Budżety rozmiaru paczek: APK arm64 ≤ 25 MB (uniwersalny ≤ 45 MB), NSIS ≤ 15 MB,
+# Budżety rozmiaru paczek: APK arm64 ≤ 25 MB (uniwersalny ≤ 45 MB), NSIS ≤ 15 MB, MSI ≤ 15 MB,
 # ZIP rozszerzenia ≤ DANACO_TOO_EXTENSION_ZIP_BUDGET (tools/config.sh, 500 KB).
 #   tests/performance/size_budgets.sh [--require] [artifacts_directory]
 # Bez katalogu szuka wytworów BIEŻĄCEJ wersji (contracts/schemas/version.json): w apps/ (wyniki budowy, np. apps/extension/out)
 # i w artifacts/release/<version>/ (wydanie z tools/release/build-*.sh). Z katalogiem — w całym katalogu.
-# Szuka: *.apk, bundle/nsis/*.exe, Danaco-Too_<version>_x64-setup.exe oraz ZIP rozszerzenia Chromium i Firefox (danaco-too-extension*-<version>.zip, danaco-too-chromium-<version>.zip, danaco-too-firefox-<version>.zip).
+# Szuka: *.apk, bundle/nsis/*.exe, Danaco-Too_<version>_x64-setup.exe, bundle/msi/*.msi, Danaco-Too_<version>_x64_pl-PL.msi oraz ZIP rozszerzenia Chromium i Firefox (danaco-too-extension*-<version>.zip, danaco-too-chromium-<version>.zip, danaco-too-firefox-<version>.zip).
 # Brak wytworu = POMINIĘTO (kod 0), chyba że podano --require (ladder release): wtedy brak jakichkolwiek wytworów to błąd.
 # Wytwór ponad budżet = kod 1.
 set -u
@@ -75,6 +75,14 @@ while IFS= read -r file; do
   check "NSIS" "$file" $((15 * 1024 * 1024))
 # Instalator jest wynikiem budowy Tauri (bundle/nsis) albo plikiem wydania w artifacts/release (Danaco-Too_<wersja>_x64-setup.exe).
 done < <(search \( -path '*bundle/nsis/*.exe' -o -name "Danaco-Too_${VERSION}_x64-setup.exe" \))
+
+printf '== instalator MSI\n'
+while IFS= read -r file; do
+  [ -n "$file" ] || continue
+  found=1
+  check "MSI" "$file" $((15 * 1024 * 1024))
+# Instalator MSI powstaje w maszynie strefy windows (tools/release/build-windows-msi.sh), więc zwykle jest tylko w artifacts/release.
+done < <(search \( -path '*bundle/msi/*.msi' -o -name "Danaco-Too_${VERSION}_x64_pl-PL.msi" \))
 
 printf '== ZIP rozszerzenia (wersja %s)\n' "$VERSION"
 while IFS= read -r file; do

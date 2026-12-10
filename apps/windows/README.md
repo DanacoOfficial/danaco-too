@@ -82,8 +82,9 @@ pnpm install                                     # w korzeniu monorepo
 pnpm --filter @danaco-too/windows run test       # vitest (platforma, program, WS)
 pnpm --filter @danaco-too/windows run build      # tsc + vite → dist/ (okno główne, program, przybornik)
 cargo test -p danaco-too-windows                 # testy Rust (host Linux; Menedżer poświadczeń tylko na Windows)
-# instalatory na maszynie `windows` nexusa (dist/ zbudowany wcześniej; przesłać Cargo.toml, Cargo.lock, apps/windows/{dist,src-tauri}):
-cargo tauri build --target x86_64-pc-windows-msvc   # → target\x86_64-pc-windows-msvc\release\bundle\{nsis,msi}
+# instalatory wydania na danaco-nexus: NSIS krzyżowo, MSI w maszynie strefy `windows` (opis: docs/runbooks/release.md)
+tools/release/build-windows.sh                   # → artifacts/release/<wersja>/Danaco-Too_<wersja>_x64-setup.exe
+tools/release/build-windows-msi.sh               # → artifacts/release/<wersja>/Danaco-Too_<wersja>_x64_pl-PL.msi
 ```
 
 Instalator NSIS instaluje dla bieżącego użytkownika (bez UAC), MSI — dla komputera. Kompilacje są niepodpisane (Authenticode nie jest wykonywany).

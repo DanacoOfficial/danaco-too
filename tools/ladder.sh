@@ -291,7 +291,7 @@ if [ "$MODE" = release ]; then
     return "${PIPESTATUS[0]}"
   }
 
-  show "7. budżety rozmiaru (APK ≤ 25 MB, NSIS ≤ 15 MB, ZIP ≤ 500 KB)"
+  show "7. budżety rozmiaru (APK ≤ 25 MB, NSIS i MSI ≤ 15 MB, ZIP ≤ 500 KB)"
   logged_step sizes bash tests/performance/size_budgets.sh --require || error "budżety rozmiaru (tests/performance/size_budgets.sh)"
   ok "budżety rozmiaru"
 

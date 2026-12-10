@@ -53,6 +53,7 @@ git fetch && git checkout <tag/gałąź wydania> && git status        # czyste d
 tools/ladder.sh fast                                               # bramka (pełna: ladder release)
 tools/release/build-android.sh     # assembleRelease → zipalign → apksigner sign → apksigner verify
 tools/release/build-windows.sh     # Tauri NSIS krzyżowo (cargo-xwin); BEZ podpisu Windows: signed:false w manifeście
+tools/release/build-windows-msi.sh # Tauri MSI (WiX) w maszynie strefy windows (danaco-vm); BEZ podpisu Windows: signed:false
 tools/release/build-extension.sh   # ZIP rozszerzenia + SHA-256
 tools/release/build-web.sh         # ZIP klienta webowego + SHA-256 (witrynę wydaje element web programu danaco-release)
 tools/release/publish.sh --dry-run   # próba: weryfikacja, podpis minisign, latest.json (bez kopiowania do katalogu publikacji)
@@ -65,6 +66,13 @@ Wytwory: `artifacts/release/<version>/` (poza repozytorium). `latest.json`:
 `minisign -V -p updater-signing.pub -m latest.json` (albo `rsign verify -p updater-signing.pub -x latest.json.minisig latest.json`).
 Windows jest niepodpisany (`signed:false`; Smart App Control może blokować instalator).
 
+Instalator MSI (`Danaco-Too_<version>_x64_pl-PL.msi`) powstaje wyłącznie na Windows, bo WiX nie działa na Linuksie. `build-windows-msi.sh`
+buduje interfejs na danaco-nexus, przesyła do maszyny strefy `windows` tylko `Cargo.toml`, `Cargo.lock`, `apps/windows/src-tauri`, `apps/windows/dist`
+i `contracts/schemas/text-pl.json`, buduje MSI dla `x86_64-pc-windows-msvc`, pobiera sam plik `.msi` i zawsze kończy sesję maszyny. Klucze podpisu
+nie trafiają do maszyny: podpis minisign dodaje `publish.sh` na danaco-nexus. Zmienne: `DANACO_TOO_VM` (program strefy, domyślnie `danaco-vm`)
+i `DANACO_TOO_MSI_JOB` (identyfikator zadania strefy). MSI instaluje aplikację dla całego komputera i nie wykonuje zaczepów NSIS
+(`installer/hooks.nsh`); zaczepy rejestrują tylko manifest natywnego hosta, którego aplikacja i rozszerzenie jeszcze nie używają.
+
 Zmienne `publish.sh`: `DANACO_TOO_RELEASES_DIRECTORY` (katalog publikacji, domyślnie `data/production/web/downloads` projektu powyżej) i `DANACO_TOO_RELEASES_ADDRESS` (adres kontrolny, domyślnie `https://too.danaco-group.pl/releases`).
 Próbę bez produkcji wykonuje się z własnym kluczem próbnym (`DANACO_TOO_SECRETS`), katalogiem wytworów (`DANACO_TOO_RELEASE_RESULT`), katalogiem publikacji w `$TMPDIR` i lokalnym serwerem HTTP jako adresem kontrolnym.
 
@@ -75,7 +83,7 @@ Próbę bez produkcji wykonuje się z własnym kluczem próbnym (`DANACO_TOO_SEC
 | 1 | `ladder release` zielony na kandydacie wydania | `artifacts/test-runs/release/<sha>-*.log` |
 | 2 | Wszystkie scenariusze odbioru (`tests/e2e/scenarios`) `PASS` lub odstępstwo | wyniki scenariuszy |
 | 3 | `gitleaks` i kontrola kluczy oraz adresów wewnętrznych w wytworach klienta bez trafień | wyniki (`tools/secret-scan.sh`) |
-| 4 | Budżety rozmiaru spełnione lub odstępstwo (APK ≤ 25 MB, NSIS ≤ 15 MB, ZIP ≤ 500 KB) | `tests/performance/size_budgets.sh` |
+| 4 | Budżety rozmiaru spełnione lub odstępstwo (APK ≤ 25 MB, NSIS i MSI ≤ 15 MB, ZIP ≤ 500 KB) | `tests/performance/size_budgets.sh` |
 | 5 | Klucze podpisu istnieją, odciski zapisane | `apksigner verify --print-certs`, odcisk SHA-256 certyfikatu, klucz publiczny minisign |
 | 6 | Test aktualizacji z poprzedniej wersji na nową zaliczony | wynik testu aktualizacji |
 | 7 | Zgoda Danaco Official na publikację | wpis w rejestrze decyzji |
