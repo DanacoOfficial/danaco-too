@@ -82,14 +82,26 @@ SEC09 (klucz w sprzęcie) wymaga klienta na urządzeniu; kryterium jest w `tests
 
 Audyt otwiera w Chromium (Playwright) dziewięć ekranów klienta na serwerze zastępczym rdzenia `apps/web/tests/e2e/mock-server.mjs` i uruchamia na każdym axe-core z tagami `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` i `wcag22aa`. Widoki: ekrany conversation, context, messages, memory, decisions, history, apps, settings i more w oknie szerokim (1360×820) i wąskim (390×844), w motywie jasnym i ciemnym (40 widoków).
 
-Uruchomienie ręczne (po zbudowaniu `apps/web/dist`, w powłoce z wczytanym `tools/config.sh`, który ustawia `NODE_PATH`):
+Uruchomienie ręczne (po zbudowaniu `apps/web/dist`, w powłoce z wczytanym `tools/config.sh`, który ustawia `NODE_PATH`; skrypt sam uruchamia serwer zastępczy):
 
 ```
-node apps/web/tests/e2e/mock-server.mjs --port 4598 --dist /absolutna/ścieżka/apps/web/dist &
 node apps/web/tests/e2e/a11y.cjs 4598 <katalog-wyników>
 ```
 
-`--dist` musi być ścieżką bezwzględną. Plik axe-core jest szukany w katalogach z `NODE_PATH`; `DANACO_TOO_AXE_CORE` wskazuje plik `axe.min.js` wprost. Kod wyjścia 1 oznacza co najmniej jedno naruszenie WCAG; uwagi dobrych praktyk (np. `heading-order`) są wypisywane jako `INFO` i nie przerywają audytu. Wynik zapisuje `a11y.json` w katalogu wyników. `tools/ladder.sh release` uruchamia audyt w kroku 12.
+Plik axe-core jest szukany w katalogach z `NODE_PATH`; `DANACO_TOO_AXE_CORE` wskazuje plik `axe.min.js` wprost. Kod wyjścia 1 oznacza co najmniej jedno naruszenie WCAG; uwagi dobrych praktyk (np. `heading-order`) są wypisywane jako `INFO` i nie przerywają audytu. Wynik zapisuje `a11y.json` w katalogu wyników. `tools/ladder.sh release` uruchamia audyt w kroku 12.
+
+## Regresja wizualna klienta web (`apps/web/tests/e2e/visual.cjs`)
+
+Skrypt robi zrzuty ekranu parowania i dziewięciu ekranów klienta w dwóch układach (`wide-light`: 1360×820, motyw jasny; `narrow-dark`: 390×844, motyw ciemny), razem 20 obrazów, i porównuje je ze wzorcami z `apps/web/tests/e2e/baseline/<ekran>-<układ>.png`. Porównanie odbywa się piksel po pikselu w przeglądarce (bez dodatkowych zależności): widok jest błędny, gdy więcej niż 0,3 % pikseli różni się o ponad 24 poziomy kanału albo zmienił się rozmiar obrazu. Animacje i przejścia są wyłączone, elementy `time` i `[data-volatile]` ukryte, strefa czasu to Europe/Warsaw.
+
+Motyw wybiera klucz `too-theme` w localStorage (`light`, `dark`, `system`; domyślnie `dark`), a nie preferencja systemu; skrypty ustawiają go przed wczytaniem strony.
+
+```
+node apps/web/tests/e2e/visual.cjs 4597 <katalog-wyników>            # porównanie; różnice jako diff-<widok>.png
+node apps/web/tests/e2e/visual.cjs 4597 <katalog-wyników> --update   # zapis nowych wzorców
+```
+
+Wzorce wolno aktualizować dopiero po zatwierdzonej zmianie wyglądu. `tools/ladder.sh release` uruchamia porównanie w kroku 12.
 
 ## Testy wydajności (`tests/performance`)
 

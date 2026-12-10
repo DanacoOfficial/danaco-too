@@ -10,7 +10,7 @@
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Audyt dostępności klienta webowego silnikiem axe-core wobec mock-core: ekran parowania i każdy ekran po sparowaniu,
-// w motywie jasnym i ciemnym oraz w układzie szerokim i wąskim. Naruszenia reguł WCAG 2.0 do 2.2 poziomów A i AA kończą skrypt
+// w motywie jasnym i ciemnym (wybór motywu zapisany w localStorage pod kluczem too-theme) oraz w układzie szerokim i wąskim. Naruszenia reguł WCAG 2.0 do 2.2 poziomów A i AA kończą skrypt
 // kodem 1; naruszenia reguł dobrych praktyk są tylko wypisywane.
 // Uruchomienie: node a11y.cjs <port> <katalog-wyników>
 const fs = require('node:fs');
@@ -57,6 +57,7 @@ function axeSource() {
     for (const [viewName, size] of Object.entries(VIEWPORTS)) {
       for (const scheme of ['light', 'dark']) {
         const context = await browser.newContext({ viewport: size, colorScheme: scheme, locale: 'pl-PL' });
+        await context.addInitScript((choice) => { localStorage.setItem('too-theme', choice); }, scheme);
         const page = await context.newPage();
         await page.goto(`http://127.0.0.1:${port}/app/`);
         await page.waitForSelector('#code');
