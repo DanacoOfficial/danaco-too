@@ -54,9 +54,6 @@ data class WidgetState(
     val updatedAt: String,
 )
 
-/** Wiadomość czekająca na wysłanie (brak sieci albo błąd rdzenia). */
-private data class Outgoing(val id: String, val text: String, val conversationId: String?)
-
 /**
  * Sesja aplikacji wobec rdzenia — odpowiednik `TooApp` z klienta web: parowanie, kanał zdarzeń (WebSocket,
  * zapas SSE), rozmowa ze strumieniem odpowiedzi, kolejka wysyłki, migawka stanu, lista ostatnich rozmów.
@@ -113,8 +110,13 @@ class TooSession(
 
     var observer: SessionObserver? = null
 
-    private val outbox = mutableListOf<Outgoing>()
+    // Kolejka wysyłki jest odtwarzana z zapisu, więc wiadomości napisane offline przetrwają zabicie procesu.
+    private val outbox = OutboxCodec.decode(prefs.getString(KEY_OUTBOX, null)).toMutableList()
     private val outboxLock = Mutex()
+
+    /** Klucz szkicu łączy wiadomości napisane offline w nowej rozmowie, zanim rdzeń ją utworzy. */
+    @Volatile
+    private var draft: String? = null
     private var jobs = mutableListOf<Job>()
     private var hadOutage = false
 
@@ -167,7 +169,8 @@ class TooSession(
         stopAll()
         identity.forget()
         // Ustalenie „Skrzynka nadawcza wysyła do złej/pustej rozmowy”: kolejka wysyłki należy do poprzedniej tożsamości — nie może przejść do nowego parowania.
-        scope.launch { outboxLock.withLock { outbox.clear() } }
+        scope.launch { outboxLock.withLock { outbox.clear(); persistOutbox() } }
+        draft = null
         pairingProposed = false
         prefs.edit().remove(KEY_CONVERSATION).apply()
         _device.value = null
@@ -308,6 +311,7 @@ class TooSession(
 
     fun newConversation() {
         _conversation.value = ConversationState()
+        draft = null
         rememberConversation(null)
     }
 
@@ -333,10 +337,12 @@ class TooSession(
                 val created = core.createConversation(clean.take(60))
                 _conversation.update { it.copy(conversationId = created.conversationId) }
                 rememberConversation(created.conversationId)
+                draft = null
                 refreshRecent()
             } catch (e: CoreApiException) {
                 _conversation.update { ConversationReducer.markSent(ConversationReducer.addUser(it, id, clean, ConversationReducer.nowTime()), id, false) }
-                outboxLock.withLock { outbox += Outgoing(id, clean, null) }
+                val key = draft ?: UUID.randomUUID().toString().also { draft = it }
+                enqueue(Outgoing(id, clean, null, key))
                 report(e)
                 return
             }
@@ -351,29 +357,30 @@ class TooSession(
     private suspend fun sendOne(item: Outgoing): SendStatus {
         // Ustalenie „Skrzynka nadawcza wysyła do złej/pustej rozmowy”: wpis bez rozmowy NIE jest wysyłany do bieżącej (być może innej) rozmowy; czeka na jawne
         // ponowienie, które utworzy dla niego rozmowę. Nie podstawiamy _conversation.conversationId.
-        val target = item.conversationId
+        // Wpis szkicu mógł dostać rozmowę przy wysyłce poprzedniego wpisu tego samego szkicu, więc liczy się stan kolejki.
+        val current = if (item.conversationId == null) outboxLock.withLock { outbox.firstOrNull { it.id == item.id } } ?: item else item
+        val target = current.conversationId ?: current.draft?.let { resolveDraft(current, it) }
         if (target == null) {
-            outboxLock.withLock { if (outbox.none { it.id == item.id }) outbox += item }
+            enqueue(current)
             return SendStatus.RETRY
         }
         // Wpis do kolejki PRZED core.send (ustalenie „Skrzynka nadawcza wysyła do złej/pustej rozmowy”): gdy wysyłka zostanie przerwana (anulowanie scope, zerwanie),
         // wiadomość zostaje w kolejce i wyjdzie przy najbliższym flushOutbox, zamiast zniknąć.
-        outboxLock.withLock { if (outbox.none { it.id == item.id }) outbox += item }
+        enqueue(current.copy(conversationId = target))
         return try {
             core.send(target, item.text, item.id)
             _conversation.update { ConversationReducer.markSent(it, item.id, true) }
-            outboxLock.withLock { outbox.removeAll { it.id == item.id } }
+            dequeue(item.id)
             SendStatus.SENT
         } catch (e: CoreApiException) {
             _conversation.update { ConversationReducer.markSent(it, item.id, false) }
             report(e)
             if (isTransient(e)) {
-                outboxLock.withLock { if (outbox.none { it.id == item.id }) outbox += item }
                 SendStatus.RETRY
             } else {
                 // Błąd trwały (np. E_BAD_REQUEST): nie blokuj kolejki w nieskończoność — porzuć wpis,
                 // dymek zostaje jako „nieudany” (użytkownik może ponowić ręcznie).
-                outboxLock.withLock { outbox.removeAll { it.id == item.id } }
+                dequeue(item.id)
                 SendStatus.DROP
             }
         }
@@ -381,6 +388,49 @@ class TooSession(
 
     /** Błąd przejściowy — wpis zostaje w kolejce i blokuje dalsze wysyłki do powrotu łączności. */
     private fun isTransient(e: CoreApiException): Boolean = e.offline || e.code == "E_RATE_LIMITED"
+
+    /** Zapis kolejki wymaga blokady [outboxLock]; `apply` zapisuje plik w tle bez blokowania wątku. */
+    private fun persistOutbox() {
+        prefs.edit().putString(KEY_OUTBOX, OutboxCodec.encode(outbox)).apply()
+    }
+
+    /** Funkcja dodaje wpis albo zastępuje wpis o tym samym identyfikatorze, a potem zapisuje kolejkę. */
+    private suspend fun enqueue(item: Outgoing) = outboxLock.withLock {
+        val index = outbox.indexOfFirst { it.id == item.id }
+        if (index < 0) outbox += item else if (outbox[index] != item) outbox[index] = item else return@withLock
+        persistOutbox()
+    }
+
+    private suspend fun dequeue(id: String) = outboxLock.withLock {
+        if (outbox.removeAll { it.id == id }) persistOutbox()
+    }
+
+    /**
+     * Funkcja tworzy w rdzeniu rozmowę dla szkicu [key] i przypisuje ją wszystkim wpisom tego szkicu.
+     * Zwraca identyfikator rozmowy albo null, gdy rdzeń jest nieosiągalny (wpis czeka wtedy na kolejną próbę).
+     */
+    private suspend fun resolveDraft(item: Outgoing, key: String): String? {
+        val created = try {
+            core.createConversation(item.text.take(60)).conversationId
+        } catch (e: CoreApiException) {
+            report(e)
+            return null
+        }
+        outboxLock.withLock {
+            val assigned = OutboxCodec.assign(outbox, key, created)
+            outbox.clear()
+            outbox += assigned
+            persistOutbox()
+        }
+        // Ekran bez otwartej rozmowy przejmuje rozmowę szkicu; otwarta inna rozmowa zostaje bez zmian.
+        if (_conversation.value.conversationId == null && (draft == key || draft == null)) {
+            _conversation.update { it.copy(conversationId = created) }
+            rememberConversation(created)
+            draft = null
+        }
+        refreshRecent()
+        return created
+    }
 
     /**
      * Wysyła wiadomość i czeka na zakończoną odpowiedź asystenta (asystent systemowy, odpowiedź z powiadomienia).
@@ -409,6 +459,11 @@ class TooSession(
 
     suspend fun retry(id: String) {
         val item = outboxLock.withLock { outbox.firstOrNull { it.id == id } } ?: return
+        if (item.conversationId == null && item.draft != null) {
+            _conversation.update { ConversationReducer.markSending(it, id) }
+            sendOne(item)
+            return
+        }
         var target = item.conversationId ?: _conversation.value.conversationId
         if (target == null) {
             try {
@@ -426,14 +481,18 @@ class TooSession(
 
     private suspend fun flushOutbox() {
         val pending = outboxLock.withLock { outbox.toList() }
+        var sent = false
         for (item in pending) {
             when (sendOne(item)) {
                 // Błąd przejściowy: przerwij, spróbujemy całą kolejkę ponownie po powrocie łączności.
                 SendStatus.RETRY -> break
-                // Wysłano albo trwale porzucono — kontynuuj, nie blokuj reszty kolejki (CLI-04).
-                SendStatus.SENT, SendStatus.DROP -> {}
+                SendStatus.SENT -> sent = true
+                // Trwale porzucony wpis nie blokuje reszty kolejki (CLI-04).
+                SendStatus.DROP -> {}
             }
         }
+        // Wiadomości z kolejki odtworzonej po restarcie nie mają dymków na ekranie; historia z rdzenia je pokazuje.
+        if (sent) reloadConversation()
     }
 
     private fun report(e: CoreApiException) {
@@ -447,6 +506,7 @@ class TooSession(
 
     companion object {
         private const val KEY_CONVERSATION = "lastConversation"
+        private const val KEY_OUTBOX = "outbox"
 
         /** Liczba kolejnych odmów podpisu (ze skorygowanym zegarem), po której proponujemy parowanie (ustalenie „401/4401 traktowane jak odwołanie: kasowanie tożsamości”). */
         private const val REFUSAL_THRESHOLD = 3
