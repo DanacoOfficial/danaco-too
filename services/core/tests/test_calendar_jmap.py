@@ -12,6 +12,7 @@
 
 import sys
 import unittest
+import xml.etree.ElementTree as ET
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -29,6 +30,7 @@ try:
         CalendarEvent,
         free_slots,
         parse_ical,
+        parse_multistatus,
         proposal_text,
     )
     from danaco_too.integrations.jmap import JmapClient, JmapError
@@ -231,6 +233,14 @@ class TestCalDav(unittest.IsolatedAsyncioTestCase):
                 await invalid.events(t, t + timedelta(days=1))
         finally:
             await invalid.close()
+
+    def test_response_with_dtd_is_rejected(self) -> None:
+        """Test sprawdza, że odpowiedź z deklaracją encji nie jest parsowana, a zwykła odpowiedź multistatus jest."""
+        bomb = '<?xml version="1.0"?><!DOCTYPE d [<!ENTITY a "aaaa"><!ENTITY b "&a;&a;&a;&a;">]><d:multistatus xmlns:d="DAV:">&b;</d:multistatus>'
+        with self.assertRaises(ET.ParseError):
+            parse_multistatus(bomb)
+        root = parse_multistatus('<?xml version="1.0"?><d:multistatus xmlns:d="DAV:"><d:response/></d:multistatus>')
+        self.assertEqual(root.tag, "{DAV:}multistatus")
 
 
 if __name__ == "__main__":

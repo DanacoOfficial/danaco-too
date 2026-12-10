@@ -134,6 +134,17 @@ def parse_ical(text: str, zone: str = "Europe/Warsaw") -> list[CalendarEvent]:
     return events
 
 
+def parse_multistatus(text: str) -> ET.Element:
+    """Funkcja parsuje odpowiedź CalDAV i odrzuca dokument z DTD.
+
+    Odpowiedź multistatus nigdy nie potrzebuje deklaracji DOCTYPE ani ENTITY, a tylko one pozwalają na encje zewnętrzne
+    i rozwijanie encji („billion laughs”); bez nich parser expat nie wczytuje niczego spoza dokumentu.
+    """
+    if "<!DOCTYPE" in text or "<!ENTITY" in text:
+        raise ET.ParseError("dokument CalDAV z deklaracją DTD")
+    return ET.fromstring(text)
+
+
 class CalDavClient:
     def __init__(self, url: str, user: str, password: str, *, zone: str = "Europe/Warsaw",
                  transport: httpx.AsyncBaseTransport | None = None, timeout_s: float = 20.0) -> None:  # fmt: skip
@@ -159,7 +170,7 @@ class CalDavClient:
         try:
             answer = await self._http.request("REPORT", self.url, content=body, headers={"Depth": "1", "Content-Type": "application/xml"})
             answer.raise_for_status()
-            root = ET.fromstring(answer.text)
+            root = parse_multistatus(answer.text)
         except (httpx.HTTPError, ET.ParseError) as error:
             raise CalDavError(f"odczyt CalDAV nieudany ({type(error).__name__})") from error
         events: list[CalendarEvent] = []

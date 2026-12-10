@@ -34,7 +34,7 @@ for name in HOOK_FULL LADDER_ANDROID LADDER_WINDOWS LADDER_EXTENSION LADDER_RELE
 done
 
 # Adresy i katalogi z wartością domyślną.
-: "${DANACO_TOO_SEMGREP_RULES:=/danaco-nexus/danaco-programs/bezpieczenstwo/semgrep/reguly}"
+: "${DANACO_TOO_SEMGREP_RULES:=/danaco-nexus/danaco-programs/security/semgrep/reguly}"
 : "${DANACO_TOO_PGVECTOR:=/danaco-nexus/danaco-services/postgresql/extensions/pgvector}"
 : "${DANACO_TOO_SECRETS:=/etc/danaco/secrets/danaco-too}"
 : "${DANACO_TOO_KEYSTORE:=$DANACO_TOO_SECRETS/android-keystore/danaco-too-release.jks}"
