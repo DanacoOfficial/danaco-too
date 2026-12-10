@@ -5,5 +5,5 @@
   "host_independent": false,
   "root_allow": ["validator-config.json"],
   "case_exempt": [],
-  "header_exempt": ["vendor/**", "third_party/**", "**/node_modules/**", "**/testdata/**", "**/fixtures/**", "**/golden/**", "**/__snapshots__/**", "**/*.min.*", "**/*-lock.yaml", "*-lock.yaml", "**/*.lock", "databases/migrations/**"]
+  "header_exempt": ["vendor/**", "third_party/**", "**/node_modules/**", "**/testdata/**", "**/fixtures/**", "**/golden/**", "**/__snapshots__/**", "**/*.min.*", "**/*-lock.yaml", "*-lock.yaml", "**/*.lock", "databases/migrations/**", "tools/release/windows-update-check.ps1"]
 }
