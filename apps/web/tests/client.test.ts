@@ -91,6 +91,14 @@ test('lista wydań: filtruje wpisy bez poprawnej nazwy pliku', () => {
   assert.equal(formatSize(2_097_152), '2,0 MB');
 });
 
+test('lista wydań: manifest sprzed zmiany nazw pól (pliki, nazwa, wersja, plik, rozmiar) daje te same wpisy', () => {
+  const l = validReleaseList({ wersja: '0.1.4', pliki: [
+    { nazwa: 'Android (APK)', wersja: '0.1.4', plik: 'danaco-too-0.1.4.apk', rozmiar: 5342966, sha256: 'ab' },
+    { nazwa: 'Zły', wersja: '1', plik: '../x' },
+  ] });
+  assert.deepEqual(l, [{ name: 'Android (APK)', version: '0.1.4', file: 'danaco-too-0.1.4.apk', size: 5342966, sha256: 'ab' }]);
+});
+
 test('błąd rdzenia: komunikat dla użytkownika z pliku tekstów, komunikat serwera w szczegółach', async () => {
   const k = new CoreClient('', async () => answer(403, { code: 'E_PAIRING_CODE_INVALID', message: 'Kod rejestracji jest nieprawidłowy lub został już użyty.', status: 'error' }));
   const pair = await generatePair();

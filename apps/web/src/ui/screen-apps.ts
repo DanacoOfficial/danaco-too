@@ -37,9 +37,20 @@ export function formatSize(bytes?: number): string {
   return bytes >= 1_048_576 ? `${(bytes / 1_048_576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
+type LegacyFile = { nazwa?: unknown; wersja?: unknown; plik?: unknown; rozmiar?: unknown; sha256?: unknown };
+
+/** Manifest opublikowany przed zmianą nazw pól (`pliki`, `nazwa`, `wersja`, `plik`, `rozmiar`) jest czytany tak samo jak bieżący. */
+function fromLegacy(p: unknown): unknown {
+  if (!p || typeof p !== 'object' || 'file' in p) return p;
+  const s = p as LegacyFile;
+  return { name: s.nazwa, version: s.wersja, file: s.plik, size: s.rozmiar, sha256: s.sha256 };
+}
+
 export function validReleaseList(data: unknown): ReleaseFile[] {
-  const list = (data as { files?: unknown })?.files;
-  if (!Array.isArray(list)) throw new Error(T.invalidFormat);
+  const source = data as { files?: unknown; pliki?: unknown } | null;
+  const raw = source?.files ?? source?.pliki;
+  if (!Array.isArray(raw)) throw new Error(T.invalidFormat);
+  const list = raw.map(fromLegacy) as ReleaseFile[];
   return list.filter((p): p is ReleaseFile => !!p && typeof p.name === 'string' && typeof p.file === 'string' && typeof p.version === 'string'
     && /^[A-Za-z0-9._-]+$/.test(p.file));
 }

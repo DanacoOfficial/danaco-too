@@ -23,9 +23,17 @@
   };
   const mb = (b) => `${(b / 1048576).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} MB`;
   const kb = (b) => (b < 1048576 ? `${Math.round(b / 1024).toLocaleString('pl-PL')} KB` : mb(b));
+  // Manifesty opublikowane przed zmianą nazw pól (wersja, pliki, nazwa, plik, rozmiar) są czytane tak samo jak bieżące.
+  const normalize = (m) => ({
+    version: m.version ?? m.wersja,
+    files: (m.files ?? m.pliki ?? []).map((p) => ({
+      name: p.name ?? p.nazwa, version: p.version ?? p.wersja, file: p.file ?? p.plik, size: p.size ?? p.rozmiar, sha256: p.sha256,
+    })),
+  });
   fetch('/releases/latest.json', { cache: 'no-cache' })
     .then((o) => (o.ok ? o.json() : Promise.reject(new Error(String(o.status)))))
-    .then((m) => {
+    .then((raw) => {
+      const m = normalize(raw);
       document.querySelectorAll('[data-version]').forEach((el) => { el.textContent = m.version; });
       const table = document.getElementById('table-sum');
       for (const p of m.files || []) {
