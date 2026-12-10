@@ -17,7 +17,7 @@ import type { App } from './types.ts';
 export function mountHistory(app: App, root: HTMLElement): () => void {
   const T = TEXT.history;
   root.innerHTML = `
-    <div class="too-screen-head"><h2>${escapeHtml(T.title)}</h2><div class="too-screen-head__end">
+    <div class="too-screen-head"><h1>${escapeHtml(T.title)}</h1><div class="too-screen-head__end">
       <button class="too-btn too-btn--quiet too-btn--small" type="button" data-action="refresh" aria-label="${escapeHtml(T.refreshAria)}">${escapeHtml(TEXT.general.refresh)}</button>
       <button class="too-btn too-btn--main too-btn--small" type="button" data-action="new">${icon('plus', true)}${escapeHtml(T.newConversation)}</button></div></div>
     <div class="app-content" id="content" aria-live="polite" aria-busy="true"></div>`;

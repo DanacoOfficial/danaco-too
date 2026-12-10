@@ -379,7 +379,25 @@ END
   fi
 
   show "12. dostępność, regresja wizualna, aktualizacje"
-  skipped "dostępność, regresja wizualna i test aktualizacji APK/Tauri — brak zestawów w drabinie"
+  # Audyt dostępności (axe-core, WCAG 2.2 AA) obejmuje 9 ekranów klienta webowego w dwóch rozmiarach okna i dwóch motywach na serwerze zastępczym rdzenia;
+  # naruszenie WCAG przerywa drabinę, uwagi dobrych praktyk są tylko wypisywane. Wymaga zbudowanego apps/web/dist (krok 6c) i modułu playwright oraz axe-core z NODE_PATH (albo pliku z DANACO_TOO_AXE_CORE).
+  if node -e "require.resolve('playwright')" > /dev/null 2>&1 && [ -d apps/web/dist ]; then
+    mkdir -p "$WORK/web-a11y"
+    node apps/web/tests/e2e/mock-server.mjs --port 4598 --dist "$ROOT/apps/web/dist" > "$WORK/web-a11y/server.log" 2>&1 &
+    A11Y_SERVER=$!
+    sleep 3
+    if node apps/web/tests/e2e/a11y.cjs 4598 "$WORK/web-a11y" > "$WORK/web-a11y/a11y.log" 2>&1; then
+      kill "$A11Y_SERVER" 2> /dev/null || true
+      ok "dostępność: $(grep -m1 'Sprawdzono widoków' "$WORK/web-a11y/a11y.log")"
+    else
+      kill "$A11Y_SERVER" 2> /dev/null || true
+      grep -E '^FAIL' "$WORK/web-a11y/a11y.log" | tail -n 20
+      error "audyt dostępności (apps/web/tests/e2e/a11y.cjs)"
+    fi
+  else
+    missing_tool "moduł playwright (NODE_PATH) albo apps/web/dist — audyt dostępności (apps/web/tests/e2e/a11y.cjs)"
+  fi
+  skipped "regresja wizualna i test aktualizacji APK/Tauri — brak zestawów w drabinie"
 fi
 
 printf '\nladder %s: OK (%s kroków zielonych)\n' "$MODE" "$STEPS_OK"

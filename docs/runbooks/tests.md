@@ -78,6 +78,19 @@ Testy SEC01–SEC13 i uzupełniające. Rdzeniowe działają na tymczasowym klast
 
 SEC09 (klucz w sprzęcie) wymaga klienta na urządzeniu; kryterium jest w `tests/e2e` (część urządzeniowa scenariusza rejestracji). Znane błędy rdzenia są oznaczone dekoratorem z `known_issues.py`: test opisuje bezpieczne zachowanie i jest oczekiwaną porażką, a po poprawce kodu unittest zgłasza „unexpected success” i znacznik należy usunąć.
 
+## Audyt dostępności klienta web (`apps/web/tests/e2e/a11y.cjs`)
+
+Audyt otwiera w Chromium (Playwright) dziewięć ekranów klienta na serwerze zastępczym rdzenia `apps/web/tests/e2e/mock-server.mjs` i uruchamia na każdym axe-core z tagami `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` i `wcag22aa`. Widoki: ekrany conversation, context, messages, memory, decisions, history, apps, settings i more w oknie szerokim (1360×820) i wąskim (390×844), w motywie jasnym i ciemnym (40 widoków).
+
+Uruchomienie ręczne (po zbudowaniu `apps/web/dist`, w powłoce z wczytanym `tools/config.sh`, który ustawia `NODE_PATH`):
+
+```
+node apps/web/tests/e2e/mock-server.mjs --port 4598 --dist /absolutna/ścieżka/apps/web/dist &
+node apps/web/tests/e2e/a11y.cjs 4598 <katalog-wyników>
+```
+
+`--dist` musi być ścieżką bezwzględną. Plik axe-core jest szukany w katalogach z `NODE_PATH`; `DANACO_TOO_AXE_CORE` wskazuje plik `axe.min.js` wprost. Kod wyjścia 1 oznacza co najmniej jedno naruszenie WCAG; uwagi dobrych praktyk (np. `heading-order`) są wypisywane jako `INFO` i nie przerywają audytu. Wynik zapisuje `a11y.json` w katalogu wyników. `tools/ladder.sh release` uruchamia audyt w kroku 12.
+
 ## Testy wydajności (`tests/performance`)
 
 Pomiary wydajności i rozmiaru: 15 metryk z celami w `targets.json`.

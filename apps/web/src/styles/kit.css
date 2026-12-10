@@ -246,12 +246,12 @@ html[data-theme=dark] .too-theme__sun { display: none; }
 
 /* Układ ekranów aplikacji */
 .too-screen-head { display: flex; align-items: center; gap: 10px; padding: 6px 18px 12px; flex: none; }
-.too-screen-head h2 { font-size: 22px; letter-spacing: -0.025em; }
+.too-screen-head h1 { font-size: 22px; letter-spacing: -0.025em; }
 .too-screen-head__end { margin-left: auto; display: flex; gap: 6px; align-items: center; }
 .too-screen-content { flex: 1; overflow: hidden; padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
 .too-tabs { display: flex; gap: 4px; padding: 3px; border-radius: var(--too-r-full); background: var(--too-surface-inset); border: 1px solid var(--too-line); }
 .too-tabs button { flex: 1; height: 32px; border: 0; border-radius: var(--too-r-full); background: transparent; color: var(--too-text-2); font: 500 13px var(--too-font-ui); cursor: pointer; transition: background-color var(--too-t-short), color var(--too-t-short); }
-.too-tabs button[aria-pressed=true] { background: var(--too-surface); color: var(--too-text); box-shadow: var(--too-sh-1); }
+.too-tabs button[aria-pressed=true], .too-tabs button[aria-selected=true] { background: var(--too-surface); color: var(--too-text); box-shadow: var(--too-sh-1); }
 .too-tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .too-tile { padding: 14px; border-radius: var(--too-r-lg); background: var(--too-surface); border: 1px solid var(--too-line); display: grid; gap: 2px; transition: transform var(--too-t-normal) var(--too-ease-standard), border-color var(--too-t-normal); }
 .too-tile:hover { transform: translateY(-2px); border-color: var(--too-line-strong); }

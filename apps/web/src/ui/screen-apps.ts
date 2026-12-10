@@ -57,7 +57,7 @@ export function validReleaseList(data: unknown): ReleaseFile[] {
 
 export function mountApp(_app: App, root: HTMLElement): () => void {
   root.innerHTML = `
-    <div class="too-screen-head"><h2>${escapeHtml(T.title)}</h2></div>
+    <div class="too-screen-head"><h1>${escapeHtml(T.title)}</h1></div>
     <div class="app-content" id="apps" aria-live="polite" aria-busy="true">${skeletonState()}</div>`;
   const container = root.querySelector<HTMLElement>('#apps')!;
   let active = true;

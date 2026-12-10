@@ -108,7 +108,7 @@ function draftStateDescription(s: string): { text: string; kind: BadgeKind } {
 
 export function mountMessages(app: App, root: HTMLElement): () => void {
   root.innerHTML = `
-    <div class="too-screen-head"><h2>${escapeHtml(T.title)}</h2><div class="too-screen-head__end">
+    <div class="too-screen-head"><h1>${escapeHtml(T.title)}</h1><div class="too-screen-head__end">
       <button class="too-chip" type="button" id="only-new" aria-pressed="false">${escapeHtml(T.onlyNew)}</button>
       <button class="too-btn too-btn--secondary too-btn--small" type="button" data-action="refresh-mail" aria-label="${escapeHtml(T.downloadAria)}" title="${escapeHtml(T.downloadAria)}">${escapeHtml(T.download)}</button></div></div>
     <div class="app-content app-content--two" id="layout" data-view="list">

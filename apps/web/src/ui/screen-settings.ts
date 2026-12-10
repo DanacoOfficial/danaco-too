@@ -55,7 +55,7 @@ export function indexByKey(keyName: string, current: number, count: number): num
 export function mountSettings(app: App, root: HTMLElement, subpath = ''): () => void {
   const group = groupFromSubpath(subpath);
   root.innerHTML = `
-    <div class="too-screen-head"><h2>${escapeHtml(U.title)}</h2></div>
+    <div class="too-screen-head"><h1>${escapeHtml(U.title)}</h1></div>
     <div class="app-settings">
       <nav class="app-settings__nav" aria-label="${escapeHtml(U.groupsAria)}">${GROUPS.map((g) =>
         `<a class="too-side__item" href="#/settings/${g.key}"${g.key === group ? ' aria-current="page"' : ''}>${icon(g.icon)}${escapeHtml(g.name)}</a>`).join('')}</nav>

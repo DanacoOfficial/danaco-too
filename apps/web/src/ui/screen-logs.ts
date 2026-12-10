@@ -91,7 +91,7 @@ function tableRow(w: AuditEntry, device?: string): string {
 
 export function mountLog(app: App, root: HTMLElement): () => void {
   root.innerHTML = `
-    <div class="too-screen-head"><h2>${escapeHtml(T.title)}</h2><div class="too-screen-head__end">
+    <div class="too-screen-head"><h1>${escapeHtml(T.title)}</h1><div class="too-screen-head__end">
       <button class="too-btn too-btn--secondary too-btn--small" type="button" data-action="csv">${icon('file', true)}${escapeHtml(T.exportData)}</button>
       <button class="too-btn too-btn--quiet too-btn--small" type="button" data-action="refresh" aria-label="${escapeHtml(T.refreshAria)}">${escapeHtml(TEXT.general.refresh)}</button></div></div>
     <div class="app-content">

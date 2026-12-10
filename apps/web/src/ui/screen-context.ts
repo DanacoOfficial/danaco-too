@@ -55,7 +55,7 @@ function deadlineHtml(deadline: Deadline): string {
 
 export function mountContext(app: App, root: HTMLElement): () => void {
   root.innerHTML = `
-    <div class="too-screen-head"><h2>${escapeHtml(T.title)}</h2><div class="too-screen-head__end"><span id="badge-live"></span></div></div>
+    <div class="too-screen-head"><h1>${escapeHtml(T.title)}</h1><div class="too-screen-head__end"><span id="badge-live"></span></div></div>
     <div class="app-content" id="content" aria-live="polite" aria-busy="true">${skeletonState()}</div>`;
   const content = root.querySelector<HTMLElement>('#content')!;
   const badgeLive = root.querySelector<HTMLElement>('#badge-live')!;

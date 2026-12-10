@@ -63,7 +63,7 @@ export function mountPairing(app: App, root: HTMLElement, message?: string, mode
       <h1 class="app-pairing__title">${escapeHtml(first ? p.firstTitle : p.title)} <span class="too-aurora-text">Danaco&nbsp;Too</span></h1>
       <p class="app-pairing__intro">${escapeHtml(first ? p.firstIntro : p.nextIntro)}</p>
       <div class="too-card app-pairing__card">
-        <h3>${escapeHtml(p.securityTitle)}</h3>
+        <h2>${escapeHtml(p.securityTitle)}</h2>
         <p>${escapeHtml(p.securityDescription)}</p>
         ${detailsBlock(p.securityDetails)}
       </div>
@@ -78,7 +78,7 @@ export function mountPairing(app: App, root: HTMLElement, message?: string, mode
         <div><button class="too-btn too-btn--main too-btn--large" type="submit" id="button-pairing">${escapeHtml(first ? p.firstButton : p.button)}</button></div>
       </form>
       <div class="too-card app-pairing__card">
-        <h3>${icon('shield', true)} ${escapeHtml(p.codeSourceTitle)}</h3>
+        <h2>${icon('shield', true)} ${escapeHtml(p.codeSourceTitle)}</h2>
         ${howToObtain}
       </div>
     </div>`;

@@ -111,7 +111,7 @@ export function mountConversation(app: App, root: HTMLElement): () => void {
   const last = app.recentConversations.find((r) => r.conversationId === app.conversation.conversationId);
   root.innerHTML = `
     <section class="app-conversation" aria-label="${escapeHtml(T.aria)}">
-      <div class="app-conversation__head"><div><h2 id="title-conversations">${escapeHtml(last?.title || T.newConversation)}</h2><p id="description-conversations"></p></div>
+      <div class="app-conversation__head"><div><h1 id="title-conversations">${escapeHtml(last?.title || T.newConversation)}</h1><p id="description-conversations"></p></div>
         <div class="app-conversation__actions"><button class="too-btn too-btn--quiet too-btn--icon too-btn--small" type="button" data-action="new" aria-label="${escapeHtml(T.newConversation)}" title="${escapeHtml(T.newConversation)}">${icon('plus', true)}</button></div></div>
       <div id="warning"></div>
       <div class="app-thread too-thread" role="log" aria-live="polite" aria-label="${escapeHtml(T.aria)}" id="wat" tabindex="0"></div>

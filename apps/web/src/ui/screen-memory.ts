@@ -55,7 +55,7 @@ function entryCard(w: MemoryItem, selected: boolean, hit: boolean): string {
 
 export function mountMemory(app: App, root: HTMLElement): () => void {
   root.innerHTML = `
-    <div class="too-screen-head"><h2>${escapeHtml(T.title)}</h2><div class="too-screen-head__end">
+    <div class="too-screen-head"><h1>${escapeHtml(T.title)}</h1><div class="too-screen-head__end">
       <button class="too-btn too-btn--main too-btn--small" type="button" data-action="add">${icon('plus', true)}${escapeHtml(T.add)}</button></div></div>
     <div class="app-content app-content--two" id="layout" data-view="list">
       <div class="app-list-column">

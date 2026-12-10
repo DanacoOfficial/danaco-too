@@ -59,13 +59,13 @@ function orderCard(z: OrderInfo): string {
 
 export function mountDecisions(app: App, root: HTMLElement): () => void {
   root.innerHTML = `
-    <div class="too-screen-head"><h2>${escapeHtml(T.title)}</h2><div class="too-screen-head__end">
+    <div class="too-screen-head"><h1>${escapeHtml(T.title)}</h1><div class="too-screen-head__end">
       <button class="too-btn too-btn--quiet too-btn--small" type="button" data-action="refresh" aria-label="${escapeHtml(T.refreshAria)}" title="${escapeHtml(T.refreshAria)}">${escapeHtml(TEXT.general.refresh)}</button></div></div>
     <div class="app-content">
       <div class="too-tabs" role="tablist" aria-label="${escapeHtml(T.tabsAria)}">
-        <button role="tab" id="tab-pending" aria-selected="true" aria-pressed="true" data-tab="pending">${escapeHtml(T.pending)}</button>
-        <button role="tab" id="tab-resolved" aria-selected="false" aria-pressed="false" data-tab="resolved" tabindex="-1">${escapeHtml(T.resolved)}</button>
-        <button role="tab" id="tab-agents" aria-selected="false" aria-pressed="false" data-tab="agents" tabindex="-1">${escapeHtml(T.agents)}</button></div>
+        <button role="tab" id="tab-pending" aria-selected="true" data-tab="pending">${escapeHtml(T.pending)}</button>
+        <button role="tab" id="tab-resolved" aria-selected="false" data-tab="resolved" tabindex="-1">${escapeHtml(T.resolved)}</button>
+        <button role="tab" id="tab-agents" aria-selected="false" data-tab="agents" tabindex="-1">${escapeHtml(T.agents)}</button></div>
       <div id="panel" role="tabpanel" aria-live="polite" aria-busy="true" class="app-stack"></div></div>`;
   const panel = root.querySelector<HTMLElement>('#panel')!;
   let tab: Tab = 'pending';
@@ -121,7 +121,6 @@ export function mountDecisions(app: App, root: HTMLElement): () => void {
       for (const t of root.querySelectorAll<HTMLElement>('[role=tab]')) {
         const selected = t === tabElement;
         t.setAttribute('aria-selected', String(selected));
-        t.setAttribute('aria-pressed', String(selected));
         t.tabIndex = selected ? 0 : -1;
       }
       render();
