@@ -27,13 +27,54 @@ export interface Store {
 }
 
 const DATABASE_NAME = 'danaco-too';
+// Wersja 2 bazy przenosi tożsamość zapisaną przez wersję 0.1.4 (magazyn `tozsamosc`, klucz `biezaca`).
+const DATABASE_VERSION = 2;
 const STORE_NAME = 'identity';
 const KEY = 'current';
+const LEGACY_STORE_NAME = 'tozsamosc';
+const LEGACY_KEY = 'biezaca';
+
+/** Funkcja zamienia zapis tożsamości wersji 0.1.4 (pola polskie) na bieżący kształt; zapis bez pary kluczy zwraca null. */
+export function identityFromLegacy(record: unknown): Identity | null {
+  if (!record || typeof record !== 'object') return null;
+  const r = record as Record<string, unknown>;
+  const pair = (r.keys ?? r.klucze) as Record<string, unknown> | undefined;
+  const privateKey = pair?.privateKey ?? pair?.prywatny;
+  const publicKey = pair?.publicKey ?? pair?.publiczny;
+  const publicText = r.publicKey ?? r.kluczPubliczny;
+  if (!privateKey || !publicKey || typeof publicText !== 'string') return null;
+  const text = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+  return {
+    keys: { privateKey: privateKey as CryptoKey, publicKey: publicKey as CryptoKey },
+    publicKey: publicText,
+    deviceId: text(r.deviceId),
+    name: text(r.name ?? r.nazwa),
+    level: text(r.level ?? r.poziom),
+    createdAt: text(r.createdAt ?? r.utworzono) ?? new Date().toISOString(),
+  };
+}
+
+function upgrade(base: IDBDatabase, transaction: IDBTransaction): void {
+  const current = base.objectStoreNames.contains(STORE_NAME) ? transaction.objectStore(STORE_NAME) : base.createObjectStore(STORE_NAME);
+  if (!base.objectStoreNames.contains(LEGACY_STORE_NAME)) return;
+  const legacy = transaction.objectStore(LEGACY_STORE_NAME);
+  const read = legacy.get(LEGACY_KEY);
+  read.onsuccess = () => {
+    const migrated = identityFromLegacy(read.result);
+    const existing = current.get(KEY);
+    existing.onsuccess = () => {
+      if (migrated && existing.result === undefined) current.put(migrated, KEY);
+      base.deleteObjectStore(LEGACY_STORE_NAME);
+    };
+  };
+}
 
 function isOpen(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const task = indexedDB.open(DATABASE_NAME, 1);
-    task.onupgradeneeded = () => task.result.createObjectStore(STORE_NAME);
+    const task = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
+    task.onupgradeneeded = () => {
+      if (task.transaction) upgrade(task.result, task.transaction);
+    };
     task.onsuccess = () => resolve(task.result);
     task.onerror = () => reject(task.error ?? new Error('Nie można otworzyć IndexedDB'));
   });

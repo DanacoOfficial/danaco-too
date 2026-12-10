@@ -921,6 +921,8 @@ pub fn run() {
         .setup(|app| {
             let directory = app.path().app_data_dir()?;
             let settings_path = directory.join("settings.json");
+            // Aktualizacja z wersji 0.1.4 zachowuje ustawienia i sparowanie (stare nazwy pliku i poświadczenia).
+            settings::migrate_legacy_file(&directory, &settings_path);
             let state = Arc::new(AppState {
                 store: KeyStore::new(key::default_store()),
                 settings: Mutex::new(settings::load(&settings_path)),

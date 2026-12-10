@@ -23,6 +23,25 @@ use std::sync::Mutex;
 /// Nazwa poświadczenia leży w Menedżerze poświadczeń (Panel sterowania, Menedżer poświadczeń, Poświadczenia systemu Windows).
 pub const CREDENTIAL_NAME: &str = "Danaco Too/device";
 
+/// Stała zawiera nazwę poświadczenia, pod którą wersja 0.1.4 zapisywała klucz urządzenia.
+pub const LEGACY_CREDENTIAL_NAME: &str = "Danaco Too/urzadzenie";
+
+/// Funkcja przenosi poświadczenie wersji 0.1.4 do bieżącego magazynu, gdy bieżący jest pusty, i usuwa stare poświadczenie.
+/// Stare pola (`klucz`, `nazwa`, `poziom`, `utworzono`) czyta struktura `Persisted` przez aliasy serde, więc klucz
+/// i identyfikator urządzenia zostają zachowane, a ponowne parowanie nie jest potrzebne.
+pub fn migrate_legacy(current: &dyn Store, legacy: &dyn Store) -> Result<bool, String> {
+    let Some(text) = legacy.load()? else { return Ok(false) };
+    if current.load()?.is_some() {
+        legacy.remove()?;
+        return Ok(false);
+    }
+    let saved: Persisted = serde_json::from_str(&text).map_err(|_| "uszkodzone poświadczenie wersji 0.1.4".to_string())?;
+    key_from(&saved)?;
+    current.save(&serde_json::to_string(&saved).map_err(|e| e.to_string())?)?;
+    legacy.remove()?;
+    Ok(true)
+}
+
 /// Cecha opisuje magazyn jednego sekretu tekstowego.
 pub trait Store: Send + Sync {
     fn name(&self) -> &'static str;
@@ -145,7 +164,10 @@ impl Store for CredentialManager {
 pub fn default_store() -> Box<dyn Store> {
     #[cfg(windows)]
     {
-        Box::new(CredentialManager::new(CREDENTIAL_NAME))
+        let current = CredentialManager::new(CREDENTIAL_NAME);
+        // Błąd migracji nie blokuje startu: w najgorszym razie urządzenie paruje się ponownie.
+        let _ = migrate_legacy(&current, &CredentialManager::new(LEGACY_CREDENTIAL_NAME));
+        Box::new(current)
     }
     #[cfg(not(windows))]
     {
@@ -295,14 +317,16 @@ pub fn default_consent() -> Box<dyn Consent> {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Persisted {
+    // Aliasy czytają poświadczenie zapisane przez wersję 0.1.4 (klucz, nazwa, poziom, utworzono).
+    #[serde(alias = "klucz")]
     key: String,
     #[serde(default)]
     device_id: Option<String>,
-    #[serde(default)]
+    #[serde(default, alias = "nazwa")]
     name: Option<String>,
-    #[serde(default)]
+    #[serde(default, alias = "poziom")]
     level: Option<String>,
-    #[serde(default)]
+    #[serde(default, alias = "utworzono")]
     created_at: String,
 }
 
@@ -524,6 +548,36 @@ mod tests {
         ];
         let signature = SigningKey::from_bytes(&sk).sign(b"").to_bytes();
         assert_eq!(&signature[..8], &[0xe5, 0x56, 0x43, 0x00, 0xc3, 0x60, 0xac, 0x72]);
+    }
+
+    #[test]
+    fn legacy_credential_moves_to_current_store() {
+        use base64::{engine::general_purpose::STANDARD, Engine};
+        let current = MemoryStore::default();
+        let legacy = MemoryStore::default();
+        assert_eq!(migrate_legacy(&current, &legacy), Ok(false));
+        let legacy_json = format!(
+            r#"{{"klucz":"{}","deviceId":"d-1","nazwa":"Laptop","poziom":"full","utworzono":"2026-10-01T10:00:00Z"}}"#,
+            STANDARD.encode([7u8; 32])
+        );
+        legacy.save(&legacy_json).unwrap();
+        assert_eq!(migrate_legacy(&current, &legacy), Ok(true));
+        assert_eq!(legacy.load().unwrap(), None, "stary wpis usunięty");
+        let migrated = current.load().unwrap().expect("wpis w nowym magazynie");
+        let p: Persisted = serde_json::from_str(&migrated).unwrap();
+        assert_eq!(p.device_id.as_deref(), Some("d-1"));
+        assert_eq!(p.name.as_deref(), Some("Laptop"));
+    }
+
+    #[test]
+    fn current_credential_wins_over_legacy() {
+        let current = MemoryStore::default();
+        current.save(r#"{"key":"bm93eQ=="}"#).unwrap();
+        let legacy = MemoryStore::default();
+        legacy.save(r#"{"klucz":"c3Rhcnk="}"#).unwrap();
+        assert_eq!(migrate_legacy(&current, &legacy), Ok(false));
+        assert_eq!(current.load().unwrap().as_deref(), Some(r#"{"key":"bm93eQ=="}"#));
+        assert_eq!(legacy.load().unwrap(), None);
     }
 
     #[test]

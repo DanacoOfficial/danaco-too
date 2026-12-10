@@ -61,6 +61,24 @@ export async function activeTab(windowId?: number): Promise<chrome.tabs.Tab | un
 export type Theme = 'dark' | 'light' | 'system';
 export const THEME_KEY = 'too-theme';
 
+// Lista łączy klucze chrome.storage.local wersji 0.1.4 z ich bieżącymi odpowiednikami.
+export const LEGACY_LOCAL_KEYS: ReadonlyArray<readonly [string, string]> = [
+  ['too-motyw', THEME_KEY],
+  ['too-rozmowa', 'too-conversation'],
+];
+
+/** Funkcja przenosi wartości zapisane przez wersję 0.1.4 pod bieżące klucze; bieżąca wartość ma pierwszeństwo. */
+export async function migrateLegacyStorage(area: Pick<chrome.storage.StorageArea, 'get' | 'set' | 'remove'> = chrome.storage.local): Promise<void> {
+  const legacyKeys = LEGACY_LOCAL_KEYS.map(([legacy]) => legacy);
+  const saved = await area.get([...legacyKeys, ...LEGACY_LOCAL_KEYS.map(([, current]) => current)]);
+  const moved: Record<string, unknown> = {};
+  for (const [legacy, current] of LEGACY_LOCAL_KEYS) {
+    if (saved[legacy] !== undefined && saved[current] === undefined) moved[current] = saved[legacy];
+  }
+  if (Object.keys(moved).length > 0) await area.set(moved);
+  if (legacyKeys.some((k) => saved[k] !== undefined)) await area.remove(legacyKeys);
+}
+
 export async function loadTheme(): Promise<Theme> {
   const m = (await chrome.storage.local.get(THEME_KEY))[THEME_KEY];
   return m === 'light' || m === 'system' ? m : 'dark';

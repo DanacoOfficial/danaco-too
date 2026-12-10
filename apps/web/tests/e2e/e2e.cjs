@@ -371,6 +371,38 @@ async function step(name, work) {
       await page.click('[data-retry]');
       await page.waitForSelector('.too-message--assistant:has-text("Wiadomość offline")', { timeout: 15000 });
     });
+    await step('aktualizacja z 0.1.4: tożsamość z bazy w wersji 1 (magazyn „tozsamosc”) przechodzi do magazynu „identity” bez ponownego parowania', async () => {
+      const upgraded = await browser.newContext({ locale: 'pl-PL' });
+      const legacyPage = await upgraded.newPage();
+      legacyPage.on('pageerror', (e) => errors.push(`aktualizacja z 0.1.4: ${e}`));
+      await legacyPage.goto(`${address}__stub/state`);
+      await legacyPage.evaluate(async () => {
+        const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
+        await new Promise((resolve, reject) => {
+          const o = indexedDB.open('danaco-too', 1);
+          o.onupgradeneeded = () => o.result.createObjectStore('tozsamosc');
+          o.onsuccess = () => {
+            const t = o.result.transaction('tozsamosc', 'readwrite');
+            t.objectStore('tozsamosc').put({ klucze: { prywatny: pair.privateKey, publiczny: pair.publicKey }, kluczPubliczny: 'AAAA', deviceId: 'dev-014', nazwa: 'Przeglądarka 0.1.4', poziom: 'browser', utworzono: '2026-10-01T10:00:00Z' }, 'biezaca');
+            t.oncomplete = () => { o.result.close(); resolve(); };
+            t.onerror = () => reject(t.error);
+          };
+          o.onerror = () => reject(o.error);
+        });
+      });
+      await legacyPage.goto(`${address}app/`);
+      await legacyPage.waitForSelector('.app-side, #code');
+      const saved = await legacyPage.evaluate(() => new Promise((resolve) => {
+        const o = indexedDB.open('danaco-too');
+        o.onsuccess = () => {
+          const stores = [...o.result.objectStoreNames];
+          const g = o.result.transaction('identity').objectStore('identity').get('current');
+          g.onsuccess = () => resolve({ version: o.result.version, stores, deviceId: g.result?.deviceId, name: g.result?.name, level: g.result?.level, privateKey: g.result?.keys?.privateKey?.type });
+        };
+      }));
+      await upgraded.close();
+      assert.deepEqual(saved, { version: 2, stores: ['identity'], deviceId: 'dev-014', name: 'Przeglądarka 0.1.4', level: 'browser', privateKey: 'private' });
+    });
     await step('brak błędów w konsoli przeglądarki', async () => {
       assert.deepEqual(errors, []);
     });

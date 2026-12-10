@@ -15,8 +15,9 @@ import './styles/application.css';
 import './styles/text.css';
 import { TooApp } from './ui/app.ts';
 import { registerComponents } from './ui/html.ts';
-import { applyAppearance } from './ui/theme.ts';
+import { applyAppearance, migrateLegacyPreferences } from './ui/theme.ts';
 
+migrateLegacyPreferences();
 applyAppearance();
 registerComponents();
 const root = document.getElementById('app');

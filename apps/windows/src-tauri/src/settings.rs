@@ -22,8 +22,21 @@ pub const DEFAULT_CORE: &str = "https://too.danaco-group.pl";
 pub struct Settings {
     #[serde(default = "default_core")]
     pub core_url: String,
-    #[serde(default)]
+    #[serde(default, alias = "przybornik")]
     pub toolbox: ToolboxSettings,
+}
+
+/// Stała zawiera nazwę pliku ustawień, który zapisywała wersja 0.1.4.
+pub const LEGACY_FILE: &str = "ustawienia.json";
+
+/// Przenosi plik ustawień wersji 0.1.4 (`ustawienia.json`) pod bieżącą nazwę, gdy bieżącego pliku jeszcze nie ma.
+/// Starych pól nie trzeba tłumaczyć: struktury czytają je przez aliasy serde.
+pub fn migrate_legacy_file(directory: &std::path::Path, current: &std::path::Path) -> bool {
+    let legacy = directory.join(LEGACY_FILE);
+    if current.exists() || !legacy.exists() {
+        return false;
+    }
+    std::fs::rename(&legacy, current).is_ok()
 }
 
 fn default_core() -> String {
@@ -192,6 +205,29 @@ mod tests {
         assert_eq!(load(&k.join("missing.json")).core_url, DEFAULT_CORE);
         std::fs::write(k.join("old.json"), r#"{"coreUrl":"http://b:2","deviceId":"x"}"#).unwrap();
         assert_eq!(load(&k.join("old.json")).core_url, "http://b:2");
+        let _ = std::fs::remove_dir_all(k);
+    }
+
+    #[test]
+    fn legacy_settings_file_is_moved_and_read_with_old_field_names() {
+        let k = std::env::temp_dir().join(format!("too-settings-legacy-{}", std::process::id()));
+        std::fs::create_dir_all(&k).unwrap();
+        let current = k.join("settings.json");
+        std::fs::write(
+            k.join(LEGACY_FILE),
+            r#"{"coreUrl":"https://too.example","przybornik":{"wlaczony":true,"krawedz":"lewa","monitor":null,"rezerwuj":true}}"#,
+        )
+        .unwrap();
+        assert!(migrate_legacy_file(&k, &current));
+        assert!(!k.join(LEGACY_FILE).exists());
+        let u = load(&current);
+        assert_eq!(u.core_url, "https://too.example");
+        assert!(u.toolbox.enabled && u.toolbox.reserve);
+        assert_eq!(u.toolbox.edge, crate::toolbox::Edge::Left);
+        // Drugie uruchomienie niczego nie nadpisuje.
+        std::fs::write(k.join(LEGACY_FILE), r#"{"coreUrl":"https://inny.example"}"#).unwrap();
+        assert!(!migrate_legacy_file(&k, &current));
+        assert_eq!(load(&current).core_url, "https://too.example");
         let _ = std::fs::remove_dir_all(k);
     }
 }

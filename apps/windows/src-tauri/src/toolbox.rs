@@ -19,10 +19,15 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum Edge {
+    // Aliasy czytają wartości zapisane przez wersję 0.1.4 (lewa, prawa, gorna, dolna).
+    #[serde(alias = "lewa")]
     Left,
     #[default]
+    #[serde(alias = "prawa")]
     Right,
+    #[serde(alias = "gorna")]
     Top,
+    #[serde(alias = "dolna")]
     Bottom,
 }
 
@@ -64,10 +69,14 @@ impl Mode {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ToolboxSettings {
+    // Aliasy czytają pola zapisane przez wersję 0.1.4 w pliku ustawienia.json.
+    #[serde(alias = "wlaczony")]
     pub enabled: bool,
+    #[serde(alias = "krawedz")]
     pub edge: Edge,
     /// To jest nazwa monitora systemu (na przykład `\\.\DISPLAY2`); brak = monitor główny.
     pub monitor: Option<String>,
+    #[serde(alias = "rezerwuj")]
     pub reserve: bool,
 }
 

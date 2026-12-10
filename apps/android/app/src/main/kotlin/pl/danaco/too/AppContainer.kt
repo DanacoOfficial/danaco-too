@@ -28,6 +28,9 @@ import pl.danaco.too.assistant.TooServer
 import pl.danaco.too.audit.ActionLog
 import pl.danaco.too.core.IdentityStore
 import pl.danaco.too.core.KeystoreSeedWrapper
+import pl.danaco.too.core.LegacyStorageMigration
+import pl.danaco.too.core.MigrationOutcome
+import pl.danaco.too.core.PrefsMigrationStore
 import pl.danaco.too.core.TooSession
 import pl.danaco.too.notify.CoreNotifier
 import pl.danaco.too.calls.CallLogReader
@@ -60,10 +63,36 @@ import pl.danaco.too.voice.AudioRecordCapture
 import pl.danaco.too.voice.AudioTrackSink
 import pl.danaco.too.voice.CoreVoiceInput
 
+/** Uruchamia [LegacyStorageMigration] na plikach SharedPreferences aplikacji i usuwa puste pliki wersji 0.1.4. */
+private fun migrateLegacyStorage(context: Context): MigrationOutcome {
+    fun prefs(name: String) = PrefsMigrationStore(context.getSharedPreferences(name, Context.MODE_PRIVATE))
+    val outcome = LegacyStorageMigration(
+        legacyIdentity = prefs(LegacyStorageMigration.LEGACY_IDENTITY_FILE),
+        identity = prefs("identity"),
+        legacySettings = prefs(LegacyStorageMigration.LEGACY_SETTINGS_FILE),
+        settings = prefs("settings"),
+        legacySession = prefs(LegacyStorageMigration.LEGACY_SESSION_FILE),
+        session = prefs("session"),
+        legacyWrapper = KeystoreSeedWrapper(LegacyStorageMigration.LEGACY_SEED_ALIAS),
+        wrapper = KeystoreSeedWrapper(),
+        dropLegacyKey = LegacyStorageMigration::deleteLegacyKeystoreEntry,
+    ).run()
+    listOf(
+        LegacyStorageMigration.LEGACY_IDENTITY_FILE,
+        LegacyStorageMigration.LEGACY_SETTINGS_FILE,
+        LegacyStorageMigration.LEGACY_SESSION_FILE,
+        LegacyStorageMigration.LEGACY_WIDGET_FILE,
+    ).forEach { runCatching { context.deleteSharedPreferences(it) } }
+    return outcome
+}
+
 /** Ręczne wstrzykiwanie zależności (bez frameworka — aplikacja jest mała). */
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Przeniesienie zapisu wersji 0.1.4 (polskie nazwy plików, kluczy i aliasu Keystore) przed pierwszym odczytem tożsamości. */
+    private val legacyMigration: MigrationOutcome = migrateLegacyStorage(appContext)
 
     /**
      * Sesja wobec prawdziwego rdzenia (parowanie Ed25519, `/api/…`, WebSocket `/ws` z zapasem SSE) — rozmowa, Dzień,
@@ -76,7 +105,13 @@ class AppContainer(context: Context) {
         identity = identity,
         prefs = appContext.getSharedPreferences("session", Context.MODE_PRIVATE),
         scope = scope,
-    ).also { it.observer = CoreNotifier(appContext) }
+    ).also {
+        it.observer = CoreNotifier(appContext)
+        // Klucza wersji 0.1.4 nie dało się odszyfrować: urządzenie trzeba sparować ponownie, a ekran parowania mówi dlaczego.
+        if (legacyMigration.identityLost) {
+            it.forget("Po aktualizacji aplikacji nie udało się odtworzyć klucza tego telefonu. Sparuj go ponownie nowym kodem.")
+        }
+    }
 
     /**
      * Uwierzytelnienie gniazda urządzeń wyzwaniem `auth.challenge` (decyzja „Uwierzytelnienie urządzeń”) — ten sam podpis co EventChannel/CoreApi

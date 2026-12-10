@@ -54,6 +54,8 @@ done
 : "${DANACO_TOO_TEST_VENV:=$CONFIG_ROOT/build/test-venv}"
 : "${DANACO_TOO_LOOPBACK_ADDRESS:=127.0.0.1}"
 : "${DANACO_TOO_ANDROID_SDK:=/danaco-nexus/danaco-programs/code/android/sdk}"
+: "${DANACO_TOO_NODE_MODULES:=/danaco-nexus/danaco-programs/code/node/lib/node_modules}"
+: "${DANACO_TOO_PLAYWRIGHT_BROWSERS:=/danaco-nexus/danaco-programs/web/playwright}"
 : "${DANACO_TOO_STAGING_URL:=}"
 : "${DANACO_TOO_ARTIFACTS:=}"
 : "${DANACO_TOO_PG_BIN:=$(pg_config --bindir 2> /dev/null)}"
@@ -74,6 +76,13 @@ esac
 # Android: narzędzia czytają ANDROID_HOME; moduł ustawia je z DANACO_TOO_ANDROID_SDK (nie czyta zmiennej narzędzia).
 if [ -n "$DANACO_TOO_ANDROID_SDK" ]; then
   export ANDROID_HOME="$DANACO_TOO_ANDROID_SDK"
+fi
+# Playwright: E2E klienta webowego czyta moduł z NODE_PATH i przeglądarki z PLAYWRIGHT_BROWSERS_PATH; wartość ustawiona w środowisku wygrywa.
+if [ -z "${NODE_PATH:-}" ] && [ -d "$DANACO_TOO_NODE_MODULES" ]; then
+  export NODE_PATH="$DANACO_TOO_NODE_MODULES"
+fi
+if [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ] && [ -d "$DANACO_TOO_PLAYWRIGHT_BROWSERS" ]; then
+  export PLAYWRIGHT_BROWSERS_PATH="$DANACO_TOO_PLAYWRIGHT_BROWSERS"
 fi
 export DANACO_TOO_EXTENSION_ZIP_BUDGET DANACO_TOO_ARTIFACTS
 

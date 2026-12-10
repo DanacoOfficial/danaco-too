@@ -255,6 +255,20 @@ if [ "$MODE" = full ] || [ "$MODE" = release ]; then
   (cd apps/android && ANDROID_HOME="$DANACO_TOO_ANDROID_SDK" gradle --no-daemon -q assembleDebug testDebugUnitTest lintDebug) > "$WORK/gradle-android.log" 2>&1 \
     || { grep -E '^e:|FAILED|Lint found|tests completed' "$WORK/gradle-android.log" | head -40; error "gradle assembleDebug testDebugUnitTest lintDebug (apps/android)"; }
   ok "testy: apps/android (assembleDebug, testDebugUnitTest, lintDebug)"
+
+  # --- 6c. E2E klienta webowego (Playwright, Chromium) na zbudowanej paczce i serwerze zastępczym rdzenia ---------------
+  show "6c. E2E klienta webowego (apps/web/tests/e2e/e2e.cjs)"
+  # Moduł playwright pochodzi z NODE_PATH, a przeglądarki z PLAYWRIGHT_BROWSERS_PATH; oba ustawia tools/config.sh (DANACO_TOO_NODE_MODULES, DANACO_TOO_PLAYWRIGHT_BROWSERS).
+  if node -e "require.resolve('playwright')" > /dev/null 2>&1; then
+    mkdir -p "$WORK/web-e2e"
+    (cd apps/web && npx vite build && node tools/build-site.mjs --target dist) > "$WORK/web-e2e/build.log" 2>&1 \
+      || { tail -n 20 "$WORK/web-e2e/build.log"; error "budowa apps/web/dist (vite build, tools/build-site.mjs)"; }
+    node apps/web/tests/e2e/e2e.cjs 4599 "$WORK/web-e2e" > "$WORK/web-e2e/e2e.log" 2>&1 \
+      || { grep -E '^(OK|FAIL)' "$WORK/web-e2e/e2e.log" | tail -n 20; error "E2E klienta webowego (apps/web/tests/e2e/e2e.cjs)"; }
+    ok "testy: apps/web E2E ($(grep -c '^OK' "$WORK/web-e2e/e2e.log") kroków)"
+  else
+    missing_tool "moduł playwright (NODE_PATH) — E2E klienta webowego (apps/web/tests/e2e/e2e.cjs)"
+  fi
 fi
 
 # --- 7–12. Bramka wydania (tylko release) ------------------------------

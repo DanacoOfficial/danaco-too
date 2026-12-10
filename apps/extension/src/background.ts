@@ -17,7 +17,7 @@
 import { MENU_PAGE, MENU_SELECTION } from './lib/pending.ts';
 import { WINDOW_KEY } from './lib/window.ts';
 import { VOICE_START_KEY } from './lib/signals.ts';
-import { openPanel } from './lib/browser.ts';
+import { migrateLegacyStorage, openPanel } from './lib/browser.ts';
 import { E2E } from './lib/environment.ts';
 import { submitQuery } from './lib/task.ts';
 
@@ -58,7 +58,10 @@ export function onCommand(command: string, tab?: chrome.tabs.Tab): Promise<void>
   return Promise.resolve();
 }
 
-chrome.runtime.onInstalled.addListener(createMenu);
+chrome.runtime.onInstalled.addListener(() => {
+  createMenu();
+  void migrateLegacyStorage().catch(() => undefined);
+});
 chrome.runtime.onStartup.addListener(createMenu);
 chrome.contextMenus.onClicked.addListener((info, tab) => { void onMenu(info, tab); });
 chrome.commands.onCommand.addListener((command, tab) => { void onCommand(command, tab); });

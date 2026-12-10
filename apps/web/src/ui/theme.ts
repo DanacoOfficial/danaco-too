@@ -12,6 +12,28 @@
 const KEY = 'too-theme';
 const TEXT_KEY = 'too-text';
 const MOTION_KEY = 'too-motion';
+// Lista łączy klucze localStorage wersji 0.1.4 z ich bieżącymi odpowiednikami.
+export const LEGACY_PREFERENCE_KEYS: ReadonlyArray<readonly [string, string]> = [
+  ['too-motyw', KEY],
+  ['too-tekst', TEXT_KEY],
+  ['too-ruch', MOTION_KEY],
+  ['too-rozmowa', 'too-conversation'],
+];
+
+/** Funkcja przenosi preferencje zapisane przez wersję 0.1.4 pod bieżące klucze; bieżąca wartość ma pierwszeństwo. */
+export function migrateLegacyPreferences(store: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = localStorage): void {
+  try {
+    for (const [legacy, current] of LEGACY_PREFERENCE_KEYS) {
+      const value = store.getItem(legacy);
+      if (value === null) continue;
+      if (store.getItem(current) === null) store.setItem(current, value);
+      store.removeItem(legacy);
+    }
+  } catch {
+    /* Magazyn jest niedostępny. */
+  }
+}
+
 export type ThemeChoice = 'dark' | 'light' | 'system';
 export type Theme = 'light' | 'dark';
 
