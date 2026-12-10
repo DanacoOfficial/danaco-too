@@ -15,6 +15,9 @@ nazwą wydania (`<RRRRMMDD-GGMMSS>-<commit>`, `danaco-release status`), klienci 
 
 ## Niewydane
 
+## Klienci 0.1.5 — kandydat wydania, 2026-12-10
+- Wersja 0.1.5 (kod wersji 6) we wszystkich składnikach. Klienci 0.1.5 łączą się z rdzeniem po zmianie tras API na angielskie (klienci 0.1.4 wywołują dawne trasy, np. `/api/zdrowie`, które rdzeń od wydania z 5.12 zwraca jako 404) i przenoszą dane zapisane przez 0.1.4.
+- `tools/release/version.sh set` zmienia w plikach JSON tylko wiersz pola `version`, więc formatowanie `tauri.conf.json` zostaje bez zmian.
 ### Naprawione
 - Aplikacja Android kompiluje się: gałęzie `OutState.SENDING` (stan „Wysyłanie…”, bez raportu do rdzenia, bo na łączu to nadal `scheduled`) i `CoreEvent.ActionRequest` w `DeviceCoordinator.kt`, `ChatState.kt` i `SmsQueueScreen.kt`. Testy jednostkowe aplikacji (114) i lint przechodzą: poprawione wywołanie `ActionLog`, oczekiwane kanały powiadomień (`important`, `info`), uruchamianie wykonawcy w `backgroundScope` (`runCurrent`), jawne sprawdzenie zgody na powiadomienia w `AssistantSystem.kt`.
 - Klient web: ikony znów się wyświetlają (`icon()` generuje atrybuty `name`/`small`, które czyta element `too-icon`). Kolizja nazw po tłumaczeniu rozdzielona: dymek rozmowy `.too-message`, ramka komunikatu `.too-notice` (web, ekran parowania Windows, makiety); wiersz listy `.app-list-row` oddzielony od układu `.app-row`; tabela dziennika w karcie `too-card`; `too-icon-background--*` w powiadomieniu. Na telefonie podpowiedzi rozmowy są jednym przewijanym wierszem i nie zasłaniają wiadomości.

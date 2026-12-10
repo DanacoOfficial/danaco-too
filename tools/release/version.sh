@@ -55,9 +55,10 @@ case "${1:-}" in
     K="${3:-$(($(jq -er '.codeVersion' "$V") + 1))}"
     jq -n --arg w "$N" --argjson k "$K" '{version:$w, codeVersion:$k}' > "$V"
     for p in "${JSON_FILES[@]}"; do
-      # Plik z właściwym numerem zostaje nietknięty (jq zmienia formatowanie całego pliku).
+      # Skrypt zmienia tylko wiersz pola "version" najwyższego poziomu (wcięcie 2 spacje), więc formatowanie pliku zostaje bez zmian.
       [ "$(jq -r '.version' "$ROOT/$p")" = "$N" ] && continue
-      t="$(mktemp)"; jq --arg w "$N" '.version = $w' "$ROOT/$p" > "$t" && cat "$t" > "$ROOT/$p"; rm -f "$t"
+      sed -i '0,/^  "version": *"[^"]*"/s//  "version": "'"$N"'"/' "$ROOT/$p"
+      [ "$(jq -r '.version' "$ROOT/$p")" = "$N" ] || { echo "nie zmieniono wersji w $p (brak wiersza \"version\" z wcięciem 2 spacji)" >&2; exit 1; }
     done
     sed -i '/^\[workspace.package\]/,/^\[/s/^version *= *"[^"]*"/version = "'"$N"'"/' "$CARGO"
     for p in "${PY_PROJECTS[@]}"; do
