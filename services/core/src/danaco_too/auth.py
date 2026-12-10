@@ -36,7 +36,7 @@ import re
 import secrets
 import time
 import uuid
-from collections import deque
+from collections import OrderedDict, deque
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
@@ -177,6 +177,31 @@ class RateLimiter:
         now = time.monotonic()
         self._trim(now)
         self._times.append(now)
+
+
+class KeyedRateLimiter:
+    """Zbiór okien przesuwnych, po jednym na klucz, z górną granicą liczby kluczy w pamięci.
+
+    Po przekroczeniu `max_keys` usuwany jest klucz najdawniej użyty, więc zalew losowymi kluczami nie zwiększa pamięci
+    procesu ponad tę granicę.
+    """
+
+    def __init__(self, limit: int, window_s: float, max_keys: int = 1024) -> None:
+        self.limit = limit
+        self.window_s = window_s
+        self.max_keys = max_keys
+        self._limiters: OrderedDict[str, RateLimiter] = OrderedDict()
+
+    def locked(self, key: str) -> bool:
+        limiter = self._limiters.get(key)
+        return limiter is not None and limiter.locked()
+
+    def record(self, key: str) -> None:
+        limiter = self._limiters.pop(key, None) or RateLimiter(self.limit, self.window_s)
+        limiter.record()
+        self._limiters[key] = limiter
+        while len(self._limiters) > self.max_keys:
+            self._limiters.popitem(last=False)
 
 
 # Ta sekcja dotyczy tematu: narzędzia dla klientów próbnych i testów (klient referencyjny podpisu).

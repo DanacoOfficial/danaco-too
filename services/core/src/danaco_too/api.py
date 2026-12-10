@@ -37,6 +37,7 @@ from .body_limit import BODY_LIMIT_B, limit_message
 from .conversation import conversation_description, message_description
 from .db import iso
 from .devices import device_description
+from .envelope import check_formats
 from .errors import ApiError
 from .memory import entry_description
 from .models import Device
@@ -96,9 +97,16 @@ async def body_json(request: Request) -> Any:
         raw = b"".join(chunks)
         request._body = raw  # Jak Request.body(): kolejne odczyty (podpis żądania) dostają to samo ciało.
     try:
-        return json.loads(raw or b"{}")
+        data = json.loads(raw or b"{}")
     except ValueError as error:
         raise ApiError("E_BAD_REQUEST", "Ciało żądania nie jest poprawnym JSON.") from error
+    # Ucieczka \u w JSON może dać niesparowany surogat, którego nie da się zapisać w bazie jako UTF-8.
+    if b"\\u" in raw:
+        try:
+            json.dumps(data, ensure_ascii=False).encode("utf-8")
+        except UnicodeEncodeError as error:
+            raise ApiError("E_BAD_REQUEST", "Ciało żądania zawiera niepoprawny znak Unicode.") from error
+    return data
 
 
 def _int_from_query(request: Request, name: str, default: int) -> int:
@@ -200,7 +208,7 @@ async def device_registration(request: Request) -> Response:
     auth.decode_public_key(data.publicKey)  # Zły format klucza = E_BAD_REQUEST, zanim sprawdzimy podpis.
     try:
         # Limit nieudanych kodów sprawdzany PRZED weryfikacją podpisu i zużyciem nonce: zablokowany klient nie zapisuje w bazie.
-        if s.devices.code_limiter.locked():
+        if s.devices.code_limiter.locked() and not await s.devices.code_active(data.pairingCode):
             raise ApiError("E_RATE_LIMITED")
         await s.devices.authenticate_registration(request, data.publicKey)
         device = await s.devices.register(
@@ -307,6 +315,7 @@ async def command_envelope(request: Request, s: Services, device: Device) -> Res
     raw = await body_json(request)
     try:
         envelope = Envelope.from_dict(raw)
+        check_formats(envelope.id, envelope.timestamp)
     except (ContractValidationError, ValueError) as error:
         raise ApiError("E_BAD_REQUEST", "Koperta niezgodna z kontraktem.") from error
     if envelope.type != "chat.message":
@@ -422,11 +431,18 @@ async def reject_task(request: Request, s: Services, device: Device) -> Result:
     return Result(description, params={"jobId": number})
 
 
+INT64_MAX = 2**63 - 1
+
+
 def _number(request: Request) -> int:
+    """Zwraca identyfikator liczbowy ze ścieżki; wartość spoza zakresu kolumny bigint daje E_NOT_FOUND."""
     try:
-        return int(request.path_params["id"])
+        number = int(request.path_params["id"])
     except ValueError as error:
         raise ApiError("E_NOT_FOUND") from error
+    if not 0 <= number <= INT64_MAX:
+        raise ApiError("E_NOT_FOUND")
+    return number
 
 
 # Ta sekcja dotyczy tematu: decyzje i zlecenia.
@@ -481,7 +497,10 @@ def _adapter(s: Services) -> AgentAdapter:
 
 
 def _agent_number(request: Request) -> int:
-    return int(request.path_params["number"])
+    number = int(request.path_params["number"])
+    if number > INT64_MAX:
+        raise ApiError("E_NOT_FOUND")
+    return number
 
 
 @route("agents.start")

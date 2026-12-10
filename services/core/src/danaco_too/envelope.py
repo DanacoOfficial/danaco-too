@@ -22,6 +22,22 @@ def timestamp() -> str:
     return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def check_formats(identifier: str, moment: str) -> None:
+    """Sprawdza, czy identyfikator koperty jest UUID, a znacznik czasu ma postać RFC 3339 ze strefą.
+
+    Generowany pakiet kontraktu sprawdza tylko typy pól, a identyfikator polecenia trafia do bazy jako klucz
+    idempotencji, więc rdzeń odrzuca inne postacie przed zapisem. Niezgodność zgłasza wyjątek ValueError.
+    """
+    if len(identifier) != 36:
+        raise ValueError("Identyfikator koperty musi być UUID.")
+    uuid.UUID(identifier)
+    if len(moment) > 40 or "T" not in moment.upper():
+        raise ValueError("Znacznik czasu koperty musi mieć postać RFC 3339.")
+    parsed = datetime.fromisoformat(moment.replace("z", "Z"))
+    if parsed.tzinfo is None:
+        raise ValueError("Znacznik czasu koperty musi zawierać strefę czasu.")
+
+
 def new_envelope(
     kind: str, session_id: str, payload: Any, status: str = "ok", id_: str | None = None
 ) -> dict[str, Any]:

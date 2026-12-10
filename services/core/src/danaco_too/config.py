@@ -95,6 +95,7 @@ class Config:
     nonce_ttl_s: int = 300
     pairing_ttl_s: int = 600
     pairing_failures_per_10min: int = 10
+    authentication_failures_per_min: int = 30
     # Sekcja obejmuje kanał zdarzeń (decyzja „Kanał: WebSocket + SSE/HTTP”).
     heartbeat_s: float = 10.0
     reauth_interval_s: float = 900.0
@@ -249,6 +250,7 @@ OPTIONS: tuple[Option, ...] = (
     Option("nonce_ttl_s", "DANACO_TOO_NONCE_TTL_S", "czas pamiętania nonce w sekundach (co najmniej dwukrotność okna podpisu)"),
     Option("pairing_ttl_s", "DANACO_TOO_PAIRING_TTL_S", "czas ważności kodu parowania w sekundach"),
     Option("pairing_failures_per_10min", "DANACO_TOO_PAIRING_FAILURES_PER_10MIN", "dopuszczalna liczba nieudanych parowań w 10 minutach"),
+    Option("authentication_failures_per_min", "DANACO_TOO_AUTHENTICATION_FAILURES_PER_MIN", "dopuszczalna liczba nieudanych podpisów jednego urządzenia na minutę"),
     Option("heartbeat_s", "DANACO_TOO_HEARTBEAT_S", "okres sygnału kanału zdarzeń w sekundach"),
     Option("reauth_interval_s", "DANACO_TOO_REAUTH_INTERVAL_S", "okres ponownego uwierzytelnienia kanału w sekundach"),
     Option("reauth_timeout_s", "DANACO_TOO_REAUTH_TIMEOUT_S", "czas na ponowne uwierzytelnienie kanału w sekundach"),
@@ -433,6 +435,7 @@ def process_environment() -> dict[str, str]:
         "DANACO_TOO_NONCE_TTL_S": os.environ.get("DANACO_TOO_NONCE_TTL_S"),
         "DANACO_TOO_PAIRING_TTL_S": os.environ.get("DANACO_TOO_PAIRING_TTL_S"),
         "DANACO_TOO_PAIRING_FAILURES_PER_10MIN": os.environ.get("DANACO_TOO_PAIRING_FAILURES_PER_10MIN"),
+        "DANACO_TOO_AUTHENTICATION_FAILURES_PER_MIN": os.environ.get("DANACO_TOO_AUTHENTICATION_FAILURES_PER_MIN"),
         "DANACO_TOO_HEARTBEAT_S": os.environ.get("DANACO_TOO_HEARTBEAT_S"),
         "DANACO_TOO_REAUTH_INTERVAL_S": os.environ.get("DANACO_TOO_REAUTH_INTERVAL_S"),
         "DANACO_TOO_REAUTH_TIMEOUT_S": os.environ.get("DANACO_TOO_REAUTH_TIMEOUT_S"),

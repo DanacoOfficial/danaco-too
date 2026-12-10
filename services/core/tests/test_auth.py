@@ -133,6 +133,35 @@ class TestLimiter(unittest.TestCase):
         time.sleep(0.2)
         self.assertFalse(limiter.locked())
 
+    def test_keyed_limiter_separates_keys_and_bounds_memory(self) -> None:
+        limiter = auth.KeyedRateLimiter(2, 60, max_keys=3)
+        limiter.record("a")
+        limiter.record("a")
+        self.assertTrue(limiter.locked("a"))
+        self.assertFalse(limiter.locked("b"))
+        for key in ("b", "c", "d"):
+            limiter.record(key)
+        self.assertEqual(len(limiter._limiters), 3)
+        self.assertFalse(limiter.locked("a"), "klucz najdawniej użyty powinien zostać usunięty")
+
+
+@unittest.skipIf(MISSING is not None, f"brak zależności: {MISSING}")
+class TestEnvelopeFormats(unittest.TestCase):
+    def test_uuid_and_rfc3339_pass(self) -> None:
+        from danaco_too.envelope import check_formats
+
+        check_formats("7d9a1a9e-0000-4000-8000-000000000001", "2026-12-10T08:00:00.000Z")
+        check_formats("7d9a1a9e-0000-4000-8000-000000000001", "2026-12-10T09:00:00+01:00")
+
+    def test_other_forms_are_rejected(self) -> None:
+        from danaco_too.envelope import check_formats
+
+        valid_id = "7d9a1a9e-0000-4000-8000-000000000001"
+        for identifier, moment in (("nie-uuid", "2026-12-10T08:00:00Z"), ("x" * 1_000_000, "2026-12-10T08:00:00Z"),
+                                   (valid_id, "today"), (valid_id, "2026-12-10"), (valid_id, "2026-12-10T08:00:00")):  # fmt: skip
+            with self.subTest(identifier=identifier[:12], moment=moment), self.assertRaises(ValueError):
+                check_formats(identifier, moment)
+
 
 if __name__ == "__main__":
     unittest.main()

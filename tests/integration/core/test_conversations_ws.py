@@ -316,6 +316,9 @@ class TestChannelWebSocket(unittest.TestCase):
             self.assertEqual(ws.receive_json()["payload"]["code"], "E_BAD_REQUEST")
             ws.send_json({"type": "chat.message", "id": "y", "sessionId": "s", "status": "ok", "timestamp": "t",
                           "payload": {"conversationId": str(uuid.uuid4()), "text": "x"}})  # fmt: skip
+            self.assertEqual(ws.receive_json()["payload"]["code"], "E_BAD_REQUEST")
+            ws.send_json({"type": "chat.message", "id": str(uuid.uuid4()), "sessionId": "s", "status": "ok",
+                          "timestamp": "2026-12-10T08:00:00.000Z", "payload": {"conversationId": str(uuid.uuid4()), "text": "x"}})  # fmt: skip
             self.assertEqual(ws.receive_json()["payload"]["code"], "E_NOT_FOUND")
 
 

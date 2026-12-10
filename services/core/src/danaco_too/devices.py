@@ -51,6 +51,7 @@ class DeviceService:
         self.configuration = configuration
         self.hub = hub
         self.code_limiter = auth.RateLimiter(configuration.pairing_failures_per_10min, 600)
+        self.signature_limiter = auth.KeyedRateLimiter(configuration.authentication_failures_per_min, 60)
         # Pola ograniczają wpisy audytu błędów anonimowych (api.py): najwyżej jeden na sekundę plus licznik pominiętych.
         self.last_registration_error = 0.0
         self.skipped_registration_errors = 0
@@ -72,7 +73,7 @@ class DeviceService:
         self, code: str, name: str, kind: str, public_key: str, attestation: list[str] | None
     ) -> asyncpg.Record:
         """Rejestruje urządzenie kodem jednorazowym (atomowo: zużycie kodu + wpis w rejestrze)."""
-        if self.code_limiter.locked():
+        if self.code_limiter.locked() and not await self.code_active(code):
             raise ApiError("E_RATE_LIMITED")
         auth.decode_public_key(public_key)  # Zły klucz daje E_BAD_REQUEST.
         level = "browser" if kind == "browser" else "full"
@@ -100,6 +101,18 @@ class DeviceService:
             )  # fmt: skip
         return device
 
+    async def code_active(self, code: str) -> bool:
+        """Sprawdza bez zmian w bazie, czy kod istnieje, nie został użyty i nie wygasł.
+
+        Limit nieudanych prób blokuje zgadywanie, ale nie odbiera rejestracji posiadaczowi ważnego kodu wydanego przez
+        rdzeń. Przestrzeń kodów ma 2^50 wartości, więc odpowiedź limitu nie daje zgadującemu użytecznej przewagi.
+        """
+        value = await self.pool.fetchval(
+            "SELECT 1 FROM pairing_codes WHERE code_hash = $1 AND used_at IS NULL AND expires_at > now()",
+            auth.code_hash(code),
+        )
+        return value is not None
+
     # Ta sekcja dotyczy tematu: odczyt i weryfikacja.
 
     async def get(self, device_id: str) -> asyncpg.Record | None:
@@ -115,6 +128,24 @@ class DeviceService:
         )
 
     async def authenticate(self, request: Request) -> Device:
+        """Weryfikuje podpisane żądanie i ogranicza szybkość nieudanych prób dla deklarowanego urządzenia.
+
+        Po przekroczeniu limitu nieudane żądanie dostaje E_RATE_LIMITED zamiast E_UNAUTHORIZED. Poprawnie podpisane
+        żądanie przechodzi także w czasie blokady, więc zalew obcymi podpisami nie odcina prawdziwego urządzenia.
+        """
+        key = request.headers.get("x-too-device", "")[:64]
+        try:
+            return await self._authenticate(request)
+        except ApiError as error:
+            if error.code != "E_UNAUTHORIZED":
+                raise
+            locked = self.signature_limiter.locked(key)
+            self.signature_limiter.record(key)
+            if locked:
+                raise ApiError("E_RATE_LIMITED") from error
+            raise
+
+    async def _authenticate(self, request: Request) -> Device:
         """Weryfikuje podpisane żądanie: okno czasu, urządzenie, podpis, jednorazowy nonce."""
         headers = request.headers
         try:

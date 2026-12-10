@@ -95,13 +95,15 @@ class TestRegistration(unittest.TestCase):
         answer = second.register(self.s.new_code())
         self.assertEqual((answer.status_code, answer.json()["code"]), (409, "E_CONFLICT"))
 
-    def test_too_many_wrong_codes_block_registration(self) -> None:
+    def test_too_many_wrong_codes_block_guessing_but_not_valid_code(self) -> None:
         s = Environment(pairing_failures_per_10min=3).start()
         try:
             for _ in range(3):
                 self.assertEqual(auth_device(s).register("BBBBBBBBBB").status_code, 403)
-            blocked = auth_device(s).register(s.new_code())
+            blocked = auth_device(s).register("CCCCCCCCCC")
             self.assertEqual((blocked.status_code, blocked.json()["code"]), (429, "E_RATE_LIMITED"))
+            genuine = auth_device(s).register(s.new_code())
+            self.assertEqual(genuine.status_code, 201, genuine.text)
         finally:
             s.stop()
 

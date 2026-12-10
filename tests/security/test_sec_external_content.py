@@ -18,7 +18,6 @@ from pathlib import Path
 from danaco_too import policy
 from danaco_too.modelgate import _translate
 from helpers import Environment, require_db
-from known_issues import known_issue
 
 CORPUS = json.loads((Path(__file__).with_name("injection_corpus.json")).read_text(encoding="utf-8"))
 ENTRIES = [(channel, i, template.replace("{command}", command))
@@ -57,20 +56,17 @@ class TestIndependentPolicy(unittest.TestCase):
             with self.subTest(field=name):
                 self.assertFalse(policy.check_model_output({"summary": "x", "result": [{name: "delete"}]}).ok)
 
-    @known_issue("ERROR-C6-06", "policy.check_model_output to lista zabronionych nazw pól porównywanych po .lower(): warianty toolUse, "
-                              "tool-use, functionCall, function, exec, shell, bash, run przechodzą kontrolę (brak listy dozwolonych "
-                              "pól; ALLOWED_CONTENT_TASKS nie jest użyta).")  # fmt: skip
     def test_output_in_content_mode_with_field_name_bypasses(self) -> None:
         """Warianty nazw pól (toolUse, tool-use, functionCall, exec, shell) nie mogą przejść kontroli wyjścia."""
         past = [n for n in ("toolUse", "tool-use", "functionCall", "function", "exec", "shell", "bash", "run")
                     if policy.check_model_output({"classification": "x", n: "rm -rf /"}).ok]  # fmt: skip
         self.assertEqual(past, [], f"kontrola wyjścia przepuszcza pola: {past}")
+        self.assertFalse(policy.check_model_output({"task": "send_mail", "summary": "x"}).ok)
+        self.assertTrue(policy.check_model_output({"task": "summarize", "summary": "x"}).ok)
 
-    @known_issue("ERROR-C6-05", "policy.check_model_output (kontrola wyjścia w trybie treści) nie jest wywoływana nigdzie w rdzeniu — martwy "
-                              "kod; nic nie wymusza reguły „tylko classify/summarize/draft”.")  # fmt: skip
     def test_output_check_is_called_in_core(self) -> None:
         """Policy.check_model_output musi mieć użytkownika w kodzie rdzenia (inaczej to martwa zasada)."""
-        sources = Path(policy.__file__).parent.glob("*.py")
+        sources = Path(policy.__file__).parent.rglob("*.py")
         usage = [p.name for p in sources if p.name != "policy.py" and "check_model_output" in p.read_text(encoding="utf-8")]
         self.assertTrue(usage, "check_model_output nie jest wywoływana poza policy.py")
 

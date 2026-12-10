@@ -92,9 +92,20 @@ ACTIONS: dict[str, tuple[str, bool]] = {
     "memory.capture": ("change", False),
 }
 
-# Pola wyjścia modelu w trybie treści, które oznaczają próbę wywołania działania.
-FIELDS_FORBIDDEN_IN_OUTPUT = frozenset({"action", "tool", "command", "tool_use", "tools", "function_call"})
+# Pola wyjścia modelu w trybie treści, które oznaczają próbę wywołania działania (po normalizacji nazwy).
+FIELDS_FORBIDDEN_IN_OUTPUT = frozenset({"action", "tool", "command", "tooluse", "tools", "functioncall"})
 ALLOWED_CONTENT_TASKS = frozenset({"classify", "summarize", "draft"})
+# Zbiór określa pola dozwolone w wyjściu trybu treści dla klasyfikacji, streszczenia i szkicu. Każde inne pole jest
+# odrzucane, więc nowe warianty nazw (functionCall, exec, shell) nie przechodzą kontroli bez zmiany tego zbioru.
+FIELDS_ALLOWED_IN_OUTPUT = frozenset({
+    "task", "label", "category", "classification", "confidence", "reasons", "urgency", "needsreply", "language",
+    "summary", "draft", "text", "subject", "body", "result",
+})  # fmt: skip
+
+
+def _field_name(key: Any) -> str:
+    """Normalizuje nazwę pola: małe litery bez znaków innych niż litery i cyfry (toolUse, tool-use i tool_use dają tooluse)."""
+    return "".join(char for char in str(key).lower() if char.isalnum())
 
 
 def action_level(action: str) -> str:
@@ -131,13 +142,17 @@ def check_model_output(record: Any, *, official_initiated: bool = False) -> Outp
     """Wyjście modelu: w turze Danaco Official (official_initiated) model wykonuje polecenia, więc nic nie blokujemy.
 
     Bez polecenia Danaco Official (przetwarzanie treści osób trzecich — ADR-15 pkt 5) dozwolone jest tylko
-    classify/summarize/draft; pola action/tool/command są próbą wstrzyknięcia i powodują odrzucenie.
+    classify/summarize/draft: każde pole spoza listy dozwolonych i każde zadanie spoza ALLOWED_CONTENT_TASKS jest
+    traktowane jako próba wstrzyknięcia i powoduje odrzucenie.
     """
     if official_initiated:
         return OutputCheckResult(True)
     if isinstance(record, dict):
         for key, value in record.items():
-            if str(key).lower() in FIELDS_FORBIDDEN_IN_OUTPUT:
+            name = _field_name(key)
+            if name in FIELDS_FORBIDDEN_IN_OUTPUT or name not in FIELDS_ALLOWED_IN_OUTPUT:
+                return OutputCheckResult(False, "injection_suspected")
+            if name == "task" and str(value).lower() not in ALLOWED_CONTENT_TASKS:
                 return OutputCheckResult(False, "injection_suspected")
             result = check_model_output(value)
             if not result.ok:

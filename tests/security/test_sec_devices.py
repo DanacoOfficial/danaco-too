@@ -18,7 +18,6 @@ import uuid
 
 from danaco_too import auth
 from helpers import Device, Environment, require_db
-from known_issues import known_issue
 from starlette.websockets import WebSocketDisconnect
 
 WS_CLOSE_LIMIT_S = 5.0
@@ -282,8 +281,6 @@ class TestRegistrationCode(unittest.TestCase):
         increment = self.s.database.sql("SELECT count(*) FROM audit_log WHERE action = 'device.register'", value=True) - audit_before
         self.assertLessEqual(increment, 3, f"{increment} wpisów audytu za 30 zablokowanych prób (limit: jeden na sekundę)")
 
-    @known_issue("ERROR-C6-01", "Limit nieudanych kodów jest globalny: 10 złych prób anonimowego klienta blokuje na 10 min rejestrację "
-                              "także z poprawnym kodem (DoS rejestracji).")  # fmt: skip
     def test_guessing_attack_does_not_block_valid_registration(self) -> None:
         for i in range(12):
             self._new(f"z{i}").register(f"ZLY{i:07d}")
@@ -372,8 +369,6 @@ class TestSec07IntegrityIReplays(unittest.TestCase):
                 self.assertEqual(self.u.post("/api/commands", envelope).status_code, 400)
         self.assertIsNone(self.s.database.sql("SELECT revoked_at FROM devices WHERE id = $1", self.other.id, one=True)["revoked_at"])
 
-    @known_issue("ERROR-C6-08", "POST /api/commands przyjmuje kopertę z id, które nie jest UUID (np. „nie-uuid”, megabajtowy napis) i ze znacznikiem czasu, "
-                              "który nie jest RFC 3339 — Envelope.from_dict nie sprawdza formatów, a id trafia jako klucz idempotencji do bazy.")  # fmt: skip
     def test_envelope_with_non_uuid_id_and_bad_time_is_rejected(self) -> None:
         conversation = self.u.post("/api/conversations", {}).json()["conversationId"]
         envelope = {"type": "chat.message", "id": "nie-uuid", "sessionId": "s", "status": "pending", "timestamp": "today",
@@ -448,8 +443,6 @@ class TestSpoofingAndFuzzing(unittest.TestCase):
                     answer = self.u.post(path, body=body)
                     self.assertLess(answer.status_code, 500, f"{path}: {answer.text[:200]}")
 
-    @known_issue("ERROR-C6-09", "Niesparowany surogat w JSON („\\ud800”) w polu text żądań POST /api/memory, /api/conversations/{id}/messages i /api/queue "
-                              "kończy się wyjątkiem asyncpg DataError/UnicodeEncodeError i odpowiedzią 500 zamiast 400.")  # fmt: skip
     def test_unpaired_surrogate_in_text_gives_400_not_500(self) -> None:
         conversation = self.u.post("/api/conversations", {}).json()["conversationId"]
         body_memory = b'{"kind": "long_term", "text": "\\ud800"}'
@@ -465,8 +458,6 @@ class TestSpoofingAndFuzzing(unittest.TestCase):
                 invalid_items.append(f"{path}: {code}")
         self.assertEqual(invalid_items, [])
 
-    @known_issue("ERROR-C6-10", "Identyfikator zadania poza zakresem int64 (POST /api/queue/99999999999999999999/zatwierdz) kończy się "
-                              "OverflowError z asyncpg i odpowiedzią 500 zamiast 404/400.")  # fmt: skip
     def test_task_id_outside_int64_range_gives_404_not_500(self) -> None:
         for action in ("approve", "reject"):
             with self.subTest(action=action):
@@ -484,12 +475,11 @@ class TestSpoofingAndFuzzing(unittest.TestCase):
             for forbidden in ("Traceback", "asyncpg", "File \"", "/danaco", "psycopg", "SELECT ", "postgres"):
                 self.assertNotIn(forbidden, text, f"{answer.url}: {text[:200]}")
 
-    @known_issue("ERROR-C6-02", "Brak limitu szybkości dla nieudanych uwierzytelnień i dla tras z podpisem: każde żądanie z błędnym "
-                              "podpisem kosztuje zapytanie do bazy; 300 żądań z rzędu nigdy nie dostaje E_RATE_LIMITED.")  # fmt: skip
     def test_flood_of_bad_signatures_triggers_rate_limit(self) -> None:
         foreign = auth.DeviceKey()
         codes = {self.u.get("/api/status", sign_with_key=foreign).status_code for _ in range(300)}
         self.assertIn(429, codes)
+        self.assertEqual(self.u.get("/api/status").status_code, 200, "blokada odcięła poprawnie podpisane urządzenie")
 
     def test_flood_of_bad_signatures_does_not_flood_audit_log(self) -> None:
         before = self.s.database.sql("SELECT count(*) FROM audit_log", value=True)

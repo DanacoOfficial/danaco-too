@@ -42,7 +42,7 @@ from starlette.websockets import WebSocket, WebSocketDisconnect, WebSocketState
 
 from . import auth, policy
 from .api import _audit_authentication_error, accept_message, services, snapshot
-from .envelope import timestamp
+from .envelope import check_formats, timestamp
 from .errors import ApiError
 from .hub import ResumeGap, Subscriber
 from .models import Device
@@ -154,6 +154,9 @@ async def _receive_envelopes(socket: WebSocket, limit_s: float | None = None) ->
         return {}
     try:
         envelope = json.loads(text)
+        # Niesparowany surogat z ucieczki \u nie daje się zapisać jako UTF-8, więc taka koperta jest błędna.
+        if "\\u" in text:
+            json.dumps(envelope, ensure_ascii=False).encode("utf-8")
     except ValueError:
         return {}
     return envelope if isinstance(envelope, dict) else {}
@@ -309,6 +312,7 @@ async def _chat_command(connection: _Connection, raw: dict[str, Any]) -> None:
     assert device is not None
     try:
         envelope = Envelope.from_dict(raw)
+        check_formats(envelope.id, envelope.timestamp)
     except (ContractValidationError, ValueError) as error:
         raise ApiError("E_BAD_REQUEST", "Koperta niezgodna z kontraktem.") from error
     actor = f"device:{device.id}"

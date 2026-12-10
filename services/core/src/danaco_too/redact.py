@@ -24,6 +24,7 @@ CONTENT_KEYS = frozenset(
     {
         "text", "content", "body", "message", "message_text", "payload", "transcript",
         "audio", "summary", "task", "note", "prompt", "result",
+        "draft", "reply", "subject", "snippet", "query", "q",
     }
 )  # fmt: skip
 SECRET_KEYS = frozenset(
@@ -41,7 +42,13 @@ SECRET_PATTERNS = (
     re.compile(r"AKIA[0-9A-Z]{16}"),
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE[ ]KEY-----"),
     re.compile(r"Bearer\s+[A-Za-z0-9._\-]{16,}", re.IGNORECASE),
+    re.compile(r"\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}"),
+    re.compile(r"\bxox[abposr]-[A-Za-z0-9\-]{10,}"),
+    re.compile(r"\bAIza[0-9A-Za-z_\-]{30,}"),
+    re.compile(r"\beyJ[A-Za-z0-9_\-]{8,}\.eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{16,}"),
 )
+# Hasło w adresie URL (schemat://konto:hasło@host) jest maskowane, a nazwa konta i host zostają do diagnostyki.
+URL_PASSWORD = re.compile(r"(://[^/\s:@]+:)[^/\s@]+@")
 MASK = "[ukryto]"
 
 
@@ -53,7 +60,7 @@ def mask_secrets(text: str) -> str:
     """Zastępuje w tekście wzorce kluczy i tokenów maską."""
     for pattern in SECRET_PATTERNS:
         text = pattern.sub(MASK, text)
-    return text
+    return URL_PASSWORD.sub(rf"\g<1>{MASK}@", text)
 
 
 def redact(value: Any, depth: int = 0) -> Any:

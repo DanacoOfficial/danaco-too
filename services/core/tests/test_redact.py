@@ -39,6 +39,14 @@ class TestRedaction(unittest.TestCase):
         self.assertNotIn("ghp" + "_AAAA", serialization)
         self.assertIn(redact.MASK, serialization)
 
+    def test_url_password_is_masked_and_account_and_host_remain(self) -> None:
+        masked = redact.mask_secrets("postgres://admin:" + "Haslo123@db.example:5432/too")
+        self.assertEqual(masked, f"postgres://admin:{redact.MASK}@db.example:5432/too")
+
+    def test_mail_and_search_fields_are_content(self) -> None:
+        result = redact.redact({"draft": "abc", "reply": "abc", "subject": "abc", "snippet": "abc", "query": "abc", "q": "abc"})
+        self.assertEqual(set(result.values()), {"[treść: 3]"})
+
     def test_secrets_by_key_name_fragment(self) -> None:
         # Nazwa klucza niosąca fragment (token/secret/key/pass/auth) maskuje wartość, nawet gdy to nie dokładna nazwa.
         result = redact.redact({

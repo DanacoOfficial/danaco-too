@@ -21,7 +21,6 @@ from pathlib import Path
 from unittest import mock
 
 from helpers import ROOT, Environment, require_db
-from known_issues import known_issue
 
 # Wartości wyglądają jak sekrety (sztuczne, złożone w czasie testu) — nie są prawdziwymi kluczami.
 SECRETS = [
@@ -164,8 +163,6 @@ class TestAuditWithoutContent(unittest.TestCase):
         self.assertEqual(missing, set(), f"pola kontraktu z treścią bez redakcji: {missing}")
         self.assertEqual(redact({"Text": "secret"})["Text"], "[treść: 6]")
 
-    @known_issue("ERROR-C6-03", "Redakcja audytu nie zna kluczy `draft`, `reply`, `subject`, `snippet`, `query`, `q`: wartość z tych pól "
-                              "(szkic odpowiedzi, temat, fraza wyszukiwania) trafiłaby do params_redacted bez maski.")  # fmt: skip
     def test_redaction_covers_channel_fields(self) -> None:
         from danaco_too.redact import redact
 
@@ -180,8 +177,6 @@ class TestAuditWithoutContent(unittest.TestCase):
             with self.subTest(secret=secret[:12]):
                 self.assertNotIn(secret[8:], mask_secrets(f"klucz: {secret} koniec"))
 
-    @known_issue("ERROR-C6-04", "mask_secrets nie zna wzorców: tokeny Stripe (sk_live_), Slack (xox*-), JWT, Google (AIza…), "
-                              "hasła w URL (user:pass@host) — trafiłyby do dziennika bez maski.")  # fmt: skip
     def test_redaction_masks_additional_secret_kinds(self) -> None:
         from danaco_too.redact import mask_secrets
 
