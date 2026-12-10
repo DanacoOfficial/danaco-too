@@ -377,7 +377,18 @@ async def run_benchmark(args: argparse.Namespace) -> int:
         results["offline"] = await offline_queue(server)
         results["load"] = await load(server, args.clients, args.target_events, args.load_s)
         results["k6_without_signature"] = await asyncio.to_thread(k6_measurement_without_signature, server)
-        results["log_errors_server"] = sum(1 for w in server.log().splitlines() if '"level": "ERROR"' in w)
+        error_lines = [w for w in server.log().splitlines() if '"level": "ERROR"' in w]
+        results["log_errors_server"] = len(error_lines)
+        # Wynik zawiera rodzaje błędów z liczbą wystąpień (komunikat dziennika, najwyżej 200 znaków), bez pełnych wierszy dziennika.
+        kinds: dict[str, int] = {}
+        for line in error_lines:
+            try:
+                entry = json.loads(line)
+                message = f"{entry.get('logger', '')}: {entry.get('msg', '')}"[:200]
+            except ValueError:
+                message = line[:200]
+            kinds[message] = kinds.get(message, 0) + 1
+        results["log_errors_kinds"] = dict(sorted(kinds.items(), key=lambda k: -k[1])[:10])
     finally:
         await asyncio.to_thread(server.__exit__, None, None, None)
     table = rating(results, targets)
@@ -389,6 +400,8 @@ async def run_benchmark(args: argparse.Namespace) -> int:
     for w in table:
         print(f"{w['id']:4} {w['metric']:62} {w['measured']:>10} {w['target']:>10} {w['result']}")
     print(f"start rdzenia: {results['start_core_s']} s; błędy ERROR w dzienniku serwera: {results['log_errors_server']}")
+    for message, count in results["log_errors_kinds"].items():
+        print(f"  {count} × {message}")
     load_result = results["load"]
     print(f"obciążenie: {load_result['sent_ok']} zdarzeń w {load_result['time_s']} s, API p50/p95 = {load_result['api_p50_ms']:.0f}/{load_result['api_p95_ms']:.0f} ms, "
           f"CPU rdzenia {load_result['cpu_core_cores']} rdzenia, generator {load_result['cpu_generator_cores']} rdzenia")  # fmt: skip
