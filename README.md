@@ -1,48 +1,67 @@
+<p align="right"><b>English</b> · <a href="README.pl.md">Polski</a></p>
+
+<a href="https://too.danaco-group.pl"><img src="gallery/showcase/hero.webp" alt="Danaco Too: everything that matters, in one conversation" width="100%"></a>
+
 <p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.png">
-  <img src="assets/banner.png" alt="Danaco Too" width="100%">
-</picture>
+  <a href="https://too.danaco-group.pl"><b>Website</b></a> ·
+  <a href="https://too.danaco-group.pl/pobierz/index.html"><b>Download</b></a> ·
+  <a href="docs/features.md"><b>Features</b></a> ·
+  <a href="docs/security.md"><b>Security</b></a> ·
+  <a href="docs/gallery.md"><b>Gallery</b></a>
 </p>
 
-# Danaco Too
+Danaco Too is a personal AI assistant that listens, remembers and keeps watch. It gathers servers, agents, mail and deadlines in one place and brings you the decisions that need your consent.
 
-A personal AI assistant with apps for Android and Windows, a browser extension and a secure core.
+## A look inside
 
-[Polski](README.pl.md)
+<img src="gallery/motion/tour.webp" alt="Danaco Too: context, decisions, messages and memory" width="100%">
 
-## Who it is for
+## It asks before it acts
 
-Executives and professionals who delegate everyday tasks to an assistant that works on their devices under explicit rules.
+<img src="gallery/showcase/decisions.webp" alt="The Decisions screen on a computer and a phone" width="100%">
 
-## Key features
+You set how much the assistant may do alone. Everything else waits for your approval, and critical actions are confirmed with the key of your own device.
 
-- Apps for Android and Windows, a web client and a browser extension
-- Autonomy policy: the owner decides what the assistant may do alone
-- Memory, task queue and device management
-- Each device signs its requests with its own key
-- Audit log of every action
+## In your pocket
 
-## Status
+<img src="gallery/showcase/phone.webp" alt="Conversation, decisions, memory and menu on a phone" width="100%">
 
-In development; releases are published on the product website.
+On Android, Too can be the default assistant of the phone: start it with the side button, talk without touching the screen, reply straight from a notification.
 
-## Documentation
+## Mail with a clear head
 
-- [Product description](docs/product.md)
-- [Architecture overview](docs/architecture.md)
+<img src="gallery/showcase/messages.webp" alt="Messages in the dark and light theme; a message with hidden commands is blocked" width="100%">
 
-## Availability
+Too summarises messages and prepares replies. When a stranger hides commands in an e-mail, the assistant marks the message and ignores them.
 
-Hosted service operated by Danaco Holding Group. Source code and data are not published.
-Website: https://too.danaco-group.pl
+## One assistant, every screen
+
+<img src="gallery/showcase/platforms.webp" alt="Danaco Too in Windows, in the browser side panel and on Android" width="100%">
+
+| | |
+|---|---|
+| **Android** | Voice assistant, car mode, lock screen, widget. Android 14 or newer. |
+| **Windows** | Helper at the cursor under Ctrl+Space, voice under Ctrl+Alt+M, Windows Hello. Windows 10 and 11. |
+| **Browser extension** | Summarises the open page and answers questions about the selected text. Chrome, Edge, Firefox. |
+| **Web** | The same conversation and memory without installing anything. |
+
+[Download Danaco Too](https://too.danaco-group.pl/pobierz/index.html)
+
+## Good to know
+
+- These are test releases. The assistant speaks and reads Polish.
+- The first sign-in needs a one-time registration code issued by Danaco Official.
+- The Windows installer does not have a digital signature yet, so Windows may show a warning. [How to check a file](https://too.danaco-group.pl/pobierz/weryfikacja/index.html)
+- The screens show sample data.
 
 ## Contact
 
-Questions, demonstrations, licences and purchase of the project: support@danaco-group.pl.
-Public questions and ideas: [Discussions](https://github.com/DanacoOfficial/danaco-too/discussions).
-Security: see [SECURITY.md](SECURITY.md).
+| | |
+|---|---|
+| **Demonstrations, licences** | [support@danaco-group.pl](mailto:support@danaco-group.pl) |
+| **Questions and ideas** | [Discussions](https://github.com/DanacoOfficial/danaco-too/discussions) |
+| **Security reports** | [Security policy](SECURITY.md) |
 
 ## License
 
-Copyright (c) 2026 Danaco Holding Group Sp. z o.o. All rights reserved. See [LICENSE](LICENSE).
+Copyright © 2026 Danaco Holding Group Sp. z o.o. All rights reserved. The source code is private. See [LICENSE](LICENSE).
